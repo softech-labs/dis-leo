@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Mandat en ligne de commande.
+import '../src/certificats.mjs';
 import { demarrer } from '../src/serveur.mjs';
 import { preparer, relancerFile } from '../src/moteur.mjs';
 import { connecter } from '../src/modules/mails.mjs';

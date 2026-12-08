@@ -13,10 +13,12 @@ export const EN_LIGNE = [
   { id: 'openrouter', nom: 'OpenRouter', marque: 'Qwen, DeepSeek, Kimi, GLM, Nemotron… (un seul compte)', chinois: true, prix: 'gratuit', quota: '50 questions par jour (1 000 si tu recharges 10 $ une fois)',
     forces: 'un seul compte donne accès à beaucoup de cerveaux, dont les meilleurs chinois gratuits ; Léo choisit le bon selon la tâche', limites: 'les modèles gratuits changent souvent ; 50 questions par jour',
     url: 'https://openrouter.ai/api/v1', site: 'https://openrouter.ai', pageCle: 'https://openrouter.ai/settings/keys', prefixe: /^sk-or-/, exemple: 'sk-or-v1-…',
-    choisir: ids => { const f = ids.filter(i => i.endsWith(':free')); return {
-      general: parTache(f, [/qwen/i, /deepseek/i, /kimi|moonshot/i, /glm|z-ai/i]) || (f.length ? f[0] : 'openrouter/free'),
-      code: parTache(f, [/qwen.*coder/i, /nemotron.*ultra/i, /kimi.*(code|dev)/i, /deepseek/i, /nemotron/i, /glm|z-ai/i, /qwen/i]) || 'openrouter/free',
-      ecriture: parTache(f, [/deepseek/i, /kimi|moonshot/i, /qwen/i, /glm|z-ai/i]) || 'openrouter/free' }; } },
+    // La liste gratuite change souvent : chinois d'abord, puis les grands modèles connus, sinon le routeur gratuit.
+    choisir: ids => { const f = ids.filter(i => i.endsWith(':free')); const connus = [/gemma-4-31b/i, /nemotron/i, /llama-?4|llama-3\.3-70b/i, /gpt-oss-120b/i, /gemma/i, /mistral/i];
+      return {
+      general: parTache(f, [/qwen/i, /deepseek/i, /kimi|moonshot/i, /glm|z-ai/i, ...connus]) || 'openrouter/free',
+      code: parTache(f, [/qwen.*coder/i, /nemotron.*ultra/i, /kimi.*(code|dev)/i, /deepseek/i, /nemotron/i, /glm|z-ai/i, /qwen/i, ...connus]) || 'openrouter/free',
+      ecriture: parTache(f, [/deepseek/i, /kimi|moonshot/i, /qwen/i, /glm|z-ai/i, ...connus]) || 'openrouter/free' }; } },
   { id: 'zai', nom: 'Z.ai (GLM, Zhipu)', marque: 'GLM-4.7-Flash', chinois: true, prix: 'gratuit', quota: 'sans limite de mots, mais une question à la fois',
     forces: 'gratuit sans plafond journalier, bon en code', limites: 'un peu lent, une seule demande à la fois',
     url: 'https://api.z.ai/api/paas/v4', site: 'https://z.ai', pageCle: 'https://z.ai/manage-apikey/apikey-list', prefixe: /^[a-f0-9]{32}\.[\w]{8,}$/i, exemple: '3f2a…9c.AbCd…',
@@ -112,10 +114,16 @@ export async function enregistrerCle(cle, id) {
   }
   const c = cles();
   const ordre = Object.keys(c).filter(k => k !== f.id);
-  c[f.id] = { cle, modele: modeles.general, modeles, ajoute: new Date().toISOString(), priorite: ordre.length };
+  c[f.id] = { cle, modele: modeles.general, modeles, ajoute: c[f.id]?.ajoute || new Date().toISOString(), priorite: c[f.id]?.priorite ?? ordre.length };
   ecrireJson('cles.json', c);
   detecte = null;
   return { fournisseur: f, modele: modeles.general, modeles };
+}
+// Revoir les modèles choisis (la liste gratuite change souvent).
+export async function rafraichirModeles() {
+  const c = cles(); const faits = [];
+  for (const id of Object.keys(c)) { try { const r = await enregistrerCle(c[id].cle, id); faits.push(`${r.fournisseur.nom} → ${r.modele}`); } catch {} }
+  return faits;
 }
 export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cles.json', c); detecte = null; }
 
@@ -123,7 +131,7 @@ export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cle
 export function cerveauxEnLigne(tache = 'general') {
   const c = cles();
   return EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => (c[a.id].priorite ?? 0) - (c[b.id].priorite ?? 0))
-    .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id }));
+    .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id, secours: f.id === 'openrouter' ? 'openrouter/free' : null }));
 }
 export function moteurEnLigne(tache) { return cerveauxEnLigne(tache)[0] || null; }
 
@@ -178,11 +186,13 @@ export async function rediger(consigne, { repli, tache = 'general' } = {}) {
     if (ia.fournisseur !== 'workers-ai') {
       const local = await moteurLocal();
       const chaine = ia.priorite === 'en-ligne' ? [...cerveauxEnLigne(tache), local] : [local, ...cerveauxEnLigne(tache)];
-      for (const m of chaine.filter(Boolean)) {
+      // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
+      const essais = chaine.filter(Boolean).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
+      for (const m of essais) {
         try {
           const r = await appeler(m, consigne);
           if (r.ok) { const t = (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim(); if (t) return t; }
-          // 429 = quota du jour épuisé, 404 = modèle retiré, 5xx = panne : on passe au cerveau suivant.
+          // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
         } catch { /* injoignable : suivant */ }
       }
     }
