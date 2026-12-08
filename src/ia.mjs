@@ -23,6 +23,12 @@ export const EN_LIGNE = [
     forces: 'gratuit sans plafond journalier, bon en code', limites: 'un peu lent, une seule demande à la fois',
     url: 'https://api.z.ai/api/paas/v4', site: 'https://z.ai', pageCle: 'https://z.ai/manage-apikey/apikey-list', prefixe: /^[a-f0-9]{32}\.[\w]{8,}$/i, exemple: '3f2a…9c.AbCd…',
     fixe: { general: 'glm-4.7-flash', code: 'glm-4.7-flash', ecriture: 'glm-4.7-flash' } },
+  { id: 'nvidia', nom: 'NVIDIA (build.nvidia.com)', marque: 'Nemotron Ultra, DeepSeek, Kimi, GLM, Qwen…', chinois: true, prix: 'gratuit (crédits de développeur)', quota: 'des crédits gratuits pour essayer, puis limites par minute',
+    forces: 'les cerveaux les plus puissants en gratuit : Nemotron 3 Ultra (NVIDIA), DeepSeek, Kimi, GLM, Qwen', limites: 'crédits gratuits limités dans le temps ; pensé pour les développeurs',
+    url: 'https://integrate.api.nvidia.com/v1', site: 'https://build.nvidia.com', pageCle: 'https://build.nvidia.com/settings/api-keys', prefixe: /^nvapi-/, exemple: 'nvapi-…',
+    choisir: ids => ({ general: parTache(ids, [/deepseek.*v4/i, /kimi/i, /qwen3/i, /glm-5/i, /nemotron.*ultra/i, /llama/i]) || ids[0],
+      code: parTache(ids, [/nemotron.*ultra/i, /qwen.*coder/i, /kimi/i, /deepseek.*v4/i, /glm-5/i]) || ids[0],
+      ecriture: parTache(ids, [/deepseek.*v4/i, /kimi/i, /qwen3/i, /glm-5/i]) || ids[0] }) },
   { id: 'groq', nom: 'Groq', marque: 'Llama, Qwen, GPT-OSS (ultra rapide)', chinois: false, prix: 'gratuit', quota: 'environ 1 000 questions par jour',
     forces: 'le plus rapide, beaucoup de questions gratuites', limites: 'modèles un peu moins forts en français',
     url: 'https://api.groq.com/openai/v1', site: 'https://console.groq.com', pageCle: 'https://console.groq.com/keys', prefixe: /^gsk_/, exemple: 'gsk_…',
@@ -76,11 +82,12 @@ export function recommander(profil = {}, deja = []) {
     openrouter: `Gratuit, et un seul compte te donne les meilleurs cerveaux chinois : ${dev ? 'Qwen Coder pour ton code, ' : ''}${ecrit || dev ? 'DeepSeek ou Kimi pour tes textes et tes posts' : 'Qwen pour tout le reste'}. Je choisis le bon à chaque fois.`,
     zai: 'Gratuit et sans plafond de mots (GLM, chinois). Parfait en second cerveau : quand les 50 questions d’OpenRouter sont épuisées, je passe sur lui.',
     groq: 'Gratuit et ultra rapide, environ 1 000 questions par jour. Bon pour les réponses courtes.',
+    nvidia: `Gratuit pour démarrer : Nemotron 3 Ultra${dev ? ' (très fort en code)' : ''}, DeepSeek, Kimi, GLM et Qwen chez NVIDIA. Le plus puissant en gratuit, mais les crédits s’épuisent.`,
     deepseek: 'Payant mais très bon marché (quelques centimes par mois pour un usage normal). Le plus fiable si tu veux zéro coupure.',
     qwen: 'Le Qwen officiel : 90 jours gratuits, mais l’inscription Alibaba est plus longue.',
     kimi: 'Le plus fort pour les longues tâches de code, mais payant et plus cher.',
   };
-  const ordre = ['openrouter', 'zai', dev ? 'deepseek' : 'groq', dev ? 'groq' : 'deepseek', 'qwen', 'kimi'].filter(id => !deja.includes(id));
+  const ordre = ['openrouter', 'zai', ...(dev ? ['nvidia', 'deepseek', 'groq'] : ['groq', 'nvidia', 'deepseek']), 'qwen', 'kimi'].filter(id => !deja.includes(id));
   return ordre.map(id => ({ ...fournisseur(id), raison: raisons[id] }));
 }
 
@@ -131,10 +138,36 @@ export async function rafraichirModeles() {
 export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cles.json', c); detecte = null; }
 
 // Tous les cerveaux en ligne branchés, dans l'ordre où Léo les essaie.
+// Tu peux imposer un cerveau précis pour une tâche (ex. Nemotron pour le code) : il passe en premier.
+export const TACHES = { general: 'tout', code: 'le code', ecriture: 'l’écriture (posts, messages, lettres)' };
+export function preferences() { return lireJson('config.json', {}).ia?.preferes || {}; }
+export function preferer(tache, fournisseurId, modele) {
+  if (!TACHES[tache]) throw new Error('Tâche inconnue : general, code ou ecriture.');
+  if (!cles()[fournisseurId]) throw new Error('Ce service n’est pas branché.');
+  const conf = lireJson('config.json', {});
+  const preferes = { ...(conf.ia?.preferes || {}), [tache]: { fournisseur: fournisseurId, modele } };
+  ecrireJson('config.json', { ...conf, ia: { ...conf.ia, preferes } });
+  return preferes[tache];
+}
 export function cerveauxEnLigne(tache = 'general') {
   const c = cles();
-  return EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => (c[a.id].priorite ?? 0) - (c[b.id].priorite ?? 0))
+  const liste = EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => (c[a.id].priorite ?? 0) - (c[b.id].priorite ?? 0))
     .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id, secours: f.id === 'openrouter' ? 'openrouter/free' : null }));
+  const p = preferences()[tache] || (tache !== 'general' ? null : null);
+  if (p && c[p.fournisseur]) { const base = liste.find(x => x.id === p.fournisseur); if (base) liste.unshift({ ...base, modele: p.modele, prefere: true }); }
+  return liste;
+}
+// Tous les cerveaux disponibles chez les services branchés (pour te laisser choisir).
+export async function modelesDisponibles() {
+  const c = cles(); const out = [];
+  for (const f of EN_LIGNE.filter(x => c[x.id])) {
+    if (f.fixe) { out.push({ fournisseur: f.id, nom: f.nom, modele: f.fixe.general }); continue; }
+    try { const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${c[f.id].cle}` }, signal: AbortSignal.timeout(15000) });
+      const ids = ((await r.json()).data || []).map(x => x.id).filter(i => f.id !== 'openrouter' || i.endsWith(':free') || i === 'openrouter/free');
+      for (const m of ids) out.push({ fournisseur: f.id, nom: f.nom, modele: m });
+    } catch {}
+  }
+  return out;
 }
 export function moteurEnLigne(tache) { return cerveauxEnLigne(tache)[0] || null; }
 

@@ -8,6 +8,7 @@ import { fournisseur } from './ia.mjs';
 const AIDES_COMPTE = {
   openrouter: 'Clique sur « Sign in » tout en haut à droite, puis « Continue with Google ». Aucune carte bancaire demandée. Si la page est en anglais, c’est normal : suis juste les mots entre guillemets.',
   zai: 'Sur z.ai, crée un compte avec ton e-mail ou Google. Si un code arrive par e-mail, recopie-le. Rien à payer pour GLM-4.7-Flash.',
+  nvidia: 'Sur build.nvidia.com, clique sur « Login » et crée un compte NVIDIA (e-mail ou Google). Un code peut arriver par e-mail. Aucune carte bancaire pour les crédits gratuits.',
   groq: 'Sur console.groq.com, connecte-toi avec Google ou ton e-mail. Aucune carte bancaire.',
   deepseek: 'Crée ton compte sur platform.deepseek.com, puis recharge quelques dollars dans « Top up » (c’est toi qui paies, 2 à 5 $ suffisent pour des mois).',
   qwen: 'Crée un compte Alibaba Cloud (international). Ils peuvent demander une vérification d’identité ou une carte : c’est normal chez eux. Puis active « Model Studio ».',
@@ -31,7 +32,23 @@ export function guideCerveau(id = 'openrouter') {
     ],
   };
 }
-const definition = g => g.id === 'cerveau' ? guideCerveau(g.fournisseur) : GUIDES[g.id];
+// Guide d'installation de l'extension, adapté au navigateur choisi.
+const PAGES_EXT = { chrome: 'chrome://extensions', edge: 'edge://extensions', opera: 'opera://extensions', operagx: 'opera://extensions', brave: 'brave://extensions', vivaldi: 'vivaldi://extensions' };
+export function guideExtension({ navigateur, dossier, code } = {}) {
+  const page = PAGES_EXT[navigateur] || 'chrome://extensions';
+  return {
+    titre: 'Mettre Léo dans ton navigateur',
+    fin: 'Léo est dans ton navigateur ! Sur n’importe quelle page, clique sur sa tête en haut à droite : « Léo, regarde cette page », ou « Coller » pour placer un brouillon là où tu écris.',
+    etapes: [
+      { illustration: 'ext-page', texte: `Dans ton navigateur, clique dans la barre d’adresse, tape ${page} puis Entrée. (Je ne peux pas ouvrir cette page moi-même : le navigateur l’interdit.)`, verifier: 'Tu vois la page « Extensions » ?', aide: `Copie exactement ${page} dans la barre d’adresse tout en haut, puis appuie sur Entrée.` },
+      { illustration: 'ext-dev', texte: 'En haut à droite de cette page, active l’interrupteur « Mode développeur » (Developer mode).', verifier: 'L’interrupteur est activé et de nouveaux boutons sont apparus ?', aide: 'Sur Opera, l’interrupteur est en haut à droite aussi. Sur Edge, il est dans le menu de gauche, tout en bas.' },
+      { illustration: 'ext-charger', texte: `Clique sur « Charger l’extension non empaquetée » (Load unpacked), puis choisis ce dossier :\n${dossier}`, bouton: null, copie: dossier, verifier: 'Tu vois « Dis Léo » dans la liste des extensions ?', aide: 'Dans la fenêtre qui s’ouvre, colle le chemin du dossier dans la barre du haut (je l’ai copié pour toi avec le bouton), puis clique sur « Sélectionner un dossier ».' },
+      { illustration: 'ext-epingle', texte: 'Clique sur l’icône en forme de pièce de puzzle en haut à droite du navigateur, puis sur l’épingle à côté de « Dis Léo ». Ma tête reste ainsi toujours visible.', verifier: 'Tu vois ma tête en haut à droite ?' },
+      { illustration: 'coller', texte: `Clique sur ma tête dans le navigateur et tape ce code : ${code}\n(Il marche 10 minutes, une seule fois.)`, verifier: 'Ça affiche « Léo, regarde cette page » ?', aide: 'Si le code a expiré, écris-moi « connecte mon navigateur » : je t’en donne un nouveau.' },
+    ],
+  };
+}
+const definition = g => g.id === 'cerveau' ? guideCerveau(g.fournisseur) : g.id === 'extension' ? guideExtension(g) : GUIDES[g.id];
 
 export const GUIDES = {
   zapier: {
@@ -66,11 +83,11 @@ export const enCours = () => etat();
 export function vue(g = etat()) {
   if (!g) return null;
   const G = definition(g), e = G.etapes[g.etape];
-  return { id: g.id, fournisseur: g.fournisseur || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
+  return { id: g.id, fournisseur: g.fournisseur || null, copie: e.copie || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
 }
-export function commencer(id, fournisseurId) {
-  if (!GUIDES[id] && id !== 'cerveau') throw new Error('Guide inconnu.');
-  garder({ id, etape: 0, debut: new Date().toISOString(), ...(fournisseurId ? { fournisseur: fournisseurId } : {}) });
+export function commencer(id, fournisseurId, extra = {}) {
+  if (!GUIDES[id] && !['cerveau', 'extension'].includes(id)) throw new Error('Guide inconnu.');
+  garder({ id, etape: 0, debut: new Date().toISOString(), ...(fournisseurId ? { fournisseur: fournisseurId } : {}), ...extra });
   return vue();
 }
 export function suivant() {

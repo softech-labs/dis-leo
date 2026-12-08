@@ -180,3 +180,47 @@ test('Guides pas à pas : cerveau en ligne et Claude Desktop', async () => {
   assert.equal((await repondre('comment voir les outils de Léo dans Claude ?')).guide.id, 'claude');
   await repondre('stop');
 });
+
+test('Choisir son cerveau et son navigateur', async () => {
+  const ia = await import('../src/ia.mjs');
+  const vrai = globalThis.fetch;
+  globalThis.fetch = async (url, o = {}) => {
+    const u = String(url);
+    if (u.startsWith('http://127.0.0.1')) throw new Error('pas local');
+    if (u.endsWith('/models')) return new Response(JSON.stringify({ data: u.includes('nvidia') ? [{ id: 'nvidia/nemotron-3-ultra' }, { id: 'deepseek-ai/deepseek-v4.1-flash' }, { id: 'moonshotai/kimi-k2.6' }] : [{ id: 'google/gemma-4-31b-it:free' }] }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+  };
+  try {
+    await ia.enregistrerCle('sk-or-v1-clefictive0123456789');
+    const sans = await repondre('utilise nemotron pour le code');
+    assert.match(sans.texte, /NVIDIA/); assert.ok(sans.choix.some(c => /Brancher NVIDIA/.test(c)));
+    await ia.enregistrerCle('nvapi-clefictive0123456789');
+    const r = await repondre('utilise nemotron pour le code');
+    assert.match(r.texte, /nemotron-3-ultra/);
+    assert.equal(ia.cerveauxEnLigne('code')[0].modele, 'nvidia/nemotron-3-ultra', 'Nemotron passe en premier pour le code');
+    assert.notEqual(ia.cerveauxEnLigne('ecriture')[0].modele, 'nvidia/nemotron-3-ultra', 'les autres tâches gardent leur cerveau');
+    assert.match((await repondre('choisir mon cerveau')).texte, /Pour le code : nvidia\/nemotron-3-ultra/);
+  } finally { globalThis.fetch = vrai; }
+  const n = await repondre('quel navigateur tu utilises ?');
+  assert.match(n.texte, /Navigateur utilisé/);
+});
+
+test('Léo ne se répète pas, et comprend « rancher Z.ai »', async () => {
+  const g = await repondre('rancher Z.ai');
+  assert.equal(g.guide?.fournisseur, 'zai', 'faute de frappe comprise : le guide démarre');
+  await repondre('stop');
+  const a = await repondre('quel cerveau me conseilles-tu ?');
+  const b = await repondre('quel cerveau me conseilles-tu ?');
+  assert.ok(a.texte.length > 150);
+  assert.match(b.texte, /Comme proposé tout à l’heure/); assert.ok(b.texte.length < 100); assert.ok(b.choix?.length, 'les boutons restent');
+});
+
+test('Extension : code à usage unique, jeton révocable', async () => {
+  const E = await import('../src/extension.mjs');
+  const code = E.nouveauCode();
+  assert.throws(() => E.appairer('000000'), /invalide/);
+  const j = E.appairer(code, 'Chrome');
+  assert.ok(E.autorise(j)); assert.ok(!E.autorise('faux')); assert.ok(!E.autorise(''));
+  assert.throws(() => E.appairer(code), /invalide/, 'le code ne sert qu’une fois');
+  E.revoquer(); assert.ok(!E.autorise(j));
+});

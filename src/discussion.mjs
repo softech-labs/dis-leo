@@ -3,7 +3,8 @@
 import { cartes, lireJson, ecrireJson, config } from './store.mjs';
 import { preparer } from './moteur.mjs';
 import { economies } from './outils.mjs';
-import { rediger, cerveau as moteurLocal, enregistrerCle, deviner as devinerCle, etatCerveaux, recommander, machine, EN_LIGNE } from './ia.mjs';
+import { rediger, cerveau as moteurLocal, enregistrerCle, deviner as devinerCle, etatCerveaux, recommander, machine, EN_LIGNE, modelesDisponibles, preferer, preferences, cerveauxEnLigne, TACHES } from './ia.mjs';
+import * as nav from './navigateur.mjs';
 import * as applis from './modules/applis.mjs';
 import { taille } from './modules/pc.mjs';
 
@@ -131,9 +132,29 @@ const ACTIONS = {
     return { texte: r.message, humeur: r.ok ? 'joie' : 'explique' };
   },
   cerveau: async (t) => {
+    // « Utilise Nemotron pour le code » / « choisir mon cerveau »
+    const familles = { nemotron: /nemotron/i, deepseek: /deepseek/i, kimi: /kimi|moonshot/i, qwen: /qwen/i, glm: /glm|z-ai/i, gemma: /gemma/i, llama: /llama/i, mistral: /mistral/i, 'gpt-oss': /gpt-oss/i };
+    const famille = Object.keys(familles).find(k => new RegExp(k.replace('-', '.?'), 'i').test(t));
+    const tache = /code|coder|programm|dev/i.test(t) ? 'code' : /[ée]cri|post|lettre|message|r[ée]dig/i.test(t) ? 'ecriture' : 'general';
+    if (/(utilise|choisi|prends|mets|pr[ée]f[eè]re|passe [àa]|travaille avec)/i.test(t) && (famille || /mon cerveau|quel cerveau/i.test(t)) && !/brancher?\s/i.test(t)) {
+      const dispo = await modelesDisponibles();
+      if (!famille) {
+        const actuels = Object.keys(TACHES).map(k => { const m = cerveauxEnLigne(k)[0]; return `• Pour ${TACHES[k]} : ${m ? `${m.modele} (${m.nom})` : 'aucun'}`; }).join('\n');
+        const forts = [...new Set(dispo.map(d => Object.keys(familles).find(k => familles[k].test(d.modele))).filter(Boolean))];
+        return { texte: `Mes cerveaux en ce moment :\n${actuels}\n\nTu peux m’imposer un cerveau pour une tâche. Disponibles avec tes clés : ${forts.join(', ') || 'peu de choix aujourd’hui'}. Dis par exemple « utilise ${forts[0] || 'deepseek'} pour le code ».`, choix: forts.slice(0, 4).map(f => `Utilise ${f} pour le code`), humeur: 'explique' };
+      }
+      const trouve = dispo.filter(d => familles[famille].test(d.modele)).sort((a, b) => /ultra|pro|max|v4|k3/i.test(b.modele) - /ultra|pro|max|v4|k3/i.test(a.modele))[0];
+      if (!trouve) {
+        const ou = famille === 'nemotron' ? 'nvidia' : famille === 'glm' ? 'zai' : famille === 'deepseek' ? 'nvidia' : famille === 'kimi' ? 'nvidia' : 'openrouter';
+        const f = EN_LIGNE.find(x => x.id === ou);
+        return { texte: `${famille} n’est dans aucun de tes cerveaux branchés aujourd’hui (la liste gratuite d’OpenRouter change chaque jour). Tu peux l’avoir gratuitement chez ${f.nom}. Je te guide ?`, choix: [`Brancher ${f.nom.split(/[ (]/)[0]}`, 'Non merci'], humeur: 'explique' };
+      }
+      preferer(tache, trouve.fournisseur, trouve.modele);
+      return { texte: `C’est noté : pour ${TACHES[tache]}, j’utilise maintenant ${trouve.modele} (${trouve.nom}). S’il est saturé, je passe tout seul au suivant pour ne jamais te bloquer.`, humeur: 'joie' };
+    }
     const e = await etatCerveaux();
     const branches = e.enLigne.filter(x => x.branche);
-    const choisi = EN_LIGNE.find(f => new RegExp(`brancher?\\s+(${f.id}|${f.nom.split(/[ (]/)[0]})`, 'i').test(t));
+    const choisi = EN_LIGNE.find(f => new RegExp(`(b?ranch\\w*|connect\\w*|ajout\\w*|activ\\w*|prends?|installe)\\s+(${f.id}|${f.nom.split(/[ (]/)[0].replace('.', '\\.?')})\\b`, 'i').test(t) || new RegExp(`^\\s*(${f.id}|${f.nom.split(/[ (]/)[0].replace('.', '\\.?')})\\s*[.!]?\\s*$`, 'i').test(t));
     if (choisi) { const v = guides.commencer('cerveau', choisi.id); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
     if (/installer? sur mon (pc|ordi)|cerveau local|hors ligne/i.test(t)) {
       const m = await machine();
@@ -171,7 +192,23 @@ SUR TON PC (forcément) :
 3. ${reco[2].nom} : ${reco[2].raison}
 
 Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante, c’est une très bonne option.' : m.verdict === 'local-lent' ? 'possible, mais lent sur ta machine. Je ne te le conseille pas pour l’instant.' : 'ta machine n’est pas assez puissante.'}`,
-      choix: [...reco.slice(0, 3).map(f => `Brancher ${f.nom.split(/[ (]/)[0]}`), 'Installer sur mon PC', 'Comparer tous les cerveaux'], humeur: 'explique' };
+      choix: [...reco.slice(0, 3).map(f => `Brancher ${f.nom.split(/[ (]/)[0]}`), 'Installer sur mon PC', 'Comparer tous les cerveaux'], humeur: 'explique',
+      cle: 'reco-cerveau:' + reco.slice(0, 3).map(f => f.id).join(','), court: `Comme proposé tout à l’heure : ${reco[0].nom}. On le branche ?` };
+  },
+  extension: async () => {
+    const { nouveauCode } = await import('./extension.mjs');
+    const { fileURLToPath } = await import('node:url');
+    const dossier = fileURLToPath(new URL('../extension', import.meta.url)).replace(/[\\/]$/, '');
+    const v = guides.commencer('extension', null, { navigateur: nav.choisi() || 'chrome', dossier, code: nouveauCode() });
+    return { texte: `Je vais vivre dans ton navigateur : tu me montres une page, je la comprends et je te prépare la suite. Je ne clique jamais sur Envoyer, Publier ou Payer à ta place. 5 petites étapes.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
+  },
+  navigateur: async (t) => {
+    const liste = nav.installes();
+    const vise = liste.find(n => new RegExp(n.id === 'operagx' ? 'opera ?gx' : n.nom.split(' ').pop(), 'i').test(t) && !/^\s*(quel|choisi)/i.test(t)) || liste.find(n => new RegExp(`navigateur\\s*:\\s*${n.nom}`, 'i').test(t));
+    if (vise) { nav.choisir(vise.id); return { texte: `C’est noté : j’ouvrirai tes rappels, LinkedIn et mes pages dans ${vise.nom}.`, humeur: 'joie' }; }
+    if (/d[ée]faut|windows/i.test(t)) { nav.choisir('defaut'); return { texte: 'D’accord : j’utilise le navigateur par défaut de Windows.', humeur: 'joie' }; }
+    const actuel = liste.find(n => n.id === nav.choisi());
+    return { texte: `Navigateur utilisé : ${actuel ? actuel.nom : 'celui de Windows par défaut'}. Sur ton PC, je trouve : ${liste.map(n => n.nom).join(', ') || 'aucun navigateur connu'}. Lequel veux-tu que j’utilise pour tes rappels, LinkedIn et mes pages ?`, choix: [...liste.slice(0, 5).map(n => `Navigateur : ${n.nom}`), 'Navigateur par défaut'], humeur: 'question' };
   },
   zapier: async (t) => {
     const url = /(https:\/\/mcp\.zapier\.com\/[^\s"']+)/i.exec(t)?.[1];
@@ -236,7 +273,22 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
   aide: async () => ({ texte: 'Je trie tes mails, je fais de la place sur ton ordinateur, je gère tes applications, je cherche des offres et j’écris tes lettres. Les IA comme ChatGPT ou Claude peuvent aussi me confier du travail. Je prépare tout, tu décides, je fais.', humeur: 'explique' }),
 };
 
+// Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
+// dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
+const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 export async function repondre(message) {
+  const r = await repondreBrut(message);
+  try {
+    if (!r?.cle) return r;
+    const m = lireJson(MEMOIRE, {}); const avant = m[r.cle];
+    m[r.cle] = Date.now();
+    for (const k of Object.keys(m)) if (Date.now() - m[k] > 7 * 864e5) delete m[k];
+    ecrireJson(MEMOIRE, m);
+    if (avant && Date.now() - avant < FENETRE && r.court) return { ...r, texte: r.court };
+  } catch {}
+  return r;
+}
+async function repondreBrut(message) {
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
   const c = comprendre(message);
@@ -286,6 +338,8 @@ export async function repondre(message) {
   if (/cerveau|en ligne|online|openrouter|groq|deepseek|\bkimi\b|\bglm\b|z\.ai|nemotron|\bqwen\b|local ou|en local|besoin en local|installer sur mon (pc|ordi)|t[ée]l[ée]charg\w* (un |le )?mod[eè]le|^\s*brancher\s/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);
   if (/(outils?|léo|leo).{0,40}(dans|sur) claude|red[ée]marr\w* claude/i.test(brut)) { const v = guides.commencer('claude'); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
   if (/^\s*(guides?|aide[- ]moi [àa] (tout )?configurer|configure[- ]moi tout|d[ée]marrage guid[ée])\b/i.test(brut)) return { texte: 'Je t’accompagne pas à pas. Que veux-tu brancher ?', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'question' };
+  if (/(connecte|installe|mets|branche).{0,20}(mon |le |ton )?navigateur|extension (l[ée]o|navigateur)|l[ée]o dans (mon |le )?(navigateur|chrome|opera|edge)/i.test(brut)) return ACTIONS.extension(brut);
+  if (/navigateur|browser|\b(chrome|edge|opera|brave|firefox|vivaldi)\b.{0,30}(pour|ouvr|utilis|rappel)|(ouvr|utilis).{0,30}\b(chrome|edge|opera|brave|firefox|vivaldi)\b/i.test(brut) && !/https?:/.test(brut)) return ACTIONS.navigateur(brut);
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
   if (/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut)) return ACTIONS.routine(brut);

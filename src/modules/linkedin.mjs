@@ -98,10 +98,8 @@ export async function preparer(opts = {}) {
   return out;
 }
 
-function ouvrirEtCopier(url, texte) {
-  if (process.platform !== 'win32') return;
-  execFile('powershell.exe', ['-NoProfile', '-Command', `${texte ? 'Set-Clipboard -Value $env:LEO_TEXTE; ' : ''}Start-Process $env:LEO_URL`], { windowsHide: true, env: { ...process.env, LEO_URL: url, LEO_TEXTE: texte || '' } }, () => {});
-}
+import { ouvrir } from '../navigateur.mjs';
+function ouvrirEtCopier(url, texte) { if (process.platform === 'win32') ouvrir(url, { copier: texte }); }
 
 export async function agir(carte) {
   const d = carte.donnees;

@@ -1,0 +1,61 @@
+// Popup de l'extension : appairage avec Léo (code à 6 chiffres), puis « regarde cette page » et « colle le brouillon ».
+const LEO = 'http://127.0.0.1:4747';
+const m = document.getElementById('m');
+const el = (t, a = {}, ...e) => { const n = document.createElement(t); Object.assign(n, a); n.append(...e); return n; };
+const get = k => new Promise(r => chrome.storage.local.get(k, v => r(v[k])));
+const set = o => new Promise(r => chrome.storage.local.set(o, r));
+
+async function api(chemin, corps) {
+  const jeton = await get('jeton');
+  const r = await fetch(LEO + chemin, { method: corps ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-leo-ext': jeton || '' }, body: corps ? JSON.stringify(corps) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { await set({ jeton: null }); throw new Error('Léo ne te reconnaît plus : refais l’appairage.'); }
+  if (!r.ok) throw new Error(j.erreur || 'Léo ne répond pas.');
+  return j;
+}
+
+function ecranAppairage(erreur) {
+  const champ = el('input', { inputMode: 'numeric', maxLength: 6, placeholder: '••••••' });
+  const b = el('button', { className: 'p', textContent: 'Connecter' });
+  b.onclick = async () => {
+    try { const { jeton } = await fetch(LEO + '/api/ext/appairer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: champ.value, navigateur: navigator.userAgent.match(/(Edg|OPR|Brave|Chrome|Firefox)\/[\d.]+/)?.[0] || 'navigateur' }) }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.erreur); return j; });
+      await set({ jeton }); ecranPrincipal(); } catch (e) { ecranAppairage(e.message); }
+  };
+  m.replaceChildren(el('p', { textContent: 'Connecte-moi à Léo, une seule fois :' }),
+    el('ol', { className: 'etapes' }, el('li', { textContent: 'Ouvre Léo (son tableau) et écris : « connecte mon navigateur ».' }), el('li', { textContent: 'Il t’affiche un code à 6 chiffres.' }), el('li', { textContent: 'Tape-le ici :' })),
+    champ, b, erreur ? el('p', { className: 'err', textContent: erreur }) : '');
+  champ.focus();
+}
+
+async function pageActive() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => ({ url: location.href, titre: document.title, selection: String(getSelection() || ''), texte: (document.querySelector('main, article') || document.body).innerText.slice(0, 20000) }) });
+  return { tab, page: result };
+}
+
+async function ecranPrincipal() {
+  let etat;
+  try { etat = await api('/api/ext/etat'); } catch (e) { if (/reconnaît plus/.test(e.message)) return ecranAppairage(e.message); m.replaceChildren(el('p', { className: 'err', textContent: 'Léo est fermé. Lance-le sur ton PC (node bin/mandat.mjs tableau), puis rouvre-moi.' })); return; }
+  const sortie = el('div');
+  const voir = el('button', { textContent: '👀  Léo, regarde cette page' });
+  voir.onclick = async () => { voir.disabled = true; sortie.replaceChildren(el('div', { className: 'bulle', textContent: 'Je lis…' }));
+    try { const { page } = await pageActive(); const r = await api('/api/ext/page', page); sortie.replaceChildren(el('div', { className: 'bulle', textContent: r.texte })); }
+    catch (e) { sortie.replaceChildren(el('p', { className: 'err', textContent: e.message.includes('Cannot access') ? 'Je ne peux pas lire cette page (page système du navigateur).' : e.message })); }
+    voir.disabled = false; };
+  const coller = el('button', { textContent: etat.brouillon ? `✍️  Coller : ${etat.brouillon.titre}` : '✍️  Aucun brouillon prêt pour l’instant', disabled: !etat.brouillon });
+  coller.onclick = async () => {
+    const { tab } = await pageActive();
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [etat.brouillon.texte], func: texte => {
+      const cible = document.activeElement?.isContentEditable || /textarea|input/i.test(document.activeElement?.tagName) ? document.activeElement : document.querySelector('[contenteditable="true"], textarea');
+      if (!cible) return false; cible.focus();
+      if (cible.isContentEditable) document.execCommand('insertText', false, texte); else { cible.value = texte; cible.dispatchEvent(new Event('input', { bubbles: true })); }
+      return true; } });
+    sortie.replaceChildren(el('div', { className: 'bulle', textContent: result ? 'C’est collé. Relis, puis clique toi-même sur Envoyer ou Publier.' : 'Clique d’abord dans la zone où écrire (message ou post), puis reclique ici.' }));
+  };
+  const champ = el('input', { placeholder: 'Parle à Léo…', style: 'letter-spacing:normal;text-align:left' });
+  champ.onkeydown = async e => { if (e.key !== 'Enter' || !champ.value.trim()) return; const q = champ.value; champ.value = ''; sortie.replaceChildren(el('div', { className: 'bulle', textContent: '…' }));
+    try { const r = await api('/api/ext/discuter', { message: q }); sortie.replaceChildren(el('div', { className: 'bulle', textContent: r.texte })); } catch (er) { sortie.replaceChildren(el('p', { className: 'err', textContent: er.message })); } };
+  m.replaceChildren(voir, coller, champ, sortie, el('p', { className: 'doux', textContent: 'Léo ne clique jamais à ta place sur Envoyer, Publier ou Payer.' }));
+}
+
+get('jeton').then(j => j ? ecranPrincipal() : ecranAppairage());

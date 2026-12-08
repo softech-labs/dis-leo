@@ -80,7 +80,7 @@ export async function preparer({ e } = {}) {
 export async function agir(carte) {
   const d = carte.donnees;
   if (d.type === 'ouvrir') {
-    execFile('cmd', ['/c', 'start', '', d.cible], { windowsHide: true }, () => {});
+    (await import('../navigateur.mjs')).ouvrir(d.cible);
     return d.aVerifier ? { aVerifier: true, message: 'Page ouverte : clique sur « Obtenir », puis dis-moi « c’est installé ».' } : { message: d.message || 'C’est ouvert.' };
   }
   if (d.type === 'leo-demarrage') {

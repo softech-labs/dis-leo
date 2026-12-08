@@ -251,10 +251,7 @@ function modifierConfigClaude(fn) {
   writeFileSync(f, JSON.stringify(j, null, 2));
 }
 
-function ouvrir(url) {
-  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  execFile(cmd, args, { windowsHide: true }, () => {});
-}
+import { ouvrir } from '../navigateur.mjs';
 
 async function installer(o, t, env) {
   if (o.type === 'lien') { ouvrir(o.lien); return { message: `J’ai ouvert la page de ${o.nom}.` }; }

@@ -12,6 +12,7 @@ import * as boutique from './modules/boutique.mjs';
 import * as travaux from './travaux.mjs';
 import { economies } from './outils.mjs';
 import { lireJson, ecrireJson } from './store.mjs';
+import * as ext from './extension.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
@@ -61,9 +62,25 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         res.writeHead(200, { 'Content-Type': STATIQUES[u.pathname], 'Cache-Control': 'public, max-age=86400' });
         return res.end(readFileSync(fileURLToPath(new URL('../public/' + nom, import.meta.url))));
       }
+      // Extension de navigateur : seules ses routes acceptent son origine, avec son propre jeton.
+      if (u.pathname.startsWith('/api/ext/')) {
+        const origine = req.headers.origin || '';
+        const okOrigine = /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(origine);
+        const entetes = okOrigine ? { 'Access-Control-Allow-Origin': origine, 'Access-Control-Allow-Headers': 'content-type, x-leo-ext', 'Access-Control-Allow-Methods': 'GET, POST', Vary: 'Origin' } : {};
+        const rep = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...entetes }); res.end(JSON.stringify(v)); };
+        if (req.method === 'OPTIONS') { res.writeHead(okOrigine ? 204 : 403, entetes); return res.end(); }
+        if (!okOrigine) return rep(403, { erreur: 'Origine refusée' });
+        if (req.method === 'POST' && u.pathname === '/api/ext/appairer') { try { const { code, navigateur } = await corps(req); return rep(200, { jeton: ext.appairer(code, navigateur) }); } catch (e) { return rep(400, { erreur: e.message }); } }
+        if (!ext.autorise(req.headers['x-leo-ext'])) return rep(401, { erreur: 'Extension non appairée' });
+        if (req.method === 'GET' && u.pathname === '/api/ext/etat') return rep(200, { ok: true, brouillon: ext.dernierBrouillon() });
+        if (req.method === 'POST' && u.pathname === '/api/ext/page') return rep(200, await ext.regarder(await corps(req)));
+        if (req.method === 'POST' && u.pathname === '/api/ext/discuter') { const { message } = await corps(req); return rep(200, await repondre(String(message || '').slice(0, 2000))); }
+        return rep(404, { erreur: 'Introuvable' });
+      }
       if (!u.pathname.startsWith('/api/')) return json(404, { erreur: 'Introuvable' });
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
 
+      if (req.method === 'POST' && u.pathname === '/api/extension/code') return json(200, { code: ext.nouveauCode(), appareils: ext.appareils() });
       if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
       if (req.method === 'GET' && u.pathname === '/api/etat') { try { retirerPerimees(); } catch {} }
       if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { reseau: await qualite(), cartes: cartes(), economies: economies() });
