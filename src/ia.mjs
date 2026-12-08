@@ -116,6 +116,9 @@ export async function enregistrerCle(cle, id) {
   const ordre = Object.keys(c).filter(k => k !== f.id);
   c[f.id] = { cle, modele: modeles.general, modeles, ajoute: c[f.id]?.ajoute || new Date().toISOString(), priorite: c[f.id]?.priorite ?? ordre.length };
   ecrireJson('cles.json', c);
+  // Brancher un cerveau, c'est vouloir l'utiliser : on sort du mode « sans IA ».
+  const conf = lireJson('config.json', {});
+  if (conf.ia?.fournisseur === 'aucune') ecrireJson('config.json', { ...conf, ia: { ...conf.ia, fournisseur: 'auto' } });
   detecte = null;
   return { fournisseur: f, modele: modeles.general, modeles };
 }
