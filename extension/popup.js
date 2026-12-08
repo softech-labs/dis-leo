@@ -55,7 +55,17 @@ async function ecranPrincipal() {
   const champ = el('input', { placeholder: 'Parle à Léo…', style: 'letter-spacing:normal;text-align:left' });
   champ.onkeydown = async e => { if (e.key !== 'Enter' || !champ.value.trim()) return; const q = champ.value; champ.value = ''; sortie.replaceChildren(el('div', { className: 'bulle', textContent: '…' }));
     try { const r = await api('/api/ext/discuter', { message: q }); sortie.replaceChildren(el('div', { className: 'bulle', textContent: r.texte })); } catch (er) { sortie.replaceChildren(el('p', { className: 'err', textContent: er.message })); } };
-  m.replaceChildren(voir, coller, champ, sortie, el('p', { className: 'doux', textContent: 'Léo ne clique jamais à ta place sur Envoyer, Publier ou Payer.' }));
+  const objectif = el('input', { placeholder: 'Ex. : explique-moi cette page et prépare une réponse', style: 'letter-spacing:normal;text-align:left' });
+  const main = el('button', { className: 'p', textContent: '🦁  Léo, prends la main' });
+  main.onclick = async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['agent.js'] });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, args: [objectif.value.trim() || 'Comprends cette page, explique-la-moi simplement et demande-moi ce que je veux faire.'], func: o => window.__leoAgent?.lancer(o) });
+      window.close();
+    } catch (e) { sortie.replaceChildren(el('p', { className: 'err', textContent: 'Je ne peux pas agir sur cette page (page système du navigateur).' })); }
+  };
+  m.replaceChildren(objectif, main, voir, coller, champ, sortie, el('p', { className: 'doux', textContent: 'Léo ne clique jamais à ta place sur Envoyer, Publier ou Payer.' }));
 }
 
 get('jeton').then(j => j ? ecranPrincipal() : ecranAppairage());

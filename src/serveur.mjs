@@ -77,6 +77,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         if (!ext.autorise(req.headers['x-leo-ext'])) return rep(401, { erreur: 'Extension non appairée' });
         if (req.method === 'GET' && u.pathname === '/api/ext/etat') return rep(200, { ok: true, brouillon: ext.dernierBrouillon() });
         if (req.method === 'POST' && u.pathname === '/api/ext/page') return rep(200, await ext.regarder(await corps(req)));
+        if (req.method === 'POST' && u.pathname === '/api/ext/agent') return rep(200, await ext.agent(await corps(req)));
         if (req.method === 'POST' && u.pathname === '/api/ext/discuter') { const { message } = await corps(req); return rep(200, await repondre(String(message || '').slice(0, 2000))); }
         return rep(404, { erreur: 'Introuvable' });
       }

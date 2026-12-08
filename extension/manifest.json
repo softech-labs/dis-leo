@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Dis Léo",
-  "version": "0.1.0",
-  "description": "Léo dans ton navigateur : il regarde la page que tu lui montres, prépare tes messages et les colle pour toi. Tu cliques toi-même sur Envoyer.",
+  "version": "0.2.0",
+  "description": "Léo dans ton navigateur : il regarde la page, la parcourt devant toi, t'explique, te pose ses questions et prépare la suite. Tu cliques toi-même sur Envoyer, Publier ou Payer.",
   "action": { "default_popup": "popup.html", "default_title": "Dis Léo", "default_icon": "icone.png" },
   "icons": { "128": "icone.png" },
+  "background": { "service_worker": "fond.js" },
   "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["http://127.0.0.1:4747/*"]
+  "host_permissions": ["http://127.0.0.1:4747/*"],
+  "web_accessible_resources": [{ "resources": ["icone.png"], "matches": ["<all_urls>"] }],
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+L" }, "description": "Ouvrir Léo" } }
 }

@@ -36,6 +36,7 @@ Page : ${String(titre).slice(0, 200)} (${String(url).slice(0, 300)})
 ${selection ? 'Passage sélectionné' : 'Contenu'} : ${extrait}
 
 En français simple : 1) dis en 2 phrases ce que c’est ; 2) propose 1 à 3 actions concrètes que tu peux préparer pour lui (brouillon de réponse, rappel, résumé à garder…). Court.`, { repli: null });
+  if (t) { const l = lireJson('pages-vues.json', []); l.unshift({ url: String(url).slice(0, 500), titre: String(titre).slice(0, 200), resume: t.slice(0, 1500), quand: new Date().toISOString() }); ecrireJson('pages-vues.json', l.slice(0, 10)); }
   return { texte: t || 'Je n’ai pas de cerveau branché pour lire cette page. Branche-en un sur mon tableau (« branche un cerveau »).' };
 }
 
@@ -43,4 +44,51 @@ En français simple : 1) dis en 2 phrases ce que c’est ; 2) propose 1 à 3 act
 export function dernierBrouillon() {
   const c = cartes().filter(x => x.module === 'linkedin' && x.statut === 'attente' && x.donnees?.texte).pop();
   return c ? { titre: c.titre, texte: c.donnees.texte } : null;
+}
+
+// ---------- « Léo prend la main » : un pas de réflexion à chaque tour ----------
+function memoriser(page, resume) {
+  const l = lireJson('pages-vues.json', []);
+  l.unshift({ url: String(page.url).slice(0, 500), titre: String(page.titre).slice(0, 200), resume: String(resume || '').slice(0, 1500), quand: new Date().toISOString() });
+  ecrireJson('pages-vues.json', l.slice(0, 10));
+}
+export const pagesVues = () => lireJson('pages-vues.json', []);
+
+function lireJsonIA(t) {
+  const m = String(t || '').replace(/```(json)?/g, '').match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try { return JSON.parse(m[0]); } catch { return null; }
+}
+
+export async function agent({ objectif, tour = 0, page = {}, historique = [], reponses = [] }) {
+  const elements = (page.elements || []).slice(0, 140);
+  const liste = elements.map(e => `${e.id}|${e.role}|${e.texte}${e.risque ? '|⚠ action irréversible' : ''}${e.sensible ? '|🔒 sensible' : ''}`).join('\n');
+  const consigne = `Tu es Léo, un assistant qui pilote le navigateur de l’utilisateur À SA DEMANDE et sous ses yeux.
+Objectif de l’utilisateur : ${String(objectif).slice(0, 500)}
+Page : ${String(page.titre).slice(0, 200)} — ${String(page.url).slice(0, 300)}
+Texte visible (extrait) : ${String(page.texte || '').replace(/\s+/g, ' ').slice(0, 4000)}
+Éléments (id|rôle|texte) :
+${liste}
+Tours précédents : ${JSON.stringify(historique).slice(0, 1500)}
+Réponses de l’utilisateur depuis le dernier tour : ${JSON.stringify(reponses)}
+
+Règles strictes :
+- Réponds UNIQUEMENT par un objet JSON : {"dire": "...", "question": "..." ou null, "attendre": true/false, "actions": [{"type": "lire"|"surligner"|"defiler"|"ecrire"|"cliquer", "id": n, "texte": "..."}], "fini": true/false}
+- "dire" : en français simple, 3 phrases max. Au premier tour, explique ce qu’est la page et ce que tu y vois d’utile pour lui.
+- Pose une question seulement si tu en as besoin ; mets "attendre": true seulement si tu ne peux rien faire sans la réponse.
+- Jamais "cliquer" sur un élément ⚠ (envoyer, publier, payer, supprimer, valider…) : dis à l’utilisateur de le faire lui-même.
+- Jamais "ecrire" dans un champ 🔒. N’invente aucune information sur l’utilisateur.
+- 5 actions maximum. "fini": true quand l’objectif est atteint ou qu’il ne reste que des actions pour l’utilisateur.`;
+  const brut = await rediger(consigne, { repli: null });
+  let p = lireJsonIA(brut);
+  if (!p) {
+    const titres = elements.filter(e => /^h[12]$/.test(e.role)).slice(0, 4).map(e => e.texte).join(' · ');
+    p = brut ? { dire: String(brut).slice(0, 600), question: null, attendre: true, actions: [], fini: false }
+      : { dire: `Je vois « ${page.titre} »${titres ? ` : ${titres}` : ''}. Sans cerveau branché, je ne peux pas aller plus loin.`, question: 'Branche un cerveau sur mon tableau (« branche un cerveau »), puis relance-moi.', attendre: false, actions: [], fini: true };
+  }
+  const ids = new Set(elements.map(e => e.id));
+  p.actions = (Array.isArray(p.actions) ? p.actions : []).filter(a => ['lire', 'surligner', 'defiler', 'ecrire', 'cliquer'].includes(a?.type) && (a.type === 'defiler' || ids.has(Number(a.id))))
+    .filter(a => { const e = elements.find(x => x.id === Number(a.id)); return !(a.type === 'cliquer' && e?.risque) && !(a.type === 'ecrire' && e?.sensible); }).slice(0, 5);
+  if (tour === 0 || p.fini) memoriser(page, p.dire);
+  return { dire: String(p.dire || '').slice(0, 800), question: p.question ? String(p.question).slice(0, 300) : null, attendre: !!p.attendre, actions: p.actions, fini: !!p.fini };
 }

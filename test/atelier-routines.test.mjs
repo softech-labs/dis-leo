@@ -224,3 +224,18 @@ test('Extension : code à usage unique, jeton révocable', async () => {
   assert.throws(() => E.appairer(code), /invalide/, 'le code ne sert qu’une fois');
   E.revoquer(); assert.ok(!E.autorise(j));
 });
+
+test('Léo prend la main : jamais de clic sur Envoyer/Payer, jamais d’écriture dans un champ sensible', async () => {
+  const E = await import('../src/extension.mjs');
+  const vrai = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'faux' }] }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: '```json\n' + JSON.stringify({ dire: 'Un message de Paul.', question: 'On répond ?', attendre: false, fini: false, actions: [{ type: 'ecrire', id: 2, texte: 'Bonjour' }, { type: 'ecrire', id: 4, texte: 'secret' }, { type: 'cliquer', id: 3 }, { type: 'cliquer', id: 99 }, { type: 'lire', id: 0 }] }) + '\n```' } }] }));
+  };
+  try {
+    const r = await E.agent({ objectif: 'réponds', page: { url: 'https://x', titre: 'Messagerie', texte: '…', elements: [{ id: 0, role: 'h1', texte: 'Paul' }, { id: 2, role: 'champ:textarea', texte: 'Votre message' }, { id: 3, role: 'bouton', texte: 'Envoyer', risque: true }, { id: 4, role: 'champ:password', texte: 'Mot de passe', sensible: true }] } });
+    assert.equal(r.dire, 'Un message de Paul.'); assert.equal(r.question, 'On répond ?');
+    assert.deepEqual(r.actions.map(a => `${a.type}:${a.id}`), ['ecrire:2', 'lire:0']);
+    assert.match(E.pagesVues()[0].resume, /Paul/, 'les autres IA peuvent savoir ce que Léo a vu');
+  } finally { globalThis.fetch = vrai; }
+});

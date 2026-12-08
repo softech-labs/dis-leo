@@ -283,6 +283,13 @@ async function majProspectOutil(args) {
   return `Contact à jour : ${p.nom} (${p.aRepondu ? 'a répondu' : 'pas encore répondu'}, statut ${p.statut}${p.relancerApres ? `, relance dès ${p.relancerApres}` : ''}).`;
 }
 
+async function pageActuelle() {
+  const { pagesVues } = await import('./extension.mjs');
+  const l = pagesVues();
+  if (!l.length) return 'Léo n’a regardé aucune page récemment. L’utilisateur peut cliquer sur « Léo, regarde cette page » ou « Léo, prends la main » dans son navigateur.';
+  return l.slice(0, 3).map((p, i) => `${i ? 'Avant' : 'Page actuelle'} : ${p.titre}\n${p.url}\nVue le ${p.quand}\nCe que Léo en a compris : ${p.resume}`).join('\n\n');
+}
+
 async function statut({ id }) {
   const c = cartes().find(x => x.id === id);
   return c ? reponseCarte(c) : 'Carte introuvable.';
@@ -399,6 +406,9 @@ export const OUTILS = [
   { name: 'leo_prospect_maj', annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, fn: majProspectOutil,
     description: 'Ajoute ou met à jour un contact suivi (après un échange LinkedIn ou email). statut : chaud, actif, a-repondre (c’est à l’utilisateur de répondre), froid, clos. Dates au format AAAA-MM-JJ.',
     inputSchema: { type: 'object', required: ['nom'], properties: { nom: { type: 'string' }, entreprise: { type: 'string' }, role: { type: 'string' }, aRepondu: { type: 'boolean' }, dernierContact: { type: 'string' }, relancerApres: { type: 'string' }, statut: { type: 'string', enum: ['chaud', 'actif', 'a-repondre', 'froid', 'clos'] }, contexte: { type: 'string' }, prochaineAction: { type: 'string' }, canal: { type: 'string', enum: ['linkedin', 'email'] }, email: { type: 'string' }, url: { type: 'string' }, note: { type: 'string', description: 'Ajoutée à l’historique, datée.' } } } },
+  { name: 'leo_page_actuelle', annotations: lecture, fn: pageActuelle,
+    description: 'Ce que l’utilisateur regarde dans son navigateur, déjà lu et résumé par Léo (titre, adresse, ce qu’il en a compris). Évite de demander une capture d’écran : appelle cet outil.',
+    inputSchema: { type: 'object', properties: {} } },
   { name: 'leo_inventaire', annotations: lecture, fn: inventaireIA,
     description: 'Ce que Léo possède et ce qui lui manque : IA locale, logiciels, modèles, outils MCP. À consulter avant de recommander un outil.',
     inputSchema: { type: 'object', properties: {} } },
