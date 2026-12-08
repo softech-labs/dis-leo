@@ -195,11 +195,12 @@ Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante
       choix: [...reco.slice(0, 3).map(f => `Brancher ${f.nom.split(/[ (]/)[0]}`), 'Installer sur mon PC', 'Comparer tous les cerveaux'], humeur: 'explique',
       cle: 'reco-cerveau:' + reco.slice(0, 3).map(f => f.id).join(','), court: `Comme proposé tout à l’heure : ${reco[0].nom}. On le branche ?` };
   },
-  extension: async () => {
+  extension: async (t = '') => {
     const { nouveauCode } = await import('./extension.mjs');
     const { fileURLToPath } = await import('node:url');
     const dossier = fileURLToPath(new URL('../extension', import.meta.url)).replace(/[\\/]$/, '');
-    const v = guides.commencer('extension', null, { navigateur: nav.choisi() || 'chrome', dossier, code: nouveauCode() });
+    const cite = /opera ?gx/i.test(t) ? 'operagx' : ['edge', 'opera', 'brave', 'firefox', 'vivaldi', 'chrome'].find(x => new RegExp(x, 'i').test(t));
+    const v = guides.commencer('extension', null, { navigateur: cite || nav.choisi() || 'chrome', dossier, code: nouveauCode() });
     return { texte: `Je vais vivre dans ton navigateur : tu me montres une page, je la comprends et je te prépare la suite. Je ne clique jamais sur Envoyer, Publier ou Payer à ta place. 5 petites étapes.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
   },
   navigateur: async (t) => {

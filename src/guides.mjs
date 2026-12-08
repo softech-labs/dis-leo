@@ -32,19 +32,27 @@ export function guideCerveau(id = 'openrouter') {
     ],
   };
 }
-// Guide d'installation de l'extension, adapté au navigateur choisi.
-const PAGES_EXT = { chrome: 'chrome://extensions', edge: 'edge://extensions', opera: 'opera://extensions', operagx: 'opera://extensions', brave: 'brave://extensions', vivaldi: 'vivaldi://extensions' };
+// Guide d'installation de l'extension, adapté à CHAQUE navigateur (adresse, emplacement des boutons).
+export const NAV_EXT = {
+  chrome: { nom: 'Chrome', page: 'chrome://extensions', dev: 'Tout en haut à droite de la page, active l’interrupteur « Mode développeur » (il devient bleu).', charger: '« Charger l’extension non empaquetée » (en haut à gauche)', epingle: 'l’icône en forme de pièce de puzzle, en haut à droite', ill: 'chrome' },
+  brave: { nom: 'Brave', page: 'brave://extensions', dev: 'Tout en haut à droite de la page, active l’interrupteur « Mode développeur ».', charger: '« Charger l’extension non empaquetée » (en haut à gauche)', epingle: 'l’icône en forme de pièce de puzzle, en haut à droite', ill: 'chrome' },
+  vivaldi: { nom: 'Vivaldi', page: 'vivaldi://extensions', dev: 'En haut à droite de la page, active « Mode développeur ».', charger: '« Charger l’extension non empaquetée »', epingle: 'l’icône des extensions dans la barre d’adresse', ill: 'chrome' },
+  edge: { nom: 'Edge', page: 'edge://extensions', dev: 'Dans la colonne de GAUCHE, tout en bas, active l’interrupteur « Mode développeur ». (Si tu ne vois pas la colonne, agrandis la fenêtre.)', charger: '« Charger l’extension décompressée » (en haut)', epingle: 'l’icône en forme de pièce de puzzle, à droite de la barre d’adresse, puis l’œil à côté de « Dis Léo »', ill: 'edge' },
+  opera: { nom: 'Opera', page: 'opera://extensions', dev: 'Tout en haut à droite de la page, active l’interrupteur « Mode développeur ».', charger: '« Charger l’extension non empaquetée » (en haut à gauche)', epingle: 'l’icône en forme de cube, à droite de la barre d’adresse, puis l’épingle', ill: 'chrome' },
+  operagx: { nom: 'Opera GX', page: 'opera://extensions', dev: 'Tout en haut à droite de la page, active l’interrupteur « Mode développeur ».', charger: '« Charger l’extension non empaquetée »', epingle: 'l’icône en forme de cube, à droite de la barre d’adresse', ill: 'chrome' },
+  firefox: { nom: 'Firefox', page: 'about:debugging#/runtime/this-firefox', dev: 'Sur Firefox, pas de Mode développeur à activer : cette page en tient lieu. Passe à l’étape suivante.', charger: '« Charger un module complémentaire temporaire… », puis choisis le fichier manifest.json dans le dossier', epingle: 'l’icône en forme de pièce de puzzle, en haut à droite', ill: 'firefox', note: 'Sur Firefox, l’extension reste active jusqu’à la fermeture du navigateur (une version permanente viendra plus tard).' },
+};
 export function guideExtension({ navigateur, dossier, code } = {}) {
-  const page = PAGES_EXT[navigateur] || 'chrome://extensions';
+  const n = NAV_EXT[navigateur] || NAV_EXT.chrome;
   return {
-    titre: 'Mettre Léo dans ton navigateur',
-    fin: 'Léo est dans ton navigateur ! Sur n’importe quelle page, clique sur sa tête en haut à droite : « Léo, regarde cette page », ou « Coller » pour placer un brouillon là où tu écris.',
+    titre: `Mettre Léo dans ${n.nom}`,
+    fin: `Léo est dans ${n.nom} ! Sur n’importe quelle page, clique sur sa tête en haut à droite : « Léo, regarde cette page », ou « Coller » pour placer un brouillon là où tu écris.${n.note ? ' ' + n.note : ''}`,
     etapes: [
-      { illustration: 'ext-page', texte: `Dans ton navigateur, clique dans la barre d’adresse, tape ${page} puis Entrée. (Je ne peux pas ouvrir cette page moi-même : le navigateur l’interdit.)`, verifier: 'Tu vois la page « Extensions » ?', aide: `Copie exactement ${page} dans la barre d’adresse tout en haut, puis appuie sur Entrée.` },
-      { illustration: 'ext-dev', texte: 'En haut à droite de cette page, active l’interrupteur « Mode développeur » (Developer mode).', verifier: 'L’interrupteur est activé et de nouveaux boutons sont apparus ?', aide: 'Sur Opera, l’interrupteur est en haut à droite aussi. Sur Edge, il est dans le menu de gauche, tout en bas.' },
-      { illustration: 'ext-charger', texte: `Clique sur « Charger l’extension non empaquetée » (Load unpacked), puis choisis ce dossier :\n${dossier}`, bouton: null, copie: dossier, verifier: 'Tu vois « Dis Léo » dans la liste des extensions ?', aide: 'Dans la fenêtre qui s’ouvre, colle le chemin du dossier dans la barre du haut (je l’ai copié pour toi avec le bouton), puis clique sur « Sélectionner un dossier ».' },
-      { illustration: 'ext-epingle', texte: 'Clique sur l’icône en forme de pièce de puzzle en haut à droite du navigateur, puis sur l’épingle à côté de « Dis Léo ». Ma tête reste ainsi toujours visible.', verifier: 'Tu vois ma tête en haut à droite ?' },
-      { illustration: 'coller', texte: `Clique sur ma tête dans le navigateur et tape ce code : ${code}\n(Il marche 10 minutes, une seule fois.)`, verifier: 'Ça affiche « Léo, regarde cette page » ?', aide: 'Si le code a expiré, écris-moi « connecte mon navigateur » : je t’en donne un nouveau.' },
+      { illustration: `ext-page-${n.ill}`, texte: `Dans ${n.nom}, clique dans la barre d’adresse tout en haut, efface ce qui est écrit, tape ${n.page} puis Entrée. (Le navigateur m’interdit d’ouvrir cette page moi-même : je te copie l’adresse.)`, copie: n.page, copieLabel: 'Copier l’adresse', verifier: 'Tu vois la page « Extensions » ?', aide: `Attention : la boutique d’extensions (Chrome Web Store, Microsoft Add-ons…) n’est PAS la bonne page. Il faut taper exactement ${n.page} dans la barre d’adresse, celle où s’écrivent les adresses des sites, puis appuyer sur Entrée.` },
+      { illustration: `ext-dev-${n.ill}`, texte: n.dev, verifier: 'C’est activé, et de nouveaux boutons sont apparus ?', aide: n.ill === 'edge' ? 'Sur Edge, regarde la colonne de gauche de la page Extensions : tout en bas, il y a « Mode développeur » avec un interrupteur.' : 'Cherche un petit interrupteur avec les mots « Mode développeur » (ou « Developer mode ») tout en haut à droite de la page Extensions.' },
+      { illustration: `ext-charger-${n.ill}`, texte: `Clique sur ${n.charger}. Une fenêtre s’ouvre : colle ce chemin dans la barre du haut puis Entrée, et clique sur « Sélectionner un dossier » :\n${dossier}`, copie: dossier, copieLabel: 'Copier le chemin', verifier: 'Tu vois « Dis Léo » dans la liste des extensions ?', aide: 'Si un message d’erreur s’affiche, vérifie que tu as choisi le dossier « extension » lui-même (celui qui contient manifest.json), pas le dossier au-dessus.' },
+      { illustration: 'ext-epingle', texte: `Clique sur ${n.epingle}, puis épingle « Dis Léo ». Ma tête reste ainsi toujours visible.`, verifier: 'Tu vois ma tête en haut à droite ?' },
+      { illustration: 'coller', texte: `Clique sur ma tête et tape ce code : ${code}\n(Il marche 10 minutes, une seule fois.)`, verifier: 'Ça affiche « Léo, regarde cette page » ?', aide: 'Si le code a expiré, écris-moi « connecte mon navigateur » : je t’en donne un nouveau.' },
     ],
   };
 }
@@ -83,7 +91,7 @@ export const enCours = () => etat();
 export function vue(g = etat()) {
   if (!g) return null;
   const G = definition(g), e = G.etapes[g.etape];
-  return { id: g.id, fournisseur: g.fournisseur || null, copie: e.copie || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
+  return { id: g.id, fournisseur: g.fournisseur || null, copie: e.copie || null, copieLabel: e.copieLabel || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
 }
 export function commencer(id, fournisseurId, extra = {}) {
   if (!GUIDES[id] && !['cerveau', 'extension'].includes(id)) throw new Error('Guide inconnu.');
