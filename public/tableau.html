@@ -106,6 +106,16 @@ h2 .tout{margin-left:auto;border:0;background:var(--oui);color:#fff;padding:6px 
 @keyframes points{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 
 .guide{margin:4px 0 10px;padding:12px 14px;border:1px solid var(--lilas);border-radius:16px;background:color-mix(in srgb,var(--lilas) 7%,var(--carte))}
+.guide .illus{margin:2px 0 10px;background:#fff;border-radius:12px;padding:6px}.guide .ill{width:100%;height:auto;display:block}
+.ill .anneau{animation:anneau 1.6s ease-in-out infinite}.ill .anneau2{animation:anneau 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes anneau{0%,100%{opacity:.25}50%{opacity:1}}
+.ill .curseur{animation:curseur 3s ease-in-out infinite}@keyframes curseur{0%{transform:translate(120px,100px)}60%,100%{transform:translate(262px,52px)}}
+.ill .q{animation:q 4s infinite}.ill .bulb{animation:bulb 4s infinite}@keyframes q{0%,45%{opacity:1}55%,100%{opacity:0}}@keyframes bulb{0%,45%{opacity:0}55%,100%{opacity:1;filter:drop-shadow(0 0 6px #ffd54a)}}
+.ill .cle{animation:cle 4s ease-in-out infinite}@keyframes cle{0%,30%{transform:translate(205px,62px)}50%,100%{transform:translate(150px,62px) rotate(-10deg)}}
+.ill .f2{animation:f2 6s infinite}.ill .f3{animation:f3 6s infinite}@keyframes f2{0%,25%{opacity:0}35%,100%{opacity:1}}@keyframes f3{0%,55%{opacity:0}65%,100%{opacity:1}}
+.ill .fleche{animation:fleche 1.4s ease-in-out infinite}@keyframes fleche{0%,100%{transform:translateX(0)}50%{transform:translateX(8px)}}
+.ill .ok{animation:okk 2.8s infinite}@keyframes okk{0%,60%{opacity:0}70%,100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ill *{animation:none!important}}
 .guide .progres{display:flex;gap:6px;margin-bottom:10px}.guide .progres span{flex:1;height:5px;border-radius:9px;background:var(--ligne)}.guide .progres span.ok{background:var(--lilas)}
 .guide .boutons{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.guide button{border:1px solid var(--ligne);background:var(--carte);padding:8px 12px;border-radius:11px;cursor:pointer;font-size:14px}
 .guide .ouvrir{background:var(--lilas);border-color:var(--lilas);color:#fff}.guide .fait{background:var(--oui);border-color:var(--oui);color:#fff}.guide .stop{color:var(--doux)}.guide small{color:var(--doux)}
@@ -319,17 +329,20 @@ async function montrer(id){
 const fil=$('#fil');
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
 async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await parler(bulle('lion'),texte||'…');
+  const pu=$('#puces');if(pu)pu.hidden=!!guide;
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
-    const g=el('div',{class:'guide'},el('div',{class:'progres'},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
+    const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
+    if(guide.illustration&&ILLUS[guide.illustration]){const d=document.createElement('div');d.className='illus';d.innerHTML=ILLUS[guide.illustration];g.append(d)}
     const bt=el('div',{class:'boutons'});
     if(guide.bouton)bt.append(el('button',{class:'ouvrir',onclick:()=>window.open(guide.bouton.url,'_blank','noopener')},guide.bouton.label+' ↗'));
-    if(guide.attend)bt.append(el('small',{},'Colle-le dans la zone en bas, puis Entrée.'));
-    else bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer('C’est fait')}},guide.etape===guide.total?'C’est fait, terminer':'C’est fait, étape suivante'));
+    if(guide.verifier){bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer('Oui')}},'Oui, c’est bon'),el('button',{onclick:()=>{g.remove();envoyer('Je bloque')}},'Je bloque'));}
+    else if(guide.attend)bt.append(el('button',{class:'fait',onclick:()=>collerPressePapiers(guide.attend)},guide.attend==='zapier'?'Coller l’adresse':'Coller ma clé'));
+    else bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer(guide.suite||'C’est fait')}},guide.suite||'C’est fait'));
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
-    g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;if(guide.attend)$('#saisie').focus();}
+    g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
   if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
   if(carte)montrer(carte);}
-async function envoyer(m){m=m.trim();if(!m)return;bulle('moi',m);$('#saisie').value='';
+async function envoyer(m){m=m.trim();if(!m)return;bulle('moi',masquer(m));$('#saisie').value='';
   humeur('reflechit');const r=await api('discuter',{message:m}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));
   await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide);}
 $('#fEcrire').onsubmit=e=>{e.preventDefault();envoyer($('#saisie').value)};
@@ -397,6 +410,36 @@ async function suivre(){if(suiviActif)return;suiviActif=true;
   suiviActif=false;}
 
 /* ================= TABLEAU ================= */
+
+const ILLUS={
+'cerveau-intro':`<svg viewBox="0 0 320 120" class="ill"><defs><radialGradient id="gb" cx=".5" cy=".4"><stop offset="0" stop-color="#fff6c8"/><stop offset="1" stop-color="#ffd54a"/></radialGradient></defs>
+ <g class="lionmini" transform="translate(48 70)"><g fill="#f3e3c3">${[0,45,90,135,180,225,270,315].map(a=>`<circle r="13" cx="${Math.cos(a*Math.PI/180)*26}" cy="${Math.sin(a*Math.PI/180)*26}"/>`).join('')}</g><circle r="24" fill="#fbf3e6"/><circle cx="-8" cy="-3" r="3" fill="#2b2140"/><circle cx="8" cy="-3" r="3" fill="#2b2140"/><path d="M-5 9q5 5 10 0" stroke="#2b2140" stroke-width="2" fill="none"/></g>
+ <g transform="translate(110 22)"><rect width="74" height="42" rx="18" fill="#fff" stroke="#d9d3ea"/><circle cx="-6" cy="48" r="5" fill="#fff" stroke="#d9d3ea"/><text class="q" x="37" y="30" text-anchor="middle" font-size="24" font-weight="700" fill="#9a8fc2">?</text><g class="bulb"><circle cx="37" cy="20" r="11" fill="url(#gb)"/><rect x="32" y="31" width="10" height="6" rx="2" fill="#b9b0d6"/></g></g>
+ <g class="cle" transform="translate(205 62)"><circle r="12" fill="none" stroke="#8b7cf6" stroke-width="5"/><rect x="10" y="-3" width="40" height="6" rx="3" fill="#8b7cf6"/><rect x="38" y="3" width="5" height="9" fill="#8b7cf6"/><rect x="28" y="3" width="5" height="7" fill="#8b7cf6"/></g>
+ <text x="235" y="104" text-anchor="middle" font-size="11" fill="#6b6385">la clé = le badge</text><text x="48" y="114" text-anchor="middle" font-size="11" fill="#6b6385">Léo</text></svg>`,
+'openrouter-compte':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="300" height="22" rx="10" fill="#f1eef9"/><circle cx="24" cy="19" r="3" fill="#e6a0a0"/><circle cx="34" cy="19" r="3" fill="#e8d28c"/><circle cx="44" cy="19" r="3" fill="#a5d6a7"/><rect x="60" y="13" width="140" height="12" rx="6" fill="#fff"/><text x="68" y="22" font-size="9" fill="#6b6385">openrouter.ai</text>
+ <text x="24" y="52" font-size="12" font-weight="700" fill="#2b2140">OpenRouter</text><rect x="24" y="64" width="150" height="7" rx="3" fill="#eceaf3"/><rect x="24" y="78" width="110" height="7" rx="3" fill="#eceaf3"/>
+ <g class="cible"><rect x="236" y="40" width="62" height="22" rx="11" fill="#2b2140"/><text x="267" y="55" text-anchor="middle" font-size="10" fill="#fff">Sign in</text><rect class="anneau" x="232" y="36" width="70" height="30" rx="15" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
+ <path class="curseur" d="M0 0l0 16 4-4 3 7 3-1-3-7 6 0z" fill="#2b2140" stroke="#fff"/></svg>`,
+'openrouter-cle':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="24" y="30" font-size="12" font-weight="700" fill="#2b2140">API Keys</text>
+ <g class="f1"><rect x="230" y="17" width="66" height="20" rx="6" fill="#2b2140"/><text x="263" y="31" text-anchor="middle" font-size="10" fill="#fff">Create</text><rect class="anneau" x="226" y="13" width="74" height="28" rx="9" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
+ <g class="f2"><text x="24" y="58" font-size="9" fill="#6b6385">Name</text><rect x="24" y="62" width="150" height="18" rx="5" fill="#fff" stroke="#d9d3ea"/><text x="30" y="75" font-size="10" fill="#2b2140">Dis Léo</text></g>
+ <g class="f3"><rect x="24" y="88" width="230" height="18" rx="5" fill="#f1eef9"/><text x="30" y="101" font-size="10" font-family="monospace" fill="#2b2140">sk-or-v1-7f3a…c91e</text><g class="anneau2"><rect x="262" y="86" width="24" height="22" rx="6" fill="#8b7cf6"/><rect x="268" y="91" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="271" y="94" width="9" height="11" rx="2" fill="#8b7cf6" stroke="#fff" stroke-width="1.6"/></g></g></svg>`,
+'coller':`<svg viewBox="0 0 320 110" class="ill"><g transform="translate(60 18)"><rect width="56" height="72" rx="8" fill="#fff" stroke="#8b7cf6" stroke-width="3"/><rect x="16" y="-6" width="24" height="12" rx="4" fill="#8b7cf6"/><rect x="10" y="22" width="36" height="5" rx="2" fill="#d9d3ea"/><rect x="10" y="34" width="28" height="5" rx="2" fill="#d9d3ea"/></g>
+ <g class="fleche"><path d="M135 54h50" stroke="#8b7cf6" stroke-width="4" stroke-linecap="round"/><path d="M180 44l12 10-12 10" fill="none" stroke="#8b7cf6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+ <g transform="translate(240 54)"><g fill="#f3e3c3">${[0,60,120,180,240,300].map(a=>`<circle r="12" cx="${Math.cos(a*Math.PI/180)*22}" cy="${Math.sin(a*Math.PI/180)*22}"/>`).join('')}</g><circle r="20" fill="#fbf3e6"/><circle cx="-7" cy="-3" r="2.6" fill="#2b2140"/><circle cx="7" cy="-3" r="2.6" fill="#2b2140"/><path d="M-5 7q5 5 10 0" stroke="#2b2140" stroke-width="2" fill="none"/><g class="ok"><circle cx="22" cy="-22" r="10" fill="#1f9d63"/><path d="M17-22l4 4 7-8" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></g></g></svg>`,
+'zapier-serveur':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="84" height="104" rx="10" fill="#fdf3ec"/><text x="22" y="30" font-size="10" font-weight="700" fill="#ff4a00">zapier MCP</text>
+ <g class="cible"><rect x="20" y="40" width="66" height="20" rx="6" fill="#ff4a00"/><text x="53" y="54" text-anchor="middle" font-size="9" fill="#fff">+ Add MCP Server</text><rect class="anneau" x="16" y="36" width="74" height="28" rx="9" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
+ <text x="110" y="34" font-size="10" fill="#6b6385">Choose your AI agent</text>${['Claude','ChatGPT','Cursor','Other'].map((n,i)=>`<g><rect x="${110+i*49}" y="44" width="44" height="22" rx="6" fill="${n==='Other'?'#efeafe':'#f6f5fa'}" stroke="${n==='Other'?'#8b7cf6':'#e3e0ee'}" ${n==='Other'?'stroke-width="2.5" class="anneau"':''}/><text x="${132+i*49}" y="58" text-anchor="middle" font-size="9" fill="#2b2140">${n}</text></g>`).join('')}
+ <rect x="110" y="80" width="150" height="18" rx="5" fill="#fff" stroke="#d9d3ea"/><text x="116" y="93" font-size="10" fill="#2b2140">Dis Léo</text></svg>`,
+'zapier-jeton':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/>${['Tools','Connect','History'].map((n,i)=>`<text x="${30+i*60}" y="30" font-size="10" fill="${n==='Connect'?'#2b2140':'#9a93b3'}" font-weight="${n==='Connect'?700:400}">${n}</text>`).join('')}<rect x="88" y="34" width="44" height="3" rx="1" fill="#ff4a00"/>
+ <g class="f1"><rect x="24" y="48" width="100" height="22" rx="6" fill="#ff4a00"/><text x="74" y="63" text-anchor="middle" font-size="10" fill="#fff">Generate token</text><rect class="anneau" x="20" y="44" width="108" height="30" rx="9" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
+ <g class="f3"><rect x="24" y="82" width="240" height="18" rx="5" fill="#f1eef9"/><text x="30" y="95" font-size="9" font-family="monospace" fill="#2b2140">mcp.zapier.com/api/v1/connect?token=…</text><g class="anneau2"><rect x="272" y="80" width="24" height="22" rx="6" fill="#8b7cf6"/><rect x="278" y="85" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/></g></g></svg>`,
+};
+function masquer(t){return t.replace(/(sk-or-v1-|sk-|gsk_)[\w-]{8,}/g,(m,p)=>p+'••••'+m.slice(-4)).replace(/(token=)[\w.-]{6,}/g,'$1••••')}
+async function collerPressePapiers(type){try{const t=(await navigator.clipboard.readText()).trim();
+  if(!t){dire('Ton presse-papiers est vide : retourne copier la clé, puis reclique ici.','question');return}
+  envoyer(type==='zapier'&&!/^https?:/.test(t)?t:t);}catch{dire('Ton navigateur ne me laisse pas lire le presse-papiers. Clique dans la zone « Parle à Léo » en bas, fais Ctrl+V puis Entrée.','explique');$('#saisie').focus()}}
 const LIBELLES={'corbeille-leo':'Mettre de côté','corbeille-windows':'Corbeille','definitif':'Supprimer'};
 let empreinte='',dejaVues=new Set(),ouverts=new Set(),lesCartes=[];
 const masques=new Set((()=>{try{return JSON.parse(localStorage.getItem('leo-masques')||'[]')}catch{return[]}})());

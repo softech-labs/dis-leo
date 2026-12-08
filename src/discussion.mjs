@@ -229,10 +229,11 @@ export async function repondre(message) {
   const brut = String(message || '');
   // Un guide pas à pas est en cours : Léo suit l'utilisateur étape par étape.
   if (guides.enCours()) {
-    if (/^\s*(c.?est fait|fait|ok|okay|d.?accord|suivant|[ée]tape suivante|continue|next|termin[ée]|voil[aà])\b/i.test(brut) && !/https?:|sk-|gsk_/i.test(brut)) {
+    if (/^\s*(c.?est fait|fait|ok|okay|oui|d.?accord|suivant|[ée]tape suivante|continue|next|termin[ée]|voil[aà]|c.?est parti)\b/i.test(brut) && !/https?:|sk-|gsk_/i.test(brut)) {
       const v = guides.suivant();
       return v.fini ? { texte: v.texte, humeur: 'joie' } : { texte: guides.formuler(v), guide: v, humeur: 'explique' };
     }
+    if (/^\s*(je bloque|bloqu|j.?y arrive pas|je n.?y arrive pas|aide|help|perdu|je comprends? pas|non\b)/i.test(brut)) return { texte: guides.aide(), guide: guides.vue(), humeur: 'explique' };
     if (/^\s*(annule|stop|arr[eê]te|quitte|plus tard)/i.test(brut)) { guides.arreter(); return { texte: 'D’accord, on arrête le guide. Tu pourras le reprendre quand tu veux.', humeur: 'content' }; }
     const err = guides.erreur(brut);
     if (err) { const v = guides.vue(); return { texte: err, guide: v, humeur: 'explique' }; }
@@ -250,7 +251,7 @@ export async function repondre(message) {
   const cle = /\b(sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,})\b/.exec(brut)?.[1];
   if (cle) {
     const id = /openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined;
-    try { const r = await enregistrerCle(cle, id); if (guides.enCours()?.id === 'cerveau') guides.arreter(); return { texte: `C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}. Rien à télécharger. Ta clé reste sur ton PC, et je ne la montre à personne, même pas à tes autres IA.`, humeur: 'joie' }; }
+    try { const r = await enregistrerCle(cle, id); if (guides.enCours()?.id === 'cerveau') guides.arreter(); const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}. Rien à télécharger. Ta clé reste sur ton PC, et je ne la montre à personne, même pas à tes autres IA.`, humeur: 'joie' }; }
     catch (e) { return { texte: e.message, humeur: 'desole' }; }
   }
   if (/cerveau|en ligne|online|openrouter|groq|\bqwen\b|local ou|besoin en local|t[ée]l[ée]charg\w* (un |le )?mod[eè]le/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);

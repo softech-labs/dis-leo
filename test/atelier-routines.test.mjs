@@ -160,9 +160,13 @@ test('Guides pas à pas : Zapier, avec les erreurs courantes expliquées', async
 test('Guides pas à pas : cerveau en ligne et Claude Desktop', async () => {
   (await import('../src/ia.mjs')).oublierCle('openrouter');
   const v = await repondre('branche un cerveau en ligne');
-  assert.equal(v.guide.id, 'cerveau'); assert.match(v.guide.bouton.url, /openrouter\.ai/);
-  assert.equal((await repondre('fait')).guide.etape, 2);
-  assert.equal((await repondre('fait')).guide.attend, 'cle');
+  assert.equal(v.guide.id, 'cerveau'); assert.equal(v.guide.illustration, 'cerveau-intro'); assert.equal(v.guide.total, 4);
+  const e2 = (await repondre('C’est parti')).guide;
+  assert.match(e2.bouton.url, /openrouter\.ai/); assert.match(e2.verifier, /en haut à droite/);
+  assert.match((await repondre('je bloque')).texte, /Sign in/, 'aide adaptée à l’étape');
+  assert.equal((await repondre('oui')).guide.etape, 3);
+  assert.equal((await repondre('oui')).guide.attend, 'cle');
+  assert.match((await repondre('sk-or-v1-••••••••')).texte, /version cachée/);
   assert.match((await repondre('sk-abcdefghijklmnopqrstuvwxyz')).texte, /ne vient pas d’OpenRouter/);
   await repondre('annule');
   assert.equal((await repondre('comment voir les outils de Léo dans Claude ?')).guide.id, 'claude');
