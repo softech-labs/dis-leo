@@ -1,0 +1,365 @@
+// Le lion discute. Sans IA : il comprend même avec des fautes (voir comprendre.mjs), 0 jeton, hors ligne.
+// Avec Ollama configuré : les questions libres partent vers l'IA locale.
+import { cartes, lireJson, ecrireJson, config } from './store.mjs';
+import { preparer } from './moteur.mjs';
+import { economies } from './outils.mjs';
+import { rediger, cerveau as moteurLocal, enregistrerCle, deviner as devinerCle, etatCerveaux } from './ia.mjs';
+import * as applis from './modules/applis.mjs';
+import { taille } from './modules/pc.mjs';
+
+import { comprendre } from './comprendre.mjs';
+import * as boutique from './modules/boutique.mjs';
+import { resumeCapacites } from './client-mcp.mjs';
+import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
+import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
+import { candidats, planifier } from './pilote.mjs';
+import * as sante from './modules/sante.mjs';
+import { ajouterCartes } from './store.mjs';
+import { rapportNonLu as rapportRoutine } from './modules/routines.mjs';
+import * as guides from './guides.mjs';
+import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
+const enAttente = () => cartes().filter(c => c.statut === 'attente');
+
+export function noterActivite(cle) {
+  const j = lireJson('activite.json', {});
+  j[cle] = Date.now();
+  ecrireJson('activite.json', j);
+}
+
+function resumeAttente() {
+  const l = enAttente();
+  if (!l.length) return { texte: 'Rien ne t’attend. Tu veux que je trie tes mails, que je cherche des offres ou que je fasse de la place sur ton PC ?', humeur: 'content' };
+  const parMod = {};
+  for (const c of l) parMod[c.module] = (parMod[c.module] || 0) + 1;
+  const noms = { ia: 'demande(s) d’une IA', boutique: 'outil(s) proposé(s)', applis: 'appli(s) à revoir', pc: 'carte(s) PC', emploi: 'offre(s)', mails: 'groupe(s) de mails' };
+  const liste = Object.entries(parMod).map(([m, n]) => `${n} ${noms[m] || m}`).join(', ');
+  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Je te montre la première.`, carte: l[0].id, humeur: 'explique' };
+}
+
+const EN_LIGNE_NOMS = 'OpenRouter, Groq ou Qwen officiel';
+const ACTIONS = {
+  salut: async () => {
+    const nom = config().profil.nom?.split(' ')[0];
+    const r = resumeAttente();
+    return { ...r, texte: `Salut${nom ? ' ' + nom : ''} ! ${r.texte}` };
+  },
+  merci: async () => ({ texte: 'Avec plaisir ! Je reste là, dis-moi si tu as autre chose.', humeur: 'joie' }),
+  attente: async () => resumeAttente(),
+  jetons: async () => {
+    const e = economies();
+    return { texte: e.appels ? `Les IA ont évité environ ${e.jetonsEvites.toLocaleString('fr-FR')} jetons grâce à moi, et ${e.cache} réponses sont venues du cache.` : 'Aucune IA ne m’a encore sollicité. Branche-moi à ChatGPT, Claude ou Qwen et je compterai les jetons évités.', humeur: 'joie' };
+  },
+  mails: async () => {
+    try { const r = await preparer('mails'); return { texte: r.message + (r.ajoutees.length ? ' Regarde, je les ai rangées par expéditeur.' : ''), carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
+    catch (e) { return { texte: `Je ne peux pas encore lire ta boîte : ${e.message}`, humeur: 'desole' }; }
+  },
+  boutique: async () => {
+    const r = await preparer('boutique');
+    try { await preparer('reglages'); } catch { /* vérifie aussi winget s'il était « à installer » */ }
+    const n = r.ajoutees.length;
+    return n
+      ? { texte: `J’ai regardé ta machine. Je te propose ${n} chose(s), les gratuites d’abord. Pour les payantes, c’est toi qui décides et qui paies : je n’utilise jamais ton argent.`, carte: r.ajoutees[0].id, humeur: 'explique' }
+      : { texte: 'Tu as déjà tout ce qu’il me faut, et je ne vois pas de doublon. Rien à installer.', humeur: 'joie' };
+  },
+  applis: async () => {
+    try {
+      const r = await preparer('applis');
+      const an = applis.derniereAnalyse;
+      if (!an || !an.nombre) return { texte: 'Je ne vois pas tes applications ici. Pour l’instant je sais les lire sous Windows.', humeur: 'desole' };
+      const sait = an.capacites.length ? `\nCe que je sais déjà faire avec elles :\n• ${an.capacites.slice(0, 4).join('\n• ')}` : '';
+      const prop = r.ajoutees.length ? `\nJ’en ai repéré ${r.ajoutees.length} qui encombrent peut-être. Je te montre.` : '\nRien ne semble encombrer. Beau rangement !';
+      return { texte: `Tu as ${an.nombre} applications, environ ${taille(an.total)} au total.${sait}${prop}`, carte: r.ajoutees[0]?.id, humeur: r.ajoutees.length ? 'explique' : 'joie' };
+    } catch (e) { return { texte: `Je n’ai pas pu lire tes applications : ${e.message}`, humeur: 'desole' }; }
+  },
+  emploi: async () => {
+    try { const r = await preparer('emploi'); return { texte: r.ajoutees.length ? `${r.message} Voici la plus proche de ton profil.` : r.message, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
+    catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  },
+  pc: async (_t, chemin) => {
+    if (!chemin) return { texte: 'Quel dossier je regarde ? Colle-moi son chemin, par exemple C:\\Users\\toi\\Downloads. Tes Téléchargements sont souvent le meilleur endroit pour commencer.', humeur: 'question' };
+    try { const r = await preparer('pc', { dossier: chemin }); return { texte: r.message, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
+    catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  },
+  capacites: async () => {
+    const res = await boutique.apprendreTout();
+    const ok = res.filter(r => r.outils?.length);
+    const base = 'Ma base : trier tes mails, faire de la place, gérer tes applis, chercher des offres et sur le web, lancer des commandes pour tes IA.';
+    if (!ok.length) return { texte: `${base}\nJe n’ai pas encore d’outil externe branché. Regarde l’onglet Équipement : je te propose les plus utiles.`, humeur: 'explique', choix: ['De quoi as-tu besoin ?'] };
+    const rates = res.filter(r => r.erreur).map(r => r.nom);
+    return { texte: `${base}\n\n${ok.map(r => resumeCapacites(r.nom, r.outils, 3)).join('\n\n')}${rates.length ? `\n\nJe n’ai pas pu me brancher à : ${rates.join(', ')}.` : ''}`, humeur: 'joie', choix: ['De quoi as-tu besoin ?'] };
+  },
+  reglages: async () => {
+    const r = await preparer('reglages');
+    if (!r.ajoutees.length) return { texte: 'Je ne vois rien à régler sur ta machine. Je peux aussi te guider pas à pas pour brancher tes services :', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'joie' };
+    return { texte: `J’ai ${r.ajoutees.length} réglage(s) à te proposer. Dis oui et je m’en occupe : tu n’as rien à configurer toi-même.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+  },
+  sante: async () => {
+    const r = await preparer('sante');
+    const note = sante.derniereNote;
+    if (!r.ajoutees.length) return { texte: `J’ai examiné ta machine : ${note ?? 100}/100. Rien d’inquiétant pour l’instant.`, humeur: 'joie' };
+    return { texte: `J’ai examiné ta machine : ${note}/100. J’ai trouvé ${r.ajoutees.length} chose(s) à corriger. Je te montre la plus importante : je ne touche à rien sans ton oui.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+  },
+  profil: async () => {
+    const p = lireProfil();
+    if (estVide(p)) return { texte: `Je ne te connais pas encore, et c’est normal au début. Le plus simple : branche-moi à ton IA (Claude, ChatGPT…), puis dis-lui :\n« ${PHRASE_PRESENTATION} »\nElle me transmettra ton profil, et je le garderai à jour.`, humeur: 'explique' };
+    return { texte: `Voici ce que je sais de toi (gardé uniquement sur ta machine) :\n${texteProfil(p)}\n\nAppris auprès de : ${(p.sources || ['toi']).join(', ')}.`, humeur: 'joie' };
+  },
+  rangement: async (_t, chemin) => {
+    const { dossierParDefaut } = await import('./modules/rangement.mjs');
+    const dossier = chemin || dossierParDefaut();
+    try {
+      const r = await preparer('rangement', { dossier });
+      if (!r.ajoutees.length) return { texte: `${dossier} est déjà bien rangé, ou je l’ai déjà proposé. Donne-moi un autre dossier si tu veux (colle son chemin).`, humeur: 'joie' };
+      return { texte: `${chemin ? '' : 'Je commence par tes Téléchargements. '}Je te propose ${r.ajoutees.length} rangement(s) : ouvre « Voir le détail » pour voir où va chaque fichier. Rien n’est supprimé, et « annule » remet tout comme avant.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+    } catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  },
+  dev: async () => {
+    const { projets, extensionsVSCode } = await import('./modules/dev.mjs');
+    const liste = projets();
+    if (!liste.length) return { texte: 'Je ne vois aucun projet de code dans tes espaces autorisés. Ajoute le dossier de tes projets dans tes espaces, et je regarderai.', humeur: 'question' };
+    const r = await preparer('dev');
+    const ext = await extensionsVSCode();
+    const piles = [...new Set(liste.flatMap(p => p.piles))].filter(x => x !== 'git');
+    const base = `Je vois ${liste.length} projet(s)${piles.length ? ` (${piles.join(', ')})` : ''}.${ext.code ? ` VS Code a ${ext.liste.length} extension(s).` : ' Je ne trouve pas VS Code (commande « code ») : installe-le ou ajoute-le au PATH.'}`;
+    if (!r.ajoutees.length) return { texte: `${base} Tout est en ordre : extensions, Git, espace disque.`, humeur: 'joie' };
+    return { texte: `${base} J’ai ${r.ajoutees.length} proposition(s) : extensions qui manquent, place à récupérer, et ton Git. Je te montre.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+  },
+  annuler: async () => {
+    const { annulerDernier } = await import('./annuler.mjs');
+    const r = await annulerDernier();
+    return { texte: r.message, humeur: r.ok ? 'joie' : 'explique' };
+  },
+  cerveau: async (t) => {
+    const e = await etatCerveaux();
+    if (/branche|connecte|ajoute|active/i.test(t) && !e.enLigne.some(x => x.branche)) {
+      const v = guides.commencer('cerveau');
+      return { texte: `Le plus simple : OpenRouter, gratuit, 3 étapes.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
+    }
+    const branches = e.enLigne.filter(x => x.branche);
+    const cerveauTxt = e.local ? `Cerveau local : ${e.local.modele} (${e.local.nom}), gratuit et hors ligne.` : branches.length ? `Cerveau en ligne : ${branches[0].modele} chez ${branches[0].nom}.` : 'Je n’ai pas encore de cerveau : dis « branche un cerveau en ligne ».';
+    return { texte: `${cerveauTxt}
+
+En ligne, sans rien télécharger : réfléchir et rédiger (Qwen, Llama… via ${EN_LIGNE_NOMS}), chercher sur le web, et les services web (Canva, Figma, LinkedIn…) que tu ouvres dans ton navigateur.
+
+Forcément sur ton PC (c’est ce qui fait ma force) : lire et ranger tes fichiers, VS Code et Git, les réglages de Windows, les logiciels comme Blender ou Office, et les outils MCP de tes IA.
+
+Le cerveau local (télécharger Qwen) n’est utile que si tu veux travailler sans internet ou garder tes textes 100 % privés. Avec ton PC (16 Go, petite carte graphique), il serait lent : je te conseille le cerveau en ligne.`, humeur: 'explique' };
+  },
+  zapier: async (t) => {
+    const url = /(https:\/\/mcp\.zapier\.com\/[^\s"']+)/i.exec(t)?.[1];
+    const deja = Object.keys(lireJson('serveurs-leo.json', {})).includes('zapier');
+    if (url && /\/config\b/.test(url)) return { texte: 'Ça, c’est la page de réglages. Il me faut l’adresse du serveur : sur cette page, onglet « Connect », copie l’URL du serveur (elle finit souvent par /mcp) et colle-la ici.', humeur: 'question' };
+    if (url) return ACTIONS.atelier(url, null);
+    if (deja) return { texte: 'Zapier est déjà branché. Je m’en sers pour toucher tes applis en ligne (Gmail, Google Sheets, Agenda…) sans rien installer. Ajoute des actions sur ta page Zapier, puis dis « qu’est-ce que tu sais faire maintenant ».', humeur: 'joie' };
+    const v = guides.commencer('zapier');
+    return { texte: `Zapier, c’est ma porte vers tes applis en ligne (Gmail, Sheets, Agenda, Notion…) sans rien installer. Je te guide, c’est rapide.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
+  },
+  routine: async (t) => {
+    const R = await import('./modules/routines.mjs');
+    const l = R.liste();
+    if (/lance|maintenant|tout de suite/i.test(t) && l.length) { const r = await R.lancer(l[0]); return { texte: r.texte, humeur: 'joie' }; }
+    if (/supprim|arr[eê]t|enl[eè]ve/i.test(t) && l.length) { const n = R.supprimer(l.find(r => t.toLowerCase().includes(r.nom.toLowerCase()))?.nom || l[0].nom); return { texte: n ? 'Routine supprimée.' : 'Je ne trouve pas cette routine.', humeur: 'explique' }; }
+    if (/\d{1,2}\s*(h|:)|chaque|tous les|cr[ée]e|programme|ajoute/i.test(t)) {
+      const p = R.lirePhrase(t);
+      const [c] = ajouterCartes([R.proposer({ nom: /soir/i.test(t) ? 'Routine du soir' : 'Routine du matin', ...p })]);
+      return { texte: `Voilà ce que je programmerai : ${R.decrire({ nom: 'ta routine', ...p })} Dis oui sur la carte.`, carte: c?.id, humeur: 'explique' };
+    }
+    if (l.length) return { texte: `Tes routines :\n${l.map(r => '• ' + R.decrire(r)).join('\n')}\nDis « lance ma routine » pour la faire maintenant, ou « chaque matin à 8h : mails et offres » pour en créer une.`, humeur: 'explique' };
+    const r = await preparer('routines');
+    return { texte: 'Je te propose une routine du matin : à 7h30 en semaine, je trie tes mails, je cherche des offres, je surveille tes projets et je te prépare un post LinkedIn. Tu la modifies comme tu veux, par exemple : « chaque jour à 8h : mails et santé ».', carte: r.ajoutees[0]?.id, humeur: 'explique' };
+  },
+  linkedin: async (t) => {
+    const L = await import('./modules/linkedin.mjs');
+    if (/profil|organis|optimis|range/i.test(t)) { const r = await preparer('linkedin', { profil: true }); return { texte: `Je t’ai préparé ${r.ajoutees.length || 'les'} amélioration(s) de profil. À chaque fois : j’ouvre la bonne page et je copie le texte, tu colles et tu enregistres.`, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
+    if (/relanc|prospect|message|r[ée]pon/i.test(t)) {
+      const r = await preparer('linkedin', { seulementRelances: true });
+      const l = L.prospects();
+      const jamais = l.filter(p => !p.aRepondu).map(p => p.nom);
+      return { texte: `${l.length} contact(s) suivis. ${r.ajoutees.length ? `${r.ajoutees.length} action(s) aujourd’hui : je te montre.` : 'Personne à relancer aujourd’hui.'}${jamais.length ? `
+Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, carte: r.ajoutees[0]?.id, humeur: 'explique' };
+    }
+    const sujet = /sur (.{6,120})$/i.exec(t)?.[1];
+    const r = await preparer('linkedin', sujet ? { sujet } : {});
+    const n = r.ajoutees.length;
+    return { texte: `Je t’ai préparé un brouillon de post${n > 1 ? ` et ${n - 1} relance(s) ou réponse(s)` : ''}. Tu dis oui, j’ouvre LinkedIn avec le texte copié : tu relis et tu cliques toi-même sur Publier ou Envoyer. Je ne clique jamais à ta place sur LinkedIn : ils bannissent les comptes automatisés.`, carte: r.ajoutees[0]?.id, humeur: 'explique' };
+  },
+  atelier: async (t, chemin) => {
+    const A = await import('./modules/atelier.mjs');
+    const commande = /(https:\/\/[^\s"']+)/i.exec(t)?.[1] || /((?:npx|uvx|node|python|docker)\s+[^\n]+)/i.exec(t)?.[1];
+    const cible = chemin || commande;
+    if (cible) {
+      try {
+        const r = await A.examiner(cible);
+        const c = A.carteDepuis(r);
+        const [carte] = c ? ajouterCartes([c]) : [];
+        return { texte: `J’ai examiné ${r.type === 'skill' ? 'la skill' : 'le serveur'} « ${r.nom} ».\n${r.lignes.join('\n')}${c ? '\n\nJe te propose de le brancher : dis oui sur la carte.' : ''}`, carte: carte?.id, humeur: r.verdict.utilisable ? 'joie' : 'desole' };
+      } catch (e) { return { texte: e.message, humeur: 'desole' }; }
+    }
+    if (/mes|tous|install/i.test(t)) {
+      const { serveursConnus } = await import('./client-mcp.mjs');
+      const srv = Object.entries(serveursConnus(boutique.cheminConfigClaude())).filter(([k]) => !['leo', 'dis-leo', 'mandat'].includes(k)).slice(0, 10);
+      const lignes = [];
+      for (const [nom, s] of srv) { const b = await A.banc(s, { delaiDemarrage: 45000 }); const v = A.verdict(b.tests, []); lignes.push(`• ${nom} : ${v.note}/100${b.tests.filter(x => !x.ok).length ? ' — ' + b.tests.filter(x => !x.ok).map(x => x.nom).slice(0, 2).join(', ') : ''}`); }
+      const sk = A.skills();
+      return { texte: `Banc d’essai de tes ${srv.length} serveur(s) MCP :\n${lignes.join('\n')}${sk.length ? `\n\nSkills installées chez moi : ${sk.map(s => s.nom).join(', ')}.` : ''}`, humeur: 'explique' };
+    }
+    return { texte: 'Donne-moi le dossier de ton MCP ou de ta skill (colle son chemin), ou la commande qui lance ton serveur (ex. « npx -y @toi/mon-mcp »). Je lis le code, je le passe au banc d’essai (une quinzaine de tests), et je te dis s’il est sûr. Pour tester ceux que tu as déjà : « analyse mes MCP ».', humeur: 'question' };
+  },
+  aide: async () => ({ texte: 'Je trie tes mails, je fais de la place sur ton ordinateur, je gère tes applications, je cherche des offres et j’écris tes lettres. Les IA comme ChatGPT ou Claude peuvent aussi me confier du travail. Je prépare tout, tu décides, je fais.', humeur: 'explique' }),
+};
+
+export async function repondre(message) {
+  noterActivite('discussion');
+  const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
+  const c = comprendre(message);
+
+  if (/ne (lance|d[ée]marre) plus l[ée]o au d[ée]marrage/i.test(String(message || '')) && process.platform === 'win32') {
+    const { execFile } = await import('node:child_process');
+    execFile('powershell.exe', ['-NoProfile', '-Command', "Remove-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'DisLeo' -ErrorAction SilentlyContinue"], { windowsHide: true }, () => {});
+    return { texte: 'C’est fait : je ne me lancerai plus tout seul au démarrage.', humeur: 'explique' };
+  }
+  // « Réactive X au démarrage » : annuler un réglage
+  const reactiver = /r[ée]activ\w*\s+(.+?)\s+au d[ée]marrage/i.exec(String(message || ''));
+  if (reactiver) {
+    try { const { reactiverDemarrage } = await import('./modules/reglages.mjs'); await reactiverDemarrage(reactiver[1].replace(/[«»"]/g, '').trim()); return { texte: `C’est fait : « ${reactiver[1]} » se relancera au démarrage.`, humeur: 'joie' }; }
+    catch (e) { return { texte: `Je n’ai pas pu le réactiver : ${e.message}`, humeur: 'desole' }; }
+  }
+
+  // Demandes sans ambiguïté : clé d'IA en ligne, cerveau, routines, LinkedIn, examen d'un MCP ou d'une skill.
+  const brut = String(message || '');
+  // Un guide pas à pas est en cours : Léo suit l'utilisateur étape par étape.
+  if (guides.enCours()) {
+    if (/^\s*(c.?est fait|fait|ok|okay|d.?accord|suivant|[ée]tape suivante|continue|next|termin[ée]|voil[aà])\b/i.test(brut) && !/https?:|sk-|gsk_/i.test(brut)) {
+      const v = guides.suivant();
+      return v.fini ? { texte: v.texte, humeur: 'joie' } : { texte: guides.formuler(v), guide: v, humeur: 'explique' };
+    }
+    if (/^\s*(annule|stop|arr[eê]te|quitte|plus tard)/i.test(brut)) { guides.arreter(); return { texte: 'D’accord, on arrête le guide. Tu pourras le reprendre quand tu veux.', humeur: 'content' }; }
+    const err = guides.erreur(brut);
+    if (err) { const v = guides.vue(); return { texte: err, guide: v, humeur: 'explique' }; }
+  }
+  const jetonZapier = /https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=([\w.-]{10,})/i.exec(brut)?.[1];
+  if (jetonZapier) {
+    const A = await import('./modules/atelier.mjs');
+    try {
+      const r = await A.examiner('zapier-jeton:' + jetonZapier);
+      const c = A.carteDepuis(r); const [carte] = c ? ajouterCartes([c]) : [];
+      if (guides.enCours()?.id === 'zapier') guides.arreter();
+      return { texte: r.verdict.utilisable ? `Ton serveur Zapier répond (${r.outils.length} action(s) : ${r.outils.slice(0, 5).map(o => o.name).join(', ')}). Dis oui sur la carte et je le branche.` : `Zapier ne répond pas comme prévu :\n${r.lignes.slice(0, 4).join('\n')}\nVérifie que tu as copié l’URL en entier, ou génère un nouveau jeton.`, carte: carte?.id, humeur: r.verdict.utilisable ? 'joie' : 'desole' };
+    } catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  }
+  const cle = /\b(sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,})\b/.exec(brut)?.[1];
+  if (cle) {
+    const id = /openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined;
+    try { const r = await enregistrerCle(cle, id); if (guides.enCours()?.id === 'cerveau') guides.arreter(); return { texte: `C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}. Rien à télécharger. Ta clé reste sur ton PC, et je ne la montre à personne, même pas à tes autres IA.`, humeur: 'joie' }; }
+    catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  }
+  if (/cerveau|en ligne|online|openrouter|groq|\bqwen\b|local ou|besoin en local|t[ée]l[ée]charg\w* (un |le )?mod[eè]le/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);
+  if (/(outils?|léo|leo).{0,40}(dans|sur) claude|red[ée]marr\w* claude/i.test(brut)) { const v = guides.commencer('claude'); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
+  if (/^\s*(guides?|aide[- ]moi [àa] (tout )?configurer|configure[- ]moi tout|d[ée]marrage guid[ée])\b/i.test(brut)) return { texte: 'Je t’accompagne pas à pas. Que veux-tu brancher ?', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'question' };
+  if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
+  if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
+  if (/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut)) return ACTIONS.routine(brut);
+  if (/linked?in/i.test(brut)) return ACTIONS.linkedin(brut);
+
+  // « Je suis graphiste », « je fais du montage » : Léo retient ton métier et t'équipe.
+  const t0 = String(message || '').trim();
+  if (/^(je suis|je fais|je travaille|je bosse|mon metier|mon métier|je veux faire|je debute|je débute)/i.test(t0)) {
+    const [m] = deviner(t0);
+    if (m) {
+      const cfg = config();
+      const metiers = [...new Set([...(cfg.profil.metiers || []), m.metier])];
+      const { ecrireJson, lireJson } = await import('./store.mjs');
+      const brut = lireJson('config.json', {});
+      ecrireJson('config.json', { ...brut, profil: { ...(brut.profil || {}), metiers } });
+      const r = await preparer('boutique');
+      const outils = outilsDuMetier(m.metier);
+      const gratuits = outils.filter(o => o.prix === 'gratuit').map(o => o.nom), payants = outils.filter(o => o.prix !== 'gratuit').map(o => o.nom);
+      return { texte: `Noté : ${m.nom}. Pour ça, je te conseille en gratuit : ${gratuits.join(', ') || 'rien de spécial'}${payants.length ? `. Et si tu veux aller plus loin (payant, c’est toi qui choisis) : ${payants.join(', ')}` : ''}. Tout est dans l’onglet Équipement${r.ajoutees.length ? ', et je t’ai préparé les cartes' : ''}.`, carte: r.ajoutees[0]?.id, humeur: 'joie' };
+    }
+  }
+
+  // Une tâche de métier (« dessine un logo », « monte cette vidéo », un fichier ou un lien en exemple) :
+  // Léo voit ce qu'il a, ce qui manque, et pilote l'outil s'il a un cerveau local.
+  const metierTache = deviner(t0)[0];
+  if (metierTache && /\b(dessine|dessiner|cree|crée|créer|fais|fait|monte|monter|retouche|retoucher|genere|génère|anime|modelise|modélise|edite|édite|coupe|sous-titre)\b|https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t0)) {
+    const env = await boutique.environnement();
+    const outils = outilsDuMetier(metierTache.metier);
+    const prets = outils.filter(o => boutique.estInstalle(o, env)).map(o => o.nom);
+    const manque = outils.filter(o => !boutique.estInstalle(o, env) && o.prix === 'gratuit');
+    const liste = candidats(t0, metierTache.metier);
+    const plan = await planifier(t0, liste);
+    if (plan && !plan.aucun) {
+      const [c] = ajouterCartes([{ module: 'ia', cle: `outil:${plan.serveur}:${plan.outil}:${Date.now()}`, titre: `Léo veut utiliser « ${plan.outil} » (${plan.serveur})`,
+        resume: `${plan.explication} Accepter ?`, details: [JSON.stringify(plan.arguments, null, 1).slice(0, 800)], donnees: { type: 'outil', serveur: plan.serveur, outil: plan.outil, args: plan.arguments } }]);
+      return { texte: `C’est du ${metierTache.nom}. ${plan.explication} Je t’ai préparé l’action : dis oui et je m’y mets.`, carte: c?.id, humeur: 'explique' };
+    }
+    if (manque.length) ajouterCartes(manque.map(o => ({ module: 'boutique', cle: 'outil:' + o.id, titre: `Installer ${o.nom} ?`, resume: `${o.pourquoi} Gratuit.`, details: [o.lien], prix: o.prix, besoinReseau: o.type !== 'lien', donnees: { id: o.id } })));
+    const cerveau = (await moteurLocal()) ? '' : ' Pour que je fasse le travail moi-même avec ces outils, il me faut aussi un cerveau : le plus simple est un cerveau en ligne gratuit (dis « branche un cerveau en ligne »).';
+    return {
+      texte: `C’est du ${metierTache.nom}. ${prets.length ? `J’ai déjà : ${prets.join(', ')}. ` : ''}${manque.length ? `Il me manque : ${manque.map(o => o.nom).join(', ')} (gratuit). Je t’ai préparé les cartes, tu choisis.` : 'J’ai les outils de base.'}${liste.length ? ` Je connais aussi ${liste.length} outil(s) branché(s) qui peuvent servir.` : ''}${cerveau}`,
+      humeur: 'explique', choix: ['De quoi as-tu besoin ?'],
+    };
+  }
+
+  // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
+  const t = String(message || '').trim();
+  const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel/i.test(t);
+  if (question && c.certitude !== 'sur') {
+    const local = /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
+    const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
+    if (local) {
+      const r = await rechercheLocale(sujet);
+      return { texte: r.resultats.length ? `Voici ce que j’ai trouvé sur ta machine :\n${r.resultats.slice(0, 6).map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Rien de proche dans tes dossiers autorisés. Tu veux que je cherche sur le web ?', humeur: 'explique' };
+    }
+    const r = await rechercheWeb(sujet);
+    return { texte: await synthese(sujet, r), humeur: 'explique' };
+  }
+
+  // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.
+  if (chemin && (c.meilleure.id === 'pc' || c.certitude === 'faible')) {
+    const r = await ACTIONS.pc(message, chemin);
+    return { ...r, texte: `Je regarde ce dossier. ${r.texte}` };
+  }
+  if (c.certitude !== 'faible') {
+    const r = await ACTIONS[c.meilleure.id](message, chemin);
+    // Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
+    if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) {
+      return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
+    }
+    return r;
+  }
+  // Une skill installée correspond à la demande : Léo suit ses instructions.
+  try {
+    const A = await import('./modules/atelier.mjs');
+    const sk = A.skillPour(message);
+    if (sk) {
+      const texte = await rediger(`Suis ces instructions (skill « ${sk.nom} ») pour répondre en français, simplement.\n\n${A.lireSkillInstallee(sk.nom).slice(0, 12000)}\n\nDemande : ${message}`, { repli: null });
+      if (texte) return { texte: `(avec la skill « ${sk.nom} »)\n${texte}`, humeur: 'explique' };
+    }
+  } catch {}
+  if (config().ia.fournisseur !== 'aucune') {
+    const l = enAttente().slice(0, 5).map(x => '- ' + x.titre).join('\n');
+    const texte = await rediger(`Tu es Léo, un petit lion assistant de l’outil Dis Léo, chaleureux et bref (3 phrases max, en français simple). Si la demande est floue, reformule-la gentiment et propose deux pistes. Ne fais jamais sentir à l’utilisateur qu’il s’est mal exprimé. Décisions en attente :\n${l || 'aucune'}\n\nUtilisateur : ${message}`, { repli: null });
+    if (texte) return { texte, humeur: 'explique' };
+  }
+  // Il hésite : il ne dit pas "je n'ai pas compris", il propose les pistes les plus proches.
+  const pistes = [c.meilleure, ...c.autres].filter(x => x.score > 0).map(x => x.phrase);
+  const choix = [...new Set([...pistes, 'Voir ce qui m’attend', 'Trier mes mails', 'Faire de la place sur mon ordinateur'])].slice(0, 3);
+  return { texte: 'Je veux être sûr de bien t’aider. Tu penses plutôt à l’une de ces choses ? Choisis, ou redis-le avec d’autres mots.', humeur: 'question', choix };
+}
+
+// Le lion relance : il pose une question utile selon ce qui s'est passé (ou pas).
+export function relance() {
+  const g = guides.vue(); if (g) return { texte: `On en était là :\n${guides.formuler(g)}`, guide: g, humeur: 'question' };
+  try { const rr = rapportRoutine(); if (rr) return { texte: rr.texte, humeur: 'joie', notifier: true }; } catch {}
+  if (estVide(lireProfil())) return { texte: 'Bienvenue ! Je ne te connais pas encore. Pas d’inquiétude : je peux tout apprendre de tes IA. Branche-moi à Claude ou ChatGPT et dis-leur « Présente-moi à Léo ».', humeur: 'joie', choix: ['Comment me présenter à Léo ?'] };
+  const act = lireJson('activite.json', {});
+  const jours = k => act[k] ? (Date.now() - act[k]) / 864e5 : Infinity;
+  const n = enAttente().length;
+  if (n >= 3) return { texte: `${n} décisions t’attendent. On les fait ensemble ? Ça prend deux minutes.`, carte: enAttente()[0].id, humeur: 'question' };
+  if (jours('emploi') > 2 && config().profil.competences.length) return { texte: 'Je n’ai pas cherché d’offres depuis un moment. Je regarde ce qui est sorti ?', humeur: 'question', choix: ['Chercher des offres d’emploi'] };
+  if (jours('pc') > 7) return { texte: 'Ton PC commence peut-être à se remplir. Je fais un tour dans tes Téléchargements ?', humeur: 'question', choix: ['Faire de la place sur mon ordinateur'] };
+  if (jours('mails') > 3) return { texte: 'Tes mails s’accumulent sûrement. Je les range par expéditeur ?', humeur: 'question', choix: ['Trier mes mails'] };
+  const h = new Date().getHours();
+  return { texte: h < 12 ? 'Bonne journée ! Dis-moi ce qui te pèse, je m’en occupe.' : h < 18 ? 'Je suis là si tu veux que je prenne une corvée.' : 'Avant de finir la journée, un petit point sur ce qui t’attend ?', humeur: 'content' };
+}

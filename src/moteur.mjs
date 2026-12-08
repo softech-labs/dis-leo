@@ -1,0 +1,100 @@
+// Le moteur : les modules préparent des cartes, Mandat n'agit qu'après ton "oui".
+// Si une action a besoin d'internet et que tu es hors ligne, elle part en file d'attente.
+import { ajouterCartes, cartes, majCarte } from './store.mjs';
+import { qualite, reglages } from './reseau.mjs';
+import * as pc from './modules/pc.mjs';
+import * as emploi from './modules/emploi.mjs';
+import * as mails from './modules/mails.mjs';
+import * as ia from './outils.mjs';
+import * as applis from './modules/applis.mjs';
+import * as boutique from './modules/boutique.mjs';
+import * as sante from './modules/sante.mjs';
+import * as profil from './modules/profil.mjs';
+import * as reglagesMachine from './modules/reglages.mjs';
+import * as rangement from './modules/rangement.mjs';
+import * as dev from './modules/dev.mjs';
+import * as routines from './modules/routines.mjs';
+import * as linkedin from './modules/linkedin.mjs';
+import * as atelier from './modules/atelier.mjs';
+
+export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier };
+
+export async function preparer(nom, options = {}) {
+  const mod = MODULES[nom];
+  if (!mod) throw new Error(`Module inconnu : ${nom}`);
+  const q = await qualite();
+  if (mod.besoinReseau && q === 'hors-ligne') {
+    return { ajoutees: [], message: `Hors ligne : le module ${nom} attendra la connexion.` };
+  }
+  const propositions = await mod.preparer({ ...options, reseau: q, reglages: reglages(q) });
+  const ajoutees = ajouterCartes(propositions.map(p => ({ ...p, module: nom })));
+  try { const { noterActivite } = await import('./discussion.mjs'); noterActivite(nom); } catch {}
+  return { ajoutees, message: `${ajoutees.length} nouvelle(s) carte(s) ${nom}.` };
+}
+
+async function executer(carte) {
+  const mod = MODULES[carte.module];
+  const q = await qualite();
+  if (carte.besoinReseau && q === 'hors-ligne') {
+    return majCarte(carte.id, { statut: 'file' }); // relancée quand la connexion revient
+  }
+  try {
+    const resultat = await mod.agir(carte, { reseau: q, reglages: reglages(q) });
+    // Travail long (installation, commande) : la carte passe « en cours », le travail la mettra à jour.
+    return majCarte(carte.id, { statut: resultat?.enCours ? 'en-cours' : resultat?.aVerifier ? 'verifier' : 'fait', resultat });
+  } catch (e) {
+    return majCarte(carte.id, { statut: 'echec', erreur: String(e.message || e) });
+  }
+}
+
+// options : { choix, confirme } quand la carte propose plusieurs façons de faire.
+export async function decider(id, decision, options = {}) {
+  if (!['oui', 'non', 'plus-tard'].includes(decision)) throw new Error('Décision invalide');
+  const carte = cartes().find(c => c.id === id);
+  if (!carte) throw new Error('Carte introuvable');
+  if (carte.statut !== 'attente' && carte.statut !== 'plus-tard') return carte;
+  if (decision === 'non' && MODULES[carte.module]?.refuser) await MODULES[carte.module].refuser(carte);
+  if (decision !== 'oui') return majCarte(id, { statut: decision });
+  const choix = options.choix && carte.options?.some(o => o.id === options.choix) ? options.choix : undefined;
+  if (choix && carte.options.find(o => o.id === choix).attention && options.confirme !== true) throw new Error('Ce choix demande une confirmation.');
+  majCarte(id, { statut: 'oui', ...(choix ? { choix } : {}) });
+  return executer({ ...carte, statut: 'oui', choix, confirme: options.confirme === true });
+}
+
+// "Tout accepter" d'un module : exécution en cascade, une carte après l'autre.
+export async function cascade(nom) {
+  const resultats = [];
+  for (const c of cartes().filter(c => c.module === nom && c.statut === 'attente')) {
+    resultats.push(await decider(c.id, 'oui'));
+  }
+  return resultats;
+}
+
+// Relance les actions mises en file pendant une coupure.
+export async function relancerFile() {
+  if ((await qualite({ force: true })) === 'hors-ligne') return [];
+  const enFile = cartes().filter(c => c.statut === 'file');
+  const res = [];
+  for (const c of enFile) res.push(await executer(c));
+  return res;
+}
+
+// « Effacer » : retire les cartes du tableau sans rien faire. Léo ne les repropose pas.
+export function effacer(nom) {
+  const l = cartes().filter(c => ['attente', 'plus-tard', 'echec', 'verifier', 'file'].includes(c.statut) && (!nom || nom === 'tout' || c.module === nom));
+  for (const c of l) majCarte(c.id, { statut: 'efface' });
+  return { effacees: l.length };
+}
+
+// Cartes devenues sans objet (fichier déjà déplacé ou supprimé) : retirées toutes seules.
+let derniereVerif = 0;
+export function retirerPerimees({ force = false } = {}) {
+  if (!force && Date.now() - derniereVerif < 30000) return 0;
+  derniereVerif = Date.now();
+  let n = 0;
+  for (const c of cartes().filter(c => ['attente', 'plus-tard', 'echec', 'verifier'].includes(c.statut))) {
+    const valable = MODULES[c.module]?.encoreValable;
+    if (valable && !valable(c)) { majCarte(c.id, { statut: 'efface', resultat: { message: 'Plus d’objet : les fichiers ont changé entre-temps.' } }); n++; }
+  }
+  return n;
+}

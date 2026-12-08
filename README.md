@@ -1,0 +1,107 @@
+# Dis Léo
+
+**Il prépare. Tu décides. Il fait.**
+
+Léo fait le travail ennuyeux à ta place (trier tes mails, nettoyer ton PC, chercher des offres d'emploi), puis te présente un tableau de cartes. Une carte = une décision : **Oui**, **Non** ou **Plus tard**. Rien n'est fait sans ton oui.
+
+- **0 jeton par défaut** : tout marche avec des règles, sans IA. L'IA est une option (modèle local ou quota gratuit).
+- **Tout reste chez toi** : le tableau tourne sur ta machine (`127.0.0.1`), tes données restent dans `~/.mandat`.
+- **Rien n'est supprimé** : les fichiers vont dans `_corbeille_mandat`, les mails sont archivés.
+- **S'adapte à ta connexion** : bonne, lente (petits lots, nouvelles tentatives) ou coupée (les actions internet attendent dans une file et repartent au retour du réseau).
+
+## Démarrer
+
+```bash
+node bin/mandat.mjs tableau      # ouvre http://127.0.0.1:4747
+```
+
+Node 20 ou plus. Aucune dépendance à installer.
+
+Au premier lancement, Mandat crée `~/.mandat/config.json`. Remplis ton profil :
+
+```json
+{
+  "profil": {
+    "nom": "Ton nom",
+    "competences": ["React", "Spring Boot", "Node.js"],
+    "exclure": ["stage non rémunéré"],
+    "experience": "3 ans d'expérience en développement full-stack."
+  },
+  "ia": { "fournisseur": "aucune" },
+  "pc": { "tailleMinGrosFichierMo": 200, "ageMinJours": 90 }
+}
+```
+
+## Modules
+
+| Module | Ce qu'il prépare | Ce qu'il fait après ton oui |
+| --- | --- | --- |
+| PC | Doublons et gros fichiers pas modifiés depuis longtemps | Les met de côté dans `_corbeille_mandat` |
+| Emploi | Offres notées selon tes compétences (Remotive, Arbeitnow) | Écrit la lettre de motivation ; tu postules via le lien |
+| Mails | Ta boîte Gmail regroupée par expéditeur, en-têtes seulement | Archive et se désabonne en un clic quand c'est possible |
+
+### Relier Gmail (une seule fois)
+
+1. Dans Google Cloud Console, crée un identifiant OAuth de type **Application de bureau** et active l'API Gmail.
+2. Ajoute dans `config.json` : `"mails": { "clientId": "...", "clientSecret": "..." }`.
+3. Lance `node bin/mandat.mjs connecter-gmail` et autorise l'accès dans ton navigateur.
+
+Tant que l'appli Google reste en mode test, elle sert jusqu'à 100 utilisateurs déclarés, sans audit.
+
+## Brancher tes IA (ChatGPT, Claude, Qwen, Ollama…)
+
+Mandat parle le **MCP**, la langue commune des IA pour utiliser des outils. Une IA qui n'a pas accès à ton PC demande à Mandat, Mandat fait le travail (avec ton oui pour toute action), puis lui répond, et l'IA continue.
+
+Déclare d'abord les dossiers où les IA ont le droit d'agir, dans `config.json` :
+
+```json
+{ "espaces": ["C:\\Users\\toi\\Documents\\Projet"] }
+```
+
+| Outil | Pour quoi | Ton accord |
+| --- | --- | --- |
+| `leo_carte_projet` | Résumé compact d'un projet, au lieu de tout lire (en cache) | Non |
+| `leo_lire` | Lire un fichier par tranches | Non |
+| `leo_chercher` | Chercher dans le code | Non |
+| `leo_rediger_local` | Brouillon rédigé par ton IA locale (Ollama), hors ligne | Non |
+| `leo_creer_projet` | Créer un dossier, des fichiers, un dépôt git | **Oui** |
+| `leo_ecrire_fichier` | Créer ou modifier un fichier | **Oui** |
+| `leo_statut` | Suivre une action en attente | Non |
+
+### IA installées sur ton PC (fonctionne sans internet)
+
+Claude Desktop, Qwen Code, Cursor, etc. — ajoute dans leur configuration MCP :
+
+```json
+{ "mcpServers": { "mandat": { "command": "node", "args": ["C:\\chemin\\vers\\mandat\\bin\\mandat.mjs", "mcp"] } } }
+```
+
+### ChatGPT (dans le cloud, demande une connexion)
+
+1. Lance le tableau : `node bin/mandat.mjs tableau`.
+2. Rends-le joignable depuis internet avec un tunnel, par exemple `cloudflared tunnel --url http://127.0.0.1:4747`.
+3. Dans ChatGPT, active le mode développeur et crée une app avec l'adresse `https://<ton-tunnel>/mcp/<clé>` (la clé : `node bin/mandat.mjs cle-mcp`).
+
+La clé donne accès à tes espaces : ne la partage pas. Même avec la clé, aucune action ne se fait sans ton oui sur le tableau.
+
+### Économies de jetons
+
+`node bin/mandat.mjs economies` affiche ce que les IA n'ont pas eu à lire grâce aux résumés, aux tranches et au cache. Le tableau l'affiche aussi.
+
+## IA optionnelle
+
+| Fournisseur | Coût | Quand |
+| --- | --- | --- |
+| `aucune` | 0 | Toujours disponible |
+| `ollama` | 0 (tourne sur ton PC) | PC allumé, ex. modèle `qwen3:4b` |
+| `workers-ai` | Quota gratuit quotidien Cloudflare | Bonne connexion |
+
+## Sécurité
+
+- Le tableau n'écoute que sur `127.0.0.1` et exige un jeton de session à chaque action.
+- Aucune action sans décision explicite. « Tout accepter » demande une confirmation.
+- Mandat ne lit pas le contenu de tes mails, seulement l'expéditeur et le lien de désabonnement.
+
+## Licence
+
+MIT.

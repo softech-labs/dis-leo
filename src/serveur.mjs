@@ -1,0 +1,90 @@
+// Le tableau : une page web locale (127.0.0.1 uniquement), protégée par un jeton de session.
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { cartes } from './store.mjs';
+import { preparer, decider, cascade, relancerFile, effacer, retirerPerimees } from './moteur.mjs';
+import { qualite } from './reseau.mjs';
+import { creerSession } from './mcp.mjs';
+import { repondre, relance } from './discussion.mjs';
+import * as boutique from './modules/boutique.mjs';
+import * as travaux from './travaux.mjs';
+import { economies } from './outils.mjs';
+import { lireJson, ecrireJson } from './store.mjs';
+
+const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
+// Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
+const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png' };
+
+function corps(req) {
+  return new Promise((ok, ko) => {
+    let d = '';
+    req.on('data', c => { d += c; if (d.length > 5e6) ko(new Error('Trop gros')); });
+    req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch (e) { ko(e); } });
+  });
+}
+
+// Clé MCP stable (pour ChatGPT & co) : générée une fois, gardée dans ~/.mandat/mcp.json.
+export function cleMcp() {
+  let m = lireJson('mcp.json', null);
+  if (!m?.cle) { m = { cle: randomBytes(24).toString('hex') }; ecrireJson('mcp.json', m); }
+  return m.cle;
+}
+
+export function demarrer({ port = 4747, routines = true } = {}) {
+  if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(() => {});
+  const jeton = randomBytes(24).toString('hex');
+  const cle = cleMcp();
+  const sessionMcp = creerSession();
+  const srv = createServer(async (req, res) => {
+    const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
+    try {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      if (req.method === 'GET' && u.pathname === '/') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' https: data:" });
+        return res.end(readFileSync(PAGE, 'utf8').replace('__JETON__', jeton));
+      }
+      // Porte MCP : en-tête "Authorization: Bearer <clé>" ou chemin /mcp/<clé> (ChatGPT sans authentification).
+      if (u.pathname === '/mcp' || u.pathname.startsWith('/mcp/')) {
+        const fournie = u.pathname.slice(5) || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+        if (fournie !== cle) return json(401, { erreur: 'Clé MCP invalide' });
+        if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); return res.end(); }
+        const msg = await corps(req);
+        const lot = Array.isArray(msg) ? msg : [msg];
+        const reps = (await Promise.all(lot.map(sessionMcp))).filter(Boolean);
+        if (!reps.length) { res.writeHead(202); return res.end(); }
+        return json(200, Array.isArray(msg) ? reps : reps[0]);
+      }
+      if (req.method === 'GET' && STATIQUES[u.pathname]) {
+        const nom = u.pathname === '/favicon.ico' ? 'icone-192.png' : u.pathname.slice(1);
+        res.writeHead(200, { 'Content-Type': STATIQUES[u.pathname], 'Cache-Control': 'public, max-age=86400' });
+        return res.end(readFileSync(fileURLToPath(new URL('../public/' + nom, import.meta.url))));
+      }
+      if (!u.pathname.startsWith('/api/')) return json(404, { erreur: 'Introuvable' });
+      if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+
+      if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
+      if (req.method === 'GET' && u.pathname === '/api/etat') { try { retirerPerimees(); } catch {} }
+      if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { reseau: await qualite(), cartes: cartes(), economies: economies() });
+      if (req.method === 'POST' && u.pathname.startsWith('/api/preparer/')) {
+        return json(200, await preparer(u.pathname.split('/').pop(), await corps(req)));
+      }
+      if (req.method === 'POST' && u.pathname.startsWith('/api/decider/')) {
+        const { decision, choix, confirme } = await corps(req);
+        return json(200, await decider(u.pathname.split('/').pop(), decision, { choix, confirme }));
+      }
+      if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
+      if (req.method === 'POST' && u.pathname === '/api/discuter') { const { message } = await corps(req); return json(200, await repondre(String(message || '').slice(0, 2000))); }
+      if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
+      if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, boutique.inventaire(await boutique.environnement()));
+      if (req.method === 'POST' && u.pathname.startsWith('/api/installer/')) return json(200, boutique.lancerInstallation(decodeURIComponent(u.pathname.split('/').pop())));
+      if (req.method === 'GET' && u.pathname === '/api/travaux') return json(200, travaux.liste());
+      if (req.method === 'POST' && u.pathname === '/api/relancer') return json(200, await relancerFile());
+      return json(404, { erreur: 'Introuvable' });
+    } catch (e) {
+      return json(400, { erreur: String(e.message || e) });
+    }
+  });
+  return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
+}

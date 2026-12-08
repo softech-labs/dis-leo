@@ -1,0 +1,9 @@
+node_modules/
+*.tmp
+.env
+.env.*
+*.pem
+*.key
+_corbeille_mandat/
+.essai-claude.mjs
+.seed-claude.mjs
