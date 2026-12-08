@@ -60,20 +60,22 @@ function lireJsonIA(t) {
   try { return JSON.parse(m[0]); } catch { return null; }
 }
 
-export async function agent({ objectif, tour = 0, page = {}, historique = [], reponses = [] }) {
+export async function agent({ objectif, tour = 0, page = {}, historique = [], reponses = [], video = '' }) {
   const elements = (page.elements || []).slice(0, 140);
   const liste = elements.map(e => `${e.id}|${e.role}|${e.texte}${e.risque ? '|⚠ action irréversible' : ''}${e.sensible ? '|🔒 sensible' : ''}`).join('\n');
-  const consigne = `Tu es Léo, un assistant qui pilote le navigateur de l’utilisateur À SA DEMANDE et sous ses yeux.
+  const consigne = `Tu es Léo, un assistant expert qui pilote le navigateur de l’utilisateur À SA DEMANDE et sous ses yeux. Tu travailles comme un professionnel du domaine de la page (recrutement, développement, réseaux sociaux, achats…) : tu vas à l’essentiel et tu proposes la meilleure suite.
 Objectif de l’utilisateur : ${String(objectif).slice(0, 500)}
 Page : ${String(page.titre).slice(0, 200)} — ${String(page.url).slice(0, 300)}
 Texte visible (extrait) : ${String(page.texte || '').replace(/\s+/g, ' ').slice(0, 4000)}
+${video ? `Ce qui est dit dans la vidéo (sous-titres) : ${String(video).slice(0, 9000)}\nPour une vidéo : résume les idées clés, liste les étapes concrètes montrées, et propose comment les appliquer à l’utilisateur.` : ''}
 Éléments (id|rôle|texte) :
 ${liste}
 Tours précédents : ${JSON.stringify(historique).slice(0, 1500)}
 Réponses de l’utilisateur depuis le dernier tour : ${JSON.stringify(reponses)}
 
 Règles strictes :
-- Réponds UNIQUEMENT par un objet JSON : {"dire": "...", "question": "..." ou null, "attendre": true/false, "actions": [{"type": "lire"|"surligner"|"defiler"|"ecrire"|"cliquer", "id": n, "texte": "..."}], "fini": true/false}
+- Réponds UNIQUEMENT par un objet JSON : {"dire": "...", "question": "..." ou null, "attendre": true/false, "actions": [{"type": "lire"|"surligner"|"defiler"|"ecrire"|"cliquer"|"ouvrir", "id": n, "texte": "..."}], "fini": true/false}
+- "ouvrir" : suivre un lien (id d’un élément « lien ») pour continuer sur une autre page quand c’est utile à l’objectif.
 - "dire" : en français simple, 3 phrases max. Au premier tour, explique ce qu’est la page et ce que tu y vois d’utile pour lui.
 - Pose une question seulement si tu en as besoin ; mets "attendre": true seulement si tu ne peux rien faire sans la réponse.
 - Jamais "cliquer" sur un élément ⚠ (envoyer, publier, payer, supprimer, valider…) : dis à l’utilisateur de le faire lui-même.
@@ -87,8 +89,8 @@ Règles strictes :
       : { dire: `Je vois « ${page.titre} »${titres ? ` : ${titres}` : ''}. Sans cerveau branché, je ne peux pas aller plus loin.`, question: 'Branche un cerveau sur mon tableau (« branche un cerveau »), puis relance-moi.', attendre: false, actions: [], fini: true };
   }
   const ids = new Set(elements.map(e => e.id));
-  p.actions = (Array.isArray(p.actions) ? p.actions : []).filter(a => ['lire', 'surligner', 'defiler', 'ecrire', 'cliquer'].includes(a?.type) && (a.type === 'defiler' || ids.has(Number(a.id))))
-    .filter(a => { const e = elements.find(x => x.id === Number(a.id)); return !(a.type === 'cliquer' && e?.risque) && !(a.type === 'ecrire' && e?.sensible); }).slice(0, 5);
+  p.actions = (Array.isArray(p.actions) ? p.actions : []).filter(a => ['lire', 'surligner', 'defiler', 'ecrire', 'cliquer', 'ouvrir'].includes(a?.type) && (a.type === 'defiler' || ids.has(Number(a.id))))
+    .filter(a => { const e = elements.find(x => x.id === Number(a.id)); return !(a.type === 'cliquer' && e?.risque) && !(a.type === 'ecrire' && e?.sensible) && !(a.type === 'ouvrir' && (e?.risque || !/^lien/.test(e?.role || ''))); }).slice(0, 5);
   if (tour === 0 || p.fini) memoriser(page, p.dire);
   return { dire: String(p.dire || '').slice(0, 800), question: p.question ? String(p.question).slice(0, 300) : null, attendre: !!p.attendre, actions: p.actions, fini: !!p.fini };
 }

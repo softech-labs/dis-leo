@@ -78,6 +78,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         if (req.method === 'GET' && u.pathname === '/api/ext/etat') return rep(200, { ok: true, brouillon: ext.dernierBrouillon() });
         if (req.method === 'POST' && u.pathname === '/api/ext/page') return rep(200, await ext.regarder(await corps(req)));
         if (req.method === 'POST' && u.pathname === '/api/ext/agent') return rep(200, await ext.agent(await corps(req)));
+        if (req.method === 'POST' && u.pathname === '/api/ext/suite') return rep(200, { ok: true });
         if (req.method === 'POST' && u.pathname === '/api/ext/discuter') { const { message } = await corps(req); return rep(200, await repondre(String(message || '').slice(0, 2000))); }
         return rep(404, { erreur: 'Introuvable' });
       }

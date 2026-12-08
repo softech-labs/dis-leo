@@ -58,6 +58,8 @@ async function ecranPrincipal() {
   const objectif = el('input', { placeholder: 'Ex. : explique-moi cette page et prépare une réponse', style: 'letter-spacing:normal;text-align:left' });
   const main = el('button', { className: 'p', textContent: '🦁  Léo, prends la main' });
   main.onclick = async () => {
+    // Pour qu'il puisse continuer de page en page, Léo a besoin d'une autorisation (demandée une seule fois).
+    try { if (!(await chrome.permissions.contains({ origins: ['<all_urls>'] }))) await chrome.permissions.request({ origins: ['<all_urls>'] }); } catch {}
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     try {
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['agent.js'] });
