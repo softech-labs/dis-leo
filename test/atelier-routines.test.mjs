@@ -269,3 +269,20 @@ test('WhatsApp programmé : Léo ouvre la discussion avec le texte prêt, tu env
   assert.match(ouverts[0][0], /web\.whatsapp\.com\/send\?phone=237650000000&text=Bonjour/); assert.match(ouverts[0][1], /^Bonjour Paul/);
   assert.equal((await M.echeances(new Date(), { ouvrir: () => ouverts.push(1) })).length, 0, 'une seule fois');
 });
+
+test('Z.ai : le 429 est lu par son code interne', async () => {
+  const ia = await import('../src/ia.mjs');
+  assert.deepEqual(ia.raisonRefus('{"error":{"code":"1113","message":"Insufficient balance or no resource package. Please recharge."}}').code, '1113');
+  assert.equal(ia.raisonRefus('{"error":{"code":1302,"message":"Rate limit reached"}}').code, '1302');
+  assert.equal(ia.raisonRefus('pas du json').code, null);
+  const vrai = globalThis.fetch; const vus = [];
+  try {
+    globalThis.fetch = async (url, o) => { vus.push(JSON.parse(o.body).model); return new Response('{"error":{"code":"1302","message":"Rate limit reached for requests"}}', { status: 429 }); };
+    const r = await ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai');
+    assert.equal(r.sature, true, 'saturé : la clé est gardée'); assert.deepEqual(vus, ['glm-4.7-flash', 'glm-4.5-flash']);
+    globalThis.fetch = async () => new Response('{"error":{"code":"1113","message":"Insufficient balance"}}', { status: 429 });
+    await assert.rejects(ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai'), /n’a pas accès aux modèles gratuits/);
+    globalThis.fetch = async (u, o) => JSON.parse(o.body).model === 'glm-4.5-flash' ? new Response('{"choices":[{"message":{"content":"ok"}}]}') : new Response('{"error":{"code":"1211","message":"Unknown Model"}}', { status: 400 });
+    assert.equal((await ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai')).modele, 'glm-4.5-flash', 'second modèle gratuit');
+  } finally { globalThis.fetch = vrai; ia.oublierCle('zai'); }
+});

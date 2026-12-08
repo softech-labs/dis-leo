@@ -22,7 +22,7 @@ export const EN_LIGNE = [
   { id: 'zai', nom: 'Z.ai (GLM, Zhipu)', marque: 'GLM-4.7-Flash', chinois: true, prix: 'gratuit', quota: 'sans limite de mots, mais une question à la fois',
     forces: 'gratuit sans plafond journalier, bon en code', limites: 'un peu lent, une seule demande à la fois',
     url: 'https://api.z.ai/api/paas/v4', site: 'https://z.ai', pageCle: 'https://z.ai/manage-apikey/apikey-list', prefixe: /^[a-f0-9]{32}\.[\w]{8,}$/i, exemple: '3f2a…9c.AbCd…',
-    fixe: { general: 'glm-4.7-flash', code: 'glm-4.7-flash', ecriture: 'glm-4.7-flash' } },
+    fixe: { general: 'glm-4.7-flash', code: 'glm-4.7-flash', ecriture: 'glm-4.7-flash' }, essais: ['glm-4.7-flash', 'glm-4.5-flash'] },
   { id: 'nvidia', nom: 'NVIDIA (build.nvidia.com)', marque: 'Nemotron Ultra, DeepSeek, Kimi, GLM, Qwen…', chinois: true, prix: 'gratuit (crédits de développeur)', quota: 'des crédits gratuits pour essayer, puis limites par minute',
     forces: 'les cerveaux les plus puissants en gratuit : Nemotron 3 Ultra (NVIDIA), DeepSeek, Kimi, GLM, Qwen', limites: 'crédits gratuits limités dans le temps ; pensé pour les développeurs',
     url: 'https://integrate.api.nvidia.com/v1', site: 'https://build.nvidia.com', pageCle: 'https://build.nvidia.com/settings/api-keys', prefixe: /^nvapi-/, exemple: 'nvapi-…',
@@ -102,18 +102,36 @@ async function appeler(m, consigne, { signal } = {}) {
   });
 }
 
+// Lit le code d'erreur interne (Z.ai, NVIDIA…) : {"error":{"code":"1302","message":"…"}}
+export function raisonRefus(texte) {
+  try { const e = JSON.parse(texte).error || {}; return { code: e.code != null ? String(e.code) : null, message: String(e.message || '').slice(0, 160) }; }
+  catch { return { code: null, message: String(texte || '').slice(0, 160) }; }
+}
+
 // Vérifie la clé auprès du service, choisit les bons modèles, et la garde.
 export async function enregistrerCle(cle, id) {
   cle = String(cle || '').trim();
   const f = id ? fournisseur(id) : deviner(cle);
   if (!f) throw new Error('Je ne sais pas de quel service vient cette clé. Dis-le-moi : « ma clé deepseek … », « ma clé qwen … » ou « ma clé kimi … ».');
-  let modeles;
+  let modeles, saturé = false;
   if (f.fixe) {
-    const r = await appeler({ url: f.url, cle, modele: f.fixe.general }, 'Réponds juste : ok', { signal: AbortSignal.timeout(30000) });
-    if (r.status === 401 || r.status === 403) throw new Error(`${f.nom} refuse cette clé : vérifie que tu l’as copiée en entier.`);
-    if (r.status === 402) throw new Error(`${f.nom} accepte la clé, mais ton compte n’a pas de crédit. Recharge-le (c’est toi qui paies), puis recolle la clé.`);
-    if (!r.ok) throw new Error(`${f.nom} ne répond pas (${r.status}). Réessaie dans un moment.`);
-    modeles = f.fixe;
+    // On essaie chaque modèle gratuit ; le corps de l'erreur dit la vraie raison (Z.ai répond 429 pour tout).
+    let dernier = null, modeleOk = null, cleValide = false;
+    for (const modele of f.essais || [f.fixe.general]) {
+      const r = await appeler({ url: f.url, cle, modele }, 'Réponds juste : ok', { signal: AbortSignal.timeout(30000) });
+      if (r.ok) { modeleOk = modele; break; }
+      if (r.status === 401 || r.status === 403) throw new Error(`${f.nom} refuse cette clé : vérifie que tu l’as copiée en entier.`);
+      if (r.status === 402) throw new Error(`${f.nom} accepte la clé, mais ton compte n’a pas de crédit. Recharge-le (c’est toi qui paies), puis recolle la clé.`);
+      dernier = { status: r.status, ...raisonRefus(await r.text().catch(() => '')) };
+      if (r.status === 429) cleValide = true; // la clé est reconnue, c'est le service qui dit « pas maintenant »
+    }
+    if (!modeleOk) {
+      if (dernier?.code === '1113') throw new Error(`${f.nom} reconnaît ta clé, mais ton compte n’a pas accès aux modèles gratuits (« pas de solde ni de forfait »). Ouvre ${f.site}, onglet Billing : vérifie que ton compte est bien activé (e-mail confirmé). Ne paie rien : si ça bloque encore, on passe à NVIDIA, gratuit aussi.`);
+      if (!cleValide) throw new Error(`${f.nom} ne répond pas (${dernier?.status}${dernier?.message ? ' : ' + dernier.message : ''}). Réessaie dans un moment.`);
+      // Saturé pour l'instant (1302, 1305…) : la clé est bonne, on la garde. Léo passera sur un autre cerveau en attendant.
+      modeleOk = f.fixe.general; saturé = true;
+    }
+    modeles = Object.fromEntries(Object.keys(f.fixe).map(k => [k, modeleOk]));
   } else {
     const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${cle}` }, signal: AbortSignal.timeout(15000) });
     if (r.status === 401 || r.status === 403) throw new Error(`${f.nom} refuse cette clé : vérifie que tu l’as copiée en entier.`);
@@ -130,7 +148,7 @@ export async function enregistrerCle(cle, id) {
   const conf = lireJson('config.json', {});
   if (conf.ia?.fournisseur === 'aucune') ecrireJson('config.json', { ...conf, ia: { ...conf.ia, fournisseur: 'auto' } });
   detecte = null;
-  return { fournisseur: f, modele: modeles.general, modeles };
+  return { fournisseur: f, modele: modeles.general, modeles, sature: saturé };
 }
 // Revoir les modèles choisis (la liste gratuite change souvent).
 export async function rafraichirModeles() {
