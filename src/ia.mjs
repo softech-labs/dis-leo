@@ -47,6 +47,9 @@ export const EN_LIGNE = [
     choisir: ids => { const k = parTache(ids, [/kimi-k3/i, /kimi/i, /moonshot/i]) || ids[0]; return { general: k, code: k, ecriture: k }; } },
 ];
 export const fournisseur = id => EN_LIGNE.find(f => f.id === id);
+// Reconnaître un service même mal écrit : « Z.ia », « nvdia », « open routeur », « deepsek »…
+export const ALIAS = { openrouter: /open\s?rout/i, zai: /\bz\s?\.?\s?(ai|ia)\b|\bglm\b|zhipu/i, nvidia: /\bn\s?v\s?[iy]?\s?d\s?[iy]?\s?a\b|nemotron/i, groq: /\bgro[qk]\b/i, deepseek: /deep\s?se+k/i, qwen: /\bqwen+\b|alibaba|dashscope/i, kimi: /\bkimi\b|moonshot/i };
+export const fournisseursCites = t => Object.keys(ALIAS).filter(id => ALIAS[id].test(String(t || '')));
 const cles = () => lireJson('cles.json', {});
 // Devine d'où vient une clé quand c'est possible (sk-or- = OpenRouter, gsk_ = Groq, xxx.yyy = Z.ai).
 export const deviner = cle => EN_LIGNE.find(f => f.prefixe && f.prefixe.test(String(cle).trim()));

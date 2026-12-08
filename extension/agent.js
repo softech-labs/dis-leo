@@ -143,7 +143,9 @@
       const rep = await parler('/api/ext/agent', { objectif, tour, video, page: { url: location.href, titre: document.title, texte: (document.querySelector('main,article') || document.body).innerText.slice(0, 7000), elements }, historique, reponses: reponses.splice(0) });
       if (!actif) return;
       if (rep.erreur) { ajouter(rep.erreur, 'a'); etat('en pause'); return; }
+      if (rep.fiabilite) ajouter({ fiable: '✅ Ça semble fiable. ', douteux: '⚠️ Prudence : c’est douteux. ', arnaque: '⛔ Arnaque probable : ignore-la. ' }[rep.fiabilite] + (rep.pourquoi || ''), rep.fiabilite === 'fiable' ? '' : 'a');
       if (rep.dire) ajouter(rep.dire);
+      if (rep.retenu?.length) ajouter('📌 Je retiens : ' + rep.retenu.join(' · '));
       if (rep.question) ajouter('❓ ' + rep.question, 'q');
       historique.push({ tour, dire: rep.dire, question: rep.question, actions: (rep.actions || []).map(a => `${a.type} ${a.id ?? ''}`) });
       for (const a of (rep.actions || []).slice(0, 5)) {

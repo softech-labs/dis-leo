@@ -92,7 +92,7 @@ let minuteur = null;
 export function demarrerPlanificateur(intervalle = 60000) {
   if (minuteur) return;
   let occupe = false;
-  const tic = async () => { if (occupe) return; occupe = true; try { for (const r of aFaire()) await lancer(r); } catch {} finally { occupe = false; } };
+  const tic = async () => { if (occupe) return; occupe = true; try { for (const r of aFaire()) await lancer(r); await (await import('./messages.mjs')).echeances(); } catch {} finally { occupe = false; } };
   minuteur = setInterval(tic, intervalle); minuteur.unref?.();
   setTimeout(tic, 5000).unref?.();
 }

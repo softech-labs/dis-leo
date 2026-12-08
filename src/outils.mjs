@@ -283,6 +283,12 @@ async function majProspectOutil(args) {
   return `Contact à jour : ${p.nom} (${p.aRepondu ? 'a répondu' : 'pas encore répondu'}, statut ${p.statut}${p.relancerApres ? `, relance dès ${p.relancerApres}` : ''}).`;
 }
 
+async function listeSouvenirs({ chercher } = {}) {
+  const { souvenirs } = await import('./extension.mjs');
+  let l = souvenirs();
+  if (chercher) { const m = String(chercher).toLowerCase(); l = l.filter(s => (s.texte + ' ' + s.source).toLowerCase().includes(m)); }
+  return l.length ? l.slice(0, 30).map(s => `- ${s.texte} (vu sur « ${s.source} », ${s.quand.slice(0, 10)})`).join('\n') : 'Rien de retenu pour l’instant.';
+}
 async function pageActuelle() {
   const { pagesVues } = await import('./extension.mjs');
   const l = pagesVues();
@@ -406,6 +412,9 @@ export const OUTILS = [
   { name: 'leo_prospect_maj', annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, fn: majProspectOutil,
     description: 'Ajoute ou met à jour un contact suivi (après un échange LinkedIn ou email). statut : chaud, actif, a-repondre (c’est à l’utilisateur de répondre), froid, clos. Dates au format AAAA-MM-JJ.',
     inputSchema: { type: 'object', required: ['nom'], properties: { nom: { type: 'string' }, entreprise: { type: 'string' }, role: { type: 'string' }, aRepondu: { type: 'boolean' }, dernierContact: { type: 'string' }, relancerApres: { type: 'string' }, statut: { type: 'string', enum: ['chaud', 'actif', 'a-repondre', 'froid', 'clos'] }, contexte: { type: 'string' }, prochaineAction: { type: 'string' }, canal: { type: 'string', enum: ['linkedin', 'email'] }, email: { type: 'string' }, url: { type: 'string' }, note: { type: 'string', description: 'Ajoutée à l’historique, datée.' } } } },
+  { name: 'leo_souvenirs', annotations: lecture, fn: listeSouvenirs,
+    description: 'Ce que Léo a retenu pour l’utilisateur en regardant des pages avec lui (offres et dates limites, contacts, étapes apprises dans des vidéos). Filtre optionnel « chercher ».',
+    inputSchema: { type: 'object', properties: { chercher: { type: 'string' } } } },
   { name: 'leo_page_actuelle', annotations: lecture, fn: pageActuelle,
     description: 'Ce que l’utilisateur regarde dans son navigateur, déjà lu et résumé par Léo (titre, adresse, ce qu’il en a compris). Évite de demander une capture d’écran : appelle cet outil.',
     inputSchema: { type: 'object', properties: {} } },

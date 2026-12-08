@@ -276,7 +276,7 @@ form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14p
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
 const api=(c,b)=>fetch('/api/'+c,{method:b?'POST':'GET',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
-const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',atelier:'Atelier MCP et skills'};
+const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills'};
 const RESEAU={'bonne':'Bonne connexion','lente':'Connexion lente · petits lots','hors-ligne':'Hors ligne · actions en file'};
 const reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

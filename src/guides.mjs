@@ -101,7 +101,11 @@ export function commencer(id, fournisseurId, extra = {}) {
 export function suivant() {
   const g = etat(); if (!g) return null;
   g.etape++;
-  if (g.etape >= definition(g).etapes.length) { garder(null); return { fini: true, texte: definition(g).fin }; }
+  if (g.etape >= definition(g).etapes.length) {
+    const fin = definition(g).fin; garder(null);
+    if (g.suivants?.length) { const v = commencer(g.id, g.suivants[0], { suivants: g.suivants.slice(1) }); return { ...v, texte: `${fin}\n\nOn enchaîne.\n\n${formuler(v)}` }; }
+    return { fini: true, texte: fin };
+  }
   garder(g); return vue(g);
 }
 export function arreter() { garder(null); }

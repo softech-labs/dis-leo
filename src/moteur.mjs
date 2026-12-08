@@ -16,8 +16,9 @@ import * as dev from './modules/dev.mjs';
 import * as routines from './modules/routines.mjs';
 import * as linkedin from './modules/linkedin.mjs';
 import * as atelier from './modules/atelier.mjs';
+import * as messages from './modules/messages.mjs';
 
-export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier };
+export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages };
 
 export async function preparer(nom, options = {}) {
   const mod = MODULES[nom];

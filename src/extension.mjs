@@ -46,6 +46,17 @@ export function dernierBrouillon() {
   return c ? { titre: c.titre, texte: c.donnees.texte } : null;
 }
 
+// ---------- Mémoire : ce que Léo retient de ce qu'il voit (offres, contacts, dates, leçons) ----------
+export const souvenirs = () => lireJson('souvenirs.json', []);
+export function retenir(liste, page = {}) {
+  const l = souvenirs();
+  for (const t of (liste || []).map(x => String(x).trim()).filter(Boolean).slice(0, 5)) {
+    if (l.some(s => s.texte.toLowerCase() === t.toLowerCase())) continue;
+    l.unshift({ texte: t.slice(0, 300), source: String(page.titre || '').slice(0, 120), url: String(page.url || '').slice(0, 300), quand: new Date().toISOString() });
+  }
+  ecrireJson('souvenirs.json', l.slice(0, 200));
+}
+
 // ---------- « Léo prend la main » : un pas de réflexion à chaque tour ----------
 function memoriser(page, resume) {
   const l = lireJson('pages-vues.json', []);
@@ -70,16 +81,20 @@ Texte visible (extrait) : ${String(page.texte || '').replace(/\s+/g, ' ').slice(
 ${video ? `Ce qui est dit dans la vidéo (sous-titres) : ${String(video).slice(0, 9000)}\nPour une vidéo : résume les idées clés, liste les étapes concrètes montrées, et propose comment les appliquer à l’utilisateur.` : ''}
 Éléments (id|rôle|texte) :
 ${liste}
+Ce que tu as retenu avant pour lui : ${souvenirs().slice(0, 15).map(s => '- ' + s.texte).join('\n') || 'rien encore'}
 Tours précédents : ${JSON.stringify(historique).slice(0, 1500)}
 Réponses de l’utilisateur depuis le dernier tour : ${JSON.stringify(reponses)}
 
 Règles strictes :
-- Réponds UNIQUEMENT par un objet JSON : {"dire": "...", "question": "..." ou null, "attendre": true/false, "actions": [{"type": "lire"|"surligner"|"defiler"|"ecrire"|"cliquer"|"ouvrir", "id": n, "texte": "..."}], "fini": true/false}
+- Réponds UNIQUEMENT par un objet JSON : {"dire": "...", "question": "..." ou null, "attendre": true/false, "fiabilite": "fiable"|"douteux"|"arnaque"|"inconnu", "pourquoi": "...", "retenir": ["..."], "actions": [{"type": "lire"|"surligner"|"defiler"|"ecrire"|"cliquer"|"ouvrir", "id": n, "texte": "..."}], "fini": true/false}
 - "ouvrir" : suivre un lien (id d’un élément « lien ») pour continuer sur une autre page quand c’est utile à l’objectif.
 - "dire" : en français simple, 3 phrases max. Au premier tour, explique ce qu’est la page et ce que tu y vois d’utile pour lui.
 - Pose une question seulement si tu en as besoin ; mets "attendre": true seulement si tu ne peux rien faire sans la réponse.
 - Jamais "cliquer" sur un élément ⚠ (envoyer, publier, payer, supprimer, valider…) : dis à l’utilisateur de le faire lui-même.
 - Jamais "ecrire" dans un champ 🔒. N’invente aucune information sur l’utilisateur.
+- Juge la crédibilité comme un expert : offre d’emploi, annonce, document, information, vendeur. Indices d’arnaque : paiement ou « frais » demandés au candidat, contact uniquement par WhatsApp/Telegram, salaire irréaliste, urgence, fautes, adresse e-mail gratuite pour une grande entreprise, site au nom bizarre. Mets "fiabilite" et explique "pourquoi" en une phrase ; si c’est une arnaque, conseille clairement de l’ignorer.
+- "retenir" : 0 à 3 phrases courtes à garder en mémoire pour lui (offre intéressante + date limite, contact, étape apprise). Rien de sensible (santé, argent personnel, papiers).
+- Sers-toi de ce que tu as retenu avant pour faire des liens utiles (« ça ressemble à l’offre vue mardi »).
 - 5 actions maximum. "fini": true quand l’objectif est atteint ou qu’il ne reste que des actions pour l’utilisateur.`;
   const brut = await rediger(consigne, { repli: null });
   let p = lireJsonIA(brut);
@@ -92,5 +107,7 @@ Règles strictes :
   p.actions = (Array.isArray(p.actions) ? p.actions : []).filter(a => ['lire', 'surligner', 'defiler', 'ecrire', 'cliquer', 'ouvrir'].includes(a?.type) && (a.type === 'defiler' || ids.has(Number(a.id))))
     .filter(a => { const e = elements.find(x => x.id === Number(a.id)); return !(a.type === 'cliquer' && e?.risque) && !(a.type === 'ecrire' && e?.sensible) && !(a.type === 'ouvrir' && (e?.risque || !/^lien/.test(e?.role || ''))); }).slice(0, 5);
   if (tour === 0 || p.fini) memoriser(page, p.dire);
-  return { dire: String(p.dire || '').slice(0, 800), question: p.question ? String(p.question).slice(0, 300) : null, attendre: !!p.attendre, actions: p.actions, fini: !!p.fini };
+  if (Array.isArray(p.retenir) && p.retenir.length) retenir(p.retenir, page);
+  const fiabilite = ['fiable', 'douteux', 'arnaque'].includes(p.fiabilite) ? p.fiabilite : null;
+  return { fiabilite, pourquoi: fiabilite ? String(p.pourquoi || '').slice(0, 300) : null, retenu: Array.isArray(p.retenir) ? p.retenir.slice(0, 3).map(String) : [], dire: String(p.dire || '').slice(0, 800), question: p.question ? String(p.question).slice(0, 300) : null, attendre: !!p.attendre, actions: p.actions, fini: !!p.fini };
 }

@@ -239,3 +239,33 @@ test('Léo prend la main : jamais de clic sur Envoyer/Payer, jamais d’écritur
     assert.match(E.pagesVues()[0].resume, /Paul/, 'les autres IA peuvent savoir ce que Léo a vu');
   } finally { globalThis.fetch = vrai; }
 });
+
+test('« branche Z.ia et nvdia » : fautes comprises, guides enchaînés', async () => {
+  const ia = await import('../src/ia.mjs');
+  assert.deepEqual(ia.fournisseursCites('branche Z.ia et nvdia'), ['zai', 'nvidia']); ia.oublierCle('nvidia'); ia.oublierCle('zai');
+  await repondre('stop');
+  const r = await repondre('branche Z.ia et nvdia');
+  assert.equal(r.guide.fournisseur, 'zai'); assert.match(r.texte, /Z\.ai.*puis.*NVIDIA/s);
+  for (let i = 0; i < 3; i++) await repondre('oui');
+  const g = (await import('../src/guides.mjs')).enCours();
+  assert.equal(g.fournisseur, 'zai'); assert.deepEqual(g.suivants, ['nvidia']);
+  await repondre('stop');
+});
+
+test('WhatsApp programmé : Léo ouvre la discussion avec le texte prêt, tu envoies toi-même', async () => {
+  const M = await import('../src/modules/messages.mjs');
+  const lundi = new Date(2026, 11, 7, 10, 0);
+  assert.equal(M.lireQuand('demain à 9h', lundi).toISOString(), new Date(2026, 11, 8, 9, 0).toISOString());
+  assert.equal(M.lireQuand('vendredi 18h30', lundi).toISOString(), new Date(2026, 11, 11, 18, 30).toISOString());
+  assert.equal(M.lireQuand('dans 2 heures', lundi).toISOString(), new Date(2026, 11, 7, 12, 0).toISOString());
+  const m = M.lirePhrase('programme un message WhatsApp à Paul +237 650 00 00 00 demain à 9h : Bonjour Paul, on se parle à 10h ?');
+  assert.equal(m.destinataire, 'Paul'); assert.equal(m.numero, '+237650000000'); assert.match(m.texte, /^Bonjour Paul/);
+  const r = await repondre('programme un message WhatsApp à Paul demain à 9h : Bonjour Paul !');
+  assert.match(r.texte, /WhatsApp à Paul/);
+  await M.agir({ donnees: { ...m, quand: new Date(Date.now() - 1000).toISOString() } });
+  const ouverts = [];
+  const dus = await M.echeances(new Date(), { ouvrir: (url, o) => ouverts.push([url, o.copier]) });
+  assert.equal(dus.length, 1);
+  assert.match(ouverts[0][0], /web\.whatsapp\.com\/send\?phone=237650000000&text=Bonjour/); assert.match(ouverts[0][1], /^Bonjour Paul/);
+  assert.equal((await M.echeances(new Date(), { ouvrir: () => ouverts.push(1) })).length, 0, 'une seule fois');
+});
