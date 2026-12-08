@@ -2,22 +2,38 @@
 // Chaque étape : une phrase simple, un bouton pour ouvrir la bonne page, et ce que Léo attend.
 // Si l'utilisateur colle autre chose, Léo lui explique gentiment ce que c'est et ce qu'il faut à la place.
 import { lireJson, ecrireJson } from './store.mjs';
+import { fournisseur } from './ia.mjs';
 
-export const GUIDES = {
-  cerveau: {
-    titre: 'Donner un cerveau à Léo',
-    fin: 'Bravo ! J’ai maintenant un cerveau : je rédige tes posts, tes relances et tes lettres pour de vrai.',
+// Le guide « cerveau » s'adapte au service choisi : mêmes étapes, bons liens, bonnes explications.
+const AIDES_COMPTE = {
+  openrouter: 'Clique sur « Sign in » tout en haut à droite, puis « Continue with Google ». Aucune carte bancaire demandée. Si la page est en anglais, c’est normal : suis juste les mots entre guillemets.',
+  zai: 'Sur z.ai, crée un compte avec ton e-mail ou Google. Si un code arrive par e-mail, recopie-le. Rien à payer pour GLM-4.7-Flash.',
+  groq: 'Sur console.groq.com, connecte-toi avec Google ou ton e-mail. Aucune carte bancaire.',
+  deepseek: 'Crée ton compte sur platform.deepseek.com, puis recharge quelques dollars dans « Top up » (c’est toi qui paies, 2 à 5 $ suffisent pour des mois).',
+  qwen: 'Crée un compte Alibaba Cloud (international). Ils peuvent demander une vérification d’identité ou une carte : c’est normal chez eux. Puis active « Model Studio ».',
+  kimi: 'Crée ton compte sur platform.moonshot.ai, puis recharge ton solde (c’est toi qui paies).',
+};
+export function guideCerveau(id = 'openrouter') {
+  const f = fournisseur(id) || fournisseur('openrouter');
+  const payant = /payant/.test(f.prix);
+  return {
+    titre: `Brancher ${f.nom} à Léo`,
+    fin: `Bravo ! ${f.nom} est branché : je réfléchis et j’écris pour de vrai.`,
     etapes: [
-      { illustration: 'cerveau-intro', texte: 'Aujourd’hui, je sais ranger et préparer, mais je ne sais pas encore réfléchir ni écrire. Un « cerveau en ligne », c’est une intelligence artificielle gratuite qui vit sur internet, chez OpenRouter. Pour que je puisse lui parler, il me faut une clé : comme un badge pour entrer. C’est gratuit (50 questions par jour), sans carte bancaire, et ça prend 3 minutes.', bouton: null, suite: 'C’est parti' },
-      { illustration: 'openrouter-compte', texte: 'Ouvre OpenRouter avec le bouton ci-dessous. En haut à droite, clique sur « Sign in », puis « Continue with Google » et choisis ton compte.', bouton: { label: 'Ouvrir OpenRouter', url: 'https://openrouter.ai' }, verifier: 'Tu vois maintenant ta photo ou un rond avec ton initiale en haut à droite ?', aide: 'Pas de souci. Clique sur « Sign in » tout en haut à droite. Si Google te demande quel compte, choisis celui que tu utilises d’habitude. On ne te demandera jamais de carte bancaire. Si la page est en anglais, c’est normal : suis juste les mots entre guillemets.' },
-      { illustration: 'openrouter-cle', texte: 'Ouvre la page des clés. Clique sur le bouton « Create » (ou « Create API Key »), écris « Dis Léo » comme nom, laisse le reste vide, puis valide. Une clé apparaît : elle commence par sk-or-v1-. Clique sur l’icône pour la copier.', bouton: { label: 'Ouvrir la page des clés', url: 'https://openrouter.ai/settings/keys' }, verifier: 'Tu as copié la clé qui commence par sk-or-v1- ?', aide: 'La clé ne s’affiche qu’une seule fois. Si tu as fermé la fenêtre sans la copier, ce n’est pas grave : supprime cette clé (icône poubelle) et crée-en une nouvelle. Ne remplis pas « credit limit » : laisse vide.' },
+      { illustration: 'cerveau-intro', texte: `Un « cerveau en ligne », c’est une intelligence artificielle qui vit sur internet. Pour que je puisse lui parler, il me faut une clé : comme un badge pour entrer. ${f.nom} : ${f.prix}${f.quota ? `, ${f.quota}` : ''}.${payant ? ' C’est toi qui paies : je ne touche jamais à ton argent.' : ' Sans carte bancaire.'}`, suite: 'C’est parti' },
+      { illustration: id === 'openrouter' ? 'openrouter-compte' : 'compte', texte: `Ouvre ${f.nom} avec le bouton ci-dessous et crée ton compte (ou connecte-toi).`, bouton: { label: `Ouvrir ${f.nom}`, url: f.site }, verifier: 'Tu es connecté à ton compte (tu vois ton nom ou ta photo) ?', aide: AIDES_COMPTE[f.id] },
+      { illustration: id === 'openrouter' ? 'openrouter-cle' : 'cle', texte: `Ouvre la page des clés et crée une nouvelle clé (bouton « Create » ou « Create API Key »). Nomme-la « Dis Léo », puis copie-la : elle ressemble à ${f.exemple}`, bouton: { label: 'Ouvrir la page des clés', url: f.pageCle }, verifier: 'Tu as copié ta nouvelle clé ?', aide: 'La clé ne s’affiche souvent qu’une seule fois. Si tu as fermé la fenêtre sans la copier, supprime-la et crée-en une nouvelle. Laisse les options vides.' },
       { illustration: 'coller', texte: 'Dernière étape : clique sur « Coller ma clé ». Je la récupère, je vérifie qu’elle marche et je la garde uniquement sur ton PC. Ne la colle jamais dans ChatGPT ou ailleurs.', attend: 'cle' },
     ],
     erreurs: [
-      { re: /^\s*sk-(?!or-)/, texte: 'Cette clé ne vient pas d’OpenRouter (elle ne commence pas par sk-or-). Retourne sur la page des clés d’OpenRouter et copie celle qui commence par sk-or-v1-.' },
-      { re: /sk-or-v1-[.…*•]{3,}|\.{3}$|…$/, texte: 'Tu as copié la version cachée de la clé (avec des points). Il faut la clé complète : elle ne s’affiche qu’au moment de la création. Crée une nouvelle clé et clique sur l’icône de copie juste à côté.' },
+      ...(id === 'openrouter' ? [{ re: /^\s*sk-(?!or-)/, texte: 'Cette clé ne vient pas d’OpenRouter (elle ne commence pas par sk-or-). Retourne sur la page des clés d’OpenRouter et copie celle qui commence par sk-or-v1-.' }] : []),
+      { re: /(sk-|gsk_)[\w-]*[.…*•]{3,}|[•*]{4,}/, texte: 'Tu as copié la version cachée de la clé (avec des points ou des étoiles). Il faut la clé complète : elle ne s’affiche qu’au moment de la création. Crée une nouvelle clé et clique sur l’icône de copie juste à côté.' },
     ],
-  },
+  };
+}
+const definition = g => g.id === 'cerveau' ? guideCerveau(g.fournisseur) : GUIDES[g.id];
+
+export const GUIDES = {
   zapier: {
     titre: 'Brancher Zapier à Léo',
     fin: 'Zapier est branché : je peux maintenant agir dans tes applis en ligne (selon les actions que tu as choisies sur Zapier).',
@@ -49,30 +65,30 @@ export const enCours = () => etat();
 
 export function vue(g = etat()) {
   if (!g) return null;
-  const G = GUIDES[g.id], e = G.etapes[g.etape];
-  return { id: g.id, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
+  const G = definition(g), e = G.etapes[g.etape];
+  return { id: g.id, fournisseur: g.fournisseur || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
 }
-export function commencer(id) {
-  if (!GUIDES[id]) throw new Error('Guide inconnu.');
-  garder({ id, etape: 0, debut: new Date().toISOString() });
+export function commencer(id, fournisseurId) {
+  if (!GUIDES[id] && id !== 'cerveau') throw new Error('Guide inconnu.');
+  garder({ id, etape: 0, debut: new Date().toISOString(), ...(fournisseurId ? { fournisseur: fournisseurId } : {}) });
   return vue();
 }
 export function suivant() {
   const g = etat(); if (!g) return null;
   g.etape++;
-  if (g.etape >= GUIDES[g.id].etapes.length) { garder(null); return { fini: true, texte: GUIDES[g.id].fin }; }
+  if (g.etape >= definition(g).etapes.length) { garder(null); return { fini: true, texte: definition(g).fin }; }
   garder(g); return vue(g);
 }
 export function arreter() { garder(null); }
-export function terminer() { const g = etat(); garder(null); return g ? GUIDES[g.id].fin : ''; }
+export function terminer() { const g = etat(); garder(null); return g ? definition(g).fin : ''; }
 // Ce que l'utilisateur a collé ressemble à une erreur connue du guide en cours ?
 export function erreur(texte) {
   const g = etat(); if (!g) return null;
-  return (GUIDES[g.id].erreurs || []).find(e => e.re.test(texte))?.texte || null;
+  return (definition(g).erreurs || []).find(e => e.re.test(texte))?.texte || null;
 }
 export function aide() {
   const g = etat(); if (!g) return null;
-  return GUIDES[g.id].etapes[g.etape].aide || 'Dis-moi ce que tu vois à l’écran, ou fais une capture : je t’explique.';
+  return definition(g).etapes[g.etape].aide || 'Dis-moi ce que tu vois à l’écran, ou fais une capture : je t’explique.';
 }
 export function formuler(v) {
   return `${v.titre} · étape ${v.etape}/${v.total}\n${v.texte}${v.verifier ? `\n\n${v.verifier}` : ''}`;

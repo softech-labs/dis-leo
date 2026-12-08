@@ -5,48 +5,134 @@
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
 
-// Cerveaux EN LIGNE : rien à télécharger. Il faut juste une clé gratuite, créée par toi
-// (Léo ne crée jamais de compte à ta place). La clé reste dans ~/.mandat/cles.json, sur ton PC.
+// Cerveaux EN LIGNE : rien à télécharger. Il faut juste une clé, créée par toi
+// (Léo ne crée jamais de compte à ta place). Les clés restent dans ~/.mandat/cles.json, sur ton PC.
+// Plusieurs cerveaux peuvent être branchés : si l'un est épuisé ou en panne, Léo passe au suivant.
+const parTache = (ids, motifs) => { for (const m of motifs) { const t = ids.find(i => m.test(i)); if (t) return t; } return null; };
 export const EN_LIGNE = [
-  { id: 'openrouter', nom: 'OpenRouter (Qwen et autres, modèles gratuits)', url: 'https://openrouter.ai/api/v1', pageCle: 'https://openrouter.ai/settings/keys', prix: 'gratuit (modèles « :free », nombre de demandes limité par jour)', prefixe: /^sk-or-/,
-    choisir: ids => ids.filter(i => i.endsWith(':free')).sort((a, b) => /qwen/i.test(b) - /qwen/i.test(a))[0] },
-  { id: 'groq', nom: 'Groq (très rapide)', url: 'https://api.groq.com/openai/v1', pageCle: 'https://console.groq.com/keys', prix: 'gratuit avec limites', prefixe: /^gsk_/,
-    choisir: ids => ids.find(i => /qwen/i.test(i)) || ids.find(i => /llama-3\.3-70b/i.test(i)) || ids.find(i => /llama/i.test(i)) },
-  { id: 'qwen', nom: 'Qwen officiel (Alibaba Model Studio)', url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', pageCle: 'https://www.alibabacloud.com/en/product/modelstudio', prix: 'quota gratuit à l’inscription, puis payant (c’est toi qui paies)', prefixe: /^sk-(?!or-)/,
-    choisir: ids => ids.find(i => i === 'qwen-plus') || ids.find(i => /^qwen/i.test(i)) },
+  { id: 'openrouter', nom: 'OpenRouter', marque: 'Qwen, DeepSeek, Kimi, GLM, Nemotron… (un seul compte)', chinois: true, prix: 'gratuit', quota: '50 questions par jour (1 000 si tu recharges 10 $ une fois)',
+    forces: 'un seul compte donne accès à beaucoup de cerveaux, dont les meilleurs chinois gratuits ; Léo choisit le bon selon la tâche', limites: 'les modèles gratuits changent souvent ; 50 questions par jour',
+    url: 'https://openrouter.ai/api/v1', site: 'https://openrouter.ai', pageCle: 'https://openrouter.ai/settings/keys', prefixe: /^sk-or-/, exemple: 'sk-or-v1-…',
+    choisir: ids => { const f = ids.filter(i => i.endsWith(':free')); return {
+      general: parTache(f, [/qwen/i, /deepseek/i, /kimi|moonshot/i, /glm|z-ai/i]) || (f.length ? f[0] : 'openrouter/free'),
+      code: parTache(f, [/qwen.*coder/i, /nemotron.*ultra/i, /kimi.*(code|dev)/i, /deepseek/i, /nemotron/i, /glm|z-ai/i, /qwen/i]) || 'openrouter/free',
+      ecriture: parTache(f, [/deepseek/i, /kimi|moonshot/i, /qwen/i, /glm|z-ai/i]) || 'openrouter/free' }; } },
+  { id: 'zai', nom: 'Z.ai (GLM, Zhipu)', marque: 'GLM-4.7-Flash', chinois: true, prix: 'gratuit', quota: 'sans limite de mots, mais une question à la fois',
+    forces: 'gratuit sans plafond journalier, bon en code', limites: 'un peu lent, une seule demande à la fois',
+    url: 'https://api.z.ai/api/paas/v4', site: 'https://z.ai', pageCle: 'https://z.ai/manage-apikey/apikey-list', prefixe: /^[a-f0-9]{32}\.[\w]{8,}$/i, exemple: '3f2a…9c.AbCd…',
+    fixe: { general: 'glm-4.7-flash', code: 'glm-4.7-flash', ecriture: 'glm-4.7-flash' } },
+  { id: 'groq', nom: 'Groq', marque: 'Llama, Qwen, GPT-OSS (ultra rapide)', chinois: false, prix: 'gratuit', quota: 'environ 1 000 questions par jour',
+    forces: 'le plus rapide, beaucoup de questions gratuites', limites: 'modèles un peu moins forts en français',
+    url: 'https://api.groq.com/openai/v1', site: 'https://console.groq.com', pageCle: 'https://console.groq.com/keys', prefixe: /^gsk_/, exemple: 'gsk_…',
+    choisir: ids => { const g = parTache(ids, [/qwen/i, /llama-3\.3-70b/i, /gpt-oss-120b/i, /llama/i]) || ids[0]; return { general: g, code: parTache(ids, [/qwen/i, /gpt-oss/i]) || g, ecriture: g }; } },
+  { id: 'deepseek', nom: 'DeepSeek', marque: 'DeepSeek V4.1 Flash', chinois: true, prix: 'payant (quelques centimes)', quota: 'pas de limite : tu paies ce que tu utilises (environ 0,30 $ par million de mots lus)',
+    forces: 'le meilleur rapport qualité / prix, rapide et fiable', limites: 'il faut recharger son compte (c’est toi qui paies) ; tes textes peuvent servir à entraîner leurs modèles',
+    url: 'https://api.deepseek.com', site: 'https://platform.deepseek.com', pageCle: 'https://platform.deepseek.com/api_keys', prefixe: null, exemple: 'sk-…',
+    fixe: { general: 'deepseek-flash', code: 'deepseek-flash', ecriture: 'deepseek-flash' } },
+  { id: 'qwen', nom: 'Qwen officiel (Alibaba)', marque: 'Qwen Flash / Max', chinois: true, prix: 'essai gratuit 90 jours, puis payant', quota: 'environ 1 million de mots offerts par modèle pendant 90 jours',
+    forces: 'le Qwen officiel, très bon en français et en code', limites: 'inscription Alibaba Cloud plus longue (vérification d’identité possible), payant après l’essai',
+    url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', site: 'https://modelstudio.console.alibabacloud.com', pageCle: 'https://modelstudio.console.alibabacloud.com/?tab=playground#/api-key', prefixe: null, exemple: 'sk-…',
+    choisir: ids => ({ general: parTache(ids, [/^qwen-plus$/, /^qwen-flash$/, /^qwen/]) || 'qwen-plus', code: parTache(ids, [/coder/i, /^qwen-plus$/]) || 'qwen-plus', ecriture: parTache(ids, [/^qwen-plus$/, /^qwen-max/]) || 'qwen-plus' }) },
+  { id: 'kimi', nom: 'Kimi (Moonshot)', marque: 'Kimi K3.1', chinois: true, prix: 'payant', quota: 'tu paies ce que tu utilises (plus cher que DeepSeek)',
+    forces: 'excellent pour les longues tâches et le code « agent »', limites: 'payant, plus cher',
+    url: 'https://api.moonshot.ai/v1', site: 'https://platform.moonshot.ai', pageCle: 'https://platform.moonshot.ai/console/api-keys', prefixe: null, exemple: 'sk-…',
+    choisir: ids => { const k = parTache(ids, [/kimi-k3/i, /kimi/i, /moonshot/i]) || ids[0]; return { general: k, code: k, ecriture: k }; } },
 ];
+export const fournisseur = id => EN_LIGNE.find(f => f.id === id);
 const cles = () => lireJson('cles.json', {});
-export const deviner = cle => EN_LIGNE.find(f => f.prefixe.test(String(cle).trim()));
+// Devine d'où vient une clé quand c'est possible (sk-or- = OpenRouter, gsk_ = Groq, xxx.yyy = Z.ai).
+export const deviner = cle => EN_LIGNE.find(f => f.prefixe && f.prefixe.test(String(cle).trim()));
 
-// Vérifie la clé auprès du service, choisit le meilleur modèle gratuit, et la garde.
+// Ta machine peut-elle faire tourner un cerveau en local ?
+export async function machine() {
+  const os = await import('node:os');
+  const ram = Math.round(os.totalmem() / 1024 ** 3);
+  let gpus = [];
+  if (process.platform === 'win32') {
+    try {
+      const { execFile } = await import('node:child_process');
+      const sortie = await new Promise(ok => execFile('powershell.exe', ['-NoProfile', '-Command', 'Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name'], { windowsHide: true, timeout: 15000 }, (e, o) => ok(e ? '' : o)));
+      gpus = sortie.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    } catch {}
+  }
+  const forte = gpus.some(g => /RTX\s?(30|40|50)\d0|RTX\s?A\d|RX\s?(6[789]|7[6-9]|9\d)\d0|Apple M[2-9]/i.test(g)) || ram >= 32;
+  const verdict = forte ? 'local-conseille' : ram >= 16 ? 'local-lent' : 'en-ligne';
+  const explication = {
+    'local-conseille': `Ton PC est puissant (${ram} Go de mémoire${gpus.length ? `, ${gpus[0]}` : ''}) : un cerveau installé dessus sera rapide, gratuit, privé et marchera sans internet.`,
+    'local-lent': `Ton PC peut faire tourner un petit cerveau (${ram} Go de mémoire${gpus.length ? `, ${gpus.find(g => !/intel/i.test(g)) || gpus[0]}` : ''}), mais il sera lent (plusieurs secondes par phrase) et moins intelligent. Je te conseille plutôt un cerveau en ligne, et le local seulement pour travailler sans internet.`,
+    'en-ligne': `Ton PC n’a pas assez de mémoire (${ram} Go) pour un cerveau local : prends un cerveau en ligne.`,
+  }[verdict];
+  return { ram, gpus, verdict, explication };
+}
+
+// Quel cerveau pour toi ? Selon ton activité, ton budget et ta connexion.
+export function recommander(profil = {}, deja = []) {
+  const metiers = (profil.metiers || []).map(String);
+  const dev = metiers.includes('dev') || (profil.competences || []).some(c => /java|react|python|node|code/i.test(c));
+  const ecrit = metiers.some(m => /reseaux|bureau|etudes/.test(m));
+  const raisons = {
+    openrouter: `Gratuit, et un seul compte te donne les meilleurs cerveaux chinois : ${dev ? 'Qwen Coder pour ton code, ' : ''}${ecrit || dev ? 'DeepSeek ou Kimi pour tes textes et tes posts' : 'Qwen pour tout le reste'}. Je choisis le bon à chaque fois.`,
+    zai: 'Gratuit et sans plafond de mots (GLM, chinois). Parfait en second cerveau : quand les 50 questions d’OpenRouter sont épuisées, je passe sur lui.',
+    groq: 'Gratuit et ultra rapide, environ 1 000 questions par jour. Bon pour les réponses courtes.',
+    deepseek: 'Payant mais très bon marché (quelques centimes par mois pour un usage normal). Le plus fiable si tu veux zéro coupure.',
+    qwen: 'Le Qwen officiel : 90 jours gratuits, mais l’inscription Alibaba est plus longue.',
+    kimi: 'Le plus fort pour les longues tâches de code, mais payant et plus cher.',
+  };
+  const ordre = ['openrouter', 'zai', dev ? 'deepseek' : 'groq', dev ? 'groq' : 'deepseek', 'qwen', 'kimi'].filter(id => !deja.includes(id));
+  return ordre.map(id => ({ ...fournisseur(id), raison: raisons[id] }));
+}
+
+async function appeler(m, consigne, { signal } = {}) {
+  return fetch(m.url + '/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(m.cle ? { Authorization: `Bearer ${m.cle}`, 'HTTP-Referer': 'https://dis-leo.local', 'X-Title': 'Dis Leo' } : {}) },
+    body: JSON.stringify({ model: m.modele, messages: [{ role: 'user', content: consigne }], temperature: 0.4 }),
+    signal: signal || AbortSignal.timeout(120_000),
+  });
+}
+
+// Vérifie la clé auprès du service, choisit les bons modèles, et la garde.
 export async function enregistrerCle(cle, id) {
   cle = String(cle || '').trim();
-  const f = id ? EN_LIGNE.find(x => x.id === id) : deviner(cle);
-  if (!f) throw new Error('Je ne reconnais pas cette clé. Dis-moi de quel service elle vient : OpenRouter, Groq ou Qwen.');
-  const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${cle}` }, signal: AbortSignal.timeout(15000) });
-  if (r.status === 401 || r.status === 403) throw new Error(`${f.nom} refuse cette clé : vérifie que tu l’as copiée en entier.`);
-  if (!r.ok) throw new Error(`${f.nom} ne répond pas (${r.status}). Réessaie plus tard.`);
-  const ids = ((await r.json()).data || []).map(x => x.id);
-  const modele = f.choisir(ids) || ids[0];
-  if (!modele) throw new Error(`${f.nom} ne propose aucun modèle utilisable avec cette clé.`);
-  const c = cles(); c[f.id] = { cle, modele, ajoute: new Date().toISOString() }; ecrireJson('cles.json', c);
+  const f = id ? fournisseur(id) : deviner(cle);
+  if (!f) throw new Error('Je ne sais pas de quel service vient cette clé. Dis-le-moi : « ma clé deepseek … », « ma clé qwen … » ou « ma clé kimi … ».');
+  let modeles;
+  if (f.fixe) {
+    const r = await appeler({ url: f.url, cle, modele: f.fixe.general }, 'Réponds juste : ok', { signal: AbortSignal.timeout(30000) });
+    if (r.status === 401 || r.status === 403) throw new Error(`${f.nom} refuse cette clé : vérifie que tu l’as copiée en entier.`);
+    if (r.status === 402) throw new Error(`${f.nom} accepte la clé, mais ton compte n’a pas de crédit. Recharge-le (c’est toi qui paies), puis recolle la clé.`);
+    if (!r.ok) throw new Error(`${f.nom} ne répond pas (${r.status}). Réessaie dans un moment.`);
+    modeles = f.fixe;
+  } else {
+    const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${cle}` }, signal: AbortSignal.timeout(15000) });
+    if (r.status === 401 || r.status === 403) throw new Error(`${f.nom} refuse cette clé : vérifie que tu l’as copiée en entier.`);
+    if (!r.ok) throw new Error(`${f.nom} ne répond pas (${r.status}). Réessaie plus tard.`);
+    const ids = ((await r.json()).data || []).map(x => x.id);
+    modeles = f.choisir(ids);
+    if (!modeles?.general) throw new Error(`${f.nom} ne propose aucun modèle utilisable avec cette clé.`);
+  }
+  const c = cles();
+  const ordre = Object.keys(c).filter(k => k !== f.id);
+  c[f.id] = { cle, modele: modeles.general, modeles, ajoute: new Date().toISOString(), priorite: ordre.length };
+  ecrireJson('cles.json', c);
   detecte = null;
-  return { fournisseur: f, modele };
+  return { fournisseur: f, modele: modeles.general, modeles };
 }
 export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cles.json', c); detecte = null; }
 
-export function moteurEnLigne() {
+// Tous les cerveaux en ligne branchés, dans l'ordre où Léo les essaie.
+export function cerveauxEnLigne(tache = 'general') {
   const c = cles();
-  const f = EN_LIGNE.find(x => c[x.id]?.cle);
-  return f ? { nom: f.nom, url: f.url, modele: c[f.id].modele, cle: c[f.id].cle, enLigne: true, id: f.id } : null;
+  return EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => (c[a.id].priorite ?? 0) - (c[b.id].priorite ?? 0))
+    .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id }));
 }
+export function moteurEnLigne(tache) { return cerveauxEnLigne(tache)[0] || null; }
 
 // Le cerveau que Léo utilise maintenant : local s'il tourne (gratuit, privé, hors ligne), sinon en ligne.
-export async function cerveau() {
+export async function cerveau(tache) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return null;
   const local = await moteurLocal();
-  const ligne = moteurEnLigne();
+  const ligne = moteurEnLigne(tache);
   if (ia.priorite === 'en-ligne' && ligne) return ligne;
   return local || ligne;
 }
@@ -85,18 +171,19 @@ export async function moteurLocal({ force = false } = {}) {
   return m;
 }
 
-export async function rediger(consigne, { repli } = {}) {
+export async function rediger(consigne, { repli, tache = 'general' } = {}) {
   const { ia } = config();
+  if (ia.fournisseur === 'aucune') return repli;
   try {
-    if (ia.fournisseur !== 'aucune' && ia.fournisseur !== 'workers-ai') {
-      const m = await cerveau();
-      if (m) {
-        const r = await fetch(m.url + '/chat/completions', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', ...(m.cle ? { Authorization: `Bearer ${m.cle}`, 'HTTP-Referer': 'https://dis-leo.local', 'X-Title': 'Dis Leo' } : {}) },
-          body: JSON.stringify({ model: m.modele, messages: [{ role: 'user', content: consigne }], temperature: 0.4 }),
-          signal: AbortSignal.timeout(120_000),
-        });
-        if (r.ok) return (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim() || repli;
+    if (ia.fournisseur !== 'workers-ai') {
+      const local = await moteurLocal();
+      const chaine = ia.priorite === 'en-ligne' ? [...cerveauxEnLigne(tache), local] : [local, ...cerveauxEnLigne(tache)];
+      for (const m of chaine.filter(Boolean)) {
+        try {
+          const r = await appeler(m, consigne);
+          if (r.ok) { const t = (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim(); if (t) return t; }
+          // 429 = quota du jour épuisé, 404 = modèle retiré, 5xx = panne : on passe au cerveau suivant.
+        } catch { /* injoignable : suivant */ }
       }
     }
     if (ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {

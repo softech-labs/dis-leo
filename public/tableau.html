@@ -329,7 +329,7 @@ async function montrer(id){
 const fil=$('#fil');
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
 async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await parler(bulle('lion'),texte||'…');
-  const pu=$('#puces');if(pu)pu.hidden=!!guide;
+  const pu=$('#puces');if(pu)pu.hidden=!!guide||!!choix?.length;
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
     if(guide.illustration&&ILLUS[guide.illustration]){const d=document.createElement('div');d.className='illus';d.innerHTML=ILLUS[guide.illustration];g.append(d)}
@@ -436,6 +436,8 @@ const ILLUS={
  <g class="f1"><rect x="24" y="48" width="100" height="22" rx="6" fill="#ff4a00"/><text x="74" y="63" text-anchor="middle" font-size="10" fill="#fff">Generate token</text><rect class="anneau" x="20" y="44" width="108" height="30" rx="9" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
  <g class="f3"><rect x="24" y="82" width="240" height="18" rx="5" fill="#f1eef9"/><text x="30" y="95" font-size="9" font-family="monospace" fill="#2b2140">mcp.zapier.com/api/v1/connect?token=…</text><g class="anneau2"><rect x="272" y="80" width="24" height="22" rx="6" fill="#8b7cf6"/><rect x="278" y="85" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/></g></g></svg>`,
 };
+ILLUS.compte=ILLUS['openrouter-compte'].replace('openrouter.ai','le site du service').replace('>OpenRouter<','>Ton compte<');
+ILLUS.cle=ILLUS['openrouter-cle'].replace('sk-or-v1-7f3a…c91e','ta-clé-7f3a…c91e');
 function masquer(t){return t.replace(/(sk-or-v1-|sk-|gsk_)[\w-]{8,}/g,(m,p)=>p+'••••'+m.slice(-4)).replace(/(token=)[\w.-]{6,}/g,'$1••••')}
 async function collerPressePapiers(type){try{const t=(await navigator.clipboard.readText()).trim();
   if(!t){dire('Ton presse-papiers est vide : retourne copier la clé, puis reclique ici.','question');return}

@@ -104,7 +104,7 @@ test('Léo route les nouvelles demandes', async () => {
 
 test('Cerveau en ligne : la clé est reconnue, vérifiée, gardée sur le PC, et utilisée pour rédiger', async () => {
   const ia = await import('../src/ia.mjs');
-  assert.equal(ia.deviner('sk-or-v1-abc').id, 'openrouter'); assert.equal(ia.deviner('gsk_abc').id, 'groq'); assert.equal(ia.deviner('sk-abc').id, 'qwen');
+  assert.equal(ia.deviner('sk-or-v1-abc').id, 'openrouter'); assert.equal(ia.deviner('gsk_abc').id, 'groq'); assert.equal(ia.deviner('sk-abc'), undefined, 'sk- seul est ambigu (DeepSeek, Qwen, Kimi)'); assert.equal(ia.deviner('0123456789abcdef0123456789abcdef.AbCdEf123456').id, 'zai');
   const vrai = globalThis.fetch; const vus = [];
   globalThis.fetch = async (url, o = {}) => {
     vus.push([String(url), o.headers?.Authorization]);
@@ -121,7 +121,7 @@ test('Cerveau en ligne : la clé est reconnue, vérifiée, gardée sur le PC, et
     ecrireJson('config.json', { ...lireJson('config.json', {}), ia: { fournisseur: 'auto' } });
     assert.equal(await ia.rediger('dis bonjour', { repli: 'x' }), 'Bonjour depuis le cloud');
     assert.ok(vus.some(([u, a]) => u.endsWith('/chat/completions') && a === 'Bearer sk-or-v1-bonnecle0123456789'));
-    assert.match((await repondre('qu’est-ce que tu peux utiliser en ligne ou en local ?')).texte, /Forcément sur ton PC/);
+    assert.match((await repondre('qu’est-ce que tu peux utiliser en ligne ou en local ?')).texte, /SUR TON PC/);
   } finally { globalThis.fetch = vrai; }
 });
 
@@ -159,15 +159,23 @@ test('Guides pas à pas : Zapier, avec les erreurs courantes expliquées', async
 
 test('Guides pas à pas : cerveau en ligne et Claude Desktop', async () => {
   (await import('../src/ia.mjs')).oublierCle('openrouter');
-  const v = await repondre('branche un cerveau en ligne');
-  assert.equal(v.guide.id, 'cerveau'); assert.equal(v.guide.illustration, 'cerveau-intro'); assert.equal(v.guide.total, 4);
+  const reco = await repondre('branche un cerveau en ligne');
+  assert.match(reco.texte, /OpenRouter \(conseillé\)/); assert.ok(reco.choix.includes('Installer sur mon PC'));
+  assert.match((await repondre('Comparer tous les cerveaux')).texte, /DeepSeek.*payant/s);
+  const v = await repondre('Brancher OpenRouter');
+  assert.equal(v.guide.id, 'cerveau'); assert.equal(v.guide.fournisseur, 'openrouter'); assert.equal(v.guide.illustration, 'cerveau-intro'); assert.equal(v.guide.total, 4);
   const e2 = (await repondre('C’est parti')).guide;
-  assert.match(e2.bouton.url, /openrouter\.ai/); assert.match(e2.verifier, /en haut à droite/);
-  assert.match((await repondre('je bloque')).texte, /Sign in/, 'aide adaptée à l’étape');
+  assert.match(e2.bouton.url, /openrouter\.ai/); assert.match(e2.verifier, /connecté/);
+  assert.match((await repondre('je bloque')).texte, /Sign in/, 'aide adaptée au service');
   assert.equal((await repondre('oui')).guide.etape, 3);
   assert.equal((await repondre('oui')).guide.attend, 'cle');
   assert.match((await repondre('sk-or-v1-••••••••')).texte, /version cachée/);
-  assert.match((await repondre('sk-abcdefghijklmnopqrstuvwxyz')).texte, /ne vient pas d’OpenRouter/);
+  await repondre('stop');
+  const z = await repondre('Brancher Z.ai');
+  assert.equal(z.guide.fournisseur, 'zai'); assert.match((await repondre('ok')).guide.bouton.url, /z\.ai/);
+  assert.match((await repondre('je bloque')).texte, /GLM-4.7-Flash/);
+  const locaux = await repondre('qu’est-ce que tu peux utiliser en ligne ou en local ?');
+  assert.match(locaux.texte, /Go de mémoire/); assert.match(locaux.texte, /SUR TON PC/);
   await repondre('annule');
   assert.equal((await repondre('comment voir les outils de Léo dans Claude ?')).guide.id, 'claude');
   await repondre('stop');

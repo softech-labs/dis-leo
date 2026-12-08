@@ -3,7 +3,7 @@
 import { cartes, lireJson, ecrireJson, config } from './store.mjs';
 import { preparer } from './moteur.mjs';
 import { economies } from './outils.mjs';
-import { rediger, cerveau as moteurLocal, enregistrerCle, deviner as devinerCle, etatCerveaux } from './ia.mjs';
+import { rediger, cerveau as moteurLocal, enregistrerCle, deviner as devinerCle, etatCerveaux, recommander, machine, EN_LIGNE } from './ia.mjs';
 import * as applis from './modules/applis.mjs';
 import { taille } from './modules/pc.mjs';
 
@@ -36,6 +36,7 @@ function resumeAttente() {
   return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Je te montre la première.`, carte: l[0].id, humeur: 'explique' };
 }
 
+const profilUtilisateur = () => { try { return config().profil || {}; } catch { return {}; } };
 const EN_LIGNE_NOMS = 'OpenRouter, Groq ou Qwen officiel';
 const ACTIONS = {
   salut: async () => {
@@ -131,19 +132,46 @@ const ACTIONS = {
   },
   cerveau: async (t) => {
     const e = await etatCerveaux();
-    if (/branche|connecte|ajoute|active/i.test(t) && !e.enLigne.some(x => x.branche)) {
-      const v = guides.commencer('cerveau');
-      return { texte: `Le plus simple : OpenRouter, gratuit, 3 étapes.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
-    }
     const branches = e.enLigne.filter(x => x.branche);
-    const cerveauTxt = e.local ? `Cerveau local : ${e.local.modele} (${e.local.nom}), gratuit et hors ligne.` : branches.length ? `Cerveau en ligne : ${branches[0].modele} chez ${branches[0].nom}.` : 'Je n’ai pas encore de cerveau : dis « branche un cerveau en ligne ».';
-    return { texte: `${cerveauTxt}
+    const choisi = EN_LIGNE.find(f => new RegExp(`brancher?\\s+(${f.id}|${f.nom.split(/[ (]/)[0]})`, 'i').test(t));
+    if (choisi) { const v = guides.commencer('cerveau', choisi.id); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
+    if (/installer? sur mon (pc|ordi)|cerveau local|hors ligne/i.test(t)) {
+      const m = await machine();
+      ecrireJson('config.json', { ...lireJson('config.json', {}), ia: { ...config().ia, horsLigne: true } });
+      const r = await preparer('reglages');
+      const c = r.ajoutees.find(x => x.cle === 'reglage:cerveau');
+      return { texte: `${m.explication}\n\n${c ? 'Je te propose de télécharger Qwen3.5 4B (environ 3 Go, gratuit) : dis oui sur la carte, je m’occupe de tout.' : 'Il me faut d’abord LM Studio pour faire tourner un cerveau : je te le propose dans l’Équipement.'} Tu pourras toujours garder un cerveau en ligne en plus : je prends le plus rapide disponible.`, carte: c?.id, humeur: 'explique' };
+    }
+    if (/compar|tous les cerveaux|liste/i.test(t)) {
+      return { texte: 'Les cerveaux que je sais utiliser, sans rien installer :\n\n' + EN_LIGNE.map(f => `• ${f.nom}${f.chinois ? ' (chinois)' : ''} : ${f.prix}. ${f.quota}.\n  Fort pour : ${f.forces}.\n  À savoir : ${f.limites}.`).join('\n\n') + '\n\nEt sur ton PC : Qwen3.5 (gratuit, privé, sans internet, mais il faut une machine assez puissante).',
+        choix: recommander(profilUtilisateur(), branches.map(b => b.id)).slice(0, 3).map(f => `Brancher ${f.nom.split(/[ (]/)[0]}`), humeur: 'explique' };
+    }
+    if (/en ligne ou|en local|t[ée]l[ée]charg|install|besoin en local|outils/i.test(t)) {
+      const m = await machine();
+      return { texte: `Ta machine : ${m.ram} Go de mémoire${m.gpus.length ? `, carte graphique ${m.gpus.join(' + ')}` : ''}. ${m.explication}
 
-En ligne, sans rien télécharger : réfléchir et rédiger (Qwen, Llama… via ${EN_LIGNE_NOMS}), chercher sur le web, et les services web (Canva, Figma, LinkedIn…) que tu ouvres dans ton navigateur.
+EN LIGNE (rien à télécharger) :
+• Réfléchir et écrire : OpenRouter (Qwen, DeepSeek, Kimi, GLM, Nemotron), Z.ai GLM, Groq, DeepSeek
+• Chercher sur le web, Zapier (Gmail, Sheets, Agenda…), LinkedIn, Canva, Figma
 
-Forcément sur ton PC (c’est ce qui fait ma force) : lire et ranger tes fichiers, VS Code et Git, les réglages de Windows, les logiciels comme Blender ou Office, et les outils MCP de tes IA.
+SUR TON PC (forcément) :
+• Tes fichiers, le rangement, VS Code, Git, Windows et ses réglages
+• Les logiciels lourds : Blender, Office, montage vidéo
+• Les outils MCP de tes IA (ils tournent chez toi, même s’ils parlent à internet)
 
-Le cerveau local (télécharger Qwen) n’est utile que si tu veux travailler sans internet ou garder tes textes 100 % privés. Avec ton PC (16 Go, petite carte graphique), il serait lent : je te conseille le cerveau en ligne.`, humeur: 'explique' };
+À TÉLÉCHARGER seulement si tu veux travailler sans internet : un cerveau local (Qwen3.5 via LM Studio).`, humeur: 'explique' };
+    }
+    const m = await machine();
+    const reco = recommander(profilUtilisateur(), branches.map(b => b.id));
+    const intro = branches.length ? `Tu as déjà ${branches.map(b => b.nom).join(' et ')}. Ajouter un 2e cerveau sert de roue de secours : si l’un est épuisé ou en panne, je passe tout seul à l’autre.` : 'Pour réfléchir et écrire, il me faut un cerveau. Voici mon conseil pour toi :';
+    return { texte: `${intro}
+
+1. ${reco[0].nom} (conseillé) : ${reco[0].raison}
+2. ${reco[1].nom} : ${reco[1].raison}
+3. ${reco[2].nom} : ${reco[2].raison}
+
+Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante, c’est une très bonne option.' : m.verdict === 'local-lent' ? 'possible, mais lent sur ta machine. Je ne te le conseille pas pour l’instant.' : 'ta machine n’est pas assez puissante.'}`,
+      choix: [...reco.slice(0, 3).map(f => `Brancher ${f.nom.split(/[ (]/)[0]}`), 'Installer sur mon PC', 'Comparer tous les cerveaux'], humeur: 'explique' };
   },
   zapier: async (t) => {
     const url = /(https:\/\/mcp\.zapier\.com\/[^\s"']+)/i.exec(t)?.[1];
@@ -248,13 +276,14 @@ export async function repondre(message) {
       return { texte: r.verdict.utilisable ? `Ton serveur Zapier répond (${r.outils.length} action(s) : ${r.outils.slice(0, 5).map(o => o.name).join(', ')}). Dis oui sur la carte et je le branche.` : `Zapier ne répond pas comme prévu :\n${r.lignes.slice(0, 4).join('\n')}\nVérifie que tu as copié l’URL en entier, ou génère un nouveau jeton.`, carte: carte?.id, humeur: r.verdict.utilisable ? 'joie' : 'desole' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
   }
-  const cle = /\b(sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,})\b/.exec(brut)?.[1];
+  const cle = /\b(sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})\b/i.exec(brut)?.[1];
   if (cle) {
-    const id = /openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined;
+    const g = guides.enCours();
+    const id = (g?.fournisseur) || (/openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /deepseek/i.test(brut) ? 'deepseek' : /kimi|moonshot/i.test(brut) ? 'kimi' : /z\.?ai|glm|zhipu/i.test(brut) ? 'zai' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined);
     try { const r = await enregistrerCle(cle, id); if (guides.enCours()?.id === 'cerveau') guides.arreter(); const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}. Rien à télécharger. Ta clé reste sur ton PC, et je ne la montre à personne, même pas à tes autres IA.`, humeur: 'joie' }; }
     catch (e) { return { texte: e.message, humeur: 'desole' }; }
   }
-  if (/cerveau|en ligne|online|openrouter|groq|\bqwen\b|local ou|besoin en local|t[ée]l[ée]charg\w* (un |le )?mod[eè]le/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);
+  if (/cerveau|en ligne|online|openrouter|groq|deepseek|\bkimi\b|\bglm\b|z\.ai|nemotron|\bqwen\b|local ou|en local|besoin en local|installer sur mon (pc|ordi)|t[ée]l[ée]charg\w* (un |le )?mod[eè]le|^\s*brancher\s/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);
   if (/(outils?|léo|leo).{0,40}(dans|sur) claude|red[ée]marr\w* claude/i.test(brut)) { const v = guides.commencer('claude'); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
   if (/^\s*(guides?|aide[- ]moi [àa] (tout )?configurer|configure[- ]moi tout|d[ée]marrage guid[ée])\b/i.test(brut)) return { texte: 'Je t’accompagne pas à pas. Que veux-tu brancher ?', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'question' };
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
