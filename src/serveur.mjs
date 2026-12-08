@@ -66,11 +66,14 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       if (u.pathname.startsWith('/api/ext/')) {
         const origine = req.headers.origin || '';
         const okOrigine = /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(origine);
+        // Chrome n'envoie pas toujours d'« Origin » pour un GET d'extension : on l'accepte (le jeton reste exigé),
+        // mais toute page web (origine http/https) est refusée.
+        const sansOrigine = !origine && req.method !== 'OPTIONS';
         const entetes = okOrigine ? { 'Access-Control-Allow-Origin': origine, 'Access-Control-Allow-Headers': 'content-type, x-leo-ext', 'Access-Control-Allow-Methods': 'GET, POST', Vary: 'Origin' } : {};
         const rep = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', ...entetes }); res.end(JSON.stringify(v)); };
         if (req.method === 'OPTIONS') { res.writeHead(okOrigine ? 204 : 403, entetes); return res.end(); }
-        if (!okOrigine) return rep(403, { erreur: 'Origine refusée' });
-        if (req.method === 'POST' && u.pathname === '/api/ext/appairer') { try { const { code, navigateur } = await corps(req); return rep(200, { jeton: ext.appairer(code, navigateur) }); } catch (e) { return rep(400, { erreur: e.message }); } }
+        if (!okOrigine && !sansOrigine) return rep(403, { erreur: 'Origine refusée' });
+        if (req.method === 'POST' && u.pathname === '/api/ext/appairer' && okOrigine) { try { const { code, navigateur } = await corps(req); return rep(200, { jeton: ext.appairer(code, navigateur) }); } catch (e) { return rep(400, { erreur: e.message }); } }
         if (!ext.autorise(req.headers['x-leo-ext'])) return rep(401, { erreur: 'Extension non appairée' });
         if (req.method === 'GET' && u.pathname === '/api/ext/etat') return rep(200, { ok: true, brouillon: ext.dernierBrouillon() });
         if (req.method === 'POST' && u.pathname === '/api/ext/page') return rep(200, await ext.regarder(await corps(req)));
