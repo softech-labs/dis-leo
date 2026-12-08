@@ -14,7 +14,7 @@ export function nouveauCode() {
 }
 export function appairer(code, navigateur = 'navigateur') {
   const e = etat();
-  if (!e.code || Date.now() > e.codeExpire || String(code).trim() !== e.code) throw new Error('Code invalide ou expiré. Demande un nouveau code à Léo.');
+  if (!e.code || Date.now() > e.codeExpire || String(code).replace(/\s/g, '') !== e.code) throw new Error('Code invalide ou expiré. Demande un nouveau code à Léo.');
   const jeton = randomBytes(24).toString('hex');
   e.jetons = [...(e.jetons || []).slice(-4), { jeton, navigateur: String(navigateur).slice(0, 40), depuis: new Date().toISOString() }];
   delete e.code; delete e.codeExpire; ecrireJson(F, e);

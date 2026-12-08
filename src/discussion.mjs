@@ -196,12 +196,20 @@ Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante
       cle: 'reco-cerveau:' + reco.slice(0, 3).map(f => f.id).join(','), court: `Comme proposé tout à l’heure : ${reco[0].nom}. On le branche ?` };
   },
   extension: async (t = '') => {
-    const { nouveauCode } = await import('./extension.mjs');
+    const E = await import('./extension.mjs');
     const { fileURLToPath } = await import('node:url');
     const dossier = fileURLToPath(new URL('../extension', import.meta.url)).replace(/[\\/]$/, '');
     const cite = /opera ?gx/i.test(t) ? 'operagx' : ['edge', 'opera', 'brave', 'firefox', 'vivaldi', 'chrome'].find(x => new RegExp(x, 'i').test(t));
-    const v = guides.commencer('extension', null, { navigateur: cite || nav.choisi() || 'chrome', dossier, code: nouveauCode() });
-    return { texte: `Je vais vivre dans ton navigateur : tu me montres une page, je la comprends et je te prépare la suite. Je ne clique jamais sur Envoyer, Publier ou Payer à ta place. 5 petites étapes.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
+    // Installer pas à pas seulement si on le demande ; sinon, le code tout de suite.
+    if (/install|guide|comment|mettre|ajoute|charg/i.test(t)) {
+      const v = guides.commencer('extension', null, { navigateur: cite || nav.choisi() || 'chrome', dossier, code: E.nouveauCode() });
+      return { texte: `Je vais vivre dans ton navigateur : tu me montres une page, je la comprends et je te prépare la suite. Je ne clique jamais sur Envoyer, Publier ou Payer à ta place.\n\n${guides.formuler(v)}`, guide: v, humeur: 'explique' };
+    }
+    if (guides.enCours()?.id === 'extension') guides.arreter();
+    const code = E.nouveauCode();
+    const deja = E.appareils();
+    return { texte: `Ton code : ${code}\nClique sur ma tête en haut à droite de ton navigateur et tape-le (valable 10 minutes, une seule fois).${deja.length ? `\n\nDéjà connecté(s) : ${deja.map(d => d.navigateur).join(', ')}.` : ''}`,
+      choix: ['L’extension n’est pas encore installée'], humeur: 'explique' };
   },
   navigateur: async (t) => {
     const liste = nav.installes();
@@ -339,7 +347,7 @@ async function repondreBrut(message) {
   if (/cerveau|en ligne|online|openrouter|groq|deepseek|\bkimi\b|\bglm\b|z\.ai|nemotron|\bqwen\b|local ou|en local|besoin en local|installer sur mon (pc|ordi)|t[ée]l[ée]charg\w* (un |le )?mod[eè]le|^\s*brancher\s/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);
   if (/(outils?|léo|leo).{0,40}(dans|sur) claude|red[ée]marr\w* claude/i.test(brut)) { const v = guides.commencer('claude'); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
   if (/^\s*(guides?|aide[- ]moi [àa] (tout )?configurer|configure[- ]moi tout|d[ée]marrage guid[ée])\b/i.test(brut)) return { texte: 'Je t’accompagne pas à pas. Que veux-tu brancher ?', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'question' };
-  if (/(connecte|installe|mets|branche).{0,20}(mon |le |ton )?navigateur|extension (l[ée]o|navigateur)|l[ée]o dans (mon |le )?(navigateur|chrome|opera|edge)/i.test(brut)) return ACTIONS.extension(brut);
+  if (/(connecte|installe|mets|branche|appaire).{0,20}(mon |le |ton |à |a )?(mon |le )?navigateur|extension|l[ée]o dans (mon |le )?(navigateur|chrome|opera|edge)|code (de|pour) (l.)?extension/i.test(brut)) return ACTIONS.extension(/pas encore install/i.test(brut) ? 'installer ' + brut : brut);
   if (/navigateur|browser|\b(chrome|edge|opera|brave|firefox|vivaldi)\b.{0,30}(pour|ouvr|utilis|rappel)|(ouvr|utilis).{0,30}\b(chrome|edge|opera|brave|firefox|vivaldi)\b/i.test(brut) && !/https?:/.test(brut)) return ACTIONS.navigateur(brut);
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
