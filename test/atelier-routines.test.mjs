@@ -173,7 +173,7 @@ test('Guides pas à pas : cerveau en ligne et Claude Desktop', async () => {
   await repondre('stop');
   const z = await repondre('Brancher Z.ai');
   assert.equal(z.guide.fournisseur, 'zai'); assert.match((await repondre('ok')).guide.bouton.url, /z\.ai/);
-  assert.match((await repondre('je bloque')).texte, /GLM-4.7-Flash/);
+  assert.match((await repondre('je bloque')).texte, /Login/);
   const locaux = await repondre('qu’est-ce que tu peux utiliser en ligne ou en local ?');
   assert.match(locaux.texte, /Go de mémoire/); assert.match(locaux.texte, /SUR TON PC/);
   await repondre('annule');
@@ -279,10 +279,18 @@ test('Z.ai : le 429 est lu par son code interne', async () => {
   try {
     globalThis.fetch = async (url, o) => { vus.push(JSON.parse(o.body).model); return new Response('{"error":{"code":"1302","message":"Rate limit reached for requests"}}', { status: 429 }); };
     const r = await ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai');
-    assert.equal(r.sature, true, 'saturé : la clé est gardée'); assert.deepEqual(vus, ['glm-4.7-flash', 'glm-4.5-flash']);
+    assert.equal(r.sature, true, 'saturé : la clé est gardée'); assert.deepEqual(vus, ['glm-5.3-flash', 'glm-4.7-flash']);
     globalThis.fetch = async () => new Response('{"error":{"code":"1113","message":"Insufficient balance"}}', { status: 429 });
-    await assert.rejects(ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai'), /n’a pas accès aux modèles gratuits/);
-    globalThis.fetch = async (u, o) => JSON.parse(o.body).model === 'glm-4.5-flash' ? new Response('{"choices":[{"message":{"content":"ok"}}]}') : new Response('{"error":{"code":"1211","message":"Unknown Model"}}', { status: 400 });
-    assert.equal((await ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai')).modele, 'glm-4.5-flash', 'second modèle gratuit');
+    await assert.rejects(ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai'), /solde est à 0 \$[\s\S]*branche nvidia[\s\S]*Add Payment/);
+    globalThis.fetch = async (u, o) => JSON.parse(o.body).model === 'glm-4.7-flash' ? new Response('{"choices":[{"message":{"content":"ok"}}]}') : new Response('{"error":{"code":"1211","message":"Unknown Model"}}', { status: 400 });
+    assert.equal((await ia.enregistrerCle('0123456789abcdef0123456789abcdef.AbCdEf123456', 'zai')).modele, 'glm-4.7-flash', 'second modèle essayé');
   } finally { globalThis.fetch = vrai; ia.oublierCle('zai'); }
+});
+
+test('Guide Z.ai : une étape « solde » qui décrit la page Billing', async () => {
+  const g = (await import('../src/guides.mjs')).guideCerveau('zai');
+  const e = g.etapes.find(x => x.illustration === 'solde');
+  assert.ok(e, 'étape solde présente'); assert.match(e.texte, /\$ 0[\s\S]*Add Payment[\s\S]*Auto-recharge/); assert.match(e.bouton.url, /billing/);
+  assert.ok(!(await import('../src/guides.mjs')).guideCerveau('openrouter').etapes.some(x => x.illustration === 'solde'), 'pas pour les gratuits');
+  const ia = await import('../src/ia.mjs'); assert.ok(ia.recommander({}, []).findIndex(x => x.id === 'nvidia') < ia.recommander({}, []).findIndex(x => x.id === 'zai'), 'NVIDIA (gratuit) avant Z.ai (payant)');
 });

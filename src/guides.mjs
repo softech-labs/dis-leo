@@ -7,13 +7,21 @@ import { fournisseur } from './ia.mjs';
 // Le guide « cerveau » s'adapte au service choisi : mêmes étapes, bons liens, bonnes explications.
 const AIDES_COMPTE = {
   openrouter: 'Clique sur « Sign in » tout en haut à droite, puis « Continue with Google ». Aucune carte bancaire demandée. Si la page est en anglais, c’est normal : suis juste les mots entre guillemets.',
-  zai: 'Sur z.ai, crée un compte avec ton e-mail ou Google. Si un code arrive par e-mail, recopie-le. Rien à payer pour GLM-4.7-Flash.',
+  zai: 'Sur z.ai, clique sur « Login » en haut à droite, puis crée ton compte avec ton e-mail ou Google. Si un code arrive par e-mail, recopie-le. Tu es connecté quand un rond (ta photo) remplace « Login ».',
   nvidia: 'Sur build.nvidia.com, clique sur « Login » et crée un compte NVIDIA (e-mail ou Google). Un code peut arriver par e-mail. Aucune carte bancaire pour les crédits gratuits.',
   groq: 'Sur console.groq.com, connecte-toi avec Google ou ton e-mail. Aucune carte bancaire.',
   deepseek: 'Crée ton compte sur platform.deepseek.com, puis recharge quelques dollars dans « Top up » (c’est toi qui paies, 2 à 5 $ suffisent pour des mois).',
   qwen: 'Crée un compte Alibaba Cloud (international). Ils peuvent demander une vérification d’identité ou une carte : c’est normal chez eux. Puis active « Model Studio ».',
   kimi: 'Crée ton compte sur platform.moonshot.ai, puis recharge ton solde (c’est toi qui paies).',
 };
+// Recharger le solde, page par page : ce que la personne voit vraiment à l'écran.
+const RECHARGE = {
+  zai: { texte: 'Z.ai n’a plus de modèle gratuit : il faut un petit solde. Ouvre ta page « Billing » (bouton ci-dessous). Tu vois :\n• en grand « $ 0 » : c’est ton solde, c’est pour ça que ça bloque ;\n• le bouton blanc « Add Payment » : clique dessus, ajoute ta carte, et mets 5 $ (ça dure des mois) ;\n• « Auto-recharge is Off » à droite : laisse-le sur Off. Ainsi tu ne paies jamais plus que ce que tu as mis.\nTu préfères rester gratuit ? Clique sur « Je bloque » : je te branche GLM chez NVIDIA.', verifier: 'Ton solde affiche plus que « $ 0 » ?', aide: 'Pour rester 100 % gratuit, écris-moi « branche nvidia » : NVIDIA donne GLM, DeepSeek, Kimi et Nemotron gratuitement. Rien n’est perdu : ta clé Z.ai reste valable si tu recharges plus tard.' },
+  deepseek: { texte: 'Ouvre la page « Top up » (bouton ci-dessous) et mets 2 à 5 $ : ça dure des mois. Pas d’abonnement, tu paies seulement ce que tu mets.', verifier: 'Ton solde est rechargé ?', aide: 'Si le paiement est refusé, essaie une autre carte ou PayPal. Sinon, prends un cerveau gratuit : écris « branche nvidia ».' },
+  kimi: { texte: 'Ouvre la page de recharge (bouton ci-dessous) et mets quelques dollars. Pas d’abonnement.', verifier: 'Ton solde est rechargé ?', aide: 'Pour du gratuit, Kimi existe aussi chez NVIDIA : écris « branche nvidia ».' },
+};
+const PAGE_SOLDE = { deepseek: 'https://platform.deepseek.com/top_up', kimi: 'https://platform.moonshot.ai/console/pay' };
+
 export function guideCerveau(id = 'openrouter') {
   const f = fournisseur(id) || fournisseur('openrouter');
   const payant = /payant/.test(f.prix);
@@ -24,6 +32,7 @@ export function guideCerveau(id = 'openrouter') {
       { illustration: 'cerveau-intro', texte: `Un « cerveau en ligne », c’est une intelligence artificielle qui vit sur internet. Pour que je puisse lui parler, il me faut une clé : comme un badge pour entrer. ${f.nom} : ${f.prix}${f.quota ? `, ${f.quota}` : ''}.${payant ? ' C’est toi qui paies : je ne touche jamais à ton argent.' : ' Sans carte bancaire.'}`, suite: 'C’est parti' },
       { illustration: id === 'openrouter' ? 'openrouter-compte' : 'compte', texte: `Ouvre ${f.nom} avec le bouton ci-dessous et crée ton compte (ou connecte-toi).`, bouton: { label: `Ouvrir ${f.nom}`, url: f.site }, verifier: 'Tu es connecté à ton compte (tu vois ton nom ou ta photo) ?', aide: AIDES_COMPTE[f.id] },
       { illustration: id === 'openrouter' ? 'openrouter-cle' : 'cle', texte: id === 'openrouter' ? 'Ouvre la page des clés et clique sur « Create API key ». Dans la fenêtre :\n① Name : écris « Dis Léo »\n② Expiration : choisis « 90 days » (plus prudent)\n③ Credit limit : choisis « Custom amount » et écris 1 (sinon prends 50 : ton compte est à 0 $, rien ne peut être dépensé)\n④ Clique sur le bouton violet « Create »\nPuis copie la clé qui commence par sk-or-v1- (elle ne s’affiche qu’une fois).' : `Ouvre la page des clés et crée une nouvelle clé (bouton « Create » ou « Create API Key »). Nomme-la « Dis Léo », puis copie-la : elle ressemble à ${f.exemple}`, bouton: { label: 'Ouvrir la page des clés', url: f.pageCle }, verifier: 'Tu as copié ta nouvelle clé ?', aide: id === 'openrouter' ? 'Le champ « Credit limit » est obligatoire : choisis « Custom amount » et écris 1. Si ça ne marche pas, prends 50 : ton compte est à 0 $, donc rien ne peut être dépensé. Évite « No limit ». Les « Tags » sont facultatifs, laisse-les vides. Si tu as fermé la fenêtre sans copier la clé, supprime-la (icône poubelle) et recrée-en une.' : 'La clé ne s’affiche souvent qu’une seule fois. Si tu as fermé la fenêtre sans la copier, supprime-la et crée-en une nouvelle. Laisse les options vides.' },
+      ...(RECHARGE[f.id] ? [{ illustration: 'solde', ...RECHARGE[f.id], bouton: { label: 'Ouvrir ma page de solde', url: f.pageSolde || PAGE_SOLDE[f.id] || f.site } }] : []),
       { illustration: 'coller', texte: 'Dernière étape : clique sur « Coller ma clé ». Je la récupère, je vérifie qu’elle marche et je la garde uniquement sur ton PC. Ne la colle jamais dans ChatGPT ou ailleurs.', attend: 'cle' },
     ],
     erreurs: [

@@ -19,10 +19,11 @@ export const EN_LIGNE = [
       general: parTache(f, [/qwen/i, /deepseek/i, /kimi|moonshot/i, /glm|z-ai/i, ...connus]) || 'openrouter/free',
       code: parTache(f, [/qwen.*coder/i, /nemotron.*ultra/i, /kimi.*(code|dev)/i, /deepseek/i, /nemotron/i, /glm|z-ai/i, /qwen/i, ...connus]) || 'openrouter/free',
       ecriture: parTache(f, [/deepseek/i, /kimi|moonshot/i, /qwen/i, /glm|z-ai/i, ...connus]) || 'openrouter/free' }; } },
-  { id: 'zai', nom: 'Z.ai (GLM, Zhipu)', marque: 'GLM-4.7-Flash', chinois: true, prix: 'gratuit', quota: 'sans limite de mots, mais une question à la fois',
-    forces: 'gratuit sans plafond journalier, bon en code', limites: 'un peu lent, une seule demande à la fois',
+  { id: 'zai', nom: 'Z.ai (GLM, Zhipu)', marque: 'GLM-5.3-Flash', chinois: true, prix: 'payant, mais très bon marché (solde à recharger)', quota: 'environ 0,15 $ pour un million de mots lus : 5 $ durent des mois',
+    forces: 'GLM officiel, rapide, bon en code', limites: 'plus de modèle gratuit en API depuis fin 2026 : il faut un petit solde',
+    pageSolde: 'https://z.ai/manage-apikey/billing',
     url: 'https://api.z.ai/api/paas/v4', site: 'https://z.ai', pageCle: 'https://z.ai/manage-apikey/apikey-list', prefixe: /^[a-f0-9]{32}\.[\w]{8,}$/i, exemple: '3f2a…9c.AbCd…',
-    fixe: { general: 'glm-4.7-flash', code: 'glm-4.7-flash', ecriture: 'glm-4.7-flash' }, essais: ['glm-4.7-flash', 'glm-4.5-flash'] },
+    fixe: { general: 'glm-5.3-flash', code: 'glm-5.3-flash', ecriture: 'glm-5.3-flash' }, essais: ['glm-5.3-flash', 'glm-4.7-flash'] },
   { id: 'nvidia', nom: 'NVIDIA (build.nvidia.com)', marque: 'Nemotron Ultra, DeepSeek, Kimi, GLM, Qwen…', chinois: true, prix: 'gratuit (crédits de développeur)', quota: 'des crédits gratuits pour essayer, puis limites par minute',
     forces: 'les cerveaux les plus puissants en gratuit : Nemotron 3 Ultra (NVIDIA), DeepSeek, Kimi, GLM, Qwen', limites: 'crédits gratuits limités dans le temps ; pensé pour les développeurs',
     url: 'https://integrate.api.nvidia.com/v1', site: 'https://build.nvidia.com', pageCle: 'https://build.nvidia.com/settings/api-keys', prefixe: /^nvapi-/, exemple: 'nvapi-…',
@@ -83,14 +84,14 @@ export function recommander(profil = {}, deja = []) {
   const ecrit = metiers.some(m => /reseaux|bureau|etudes/.test(m));
   const raisons = {
     openrouter: `Gratuit, et un seul compte te donne les meilleurs cerveaux chinois : ${dev ? 'Qwen Coder pour ton code, ' : ''}${ecrit || dev ? 'DeepSeek ou Kimi pour tes textes et tes posts' : 'Qwen pour tout le reste'}. Je choisis le bon à chaque fois.`,
-    zai: 'Gratuit et sans plafond de mots (GLM, chinois). Parfait en second cerveau : quand les 50 questions d’OpenRouter sont épuisées, je passe sur lui.',
+    zai: 'Le GLM officiel (chinois), rapide et bon en code. Plus gratuit : il faut mettre quelques dollars sur ton compte. Pour GLM gratuit, passe plutôt par NVIDIA.',
     groq: 'Gratuit et ultra rapide, environ 1 000 questions par jour. Bon pour les réponses courtes.',
     nvidia: `Gratuit pour démarrer : Nemotron 3 Ultra${dev ? ' (très fort en code)' : ''}, DeepSeek, Kimi, GLM et Qwen chez NVIDIA. Le plus puissant en gratuit, mais les crédits s’épuisent.`,
     deepseek: 'Payant mais très bon marché (quelques centimes par mois pour un usage normal). Le plus fiable si tu veux zéro coupure.',
     qwen: 'Le Qwen officiel : 90 jours gratuits, mais l’inscription Alibaba est plus longue.',
     kimi: 'Le plus fort pour les longues tâches de code, mais payant et plus cher.',
   };
-  const ordre = ['openrouter', 'zai', ...(dev ? ['nvidia', 'deepseek', 'groq'] : ['groq', 'nvidia', 'deepseek']), 'qwen', 'kimi'].filter(id => !deja.includes(id));
+  const ordre = ['openrouter', ...(dev ? ['nvidia', 'groq', 'deepseek'] : ['groq', 'nvidia', 'deepseek']), 'zai', 'qwen', 'kimi'].filter(id => !deja.includes(id));
   return ordre.map(id => ({ ...fournisseur(id), raison: raisons[id] }));
 }
 
@@ -126,7 +127,7 @@ export async function enregistrerCle(cle, id) {
       if (r.status === 429) cleValide = true; // la clé est reconnue, c'est le service qui dit « pas maintenant »
     }
     if (!modeleOk) {
-      if (dernier?.code === '1113') throw new Error(`${f.nom} reconnaît ta clé, mais ton compte n’a pas accès aux modèles gratuits (« pas de solde ni de forfait »). Ouvre ${f.site}, onglet Billing : vérifie que ton compte est bien activé (e-mail confirmé). Ne paie rien : si ça bloque encore, on passe à NVIDIA, gratuit aussi.`);
+      if (dernier?.code === '1113') throw Object.assign(new Error(`${f.nom} reconnaît ta clé ✅, mais ton solde est à 0 $ : chez eux, plus aucun modèle n’est gratuit en API. Deux choix :\n① Gratuit : on prend GLM chez NVIDIA à la place. Écris « branche nvidia ».\n② Payant : ouvre ta page « Billing » (bouton ci-dessous). Là où tu vois « $ 0 », clique sur « Add Payment », ajoute ta carte et mets 5 $. Laisse « Auto-recharge » sur Off : tu ne paieras jamais plus que ce que tu as mis. Puis recolle ta clé ici.`), { bouton: f.pageSolde ? { label: 'Ouvrir ma page Billing', url: f.pageSolde } : null, solde: true });
       if (!cleValide) throw new Error(`${f.nom} ne répond pas (${dernier?.status}${dernier?.message ? ' : ' + dernier.message : ''}). Réessaie dans un moment.`);
       // Saturé pour l'instant (1302, 1305…) : la clé est bonne, on la garde. Léo passera sur un autre cerveau en attendant.
       modeleOk = f.fixe.general; saturé = true;
