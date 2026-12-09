@@ -163,16 +163,18 @@ test('Guides pas à pas : cerveau en ligne et Claude Desktop', async () => {
   assert.match(reco.texte, /OpenRouter \(conseillé\)/); assert.ok(reco.choix.includes('Installer sur mon PC'));
   assert.match((await repondre('Comparer tous les cerveaux')).texte, /DeepSeek.*payant/s);
   const v = await repondre('Brancher OpenRouter');
-  assert.equal(v.guide.id, 'cerveau'); assert.equal(v.guide.fournisseur, 'openrouter'); assert.equal(v.guide.illustration, 'cerveau-intro'); assert.equal(v.guide.total, 4);
-  const e2 = (await repondre('C’est parti')).guide;
+  assert.equal(v.guide.id, 'cerveau'); assert.equal(v.guide.fournisseur, 'openrouter'); assert.equal(v.guide.illustration, 'cerveau-intro'); assert.equal(v.guide.total, 5);
+  const role = (await repondre('C’est parti')).guide;
+  assert.equal(role.illustration, 'cerveau-role'); assert.ok(role.donnees.usages.length, 'à quoi il sert, illustré');
+  const e2 = (await repondre('Compris, on le branche')).guide;
   assert.match(e2.bouton.url, /openrouter\.ai/); assert.match(e2.verifier, /connecté/);
   assert.match((await repondre('je bloque')).texte, /Sign in/, 'aide adaptée au service');
-  assert.equal((await repondre('oui')).guide.etape, 3);
+  assert.equal((await repondre('oui')).guide.etape, 4);
   assert.equal((await repondre('oui')).guide.attend, 'cle');
   assert.match((await repondre('sk-or-v1-••••••••')).texte, /version cachée/);
   await repondre('stop');
   const z = await repondre('Brancher Z.ai');
-  assert.equal(z.guide.fournisseur, 'zai'); assert.match((await repondre('ok')).guide.bouton.url, /z\.ai/);
+  assert.equal(z.guide.fournisseur, 'zai'); await repondre('ok'); assert.match((await repondre('ok')).guide.bouton.url, /z\.ai/);
   assert.match((await repondre('je bloque')).texte, /Login/);
   const locaux = await repondre('qu’est-ce que tu peux utiliser en ligne ou en local ?');
   assert.match(locaux.texte, /Go de mémoire/); assert.match(locaux.texte, /SUR TON PC/);
@@ -289,8 +291,8 @@ test('Z.ai : le 429 est lu par son code interne', async () => {
 
 test('Guide Z.ai : une étape « solde » qui décrit la page Billing', async () => {
   const g = (await import('../src/guides.mjs')).guideCerveau('zai');
-  const e = g.etapes.find(x => x.illustration === 'solde');
+  const e = g.etapes.find(x => x.illustration === 'jauge-solde');
   assert.ok(e, 'étape solde présente'); assert.match(e.texte, /\$ 0[\s\S]*Add Payment[\s\S]*Auto-recharge/); assert.match(e.bouton.url, /billing/);
-  assert.ok(!(await import('../src/guides.mjs')).guideCerveau('openrouter').etapes.some(x => x.illustration === 'solde'), 'pas pour les gratuits');
+  assert.ok(!(await import('../src/guides.mjs')).guideCerveau('openrouter').etapes.some(x => x.illustration === 'jauge-solde'), 'pas pour les gratuits');
   const ia = await import('../src/ia.mjs'); assert.ok(ia.recommander({}, []).findIndex(x => x.id === 'nvidia') < ia.recommander({}, []).findIndex(x => x.id === 'zai'), 'NVIDIA (gratuit) avant Z.ai (payant)');
 });

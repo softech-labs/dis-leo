@@ -77,3 +77,47 @@ test('Discussion : « combien coûtent les IA ? » donne les prix en FCFA', asyn
   assert.match(r.texte, /questions pour/);
   assert.match(r.texte, /ABONNEMENTS/);
 });
+
+test('Fiches : NVIDIA expliqué simplement, Z.ai avec la durée de 5 $', async () => {
+  const F = await import('../src/fiches.mjs');
+  const n = F.texteFiche('nvidia');
+  assert.match(n, /Ce que je vais faire avec, pour toi/);
+  assert.match(n, /Roue de secours/);
+  assert.match(n, /gratuit/i);
+  const d = F.dureeSolde('zai');
+  assert.ok(d.questions > 5000);
+  assert.equal(d.rythmes.length, 3);
+  assert.match(F.texteFiche('zai'), /usage normal \(50 par jour\) : environ \d+ mois/);
+  assert.ok(Object.keys(F.FICHES).every(id => F.FICHES[id].usages.length >= 2));
+});
+
+test('Conseil : avec seulement OpenRouter, Léo conseille NVIDIA puis Groq, sans payer', async () => {
+  const F = await import('../src/fiches.mjs');
+  const c = F.conseil(['openrouter'], { metiers: ['dev'] });
+  assert.deepEqual(c.aBrancher, ['nvidia', 'groq']);
+  assert.match(c.texte, /Pas maintenant/);
+  assert.equal(c.chaine[0].etat, 'branche');
+});
+
+test('Discussion : « je fais quoi avec NVIDIA ? » et « dois-je brancher un autre cerveau ? »', async () => {
+  const { repondre } = await import('../src/discussion.mjs');
+  const a = await repondre('je fais quoi avec NVIDIA ?');
+  assert.equal(a.illustration, 'cerveau-role');
+  assert.match(a.texte, /Ce que je vais faire avec/);
+  assert.ok(a.choix.some(x => /Brancher NVIDIA/.test(x)));
+  const b = await repondre('est-ce que je dois brancher un autre cerveau ?');
+  assert.equal(b.illustration, 'roue-secours');
+  assert.ok(b.donnees.chaine.length >= 2);
+});
+
+test('Guide Z.ai : une étape « à quoi il sert » illustrée, puis la jauge du solde', async () => {
+  const G = await import('../src/guides.mjs');
+  const v = G.commencer('cerveau', 'zai');
+  const v2 = G.suivant();
+  assert.equal(v2.illustration, 'cerveau-role');
+  assert.ok(v2.donnees.usages.length);
+  const g = G.guideCerveau('zai');
+  const s = g.etapes.find(e => e.illustration === 'jauge-solde');
+  assert.ok(s.donnees.duree.questions > 5000);
+  G.arreter();
+});

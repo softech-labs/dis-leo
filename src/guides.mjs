@@ -3,6 +3,7 @@
 // Si l'utilisateur colle autre chose, Léo lui explique gentiment ce que c'est et ce qu'il faut à la place.
 import { lireJson, ecrireJson } from './store.mjs';
 import { fournisseur } from './ia.mjs';
+import { FICHES, illustrationFiche, dureeSolde, nb } from './fiches.mjs';
 
 // Le guide « cerveau » s'adapte au service choisi : mêmes étapes, bons liens, bonnes explications.
 const AIDES_COMPTE = {
@@ -16,7 +17,7 @@ const AIDES_COMPTE = {
 };
 // Recharger le solde, page par page : ce que la personne voit vraiment à l'écran.
 const RECHARGE = {
-  zai: { texte: 'Z.ai n’a plus de modèle gratuit : il faut un petit solde. Ouvre ta page « Billing » (bouton ci-dessous). Tu vois :\n• en grand « $ 0 » : c’est ton solde, c’est pour ça que ça bloque ;\n• le bouton blanc « Add Payment » : clique dessus, ajoute ta carte, et mets 5 $ (ça dure des mois) ;\n• « Auto-recharge is Off » à droite : laisse-le sur Off. Ainsi tu ne paies jamais plus que ce que tu as mis.\nTu préfères rester gratuit ? Clique sur « Je bloque » : je te branche GLM chez NVIDIA.', verifier: 'Ton solde affiche plus que « $ 0 » ?', aide: 'Pour rester 100 % gratuit, écris-moi « branche nvidia » : NVIDIA donne GLM, DeepSeek, Kimi et Nemotron gratuitement. Rien n’est perdu : ta clé Z.ai reste valable si tu recharges plus tard.' },
+  zai: { texte: 'Z.ai n’a plus de modèle gratuit : il faut un petit solde. Ouvre ta page « Billing » (bouton ci-dessous). Tu vois :\n• en grand « $ 0 » : c’est ton solde, c’est pour ça que ça bloque ;\n• le bouton blanc « Add Payment » : clique dessus, ajoute ta carte (une Visa ou Mastercard qui accepte les paiements en ligne en dollars), et mets 5 $ : environ 8 000 questions, soit 6 mois en usage normal ;\n• « Auto-recharge is Off » à droite : laisse-le sur Off. Ainsi tu ne paies jamais plus que ce que tu as mis.\nTu préfères rester gratuit ? Clique sur « Je bloque » : je te branche GLM chez NVIDIA.', verifier: 'Ton solde affiche plus que « $ 0 » ?', aide: 'Pour rester 100 % gratuit, écris-moi « branche nvidia » : NVIDIA donne GLM, DeepSeek, Kimi et Nemotron gratuitement. Rien n’est perdu : ta clé Z.ai reste valable si tu recharges plus tard.' },
   deepseek: { texte: 'Ouvre la page « Top up » (bouton ci-dessous) et mets 2 à 5 $ : ça dure des mois. Pas d’abonnement, tu paies seulement ce que tu mets.', verifier: 'Ton solde est rechargé ?', aide: 'Si le paiement est refusé, essaie une autre carte ou PayPal. Sinon, prends un cerveau gratuit : écris « branche nvidia ».' },
   kimi: { texte: 'Ouvre la page de recharge (bouton ci-dessous) et mets quelques dollars. Pas d’abonnement.', verifier: 'Ton solde est rechargé ?', aide: 'Pour du gratuit, Kimi existe aussi chez NVIDIA : écris « branche nvidia ».' },
 };
@@ -29,10 +30,11 @@ export function guideCerveau(id = 'openrouter') {
     titre: `Brancher ${f.nom} à Léo`,
     fin: `Bravo ! ${f.nom} est branché : je réfléchis et j’écris pour de vrai.`,
     etapes: [
-      { illustration: 'cerveau-intro', texte: `Un « cerveau en ligne », c’est une intelligence artificielle qui vit sur internet. Pour que je puisse lui parler, il me faut une clé : comme un badge pour entrer. ${f.nom} : ${f.prix}${f.quota ? `, ${f.quota}` : ''}.${payant ? ' C’est toi qui paies : je ne touche jamais à ton argent.' : ' Sans carte bancaire.'}`, suite: 'C’est parti' },
+      { illustration: 'cerveau-intro', texte: `Imagine : moi, Léo, je suis ton assistant. Un « cerveau en ligne », c’est un grand savant qui habite sur internet : je lui pose tes questions, il m’aide à réfléchir et à écrire. Pour entrer chez lui, il me faut une clé, comme un badge. On la crée ensemble, étape par étape. ${f.nom} : ${f.prix}.${payant ? ' C’est toi qui paies, directement chez eux : je ne touche jamais à ton argent.' : ' Sans carte bancaire.'}`, suite: 'C’est parti' },
+      ...(FICHES[f.id] ? [{ illustration: 'cerveau-role', donnees: illustrationFiche(f.id), texte: `${FICHES[f.id].image}\n\nCe que je vais faire avec, pour toi :\n${FICHES[f.id].usages.map((u, i) => `${'①②③'[i]} ${u}`).join('\n')}${dureeSolde(f.id) ? `\n\nAvec 5 $ : environ ${nb(dureeSolde(f.id).questions)} questions, soit ${dureeSolde(f.id).rythmes.map(r => `${r.duree} en ${r.nom.split(' (')[0]}`).join(', ')}.` : ''}\n\nÀ savoir : ${FICHES[f.id].attention}`, suite: 'Compris, on le branche' }] : []),
       { illustration: id === 'openrouter' ? 'openrouter-compte' : 'compte', texte: `Ouvre ${f.nom} avec le bouton ci-dessous et crée ton compte (ou connecte-toi).`, bouton: { label: `Ouvrir ${f.nom}`, url: f.site }, verifier: 'Tu es connecté à ton compte (tu vois ton nom ou ta photo) ?', aide: AIDES_COMPTE[f.id] },
       { illustration: id === 'openrouter' ? 'openrouter-cle' : 'cle', texte: id === 'openrouter' ? 'Ouvre la page des clés et clique sur « Create API key ». Dans la fenêtre :\n① Name : écris « Dis Léo »\n② Expiration : choisis « 90 days » (plus prudent)\n③ Credit limit : choisis « Custom amount » et écris 1 (sinon prends 50 : ton compte est à 0 $, rien ne peut être dépensé)\n④ Clique sur le bouton violet « Create »\nPuis copie la clé qui commence par sk-or-v1- (elle ne s’affiche qu’une fois).' : `Ouvre la page des clés et crée une nouvelle clé (bouton « Create » ou « Create API Key »). Nomme-la « Dis Léo », puis copie-la : elle ressemble à ${f.exemple}`, bouton: { label: 'Ouvrir la page des clés', url: f.pageCle }, verifier: 'Tu as copié ta nouvelle clé ?', aide: id === 'openrouter' ? 'Le champ « Credit limit » est obligatoire : choisis « Custom amount » et écris 1. Si ça ne marche pas, prends 50 : ton compte est à 0 $, donc rien ne peut être dépensé. Évite « No limit ». Les « Tags » sont facultatifs, laisse-les vides. Si tu as fermé la fenêtre sans copier la clé, supprime-la (icône poubelle) et recrée-en une.' : 'La clé ne s’affiche souvent qu’une seule fois. Si tu as fermé la fenêtre sans la copier, supprime-la et crée-en une nouvelle. Laisse les options vides.' },
-      ...(RECHARGE[f.id] ? [{ illustration: 'solde', ...RECHARGE[f.id], bouton: { label: 'Ouvrir ma page de solde', url: f.pageSolde || PAGE_SOLDE[f.id] || f.site } }] : []),
+      ...(RECHARGE[f.id] ? [{ illustration: 'jauge-solde', donnees: { ...illustrationFiche(f.id), duree: dureeSolde(f.id) }, ...RECHARGE[f.id], bouton: { label: 'Ouvrir ma page de solde', url: f.pageSolde || PAGE_SOLDE[f.id] || f.site } }] : []),
       { illustration: 'coller', texte: 'Dernière étape : clique sur « Coller ma clé ». Je la récupère, je vérifie qu’elle marche et je la garde uniquement sur ton PC. Ne la colle jamais dans ChatGPT ou ailleurs.', attend: 'cle' },
     ],
     erreurs: [
@@ -100,7 +102,7 @@ export const enCours = () => etat();
 export function vue(g = etat()) {
   if (!g) return null;
   const G = definition(g), e = G.etapes[g.etape];
-  return { id: g.id, fournisseur: g.fournisseur || null, copie: e.copie || null, copieLabel: e.copieLabel || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
+  return { id: g.id, fournisseur: g.fournisseur || null, donnees: e.donnees || null, copie: e.copie || null, copieLabel: e.copieLabel || null, titre: G.titre, etape: g.etape + 1, total: G.etapes.length, texte: e.texte, bouton: e.bouton || null, attend: e.attend || null, illustration: e.illustration || null, verifier: e.verifier || null, suite: e.suite || null };
 }
 export function commencer(id, fournisseurId, extra = {}) {
   if (!GUIDES[id] && !['cerveau', 'extension'].includes(id)) throw new Error('Guide inconnu.');

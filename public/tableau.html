@@ -106,7 +106,7 @@ h2 .tout{margin-left:auto;border:0;background:var(--oui);color:#fff;padding:6px 
 @keyframes points{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 
 .guide{margin:4px 0 10px;padding:12px 14px;border:1px solid var(--lilas);border-radius:16px;background:color-mix(in srgb,var(--lilas) 7%,var(--carte))}
-.guide .illus{margin:2px 0 10px;background:#fff;border-radius:12px;padding:6px}.guide .ill{width:100%;height:auto;display:block}
+.guide .illus{margin:2px 0 10px;background:#fff;border-radius:12px;padding:6px}#fil>.illus{background:#fff;border-radius:14px;padding:8px;margin:4px 0 12px;max-width:540px;box-shadow:var(--ombre)}#fil>.illus .ill{width:100%;height:auto;display:block}.guide .ill{width:100%;height:auto;display:block}
 .ill .anneau{animation:anneau 1.6s ease-in-out infinite}.ill .anneau2{animation:anneau 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes anneau{0%,100%{opacity:.25}50%{opacity:1}}
 .ill .curseur{animation:curseur 3s ease-in-out infinite}@keyframes curseur{0%{transform:translate(120px,100px)}60%,100%{transform:translate(262px,52px)}}
@@ -347,7 +347,7 @@ async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await p
   const pu=$('#puces');if(pu)pu.hidden=!!guide||!!choix?.length;
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
-    if(guide.illustration&&ILLUS[guide.illustration]){const d=document.createElement('div');d.className='illus';d.innerHTML=ILLUS[guide.illustration];g.append(d)}
+    {const d=illus(guide.illustration,guide.donnees);if(d)g.append(d)}
     const bt=el('div',{class:'boutons'});
     if(guide.bouton)bt.append(el('button',{class:'ouvrir',onclick:()=>window.open(guide.bouton.url,'_blank','noopener')},guide.bouton.label+' ↗'));
     if(guide.copie){const lc=guide.copieLabel||'Copier';const c=el('button',{class:'ouvrir'},lc);c.onclick=async()=>{try{await navigator.clipboard.writeText(guide.copie);c.textContent='Copié ✓'}catch{c.textContent='Copie impossible : sélectionne le chemin'}};bt.append(c)}
@@ -361,7 +361,7 @@ async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await p
 async function envoyer(m){m=m.trim();if(!m)return;bulle('moi',masquer(m));$('#saisie').value='';
   humeur('reflechit');const r=await api('discuter',{message:m}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));
   await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide);
-  if(r.illustration&&ILLUS[r.illustration]){const d=document.createElement('div');d.className='illus';d.innerHTML=ILLUS[r.illustration];fil.append(d)}
+  {const d=illus(r.illustration,r.donnees);if(d){fil.append(d);fil.scrollTop=1e9}}
   if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}}
 $('#fEcrire').onsubmit=e=>{e.preventDefault();envoyer($('#saisie').value)};
 $('#puces').onclick=e=>{if(e.target.tagName==='BUTTON')envoyer(e.target.textContent)};
@@ -510,6 +510,54 @@ const masques=new Set((()=>{try{return JSON.parse(localStorage.getItem('leo-masq
 function garderMasques(){try{localStorage.setItem('leo-masques',JSON.stringify([...masques]))}catch{}}
 function boutonEffacer(txt,fn){const b=el('button',{class:'effacer'},txt);b.onclick=()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer';setTimeout(()=>{delete b.dataset.arme;b.textContent=txt},4000);return}fn()};return b}
 async function effacer(m){await api('effacer/'+(m||'tout'),{});empreinte='';await rafraichir();dire(m?`J’ai effacé les cartes « ${NOMS[m]} ». Je ne les reproposerai pas.`:'Tableau vidé. Je ne reproposerai pas ces cartes.','content')}
+/* ---- illustrations animées des cerveaux (calculées à partir des données envoyées par Léo) ---- */
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const court=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t};
+const lionMini=(x,y,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})"><g fill="#f3e3c3">${[0,45,90,135,180,225,270,315].map(a=>`<circle r="13" cx="${Math.cos(a*Math.PI/180)*26}" cy="${Math.sin(a*Math.PI/180)*26}"/>`).join('')}</g><circle r="24" fill="#fbf3e6"/><circle cx="-8" cy="-3" r="3" fill="#2b2140"/><circle cx="8" cy="-3" r="3" fill="#2b2140"/><path d="M-5 9q5 5 10 0" stroke="#2b2140" stroke-width="2" fill="none"/></g>`;
+let numIll=0;
+function illus(nom,donnees){const x=ILLUS[nom];if(!x)return null;const d=document.createElement('div');d.className='illus';d.innerHTML=typeof x==='function'?x(donnees||{}):x;return d}
+// Léo pose la question au cerveau, le cerveau répond, puis ses 3 usages apparaissent l'un après l'autre.
+ILLUS['cerveau-role']=d=>{const u=(d.usages||[]).slice(0,3),gr=d.gratuit;
+  return `<svg viewBox="0 0 320 ${100+u.length*26}" class="ill" role="img" aria-label="${esc(d.nom)} : ce qu'il fait pour toi">
+  <style>.cr-dot{animation:crdot 2.4s linear infinite}.cr-dot.b{animation-delay:-.8s}.cr-dot.c{animation-delay:-1.6s}@keyframes crdot{0%{transform:translateX(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateX(112px);opacity:0}}
+  .cr-nuage{animation:crnu 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}@keyframes crnu{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .cr-u{opacity:0;animation:cru 9s infinite}.cr-u1{animation-delay:.3s}.cr-u2{animation-delay:1.3s}.cr-u3{animation-delay:2.3s}@keyframes cru{0%{opacity:0;transform:translateX(-14px)}8%,85%{opacity:1;transform:none}100%{opacity:0}}
+  .cr-badge{animation:crb 1.8s ease-in-out infinite}@keyframes crb{0%,100%{opacity:1}50%{opacity:.55}}</style>
+  ${lionMini(42,46,.85)}<text x="42" y="88" text-anchor="middle" font-size="10" fill="#6b6385">Léo</text>
+  <path d="M80 46H186" stroke="#d9d3ea" stroke-width="3" stroke-dasharray="4 6"/>
+  <circle class="cr-dot" cx="76" cy="46" r="5" fill="#8b7cf6"/><circle class="cr-dot b" cx="76" cy="46" r="5" fill="#f2a33a"/><circle class="cr-dot c" cx="76" cy="46" r="5" fill="#18a06b"/>
+  <g class="cr-nuage"><ellipse cx="240" cy="44" rx="58" ry="32" fill="#f1eef9" stroke="#8b7cf6" stroke-width="2"/><circle cx="208" cy="26" r="16" fill="#f1eef9"/><circle cx="262" cy="20" r="18" fill="#f1eef9"/>
+  <text x="240" y="42" text-anchor="middle" font-size="22">${esc(d.icone||'🧠')}</text><text x="240" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#3b3160">${esc(court(d.nom,18))}</text></g>
+  <g class="cr-badge"><rect x="209" y="80" width="62" height="16" rx="8" fill="${gr?'#18a06b':'#f2a33a'}"/><text x="240" y="92" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${gr?'GRATUIT':'SOLDE'}</text></g>
+  ${u.map((t,i)=>`<g class="cr-u cr-u${i+1}"><rect x="10" y="${104+i*26}" width="300" height="22" rx="11" fill="#fbf8ff" stroke="#e6e0f5"/><text x="22" y="${119+i*26}" font-size="11" fill="#2b2140">${esc(court(t,47))}</text></g>`).join('')}
+</svg>`};
+// La roue de secours : la question va au 1er cerveau ; s'il est épuisé, Léo passe tout seul au suivant.
+ILLUS['roue-secours']=d=>{const ch=(d.chaine||[]).slice(0,4);if(!ch.length)return '';const n=ch.length,w=Math.min(82,250/n-6),pos=ch.map((_,i)=>70+i*(250/n)+w/2),id='rs'+(++numIll);
+  const x1=pos[0]-26,x2=(pos[1]??pos[0])-26;
+  return `<svg viewBox="0 0 320 130" class="ill" role="img" aria-label="Roue de secours : si un cerveau est épuisé, Léo passe au suivant">
+  <style>.${id}-b{animation:${id}b 6s ease-in-out infinite}@keyframes ${id}b{0%{transform:translate(0,0)}25%,40%{transform:translate(${x1}px,0)}48%{transform:translate(${x1}px,-22px)}70%,100%{transform:translate(${x2}px,0)}}
+  .${id}-x{opacity:0;animation:${id}x 6s infinite}@keyframes ${id}x{0%,26%{opacity:0}30%,62%{opacity:1}70%,100%{opacity:0}}
+  .${id}-v{opacity:0;animation:${id}v 6s infinite}@keyframes ${id}v{0%,70%{opacity:0}76%,96%{opacity:1}100%{opacity:0}}</style>
+  ${lionMini(26,52,.62)}<text x="26" y="84" text-anchor="middle" font-size="9" fill="#6b6385">Léo</text>
+  ${ch.map((c,i)=>{const x=pos[i]-w/2,b=c.etat==='branche';return `<g><rect x="${x}" y="30" width="${w}" height="44" rx="12" fill="${b?'#f1eef9':'#fff'}" stroke="${b?'#8b7cf6':'#b9b0d6'}" stroke-width="2" ${b?'':'stroke-dasharray="5 4"'}/>
+   <text x="${pos[i]}" y="50" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3b3160">${esc(court(c.nom,12))}</text>
+   <text x="${pos[i]}" y="65" text-anchor="middle" font-size="9" fill="${b?'#12865a':'#a5640b'}">${b?'branché ✓':'à brancher'}</text>
+   <text x="${pos[i]}" y="92" text-anchor="middle" font-size="9" fill="#6b6385">${i===0?'cerveau n°1':'secours n°'+i}</text></g>`}).join('')}
+  <g class="${id}-x"><circle cx="${pos[0]+w/2-6}" cy="30" r="9" fill="#e5484d"/><text x="${pos[0]+w/2-6}" y="34" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">!</text><text x="${pos[0]}" y="112" text-anchor="middle" font-size="10" fill="#e5484d">épuisé pour aujourd’hui</text></g>
+  ${n>1?`<g class="${id}-v"><circle cx="${pos[1]+w/2-6}" cy="30" r="9" fill="#18a06b"/><text x="${pos[1]+w/2-6}" y="34" text-anchor="middle" font-size="11" fill="#fff">✓</text><text x="${pos[1]}" y="112" text-anchor="middle" font-size="10" fill="#12865a">il répond à sa place</text></g>`:''}
+  <circle class="${id}-b" cx="52" cy="52" r="7" fill="#f2a33a" stroke="#fff" stroke-width="2"/>
+  <text x="160" y="126" text-anchor="middle" font-size="9.5" fill="#6b6385">Tu ne vois rien : je change de cerveau tout seul.</text></svg>`};
+// Le solde : 5 $ qui se vident question après question, et combien de temps ça dure selon ton rythme.
+ILLUS['jauge-solde']=d=>{const du=d.duree;if(!du)return ILLUS['solde'];const id='js'+(++numIll);
+  return `<svg viewBox="0 0 320 150" class="ill" role="img" aria-label="5 dollars, combien de temps ça dure">
+  <style>.${id}-f{animation:${id}f 7s linear infinite;transform-box:fill-box;transform-origin:left}@keyframes ${id}f{0%{transform:scaleX(1)}90%{transform:scaleX(.08)}100%{transform:scaleX(1)}}
+  .${id}-q{animation:${id}q .7s ease-in infinite}@keyframes ${id}q{0%{transform:translate(0,0);opacity:1}100%{transform:translate(0,-18px);opacity:0}}</style>
+  <text x="14" y="22" font-size="13" font-weight="700" fill="#2b2140">5 $ chez ${esc(court(d.nom,16))} ≈ ${du.questions.toLocaleString('fr-FR')} questions</text>
+  <rect x="14" y="32" width="250" height="22" rx="11" fill="#f1eef9"/><rect class="${id}-f" x="14" y="32" width="250" height="22" rx="11" fill="#18a06b"/>
+  <text x="139" y="47" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">ton solde</text>
+  <g transform="translate(286 44)"><text class="${id}-q" x="0" y="0" text-anchor="middle" font-size="14">💬</text></g>
+  ${du.rythmes.map((r,i)=>`<g transform="translate(14 ${72+i*24})"><rect width="292" height="20" rx="10" fill="${['#fbf8ff','#f6f3ff','#f1eef9'][i]}"/><text x="10" y="14" font-size="11" fill="#2b2140">${esc(r.nom)}</text><text x="282" y="14" text-anchor="end" font-size="11" font-weight="700" fill="#5b4fd6">≈ ${esc(r.duree)}</text></g>`).join('')}
+</svg>`};
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k.startsWith('on')?n[k]=v:n.setAttribute(k,v);n.append(...e.filter(x=>x!==''&&x!=null));return n}
 async function rafraichir(){
   const {reseau,cartes,economies}=await api('etat');

@@ -332,7 +332,7 @@ async function repondreBrut(message) {
   const brut = String(message || '');
   // Un guide pas à pas est en cours : Léo suit l'utilisateur étape par étape.
   if (guides.enCours()) {
-    if (/^\s*(c.?est fait|fait|ok|okay|oui|d.?accord|suivant|[ée]tape suivante|continue|next|termin[ée]|voil[aà]|c.?est parti)\b/i.test(brut) && !/https?:|sk-|gsk_/i.test(brut)) {
+    if (/^\s*(c.?est fait|fait|ok|okay|oui|compris|d.?accord|suivant|[ée]tape suivante|continue|next|termin[ée]|voil[aà]|c.?est parti)\b/i.test(brut) && !/https?:|sk-|gsk_/i.test(brut)) {
       const v = guides.suivant();
       return v.fini ? { texte: v.texte, humeur: 'joie' } : { texte: guides.formuler(v), guide: v, humeur: 'explique' };
     }
@@ -358,6 +358,38 @@ async function repondreBrut(message) {
     try { const r = await enregistrerCle(cle, id); const suite = guides.enCours()?.id === 'cerveau' ? (guides.enCours().suivants || []) : []; if (guides.enCours()?.id === 'cerveau') guides.arreter(); const prochain = suite.length ? guides.commencer('cerveau', suite[0], { suivants: suite.slice(1) }) : null; const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${r.sature ? `Ta clé ${r.fournisseur.nom} est bonne et je l’ai gardée. Le service est juste saturé en ce moment : je m’en servirai dès qu’il se libère, et en attendant j’utilise tes autres cerveaux.` : `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}.`} Ta clé reste sur ton PC.${prochain ? `\n\nOn enchaîne avec le suivant.\n\n${guides.formuler(prochain)}` : ''}`, guide: prochain || undefined, humeur: 'joie' }; }
     catch (e) { return { texte: e.message, humeur: 'desole', ...(e.bouton ? { bouton: e.bouton, illustration: e.solde ? 'solde' : undefined } : {}) }; }
   }
+  // « C'est quoi NVIDIA ? », « je fais quoi avec Groq ? » : la fiche du cerveau, illustrée.
+  {
+    const cites = fournisseursCites(brut);
+    if (cites.length === 1 && /c.?est quoi|qu.?est.ce que|[àa] quoi (il |elle |ça |ca )?sert|je (vais )?fais? quoi|que faire|ce que (je|j.?allais|tu) (vais |va )?faire|explique|sert [àa] quoi|pourquoi/i.test(brut) && !/(tarif|prix|co[uû]t|combien)/i.test(brut)) {
+      const F = await import('./fiches.mjs');
+      const id = cites[0];
+      const branche = (await etatCerveaux()).enLigne.find(f => f.id === id)?.branche;
+      const nom = EN_LIGNE.find(f => f.id === id).nom.split(/[ (]/)[0];
+      return { texte: F.texteFiche(id) + (branche ? '\n\n✅ Il est déjà branché : je m’en sers déjà pour toi.' : '\n\nOn le branche ensemble ? Ça prend 5 minutes, je te montre chaque clic.'),
+        illustration: 'cerveau-role', donnees: F.illustrationFiche(id), choix: branche ? ['Quel cerveau brancher ensuite ?'] : [`Brancher ${nom}`, 'Quel cerveau brancher ?'], humeur: 'explique' };
+    }
+  }
+  // « Dois-je brancher un autre cerveau ? » : conseil personnalisé + roue de secours animée.
+  if (/(dois|faut|devrais|conseil|lequel|quel).{0,40}(brancher|ajouter|prendre|choisir).{0,30}(cerveau|ia)|(autre|2e|deuxi[eè]me|second|nouveau) cerveau|roue de secours|quel cerveau brancher/i.test(brut)) {
+    const F = await import('./fiches.mjs');
+    const branches = (await etatCerveaux()).enLigne.filter(f => f.branche).map(f => f.id);
+    const c = F.conseil(branches, profilUtilisateur());
+    return { texte: c.texte, illustration: 'roue-secours', donnees: { chaine: c.chaine },
+      choix: c.aBrancher.length ? [...c.aBrancher.slice(0, 2).map(id => `Brancher ${EN_LIGNE.find(f => f.id === id).nom.split(/[ (]/)[0]}`), 'Combien coûtent les IA ?'] : ['Combien coûtent les IA ?'], humeur: 'explique' };
+  }
+  // Les prix dans TA monnaie : « affiche les prix en FCFA », « ma monnaie c'est le dollar canadien ».
+  if (/(ma|notre) (monnaie|devise)|(prix|tarifs?|montants?) en (f\s?cfa|francs?|euros?|dollars?|naira|cedis?|dirhams?|livres?)|affiche.{0,25} en (f\s?cfa|francs?|euros?|dollars?)/i.test(brut)) {
+    const T = await import('./tarifs.mjs');
+    const d = T.choisirDevise(brut);
+    if (d) { const m = await T.monnaie(); return { texte: `C’est noté : je t’affiche les prix en ${m.nom}. ${m.explication}`, humeur: 'joie' }; }
+  }
+  // Combien coûtent les IA : prix local, abonnement ou solde, questions pour 5 $.
+  if (/(?<![a-zà-ÿ])(tarifs?|prix|co[uû]ts?|co[uû]tent|co[uû]te|combien|cher|payer|abonnements?|solde)(?![a-zà-ÿ]).{0,50}\b(ia|i\.a|cerveaux?|intelligences?( artificielles?)?|deepseek|kimi|qwen|glm|z\.?ai|groq|openrouter|nvidia|chatgpt|claude|gemini)\b|\b(ia|cerveaux?|deepseek|kimi|qwen|glm|chatgpt|claude)\b.{0,40}(?<![a-zà-ÿ])(tarifs?|prix|co[uû]te|co[uû]tent|combien|cher)(?![a-zà-ÿ])/i.test(brut)) {
+    const { texteTarifsIA } = await import('./tarifs.mjs');
+    return { texte: 'Voici ce que coûtent les IA, dans ta monnaie :\n\n' + await texteTarifsIA(EN_LIGNE) + '\n\nLéo ne paie jamais à ta place : si tu recharges un solde, c’est toi qui le fais, et tu ne paies jamais plus que ce que tu as mis.',
+      choix: ['Brancher un cerveau en ligne', 'Ouvrir l’Équipement'], humeur: 'explique', cle: 'tarifs-ia' };
+  }
   if ((fournisseursCites(brut).length && /b?ranch|connect|ajout|activ|guide|utilise|prends|choisi/i.test(brut)) || /cerveau|en ligne|online|openrouter|groq|deepseek|\bkimi\b|\bglm\b|z\.ai|nemotron|\bqwen\b|local ou|en local|besoin en local|installer sur mon (pc|ordi)|t[ée]l[ée]charg\w* (un |le )?mod[eè]le|^\s*brancher\s/i.test(brut) && !/https?:\/\//.test(brut)) return ACTIONS.cerveau(brut);
   if (/(outils?|léo|leo).{0,40}(dans|sur) claude|red[ée]marr\w* claude/i.test(brut)) { const v = guides.commencer('claude'); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
   if (/^\s*(guides?|aide[- ]moi [àa] (tout )?configurer|configure[- ]moi tout|d[ée]marrage guid[ée])\b/i.test(brut)) return { texte: 'Je t’accompagne pas à pas. Que veux-tu brancher ?', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'question' };
@@ -376,18 +408,6 @@ async function repondreBrut(message) {
       const [c] = ajouterCartes([M.proposer(m)]);
       return { texte: `Je te propose : ${M.proposer(m).titre}. Dis oui sur la carte.`, carte: c?.id, humeur: 'explique' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
-  }
-  // Les prix dans TA monnaie : « affiche les prix en FCFA », « ma monnaie c'est le dollar canadien ».
-  if (/(ma|notre) (monnaie|devise)|(prix|tarifs?|montants?) en (f\s?cfa|francs?|euros?|dollars?|naira|cedis?|dirhams?|livres?)|affiche.{0,25} en (f\s?cfa|francs?|euros?|dollars?)/i.test(brut)) {
-    const T = await import('./tarifs.mjs');
-    const d = T.choisirDevise(brut);
-    if (d) { const m = await T.monnaie(); return { texte: `C’est noté : je t’affiche les prix en ${m.nom}. ${m.explication}`, humeur: 'joie' }; }
-  }
-  // Combien coûtent les IA : prix local, abonnement ou solde, questions pour 5 $.
-  if (/(tarifs?|prix|co[uû]ts?|co[uû]te|combien|cher|payer|abonnements?|solde).{0,50}\b(ia|i\.a|cerveaux?|intelligences?( artificielles?)?|deepseek|kimi|qwen|glm|z\.?ai|groq|openrouter|nvidia|chatgpt|claude|gemini)\b|\b(ia|cerveaux?|deepseek|kimi|qwen|glm|chatgpt|claude)\b.{0,40}(tarifs?|prix|co[uû]te|combien|cher)/i.test(brut)) {
-    const { texteTarifsIA } = await import('./tarifs.mjs');
-    return { texte: 'Voici ce que coûtent les IA, dans ta monnaie :\n\n' + await texteTarifsIA(EN_LIGNE) + '\n\nLéo ne paie jamais à ta place : si tu recharges un solde, c’est toi qui le fais, et tu ne paies jamais plus que ce que tu as mis.',
-      choix: ['Brancher un cerveau en ligne', 'Ouvrir l’Équipement'], humeur: 'explique', cle: 'tarifs-ia' };
   }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
