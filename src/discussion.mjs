@@ -311,6 +311,10 @@ export async function repondre(message) {
     r = await repondreBrut(message);
     if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
   }
+  // Relecture gratuite de chaque réponse avant l'envoi (bouts de code, trous, clé secrète…).
+  try { const { verifier } = await import('./critique.mjs'); const v = verifier(r?.texte, { francais: false });
+    if (!v.texte || /undefined|NaN|\[object Object\]/.test(v.texte)) r = { ...r, texte: 'Je me suis embrouillé en préparant ma réponse. Peux-tu reformuler ta demande ?', humeur: 'desole' };
+    else r = { ...r, texte: v.texte }; } catch {}
   try { M.noter(message, r?.texte); } catch {}
   try {
     if (!r?.cle) return r;
@@ -423,7 +427,8 @@ async function repondreBrut(message) {
   // Le carnet de leçons et la mémoire des conversations
   if (/(montre|affiche|liste|voir|lis)\w*.{0,15}(tes |ton |le |les )?(le[çc]ons|carnet)|qu.?(est-ce que tu as|as-tu) appris|ce que tu as appris/i.test(brut)) {
     const M = await import('./memoire.mjs');
-    return { texte: `Mon carnet de leçons (je le relis avant chaque tâche) :\n${M.texteLecons()}\n\nPour en retirer une : « oublie la leçon 2 ». Pour en ajouter : « retiens que … ».`, humeur: 'explique' };
+    const { stats } = await import('./critique.mjs'); const st = stats();
+    return { texte: `Mon carnet de leçons (je le relis avant chaque tâche) :\n${M.texteLecons()}\n\nPour en retirer une : « oublie la leçon 2 ». Pour en ajouter : « retiens que … ».${st.relues ? `\n\nAuto-critique : j’ai relu ${st.relues} texte(s) avant de te les envoyer, et j’en ai corrigé ${st.corrigees}.` : ''}`, humeur: 'explique' };
   }
   { const o = /oublie (la )?le[çc]on (n[°o]\s*)?(\d+)/i.exec(brut); if (o) { const M = await import('./memoire.mjs'); const x = M.oublierLecon(o[3]); return { texte: x ? `C’est oublié : « ${x.texte} ».` : 'Je ne trouve pas cette leçon. Dis « montre tes leçons » pour voir les numéros.', humeur: 'explique' }; } }
   if (/de quoi (est-ce qu.)?on a parl[ée]|on (en )?a (d[ée]j[àa] )?parl[ée]|tu te souviens|rappelle-toi (de )?(notre|nos) (conversation|discussion|[ée]change)/i.test(brut)) {

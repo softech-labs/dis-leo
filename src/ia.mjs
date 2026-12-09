@@ -244,7 +244,7 @@ export async function moteurLocal({ force = false } = {}) {
   return m;
 }
 
-export async function rediger(consigne, { repli, tache = 'general', memoire = true } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true } = {}) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
   // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
@@ -258,7 +258,15 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       for (const m of essais) {
         try {
           const r = await appeler(m, consigne);
-          if (r.ok) { const t = (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim(); if (t) return t; }
+          if (r.ok) {
+            const t = (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+            if (!t) continue;
+            if (!critique) return t;
+            // Auto-critique : le même cerveau relit et corrige avant l'envoi.
+            const { relire } = await import('./critique.mjs');
+            const { lecons } = await import('./memoire.mjs');
+            return await relire(t, consigne, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: lecons() });
+          }
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
         } catch { /* injoignable : suivant */ }
       }
