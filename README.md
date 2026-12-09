@@ -9,7 +9,18 @@ Léo fait le travail ennuyeux à ta place (trier tes mails, nettoyer ton PC, che
 - **Rien n'est supprimé** : les fichiers vont dans `_corbeille_mandat`, les mails sont archivés.
 - **S'adapte à ta connexion** : bonne, lente (petits lots, nouvelles tentatives) ou coupée (les actions internet attendent dans une file et repartent au retour du réseau).
 
-## Démarrer
+## Installer (Windows, sans rien connaître à l'informatique)
+
+1. Double-clique sur **`DisLeo-Setup.exe`**.
+2. C'est tout : Léo s'installe dans ton dossier (pas besoin d'être administrateur), télécharge Node.js s'il manque, crée l'icône « Dis Léo » sur le Bureau, se lance au démarrage de Windows et s'ouvre dans ton navigateur.
+
+Relancer `DisLeo-Setup.exe` = mettre Léo à jour. Pour le retirer : Paramètres > Applications > Dis Léo > Désinstaller (tu choisis de garder ou non ses réglages et sa mémoire).
+
+Windows peut afficher « Windows a protégé votre ordinateur » (l'installateur n'est pas encore signé) : clique sur « Informations complémentaires », puis « Exécuter quand même ».
+
+Fabriquer l'installateur (développeurs) : `npm run installateur` → `dist/DisLeo-Setup.exe` (la dernière version enregistrée dans git).
+
+## Démarrer (développeurs)
 
 ```bash
 node bin/mandat.mjs tableau      # ouvre http://127.0.0.1:4747
