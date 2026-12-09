@@ -47,7 +47,7 @@ export const stats = () => lireJson('critique.json', { relues: 0, corrigees: 0 }
 // Relecture d'un texte rédigé par un cerveau. demander(consigne) -> texte corrigé (le même cerveau).
 export async function relire(texte, consigne, demander, { lecons = [] } = {}) {
   if (estJson(texte)) return texte;                                   // une réponse technique (JSON) n'est jamais réécrite
-  const mode = config().ia?.autocritique || 'auto';
+  const mode = config().ia?.reflexion === 'approfondie' ? 'toujours' : config().ia?.autocritique || 'auto';
   const v = verifier(texte, { lecons });
   const long = v.texte.length > 600;
   if (mode === 'jamais' || (mode === 'auto' && !v.problemes.length && !long)) { compter(false); return v.texte; }

@@ -250,6 +250,10 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
   try { const { masquer } = await import('./memoire.mjs'); consigne = masquer(consigne); } catch {}
   // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
+  // Capacité de réflexion (Paramètres) : rapide = une passe, sans relecture ; approfondie = réfléchir, vérifier, puis relire.
+  const reflexion = ia.reflexion || 'equilibree';
+  if (reflexion === 'rapide') critique = false;
+  if (reflexion === 'approfondie' && critique) consigne = `Prends le temps de réfléchir : décompose le problème, envisage au moins deux approches, vérifie chaque fait et chaque calcul, puis donne SEULEMENT la réponse finale, claire et complète.\n\n${consigne}`;
   if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) consigne = `${c}\n---\n${consigne}`; } catch { /* mémoire illisible : on continue sans */ } }
   try {
     if (ia.fournisseur !== 'workers-ai') {

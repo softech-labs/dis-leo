@@ -78,7 +78,7 @@ export function contexte(tache = '', { echanges = 4, max = 1200 } = {}) {
   // La discussion en cours et les anciennes discussions sur le même sujet : il n'a jamais à réexpliquer un travail.
   let session = '';
   try { session = sessions?.contexteSession(tache) || ''; } catch {}
-  if (session) return (txt + session).slice(0, max + 1400);
+  if (session) return (txt + session).slice(0, max + 3200);
   const recents = conversations().slice(-echanges);
   const anciens = q.length ? rechercherConversations(tache, 2).filter(e => !recents.includes(e)) : [];
   const fil = [...anciens, ...recents];

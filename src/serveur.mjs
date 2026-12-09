@@ -108,6 +108,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return createReadStream(p).pipe(res);
       }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');
@@ -120,7 +121,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         const [, , , id, action] = u.pathname.split('/');
         try {
           if (!id && req.method === 'GET') { const q = u.searchParams.get('q'); return json(200, q ? { liste: S.rechercher(q, 20) } : S.liste()); }
-          if (!id && req.method === 'POST') return json(200, S.creer());
+          if (!id && req.method === 'POST') { const b = await corps(req).catch(() => ({})); return json(200, S.creer({ projet: b.projet || null })); }
           if (id && req.method === 'GET') return json(200, S.activer(id));
           if (id && req.method === 'DELETE') { S.supprimer(id); return json(200, { ok: true }); }
           if (id && action === 'renommer') { const { titre } = await corps(req); return json(200, S.renommer(id, titre)); }
@@ -165,5 +166,6 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       return json(400, { erreur: String(e.message || e) });
     }
   });
+  import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
   return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
 }

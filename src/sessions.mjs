@@ -17,15 +17,17 @@ const INDEX = () => join(rep(), 'index.json');
 const fichier = id => { if (!/^[\w-]{6,40}$/.test(String(id))) throw new Error('Session inconnue.'); return join(rep(), id + '.json'); };
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const VIDES = new Set('le la les un une des de du et ou au aux en je tu il on me te se ce ca que qui pour pas ne plus mon ma mes ton ta tes est sont avec dans sur par fait faire veux peux moi toi leo oui non bien tout tous cette ces son sa ses'.split(' '));
+let projets = null; import('./projets.mjs').then(m => { projets = m; }).catch(() => {});
+export const projetDe = id => { try { return lireSession(id).projet || null; } catch { return null; } };
 const mots = t => [...new Set(normaliser(String(t || '')).filter(m => m.length > 2 && !VIDES.has(m)))];
 
 function index() { return lire(INDEX(), { courante: null, liste: [] }); }
 function sauverIndex(i) { ecrire(INDEX(), i); }
 
 export function liste() { const i = index(); return { courante: i.courante, liste: [...i.liste].sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || b.maj.localeCompare(a.maj)) }; }
-export function creer() {
+export function creer({ projet = null } = {}) {
   const i = index(); const t = new Date().toISOString();
-  const s = { id: randomUUID().slice(0, 13), titre: 'Nouvelle discussion', cree: t, maj: t, n: 0, resume: '' };
+  const s = { id: randomUUID().slice(0, 13), titre: 'Nouvelle discussion', cree: t, maj: t, n: 0, resume: '', projet };
   ecrire(fichier(s.id), { ...s, messages: [] });
   i.liste.push(s); i.courante = s.id; sauverIndex(i); return s;
 }
@@ -42,7 +44,7 @@ export function supprimer(id) {
   const i = index(); i.liste = i.liste.filter(x => x.id !== id); if (i.courante === id) i.courante = null; sauverIndex(i);
 }
 function majIndex(s) {
-  const i = index(); const e = { id: s.id, titre: s.titre, cree: s.cree, maj: s.maj, n: s.messages.length, resume: s.resume || '', epingle: !!s.epingle };
+  const i = index(); const e = { id: s.id, titre: s.titre, cree: s.cree, maj: s.maj, n: s.messages.length, resume: s.resume || '', epingle: !!s.epingle, projet: s.projet || null };
   const k = i.liste.findIndex(x => x.id === s.id); if (k < 0) i.liste.push(e); else i.liste[k] = e; sauverIndex(i);
 }
 // Un titre lisible à partir de la première demande : « je cherche mon CV » → « Chercher mon CV ».
@@ -57,6 +59,7 @@ export function ajouter(id, qui, texte, extra = {}) {
   const m = { qui, texte: court(masquer(texte), 6000), quand: new Date().toISOString() };
   if (extra.pieces?.length) m.pieces = extra.pieces.map(p => ({ id: p.id, nom: p.nom, type: p.type, taille: p.taille, chemin: p.chemin }));
   if (extra.fichiers?.length) m.fichiers = extra.fichiers.slice(0, 8);
+  if (extra.artefact) m.artefact = extra.artefact;
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) s.titre = titreDe(texte || m.pieces?.[0]?.nom || '');
   s.resume = resumer(s);
@@ -104,6 +107,7 @@ export function contexteSession(tache = '', id = courante(), { max = 1400 } = {}
   if (id) {
     try {
       const s = lireSession(id);
+      if (s.projet && projets) { const c = projets.contexte(s.projet); if (c) { txt += c; max += c.length; } }
       if (s.resume && s.messages.length > 8) txt += `Résumé de cette discussion : ${s.resume}\n`;
       const derniers = s.messages.slice(-8);
       if (derniers.length) txt += 'Derniers échanges :\n' + derniers.map(m => `- ${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(m.texte, 200)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n') + '\n';

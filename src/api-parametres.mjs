@@ -1,0 +1,75 @@
+// Routes de l'écran Paramètres, des Projets, des Artefacts, des Skills et des Connecteurs.
+import { config, lireJson, ecrireJson } from './store.mjs';
+
+export async function router(req, u, json, corps) {
+  const p = u.pathname, m = req.method, morceaux = p.split('/').slice(2); // ['parametres'] …
+  const [zone, id, action] = morceaux;
+  try {
+    // ---------- Vue d'ensemble ----------
+    if (zone === 'parametres' && m === 'GET') {
+      const M = await import('./memoire.mjs'), S = await import('./sessions.mjs'), I = await import('./ia.mjs'), K = await import('./skills.mjs'), C = await import('./connecteurs.mjs'), Cr = await import('./critique.mjs');
+      const c = config();
+      return json(200, {
+        memoire: { lecons: M.lecons().slice(0, 100), sessions: S.liste().liste.length, echanges: M.conversations().length, relues: Cr.stats() },
+        reflexion: { mode: c.ia?.reflexion || 'equilibree', autocritique: c.ia?.autocritique || 'auto', priorite: c.ia?.priorite || 'local' },
+        ia: await I.etatCerveaux(), skills: K.vue(), connecteurs: C.vue(), profil: { metiers: c.profil?.metiers || [], nom: c.profil?.nom || '' },
+      });
+    }
+    if (zone === 'reglages' && m === 'POST') {
+      const b = await corps(req), c = lireJson('config.json', {}); c.ia = c.ia || {};
+      if (['rapide', 'equilibree', 'approfondie'].includes(b.reflexion)) c.ia.reflexion = b.reflexion;
+      if (['auto', 'toujours', 'jamais'].includes(b.autocritique)) c.ia.autocritique = b.autocritique;
+      if (['local', 'en-ligne'].includes(b.priorite)) c.ia.priorite = b.priorite;
+      ecrireJson('config.json', c); return json(200, { ok: true, ia: c.ia });
+    }
+    // ---------- Mémoire ----------
+    if (zone === 'memoire') {
+      const M = await import('./memoire.mjs');
+      if (m === 'POST' && id === 'lecon') { const { texte } = await corps(req); return json(200, M.ajouterLecon(texte, { source: 'toi' })); }
+      if (m === 'DELETE' && id === 'lecon') return json(200, M.oublierLecon(action) || { erreur: 'Introuvable' });
+    }
+    // ---------- Skills ----------
+    if (zone === 'skills') {
+      const K = await import('./skills.mjs');
+      if (!id && m === 'GET') return json(200, K.vue(u.searchParams.get('q') || ''));
+      if (id === 'installer' && m === 'POST') { const b = await corps(req); return json(200, b.noms ? K.installerDuCatalogue(b.noms) : K.installer(b.cible)); }
+      if (id && action === 'epingler' && m === 'POST') { const { oui } = await corps(req); return json(200, K.epingler(decodeURIComponent(id), oui)); }
+      if (id && m === 'DELETE') { K.retirer(decodeURIComponent(id)); return json(200, { ok: true }); }
+      if (id && m === 'GET') return json(200, { contenu: K.contenu(decodeURIComponent(id)) });
+    }
+    // ---------- Connecteurs ----------
+    if (zone === 'connecteurs') {
+      const C = await import('./connecteurs.mjs');
+      if (!id && m === 'GET') return json(200, C.vue());
+      if (id === 'postiz' && m === 'POST') { const b = await corps(req); return json(200, { canaux: await C.brancherPostiz(b.cle, b.url) }); }
+      if (id === 'canaux' && m === 'GET') return json(200, await C.canaux());
+    }
+    // ---------- Projets ----------
+    if (zone === 'projets') {
+      const Pj = await import('./projets.mjs'), A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
+      if (!id && m === 'GET') return json(200, Pj.liste());
+      if (!id && m === 'POST') { const b = await corps(req); return json(200, Pj.creer(b)); }
+      if (id && !action && m === 'GET') { const pr = Pj.lire(id); return json(200, { ...pr, typeNom: Pj.TYPES[pr.type]?.nom, arbre: Pj.arbre(pr.dossier), artefacts: A.liste({ projet: id }), sessions: S.liste().liste.filter(s => s.projet === id) }); }
+      if (id && action === 'instructions') { const { instructions } = await corps(req); return json(200, Pj.changerInstructions(id, instructions)); }
+      if (id && action === 'renommer') { const { nom } = await corps(req); return json(200, Pj.renommer(id, nom)); }
+      if (id && action === 'organiser') { const pl = Pj.planOrganiser(id); return json(200, { ...pl, projet: undefined }); }
+      if (id && action === 'appliquer') return json(200, await Pj.appliquerOrganisation(id));
+      if (id && action === 'ouvrir') { const { ouvrir } = await import('./fichiers.mjs'); const pr = Pj.lire(id); const { execFile } = await import('node:child_process'); if (process.platform === 'win32') execFile('explorer.exe', [pr.dossier]); return json(200, { ok: true }); }
+      if (id && m === 'DELETE') { Pj.oublier(id); return json(200, { ok: true }); }
+    }
+    // ---------- Artefacts ----------
+    if (zone === 'artefacts') {
+      const A = await import('./artefacts.mjs');
+      if (id && !action && m === 'GET') return json(200, A.lire(id));
+      if (id && action === 'enregistrer' && m === 'POST') {
+        const a = A.lire(id), b = await corps(req);
+        const contenu = a.versions[(b.version ?? a.versions.length) - 1]?.contenu ?? a.versions.at(-1).contenu;
+        if (a.projet) { const Pj = await import('./projets.mjs'); const f = Pj.enregistrer(a.projet, A.nomFichier(a), contenu); return json(200, { chemin: f }); }
+        const { join } = await import('node:path'), { homedir } = await import('node:os'), { writeFileSync, mkdirSync } = await import('node:fs'), { nomLibre } = await import('./annuler.mjs');
+        const d = join(homedir(), 'Documents', 'Léo Documents'); mkdirSync(d, { recursive: true });
+        const f = nomLibre(join(d, A.nomFichier(a))); writeFileSync(f, contenu); return json(200, { chemin: f });
+      }
+    }
+  } catch (e) { return json(400, { erreur: e.message }); }
+  return false;
+}

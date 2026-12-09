@@ -307,9 +307,10 @@ export async function repondre(message, { session, pieces: idsPieces } = {}) {
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
   message = String(message || '').trim();
   let r = await repondreDansSession(message, jointes, M, S);
+  if (r?.nouvelleSession && r.session) id = r.session;
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
-    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers });
+    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact });
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
     r = { ...r, session: id, titre: s.titre };
@@ -517,6 +518,80 @@ async function repondreBrut(message) {
       return { texte: `C’est fait : j’ai gardé « ${tri[0].nom} » (${tri[0].dossier}) et mis ${n} copie(s) dans ma corbeille. Dis « remets comme avant » pour les récupérer.`, humeur: 'joie' };
     }
   }
+  // ---------- Projets (comme sur Claude, mais avec un vrai dossier bien rangé) ----------
+  {
+    const t = brut.trim();
+    const nv = /^(cr[ée]e|cr[ée]er|lance|d[ée]marre|ouvre|nouveau)\s+(un\s+|le\s+|mon\s+)?(nouveau\s+)?projet\s*(?:«\s*(.+?)\s*»|:?\s*(.+))?$/i.exec(t);
+    if (nv && /cr[ée]e|lance|d[ée]marre|nouveau/i.test(nv[1] + (nv[3] || ''))) {
+      const nom = (nv[4] || nv[5] || '').replace(/[?.!]+$/, '').trim();
+      if (!nom) return { texte: 'Comment s’appelle ton projet ?', formulaire: { question: 'Nom du projet', choix: [], autre: 'Ex. : Site de Diane, Vlog Kribi, Mémoire M2…', modele: 'crée le projet « {} »' }, humeur: 'question' };
+      const Pj = await import('./projets.mjs');
+      const type = /\b(app|appli|site|logiciel|code|api|saas)\b/i.test(t) ? 'logiciel' : undefined;
+      const pr = Pj.creer({ nom, type });
+      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id });
+      return { texte: `Projet « ${pr.nom} » créé (${Pj.TYPES[pr.type].nom}) dans ${pr.dossier}.\n${pr.crees.length ? `J’ai préparé : ${pr.crees.join(', ')}.` : ''}\n\nDis-moi en deux phrases le but et la date visée : j’écris le plan (PLAN.md) et je m’en souviendrai dans chaque discussion du projet.`, projet: { id: pr.id, nom: pr.nom }, session: s.id, nouvelleSession: true, humeur: 'joie' };
+    }
+    const ou = /^(ouvre|reprends|va dans|travaillons sur|on travaille sur)\s+(le\s+|mon\s+)?projet\s*«?\s*(.+?)\s*»?$/i.exec(t);
+    if (ou) {
+      const Pj = await import('./projets.mjs'); const pr = Pj.trouver(ou[3]);
+      if (!pr) return { texte: `Je ne trouve pas le projet « ${ou[3]} ». Tes projets : ${Pj.liste().map(x => x.nom).join(', ') || 'aucun pour l’instant'}.`, humeur: 'desole' };
+      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id }); Pj.toucher(pr.id);
+      return { texte: `On est dans « ${pr.nom} ». Je relis ses instructions, son plan et sa structure avant chaque réponse : tu n’as rien à me réexpliquer.`, projet: { id: pr.id, nom: pr.nom }, session: s.id, nouvelleSession: true, ouvrirProjet: pr.id, humeur: 'joie' };
+    }
+    if (/^(mes|liste (de )?mes|montre(-moi)? mes)\s+projets\b/i.test(t)) {
+      const Pj = await import('./projets.mjs'); const l = Pj.liste();
+      return l.length ? { texte: `Tes projets :\n${l.map(x => `• ${x.nom} — ${Pj.TYPES[x.type]?.nom || x.type}`).join('\n')}`, choix: l.slice(0, 4).map(x => `Ouvre le projet ${x.nom}`), humeur: 'explique' } : { texte: 'Tu n’as pas encore de projet. Dis « crée le projet » suivi de son nom.', humeur: 'explique' };
+    }
+    const org = /^(organise|range|structure|r[ée]organise|mets? de l.ordre dans)\s+(le |mon |ce )?(projet|dossier du projet)\s*«?\s*(.*?)\s*»?$/i.exec(t);
+    if (org) {
+      const Pj = await import('./projets.mjs'), S = await import('./sessions.mjs');
+      const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.courante()) && Pj.lire(S.projetDe(S.courante())));
+      if (!pr) return { texte: 'Quel projet ? Dis « organise le projet » suivi de son nom, ou ouvre d’abord le projet.', humeur: 'question' };
+      const pl = Pj.planOrganiser(pr.id);
+      if (!pl.mouvements.length && !pl.manquent.length) return { texte: `« ${pr.nom} » est déjà bien rangé.`, humeur: 'joie' };
+      const lignes = [...pl.manquent.map(x => `＋ ${x}`), ...pl.mouvements.slice(0, 25).map(x => `→ ${x.nom}  ⟶  ${x.dossier}/`)];
+      return { texte: `Voici ce que je propose pour « ${pr.nom} »${pl.note ? ` (${pl.note})` : ''} :\n${lignes.join('\n')}${pl.mouvements.length > 25 ? `\n… et ${pl.mouvements.length - 25} autre(s)` : ''}\n\nRien n’est supprimé, et tout s’annule avec « remets comme avant ».`, formulaire: { question: 'J’applique ?', choix: [{ label: 'Oui, organise', valeur: `projet ${pr.id} : appliquer l’organisation` }, { label: 'Non, laisse comme ça', valeur: 'D’accord, je ne touche à rien' }], autre: 'Autre chose ? Dis-moi…' }, humeur: 'explique' };
+    }
+    const ap = /^projet ([\w-]+) : appliquer l.organisation$/i.exec(t);
+    if (ap) { const Pj = await import('./projets.mjs'); const r = await Pj.appliquerOrganisation(ap[1]); return { texte: `C’est fait : ${r.deplaces} fichier(s) rangé(s)${r.crees.length ? `, ${r.crees.length} élément(s) créé(s)` : ''}. Dis « remets comme avant » pour annuler.`, ouvrirProjet: ap[1], humeur: 'joie' }; }
+    if (/^d.accord, je ne touche [àa] rien$/i.test(t)) return { texte: 'Je ne touche à rien.', humeur: 'content' };
+  }
+  // ---------- Artefacts : Léo écrit un document qui s'ouvre à côté, avec ses versions ----------
+  {
+    const t = brut.trim();
+    const mod = /^artefact ([\w-]+) : ([\s\S]+)$/i.exec(t);
+    const doc = /^(?:peux-tu |tu peux |stp |s.il te pla[iî]t )?(?:[ée]cri[st]|r[ée]dige[sz]?|cr[ée]e[sz]?|fais|pr[ée]pare[sz]?|g[ée]n[èe]re[sz]?|r[ée]alise[sz]?)(?:-moi| moi)?\s+(?:un|une|le|la|les|mon|ma|mes|des|notre)\s+(?:nouveau\s+|nouvelle\s+|petit\s+|petite\s+|vrai\s+)?(document|doc|rapport|cahier des charges|plan|planning|feuille de route|readme|compte[- ]rendu|proposition|devis|cv|lettre|page|fiche|pr[ée]sentation|article|script|contrat|guide|tutoriel|r[ée]sum[ée]|synth[èe]se|programme|checklist|liste de t[âa]ches|post|email|mail|newsletter|bio)\b/i.exec(t);
+    if (mod || (doc && !/\blinke?d?\s?in\b|linkdin/i.test(t))) {
+      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire un document, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Dis « branche un cerveau ».', humeur: 'explique' };
+      const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), K = await import('./skills.mjs'), At = await import('./modules/atelier.mjs');
+      const sessionId = S.courante(), projet = sessionId ? S.projetDe(sessionId) : null;
+      const demande = mod ? mod[2] : t;
+      const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
+      const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';
+      if (sk) try { K.noterUsage(sk.nom); } catch {}
+      let consigne;
+      if (mod) { const a = A.lire(mod[1]); consigne = `${savoir}Voici un document. Applique cette modification et renvoie le document COMPLET modifié, sans commentaire avant ni après.\nModification : ${mod[2]}\n\nDocument actuel :\n${a.versions.at(-1).contenu}`; }
+      else consigne = `${savoir}Écris le document demandé, complet et prêt à l’emploi, en Markdown propre (titre # en première ligne). Pas de phrase d’introduction ni de conclusion hors du document.\nDemande : ${demande}`;
+      const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
+      if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
+      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2]) : A.creer({ contenu: texte, session: sessionId, projet, consigne: demande });
+      return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.`, artefact: art, humeur: 'joie' };
+    }
+  }
+  // ---------- Programmer une publication (Postiz) : toujours une carte à valider ----------
+  if (/^(programme|planifie|publie|poste)\s+(un |une |ce |cette |mon |ma )?(post|publication|statut|vid[ée]o|reel|short|message)/i.test(brut.trim())) {
+    const C = await import('./connecteurs.mjs');
+    let canaux; try { canaux = await C.canaux(); } catch { return { texte: 'Pour programmer tes publications, branche Postiz (un seul compte pour TikTok, YouTube, Instagram, Facebook, LinkedIn, X…). Va dans Paramètres › Connecteurs : je te guide.', ouvrirParametres: 'connecteurs', humeur: 'explique' }; }
+    const t = brut.trim(), texte = /:\s*([\s\S]+)$/.exec(t)?.[1]?.trim();
+    const voulus = canaux.filter(c => new RegExp(`\\b(${c.type}|${(c.nom || '').split(' ')[0]})\\b`, 'i').test(t));
+    const cibles = voulus.length ? voulus : canaux;
+    const h = /(\d{1,2})\s*h\s*(\d{2})?/i.exec(t), j = /(\d{1,2})\/(\d{1,2})/.exec(t);
+    let date = null;
+    if (h || /demain|aujourd/i.test(t) || j) { const d = new Date(); if (/demain/i.test(t)) d.setDate(d.getDate() + 1); if (j) { d.setMonth(Number(j[2]) - 1); d.setDate(Number(j[1])); } d.setHours(h ? Number(h[1]) : 18, h?.[2] ? Number(h[2]) : 0, 0, 0); date = d.toISOString(); }
+    if (!texte) return { texte: 'Que veux-tu publier ? Écris « programme un post TikTok demain 18h : ton texte ». Je peux aussi te l’écrire : dis « écris un post sur … ».', humeur: 'question' };
+    const [carte] = ajouterCartes([{ module: 'publications', titre: `Publier sur ${cibles.map(c => c.nom).join(', ')}${date ? ` le ${new Date(date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}` : ' maintenant'}`, resume: texte.slice(0, 280), details: [texte], besoinReseau: true, donnees: { texte, date, canaux: cibles } }]);
+    return { texte: 'C’est prêt. Relis la carte : je ne publie qu’après ton oui.', carte: carte?.id, humeur: 'explique' };
+  }
   { const sk = /^ajoute (les )?skills? remotion(?: puis (.+))?$/i.exec(brut.trim()); if (sk) return ajouterSkillsRemotion(sk[2]); }
   { const pc = /^pi[eè]ce ([\w,-]+) : (.+)$/i.exec(brut.trim()); if (pc) return agirSurPiece(pc[1], pc[2]); }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
@@ -596,6 +671,7 @@ async function repondreBrut(message) {
     const A = await import('./modules/atelier.mjs');
     const sk = A.skillPour(message);
     if (sk) {
+      try { (await import('./skills.mjs')).noterUsage(sk.nom); } catch {}
       const texte = await rediger(`Suis ces instructions (skill « ${sk.nom} ») pour répondre en français, simplement.\n\n${A.lireSkillInstallee(sk.nom).slice(0, 12000)}\n\nDemande : ${message}`, { repli: null });
       if (texte) return { texte: `(avec la skill « ${sk.nom} »)\n${texte}`, humeur: 'explique' };
     }
