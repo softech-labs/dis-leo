@@ -301,9 +301,9 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 let DERNIERE_RECHERCHE = [];
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
-export async function repondre(message, { session, pieces: idsPieces } = {}) {
+export async function repondre(message, { session, pieces: idsPieces, nouvelle = false } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
-  let id = session; try { if (id) S.activer(id); else id = S.courante() || S.creer().id; } catch { id = S.creer().id; }
+  let id = session; try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
   message = String(message || '').trim();
   let r = await repondreDansSession(message, jointes, M, S);
@@ -517,6 +517,17 @@ async function repondreBrut(message) {
       const n = await F.corbeilleTout(tri.slice(1).map(f => f.chemin));
       return { texte: `C’est fait : j’ai gardé « ${tri[0].nom} » (${tri[0].dossier}) et mis ${n} copie(s) dans ma corbeille. Dis « remets comme avant » pour les récupérer.`, humeur: 'joie' };
     }
+  }
+  // ---------- Équipe d'agents : Léo découpe, distribue, assemble ----------
+  {
+    const t = brut.trim();
+    const mi = /^(?:lance une mission|confie(?:-le)? [àa] (?:l.)?[ée]quipe|mission|fais travailler (?:les|tes) agents(?: sur)?|utilise (?:des|les|plusieurs|tes) agents (?:pour)?)\s*:?\s*([\s\S]{6,})$/i.exec(t);
+    if (mi) {
+      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour diriger une équipe d’agents, il me faut au moins un cerveau branché (gratuit : NVIDIA ou Groq).', humeur: 'explique' };
+      const Ag = await import('./agents.mjs'); const m = await Ag.lancerMission(mi[1]);
+      return { texte: 'Je réunis l’équipe. Regarde le schéma : je découpe la mission, je donne chaque tâche à l’agent le plus adapté, puis j’assemble.', mission: m.id, humeur: 'reflechit' };
+    }
+    if (/^(quels? agents?|mes agents|montre(-moi)? (les |mes |ton |ta )?(agents|[ée]quipe)|ton [ée]quipe|g[èe]re (les |mes )?agents)\b/i.test(t)) return { texte: 'Voici mon équipe et les agents que je te conseille, classés selon ton travail.', ouvrirAgents: true, humeur: 'explique' };
   }
   // ---------- Projets (comme sur Claude, mais avec un vrai dossier bien rangé) ----------
   {

@@ -57,6 +57,15 @@ export async function router(req, u, json, corps) {
       if (id && action === 'ouvrir') { const { ouvrir } = await import('./fichiers.mjs'); const pr = Pj.lire(id); const { execFile } = await import('node:child_process'); if (process.platform === 'win32') execFile('explorer.exe', [pr.dossier]); return json(200, { ok: true }); }
       if (id && m === 'DELETE') { Pj.oublier(id); return json(200, { ok: true }); }
     }
+    // ---------- Agents ----------
+    if (zone === 'agents') {
+      const Ag = await import('./agents.mjs');
+      if (!id && m === 'GET') return json(200, await Ag.vue());
+      if (id === 'mission' && m === 'POST') { const { texte } = await corps(req); if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte)); }
+      if (id === 'mission' && action && m === 'GET') return json(200, Ag.lireMission(action) || { erreur: 'Mission introuvable' });
+      if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }
+      if (id && action === 'retirer') { Ag.retirer(id); return json(200, { ok: true }); }
+    }
     // ---------- Artefacts ----------
     if (zone === 'artefacts') {
       const A = await import('./artefacts.mjs');

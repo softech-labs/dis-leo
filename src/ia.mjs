@@ -244,7 +244,7 @@ export async function moteurLocal({ force = false } = {}) {
   return m;
 }
 
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null } = {}) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
   // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
@@ -258,7 +258,9 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   try {
     if (ia.fournisseur !== 'workers-ai') {
       const local = await moteurLocal();
-      const chaine = ia.priorite === 'en-ligne' ? [...cerveauxEnLigne(tache), local] : [local, ...cerveauxEnLigne(tache)];
+      let chaine = ia.priorite === 'en-ligne' ? [...cerveauxEnLigne(tache), local] : [local, ...cerveauxEnLigne(tache)];
+      // Un agent précis de l'équipe : son cerveau passe en premier (les autres restent en secours).
+      if (fournisseur) chaine = [...chaine.filter(m => m?.id === fournisseur), ...chaine.filter(m => m?.id !== fournisseur)];
       // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
       const essais = chaine.filter(Boolean).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {

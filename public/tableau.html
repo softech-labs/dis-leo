@@ -318,6 +318,42 @@ form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
 .md code{background:var(--surface2);padding:1px 5px;border-radius:5px;font-size:13px}.md pre{background:var(--surface2);padding:12px;border-radius:10px;overflow:auto}.md pre code{background:none;padding:0}
 .md blockquote{border-left:3px solid var(--vert);margin:10px 0;padding:2px 14px;color:var(--doux)}.md li{margin:3px 0}.md input[type=checkbox]{margin-right:6px}
 .v-modif{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--ligne)}.v-modif input{flex:1;border:1px solid var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:10px 12px}.v-modif button{border:0;background:var(--vert);color:var(--sur-vert);border-radius:12px;padding:0 16px;font-weight:600;cursor:pointer}
+
+/* ---------- agents ---------- */
+body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
+.ag-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.ag{border:1px solid var(--ligne);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:7px;background:var(--surface);animation:surgit .45s var(--ressort) both}
+.ag-haut{display:flex;gap:10px;align-items:center}.ag-haut b{display:block;font-size:14.5px}.ag-haut small{color:var(--doux);font-size:12px}
+.ag p{margin:0;font-size:13px;color:var(--doux);line-height:1.4}.ag .raison{font-size:12px;color:var(--vert);font-weight:600}
+.ag-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}.ag-act .btn{font-size:12px;padding:6px 10px}
+.ag-logo{border-radius:12px;background:var(--surface2);border:1px solid var(--ligne);display:grid;place-items:center;overflow:hidden;flex:none;font-weight:800;font-size:13px;color:var(--doux);text-transform:uppercase}
+.ag-logo img{width:70%;height:70%;object-fit:contain}.ag-logo.leo{background:#fbf3e6;color:#b07a2a;border-color:#f3e3c3}
+.ag-schema{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
+.ag-schema .arete{fill:none;stroke:var(--ligne-forte);stroke-width:2;transition:stroke .4s}
+.ag-schema .arete.active{stroke:var(--vert);stroke-width:3;stroke-dasharray:7 6;animation:flux .6s linear infinite}
+.ag-schema .arete.faite{stroke:#8cc6a2}.ag-schema .arete.manque{stroke-dasharray:3 6;opacity:.6}
+@keyframes flux{to{stroke-dashoffset:-13}}
+.ag-schema .paquet{fill:var(--vert);filter:drop-shadow(0 0 5px rgba(47,125,79,.7))}.ag-schema .paquet.retour{fill:#9fd8b4}.ag-schema .paquet.calme{fill:#9fd8b4;opacity:.7}
+.ag-schema .noeud{animation:flotte 4.5s ease-in-out infinite}.ag-schema .ini{font-size:20px}
+.ag-schema .noeud .fond{fill:var(--surface);stroke:var(--ligne-forte);stroke-width:1.5}
+.ag-schema .noeud.actif .fond{stroke:var(--vert);stroke-width:3}.ag-schema .noeud.manque .fond{stroke-dasharray:4 4;fill:var(--surface2)}
+.ag-schema .pouls{fill:none;stroke:var(--vert);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:pouls 1.4s ease-out infinite}
+@keyframes pouls{from{opacity:.8;transform:scale(.8)}to{opacity:0;transform:scale(1.45)}}
+@keyframes flotte{0%,100%{translate:0 0}50%{translate:0 -4px}}
+.ag-schema .halo{animation:respire 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.ag-schema .halo.vif{animation-duration:1.1s}
+@keyframes respire{50%{transform:scale(1.12);opacity:.75}}
+.ag-schema .lbl{font-size:12px;font-weight:600;fill:var(--encre)}.ag-schema .lbl.fort{font-size:13px;font-weight:800}.ag-schema .lbl.petit{font-size:10.5px;font-weight:500;fill:var(--doux)}
+.ag-schema .ini{font-size:15px;font-weight:800;fill:var(--doux);text-transform:uppercase}.ag-schema .plus{font-size:24px;font-weight:300;fill:var(--doux)}
+.ag-schema .ok{fill:var(--vert)}.ag-schema .coche{stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round}.ag-schema .toi{fill:#f3c969}.ag-schema .mini{font-size:10px}
+.legende{font-size:12.5px;color:var(--doux);text-align:center;margin:0 0 12px}
+.ag-phase{display:flex;align-items:center;gap:10px;font-size:14.5px}.ag-phase .orbite{width:18px;height:18px;border-radius:50%;border:2px solid var(--vert-pale);border-top-color:var(--vert);animation:tourne .8s linear infinite}.ag-phase .orbite.stop{animation:none;border-color:var(--vert)}
+.ag-etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ag-etapes li{border:1px solid var(--ligne);border-radius:12px;padding:10px 12px;transition:border-color .3s,background .3s}
+.ag-etapes li.en-cours{border-color:var(--vert);background:var(--vert-pale)}.ag-etapes li.fait{opacity:.95}.ag-etapes li.manque,.ag-etapes li.echec{border-style:dashed}
+.ag-etapes .tete{display:flex;gap:10px;align-items:center}.ag-etapes .num{width:22px;height:22px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.ag-etapes li.fait .num{background:var(--vert);color:var(--sur-vert)}.ag-etapes b{display:block;font-size:14px}.ag-etapes small{color:var(--doux);font-size:12px}
+.ag-etapes details{margin-top:8px}.ag-etapes summary{cursor:pointer;font-size:12.5px;color:var(--vert);font-weight:600}.ag-etapes .md{font-size:13.5px;max-height:320px;overflow:auto;padding-top:6px}
+.ag-manque{margin-top:12px;padding:12px;border-radius:12px;background:var(--surface2)}
 /* ---------- chantier : Léo travaille, étape par étape ---------- */
 .chantier{margin:6px 0 14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--ligne);box-shadow:var(--ombre);animation:surgit .45s var(--ressort) both}
 .chantier b{display:block;font-size:14.5px;margin-bottom:10px}
@@ -491,6 +527,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
       <button id="mDiscuter" aria-pressed="false">Discuter</button>
       <button id="mEquip" aria-pressed="false">Équipement</button>
       <button id="mProjets" aria-pressed="false">Projets</button>
+      <button id="mAgents" aria-pressed="false">Agents</button>
     </div>
     <button class="pastille engrenage" id="mParam" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
   </div>
@@ -519,6 +556,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
     <div id="cartes"></div>
     <section id="equip" hidden></section>
     <section id="projets" hidden></section>
+    <section id="agents" hidden></section>
     <section id="parametres" hidden></section>
   </main>
 
@@ -809,6 +847,8 @@ async function envoyer(m,affiche){m=(m||'').trim();const pj=enAttenteJointes();i
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id)}
+  if(r.mission)setTimeout(()=>mode('agents',r.mission),700);
+  if(r.ouvrirAgents)setTimeout(()=>mode('agents'),900);
   if(r.ouvrirParametres)setTimeout(()=>mode('parametres',r.ouvrirParametres),1200);
   if(r.projet?.nom)$('#titreSession').textContent='📁 '+r.projet.nom+' · '+(r.titre||'Discussion');
   {const d=illus(r.illustration,r.donnees);if(d){fil.append(d);fil.scrollTop=1e9}}
@@ -893,11 +933,11 @@ $('#lPc').onclick=()=>basculer($('#lPc'),()=>{if(lesCartes.some(c=>c.module==='p
 $('#lPlus').onclick=()=>{const l=document.querySelector('.lanceurs');const r=l.classList.toggle('replie');$('#lPlus').setAttribute('aria-expanded',String(!r));$('#lPlus').querySelector('b').textContent=r?'Plus':'Moins'};
 $('#toutEffacer').onclick=(()=>{const b=$('#toutEffacer');return()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.arme;b.textContent='Tout effacer'},4000);return}delete b.dataset.arme;b.textContent='Tout effacer';effacer()}})();
 $('#fPc').onsubmit=e=>{e.preventDefault();const d=$('#dossier').value.trim();if(!d){dire('Colle-moi le chemin du dossier d’abord.','question');return}envoyer('Nettoie '+d)};
-function mode(m,detail){const discuter=m==='discuter',equip=m==='equip',proj=m==='projets',par=m==='parametres',page=equip||proj||par;document.body.classList.toggle('discuter',discuter);
-  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);
+function mode(m,detail){const discuter=m==='discuter',equip=m==='equip',proj=m==='projets',par=m==='parametres',ag=m==='agents',page=equip||proj||par||ag;document.body.classList.toggle('discuter',discuter);
+  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;if(!ag)clearTimeout(suiviMission);
   $('#equip').hidden=!equip;$('#projets').hidden=!proj;$('#parametres').hidden=!par;$('#barre').style.display=page?'none':'';$('#cartes').hidden=page;document.querySelector('.lanceurs').hidden=page;$('#fPc').hidden=true;
-  if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(page)scrollTo({top:0});setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
-$('#mDiscuter').onclick=()=>mode('discuter');$('#mDecider').onclick=()=>mode('decider');$('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mParam').onclick=()=>mode('parametres');
+  if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(ag)pageAgents(detail);if(page)scrollTo({top:0});setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
+$('#mDiscuter').onclick=()=>mode('discuter');$('#mDecider').onclick=()=>mode('decider');$('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mAgents').onclick=()=>mode('agents');$('#mParam').onclick=()=>mode('parametres');
 
 /* ================= ÉQUIPEMENT ================= */
 let travauxSuivis=new Map();
@@ -1151,6 +1191,68 @@ function brancherVoie(v,co,c){co.querySelector('.depliant')?.remove();
     d.append(el('div',{class:'choix-mini',style:'margin:0 0 8px'},el('button',{class:'btn',type:'button',onclick:()=>window.open(v.lien,'_blank','noopener')},'Ouvrir Postiz ↗')),el('form',{class:'champ',onsubmit:async e=>{e.preventDefault();const r=await api('connecteurs/postiz',{cle:cle.value,url:url.value||undefined});if(r.erreur){dire(r.erreur,'desole');return}dire(`Postiz est branché : ${r.canaux.map(x=>x.nom+' ('+x.type+')').join(', ')||'aucun réseau encore'}.`,'joie');pageParametres('connecteurs')}},cle,el('button',{class:'btn vert'},'Brancher')),url)}
   co.append(d)}
 async function suivreTravail(t,fin){if(t.erreur){dire(t.erreur,'desole');return}mode('discuter');chantier(t);while(true){await pause(1200);const l=await api('travaux').catch(()=>[]);const x=l.find(y=>y.id===t.id);if(!x||x.statut!=='en-cours'){fin&&fin();break}}}
+
+
+/* ================= AGENTS : Léo chef d'équipe ================= */
+const TYPE_AG={interne:['Léo','ok'],cerveau:['Cerveau branché','ok'],cli:['Sur ton PC',''],web:['En ligne',''],framework:['Open source à installer','']};
+let MISSION=null,suiviMission=null;
+function logoAgent(a,taille=40){const d=el('div',{class:'ag-logo',style:`width:${taille}px;height:${taille}px`});
+  if(a.type==='interne'||a.id==='leo-chef'){d.classList.add('leo');d.textContent='L'}
+  else if(a.logo){const i=el('img',{src:a.logo,alt:'',loading:'lazy'});i.onerror=()=>{i.remove();d.textContent=a.nom.slice(0,2)};d.append(i)}
+  else d.textContent=a.nom.slice(0,2);return d}
+function carteAgent(a,ctx){const t=TYPE_AG[a.type]||['',''];
+  const act=el('div',{class:'ag-act'});
+  if(ctx==='equipe'&&!['interne','cerveau'].includes(a.type))act.append(el('button',{class:'btn discret',onclick:async()=>{await api('agents/'+a.id+'/retirer',{});pageAgents()}},'Retirer'));
+  if(ctx!=='equipe'){act.append(el('button',{class:'btn vert',onclick:async()=>{await api('agents/'+a.id+'/ajouter',{});humeur('joie');pageAgents()}},'Ajouter à l’équipe'));}
+  if(a.type==='cli'&&!a.pret&&a.installer)act.append(el('button',{class:'btn',onclick:async e=>{try{await navigator.clipboard.writeText(a.installer);e.target.textContent='Commande copiée ✓'}catch{e.target.textContent=a.installer}}},'Copier l’installation'));
+  if(a.lien)act.append(el('button',{class:'btn',onclick:()=>window.open(a.lien,'_blank','noopener')},'Site ↗'));
+  return el('div',{class:'ag'},el('div',{class:'ag-haut'},logoAgent(a),el('div',{},el('b',{},a.nom),el('small',{},[a.editeur,t[0]].filter(Boolean).join(' · ')))),
+    el('div',{},a.ouvert&&a.type!=='interne'?el('span',{class:'badge'},'Open source'):'',a.gratuit===true?el('span',{class:'badge ok'},'Gratuit'):a.gratuit==='partiel'?el('span',{class:'badge'},'Gratuit au début'):a.type!=='interne'?el('span',{class:'badge payant'},'Payant'):'',a.pret&&a.type==='cli'?el('span',{class:'badge ok'},'Installé'):''),
+    el('p',{},a.fait),ctx!=='equipe'?el('small',{class:'raison'},a.raison):'',act)}
+function schema(equipe,m){const W=760,H=455,cx=W/2,cy=66;const NS='http://www.w3.org/2000/svg';
+  const membres=equipe.filter(a=>a.id!=='leo-chef').slice(0,10);
+  const manq=(m?.manquants||[]).slice(0,3);
+  const tous=[...membres.map(a=>({...a})),...manq.map(a=>({...a,manque:true}))];const n=membres.length||1;
+  tous.forEach((a,i)=>{if(a.manque){const k=i-membres.length;a.x=W-50;a.y=90+k*95;return}const ang=Math.PI*(0.1+0.8*(n===1?.5:i/(n-1)));a.x=cx-Math.cos(ang)*(manq.length?270:300)-(manq.length?40:0);a.y=cy+Math.sin(ang)*270+40});
+  const etapeDe=a=>m?.etapes?.filter(e=>e.agent?.id===a.id)||[];
+  const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('class','ag-schema');
+  let h=`<defs><radialGradient id="halo"><stop offset="0" stop-color="#5fae7e" stop-opacity=".45"/><stop offset="1" stop-color="#5fae7e" stop-opacity="0"/></radialGradient><filter id="ombre" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-opacity=".18"/></filter></defs>`;
+  tous.forEach((a,i)=>{const et=etapeDe(a),actif=et.some(e=>e.statut==='en-cours'),fait=et.length&&et.every(e=>['fait','a-toi'].includes(e.statut));
+    const d=`M${cx},${cy+26} Q${(cx+a.x)/2},${(cy+a.y)/2-60} ${a.x},${a.y-26}`;
+    h+=`<path id="ar${i}" d="${d}" class="arete${actif?' active':''}${fait?' faite':''}${a.manque?' manque':''}"/>`;
+    if(actif)h+=`<circle r="6" class="paquet"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#ar${i}"/></animateMotion></circle><circle r="4" class="paquet retour" opacity="0"><set attributeName="opacity" to="1" begin=".8s"/><animateMotion dur="1.6s" begin=".8s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#ar${i}"/></animateMotion></circle>`;
+    else if(!m&&!a.manque)h+=`<circle r="3.5" class="paquet calme" opacity="0"><set attributeName="opacity" to="1" begin="${i*.7}s"/><animateMotion dur="${4+i%3}s" begin="${i*.7}s" repeatCount="indefinite"><mpath href="#ar${i}"/></animateMotion></circle>`;});
+  h+=`<g class="noeud-leo" transform="translate(${cx} ${cy})"><circle r="52" fill="url(#halo)" class="halo${m?.statut==='en-cours'?' vif':''}"/><g filter="url(#ombre)"><g fill="#f3e3c3">${[0,40,80,120,160,200,240,280,320].map(t=>`<circle r="12" cx="${Math.cos(t*Math.PI/180)*25}" cy="${Math.sin(t*Math.PI/180)*25}"/>`).join('')}</g><circle r="22" fill="#fbf3e6"/><circle cx="-7" cy="-3" r="2.8" fill="#1f2a24"/><circle cx="7" cy="-3" r="2.8" fill="#1f2a24"/><path d="M-4 8q4 4 8 0" stroke="#1f2a24" stroke-width="2" fill="none"/></g><text y="-44" text-anchor="middle" class="lbl fort">Léo · chef d’équipe</text></g>`;
+  tous.forEach((a,i)=>{const et=etapeDe(a),actif=et.some(e=>e.statut==='en-cours'),fait=et.length&&et.every(e=>e.statut==='fait'),toi=et.some(e=>e.statut==='a-toi');
+    h+=`<g transform="translate(${a.x} ${a.y})"><g class="noeud${actif?' actif':''}${a.manque?' manque':''}" style="animation-delay:${i*.35}s">${actif?'<circle r="38" class="pouls"/>':''}<circle r="28" class="fond" filter="url(#ombre)"/>`+
+      (a.manque?`<text y="7" text-anchor="middle" class="plus">+</text>`:a.logo?`<clipPath id="cl${i}"><circle r="17"/></clipPath><image href="${a.logo}" x="-17" y="-17" width="34" height="34" clip-path="url(#cl${i})"/>`:`<text y="7" text-anchor="middle" class="ini">${({'leo-web':'🔎','leo-fichiers':'📁','leo-studio':'🎬','cerveau-local':'🧠'})[a.id]||a.nom.slice(0,2).replace(/[<&]/g,'')}</text>`)+
+      (fait?`<g transform="translate(20 -20)"><circle r="9" class="ok"/><path d="M-4 0l3 3 5-6" class="coche"/></g>`:'')+(toi?`<g transform="translate(20 -20)"><circle r="9" class="toi"/><text y="4" text-anchor="middle" class="mini">✋</text></g>`:'')+
+      `<text y="44" text-anchor="middle" class="lbl">${a.nom.replace(/[<&]/g,'').slice(0,22)}</text>${a.manque?`<text y="58" text-anchor="middle" class="lbl petit">à ajouter · ${a.pour.replace(/[<&]/g,'')}</text>`:et.length?`<text y="58" text-anchor="middle" class="lbl petit">tâche ${et.map(e=>e.n).join(', ')}</text>`:''}</g></g>`});
+  svg.innerHTML=h;return svg}
+function vueMission(zone,equipe,m){zone.replaceChildren();
+  const etapes=el('ol',{class:'ag-etapes'},...(m.etapes||[]).map(e=>{const li=el('li',{class:e.statut},el('div',{class:'tete'},el('span',{class:'num'},String(e.n)),e.agent?logoAgent(e.agent,26):el('span',{class:'ag-logo',style:'width:26px;height:26px'},'?'),el('div',{},el('b',{},e.titre),el('small',{},`${e.agent?.nom||'Aucun agent'} · ${({attente:'en attente','en-cours':'travaille…',fait:'terminé','a-toi':'brief prêt : à toi de le lancer',manque:'agent manquant',echec:'échec'})[e.statut]||e.statut}`))));
+    if(e.resultat){const d=el('details',{},el('summary',{},'Voir le résultat'),el('div',{class:'md'}));d.lastChild.innerHTML=markdown(e.resultat);li.append(d)}return li}));
+  const manq=m.manquants?.length?el('div',{class:'ag-manque'},el('b',{},'Pour aller plus loin, ajoute à l’équipe :'),...m.manquants.map(a=>el('div',{class:'pp-ligne'},logoAgent(a,30),el('div',{class:'txt'},el('b',{},a.nom),el('small',{},'pour : '+a.pour)),el('button',{class:'vert',onclick:async()=>{await api('agents/'+a.id+'/ajouter',{});pageAgents()}},'Ajouter')))):'';
+  zone.append(el('div',{class:'ag-mission'},el('div',{class:'ag-phase'},el('span',{class:'orbite'+(m.statut==='en-cours'?'':' stop')}),el('b',{},m.phase||'')),el('p',{class:'aide'},'Mission : '+m.texte),schema(equipe,m),el('div',{class:'legende'},'Léo au centre donne les tâches · la boule verte = une tâche qui part, la claire = le résultat qui revient · ✓ terminé · ✋ à toi de lancer · + agent à ajouter'),etapes,manq,
+    m.artefact?el('div',{class:'choix-mini'},el('button',{class:'btn vert',onclick:()=>ouvrirArtefact(m.artefact.id)},'Ouvrir le livrable : '+m.artefact.titre)):''))}
+async function suivreMission(id,zone,equipe){clearTimeout(suiviMission);const m=await api('agents/mission/'+id);if(m.erreur)return;MISSION=m;vueMission(zone,equipe,m);
+  if(m.statut==='en-cours')suiviMission=setTimeout(()=>suivreMission(id,zone,equipe),1300);else{humeur(m.statut==='fait'?'joie':'desole');prevenir('Mission terminée',m.phase)}}
+async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo réunit son équipe…'));const v=await api('agents');z.replaceChildren();
+  const zoneMission=el('div',{});const q=el('input',{placeholder:'Confie une mission à l’équipe : « trouve 20 prospects PME à Douala et écris le message d’approche »'});
+  const lancer=async t=>{if(!t.trim())return;const m=await api('agents/mission',{texte:t});if(m.erreur){dire(m.erreur,'desole');return}q.value='';humeur('reflechit');suivreMission(m.id,zoneMission,v.equipe)};
+  const w=el('div',{class:'pp'},el('h1',{},'Agents'),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
+    el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer')),
+    el('div',{class:'choix-mini',style:'margin:-2px 0 14px'},...['Trouve des clients pour mes services de développement web à Yaoundé','Prépare une semaine de posts TikTok sur mon activité','Fais une veille des offres d’emploi remote en React'].map(t=>el('button',{type:'button',onclick:()=>lancer(t)},t))),
+    el('div',{class:'pp-bloc'},el('h2',{},`Ton équipe (${v.equipe.length})`),el('p',{class:'aide'},'Ceux que Léo fait travailler. Les traits montrent qui reçoit des tâches.'),zoneMission));
+  if(missionId||MISSION?.statut==='en-cours')suivreMission(missionId||MISSION.id,zoneMission,v.equipe);else zoneMission.append(schema(v.equipe,null),el('div',{class:'legende'},'Au repos : les petites boules montrent que l’équipe est prête. Lance une mission pour la voir travailler.'));
+  const section=(titre,aide,l,ctx)=>l.length?el('div',{class:'pp-bloc'},el('h2',{},`${titre} (${l.length})`),el('p',{class:'aide'},aide),el('div',{class:'ag-grille'},...l.map(a=>carteAgent(a,ctx)))):'';
+  w.append(section('Dans l’équipe','Toujours disponibles pour Léo.',v.equipe,'equipe'),
+    v.besoins.length?el('div',{class:'pp-bloc'},el('h2',{},'Ce dont tu as besoin'),el('p',{class:'aide'},'Léo le déduit de ton métier et de ce dont vous parlez. C’est ce qui classe les agents.'),el('div',{class:'choix-mini'},...v.besoins.slice(0,8).map(b=>el('span',{class:'badge'+(b.poids>=4?' choix':'')},b.nom)))):'',
+    section('Prioritaires pour toi','Les plus utiles pour ton travail actuel.',v.prioritaires,'reco'),
+    section('Pourraient le devenir','Utiles si ton activité évolue dans cette direction.',v.aEnvisager,'reco'),
+    section('Pas utiles pour l’instant','Léo te les proposera si ton travail change.',v.pasUtiles,'reco'),
+    v.missions.length?el('div',{class:'pp-bloc'},el('h2',{},'Missions passées'),...v.missions.map(m=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},m.texte.slice(0,90)),el('small',{},`${quandLisible(m.quand)} · ${m.etapes.length} étape(s) · ${m.statut==='fait'?'terminée':'inachevée'}`)),el('button',{onclick:()=>{MISSION=m;vueMission(zoneMission,v.equipe,m);zoneMission.scrollIntoView({behavior:'smooth'})}},'Revoir')))):'');
+  z.append(w)}
 
 function afficherFichiers(l){const z=el('div',{class:'fichiers'},...l.map(carteFichier));fil.appendChild(z);fil.scrollTop=1e9}
 

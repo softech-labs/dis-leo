@@ -50,6 +50,7 @@ function majIndex(s) {
 // Un titre lisible à partir de la première demande : « je cherche mon CV » → « Chercher mon CV ».
 export function titreDe(texte) {
   let t = court(masquer(texte), 80).replace(/^(salut|bonjour|bonsoir|hello|coucou|hey)[ ,!.]*(l[ée]o)?[ ,!.]*/i, '').replace(/^(l[ée]o|stp|s'il te pla[iî]t)[ ,]*/i, '').replace(/[?!.]+$/, '');
+  if (/^\[cl[ée] masqu[ée]e\]$/.test(t)) return 'Branchement d’un cerveau';
   if (t.length < 3) return 'Discussion du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   return court(t.charAt(0).toUpperCase() + t.slice(1), 48);
 }
