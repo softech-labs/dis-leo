@@ -56,6 +56,11 @@ SourceFiles0=$pkg\
 $fichierSed = Join-Path $dist 'disleo.sed'
 Set-Content $fichierSed $sed -Encoding Ascii
 if (Test-Path $sortie) { Remove-Item $sortie -Force }
-Start-Process "$env:SystemRoot\System32\iexpress.exe" -ArgumentList '/N', '/Q', $fichierSed -Wait
-if (-not (Test-Path $sortie)) { throw 'IExpress n a pas produit le fichier.' }
+Remove-Item (Join-Path $dist '~*') -Force -ErrorAction SilentlyContinue
+Push-Location $dist
+$p = Start-Process "$env:SystemRoot\System32\iexpress.exe" -ArgumentList '/N', '/Q', $fichierSed -PassThru
+# IExpress rend parfois la main avant d'avoir fini : on attend le fichier (2 minutes max).
+for ($i = 0; $i -lt 120 -and -not ((Test-Path $sortie) -and $p.HasExited); $i++) { Start-Sleep 1 }
+Pop-Location
+if (-not (Test-Path $sortie)) { throw 'IExpress n a pas produit le fichier. Relance : npm run installateur' }
 Write-Host "Prêt : $sortie ($([math]::Round((Get-Item $sortie).Length / 1MB, 2)) Mo)"
