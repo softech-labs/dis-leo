@@ -7,3 +7,4 @@ node_modules/
 _corbeille_mandat/
 .essai-claude.mjs
 .seed-claude.mjs
+dist/

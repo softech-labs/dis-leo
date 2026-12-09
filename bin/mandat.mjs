@@ -41,6 +41,7 @@ try {
       try {
         const { url } = await demarrer({ port });
         console.log(`Tableau ouvert : ${url}`);
+        if (process.env.MANDAT_OUVRIR && !process.env.MANDAT_SANS_NAVIGATEUR) { const { ouvrir } = await import('../src/navigateur.mjs'); ouvrir(url); }
       } catch (e) {
         if (e.code !== 'EADDRINUSE') throw e;
         console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : $env:PORT=4748; node bin/mandat.mjs tableau`);

@@ -3,11 +3,17 @@
   "version": "0.3.0",
   "description": "Dis Léo : Léo prépare le travail, tu décides, il exécute. Agent personnel local, sans jeton par défaut.",
   "type": "module",
-  "bin": { "leo": "bin/mandat.mjs", "mandat": "bin/mandat.mjs" },
+  "bin": {
+    "leo": "bin/mandat.mjs",
+    "mandat": "bin/mandat.mjs"
+  },
   "scripts": {
     "tableau": "node bin/mandat.mjs tableau",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT"
 }
