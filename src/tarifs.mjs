@@ -180,12 +180,31 @@ export function tarifAbonnement(a, m) {
   return { ...a, mode: 'abonnement', modeTexte: 'Abonnement (même prix chaque mois, utilisé ou non)', prixTexte: `${a.aPartirDe ? 'à partir de ' : ''}${prix(a.montant, m)} par mois`, verifieLe: PRIX_VERIFIES_LE };
 }
 
+// L'avis de Léo sur la qualité des réponses (sur 10), pour départager. À revoir quand les modèles changent.
+export const QUALITE = { nvidia: 9, openrouter: 8, groq: 6.5, deepseek: 9, zai: 8, qwen: 8, kimi: 9.5 };
+const RAISON = {
+  gratuit: { nvidia: 'les cerveaux les plus forts sans payer (Nemotron, DeepSeek, Kimi, GLM)', openrouter: 'un seul compte, beaucoup de cerveaux gratuits', groq: 'le plus rapide, beaucoup de questions par jour' },
+  pasCher: { deepseek: 'très bon et fiable, des milliers de questions pour 5 $', zai: 'le plus de questions pour 5 $, bon en code', qwen: 'bon en français, 90 jours offerts', kimi: 'le plus fort pour les longues tâches' },
+};
+// Meilleur choix gratuit : la meilleure qualité sans payer. Pas cher : qualité × nombre de questions pour 5 $.
+export function meilleursCerveaux(cerveaux) {
+  const gratuits = cerveaux.filter(c => c.mode === 'gratuit');
+  const payants = cerveaux.filter(c => c.questions5);
+  const g = gratuits.sort((a, b) => (QUALITE[b.id] || 0) - (QUALITE[a.id] || 0))[0];
+  const p = payants.sort((a, b) => (QUALITE[b.id] || 0) * Math.log10(b.questions5) - (QUALITE[a.id] || 0) * Math.log10(a.questions5))[0];
+  return { gratuit: g ? { id: g.id, nom: g.nom, raison: RAISON.gratuit[g.id] || '' } : null, pasCher: p ? { id: p.id, nom: p.nom, raison: RAISON.pasCher[p.id] || '', pour5: p.pour5 } : null };
+}
+
 export async function tarifsIA(enLigne) {
   const m = await monnaie();
+  const cerveaux = enLigne.map(f => tarifCerveau(f, m));
+  const choix = meilleursCerveaux([...cerveaux]);
+  for (const c of cerveaux) c.choix = c.id === choix.gratuit?.id ? 'gratuit' : c.id === choix.pasCher?.id ? 'pas-cher' : null;
   return {
+    choix,
     monnaie: { devise: m.devise, nom: m.nom, explication: m.explication },
     hypothese: `Une « question » = environ ${nombre(QUESTION.entree)} jetons lus + ${nombre(QUESTION.sortie)} écrits (un message normal à Léo). Prix vérifiés le ${new Date(PRIX_VERIFIES_LE).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
-    cerveaux: enLigne.map(f => tarifCerveau(f, m)),
+    cerveaux,
     abonnements: ABONNEMENTS.map(a => tarifAbonnement(a, m)),
   };
 }
@@ -194,6 +213,8 @@ export async function tarifsIA(enLigne) {
 export async function texteTarifsIA(enLigne) {
   const x = await tarifsIA(enLigne);
   const l = [x.monnaie.explication, ''];
+  if (x.choix.gratuit) l.push(`★ Meilleur choix gratuit : ${x.choix.gratuit.nom} — ${x.choix.gratuit.raison}.`);
+  if (x.choix.pasCher) l.push(`★ Meilleur choix pas cher : ${x.choix.pasCher.nom} — ${x.choix.pasCher.raison}. ${x.choix.pasCher.pour5}.`, '');
   l.push('EN LIGNE, SANS ABONNEMENT :');
   for (const c of x.cerveaux) l.push(`• ${c.nom}${c.mode !== 'gratuit' ? ` · ${c.modele}` : ''} — ${c.modeTexte}. ${c.mode === 'gratuit' ? c.prixTexte.charAt(0).toUpperCase() + c.prixTexte.slice(1) + '. ' : ''}${c.pour5.replace(/\.?$/, '.')}${c.note ? ` ${c.note}` : ''}`);
   l.push('', 'ABONNEMENTS (prix fixe chaque mois) :');

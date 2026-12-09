@@ -170,6 +170,17 @@ export async function inventaireAvecPrix(env) {
   const m = await monnaie();
   for (const o of inv.outils) { const src = outil(o.id) || o; o.prixTexte = texteTarif(src, m); o.tarifNote = src.tarif?.note || ''; }
   inv.monnaie = { devise: m.devise, nom: m.nom, explication: m.explication };
+  // Par famille d'outils : le meilleur gratuit (le premier du catalogue, choisi par Léo) et le moins cher des payants.
+  const parMois = t => t ? (t.periode === 'unique' ? t.montant / 24 : t.periode === 'an' ? t.montant / 12 : t.montant) : Infinity;
+  const familles = {};
+  for (const o of inv.outils) if (o.statut !== 'inutile') (familles[o.categorie] ||= []).push(o);
+  for (const l of Object.values(familles)) {
+    if (l.length < 2) continue;
+    const g = l.find(o => o.prix === 'gratuit');
+    if (g) { g.choix = 'gratuit'; g.choixRaison = `Meilleur choix gratuit en ${g.categorie.toLowerCase()}`; }
+    const p = l.filter(o => o.prix !== 'gratuit' && o.tarif).sort((a, b) => parMois(a.tarif) - parMois(b.tarif))[0];
+    if (p) { p.choix = 'pas-cher'; p.choixRaison = `Le moins cher des payants en ${p.categorie.toLowerCase()}`; }
+  }
   return inv;
 }
 

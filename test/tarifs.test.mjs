@@ -121,3 +121,17 @@ test('Guide Z.ai : une étape « à quoi il sert » illustrée, puis la jauge du
   assert.ok(s.donnees.duree.questions > 5000);
   G.arreter();
 });
+
+test('Meilleurs choix : un gratuit et un pas cher, pour les IA et par famille d’outils', async () => {
+  const x = await T.tarifsIA(EN_LIGNE);
+  assert.equal(x.choix.gratuit.id, 'nvidia');
+  assert.ok(['deepseek', 'zai'].includes(x.choix.pasCher.id));
+  assert.equal(x.cerveaux.filter(c => c.choix).length, 2);
+  const inv = await boutique.inventaireAvecPrix({ commandes: { git: true }, apps: {}, mcp: {}, modeles: [] });
+  const video = inv.outils.filter(o => o.categorie === 'Vidéo' && o.choix);
+  assert.ok(video.length <= 2);
+  assert.match(await T.texteTarifsIA(EN_LIGNE), /Meilleur choix gratuit : NVIDIA/);
+  const { repondre } = await import('../src/discussion.mjs');
+  const r = await repondre('quel est le meilleur choix ?');
+  assert.match(r.texte, /Gratuit : NVIDIA/); assert.match(r.texte, /Pas cher :/);
+});

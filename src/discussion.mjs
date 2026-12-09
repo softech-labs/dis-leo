@@ -399,6 +399,16 @@ async function repondreBrut(message) {
     const d = T.choisirDevise(brut);
     if (d) { const m = await T.monnaie(); return { texte: `C’est noté : je t’affiche les prix en ${m.nom}. ${m.explication}`, humeur: 'joie' }; }
   }
+  // « Quel est le meilleur choix ? » : gratuit et pas cher, pour les IA et pour les outils de ses métiers.
+  if (/meilleur(s)? (choix|option|cerveau|outil|ia)|lequel (choisir|prendre)|que me conseilles|meilleur (rapport )?qualit[ée].?prix|(gratuit|pas cher).{0,20}(meilleur|conseil)/i.test(brut)) {
+    const [{ tarifsIA }, B] = await Promise.all([import('./tarifs.mjs'), import('./modules/boutique.mjs')]);
+    const x = await tarifsIA(EN_LIGNE);
+    const inv = await B.inventaireAvecPrix(await B.environnement());
+    const parId = Object.fromEntries(B.catalogueComplet().map(o => [o.id, o]));
+    const miens = inv.outils.filter(o => o.choix && (parId[o.id]?.metiers || []).some(m => (profilUtilisateur().metiers || []).includes(m)));
+    return { texte: `Mon conseil, en clair :\n\nPOUR RÉFLÉCHIR ET ÉCRIRE (les IA)\n★ Gratuit : ${x.choix.gratuit?.nom} — ${x.choix.gratuit?.raison}.\n★ Pas cher : ${x.choix.pasCher?.nom} — ${x.choix.pasCher?.raison}. ${x.choix.pasCher?.pour5}.${miens.length ? `\n\nPOUR TES MÉTIERS (les outils)\n${miens.map(o => `★ ${o.choix === 'gratuit' ? 'Gratuit' : 'Pas cher'} en ${o.categorie.toLowerCase()} : ${o.nom}${o.choix === 'pas-cher' ? ` (${o.prixTexte})` : ''}${o.statut === 'installe' ? ', déjà sur ton PC' : ''}`).join('\n')}` : ''}\n\n${x.monnaie.explication}`,
+      choix: ['Ouvrir l’Équipement', `Brancher ${x.choix.gratuit?.nom.split(/[ (]/)[0]}`], humeur: 'explique' };
+  }
   // Combien coûtent les IA : prix local, abonnement ou solde, questions pour 5 $.
   if (/(?<![a-zà-ÿ])(tarifs?|prix|co[uû]ts?|co[uû]tent|co[uû]te|combien|cher|payer|abonnements?|solde)(?![a-zà-ÿ]).{0,50}\b(ia|i\.a|cerveaux?|intelligences?( artificielles?)?|deepseek|kimi|qwen|glm|z\.?ai|groq|openrouter|nvidia|chatgpt|claude|gemini)\b|\b(ia|cerveaux?|deepseek|kimi|qwen|glm|chatgpt|claude)\b.{0,40}(?<![a-zà-ÿ])(tarifs?|prix|co[uû]te|co[uû]tent|combien|cher)(?![a-zà-ÿ])/i.test(brut)) {
     const { texteTarifsIA } = await import('./tarifs.mjs');
