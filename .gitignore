@@ -8,3 +8,4 @@ _corbeille_mandat/
 .essai-claude.mjs
 .seed-claude.mjs
 dist/
+public/leo/

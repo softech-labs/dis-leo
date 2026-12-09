@@ -31,40 +31,38 @@ export function classer(nom, estDossier, contenu = []) {
 export async function preparer({ dossier } = {}) {
   const racine = resolve(dossier || dossierParDefaut());
   if (!existsSync(racine)) throw new Error(`Je ne trouve pas le dossier ${racine}.`);
-  const groupes = new Map();
+  const { planifier } = await import('./rangement-intelligent.mjs');
+  const plan = planifier(racine);
+  // Les projets de code (dossiers avec package.json, .git…) vont dans « Projets », sans toucher à leur contenu.
   for (const e of readdirSync(racine, { withFileTypes: true })) {
-    if (RESERVES.has(e.name) || e.name.startsWith('.') || e.name.startsWith('~$')) continue;
-    let contenu = [];
-    if (e.isDirectory()) { try { contenu = readdirSync(join(racine, e.name)); } catch { continue; } }
-    else if (!e.isFile()) continue;
-    const cat = classer(e.name, e.isDirectory(), contenu);
-    if (!cat) continue;
-    if (!groupes.has(cat)) groupes.set(cat, []);
-    groupes.get(cat).push(e.name);
+    if (!e.isDirectory() || RESERVES.has(e.name) || e.name.startsWith('.')) continue;
+    let contenu = []; try { contenu = readdirSync(join(racine, e.name)); } catch { continue; }
+    if (classer(e.name, true, contenu) === 'Projets') { plan.mouvements.push({ de: join(racine, e.name), vers: join(racine, 'Projets', e.name) }); plan.arbre.push(['Projets', 1]); }
   }
-  return [...groupes].filter(([, l]) => l.length).map(([cat, noms]) => ({
-    cle: `rangement:${racine}:${cat}:${noms.length}`,
-    titre: `Ranger ${noms.length} élément(s) dans « ${cat} »`,
-    resume: `Dans ${racine}. Rien n’est supprimé, juste rangé. Dis « annule » et tout revient comme avant.`,
-    details: noms.slice(0, 40).map(n => `${n}  →  ${cat}\\${n}`).concat(noms.length > 40 ? [`… et ${noms.length - 40} autre(s)`] : []),
-    donnees: { racine, categorie: cat, noms },
-  }));
+  if (!plan.mouvements.length) return [];
+  const n = plan.mouvements.length;
+  return [{
+    cle: `rangement:${racine}:${n}:${plan.mouvements.slice(0, 3).map(m => m.vers).join('|')}`,
+    titre: `Ranger intelligemment ${n} fichier(s) de « ${racine.split(/[\\/]/).pop()} »`,
+    resume: `Je regroupe ce qui se ressemble : séries par saison, films, factures, CV, cours, captures d’écran… Rien n’est supprimé. Dis « remets comme avant » et tout revient.`,
+    details: plan.arbre.map(([d, k]) => `${d}  ·  ${k} fichier(s)`),
+    donnees: { racine, mouvements: plan.mouvements.map(m => ({ de: m.de, vers: m.vers })) },
+  }];
 }
 
-export const encoreValable = c => (c.donnees?.noms || []).some(n => existsSync(join(c.donnees.racine, n)));
+export const encoreValable = c => (c.donnees?.mouvements || []).some(m => existsSync(m.de));
 
 export async function agir(carte) {
-  const { racine, categorie, noms } = carte.donnees;
-  if (!RESERVES.has(categorie)) throw new Error('Catégorie inconnue.');
-  const mouvements = [];
-  for (const n of noms) {
-    if (/[\\/]|^\.\.?$/.test(n)) continue; // un nom, jamais un chemin
-    const de = join(racine, n);
+  const { racine, mouvements: plan } = carte.donnees;
+  const fait = [];
+  for (const { de, vers } of plan || []) {
+    // sécurité : on ne bouge que des éléments à l'intérieur du dossier choisi
+    if (!de.startsWith(racine) || !vers.startsWith(racine) || /[\\/]\.\.[\\/]/.test(vers)) continue;
     if (!existsSync(de)) continue;
-    const vers = nomLibre(join(racine, categorie, n));
-    await deplacer(de, vers);
-    mouvements.push({ de, vers });
+    const dest = nomLibre(vers);
+    await deplacer(de, dest);
+    fait.push({ de, vers: dest });
   }
-  noter(carte.titre, mouvements);
-  return { message: `${mouvements.length} élément(s) rangé(s) dans « ${categorie} ». Dis « annule » pour tout remettre.` };
+  noter(carte.titre, fait, racine);
+  return { message: `${fait.length} fichier(s) rangé(s) dans des dossiers clairs. Dis « remets comme avant » pour tout remettre.` };
 }

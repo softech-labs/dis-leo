@@ -111,8 +111,9 @@ const ACTIONS = {
     const dossier = chemin || dossierParDefaut();
     try {
       const r = await preparer('rangement', { dossier });
-      if (!r.ajoutees.length) return { texte: `${dossier} est déjà bien rangé, ou je l’ai déjà proposé. Donne-moi un autre dossier si tu veux (colle son chemin).`, humeur: 'joie' };
-      return { texte: `${chemin ? '' : 'Je commence par tes Téléchargements. '}Je te propose ${r.ajoutees.length} rangement(s) : ouvre « Voir le détail » pour voir où va chaque fichier. Rien n’est supprimé, et « annule » remet tout comme avant.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+      if (!r.ajoutees.length) { const deja = (await import('./store.mjs')).cartes().find(c => c.module === 'rangement' && c.statut === 'attente'); if (deja) return { texte: 'Mon plan de rangement t’attend déjà sur le tableau : regarde la carte, et dis oui si l’arbre te plaît.', carte: deja.id, humeur: 'explique' }; return { texte: `J’ai tout regardé, même à l’intérieur des dossiers : ${dossier} est déjà rangé intelligemment. Donne-moi un autre dossier si tu veux (colle son chemin).`, humeur: 'joie' }; }
+      const c = r.ajoutees[0];
+      return { texte: `${chemin ? '' : 'Je commence par tes Téléchargements. '}J’ai regroupé ce qui se ressemble. Voici l’arbre que je te propose :\n${c.details.slice(0, 12).map(l => '• ' + l).join('\n')}${c.details.length > 12 ? `\n… et ${c.details.length - 12} autre(s) dossier(s)` : ''}\n\nRien n’est supprimé. Dis oui sur la carte ; si ça ne te plaît pas, dis « remets comme avant ».`, carte: c.id, humeur: 'explique' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
   },
   dev: async () => {
@@ -298,6 +299,7 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
 
 // Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
+let DERNIERE_RECHERCHE = [];
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 export async function repondre(message) {
   const M = await import('./memoire.mjs');
@@ -446,6 +448,41 @@ async function repondreBrut(message) {
     const sujet = brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '').replace(/[?.!]+$/, '');
     const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-6, -1).reverse();
     return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : 'Je ne trouve rien là-dessus dans nos conversations.', humeur: 'explique' };
+  }
+  if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement/i.test(brut)) return ACTIONS.annuler(brut);
+  // Retrouver un fichier : Léo demande où chercher, regarde vite, montre ce qu'il a trouvé (aperçu + « Voir l'emplacement »).
+  {
+    const t = brut.trim();
+    const veut = /^(je |j.)?(re)?cherche[rz]?\b|^(re)?trouve[rz]?\b|^o[uù] (est|sont|se trouve|j.?ai mis)\b|^(montre|affiche)[- ]moi (mon|ma|mes|le|la|les)\b|^j.?ai perdu\b|^cherche «/i.test(t)
+      && !/\b(web|internet|en ligne|offres?|emplois?|jobs?|stages?|nouveaut|actualit|prix|m[ée]t[ée]o|prospects?|contacts?)\b/i.test(t);
+    if (veut) {
+      const F = await import('./fichiers.mjs');
+      const quoi = (/«\s*(.+?)\s*»/.exec(t)?.[1] || t.replace(/^(je |j.)?(re)?cherche[rz]?|^(re)?trouve[rz]?(-moi)?|^o[uù] (est|sont|se trouve|j.?ai mis)|^(montre|affiche)[- ]moi|^j.?ai perdu/i, '')
+        .replace(/\b(dans|sur|parmi)\s+(mes|mon|ma|le|la|les)?\s*(t[ée]l[ée]chargements?|downloads|documents|bureau|images|photos|vid[ée]os|musique|pc|ordi).*$|\bpartout\b.*$|[a-z]:\\.*$/i, '')).replace(/[?.!]+$/, '').trim();
+      const lieux = F.lieuDans(t);
+      const choixLieux = mot => [...F.racines().map(r => ({ label: r.nom, valeur: `cherche « ${mot} » dans ${r.nom}` })), { label: 'Partout', valeur: `cherche « ${mot} » partout` }];
+      if (!lieux) return { texte: `Je cherche « ${quoi} ». Où est-ce que je regarde ?`, formulaire: { question: 'Où je cherche ?', choix: choixLieux(quoi), autre: 'Ou colle le chemin d’un dossier…', modele: `cherche « ${quoi} » dans {}` }, humeur: 'question' };
+      const r = await F.chercher(quoi, lieux);
+      const ou = lieux.length > 2 ? 'tes dossiers' : lieux.map(l => l.nom).join(' et ');
+      if (!r.resultats.length) return { texte: `Rien trouvé pour « ${quoi} » dans ${ou} (j’ai regardé ${r.vus} fichiers${r.complet ? '' : ', en allant vite'}).`, formulaire: { question: 'Je cherche ailleurs ?', choix: [...choixLieux(quoi).filter(c => !lieux.some(l => l.nom === c.label)), { label: 'Sur le web', valeur: `cherche sur le web ${quoi}` }], autre: 'Ou un autre nom de fichier…', modele: 'cherche « {} » partout' }, humeur: 'desole' };
+      DERNIERE_RECHERCHE = r.resultats;
+      const dbl = F.doublons(r.resultats);
+      const rep = { texte: `J’ai trouvé ${r.total > r.resultats.length ? `${r.total} fichiers, voici les ${r.resultats.length} plus proches` : `${r.resultats.length} fichier(s)`} pour « ${quoi} » dans ${ou}. Clique sur « Voir l’emplacement » pour aller droit au fichier.`, fichiers: r.resultats, humeur: 'joie' };
+      if (dbl.length) rep.formulaire = { question: `J’ai remarqué ${dbl[0].length} copies identiques de « ${dbl[0][0].nom} ». Que veux-tu faire ?`, choix: [
+        { label: 'Garder le plus récent, le reste à la corbeille', valeur: 'doublons : garder le plus récent' },
+        { label: 'Garder le plus ancien', valeur: 'doublons : garder le plus ancien' },
+        { label: 'Tout garder', valeur: 'doublons : tout garder' }], autre: 'Autre chose ? Dis-le-moi…' };
+      return rep;
+    }
+    const d = /^doublons\s*:\s*(garder le plus r[ée]cent|garder le plus ancien|tout garder)/i.exec(t);
+    if (d && DERNIERE_RECHERCHE.length) {
+      if (/tout garder/i.test(d[1])) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
+      const F = await import('./fichiers.mjs');
+      const groupe = F.doublons(DERNIERE_RECHERCHE)[0] || [];
+      const tri = [...groupe].sort((a, b) => /r[ée]cent/i.test(d[1]) ? b.modifie - a.modifie : a.modifie - b.modifie);
+      const n = await F.corbeilleTout(tri.slice(1).map(f => f.chemin));
+      return { texte: `C’est fait : j’ai gardé « ${tri[0].nom} » (${tri[0].dossier}) et mis ${n} copie(s) dans ma corbeille. Dis « remets comme avant » pour les récupérer.`, humeur: 'joie' };
+    }
   }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);

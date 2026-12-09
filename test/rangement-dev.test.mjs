@@ -18,25 +18,33 @@ const { annulerDernier } = await import('../src/annuler.mjs');
 const { preparer, decider } = await import('../src/moteur.mjs');
 const { comprendre } = await import('../src/comprendre.mjs');
 
-test('Rangement : classe, montre l’avant/après, puis « annule » remet tout', async () => {
+test('Rangement intelligent : séries par saison, films, sujets, en profondeur ; « remets comme avant » remet tout', async () => {
   const d = join(TMP, 'Telechargements');
   mkdirSync(join(d, 'mon-app'), { recursive: true });
   writeFileSync(join(d, 'mon-app', 'package.json'), '{}');
-  for (const f of ['cv.pdf', 'photo.jpg', 'setup.exe', 'inconnu.xyz']) writeFileSync(join(d, f), 'x');
+  const fichiers = ['Breaking.Bad.S01E01.1080p.mkv', 'Breaking.Bad.S01E02.1080p.mkv', 'Breaking.Bad.S02E01.mkv', 'Inception.2010.BluRay.mkv',
+    'cv.pdf', 'Facture_Orange_2024_01.pdf', 'Screenshot 2024-05-12 101010.png', 'IMG_20240512_101010.jpg', 'setup.exe', 'inconnu.xyz'];
+  for (const f of fichiers) writeFileSync(join(d, f), 'x');
+  mkdirSync(join(d, 'Vidéos')); writeFileSync(join(d, 'Vidéos', 'Naruto 1x05 VOSTFR.mp4'), 'deja dans Vidéos');
   mkdirSync(join(d, 'Documents')); writeFileSync(join(d, 'Documents', 'cv.pdf'), 'ancien');
-  const cartes = await rangement.preparer({ dossier: d });
-  const cats = cartes.map(c => c.donnees.categorie).sort();
-  assert.deepEqual(cats, ['Documents', 'Images', 'Installateurs', 'Projets']);
-  const doc = cartes.find(c => c.donnees.categorie === 'Documents');
-  assert.match(doc.details[0], /cv\.pdf\s+→\s+Documents/);
-  await rangement.agir(doc);
-  assert.ok(existsSync(join(d, 'Documents', 'cv (2).pdf')), 'pas d’écrasement');
-  assert.ok(!existsSync(join(d, 'cv.pdf')));
-  assert.equal(readFileSync(join(d, 'Documents', 'cv.pdf'), 'utf8'), 'ancien');
-  const r = await annulerDernier();
-  assert.match(r.message, /1 élément/);
-  assert.ok(existsSync(join(d, 'cv.pdf')));
+  const [carte] = await rangement.preparer({ dossier: d });
+  assert.match(carte.titre, /Ranger intelligemment/);
+  const arbre = carte.details.join('\n');
+  for (const attendu of ['Vidéos › Séries › Breaking Bad › Saison 1', 'Vidéos › Séries › Breaking Bad › Saison 2', 'Vidéos › Séries › Naruto › Saison 1', 'Vidéos › Films', 'Documents › CV et lettres', 'Documents › Factures et reçus', 'Images › Captures d’écran', 'Images › Photos 2024', 'Installateurs', 'Projets'])
+    assert.ok(arbre.includes(attendu), 'manque : ' + attendu + '\n' + arbre);
+  await rangement.agir(carte);
+  assert.ok(existsSync(join(d, 'Vidéos', 'Séries', 'Breaking Bad', 'Saison 2', 'Breaking.Bad.S02E01.mkv')));
+  assert.ok(existsSync(join(d, 'Vidéos', 'Séries', 'Naruto', 'Saison 1', 'Naruto 1x05 VOSTFR.mp4')), 'il range aussi à l’intérieur des dossiers déjà créés');
+  assert.ok(existsSync(join(d, 'Documents', 'CV et lettres', 'cv.pdf')) && existsSync(join(d, 'Documents', 'CV et lettres', 'cv (2).pdf')), 'pas d’écrasement');
+  assert.ok(existsSync(join(d, 'Projets', 'mon-app', 'package.json')));
   assert.ok(existsSync(join(d, 'inconnu.xyz')), 'ce qu’il ne connaît pas, il n’y touche pas');
+  assert.deepEqual(await rangement.preparer({ dossier: d }), [], 'déjà rangé : rien à reproposer');
+  const r = await annulerDernier();
+  assert.match(r.message, /remis à leur place/);
+  for (const f of fichiers) assert.ok(existsSync(join(d, f)), 'revenu : ' + f);
+  assert.equal(readFileSync(join(d, 'Documents', 'cv.pdf'), 'utf8'), 'ancien');
+  assert.ok(existsSync(join(d, 'Vidéos', 'Naruto 1x05 VOSTFR.mp4')));
+  assert.ok(!existsSync(join(d, 'Vidéos', 'Séries')) && !existsSync(join(d, 'Projets')), 'les dossiers créés par Léo disparaissent');
 });
 
 test('Doublons : trois choix, le définitif exige une confirmation', async () => {

@@ -89,7 +89,32 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return rep(404, { erreur: 'Introuvable' });
       }
       if (!u.pathname.startsWith('/api/')) return json(404, { erreur: 'Introuvable' });
+      // Aperçu d'un fichier dans Léo (image, vidéo, son, PDF, texte). Le jeton passe dans l'adresse car <img>/<video> n'envoient pas d'en-tête.
+      if (req.method === 'GET' && u.pathname === '/api/fichier') {
+        if (u.searchParams.get('j') !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+        const F = await import('./fichiers.mjs');
+        const p = F.autorise(u.searchParams.get('c') || '');
+        const { statSync, createReadStream } = await import('node:fs');
+        const taille = statSync(p).size, ext = p.split('.').pop().toLowerCase();
+        const type = F.MIME[ext] || (F.typeDe(p) === 'texte' ? 'text/plain; charset=utf-8' : 'application/octet-stream');
+        const entetes = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff', ...(/svg|text|octet/.test(type) ? { 'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox" } : {}) };
+        const plage = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        if (plage) {
+          const debut = plage[1] ? Number(plage[1]) : 0, finPlage = plage[2] ? Math.min(Number(plage[2]), taille - 1) : Math.min(debut + 4_000_000, taille - 1);
+          res.writeHead(206, { ...entetes, 'Content-Range': `bytes ${debut}-${finPlage}/${taille}`, 'Content-Length': finPlage - debut + 1 });
+          return createReadStream(p, { start: debut, end: finPlage }).pipe(res);
+        }
+        res.writeHead(200, { ...entetes, 'Content-Length': taille });
+        return createReadStream(p).pipe(res);
+      }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+      if (req.method === 'POST' && u.pathname.startsWith('/api/fichier/')) {
+        const F = await import('./fichiers.mjs');
+        const { chemin, nom } = await corps(req);
+        const action = { montrer: () => F.montrerEmplacement(chemin), ouvrir: () => F.ouvrir(chemin), corbeille: () => F.corbeille(chemin), renommer: () => F.renommer(chemin, nom) }[u.pathname.split('/').pop()];
+        if (!action) return json(404, { erreur: 'Action inconnue' });
+        return json(200, await action());
+      }
 
       if (req.method === 'POST' && u.pathname === '/api/extension/code') return json(200, { code: ext.nouveauCode(), appareils: ext.appareils() });
       if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
