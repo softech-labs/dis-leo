@@ -191,6 +191,66 @@ form.ecrire button:active{transform:scale(.92)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 
+
+/* ---------- discussions (sessions) ---------- */
+.barre-fil{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:6px;z-index:5;pointer-events:none}
+.barre-fil>*{pointer-events:auto}
+.barre-fil button{border:0;background:color-mix(in srgb,var(--surface) 72%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--encre);width:34px;height:34px;border-radius:10px;display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s;flex:none}
+.barre-fil button:hover{background:var(--surface2);color:var(--encre)}
+.barre-fil button svg{width:18px;height:18px}
+.barre-fil .titre{margin:0 auto;max-width:58%;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;cursor:pointer;border-radius:99px;padding:7px 14px;background:color-mix(in srgb,var(--surface) 72%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.barre-fil .titre:hover{background:var(--surface)}
+.tiroir{position:absolute;inset:0;z-index:6;background:var(--surface);display:flex;flex-direction:column;transform:translateX(-100%);transition:transform .38s var(--ressort);visibility:hidden}
+.tiroir.ouvert{transform:none;visibility:visible}
+body.tiroir-ouvert #lion{opacity:0;pointer-events:none;transition:opacity .2s}
+.tiroir .tete{display:flex;align-items:center;gap:8px;padding:14px 14px 10px}
+.tiroir .tete b{flex:1;font-size:16px}
+.tiroir .tete button{border:0;background:var(--surface2);width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:18px;color:var(--doux)}
+.tiroir .nouvelle{margin:0 14px 8px;border:1px solid var(--vert);background:var(--vert);color:var(--sur-vert);border-radius:12px;padding:10px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.tiroir input{margin:0 14px 6px;border:1px solid var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:9px 12px;font-size:14px}
+.tiroir input:focus{outline:none;border-color:var(--vert)}
+.tiroir .liste{flex:1;overflow-y:auto;padding:0 8px 12px}
+.tiroir h4{margin:12px 8px 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--pale);font-weight:700}
+.sess{display:flex;align-items:flex-start;gap:6px;padding:9px 10px;border-radius:12px;cursor:pointer;transition:background .18s;opacity:0;animation:glisse .35s var(--ressort) forwards}
+.sess:hover{background:var(--surface2)}
+.sess.active{background:var(--vert-pale)}
+.sess div{flex:1;min-width:0}
+.sess b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sess small{display:block;font-size:12px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.sess .act{display:flex;gap:2px;opacity:0;transition:opacity .15s}
+.sess:hover .act,.sess:focus-within .act{opacity:1}
+.sess .act button{border:0;background:transparent;width:26px;height:26px;border-radius:7px;cursor:pointer;color:var(--doux);font-size:13px}
+.sess .act button:hover{background:var(--surface);color:var(--encre)}
+.sess .act .arme{color:var(--rouge);width:auto;padding:0 6px;font-weight:600}
+.tiroir .vide{color:var(--doux);font-size:14px;text-align:center;padding:30px 16px}
+.sessions-trouvees{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}
+.sessions-trouvees button{text-align:left;border:1px solid var(--ligne-forte);background:var(--surface);border-radius:12px;padding:10px 12px;cursor:pointer;opacity:0;animation:glisse .4s var(--ressort) forwards}
+.sessions-trouvees button:hover{border-color:var(--vert);background:var(--vert-pale)}
+.sessions-trouvees b{display:block;font-size:14px}.sessions-trouvees small{display:block;color:var(--doux);font-size:12px;margin-top:2px}
+.reprise{font-size:12px;color:var(--doux);text-align:center;margin:6px 0 2px}
+/* ---------- fichiers joints ---------- */
+.joints{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 0}
+.joints:empty{display:none}
+.joint{position:relative;display:flex;align-items:center;gap:8px;max-width:220px;padding:6px 28px 6px 6px;border:1px solid var(--ligne-forte);background:var(--surface);border-radius:12px;font-size:12.5px;animation:surgit .35s var(--ressort) both;overflow:hidden;margin-top:10px}
+.joint .vig{width:36px;height:36px;border-radius:8px;background:var(--surface2);display:grid;place-items:center;flex:none;overflow:hidden;font-size:10px;font-weight:700;color:var(--doux)}
+.joint .vig img,.joint .vig video{width:100%;height:100%;object-fit:cover}
+.joint span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.joint small{color:var(--doux)}
+.joint .x{position:absolute;top:4px;right:4px;border:0;background:var(--surface2);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:1;color:var(--doux)}
+.joint .charge{position:absolute;left:0;bottom:0;height:3px;background:var(--vert);transition:width .2s}
+.joint.erreur{border-color:var(--rouge)}
+form.ecrire .trombone{width:42px;background:transparent;color:var(--doux);border:1px solid var(--ligne-forte)}
+form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
+.msg-pieces{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin:8px 0 -4px auto;max-width:92%}
+.msg-pieces .p{border-radius:12px;overflow:hidden;border:1px solid var(--ligne);background:var(--surface2);animation:apparait .35s var(--ressort) both}
+.msg-pieces img,.msg-pieces video{display:block;max-width:220px;max-height:160px;object-fit:cover}
+.msg-pieces audio{display:block;width:230px;margin:6px}
+.msg-pieces .doc{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:13px;max-width:240px}
+.msg-pieces .doc i{font-style:normal;font-size:10px;font-weight:700;background:var(--vert);color:var(--sur-vert);border-radius:6px;padding:4px 5px}
+.msg-pieces .doc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.depot{position:absolute;inset:8px;z-index:7;border:2px dashed var(--vert);border-radius:18px;background:color-mix(in srgb,var(--surface) 88%,transparent);display:grid;place-items:center;text-align:center;font-weight:600;color:var(--vert);pointer-events:none;opacity:0;transition:opacity .2s}
+.depot.visible{opacity:1}
+.depot small{display:block;color:var(--doux);font-weight:500;margin-top:4px}
 /* ---------- Léo travaille : une bulle vivante pendant qu'il agit ---------- */
 .travail{display:flex;align-items:center;gap:10px;max-width:88%;padding:10px 14px;margin:8px 0;border-radius:16px;border-bottom-left-radius:5px;background:var(--surface2);border:1px solid var(--ligne);font-size:14px;color:var(--doux);animation:apparait .3s var(--ressort) both}
 .travail .orbite{width:18px;height:18px;border-radius:50%;border:2px solid var(--vert-pale);border-top-color:var(--vert);animation:tourne .8s linear infinite;flex:none}
@@ -379,11 +439,24 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 
   <aside class="panneau" aria-label="Discussion avec Léo">
     <div class="scene" id="scene"><canvas id="cielScene"></canvas></div>
+    <div class="barre-fil">
+      <button id="bSessions" type="button" aria-label="Mes discussions" title="Mes discussions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg></button>
+      <div class="titre" id="titreSession" title="Renommer la discussion">Nouvelle discussion</div>
+      <button id="bNouvelle" type="button" aria-label="Nouvelle discussion" title="Nouvelle discussion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+    </div>
     <div class="fil" id="fil" aria-live="polite"></div>
+    <div class="tiroir" id="tiroir" aria-label="Mes discussions">
+      <div class="tete"><b>Mes discussions</b><button type="button" id="fermerTiroir" aria-label="Fermer">×</button></div>
+      <button type="button" class="nouvelle" id="tNouvelle">+ Nouvelle discussion</button>
+      <input id="chercherSession" placeholder="Rechercher dans nos discussions…" aria-label="Rechercher une discussion">
+      <div class="liste" id="listeSessions"></div>
+    </div>
+    <div class="depot" id="depot">Dépose ici, Léo s’en occupe<small>Vidéo, son, image, PDF, texte… (2 Go max)</small></div>
     <div class="puces" id="puces">
       <button>Qu'est-ce qui m'attend ?</button><button>Vérifie la santé de mon ordinateur</button><button>De quoi as-tu besoin ?</button><button>Montre mes applications</button><button>Cherche sur le web : nouveautés IA locale</button>
     </div>
-    <form class="ecrire" id="fEcrire"><input id="saisie" placeholder="Parle à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
+    <div class="joints" id="joints"></div>
+    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input id="saisie" placeholder="Parle à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
   </aside>
 </div>
 
@@ -624,7 +697,7 @@ async function montrer(id){
 const fil=$('#fil');
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
 async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await parler(bulle('lion'),texte||'…');
-  const pu=$('#puces');if(pu)pu.hidden=!!guide||!!choix?.length;
+  const pu=$('#puces');if(pu&&(guide||choix?.length))pu.hidden=true;
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
     {const d=illus(guide.illustration,guide.donnees);if(d)g.append(d)}
@@ -638,14 +711,86 @@ async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await p
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
   if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
   if(carte)montrer(carte);}
-async function envoyer(m,affiche){m=m.trim();if(!m)return;bulle('moi',masquer(affiche||m));$('#saisie').value='';
-  humeur('reflechit');const fini=travailEnCours(/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
-  const r=await api('discuter',{message:m}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));fini();
+async function envoyer(m,affiche){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return;
+  if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return}
+  if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();$('#puces').hidden=true;
+  humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
+  const r=await api('discuter',{message:m,session:SESSION,pieces:pj.map(p=>p.id)}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));fini();
+  if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
   await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
+  if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.formulaire)formulaire(r.formulaire);
   {const d=illus(r.illustration,r.donnees);if(d){fil.append(d);fil.scrollTop=1e9}}
   if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}}
+
+/* ================= SESSIONS DE DISCUSSION ================= */
+let SESSION=(()=>{try{return localStorage.getItem('leo-session')||null}catch{return null}})();
+const quandLisible=d=>{const j=new Date(d),a=new Date(),h=new Date(a-864e5);if(j.toDateString()===a.toDateString())return j.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(j.toDateString()===h.toDateString())return 'hier';return j.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})};
+function groupe(d){const n=(Date.now()-new Date(d))/864e5,j=new Date(d).toDateString();if(j===new Date().toDateString())return 'Aujourd’hui';if(n<2)return 'Hier';if(n<7)return '7 derniers jours';if(n<31)return 'Ce mois-ci';return 'Plus ancien'}
+async function listerSessions(q=''){const z=$('#listeSessions');const d=await api('sessions'+(q?'?q='+encodeURIComponent(q):'')).catch(()=>({liste:[]}));z.replaceChildren();
+  if(!d.liste.length){z.append(el('div',{class:'vide'},q?'Aucune discussion ne parle de ça.':'Pas encore de discussion. Écris à Léo : tout sera gardé ici.'));return}
+  let g='',i=0;for(const x of d.liste){const t=x.epingle&&!q?'Épinglées':q?'Résultats':groupe(x.maj);if(t!==g){g=t;z.append(el('h4',{},t))}
+    const act=el('div',{class:'act'},
+      el('button',{title:x.epingle?'Désépingler':'Épingler','aria-label':'Épingler',onclick:async e=>{e.stopPropagation();await fetch('/api/sessions/'+x.id+'/epingler',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify({oui:!x.epingle})});listerSessions($('#chercherSession').value)}},x.epingle?'★':'☆'),
+      el('button',{title:'Renommer','aria-label':'Renommer',onclick:e=>{e.stopPropagation();renommerSession(x.id,x.titre)}},'✎'),
+      el('button',{title:'Supprimer','aria-label':'Supprimer',onclick:async e=>{e.stopPropagation();const b=e.currentTarget;if(!b.classList.contains('arme')){b.classList.add('arme');b.textContent='Supprimer ?';setTimeout(()=>{b.classList.remove('arme');b.textContent='🗑'},3500);return}
+        await fetch('/api/sessions/'+x.id,{method:'DELETE',headers:{'x-mandat':JETON}});if(x.id===SESSION)nouvelleSession(false);listerSessions($('#chercherSession').value)}},'🗑'));
+    const it=el('div',{class:'sess'+(x.id===SESSION?' active':''),tabindex:'0',style:`animation-delay:${Math.min(i++,12)*30}ms`},el('div',{},el('b',{},x.titre),el('small',{},quandLisible(x.maj)+(x.resume?' · '+x.resume.replace(/^Sujets : /,''):''))),act);
+    it.onclick=()=>{ouvrirSession(x.id);fermerTiroir()};it.onkeydown=e=>{if(e.key==='Enter')it.click()};z.append(it)}}
+function ouvrirTiroir(){$('#tiroir').classList.add('ouvert');document.body.classList.add('tiroir-ouvert');listerSessions();setTimeout(()=>$('#chercherSession').focus(),300)}
+function fermerTiroir(){$('#tiroir').classList.remove('ouvert');document.body.classList.remove('tiroir-ouvert');$('#chercherSession').value=''}
+async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :',actuel||'');if(!t||t===actuel)return;
+  const r=await fetch('/api/sessions/'+id+'/renommer',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify({titre:t})}).then(x=>x.json());
+  if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
+function afficherMessage(m){
+  if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(m.fichiers?.length)afficherFichiers(m.fichiers)}}
+async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
+  SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;fil.replaceChildren();
+  const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
+  s.messages.slice(debut).forEach(afficherMessage);$('#puces').hidden=s.messages.length>0;
+  if(s.messages.length)fil.append(el('div',{class:'reprise'},'Je me souviens de tout : on reprend où on s’était arrêtés.'));fil.scrollTop=1e9}
+async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';fil.replaceChildren();$('#puces').hidden=false;fermerTiroir();
+  if(parler)dire('Nouvelle discussion. Je garde le souvenir des autres : si on reprend un ancien travail, pas besoin de tout me réexpliquer.','content')}
+function afficherSessionsTrouvees(l){const z=el('div',{class:'sessions-trouvees'},...l.map((x,i)=>el('button',{style:`animation-delay:${i*60}ms`,onclick:()=>ouvrirSession(x.id)},el('b',{},x.titre),el('small',{},quandLisible(x.maj)+(x.resume?' · '+x.resume.slice(0,110):'')))));fil.appendChild(z);fil.scrollTop=1e9}
+$('#bSessions').onclick=ouvrirTiroir;$('#fermerTiroir').onclick=fermerTiroir;$('#bNouvelle').onclick=()=>nouvelleSession();$('#tNouvelle').onclick=()=>nouvelleSession();
+$('#titreSession').onclick=()=>{if(SESSION)renommerSession(SESSION,$('#titreSession').textContent);else ouvrirTiroir()};
+{let t;$('#chercherSession').oninput=e=>{clearTimeout(t);t=setTimeout(()=>listerSessions(e.target.value.trim()),220)}}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tiroir').classList.contains('ouvert'))fermerTiroir()});
+
+/* ================= FICHIERS JOINTS ================= */
+const joints=[];
+const extDe=n=>(n.split('.').pop()||'?').toUpperCase().slice(0,4);
+const typeFichier=f=>/^image\//.test(f.type)?'image':/^video\//.test(f.type)?'video':/^audio\//.test(f.type)?'audio':/pdf$/.test(f.type)?'pdf':'autre';
+function enAttenteJointes(){return joints.filter(j=>j.etat==='ok').map(j=>j.piece)}
+function viderJointes(){joints.length=0;$('#joints').replaceChildren()}
+function joindre(files){for(const f of files){if(joints.length>=10){dire('10 fichiers maximum à la fois.','question');break}
+  if(f.size>2*1024**3){dire(`« ${f.name} » dépasse 2 Go : je ne peux pas le prendre.`,'desole');continue}
+  const j={nom:f.name,etat:'envoi'};joints.push(j);const type=typeFichier(f);const url=URL.createObjectURL(f);
+  const vig=el('div',{class:'vig'},type==='image'?el('img',{src:url,alt:''}):type==='video'?el('video',{src:url,muted:''}):extDe(f.name));
+  const barre=el('div',{class:'charge',style:'width:0'}),info=el('small',{},'0 %');
+  const x=el('button',{class:'x',type:'button','aria-label':'Retirer',onclick:()=>{j.xhr?.abort();joints.splice(joints.indexOf(j),1);k.remove();URL.revokeObjectURL(url)}},'×');
+  const k=el('div',{class:'joint'},vig,el('div',{style:'min-width:0'},el('span',{},f.name),info),x,barre);$('#joints').append(k);
+  const xhr=new XMLHttpRequest();j.xhr=xhr;xhr.open('POST','/api/piece');xhr.setRequestHeader('x-mandat',JETON);xhr.setRequestHeader('x-nom',encodeURIComponent(f.name));if(SESSION)xhr.setRequestHeader('x-session',SESSION);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);barre.style.width=p+'%';info.textContent=p+' %'}};
+  xhr.onload=()=>{let r={};try{r=JSON.parse(xhr.responseText)}catch{}if(xhr.status===200&&r.id){j.etat='ok';j.piece=r;info.textContent=tailleLisible(r.taille);barre.style.width='0'}else{j.etat='erreur';k.classList.add('erreur');info.textContent=r.erreur||'Échec'}};
+  xhr.onerror=()=>{j.etat='erreur';k.classList.add('erreur');info.textContent='Échec de l’envoi'};xhr.send(f)}
+  $('#saisie').focus()}
+function bullePieces(l,sansAnim){const z=el('div',{class:'msg-pieces'});for(const p of l){let c;
+  if(p.type==='image')c=el('img',{src:lienFichier(p.chemin),alt:p.nom,loading:'lazy'});
+  else if(p.type==='video')c=el('video',{src:lienFichier(p.chemin),controls:'',preload:'metadata'});
+  else if(p.type==='audio')c=el('audio',{src:lienFichier(p.chemin),controls:'',preload:'none'});
+  else c=el('div',{class:'doc'},el('i',{},extDe(p.nom)),el('span',{},p.nom));
+  const w=el('div',{class:'p',title:p.nom},c);if(sansAnim)w.style.animation='none';z.append(w)}fil.appendChild(z);fil.scrollTop=1e9}
+$('#bJoindre').onclick=()=>$('#fichierJoint').click();
+$('#fichierJoint').onchange=e=>{joindre([...e.target.files]);e.target.value=''};
+{const pan=document.querySelector('.panneau');let n=0;
+  pan.addEventListener('dragenter',e=>{if(![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();n++;$('#depot').classList.add('visible')});
+  pan.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+  pan.addEventListener('dragleave',()=>{if(--n<=0){n=0;$('#depot').classList.remove('visible')}});
+  pan.addEventListener('drop',e=>{e.preventDefault();n=0;$('#depot').classList.remove('visible');if(e.dataTransfer.files.length)joindre([...e.dataTransfer.files])});}
+$('#saisie').addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length){e.preventDefault();joindre(f)}});
 $('#fEcrire').onsubmit=e=>{e.preventDefault();envoyer($('#saisie').value)};
 $('#puces').onclick=e=>{if(e.target.tagName==='BUTTON')envoyer(e.target.textContent)};
 // Un lanceur : 1er clic = Léo s'y met et ses cartes s'affichent ; 2e clic = elles se rangent.
@@ -779,47 +924,47 @@ const ILLUS={
 'cerveau-intro':`<svg viewBox="0 0 320 120" class="ill"><defs><radialGradient id="gb" cx=".5" cy=".4"><stop offset="0" stop-color="#fff6c8"/><stop offset="1" stop-color="#ffd54a"/></radialGradient></defs>
  <g class="lionmini" transform="translate(48 70)"><g fill="#f3e3c3">${[0,45,90,135,180,225,270,315].map(a=>`<circle r="13" cx="${Math.cos(a*Math.PI/180)*26}" cy="${Math.sin(a*Math.PI/180)*26}"/>`).join('')}</g><circle r="24" fill="#fbf3e6"/><circle cx="-8" cy="-3" r="3" fill="#2b2140"/><circle cx="8" cy="-3" r="3" fill="#2b2140"/><path d="M-5 9q5 5 10 0" stroke="#2b2140" stroke-width="2" fill="none"/></g>
  <g transform="translate(110 22)"><rect width="74" height="42" rx="18" fill="#fff" stroke="#d9d3ea"/><circle cx="-6" cy="48" r="5" fill="#fff" stroke="#d9d3ea"/><text class="q" x="37" y="30" text-anchor="middle" font-size="24" font-weight="700" fill="#9a8fc2">?</text><g class="bulb"><circle cx="37" cy="20" r="11" fill="url(#gb)"/><rect x="32" y="31" width="10" height="6" rx="2" fill="#b9b0d6"/></g></g>
- <g class="cle" transform="translate(205 62)"><circle r="12" fill="none" stroke="#8b7cf6" stroke-width="5"/><rect x="10" y="-3" width="40" height="6" rx="3" fill="#8b7cf6"/><rect x="38" y="3" width="5" height="9" fill="#8b7cf6"/><rect x="28" y="3" width="5" height="7" fill="#8b7cf6"/></g>
+ <g class="cle" transform="translate(205 62)"><circle r="12" fill="none" stroke="#4f8fbf" stroke-width="5"/><rect x="10" y="-3" width="40" height="6" rx="3" fill="#4f8fbf"/><rect x="38" y="3" width="5" height="9" fill="#4f8fbf"/><rect x="28" y="3" width="5" height="7" fill="#4f8fbf"/></g>
  <text x="235" y="104" text-anchor="middle" font-size="11" fill="#6b6385">la clé = le badge</text><text x="48" y="114" text-anchor="middle" font-size="11" fill="#6b6385">Léo</text></svg>`,
 'openrouter-compte':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="300" height="22" rx="10" fill="#f1eef9"/><circle cx="24" cy="19" r="3" fill="#e6a0a0"/><circle cx="34" cy="19" r="3" fill="#e8d28c"/><circle cx="44" cy="19" r="3" fill="#a5d6a7"/><rect x="60" y="13" width="140" height="12" rx="6" fill="#fff"/><text x="68" y="22" font-size="9" fill="#6b6385">openrouter.ai</text>
  <text x="24" y="52" font-size="12" font-weight="700" fill="#2b2140">OpenRouter</text><rect x="24" y="64" width="150" height="7" rx="3" fill="#eceaf3"/><rect x="24" y="78" width="110" height="7" rx="3" fill="#eceaf3"/>
- <g class="cible"><rect x="236" y="40" width="62" height="22" rx="11" fill="#2b2140"/><text x="267" y="55" text-anchor="middle" font-size="10" fill="#fff">Sign in</text><rect class="anneau" x="232" y="36" width="70" height="30" rx="15" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
+ <g class="cible"><rect x="236" y="40" width="62" height="22" rx="11" fill="#2b2140"/><text x="267" y="55" text-anchor="middle" font-size="10" fill="#fff">Sign in</text><rect class="anneau" x="232" y="36" width="70" height="30" rx="15" fill="none" stroke="#4f8fbf" stroke-width="3"/></g>
  <path class="curseur" d="M0 0l0 16 4-4 3 7 3-1-3-7 6 0z" fill="#2b2140" stroke="#fff"/></svg>`,
 'openrouter-cle':`<svg viewBox="0 0 320 200" class="ill"><rect x="40" y="6" width="240" height="188" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="54" y="26" font-size="11" font-weight="700" fill="#2b2140">Create API key</text><text x="266" y="26" font-size="11" fill="#9a93b3">×</text>
- <g class="et e1"><text x="54" y="46" font-size="8" fill="#6b6385">Name *</text><rect x="54" y="50" width="200" height="16" rx="4" fill="#fff" stroke="#8b7cf6" stroke-width="1.5"/><text x="60" y="61" font-size="9" fill="#2b2140">Dis Léo</text><circle cx="270" cy="58" r="8" fill="#8b7cf6"/><text x="270" y="61" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">1</text></g>
- <g class="et e2"><text x="54" y="82" font-size="8" fill="#6b6385">Expiration *</text><rect x="54" y="86" width="200" height="16" rx="4" fill="#fff" stroke="#8b7cf6" stroke-width="1.5"/><text x="60" y="97" font-size="9" fill="#2b2140">90 days</text><text x="246" y="97" font-size="8" fill="#6b6385">▾</text><circle cx="270" cy="94" r="8" fill="#8b7cf6"/><text x="270" y="97" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">2</text></g>
- <g class="et e3"><rect x="54" y="108" width="200" height="40" rx="5" fill="#faf9fd" stroke="#e3e0ee"/><text x="62" y="121" font-size="8" fill="#6b6385">Credit limit *</text><rect x="62" y="125" width="184" height="16" rx="4" fill="#fff" stroke="#8b7cf6" stroke-width="1.5"/><text x="68" y="136" font-size="9" fill="#2b2140">Custom amount : 1</text><text x="238" y="136" font-size="8" fill="#6b6385">▾</text><circle cx="270" cy="128" r="8" fill="#8b7cf6"/><text x="270" y="131" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">3</text></g>
- <g class="et e4"><rect x="206" y="160" width="48" height="20" rx="5" fill="#7c3aed"/><text x="230" y="174" text-anchor="middle" font-size="9" fill="#fff">Create</text><rect class="anneau" x="202" y="156" width="56" height="28" rx="8" fill="none" stroke="#8b7cf6" stroke-width="2.5"/><circle cx="270" cy="170" r="8" fill="#8b7cf6"/><text x="270" y="173" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">4</text></g>
- <g class="cleok"><rect x="40" y="6" width="240" height="188" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="54" y="30" font-size="11" font-weight="700" fill="#2b2140">Your new key</text><text x="54" y="48" font-size="8" fill="#b42318">Copie-la maintenant : elle ne s’affichera plus.</text><rect x="54" y="60" width="180" height="20" rx="5" fill="#f1eef9"/><text x="60" y="74" font-size="9" font-family="monospace" fill="#2b2140">sk-or-v1-7f3a…c91e</text><g class="anneau2"><rect x="240" y="58" width="24" height="24" rx="6" fill="#8b7cf6"/><rect x="246" y="63" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="249" y="66" width="9" height="11" rx="2" fill="#8b7cf6" stroke="#fff" stroke-width="1.6"/></g><text x="160" y="110" text-anchor="middle" font-size="10" fill="#2b2140">Clique sur l’icône pour copier</text></g></svg>`,
-'coller':`<svg viewBox="0 0 320 110" class="ill"><g transform="translate(60 18)"><rect width="56" height="72" rx="8" fill="#fff" stroke="#8b7cf6" stroke-width="3"/><rect x="16" y="-6" width="24" height="12" rx="4" fill="#8b7cf6"/><rect x="10" y="22" width="36" height="5" rx="2" fill="#d9d3ea"/><rect x="10" y="34" width="28" height="5" rx="2" fill="#d9d3ea"/></g>
- <g class="fleche"><path d="M135 54h50" stroke="#8b7cf6" stroke-width="4" stroke-linecap="round"/><path d="M180 44l12 10-12 10" fill="none" stroke="#8b7cf6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+ <g class="et e1"><text x="54" y="46" font-size="8" fill="#6b6385">Name *</text><rect x="54" y="50" width="200" height="16" rx="4" fill="#fff" stroke="#4f8fbf" stroke-width="1.5"/><text x="60" y="61" font-size="9" fill="#2b2140">Dis Léo</text><circle cx="270" cy="58" r="8" fill="#4f8fbf"/><text x="270" y="61" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">1</text></g>
+ <g class="et e2"><text x="54" y="82" font-size="8" fill="#6b6385">Expiration *</text><rect x="54" y="86" width="200" height="16" rx="4" fill="#fff" stroke="#4f8fbf" stroke-width="1.5"/><text x="60" y="97" font-size="9" fill="#2b2140">90 days</text><text x="246" y="97" font-size="8" fill="#6b6385">▾</text><circle cx="270" cy="94" r="8" fill="#4f8fbf"/><text x="270" y="97" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">2</text></g>
+ <g class="et e3"><rect x="54" y="108" width="200" height="40" rx="5" fill="#faf9fd" stroke="#e3e0ee"/><text x="62" y="121" font-size="8" fill="#6b6385">Credit limit *</text><rect x="62" y="125" width="184" height="16" rx="4" fill="#fff" stroke="#4f8fbf" stroke-width="1.5"/><text x="68" y="136" font-size="9" fill="#2b2140">Custom amount : 1</text><text x="238" y="136" font-size="8" fill="#6b6385">▾</text><circle cx="270" cy="128" r="8" fill="#4f8fbf"/><text x="270" y="131" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">3</text></g>
+ <g class="et e4"><rect x="206" y="160" width="48" height="20" rx="5" fill="#2f6f9f"/><text x="230" y="174" text-anchor="middle" font-size="9" fill="#fff">Create</text><rect class="anneau" x="202" y="156" width="56" height="28" rx="8" fill="none" stroke="#4f8fbf" stroke-width="2.5"/><circle cx="270" cy="170" r="8" fill="#4f8fbf"/><text x="270" y="173" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">4</text></g>
+ <g class="cleok"><rect x="40" y="6" width="240" height="188" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="54" y="30" font-size="11" font-weight="700" fill="#2b2140">Your new key</text><text x="54" y="48" font-size="8" fill="#b42318">Copie-la maintenant : elle ne s’affichera plus.</text><rect x="54" y="60" width="180" height="20" rx="5" fill="#f1eef9"/><text x="60" y="74" font-size="9" font-family="monospace" fill="#2b2140">sk-or-v1-7f3a…c91e</text><g class="anneau2"><rect x="240" y="58" width="24" height="24" rx="6" fill="#4f8fbf"/><rect x="246" y="63" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="249" y="66" width="9" height="11" rx="2" fill="#4f8fbf" stroke="#fff" stroke-width="1.6"/></g><text x="160" y="110" text-anchor="middle" font-size="10" fill="#2b2140">Clique sur l’icône pour copier</text></g></svg>`,
+'coller':`<svg viewBox="0 0 320 110" class="ill"><g transform="translate(60 18)"><rect width="56" height="72" rx="8" fill="#fff" stroke="#4f8fbf" stroke-width="3"/><rect x="16" y="-6" width="24" height="12" rx="4" fill="#4f8fbf"/><rect x="10" y="22" width="36" height="5" rx="2" fill="#d9d3ea"/><rect x="10" y="34" width="28" height="5" rx="2" fill="#d9d3ea"/></g>
+ <g class="fleche"><path d="M135 54h50" stroke="#4f8fbf" stroke-width="4" stroke-linecap="round"/><path d="M180 44l12 10-12 10" fill="none" stroke="#4f8fbf" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
  <g transform="translate(240 54)"><g fill="#f3e3c3">${[0,60,120,180,240,300].map(a=>`<circle r="12" cx="${Math.cos(a*Math.PI/180)*22}" cy="${Math.sin(a*Math.PI/180)*22}"/>`).join('')}</g><circle r="20" fill="#fbf3e6"/><circle cx="-7" cy="-3" r="2.6" fill="#2b2140"/><circle cx="7" cy="-3" r="2.6" fill="#2b2140"/><path d="M-5 7q5 5 10 0" stroke="#2b2140" stroke-width="2" fill="none"/><g class="ok"><circle cx="22" cy="-22" r="10" fill="#1f9d63"/><path d="M17-22l4 4 7-8" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></g></g></svg>`,
 'zapier-serveur':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="84" height="104" rx="10" fill="#fdf3ec"/><text x="22" y="30" font-size="10" font-weight="700" fill="#ff4a00">zapier MCP</text>
- <g class="cible"><rect x="20" y="40" width="66" height="20" rx="6" fill="#ff4a00"/><text x="53" y="54" text-anchor="middle" font-size="9" fill="#fff">+ Add MCP Server</text><rect class="anneau" x="16" y="36" width="74" height="28" rx="9" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
- <text x="110" y="34" font-size="10" fill="#6b6385">Choose your AI agent</text>${['Claude','ChatGPT','Cursor','Other'].map((n,i)=>`<g><rect x="${110+i*49}" y="44" width="44" height="22" rx="6" fill="${n==='Other'?'#efeafe':'#f6f5fa'}" stroke="${n==='Other'?'#8b7cf6':'#e3e0ee'}" ${n==='Other'?'stroke-width="2.5" class="anneau"':''}/><text x="${132+i*49}" y="58" text-anchor="middle" font-size="9" fill="#2b2140">${n}</text></g>`).join('')}
+ <g class="cible"><rect x="20" y="40" width="66" height="20" rx="6" fill="#ff4a00"/><text x="53" y="54" text-anchor="middle" font-size="9" fill="#fff">+ Add MCP Server</text><rect class="anneau" x="16" y="36" width="74" height="28" rx="9" fill="none" stroke="#4f8fbf" stroke-width="3"/></g>
+ <text x="110" y="34" font-size="10" fill="#6b6385">Choose your AI agent</text>${['Claude','ChatGPT','Cursor','Other'].map((n,i)=>`<g><rect x="${110+i*49}" y="44" width="44" height="22" rx="6" fill="${n==='Other'?'#efeafe':'#f6f5fa'}" stroke="${n==='Other'?'#4f8fbf':'#e3e0ee'}" ${n==='Other'?'stroke-width="2.5" class="anneau"':''}/><text x="${132+i*49}" y="58" text-anchor="middle" font-size="9" fill="#2b2140">${n}</text></g>`).join('')}
  <rect x="110" y="80" width="150" height="18" rx="5" fill="#fff" stroke="#d9d3ea"/><text x="116" y="93" font-size="10" fill="#2b2140">Dis Léo</text></svg>`,
 'zapier-jeton':`<svg viewBox="0 0 320 120" class="ill"><rect x="10" y="8" width="300" height="104" rx="10" fill="#fff" stroke="#d9d3ea"/>${['Tools','Connect','History'].map((n,i)=>`<text x="${30+i*60}" y="30" font-size="10" fill="${n==='Connect'?'#2b2140':'#9a93b3'}" font-weight="${n==='Connect'?700:400}">${n}</text>`).join('')}<rect x="88" y="34" width="44" height="3" rx="1" fill="#ff4a00"/>
- <g class="f1"><rect x="24" y="48" width="100" height="22" rx="6" fill="#ff4a00"/><text x="74" y="63" text-anchor="middle" font-size="10" fill="#fff">Generate token</text><rect class="anneau" x="20" y="44" width="108" height="30" rx="9" fill="none" stroke="#8b7cf6" stroke-width="3"/></g>
- <g class="f3"><rect x="24" y="82" width="240" height="18" rx="5" fill="#f1eef9"/><text x="30" y="95" font-size="9" font-family="monospace" fill="#2b2140">mcp.zapier.com/api/v1/connect?token=…</text><g class="anneau2"><rect x="272" y="80" width="24" height="22" rx="6" fill="#8b7cf6"/><rect x="278" y="85" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/></g></g></svg>`,
+ <g class="f1"><rect x="24" y="48" width="100" height="22" rx="6" fill="#ff4a00"/><text x="74" y="63" text-anchor="middle" font-size="10" fill="#fff">Generate token</text><rect class="anneau" x="20" y="44" width="108" height="30" rx="9" fill="none" stroke="#4f8fbf" stroke-width="3"/></g>
+ <g class="f3"><rect x="24" y="82" width="240" height="18" rx="5" fill="#f1eef9"/><text x="30" y="95" font-size="9" font-family="monospace" fill="#2b2140">mcp.zapier.com/api/v1/connect?token=…</text><g class="anneau2"><rect x="272" y="80" width="24" height="22" rx="6" fill="#4f8fbf"/><rect x="278" y="85" width="9" height="11" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/></g></g></svg>`,
 };
-ILLUS['solde']=`<svg viewBox="0 0 320 110" class="ill"><rect x="10" y="8" width="300" height="94" rx="10" fill="#1d1d22" stroke="#33333b"/><text x="26" y="40" font-size="22" font-weight="700" fill="#fff">$ 0</text><text x="68" y="40" font-size="8" fill="#ff8a7a">← ton solde : c’est pour ça que ça bloque</text><text x="26" y="58" font-size="8" fill="#9a9aa6">Cash balance $0 · Bonus balance $0</text><g class="cible"><rect x="26" y="68" width="62" height="18" rx="5" fill="#fff"/><text x="57" y="80" text-anchor="middle" font-size="8" font-weight="700" fill="#111">Add Payment</text><rect class="anneau" x="22" y="64" width="70" height="26" rx="8" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><text x="96" y="80" font-size="8" fill="#c9c3f5">① carte ② 5 $</text><rect x="208" y="20" width="94" height="74" rx="8" fill="#26262d"/><text x="216" y="36" font-size="8" font-weight="700" fill="#fff">Auto-recharge</text><rect x="216" y="68" width="78" height="16" rx="5" fill="#33333b"/><text x="255" y="79" text-anchor="middle" font-size="8" fill="#fff">Auto-recharge is Off</text><text x="216" y="54" font-size="7" fill="#7ee2a8">✓ laisse sur Off</text></svg>`;
-ILLUS['ext-page']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="300" height="26" rx="10" fill="#f1eef9"/><g class="cible"><rect x="40" y="13" width="200" height="16" rx="8" fill="#fff" stroke="#8b7cf6" stroke-width="2"/><text x="50" y="25" font-size="10" font-family="monospace" fill="#2b2140">chrome://extensions</text><rect class="anneau" x="36" y="9" width="208" height="24" rx="12" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><text x="250" y="25" font-size="9" fill="#6b6385">⏎ Entrée</text><text x="24" y="58" font-size="12" font-weight="700" fill="#2b2140">Extensions</text></svg>`;
-ILLUS['ext-dev']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="24" y="32" font-size="12" font-weight="700" fill="#2b2140">Extensions</text><text x="186" y="32" font-size="9" fill="#2b2140">Mode développeur</text><g class="cible"><rect x="270" y="21" width="28" height="15" rx="8" fill="#8b7cf6"/><circle class="bouge" cx="291" cy="28.5" r="5.5" fill="#fff"/><rect class="anneau" x="266" y="17" width="36" height="23" rx="11" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><rect x="24" y="50" width="120" height="7" rx="3" fill="#eceaf3"/></svg>`;
-ILLUS['ext-charger']=`<svg viewBox="0 0 320 100" class="ill"><rect x="10" y="8" width="300" height="84" rx="10" fill="#fff" stroke="#d9d3ea"/><g class="cible"><rect x="24" y="20" width="150" height="20" rx="6" fill="#fff" stroke="#8b7cf6" stroke-width="1.5"/><text x="99" y="34" text-anchor="middle" font-size="9" fill="#2b2140">Charger l’extension non empaquetée</text><rect class="anneau" x="20" y="16" width="158" height="28" rx="9" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><g class="f3"><rect x="40" y="52" width="240" height="30" rx="6" fill="#f6f5fa" stroke="#e3e0ee"/><path d="M52 62h10l3 3h14v11H52z" fill="#f2c94c"/><text x="88" y="72" font-size="9" fill="#2b2140">…\\Projet\\mandat\\extension</text></g></svg>`;
-ILLUS['ext-epingle']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="300" height="26" rx="10" fill="#f1eef9"/><g class="cible"><path d="M262 15h6a3 3 0 0 1 6 0h6v6a3 3 0 0 1 0 6v6h-18z" fill="#6b6385"/><rect class="anneau" x="257" y="11" width="28" height="26" rx="8" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><g class="f3"><rect x="150" y="38" width="150" height="34" rx="8" fill="#fff" stroke="#d9d3ea"/><circle cx="166" cy="55" r="8" fill="#f3e3c3"/><circle cx="166" cy="55" r="5" fill="#fbf3e6"/><text x="180" y="58" font-size="10" fill="#2b2140">Dis Léo</text><g class="anneau2"><path d="M280 48l6 6-3 1-4 5-2-2 5-4 1-3z M276 60l4-4" stroke="#8b7cf6" stroke-width="2" fill="#8b7cf6"/></g></g></svg>`;
-const barreAdr=(adr,coul)=>`<rect x="10" y="8" width="300" height="26" rx="10" fill="${coul}"/><g class="cible"><rect x="40" y="13" width="200" height="16" rx="8" fill="#fff" stroke="#8b7cf6" stroke-width="2"/><text x="50" y="25" font-size="10" font-family="monospace" fill="#2b2140">${adr}</text><rect class="anneau" x="36" y="9" width="208" height="24" rx="12" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><text x="250" y="25" font-size="9" fill="#6b6385">⏎ Entrée</text>`;
+ILLUS['solde']=`<svg viewBox="0 0 320 110" class="ill"><rect x="10" y="8" width="300" height="94" rx="10" fill="#1d1d22" stroke="#33333b"/><text x="26" y="40" font-size="22" font-weight="700" fill="#fff">$ 0</text><text x="68" y="40" font-size="8" fill="#ff8a7a">← ton solde : c’est pour ça que ça bloque</text><text x="26" y="58" font-size="8" fill="#9a9aa6">Cash balance $0 · Bonus balance $0</text><g class="cible"><rect x="26" y="68" width="62" height="18" rx="5" fill="#fff"/><text x="57" y="80" text-anchor="middle" font-size="8" font-weight="700" fill="#111">Add Payment</text><rect class="anneau" x="22" y="64" width="70" height="26" rx="8" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><text x="96" y="80" font-size="8" fill="#c9c3f5">① carte ② 5 $</text><rect x="208" y="20" width="94" height="74" rx="8" fill="#26262d"/><text x="216" y="36" font-size="8" font-weight="700" fill="#fff">Auto-recharge</text><rect x="216" y="68" width="78" height="16" rx="5" fill="#33333b"/><text x="255" y="79" text-anchor="middle" font-size="8" fill="#fff">Auto-recharge is Off</text><text x="216" y="54" font-size="7" fill="#7ee2a8">✓ laisse sur Off</text></svg>`;
+ILLUS['ext-page']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="300" height="26" rx="10" fill="#f1eef9"/><g class="cible"><rect x="40" y="13" width="200" height="16" rx="8" fill="#fff" stroke="#4f8fbf" stroke-width="2"/><text x="50" y="25" font-size="10" font-family="monospace" fill="#2b2140">chrome://extensions</text><rect class="anneau" x="36" y="9" width="208" height="24" rx="12" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><text x="250" y="25" font-size="9" fill="#6b6385">⏎ Entrée</text><text x="24" y="58" font-size="12" font-weight="700" fill="#2b2140">Extensions</text></svg>`;
+ILLUS['ext-dev']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="24" y="32" font-size="12" font-weight="700" fill="#2b2140">Extensions</text><text x="186" y="32" font-size="9" fill="#2b2140">Mode développeur</text><g class="cible"><rect x="270" y="21" width="28" height="15" rx="8" fill="#4f8fbf"/><circle class="bouge" cx="291" cy="28.5" r="5.5" fill="#fff"/><rect class="anneau" x="266" y="17" width="36" height="23" rx="11" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><rect x="24" y="50" width="120" height="7" rx="3" fill="#eceaf3"/></svg>`;
+ILLUS['ext-charger']=`<svg viewBox="0 0 320 100" class="ill"><rect x="10" y="8" width="300" height="84" rx="10" fill="#fff" stroke="#d9d3ea"/><g class="cible"><rect x="24" y="20" width="150" height="20" rx="6" fill="#fff" stroke="#4f8fbf" stroke-width="1.5"/><text x="99" y="34" text-anchor="middle" font-size="9" fill="#2b2140">Charger l’extension non empaquetée</text><rect class="anneau" x="20" y="16" width="158" height="28" rx="9" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><g class="f3"><rect x="40" y="52" width="240" height="30" rx="6" fill="#f6f5fa" stroke="#e3e0ee"/><path d="M52 62h10l3 3h14v11H52z" fill="#f2c94c"/><text x="88" y="72" font-size="9" fill="#2b2140">…\\Projet\\mandat\\extension</text></g></svg>`;
+ILLUS['ext-epingle']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="300" height="26" rx="10" fill="#f1eef9"/><g class="cible"><path d="M262 15h6a3 3 0 0 1 6 0h6v6a3 3 0 0 1 0 6v6h-18z" fill="#6b6385"/><rect class="anneau" x="257" y="11" width="28" height="26" rx="8" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><g class="f3"><rect x="150" y="38" width="150" height="34" rx="8" fill="#fff" stroke="#d9d3ea"/><circle cx="166" cy="55" r="8" fill="#f3e3c3"/><circle cx="166" cy="55" r="5" fill="#fbf3e6"/><text x="180" y="58" font-size="10" fill="#2b2140">Dis Léo</text><g class="anneau2"><path d="M280 48l6 6-3 1-4 5-2-2 5-4 1-3z M276 60l4-4" stroke="#4f8fbf" stroke-width="2" fill="#4f8fbf"/></g></g></svg>`;
+const barreAdr=(adr,coul)=>`<rect x="10" y="8" width="300" height="26" rx="10" fill="${coul}"/><g class="cible"><rect x="40" y="13" width="200" height="16" rx="8" fill="#fff" stroke="#4f8fbf" stroke-width="2"/><text x="50" y="25" font-size="10" font-family="monospace" fill="#2b2140">${adr}</text><rect class="anneau" x="36" y="9" width="208" height="24" rx="12" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><text x="250" y="25" font-size="9" fill="#6b6385">⏎ Entrée</text>`;
 ILLUS['ext-page-chrome']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/>${barreAdr('chrome://extensions','#f1eef9')}<text x="24" y="58" font-size="12" font-weight="700" fill="#2b2140">Extensions</text><text x="24" y="74" font-size="9" fill="#b42318">✗ pas le Chrome Web Store</text></svg>`;
 ILLUS['ext-page-edge']=ILLUS['ext-page-chrome'].replace('chrome://extensions','edge://extensions').replace('Chrome Web Store','site Microsoft Add-ons');
 ILLUS['ext-page-firefox']=ILLUS['ext-page-chrome'].replace('chrome://extensions','about:debugging').replace('✗ pas le Chrome Web Store','Ce Firefox');
-ILLUS['ext-dev-chrome']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="24" y="32" font-size="12" font-weight="700" fill="#2b2140">Extensions</text><text x="186" y="32" font-size="9" fill="#2b2140">Mode développeur</text><g class="cible"><rect x="270" y="21" width="28" height="15" rx="8" fill="#8b7cf6"/><circle class="bouge" cx="291" cy="28.5" r="5.5" fill="#fff"/><rect class="anneau" x="266" y="17" width="36" height="23" rx="11" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><text x="200" y="54" font-size="8" fill="#6b6385">↑ en haut à droite</text></svg>`;
-ILLUS['ext-dev-edge']=`<svg viewBox="0 0 320 110" class="ill"><rect x="10" y="8" width="300" height="94" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="96" height="94" rx="10" fill="#f6f5fa"/><text x="20" y="28" font-size="10" font-weight="700" fill="#2b2140">Extensions</text><rect x="20" y="36" width="70" height="6" rx="3" fill="#e3e0ee"/><rect x="20" y="48" width="56" height="6" rx="3" fill="#e3e0ee"/><text x="20" y="84" font-size="8" fill="#2b2140">Mode développeur</text><g class="cible"><rect x="20" y="88" width="24" height="12" rx="6" fill="#8b7cf6"/><circle class="bouge" cx="38" cy="94" r="4.5" fill="#fff"/><rect class="anneau" x="16" y="84" width="32" height="20" rx="9" fill="none" stroke="#8b7cf6" stroke-width="2.5"/></g><text x="120" y="96" font-size="8" fill="#6b6385">← colonne de gauche, tout en bas</text></svg>`;
+ILLUS['ext-dev-chrome']=`<svg viewBox="0 0 320 90" class="ill"><rect x="10" y="8" width="300" height="74" rx="10" fill="#fff" stroke="#d9d3ea"/><text x="24" y="32" font-size="12" font-weight="700" fill="#2b2140">Extensions</text><text x="186" y="32" font-size="9" fill="#2b2140">Mode développeur</text><g class="cible"><rect x="270" y="21" width="28" height="15" rx="8" fill="#4f8fbf"/><circle class="bouge" cx="291" cy="28.5" r="5.5" fill="#fff"/><rect class="anneau" x="266" y="17" width="36" height="23" rx="11" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><text x="200" y="54" font-size="8" fill="#6b6385">↑ en haut à droite</text></svg>`;
+ILLUS['ext-dev-edge']=`<svg viewBox="0 0 320 110" class="ill"><rect x="10" y="8" width="300" height="94" rx="10" fill="#fff" stroke="#d9d3ea"/><rect x="10" y="8" width="96" height="94" rx="10" fill="#f6f5fa"/><text x="20" y="28" font-size="10" font-weight="700" fill="#2b2140">Extensions</text><rect x="20" y="36" width="70" height="6" rx="3" fill="#e3e0ee"/><rect x="20" y="48" width="56" height="6" rx="3" fill="#e3e0ee"/><text x="20" y="84" font-size="8" fill="#2b2140">Mode développeur</text><g class="cible"><rect x="20" y="88" width="24" height="12" rx="6" fill="#4f8fbf"/><circle class="bouge" cx="38" cy="94" r="4.5" fill="#fff"/><rect class="anneau" x="16" y="84" width="32" height="20" rx="9" fill="none" stroke="#4f8fbf" stroke-width="2.5"/></g><text x="120" y="96" font-size="8" fill="#6b6385">← colonne de gauche, tout en bas</text></svg>`;
 ILLUS['ext-dev-firefox']=ILLUS['ext-page-firefox'];
 ILLUS['ext-charger-chrome']=ILLUS['ext-charger'];
 ILLUS['ext-charger-edge']=ILLUS['ext-charger'].replace('Charger l’extension non empaquetée','Charger l’extension décompressée');
 ILLUS['ext-charger-firefox']=ILLUS['ext-charger'].replace('Charger l’extension non empaquetée','Charger un module temporaire…').replace('…\\Projet\\mandat\\extension','manifest.json');
 ILLUS.compte=ILLUS['openrouter-compte'].replace('openrouter.ai','le site du service').replace('>OpenRouter<','>Ton compte<');
 ILLUS.cle=ILLUS['openrouter-cle'].replace('sk-or-v1-7f3a…c91e','ta-clé-7f3a…c91e');
-function masquer(t){return t.replace(/(sk-or-v1-|sk-|gsk_)[\w-]{8,}/g,(m,p)=>p+'••••'+m.slice(-4)).replace(/(token=)[\w.-]{6,}/g,'$1••••')}
+function masquer(t){return t.replace(/(nvapi-|sk-or-v1-|sk-|gsk_)[\w-]{8,}/g,(m,p)=>p+'••••'+m.slice(-4)).replace(/\b[a-f0-9]{32}\.[\w]{8,}/gi,m=>m.slice(0,4)+'••••'+m.slice(-4)).replace(/(token=)[\w.-]{6,}/g,'$1••••')}
 async function collerPressePapiers(type){try{const t=(await navigator.clipboard.readText()).trim();
   if(!t){dire('Ton presse-papiers est vide : retourne copier la clé, puis reclique ici.','question');return}
   envoyer(type==='zapier'&&!/^https?:/.test(t)?t:t);}catch{dire('Ton navigateur ne me laisse pas lire le presse-papiers. Clique dans la zone « Parle à Léo » en bas, fais Ctrl+V puis Entrée.','explique');$('#saisie').focus()}}
@@ -844,8 +989,8 @@ ILLUS['cerveau-role']=d=>{const u=(d.usages||[]).slice(0,3),gr=d.gratuit;
   .cr-badge{animation:crb 1.8s ease-in-out infinite}@keyframes crb{0%,100%{opacity:1}50%{opacity:.55}}</style>
   ${lionMini(42,46,.85)}<text x="42" y="88" text-anchor="middle" font-size="10" fill="#6b6385">Léo</text>
   <path d="M80 46H186" stroke="#d9d3ea" stroke-width="3" stroke-dasharray="4 6"/>
-  <circle class="cr-dot" cx="76" cy="46" r="5" fill="#8b7cf6"/><circle class="cr-dot b" cx="76" cy="46" r="5" fill="#f2a33a"/><circle class="cr-dot c" cx="76" cy="46" r="5" fill="#18a06b"/>
-  <g class="cr-nuage"><ellipse cx="240" cy="44" rx="58" ry="32" fill="#f1eef9" stroke="#8b7cf6" stroke-width="2"/><circle cx="208" cy="26" r="16" fill="#f1eef9"/><circle cx="262" cy="20" r="18" fill="#f1eef9"/>
+  <circle class="cr-dot" cx="76" cy="46" r="5" fill="#4f8fbf"/><circle class="cr-dot b" cx="76" cy="46" r="5" fill="#f2a33a"/><circle class="cr-dot c" cx="76" cy="46" r="5" fill="#18a06b"/>
+  <g class="cr-nuage"><ellipse cx="240" cy="44" rx="58" ry="32" fill="#f1eef9" stroke="#4f8fbf" stroke-width="2"/><circle cx="208" cy="26" r="16" fill="#f1eef9"/><circle cx="262" cy="20" r="18" fill="#f1eef9"/>
   <text x="240" y="42" text-anchor="middle" font-size="22">${esc(d.icone||'🧠')}</text><text x="240" y="62" text-anchor="middle" font-size="12" font-weight="700" fill="#3b3160">${esc(court(d.nom,18))}</text></g>
   <g class="cr-badge"><rect x="209" y="80" width="62" height="16" rx="8" fill="${gr?'#18a06b':'#f2a33a'}"/><text x="240" y="92" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${gr?'GRATUIT':'SOLDE'}</text></g>
   ${u.map((t,i)=>`<g class="cr-u cr-u${i+1}"><rect x="10" y="${104+i*26}" width="300" height="22" rx="11" fill="#fbf8ff" stroke="#e6e0f5"/><text x="22" y="${119+i*26}" font-size="11" fill="#2b2140">${esc(court(t,47))}</text></g>`).join('')}
@@ -858,7 +1003,7 @@ ILLUS['roue-secours']=d=>{const ch=(d.chaine||[]).slice(0,4);if(!ch.length)retur
   .${id}-x{opacity:0;animation:${id}x 6s infinite}@keyframes ${id}x{0%,26%{opacity:0}30%,62%{opacity:1}70%,100%{opacity:0}}
   .${id}-v{opacity:0;animation:${id}v 6s infinite}@keyframes ${id}v{0%,70%{opacity:0}76%,96%{opacity:1}100%{opacity:0}}</style>
   ${lionMini(26,52,.62)}<text x="26" y="84" text-anchor="middle" font-size="9" fill="#6b6385">Léo</text>
-  ${ch.map((c,i)=>{const x=pos[i]-w/2,b=c.etat==='branche';return `<g><rect x="${x}" y="30" width="${w}" height="44" rx="12" fill="${b?'#f1eef9':'#fff'}" stroke="${b?'#8b7cf6':'#b9b0d6'}" stroke-width="2" ${b?'':'stroke-dasharray="5 4"'}/>
+  ${ch.map((c,i)=>{const x=pos[i]-w/2,b=c.etat==='branche';return `<g><rect x="${x}" y="30" width="${w}" height="44" rx="12" fill="${b?'#f1eef9':'#fff'}" stroke="${b?'#4f8fbf':'#b9b0d6'}" stroke-width="2" ${b?'':'stroke-dasharray="5 4"'}/>
    <text x="${pos[i]}" y="50" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3b3160">${esc(court(c.nom,12))}</text>
    <text x="${pos[i]}" y="65" text-anchor="middle" font-size="9" fill="${b?'#12865a':'#a5640b'}">${b?'branché ✓':'à brancher'}</text>
    <text x="${pos[i]}" y="92" text-anchor="middle" font-size="9" fill="#6b6385">${i===0?'cerveau n°1':'secours n°'+i}</text></g>`}).join('')}
@@ -940,7 +1085,7 @@ const entete=document.querySelector('header');
 addEventListener('scroll',()=>entete.classList.toggle('solide',scrollY>120),{passive:true});
 meteo('bonne');salut();setInterval(()=>{meteo();salut()},60000);
 placerLion();
-(async()=>{await rafraichir();const r=await api('relance');setTimeout(async()=>{await dire(r.texte,r.humeur,r.carte,r.choix,r.guide);setTimeout(proposerNotifs,5000)},700);})();
+(async()=>{await rafraichir();if(SESSION)await ouvrirSession(SESSION);const r=await api('relance');setTimeout(async()=>{await dire(r.texte,r.humeur,r.carte,r.choix,r.guide);setTimeout(proposerNotifs,5000)},700);})();
 setInterval(rafraichir,3000);
 setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000)return;dire(r.texte,r.humeur);},60000);
 </script>

@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { lireJson, ecrireJson } from './store.mjs';
 import { normaliser } from './comprendre.mjs';
 
+// Chargé à part (sessions.mjs importe ce fichier) pour éviter une boucle d'imports.
+let sessions = null; import('./sessions.mjs').then(m => { sessions = m; }).catch(() => {});
 const CONV = 'conversations.json', LECONS = 'lecons.json';
 const MAX_CONV = 400, MAX_LECONS = 200;
 const VIDES = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'et', 'ou', 'a', 'au', 'aux', 'en', 'je', 'tu', 'il', 'on', 'me', 'te', 'se', 'ce', 'ca', 'que', 'qui', 'pour', 'pas', 'ne', 'plus', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'est', 'sur', 'dans', 'avec', 'moi', 'toi']);
@@ -71,10 +73,14 @@ export function contexte(tache = '', { echanges = 4, max = 1200 } = {}) {
   const l = lecons();
   const utiles = l.map((x, i) => ({ x, s: score(x.texte + ' ' + x.sujet, q) * 3 + (x.fois || 1) + (l.length - i) / l.length })).sort((a, b) => b.s - a.s).slice(0, 6).map(y => y.x);
   if (utiles.length) { for (const x of utiles) x.relue = (x.relue || 0) + 1; ecrireJson(LECONS, l); }
+  let txt = '';
+  if (utiles.length) txt += 'Ce que l’utilisateur m’a demandé de retenir (à respecter) :\n' + utiles.map(x => '- ' + x.texte).join('\n') + '\n';
+  // La discussion en cours et les anciennes discussions sur le même sujet : il n'a jamais à réexpliquer un travail.
+  let session = '';
+  try { session = sessions?.contexteSession(tache) || ''; } catch {}
+  if (session) return (txt + session).slice(0, max + 1400);
   const recents = conversations().slice(-echanges);
   const anciens = q.length ? rechercherConversations(tache, 2).filter(e => !recents.includes(e)) : [];
-  let txt = '';
-  if (utiles.length) txt += 'Leçons à respecter (tirées des corrections de l’utilisateur) :\n' + utiles.map(x => '- ' + x.texte).join('\n') + '\n';
   const fil = [...anciens, ...recents];
   if (fil.length) txt += 'Échanges utiles :\n' + fil.map(e => `- Lui : ${court(e.moi, 160)} | Léo : ${court(e.leo, 160)}`).join('\n') + '\n';
   return txt.slice(0, max);

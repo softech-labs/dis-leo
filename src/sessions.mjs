@@ -1,0 +1,119 @@
+// Les discussions de Léo, rangées par session comme dans ChatGPT ou Claude, mais avec une vraie continuité :
+//  - chaque session garde ses messages (sans clé ni mot de passe) et un résumé tenu à jour ;
+//  - avant de répondre, Léo relit la session en cours ET les résumés des anciennes sessions qui parlent du même sujet.
+//    Tu n'as donc jamais à lui réexpliquer un travail.
+// Tout reste sur ta machine, dans ~/.mandat/sessions.
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { dossier } from './store.mjs';
+import { masquer } from './memoire.mjs';
+import { normaliser } from './comprendre.mjs';
+
+const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
+const lire = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
+const ecrire = (f, v) => { writeFileSync(f + '.tmp', JSON.stringify(v, null, 1)); renameSync(f + '.tmp', f); };
+const INDEX = () => join(rep(), 'index.json');
+const fichier = id => { if (!/^[\w-]{6,40}$/.test(String(id))) throw new Error('Session inconnue.'); return join(rep(), id + '.json'); };
+const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const VIDES = new Set('le la les un une des de du et ou au aux en je tu il on me te se ce ca que qui pour pas ne plus mon ma mes ton ta tes est sont avec dans sur par fait faire veux peux moi toi leo oui non bien tout tous cette ces son sa ses'.split(' '));
+const mots = t => [...new Set(normaliser(String(t || '')).filter(m => m.length > 2 && !VIDES.has(m)))];
+
+function index() { return lire(INDEX(), { courante: null, liste: [] }); }
+function sauverIndex(i) { ecrire(INDEX(), i); }
+
+export function liste() { const i = index(); return { courante: i.courante, liste: [...i.liste].sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || b.maj.localeCompare(a.maj)) }; }
+export function creer() {
+  const i = index(); const t = new Date().toISOString();
+  const s = { id: randomUUID().slice(0, 13), titre: 'Nouvelle discussion', cree: t, maj: t, n: 0, resume: '' };
+  ecrire(fichier(s.id), { ...s, messages: [] });
+  i.liste.push(s); i.courante = s.id; sauverIndex(i); return s;
+}
+export function lireSession(id) { const f = fichier(id); if (!existsSync(f)) throw new Error('Cette discussion n’existe plus.'); return lire(f, null); }
+export function activer(id) { const s = lireSession(id); const i = index(); i.courante = s.id; sauverIndex(i); return s; }
+export function courante() { const i = index(); return i.courante && existsSync(fichier(i.courante)) ? i.courante : null; }
+export function renommer(id, titre) {
+  const t = court(titre, 60); if (!t) throw new Error('Donne un titre.');
+  const s = lireSession(id); s.titre = t; s.titreManuel = true; ecrire(fichier(id), s); majIndex(s); return s;
+}
+export function epingler(id, oui = true) { const s = lireSession(id); s.epingle = !!oui; ecrire(fichier(id), s); majIndex(s); return s; }
+export function supprimer(id) {
+  const f = fichier(id); if (existsSync(f)) unlinkSync(f);
+  const i = index(); i.liste = i.liste.filter(x => x.id !== id); if (i.courante === id) i.courante = null; sauverIndex(i);
+}
+function majIndex(s) {
+  const i = index(); const e = { id: s.id, titre: s.titre, cree: s.cree, maj: s.maj, n: s.messages.length, resume: s.resume || '', epingle: !!s.epingle };
+  const k = i.liste.findIndex(x => x.id === s.id); if (k < 0) i.liste.push(e); else i.liste[k] = e; sauverIndex(i);
+}
+// Un titre lisible à partir de la première demande : « je cherche mon CV » → « Chercher mon CV ».
+export function titreDe(texte) {
+  let t = court(masquer(texte), 80).replace(/^(salut|bonjour|bonsoir|hello|coucou|hey)[ ,!.]*(l[ée]o)?[ ,!.]*/i, '').replace(/^(l[ée]o|stp|s'il te pla[iî]t)[ ,]*/i, '').replace(/[?!.]+$/, '');
+  if (t.length < 3) return 'Discussion du ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return court(t.charAt(0).toUpperCase() + t.slice(1), 48);
+}
+
+export function ajouter(id, qui, texte, extra = {}) {
+  const s = lireSession(id);
+  const m = { qui, texte: court(masquer(texte), 6000), quand: new Date().toISOString() };
+  if (extra.pieces?.length) m.pieces = extra.pieces.map(p => ({ id: p.id, nom: p.nom, type: p.type, taille: p.taille, chemin: p.chemin }));
+  if (extra.fichiers?.length) m.fichiers = extra.fichiers.slice(0, 8);
+  s.messages.push(m); s.maj = m.quand;
+  if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) s.titre = titreDe(texte || m.pieces?.[0]?.nom || '');
+  s.resume = resumer(s);
+  ecrire(fichier(id), s); majIndex(s); return m;
+}
+
+// Résumé gratuit (sans IA) : le sujet, les demandes clés, ce que Léo a fait, ce qui reste ouvert.
+// Un cerveau branché peut le réécrire mieux (resumerAvecIA), mais Léo n'en dépend jamais.
+export function resumer(s) {
+  if (s.resumeIA && s.resumeIA.n >= s.messages.length - 4) return s.resumeIA.texte;
+  const moi = s.messages.filter(m => m.qui === 'moi' && m.texte.length > 6);
+  if (!moi.length) return '';
+  const freq = {}; for (const m of moi) for (const w of mots(m.texte)) freq[w] = (freq[w] || 0) + 1;
+  const sujets = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]);
+  const cles = [moi[0], ...moi.slice(1).filter(m => m.texte.length > 40).slice(-3)].map(m => court(m.texte, 120));
+  const pieces = s.messages.flatMap(m => m.pieces || []).map(p => p.nom).slice(-4);
+  const fait = s.messages.filter(m => m.qui === 'lion' && /^(c.?est fait|j.?ai (rang|trouv|mis|branch|cr[ée]|ajout|renomm))/i.test(m.texte)).slice(-3).map(m => court(m.texte, 110));
+  return court([`Sujets : ${sujets.join(', ')}.`, `Demandes : ${[...new Set(cles)].join(' / ')}.`, pieces.length ? `Fichiers joints : ${pieces.join(', ')}.` : '', fait.length ? `Déjà fait : ${fait.join(' / ')}.` : ''].filter(Boolean).join(' '), 700);
+}
+export async function resumerAvecIA(id, rediger) {
+  const s = lireSession(id); if (s.messages.length < 6) return null;
+  const fil = s.messages.slice(-30).map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(m.texte, 300)}`).join('\n');
+  const t = await rediger(`Résume cette discussion en 4 lignes maximum, en français, pour qu'un assistant puisse reprendre le travail sans rien redemander : le but, les décisions prises, ce qui est fait, ce qui reste à faire. Pas de phrase d'introduction.\n\n${fil}`, { repli: null, memoire: false, critique: false, tache: 'resume' });
+  if (!t) return null;
+  s.resumeIA = { texte: court(masquer(t), 700), n: s.messages.length }; s.resume = s.resumeIA.texte; ecrire(fichier(id), s); majIndex(s); return s.resume;
+}
+
+// Recherche dans toutes les discussions (titre, résumé, messages).
+export function rechercher(q, max = 8) {
+  const k = mots(q); if (!k.length) return [];
+  const out = [];
+  for (const e of index().liste) {
+    const s = lire(fichier(e.id), null); if (!s) continue;
+    const texte = e.titre + ' ' + (s.resume || '') + ' ' + s.messages.map(m => m.texte).join(' ');
+    const m = new Set(mots(texte)); const score = k.filter(x => m.has(x)).length;
+    if (score) out.push({ id: e.id, titre: e.titre, maj: e.maj, resume: s.resume, score: score + (mots(e.titre).some(x => k.includes(x)) ? 2 : 0) });
+  }
+  return out.sort((a, b) => b.score - a.score || b.maj.localeCompare(a.maj)).slice(0, max);
+}
+
+// Ce que Léo relit avant de répondre : la session en cours (résumé + derniers échanges)
+// et les anciennes sessions qui parlent du même sujet. Compact pour économiser les jetons.
+export function contexteSession(tache = '', id = courante(), { max = 1400 } = {}) {
+  let txt = '';
+  if (id) {
+    try {
+      const s = lireSession(id);
+      if (s.resume && s.messages.length > 8) txt += `Résumé de cette discussion : ${s.resume}\n`;
+      const derniers = s.messages.slice(-8);
+      if (derniers.length) txt += 'Derniers échanges :\n' + derniers.map(m => `- ${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(m.texte, 200)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n') + '\n';
+    } catch {}
+  }
+  const liees = rechercher(tache, 4).filter(x => x.id !== id && x.resume).slice(0, 2);
+  if (liees.length) txt += 'Travaux d’avant sur le même sujet :\n' + liees.map(x => `- « ${x.titre} » (${x.maj.slice(0, 10)}) : ${court(x.resume, 260)}`).join('\n') + '\n';
+  return txt.slice(0, max);
+}
+export function dernierEchange(id = courante()) {
+  try { const m = lireSession(id).messages; const moi = [...m].reverse().find(x => x.qui === 'moi'); const leo = [...m].reverse().find(x => x.qui === 'lion'); return { moi, leo }; } catch { return {}; }
+}
+export function toutes() { return readdirSync(rep()).filter(f => f.endsWith('.json') && f !== 'index.json').length; }

@@ -301,8 +301,32 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 let DERNIERE_RECHERCHE = [];
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
-export async function repondre(message) {
-  const M = await import('./memoire.mjs');
+export async function repondre(message, { session, pieces: idsPieces } = {}) {
+  const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
+  let id = session; try { if (id) S.activer(id); else id = S.courante() || S.creer().id; } catch { id = S.creer().id; }
+  const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
+  message = String(message || '').trim();
+  let r = await repondreDansSession(message, jointes, M, S);
+  try {
+    S.ajouter(id, 'moi', message, { pieces: jointes });
+    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers });
+    const s = S.lireSession(id);
+    if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
+    r = { ...r, session: id, titre: s.titre };
+  } catch {}
+  return r;
+}
+async function repondreDansSession(message, jointes, M, S) {
+  // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
+  if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
+    let texte;
+    if (jointes.length) texte = `Fichier(s) à retenir : ${jointes.map(p => `${p.nom} (${p.chemin})`).join(', ')}`;
+    else { const { moi, leo } = S.dernierEchange(); if (moi || leo) texte = `${moi ? `Demande : ${moi.texte.slice(0, 160)}` : ''}${leo ? ` → ${leo.texte.slice(0, 180)}` : ''}`.trim(); }
+    if (!texte) return { texte: 'Que veux-tu que je retienne ? Dis-le-moi en une phrase, par exemple : « retiens que je préfère les factures en PDF ».', humeur: 'question' };
+    const l = M.ajouterLecon(texte, { source: 'toi' });
+    return { texte: `C’est gardé pour toujours, même dans une autre discussion :\n« ${l.texte} »`, humeur: 'joie' };
+  }
+  if (jointes.length) return repondrePieces(message, jointes);
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
   const d = M.detecterLecon(message);
   let r;
@@ -368,10 +392,10 @@ async function repondreBrut(message) {
       return { texte: r.verdict.utilisable ? `Ton serveur Zapier répond (${r.outils.length} action(s) : ${r.outils.slice(0, 5).map(o => o.name).join(', ')}). Dis oui sur la carte et je le branche.` : `Zapier ne répond pas comme prévu :\n${r.lignes.slice(0, 4).join('\n')}\nVérifie que tu as copié l’URL en entier, ou génère un nouveau jeton.`, carte: carte?.id, humeur: r.verdict.utilisable ? 'joie' : 'desole' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
   }
-  const cle = /\b(sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})\b/i.exec(brut)?.[1];
+  const cle = /(?<![\w-])(nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])/i.exec(brut)?.[1];
   if (cle) {
     const g = guides.enCours();
-    const id = (g?.fournisseur) || (/openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /deepseek/i.test(brut) ? 'deepseek' : /kimi|moonshot/i.test(brut) ? 'kimi' : /z\.?ai|glm|zhipu/i.test(brut) ? 'zai' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined);
+    const id = (g?.fournisseur) || (/^nvapi-/i.test(cle) || /nvidia/i.test(brut) ? 'nvidia' : /openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /deepseek/i.test(brut) ? 'deepseek' : /kimi|moonshot/i.test(brut) ? 'kimi' : /z\.?ai|glm|zhipu/i.test(brut) ? 'zai' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined);
     try { const r = await enregistrerCle(cle, id); const suite = guides.enCours()?.id === 'cerveau' ? (guides.enCours().suivants || []) : []; if (guides.enCours()?.id === 'cerveau') guides.arreter(); const prochain = suite.length ? guides.commencer('cerveau', suite[0], { suivants: suite.slice(1) }) : null; const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${r.sature ? `Ta clé ${r.fournisseur.nom} est bonne et je l’ai gardée. Le service est juste saturé en ce moment : je m’en servirai dès qu’il se libère, et en attendant j’utilise tes autres cerveaux.` : `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}.`} Ta clé reste sur ton PC.${prochain ? `\n\nOn enchaîne avec le suivant.\n\n${guides.formuler(prochain)}` : ''}`, guide: prochain || undefined, humeur: 'joie' }; }
     catch (e) { return { texte: e.message, humeur: 'desole', ...(e.bouton ? { bouton: e.bouton, illustration: e.solde ? 'solde' : undefined } : {}) }; }
   }
@@ -443,6 +467,15 @@ async function repondreBrut(message) {
     return { texte: `Mon carnet de leçons (je le relis avant chaque tâche) :\n${M.texteLecons()}\n\nPour en retirer une : « oublie la leçon 2 ». Pour en ajouter : « retiens que … ».${st.relues ? `\n\nAuto-critique : j’ai relu ${st.relues} texte(s) avant de te les envoyer, et j’en ai corrigé ${st.corrigees}.` : ''}`, humeur: 'explique' };
   }
   { const o = /oublie (la )?le[çc]on (n[°o]\s*)?(\d+)/i.exec(brut); if (o) { const M = await import('./memoire.mjs'); const x = M.oublierLecon(o[3]); return { texte: x ? `C’est oublié : « ${x.texte} ».` : 'Je ne trouve pas cette leçon. Dis « montre tes leçons » pour voir les numéros.', humeur: 'explique' }; } }
+  {
+    const q = /^(retrouve|reprends|rouvre|ouvre|cherche)[- ]?(moi)?\s+(la |notre |mes |nos |une |l.)?(discussions?|conversations?|sessions?)\s*(sur|o[uù] on (a )?parl[ée] (de|du|des|d.)|de|du|des|à propos de|d.)?\s*(.*)$/i.exec(brut.trim());
+    if (q) {
+      const S = await import('./sessions.mjs');
+      const sujet = q[8].replace(/[?.!]+$/, '').trim();
+      const l = sujet ? S.rechercher(sujet, 5) : S.liste().liste.slice(0, 5);
+      return l.length ? { texte: sujet ? `Voici nos discussions sur « ${sujet} ». Clique pour la rouvrir : je reprends exactement là où on s’était arrêtés.` : 'Nos dernières discussions. Clique pour en rouvrir une :', sessions: l.map(x => ({ id: x.id, titre: x.titre, maj: x.maj, resume: x.resume })), humeur: 'explique' } : { texte: `Je ne trouve aucune discussion sur « ${sujet} ».`, humeur: 'desole' };
+    }
+  }
   if (/de quoi (est-ce qu.)?on a parl[ée]|on (en )?a (d[ée]j[àa] )?parl[ée]|tu te souviens|rappelle-toi (de )?(notre|nos) (conversation|discussion|[ée]change)/i.test(brut)) {
     const M = await import('./memoire.mjs');
     const sujet = brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '').replace(/[?.!]+$/, '');
@@ -484,6 +517,7 @@ async function repondreBrut(message) {
       return { texte: `C’est fait : j’ai gardé « ${tri[0].nom} » (${tri[0].dossier}) et mis ${n} copie(s) dans ma corbeille. Dis « remets comme avant » pour les récupérer.`, humeur: 'joie' };
     }
   }
+  { const pc = /^pi[eè]ce ([\w,-]+) : (.+)$/i.exec(brut.trim()); if (pc) return agirSurPiece(pc[1], pc[2]); }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
   if (/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut)) return ACTIONS.routine(brut);
@@ -567,7 +601,7 @@ async function repondreBrut(message) {
   } catch {}
   if (config().ia.fournisseur !== 'aucune') {
     const l = enAttente().slice(0, 5).map(x => '- ' + x.titre).join('\n');
-    const texte = await rediger(`Tu es Léo, un petit lion assistant de l’outil Dis Léo, chaleureux et bref (3 phrases max, en français simple). Si la demande est floue, reformule-la gentiment et propose deux pistes. Ne fais jamais sentir à l’utilisateur qu’il s’est mal exprimé. Décisions en attente :\n${l || 'aucune'}\n\nUtilisateur : ${message}`, { repli: null });
+    const texte = await rediger(`Tu es Léo, un petit lion assistant de l’outil Dis Léo, chaleureux et bref (3 phrases max, en français simple). Si la demande est floue, reformule-la gentiment et propose deux pistes. Ne fais jamais sentir à l’utilisateur qu’il s’est mal exprimé. Décisions en attente :\n${l || 'aucune'}\n\nUtilisateur : ${(await import('./memoire.mjs')).masquer(message)}`, { repli: null });
     if (texte) return { texte, humeur: 'explique' };
   }
   // Il hésite : il ne dit pas "je n'ai pas compris", il propose les pistes les plus proches.
@@ -590,4 +624,71 @@ export function relance() {
   if (jours('mails') > 3) return { texte: 'Tes mails s’accumulent sûrement. Je les range par expéditeur ?', humeur: 'question', choix: ['Trier mes mails'] };
   const h = new Date().getHours();
   return { texte: h < 12 ? 'Bonne journée ! Dis-moi ce qui te pèse, je m’en occupe.' : h < 18 ? 'Je suis là si tu veux que je prenne une corvée.' : 'Avant de finir la journée, un petit point sur ce qui t’attend ?', humeur: 'content' };
+}
+
+// ---------- Fichiers joints (comme dans Claude) ----------
+// Léo regarde ce que tu lui donnes, dit ce qu'il voit, et propose quoi en faire, sans jamais toucher à l'original.
+async function repondrePieces(message, jointes) {
+  const P = await import('./pieces.mjs'), M = await import('./memoire.mjs');
+  const ia = config().ia.fournisseur !== 'aucune';
+  const demande = message.replace(/^(regarde|voici|tiens|analyse)( [çc]a| ce fichier| cette vid[ée]o)?[ .!:]*$/i, '').trim();
+  const textes = jointes.map(p => ({ p, t: P.texteDe(p) })).filter(x => x.t);
+  if (textes.length && ia) {
+    const contenu = textes.map(x => `--- ${x.p.nom} ---\n${M.masquer(x.t)}`).join('\n\n').slice(0, 14000);
+    const t = await rediger(`${demande || 'Dis en 3 points ce que contient ce fichier, puis propose 2 choses utiles que je peux en faire.'}\n\nFichier(s) joint(s) :\n${contenu}`, { repli: null, tache: demande || jointes[0].nom });
+    if (t) return { texte: t, humeur: 'explique' };
+  }
+  const lignes = [], choix = [];
+  for (const p of jointes) {
+    const info = await P.sonder(p), taille = p.taille < 1024 ? p.taille + ' octets' : p.taille < 1048576 ? Math.round(p.taille / 1024) + ' Ko' : (p.taille / 1048576).toFixed(p.taille > 10485760 ? 0 : 1) + ' Mo';
+    if (p.type === 'video') {
+      lignes.push(info ? `🎬 « ${p.nom} » : ${P.dureeLisible(info.duree)}, ${info.largeur}×${info.hauteur}${info.vertical ? ' (vertical : parfait pour TikTok et Reels)' : ''}, ${info.son ? 'avec du son' : 'sans son'}, ${taille}.` : `🎬 « ${p.nom} » (${taille}).`);
+      choix.push({ label: 'Extraire le son en MP3', valeur: `pièce ${p.id} : extraire le son` }, { label: 'La ranger dans mes Vidéos', valeur: `pièce ${p.id} : ranger` });
+    } else if (p.type === 'audio') {
+      lignes.push(`🎵 « ${p.nom} »${info ? ` : ${P.dureeLisible(info.duree)}` : ''}, ${taille}.`);
+      choix.push({ label: 'Le ranger dans ma Musique', valeur: `pièce ${p.id} : ranger` });
+    } else if (p.type === 'image') {
+      lignes.push(`🖼️ « ${p.nom} », ${taille}.`); choix.push({ label: 'La ranger dans mes Images', valeur: `pièce ${p.id} : ranger` });
+    } else {
+      const t = P.texteDe(p);
+      lignes.push(`📄 « ${p.nom} », ${taille}${t ? `, ${t.split('\n').length} ligne(s). Début : « ${t.trim().slice(0, 140).replace(/\s+/g, ' ')}… »` : ''}.`);
+      choix.push({ label: 'Le ranger dans mes Documents', valeur: `pièce ${p.id} : ranger` });
+    }
+  }
+  choix.push({ label: 'Retiens ce fichier pour plus tard', valeur: `pièce ${jointes.map(p => p.id).join(',')} : retenir` });
+  const intro = jointes.length > 1 ? `J’ai bien reçu tes ${jointes.length} fichiers :` : 'J’ai bien reçu ton fichier :';
+  return { texte: `${intro}\n${lignes.join('\n')}${demande ? `\n\nTu m’as demandé : « ${demande} ».` : ''}`, formulaire: { question: 'Qu’est-ce que j’en fais ?', choix: choix.slice(0, 6), autre: 'Ou dis-moi ce que tu veux en faire…' }, humeur: 'joie' };
+}
+
+// « pièce <id> : extraire le son / ranger / retenir » (envoyé par les boutons du formulaire)
+export async function agirSurPiece(ids, action) {
+  const P = await import('./pieces.mjs');
+  const l = P.pieces(ids.split(','));
+  if (!l.length) return { texte: 'Je ne retrouve plus ce fichier joint. Renvoie-le-moi.', humeur: 'desole' };
+  const { homedir } = await import('node:os'), { join, parse } = await import('node:path'), { copyFile, mkdir } = await import('node:fs/promises');
+  const { nomLibre } = await import('./annuler.mjs');
+  if (/retenir/i.test(action)) {
+    const M = await import('./memoire.mjs'); M.ajouterLecon(`Fichier(s) gardé(s) pour plus tard : ${l.map(p => `${p.nom} (${p.chemin})`).join(', ')}`, { source: 'toi' });
+    return { texte: `C’est retenu. Dans n’importe quelle discussion, dis « le fichier ${parse(l[0].nom).name} » et je saurai de quoi tu parles.`, humeur: 'joie' };
+  }
+  const p = l[0];
+  if (/ranger/i.test(action)) {
+    const rep = { video: 'Videos', audio: 'Music', image: 'Pictures' }[p.type] || 'Documents';
+    await mkdir(join(homedir(), rep), { recursive: true });
+    const vers = nomLibre(join(homedir(), rep, p.nom)); await copyFile(p.chemin, vers);
+    return { texte: `C’est fait : « ${p.nom} » est rangé dans tes ${{ Videos: 'Vidéos', Music: 'Musique', Pictures: 'Images' }[rep] || 'Documents'}.`, fichiers: [{ nom: parse(vers).base, chemin: vers, type: p.type, taille: p.taille, modifie: Date.now(), dossier: join(homedir(), rep) }], humeur: 'joie' };
+  }
+  if (/son|audio|mp3/i.test(action)) {
+    const { execFile } = await import('node:child_process');
+    const sortie = nomLibre(join(homedir(), 'Music', parse(p.nom).name + '.mp3'));
+    await mkdir(join(homedir(), 'Music'), { recursive: true });
+    const ok = await new Promise(res => execFile('ffmpeg', ['-y', '-i', p.chemin, '-vn', '-q:a', '2', sortie], { windowsHide: true, timeout: 10 * 60e3 }, e => res(!e)));
+    if (!ok) {
+      ajouterCartes([{ module: 'boutique', cle: 'outil:ffmpeg', titre: 'Installer FFmpeg ?', resume: 'L’outil gratuit qui lit et transforme toutes les vidéos et tous les sons. Léo en a besoin pour extraire le son, couper et monter tes vidéos. Gratuit.', details: ['https://ffmpeg.org', 'Commande : winget install Gyan.FFmpeg'], prix: 'gratuit', besoinReseau: true, donnees: { id: 'ffmpeg' } }]);
+      return { texte: 'Pour ça, il me faut FFmpeg (gratuit, 1 minute à installer). Je t’ai mis la carte « Installer FFmpeg ? » : dis oui, puis redemande-moi.', humeur: 'explique' };
+    }
+    const { statSync } = await import('node:fs');
+    return { texte: `C’est fait : le son est dans ta Musique.`, fichiers: [{ nom: parse(sortie).base, chemin: sortie, type: 'audio', taille: statSync(sortie).size, modifie: Date.now(), dossier: join(homedir(), 'Music') }], humeur: 'joie' };
+  }
+  return { texte: 'Dis-moi ce que tu veux faire de ce fichier.', humeur: 'question' };
 }

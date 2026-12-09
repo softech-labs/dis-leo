@@ -38,7 +38,7 @@ test('Les clés et mots de passe ne sont jamais gardés', () => {
 test('Avant une tâche, Léo relit les leçons utiles et les échanges liés (court)', () => {
   M.noter('prépare une relance pour Quentaro', 'Brouillon prêt pour Quentaro.');
   const c = M.contexte('relancer un contact LinkedIn');
-  assert.match(c, /Leçons à respecter/);
+  assert.match(c, /retenir/);
   assert.match(c, /LinkedIn/);
   assert.ok(c.length <= 1200);
   assert.ok(M.lecons()[0].relue >= 1, 'la leçon est marquée comme relue');

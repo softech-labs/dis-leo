@@ -43,7 +43,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
     try {
       const u = new URL(req.url, 'http://127.0.0.1');
       if (req.method === 'GET' && u.pathname === '/') {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' https: data:" });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' blob:" });
         return res.end(readFileSync(PAGE, 'utf8').replace('__JETON__', jeton));
       }
       // Porte MCP : en-tête "Authorization: Bearer <clé>" ou chemin /mcp/<clé> (ChatGPT sans authentification).
@@ -108,6 +108,26 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return createReadStream(p).pipe(res);
       }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+      // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
+      if (req.method === 'POST' && u.pathname === '/api/piece') {
+        const P = await import('./pieces.mjs');
+        try { return json(200, await P.enregistrer(req, decodeURIComponent(req.headers['x-nom'] || 'fichier'), String(req.headers['x-session'] || ''))); }
+        catch (e) { return json(400, { erreur: e.message }); }
+      }
+      // Les discussions (sessions), comme dans ChatGPT ou Claude.
+      if (u.pathname === '/api/sessions' || u.pathname.startsWith('/api/sessions/')) {
+        const S = await import('./sessions.mjs');
+        const [, , , id, action] = u.pathname.split('/');
+        try {
+          if (!id && req.method === 'GET') { const q = u.searchParams.get('q'); return json(200, q ? { liste: S.rechercher(q, 20) } : S.liste()); }
+          if (!id && req.method === 'POST') return json(200, S.creer());
+          if (id && req.method === 'GET') return json(200, S.activer(id));
+          if (id && req.method === 'DELETE') { S.supprimer(id); return json(200, { ok: true }); }
+          if (id && action === 'renommer') { const { titre } = await corps(req); return json(200, S.renommer(id, titre)); }
+          if (id && action === 'epingler') { const { oui } = await corps(req); return json(200, S.epingler(id, oui)); }
+        } catch (e) { return json(404, { erreur: e.message }); }
+        return json(404, { erreur: 'Action inconnue' });
+      }
       if (req.method === 'POST' && u.pathname.startsWith('/api/fichier/')) {
         const F = await import('./fichiers.mjs');
         const { chemin, nom } = await corps(req);
@@ -128,7 +148,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return json(200, await decider(u.pathname.split('/').pop(), decision, { choix, confirme }));
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
-      if (req.method === 'POST' && u.pathname === '/api/discuter') { const { message } = await corps(req); return json(200, await repondre(String(message || '').slice(0, 2000))); }
+      if (req.method === 'POST' && u.pathname === '/api/discuter') { const { message, session, pieces } = await corps(req); return json(200, await repondre(String(message || '').slice(0, 8000), { session, pieces })); }
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
       if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
       if (req.method === 'GET' && u.pathname === '/api/tarifs-ia') {

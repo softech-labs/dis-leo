@@ -247,6 +247,8 @@ export async function moteurLocal({ force = false } = {}) {
 export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true } = {}) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
+  // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
+  try { const { masquer } = await import('./memoire.mjs'); consigne = masquer(consigne); } catch {}
   // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
   if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) consigne = `${c}\n---\n${consigne}`; } catch { /* mémoire illisible : on continue sans */ } }
   try {

@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { espaces } from './espaces.mjs';
 import { normaliser } from './comprendre.mjs';
 import { deplacer, noter, nomLibre } from './annuler.mjs';
+import { dossier as dossierLeo } from './store.mjs';
 
 const PERSO = [['Téléchargements', 'Downloads'], ['Documents', 'Documents'], ['Bureau', 'Desktop'], ['Images', 'Pictures'], ['Vidéos', 'Videos'], ['Musique', 'Music']];
 const IGNORER = new Set(['node_modules', '.git', 'AppData', '$RECYCLE.BIN', '_corbeille_mandat', '__pycache__', '.venv', 'venv', 'dist', 'build', 'target']);
@@ -26,7 +27,7 @@ export function racines() {
 }
 export function autorise(chemin) {
   let p; try { p = realpathSync(resolve(chemin)); } catch { throw new Error('Fichier introuvable.'); }
-  const ok = racines().some(r => { let b; try { b = realpathSync(r.chemin); } catch { return false; } const x = relative(b, p); return x === '' || (!x.startsWith('..') && !isAbsolute(x)); });
+  const ok = [...racines(), { chemin: join(dossierLeo(), 'pieces') }].some(r => { let b; try { b = realpathSync(r.chemin); } catch { return false; } const x = relative(b, p); return x === '' || (!x.startsWith('..') && !isAbsolute(x)); });
   if (!ok) throw new Error('Ce fichier est hors de tes dossiers personnels : je n’y touche pas.');
   return p;
 }
