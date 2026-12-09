@@ -92,9 +92,9 @@ test('Léo apprend : une proposition refusée ne revient pas', async () => {
 test('Chaque bouton rapide du tableau est compris par Léo', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../public/tableau.html', import.meta.url), 'utf8');
-  const puces = [...page.split('id="puces"')[1].split('</div>')[0].matchAll(/<button>([^<]+)<\/button>/g)].map(m => m[1].replace(/&#39;|'/g, "'"));
+  const puces = []; // les suggestions sous la discussion ont été retirées (demande de Leonel) : restent les lanceurs
   const lanceurs = [...page.matchAll(/data-dire="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(puces.length >= 4);
+  assert.ok([...page.matchAll(/data-dire=/g)].length >= 4);
   for (const phrase of [...puces, ...lanceurs]) {
     const r = await repondre(phrase);
     assert.doesNotMatch(r.texte, /pas bien compris/, `Léo ne comprend pas « ${phrase} »`);

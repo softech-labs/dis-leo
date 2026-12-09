@@ -27,11 +27,12 @@ function noter(t, ligne) {
 }
 
 // Lance une commande et lit sa progression ("45%", "Receiving objects: 45%"…) en direct.
-export function commande(t, cmd, args, options = {}) {
+export function commande(t, cmd, args, { lirePourcent, ...options } = {}) {
   return new Promise((ok, ko) => {
     const p = spawn(cmd, args, { windowsHide: true, shell: process.platform === 'win32' && !/\.exe$/i.test(cmd), ...options });
     const lire = flux => flux.on('data', d => {
       for (const l of String(d).split(/[\r\n]+/)) {
+        const v2 = lirePourcent?.(l); if (v2 != null) { t.pourcent = v2; noter(t, l); continue; }
         const m = /(\d{1,3}(?:[.,]\d)?)\s?%/.exec(l);
         if (m) { const v = Math.min(100, parseFloat(m[1].replace(',', '.'))); if (v >= (t.pourcent ?? 0) || v < 5) t.pourcent = v; }
         noter(t, l);

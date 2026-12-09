@@ -517,6 +517,7 @@ async function repondreBrut(message) {
       return { texte: `C’est fait : j’ai gardé « ${tri[0].nom} » (${tri[0].dossier}) et mis ${n} copie(s) dans ma corbeille. Dis « remets comme avant » pour les récupérer.`, humeur: 'joie' };
     }
   }
+  { const sk = /^ajoute (les )?skills? remotion(?: puis (.+))?$/i.exec(brut.trim()); if (sk) return ajouterSkillsRemotion(sk[2]); }
   { const pc = /^pi[eè]ce ([\w,-]+) : (.+)$/i.exec(brut.trim()); if (pc) return agirSurPiece(pc[1], pc[2]); }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
@@ -642,6 +643,8 @@ async function repondrePieces(message, jointes) {
   for (const p of jointes) {
     const info = await P.sonder(p), taille = p.taille < 1024 ? p.taille + ' octets' : p.taille < 1048576 ? Math.round(p.taille / 1024) + ' Ko' : (p.taille / 1048576).toFixed(p.taille > 10485760 ? 0 : 1) + ' Mo';
     if (p.type === 'video') {
+      const st = await studioVideo(p, demande);
+      if (st) return st;
       lignes.push(info ? `🎬 « ${p.nom} » : ${P.dureeLisible(info.duree)}, ${info.largeur}×${info.hauteur}${info.vertical ? ' (vertical : parfait pour TikTok et Reels)' : ''}, ${info.son ? 'avec du son' : 'sans son'}, ${taille}.` : `🎬 « ${p.nom} » (${taille}).`);
       choix.push({ label: 'Extraire le son en MP3', valeur: `pièce ${p.id} : extraire le son` }, { label: 'La ranger dans mes Vidéos', valeur: `pièce ${p.id} : ranger` });
     } else if (p.type === 'audio') {
@@ -678,6 +681,20 @@ export async function agirSurPiece(ids, action) {
     const vers = nomLibre(join(homedir(), rep, p.nom)); await copyFile(p.chemin, vers);
     return { texte: `C’est fait : « ${p.nom} » est rangé dans tes ${{ Videos: 'Vidéos', Music: 'Musique', Pictures: 'Images' }[rep] || 'Documents'}.`, fichiers: [{ nom: parse(vers).base, chemin: vers, type: p.type, taille: p.taille, modifie: Date.now(), dossier: join(homedir(), rep) }], humeur: 'joie' };
   }
+  if (/montage express/i.test(action)) {
+    const S = await import('./studio.mjs');
+    try { const a = await S.analyser(p.chemin, p.nom); const t = S.monterExpress(a); return { texte: 'Je monte ta vidéo : je coupe les blancs, je règle le son' + (a.vertical ? '' : ', je la mets au format TikTok') + '. Suis l’avancement ici.', travail: t, humeur: 'reflechit' }; }
+    catch (e) { return besoinFfmpeg(e); }
+  }
+  if (/montage anim/i.test(action)) {
+    const titre = /titre=(.*)$/i.exec(action)?.[1]?.trim();
+    if (titre === undefined) return { texte: 'Super. Quel titre j’affiche au début de la vidéo ?', formulaire: { question: 'Le titre d’ouverture', choix: [{ label: joli(p.nom), valeur: `pièce ${p.id} : montage animé titre=${joli(p.nom)}` }, { label: 'Pas de titre, juste la vidéo', valeur: `pièce ${p.id} : montage animé titre=-` }], autre: 'Écris ton titre…', modele: `pièce ${p.id} : montage animé titre={}` }, humeur: 'question' };
+    const S = await import('./studio.mjs'), A = await import('./modules/atelier.mjs');
+    const manquent = Object.keys(S.SKILLS).slice(0, 2).filter(n => !A.skills().some(x => x.nom === n));
+    if (manquent.length) return guideSkills(manquent, `pièce ${p.id} : montage animé titre=${titre}`);
+    try { const a = await S.analyser(p.chemin, p.nom); const t = S.montageAnime(a, { titre: titre === '-' ? ' ' : titre }); return { texte: 'C’est parti pour le montage animé : titre qui s’anime, zooms doux, coupes des blancs, sous-titres mot à mot, fin et barre de progression. La 1re fois, j’installe Remotion : compte quelques minutes.', travail: t, humeur: 'reflechit' }; }
+    catch (e) { return besoinFfmpeg(e); }
+  }
   if (/son|audio|mp3/i.test(action)) {
     const { execFile } = await import('node:child_process');
     const sortie = nomLibre(join(homedir(), 'Music', parse(p.nom).name + '.mp3'));
@@ -691,4 +708,58 @@ export async function agirSurPiece(ids, action) {
     return { texte: `C’est fait : le son est dans ta Musique.`, fichiers: [{ nom: parse(sortie).base, chemin: sortie, type: 'audio', taille: statSync(sortie).size, modifie: Date.now(), dossier: join(homedir(), 'Music') }], humeur: 'joie' };
   }
   return { texte: 'Dis-moi ce que tu veux faire de ce fichier.', humeur: 'question' };
+}
+
+// ---------- Studio vidéo ----------
+const joli = n => { const b = n.replace(/\.[^.]+$/, '').replace(/[_\-.]+/g, ' ').replace(/\b(vid|img|video|mov|dsc|pxl)\s?\d+.*$/i, '').trim(); return b.length > 2 ? b.charAt(0).toUpperCase() + b.slice(1, 50) : 'Ma vidéo'; };
+function besoinFfmpeg(e) {
+  if (e?.code !== 'FFMPEG_ABSENT') return { texte: e.message, humeur: 'desole' };
+  ajouterCartes([{ module: 'boutique', cle: 'outil:ffmpeg', titre: 'Installer FFmpeg ?', resume: 'L’outil gratuit qui lit, coupe et monte toutes les vidéos. Léo en a besoin pour regarder et monter tes vidéos. Gratuit.', details: ['https://ffmpeg.org', 'Commande : winget install Gyan.FFmpeg'], prix: 'gratuit', besoinReseau: true, donnees: { id: 'ffmpeg' } }]);
+  return { texte: 'Pour regarder et monter tes vidéos, il me faut FFmpeg (gratuit, 1 minute). Je t’ai mis la carte « Installer FFmpeg ? » : dis oui, puis renvoie-moi la vidéo.', humeur: 'explique' };
+}
+async function studioVideo(p, demande) {
+  const S = await import('./studio.mjs'), A = await import('./modules/atelier.mjs');
+  let a; try { a = await S.analyser(p.chemin, p.nom); } catch (e) { return besoinFfmpeg(e); }
+  const d = S.diagnostic(a, A.skills().map(x => x.nom));
+  const choix = [];
+  if (d.idees.includes('couper-blancs') || d.idees.includes('son') || d.idees.includes('vertical')) choix.push({ label: `Montage express : ${[d.idees.includes('couper-blancs') && 'couper les blancs', d.idees.includes('son') && 'monter le son', d.idees.includes('vertical') && 'format TikTok'].filter(Boolean).join(', ') || 'nettoyer'} (1 min)`, valeur: `pièce ${p.id} : montage express` });
+  choix.push({ label: 'Montage animé : titre, zooms, sous-titres mot à mot', valeur: `pièce ${p.id} : montage animé` });
+  if (a.son) choix.push({ label: 'Extraire le son en MP3', valeur: `pièce ${p.id} : extraire le son` });
+  choix.push({ label: 'La ranger dans mes Vidéos', valeur: `pièce ${p.id} : ranger` });
+  const skills = d.manquent.length ? `\n\nPour le montage animé, il me faut ${d.manquent.length === 1 ? 'une skill' : `${d.manquent.length} skills`} : ${d.manquent.map(n => S.SKILLS[n].nom).join(' et ')}. Je te montre comment je les ajoute quand tu choisis cette option : un clic suffit.` : '\n\nJ’ai déjà les skills Remotion : je peux faire le montage animé tout de suite.';
+  return { texte: `J’ai regardé ta vidéo « ${a.nom} » :\n${d.constats.map(c => '• ' + c).join('\n')}${demande ? `\n\nTu m’as demandé : « ${demande} ».` : ''}${skills}`, formulaire: { question: 'Je fais quoi ?', choix, autre: 'Ou décris le montage que tu veux…' }, humeur: 'joie' };
+}
+// Les skills qui manquent : Léo montre comment il les ajoute (source officielle, banc d'essai, ton oui), puis le fait en un clic.
+function guideSkills(noms, ensuite) {
+  return {
+    texte: `Pour ce montage, j’ai besoin ${noms.length > 1 ? 'de ces skills' : 'de cette skill'} (des « savoir-faire » que j’apprends) :\n${noms.map(n => `• ${SKILLS_NOMS[n] || n}`).join('\n')}\n\nComment je les ajoute :\n1. Je les prends sur le GitHub officiel de Remotion (remotion-dev/skills).\n2. Je les passe à mon banc d’essai : je lis tout, je cherche le code dangereux, je donne une note.\n3. Je les garde chez moi : je m’en sers, et tes autres IA aussi (Claude, ChatGPT…) via Léo.\n\nTu veux les ajouter maintenant ?`,
+    illustration: 'ajout-skill',
+    formulaire: { question: 'J’ajoute les skills ?', choix: [{ label: 'Oui, ajoute-les et lance le montage', valeur: `ajoute les skills remotion puis ${ensuite}` }, { label: 'Oui, ajoute-les seulement', valeur: 'ajoute les skills remotion' }, { label: 'Non, fais plutôt un montage express', valeur: ensuite.replace(/montage animé.*$/, 'montage express') }], autre: false },
+    humeur: 'explique',
+  };
+}
+const SKILLS_NOMS = { 'remotion-best-practices': 'Remotion (le savoir-faire) : animations, titres, transitions, rendu', 'remotion-captions': 'Remotion Sous-titres : écrire ce qui est dit et l’afficher mot à mot', 'remotion-multimedia': 'Remotion Multimédia : couper, recadrer, accélérer', 'remotion-create': 'Remotion Nouveau projet : partir de zéro' };
+export async function ajouterSkillsRemotion(ensuite) {
+  const S = await import('./studio.mjs'), A = await import('./modules/atelier.mjs'), T = await import('./travaux.mjs');
+  const t = T.creer('Ajout des skills Remotion', { type: 'skills', etapes: ['Je télécharge depuis GitHub (officiel)', 'Je passe chaque skill au banc d’essai', 'Je les installe chez moi'], indice: 0 });
+  (async () => {
+    try {
+      const src = await S.telechargerSkills(t);
+      t.indice = 1; T.etape(t, 'Banc d’essai…', 55);
+      const { cpSync, mkdirSync, existsSync } = await import('node:fs'), { join } = await import('node:path');
+      const ok = [], refus = [];
+      for (const n of Object.keys(S.SKILLS)) {
+        if (!existsSync(join(src, n))) continue;
+        const r = A.examinerSkill(join(src, n));
+        T.etape(t, `${n} : ${r.verdict.note}/100`);
+        if (r.verdict.utilisable) ok.push(`${n} (${r.verdict.note}/100)`); else { refus.push(n); continue; }
+        mkdirSync(A.dossierSkills(), { recursive: true });
+        cpSync(join(src, n), join(A.dossierSkills(), n), { recursive: true });
+      }
+      t.indice = 2;
+      t.suite = ensuite || null;
+      T.finir(t, ok.length > 0, ok.length ? `Skills ajoutées : ${ok.join(', ')}.${refus.length ? ` Refusées au banc d’essai : ${refus.join(', ')}.` : ''}` : 'Aucune skill n’a passé le banc d’essai.');
+    } catch (e) { T.finir(t, false, e.message); }
+  })();
+  return { texte: 'Je m’en occupe. Regarde : je te montre chaque étape.', travail: t, humeur: 'reflechit' };
 }

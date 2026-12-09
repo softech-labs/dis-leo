@@ -1,0 +1,16 @@
+{
+  "name": "montage-leo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "rendu": "remotion render src/index.jsx Montage sortie.mp4 --props=public/montage.json"
+  },
+  "dependencies": {
+    "@remotion/captions": "4.0.549",
+    "@remotion/cli": "4.0.549",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.549"
+  }
+}
