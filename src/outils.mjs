@@ -240,7 +240,24 @@ async function utiliserOutil({ serveur, outil, arguments: args = {} }, ctx) {
   return reponseCarte(await attendre(c.id, ctx.attente));
 }
 
-async function profilIA() { return texteProfil(lireProfil()); }
+async function profilIA() {
+  const { texteLecons, lecons } = await import('./memoire.mjs');
+  return texteProfil(lireProfil()) + (lecons().length ? `\n\nSes leçons (à respecter, tirées de ses corrections) :\n${texteLecons()}` : '');
+}
+async function leconsIA({ chercher } = {}) {
+  const M = await import('./memoire.mjs');
+  return chercher ? (M.contexte(chercher, { echanges: 0 }) || 'Aucune leçon liée.') : M.texteLecons();
+}
+async function retenirIA({ lecon }, ctx) {
+  const M = await import('./memoire.mjs');
+  const l = M.ajouterLecon(lecon, { source: 'ia:' + (ctx.client || 'IA') });
+  return `Leçon gardée dans le carnet de l’utilisateur (il peut la retirer) : « ${l.texte} »`;
+}
+async function conversationsIA({ chercher }) {
+  const M = await import('./memoire.mjs');
+  const l = chercher ? M.rechercherConversations(chercher, 8) : M.conversations().slice(-8);
+  return l.length ? l.map(e => `[${e.quand.slice(0, 10)}] Lui : ${e.moi}\nLéo : ${e.leo.slice(0, 300)}`).join('\n\n') : 'Rien trouvé dans les conversations.';
+}
 
 async function profilMaj(args, ctx) {
   const { avant, apres } = mettreAJour(args, ctx.client);
@@ -420,6 +437,15 @@ export const OUTILS = [
   { name: 'leo_prospect_maj', annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, fn: majProspectOutil,
     description: 'Ajoute ou met à jour un contact suivi (après un échange LinkedIn ou email). statut : chaud, actif, a-repondre (c’est à l’utilisateur de répondre), froid, clos. Dates au format AAAA-MM-JJ.',
     inputSchema: { type: 'object', required: ['nom'], properties: { nom: { type: 'string' }, entreprise: { type: 'string' }, role: { type: 'string' }, aRepondu: { type: 'boolean' }, dernierContact: { type: 'string' }, relancerApres: { type: 'string' }, statut: { type: 'string', enum: ['chaud', 'actif', 'a-repondre', 'froid', 'clos'] }, contexte: { type: 'string' }, prochaineAction: { type: 'string' }, canal: { type: 'string', enum: ['linkedin', 'email'] }, email: { type: 'string' }, url: { type: 'string' }, note: { type: 'string', description: 'Ajoutée à l’historique, datée.' } } } },
+  { name: 'leo_lecons', annotations: lecture, fn: leconsIA,
+    description: 'Le carnet de leçons de l’utilisateur : ses corrections et consignes passées (ex. « ne relance jamais un contact qui n’a pas répondu »). À LIRE AVANT TOUTE TÂCHE pour lui, et à respecter. Option chercher : seulement les leçons liées à une tâche.',
+    inputSchema: { type: 'object', properties: { chercher: { type: 'string' } } } },
+  { name: 'leo_retenir', annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, fn: retenirIA,
+    description: 'Ajoute une leçon au carnet quand l’utilisateur te corrige ou te donne une consigne durable. Une phrase courte et générale. Il peut la retirer.',
+    inputSchema: { type: 'object', properties: { lecon: { type: 'string' } }, required: ['lecon'] } },
+  { name: 'leo_conversations', annotations: lecture, fn: conversationsIA,
+    description: 'Ce que l’utilisateur et Léo se sont dit (mémoire locale). Option chercher : retrouve les échanges sur un sujet. Évite de lui reposer une question déjà réglée.',
+    inputSchema: { type: 'object', properties: { chercher: { type: 'string' } } } },
   { name: 'leo_souvenirs', annotations: lecture, fn: listeSouvenirs,
     description: 'Ce que Léo a retenu pour l’utilisateur en regardant des pages avec lui (offres et dates limites, contacts, étapes apprises dans des vidéos). Filtre optionnel « chercher ».',
     inputSchema: { type: 'object', properties: { chercher: { type: 'string' } } } },

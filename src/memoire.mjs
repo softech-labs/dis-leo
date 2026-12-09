@@ -1,0 +1,86 @@
+// La mémoire de Léo, gardée uniquement sur ta machine (~/.mandat) :
+//  - conversations.json : ce que vous vous êtes dit (les 400 derniers échanges) ;
+//  - lecons.json : le carnet de leçons. Une correction de ta part devient une leçon ;
+//    Léo relit les leçons utiles avant chaque tâche qu'il confie à un cerveau, et les autres IA aussi (MCP).
+import { randomUUID } from 'node:crypto';
+import { lireJson, ecrireJson } from './store.mjs';
+import { normaliser } from './comprendre.mjs';
+
+const CONV = 'conversations.json', LECONS = 'lecons.json';
+const MAX_CONV = 400, MAX_LECONS = 200;
+const VIDES = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'et', 'ou', 'a', 'au', 'aux', 'en', 'je', 'tu', 'il', 'on', 'me', 'te', 'se', 'ce', 'ca', 'que', 'qui', 'pour', 'pas', 'ne', 'plus', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'est', 'sur', 'dans', 'avec', 'moi', 'toi']);
+const mots = t => [...new Set(normaliser(String(t || '')).filter(m => m.length > 2 && !VIDES.has(m)))];
+const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+// ---------- Conversations ----------
+export function conversations() { return lireJson(CONV, []); }
+export function noter(moi, leo) {
+  if (!String(moi || '').trim()) return;
+  const l = conversations();
+  l.push({ quand: new Date().toISOString(), moi: court(masquer(moi), 600), leo: court(leo, 900) });
+  ecrireJson(CONV, l.slice(-MAX_CONV));
+}
+// On ne garde jamais une clé ou un mot de passe dans la mémoire.
+export function masquer(t) {
+  return String(t || '').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|[a-f0-9]{32}\.[\w]{8,})\b/gi, '[clé masquée]')
+    .replace(/(mot de passe|password|mdp)\s*[:=]?\s*\S+/gi, '$1 [masqué]');
+}
+function score(cible, motsQ) { const m = new Set(mots(cible)); return motsQ.reduce((s, x) => s + (m.has(x) ? 1 : 0), 0); }
+export function rechercherConversations(question, max = 5) {
+  const q = mots(question); if (!q.length) return [];
+  return conversations().map((e, i) => ({ e, s: score(e.moi + ' ' + e.leo, q) + i / 1e5 })).filter(x => x.s >= 1).sort((a, b) => b.s - a.s).slice(0, max).map(x => x.e);
+}
+
+// ---------- Carnet de leçons ----------
+export function lecons() { return lireJson(LECONS, []); }
+export function ajouterLecon(texte, { source = 'toi', sujet = '' } = {}) {
+  const t = court(masquer(texte), 300);
+  if (t.length < 4) throw new Error('Leçon trop courte.');
+  const l = lecons();
+  const m = mots(t);
+  // déjà dans le carnet (même idée) : on la renforce au lieu de la doubler
+  const proche = l.find(x => { const k = mots(x.texte); const commun = k.filter(w => m.includes(w)).length; return commun >= Math.max(3, Math.min(k.length, m.length) * .7); });
+  if (proche) { proche.fois = (proche.fois || 1) + 1; proche.maj = new Date().toISOString(); ecrireJson(LECONS, l); return proche; }
+  const n = { id: randomUUID().slice(0, 8), texte: t, source, sujet: court(sujet, 60), quand: new Date().toISOString(), fois: 1, relue: 0 };
+  l.unshift(n);
+  ecrireJson(LECONS, l.slice(0, MAX_LECONS));
+  return n;
+}
+export function oublierLecon(idOuNumero) {
+  const l = lecons();
+  const i = /^\d+$/.test(String(idOuNumero)) ? Number(idOuNumero) - 1 : l.findIndex(x => x.id === idOuNumero);
+  if (i < 0 || i >= l.length) return null;
+  const [x] = l.splice(i, 1); ecrireJson(LECONS, l); return x;
+}
+
+// Une phrase de l'utilisateur est-elle une correction ou une consigne à retenir ? Renvoie la leçon, ou null.
+const RETIENS = /^\s*(retiens|souviens-toi|n.?oublie (pas|jamais)|note bien|rappelle-toi|à l.?avenir|a l.?avenir|dor[ée]navant|d[ée]sormais|la prochaine fois)\s*(que|qu.|:|,)?\s*/i;
+const CORRIGE = /^\s*(non[ ,!.]+(tu|il faut|c.?est|je (veux|pr[ée]f[eè]re))|c.?est faux|pas comme [çc]a|tu t.?es tromp[ée]|erreur|je t.?ai d[ée]j[àa] dit|arr[êe]te de|ne fais plus|ne (me )?propose plus|jamais [çc]a|plut[ôo]t)\b/i;
+export function detecterLecon(message) {
+  const t = String(message || '').trim();
+  if (t.length < 8 || t.length > 400) return null;
+  if (RETIENS.test(t)) return { texte: t.replace(RETIENS, '').replace(/^./, c => c.toUpperCase()), source: 'toi' };
+  if (CORRIGE.test(t) && t.split(/\s+/).length >= 4) return { texte: t, source: 'correction' };
+  return null;
+}
+
+// ---------- Ce que Léo relit avant une tâche ----------
+// Compact : quelques leçons utiles et les derniers échanges, jamais plus de ~1 200 caractères (économie de jetons).
+export function contexte(tache = '', { echanges = 4, max = 1200 } = {}) {
+  const q = mots(tache);
+  const l = lecons();
+  const utiles = l.map((x, i) => ({ x, s: score(x.texte + ' ' + x.sujet, q) * 3 + (x.fois || 1) + (l.length - i) / l.length })).sort((a, b) => b.s - a.s).slice(0, 6).map(y => y.x);
+  if (utiles.length) { for (const x of utiles) x.relue = (x.relue || 0) + 1; ecrireJson(LECONS, l); }
+  const recents = conversations().slice(-echanges);
+  const anciens = q.length ? rechercherConversations(tache, 2).filter(e => !recents.includes(e)) : [];
+  let txt = '';
+  if (utiles.length) txt += 'Leçons à respecter (tirées des corrections de l’utilisateur) :\n' + utiles.map(x => '- ' + x.texte).join('\n') + '\n';
+  const fil = [...anciens, ...recents];
+  if (fil.length) txt += 'Échanges utiles :\n' + fil.map(e => `- Lui : ${court(e.moi, 160)} | Léo : ${court(e.leo, 160)}`).join('\n') + '\n';
+  return txt.slice(0, max);
+}
+
+export function texteLecons() {
+  const l = lecons();
+  return l.length ? l.slice(0, 30).map((x, i) => `${i + 1}. ${x.texte}${x.fois > 1 ? ` (rappelé ${x.fois} fois)` : ''}`).join('\n') : 'Le carnet de leçons est vide pour l’instant.';
+}

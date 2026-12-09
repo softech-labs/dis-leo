@@ -300,7 +300,18 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 export async function repondre(message) {
-  const r = await repondreBrut(message);
+  const M = await import('./memoire.mjs');
+  // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
+  const d = M.detecterLecon(message);
+  let r;
+  if (d?.source === 'toi') {
+    const l = M.ajouterLecon(d.texte, { source: 'toi' });
+    r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
+  } else {
+    r = await repondreBrut(message);
+    if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
+  }
+  try { M.noter(message, r?.texte); } catch {}
   try {
     if (!r?.cle) return r;
     const m = lireJson(MEMOIRE, {}); const avant = m[r.cle];
@@ -408,6 +419,18 @@ async function repondreBrut(message) {
       const [c] = ajouterCartes([M.proposer(m)]);
       return { texte: `Je te propose : ${M.proposer(m).titre}. Dis oui sur la carte.`, carte: c?.id, humeur: 'explique' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  }
+  // Le carnet de leçons et la mémoire des conversations
+  if (/(montre|affiche|liste|voir|lis)\w*.{0,15}(tes |ton |le |les )?(le[çc]ons|carnet)|qu.?(est-ce que tu as|as-tu) appris|ce que tu as appris/i.test(brut)) {
+    const M = await import('./memoire.mjs');
+    return { texte: `Mon carnet de leçons (je le relis avant chaque tâche) :\n${M.texteLecons()}\n\nPour en retirer une : « oublie la leçon 2 ». Pour en ajouter : « retiens que … ».`, humeur: 'explique' };
+  }
+  { const o = /oublie (la )?le[çc]on (n[°o]\s*)?(\d+)/i.exec(brut); if (o) { const M = await import('./memoire.mjs'); const x = M.oublierLecon(o[3]); return { texte: x ? `C’est oublié : « ${x.texte} ».` : 'Je ne trouve pas cette leçon. Dis « montre tes leçons » pour voir les numéros.', humeur: 'explique' }; } }
+  if (/de quoi (est-ce qu.)?on a parl[ée]|on (en )?a (d[ée]j[àa] )?parl[ée]|tu te souviens|rappelle-toi (de )?(notre|nos) (conversation|discussion|[ée]change)/i.test(brut)) {
+    const M = await import('./memoire.mjs');
+    const sujet = brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '').replace(/[?.!]+$/, '');
+    const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-6, -1).reverse();
+    return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : 'Je ne trouve rien là-dessus dans nos conversations.', humeur: 'explique' };
   }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);

@@ -244,9 +244,11 @@ export async function moteurLocal({ force = false } = {}) {
   return m;
 }
 
-export async function rediger(consigne, { repli, tache = 'general' } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true } = {}) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
+  // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
+  if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) consigne = `${c}\n---\n${consigne}`; } catch { /* mémoire illisible : on continue sans */ } }
   try {
     if (ia.fournisseur !== 'workers-ai') {
       const local = await moteurLocal();

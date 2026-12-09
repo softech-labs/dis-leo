@@ -16,7 +16,7 @@ import * as ext from './extension.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
-const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png' };
+const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png', '/archivo-latin.woff2': 'font/woff2', '/archivo-latin-ext.woff2': 'font/woff2' };
 
 function corps(req) {
   return new Promise((ok, ko) => {
@@ -56,6 +56,12 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         const reps = (await Promise.all(lot.map(sessionMcp))).filter(Boolean);
         if (!reps.length) { res.writeHead(202); return res.end(); }
         return json(200, Array.isArray(msg) ? reps : reps[0]);
+      }
+      // Les images de Léo (lion photo) : /leo/<nom>.png, noms simples uniquement
+      if (req.method === 'GET' && /^\/leo\/[a-z-]{1,30}\.png$/.test(u.pathname)) {
+        const f = fileURLToPath(new URL('../public' + u.pathname, import.meta.url));
+        try { const d = readFileSync(f); res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' }); return res.end(d); }
+        catch { return json(404, { erreur: 'Image introuvable' }); }
       }
       if (req.method === 'GET' && STATIQUES[u.pathname]) {
         const nom = u.pathname === '/favicon.ico' ? 'icone-192.png' : u.pathname.slice(1);

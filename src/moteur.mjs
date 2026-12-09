@@ -44,6 +44,7 @@ async function executer(carte) {
     // Travail long (installation, commande) : la carte passe « en cours », le travail la mettra à jour.
     return majCarte(carte.id, { statut: resultat?.enCours ? 'en-cours' : resultat?.aVerifier ? 'verifier' : 'fait', resultat });
   } catch (e) {
+    try { const { ajouterLecon } = await import('./memoire.mjs'); ajouterLecon(`Attention : « ${carte.titre} » a échoué (${String(e.message || e).slice(0, 140)}). Vérifier avant de reproposer.`, { source: 'echec', sujet: carte.module }); } catch {}
     return majCarte(carte.id, { statut: 'echec', erreur: String(e.message || e) });
   }
 }

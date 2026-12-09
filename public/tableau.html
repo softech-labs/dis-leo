@@ -8,105 +8,226 @@
 <link rel="icon" href="/icone-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icone-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#5b4fd6">
+<meta name="theme-color" content="#3d74c4">
 <meta name="description" content="Léo prépare. Tu décides. Il fait.">
 <style>
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(/archivo-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";font-style:normal;font-display:swap;font-weight:100 900;font-stretch:62% 125%;src:url(/archivo-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* Clair et net, avec un vrai ciel vivant : il dit l'heure, la saison et l'état de la connexion. La nuit, tout passe en sombre. */
 :root{
-  --ciel1:#e9f1ff; --ciel2:#fff6ea; --encre:#17203a; --doux:#5d6680; --ligne:rgba(23,32,58,.10);
-  --carte:rgba(255,255,255,.82); --verre:rgba(255,255,255,.62); --oui:#18a06b; --oui2:#12865a; --non:#c2414b;
-  --or:#f2a33a; --lilas:#8b7cf6; --ombre:0 10px 30px rgba(36,52,96,.10), 0 2px 6px rgba(36,52,96,.06);
-  --rond:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --fond:#f3f4f2; --surface:#ffffff; --surface2:#f7f8f6; --encre:#1b211e; --doux:#5d6862; --pale:#8a948e;
+  --ligne:rgba(24,36,30,.09); --ligne-forte:rgba(24,36,30,.18);
+  --vert:#2f7d4f; --vert2:#26683f; --vert-pale:#e5f1e9; --sur-vert:#fff;
+  --rouge:#c2412d; --ambre:#a86708;
+  --ombre:0 1px 2px rgba(20,30,25,.05),0 8px 24px -12px rgba(20,30,25,.14);
+  --ombre-haute:0 2px 4px rgba(20,30,25,.06),0 22px 44px -18px rgba(20,30,25,.25);
+  --police:"Archivo",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --ressort:cubic-bezier(.22,1,.36,1);
+  /* compatibilité avec les anciens noms */
+  --carte:var(--surface); --verre:var(--surface); --papier:var(--surface2); --oui:var(--vert); --oui2:var(--vert2); --non:var(--rouge); --or:var(--ambre); --lilas:var(--vert); --azur:var(--vert); --ciel1:#fff;
 }
-@media (prefers-color-scheme:dark){:root{
-  --ciel1:#0e1430; --ciel2:#1b1533; --encre:#eef1ff; --doux:#a5acc8; --ligne:rgba(255,255,255,.10);
-  --carte:rgba(30,36,66,.78); --verre:rgba(30,36,66,.55); --oui:#2fc489; --oui2:#25a874; --non:#ff7a85;
-  --ombre:0 10px 30px rgba(0,0,0,.35);
-}}
+html[data-theme=sombre]{
+  --fond:#0e1211; --surface:#161b19; --surface2:#1c2220; --encre:#e8ede9; --doux:#a1aca5; --pale:#76817b;
+  --ligne:rgba(255,255,255,.08); --ligne-forte:rgba(255,255,255,.16);
+  --vert:#4fb27a; --vert2:#63c58c; --vert-pale:rgba(79,178,122,.14); --sur-vert:#06140c; --rouge:#ef7a64; --ambre:#e3a64a;
+  --ombre:0 1px 2px rgba(0,0,0,.3),0 10px 28px -12px rgba(0,0,0,.6); --ombre-haute:0 24px 48px -18px rgba(0,0,0,.75);
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;min-height:100%}
-body{font:16px/1.55 var(--rond);color:var(--encre);background:linear-gradient(160deg,var(--ciel1),var(--ciel2)) fixed;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:-20%;pointer-events:none;background:
-  radial-gradient(circle at 15% 20%,rgba(255,255,255,.55),transparent 18%),
-  radial-gradient(circle at 80% 10%,rgba(255,255,255,.45),transparent 14%),
-  radial-gradient(circle at 60% 85%,rgba(255,255,255,.35),transparent 16%);animation:nuages 60s linear infinite alternate;opacity:.8}
-@keyframes nuages{to{transform:translate(4%,3%)}}
+body{font:15.5px/1.55 var(--police);color:var(--encre);background:var(--fond);overflow-x:hidden;-webkit-font-smoothing:antialiased;transition:background .8s,color .8s}
+::selection{background:var(--vert);color:var(--sur-vert)}
+input{caret-color:var(--vert)}
+*{scrollbar-width:thin;scrollbar-color:var(--ligne-forte) transparent}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--ligne-forte);border-radius:99px;border:3px solid transparent;background-clip:padding-box}
 button,input{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--lilas);outline-offset:2px;border-radius:10px}
+button{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--vert);outline-offset:3px;border-radius:10px}
+a{color:var(--vert);text-underline-offset:3px}
+h1,h2,h3{letter-spacing:-.015em}
+:is(.carte,.outil,.cerveau,.msg){font-variant-numeric:tabular-nums}
 
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:14px 28px;backdrop-filter:blur(14px);background:var(--verre);border-bottom:1px solid var(--ligne)}
-.marque{display:flex;align-items:center;gap:10px}
-.marque svg{width:38px;height:38px}
-.marque b{font-size:22px;letter-spacing:-.02em}
-.marque span{display:block;font-size:13px;color:var(--doux);margin-top:-4px}
-.pastilles{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.pastille{display:flex;align-items:center;gap:7px;font-size:13px;padding:6px 12px;border-radius:99px;background:var(--carte);border:1px solid var(--ligne)}
-.point{width:9px;height:9px;border-radius:50%;background:var(--oui);animation:pouls 2s infinite}
-.point.lente{background:var(--or)} .point.hors-ligne{background:var(--non);animation:none}
-@keyframes pouls{0%{box-shadow:0 0 0 0 rgba(24,160,107,.5)}70%{box-shadow:0 0 0 8px rgba(24,160,107,0)}100%{box-shadow:0 0 0 0 rgba(24,160,107,0)}}
-.bascule{display:flex;background:var(--carte);border:1px solid var(--ligne);border-radius:99px;padding:3px}
-.bascule button{border:0;background:none;padding:6px 14px;border-radius:99px;cursor:pointer;font-size:14px;color:var(--doux)}
-.bascule button[aria-pressed=true]{background:var(--encre);color:var(--ciel1)}
+/* ---------- le ciel vivant ---------- */
+.ciel-vivant{position:absolute;top:0;left:0;right:0;height:min(460px,60vh);z-index:0;overflow:hidden;pointer-events:none;
+  -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent)}
+.ciel-vivant canvas{width:100%;height:100%;display:block;background:linear-gradient(180deg,#3d74c4,#a9cdef)}
+html[data-theme=sombre] .ciel-vivant canvas{background:linear-gradient(180deg,#03050f,#0c1530)}
 
-.page{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;max-width:1240px;margin:0 auto;padding:24px 28px 60px;transition:grid-template-columns .5s cubic-bezier(.2,.8,.2,1)}
+/* ---------- en-tête : sur le ciel, puis blanc quand on descend ---------- */
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:16px;padding:16px clamp(16px,3vw,32px);color:#fff;transition:background .35s,color .35s,box-shadow .35s,border-color .35s;border-bottom:1px solid transparent}
+header.solide{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(12px);color:var(--encre);border-bottom-color:var(--ligne)}
+.marque{display:flex;align-items:center;gap:12px}
+.marque img{border-radius:12px!important;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.marque b{display:block;font-size:22px;line-height:1.05;font-weight:700;letter-spacing:-.02em;text-shadow:0 1px 10px rgba(0,30,60,.3)}
+.marque span{display:block;font-size:13px;font-weight:500;opacity:.9;text-shadow:0 1px 8px rgba(0,30,60,.3)}
+header.solide .marque b,header.solide .marque span{text-shadow:none}
+.pastilles{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.pastille{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;padding:7px 13px;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(8px)}
+header.solide .pastille{background:var(--surface2);border-color:var(--ligne);color:var(--doux)}
+.point{width:8px;height:8px;border-radius:50%;background:#5fd38d;box-shadow:0 0 0 3px rgba(95,211,141,.25)}
+.point.lente{background:#f0b44c;box-shadow:0 0 0 3px rgba(240,180,76,.25)} .point.hors-ligne{background:#ff8f78;box-shadow:0 0 0 3px rgba(255,143,120,.25)}
+.bascule{display:flex;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:3px;backdrop-filter:blur(8px)}
+header.solide .bascule{background:var(--surface2);border-color:var(--ligne)}
+.bascule button{border:0;background:none;padding:7px 14px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;color:inherit;opacity:.85;transition:background .25s,opacity .2s,box-shadow .25s}
+.bascule button:hover{opacity:1}
+.bascule button[aria-pressed=true]{background:var(--surface);color:var(--encre);opacity:1;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* ---------- mise en page ---------- */
+.page{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:clamp(18px,2.4vw,32px);max-width:1240px;margin:0 auto;padding:clamp(56px,9vh,96px) clamp(14px,3vw,32px) 80px;transition:grid-template-columns .6s var(--ressort)}
 body.discuter .page{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}
-body.discuter .tableau{opacity:.55}
-.tableau{transition:opacity .4s}
+body.discuter .tableau{opacity:.6}
+.tableau{transition:opacity .4s;min-width:0}
+.salut{margin:0 0 18px;color:#fff;font-size:clamp(26px,3vw,36px);line-height:1.1;font-weight:700;letter-spacing:-.025em;text-shadow:0 2px 16px rgba(0,30,60,.35)}
+.salut small{display:block;font-size:15px;font-weight:500;letter-spacing:0;margin-top:6px;opacity:.92}
 
-.lanceurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:22px}
-.lanceur{text-align:left;cursor:pointer;border:1px solid var(--ligne);background:var(--carte);border-radius:18px;padding:14px 16px;box-shadow:var(--ombre);transition:transform .2s}
-.actions .danger{background:#fff;color:#b42318;border:1px solid #f3b7b0}
-.actions .danger[data-arme]{background:#b42318;color:#fff}
+.lanceurs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 28px}
+.lanceur{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;border:1px solid var(--ligne);background:var(--surface);color:var(--encre);border-radius:14px;padding:9px 15px 9px 10px;box-shadow:var(--ombre);transition:transform .3s var(--ressort),border-color .2s,box-shadow .3s}
+.lanceur:hover{transform:translateY(-2px);box-shadow:var(--ombre-haute)}
+.lanceur:active{transform:scale(.98)}
+.lanceur svg{width:32px;height:32px;padding:6px;flex:none;border-radius:9px;color:var(--vert);background:var(--vert-pale)}
+.lanceur b{display:block;font-size:14.5px;font-weight:650;line-height:1.2}
+.lanceur small{display:block;color:var(--doux);font-size:12.5px;line-height:1.25}
+.lanceur[aria-pressed="true"]{border-color:var(--vert);box-shadow:0 0 0 1px var(--vert),var(--ombre)}
 .lanceurs.replie .cache{display:none}
-.lanceur[aria-pressed="true"]{border-color:var(--lilas);box-shadow:0 0 0 2px color-mix(in srgb,var(--lilas) 35%,transparent),var(--ombre)}
-.barre{display:flex;align-items:center;gap:10px;margin:4px 0 6px;color:var(--doux);font-size:13px}
-.barre button,h2 .effacer,.voir{border:1px solid var(--ligne);background:var(--carte);color:var(--doux);padding:6px 12px;border-radius:10px;cursor:pointer;font-size:13px}
+.lanceur.plus svg{background:var(--surface2);color:var(--doux)}
+.dossier{display:flex;gap:8px;margin:-14px 0 24px}
+.dossier input{flex:1;padding:11px 14px;border-radius:12px;border:1px solid var(--ligne-forte);background:var(--surface)}
+
+.barre{display:flex;align-items:center;gap:10px;margin:0 0 4px;color:var(--doux);font-size:13.5px}
+.barre button,h2 .effacer,.voir{border:1px solid var(--ligne-forte);background:var(--surface);color:var(--doux);padding:6px 12px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:500;transition:background .2s,color .2s}
+.barre button:hover,h2 .effacer:hover,.voir:hover{color:var(--encre);background:var(--surface2)}
 .barre button{margin-left:auto}
-.barre button[data-arme],h2 .effacer[data-arme]{background:#b42318;border-color:#b42318;color:#fff}
-h2 .effacer{margin-left:6px}
-h2 .replier{border:0;background:none;color:var(--doux);cursor:pointer;font-size:13px;padding:4px}
-.voir{display:block;margin:0 auto 14px;width:100%}
-.lanceur:hover{transform:translateY(-3px)}
-.lanceur svg{width:26px;height:26px;color:var(--lilas)}
-.lanceur b{display:block;font-size:15px;margin-top:6px}
-.lanceur small{color:var(--doux);font-size:13px}
-.dossier{display:flex;gap:8px;margin:-8px 0 22px}
-.dossier input{flex:1;padding:10px 14px;border-radius:12px;border:1px solid var(--ligne);background:var(--carte)}
+.barre button[data-arme],h2 .effacer[data-arme]{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.voir{display:block;margin:2px 0 18px;width:100%}
 
-h2{font-size:15px;font-weight:650;color:var(--doux);margin:26px 0 10px;display:flex;align-items:center;gap:10px}
-h2 .compte{background:var(--encre);color:var(--ciel1);font-size:12px;padding:1px 8px;border-radius:99px}
-h2 .tout{margin-left:auto;border:0;background:var(--oui);color:#fff;padding:6px 12px;border-radius:10px;cursor:pointer;font-size:13px}
-.carte{position:relative;background:var(--carte);border:1px solid var(--ligne);border-radius:20px;padding:16px 18px;margin-bottom:12px;box-shadow:var(--ombre);transition:transform .25s,outline-color .3s;outline:3px solid transparent}
-.carte.entree{animation:entree .5s cubic-bezier(.2,.8,.2,1) both}
-@keyframes entree{from{opacity:0;transform:translateY(14px) scale(.98)}}
-.carte:hover{transform:translateY(-2px)}
-.carte.montree{outline-color:var(--or);transform:scale(1.015)}
-.carte h3{margin:0 0 4px;font-size:16px;font-weight:650}
-.carte p{margin:0 0 10px;color:var(--doux);font-size:15px}
-.carte details{font-size:13px;color:var(--doux);margin:0 0 12px;word-break:break-all}
-.carte summary{cursor:pointer}
-.etat{font-size:13px;color:var(--or)}
-.actions{display:flex;gap:8px}
-.actions button{border:1px solid var(--ligne);background:transparent;padding:8px 16px;border-radius:12px;cursor:pointer;transition:transform .15s}
-.actions button:active{transform:scale(.95)}
-.actions{flex-wrap:wrap}.actions button{white-space:nowrap}
-.actions .oui{background:var(--oui);border-color:var(--oui);color:#fff}
-.actions .oui:hover{background:var(--oui2)}
-.actions .non{color:var(--non)}
-.carte.part{animation:part .45s ease forwards}
-@keyframes part{to{opacity:0;transform:translateX(40px) scale(.96)}}
-.vide{text-align:center;color:var(--doux);padding:40px 10px}
+#cartes>h2{display:flex;align-items:center;gap:10px;margin:30px 0 10px;font-size:15px;font-weight:650;color:var(--encre)}
+#cartes>h2:first-child{margin-top:8px}
+h2 .compte{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;background:var(--surface2);border:1px solid var(--ligne);color:var(--doux);font-size:12px;font-weight:600;border-radius:99px}
+h2 .tout{margin-left:auto;border:0;background:var(--vert);color:var(--sur-vert);padding:7px 13px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600}
+h2 .replier{border:0;background:none;color:var(--pale);cursor:pointer;font-size:12px;width:22px;padding:0}
 
-.panneau{position:sticky;top:84px;height:calc(100vh - 110px);display:flex;flex-direction:column;background:var(--verre);backdrop-filter:blur(16px);border:1px solid var(--ligne);border-radius:28px;box-shadow:var(--ombre);overflow:hidden}
-.scene{height:210px;flex:none}
-#lion{position:fixed;width:190px;height:190px;z-index:20;transition:left .9s cubic-bezier(.3,1.3,.4,1),top .9s cubic-bezier(.3,1.3,.4,1),width .5s,height .5s;cursor:pointer;filter:drop-shadow(0 18px 18px rgba(40,60,120,.18))}
+.carte{position:relative;background:var(--surface);color:var(--encre);border:1px solid var(--ligne);border-radius:16px;padding:18px 20px 16px;margin-bottom:10px;box-shadow:var(--ombre);transition:transform .35s var(--ressort),box-shadow .35s,border-color .3s}
+.carte:hover{box-shadow:var(--ombre-haute)}
+.carte.entree{animation:entree .6s var(--ressort) both}
+@keyframes entree{from{opacity:0;transform:translateY(12px)}}
+.carte.montree{border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale),var(--ombre-haute)}
+.carte h3{margin:0 0 4px;font-size:17px;line-height:1.3;font-weight:650;text-wrap:balance}
+.carte p{margin:0 0 12px;color:var(--doux);font-size:15px;max-width:68ch}
+.carte details{font-size:13px;color:var(--doux);margin:0 0 14px;overflow-wrap:anywhere;background:var(--surface2);border-radius:10px;padding:8px 12px}
+.carte summary{cursor:pointer;font-weight:600;color:var(--encre)}
+.etat{font-size:13.5px;color:var(--ambre);font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions button{border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap;transition:transform .2s var(--ressort),background .2s,border-color .2s}
+.actions button:hover{background:var(--surface2)}
+.actions button:active{transform:scale(.96)}
+.actions .oui{background:var(--vert);border-color:var(--vert);color:var(--sur-vert);padding-inline:22px}
+.actions .oui:hover{background:var(--vert2);border-color:var(--vert2)}
+.actions .non{color:var(--rouge)}
+.actions .danger{color:var(--rouge);border-color:color-mix(in srgb,var(--rouge) 45%,transparent)}
+.actions .danger[data-arme]{background:var(--rouge);color:#fff}
+.suivi small{color:var(--doux)}
+/* moment signature : la carte acceptée s'élève et se dissout vers le ciel */
+.carte.envol{animation:envol .75s cubic-bezier(.5,0,.2,1) forwards;pointer-events:none}
+@keyframes envol{0%{transform:none}30%{transform:translateY(4px) scale(.985);box-shadow:0 0 0 2px var(--vert),var(--ombre)}100%{transform:translateY(-70px) scale(.96);opacity:0;filter:blur(8px)}}
+.carte.chute{animation:ecarte .45s var(--ressort) forwards;pointer-events:none}
+@keyframes ecarte{to{opacity:0;transform:translateX(-36px)}}
+.carte.part{animation:part .45s var(--ressort) forwards;pointer-events:none}
+@keyframes part{to{opacity:0;transform:translateX(36px)}}
+.vide{text-align:center;color:var(--doux);padding:56px 10px;font-size:16px}
+
+/* ---------- le panneau de Léo ---------- */
+.panneau{position:sticky;top:84px;height:calc(100vh - 104px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--ligne);border-radius:22px;box-shadow:var(--ombre-haute);overflow:hidden}
+.scene{height:210px;flex:none;position:relative;overflow:hidden}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scene::after{content:"";position:absolute;inset:auto 0 0 0;height:70px;background:linear-gradient(180deg,transparent,var(--surface))}
+#lion{position:fixed;width:176px;height:176px;z-index:20;transition:left .9s cubic-bezier(.3,1.3,.4,1),top .9s cubic-bezier(.3,1.3,.4,1),width .5s,height .5s,transform .35s var(--ressort);cursor:pointer;filter:drop-shadow(0 16px 18px rgba(0,20,40,.32))}
 #lion svg{width:100%;height:100%;overflow:visible}
-.bulle-pense{position:absolute;right:6px;top:2px;font-size:24px;letter-spacing:2px;color:var(--lilas);opacity:0;transition:opacity .3s}
+.bulle-pense{position:absolute;right:6px;top:2px;font-size:24px;letter-spacing:2px;color:#fff;opacity:0;transition:opacity .3s;text-shadow:0 2px 6px rgba(0,0,0,.3)}
 #lion.reflechit .bulle-pense{opacity:1;animation:points 1s steps(4) infinite}
 @keyframes points{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 
-.guide{margin:4px 0 10px;padding:12px 14px;border:1px solid var(--lilas);border-radius:16px;background:color-mix(in srgb,var(--lilas) 7%,var(--carte))}
-.guide .illus{margin:2px 0 10px;background:#fff;border-radius:12px;padding:6px}#fil>.illus{background:#fff;border-radius:14px;padding:8px;margin:4px 0 12px;max-width:540px;box-shadow:var(--ombre)}#fil>.illus .ill{width:100%;height:auto;display:block}.guide .ill{width:100%;height:auto;display:block}
+.guide{margin:6px 0 12px;padding:14px;border-radius:14px;background:var(--surface2);border:1px solid var(--ligne)}
+.guide .illus{margin:2px 0 12px;background:#fff;border-radius:10px;padding:8px}
+#fil>.illus{background:#fff;border-radius:12px;padding:10px;margin:4px 0 14px;max-width:540px;border:1px solid var(--ligne)}
+#fil>.illus .ill,.guide .ill{width:100%;height:auto;display:block}
+.guide .progres{display:flex;gap:6px;margin-bottom:12px}.guide .progres span{flex:1;height:4px;border-radius:9px;background:var(--ligne-forte)}.guide .progres span.ok{background:var(--vert)}
+.guide .boutons{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.guide button{border:1px solid var(--ligne-forte);background:var(--surface);padding:8px 13px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600}
+.guide .ouvrir{background:var(--encre);border-color:var(--encre);color:var(--fond)}.guide .fait{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}.guide .stop{color:var(--doux);border-color:transparent;background:transparent}.guide small{color:var(--doux)}
+
+.fil{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 16px 10px;scroll-behavior:smooth}
+.msg{max-width:88%;padding:10px 14px;border-radius:16px;margin:8px 0;font-size:15px;animation:apparait .35s var(--ressort) both;white-space:pre-line;overflow-wrap:anywhere;word-break:break-word}
+@keyframes apparait{from{opacity:0;transform:translateY(6px)}}
+.msg.lion{background:var(--surface2);border:1px solid var(--ligne);border-bottom-left-radius:5px}
+.msg.moi{margin-left:auto;background:var(--vert);color:var(--sur-vert);border-bottom-right-radius:5px}
+.puces{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px}
+.puces button{font-size:13px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:99px;padding:6px 12px;cursor:pointer;transition:background .2s,border-color .2s}
+.puces button:hover{background:var(--vert-pale);border-color:var(--vert)}
+form.ecrire{display:flex;gap:8px;padding:12px 14px 14px;border-top:1px solid var(--ligne)}
+form.ecrire input{flex:1;border:1px solid var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:11px 14px;transition:border-color .2s,box-shadow .2s}
+form.ecrire input:focus{outline:none;border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale)}
+form.ecrire button{border:0;background:var(--vert);color:var(--sur-vert);border-radius:12px;width:46px;cursor:pointer;display:grid;place-items:center;transition:transform .2s var(--ressort),background .2s}
+form.ecrire button:hover{background:var(--vert2)}
+form.ecrire button svg{width:20px;height:20px}
+form.ecrire button:active{transform:scale(.92)}
+
+@media (max-width:900px){
+  .page,body.discuter .page{grid-template-columns:1fr;padding-top:24px}
+  .panneau{position:relative;top:0;height:560px}
+  #lion{width:124px;height:124px}
+  .scene{height:160px}
+  header{padding:12px 14px;flex-wrap:wrap;gap:10px}
+  .pastilles{width:100%;justify-content:space-between}
+  #eco{display:none!important}
+  .bascule{flex:1}.bascule button{flex:1;padding:9px 6px}
+  .lanceurs{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 24px;padding:2px 14px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .lanceurs::-webkit-scrollbar{display:none}
+  .lanceur{scroll-snap-align:start;flex:none}
+  .lanceurs.replie .cache{display:flex}
+  .lanceur.plus{display:none}
+  .actions button{flex:1 1 auto;min-height:46px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- équipement ---------- */
+.equip-tete{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px;color:var(--doux);font-size:14.5px}
+.equip-tete b{color:var(--encre);font-weight:700}
+#equip>.note-prix{color:var(--doux)}
+.equip-section{display:flex;align-items:baseline;gap:10px;margin:30px 0 12px;font-size:17px;font-weight:650}
+.equip-section small{font-size:13.5px;font-weight:400;color:var(--doux)}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.outil{background:var(--surface);border:1px solid var(--ligne);border-radius:16px;padding:16px;box-shadow:var(--ombre);display:flex;flex-direction:column;gap:8px;transition:box-shadow .3s}
+.outil:hover{box-shadow:var(--ombre-haute)}
+.outil .haut{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--surface2);border:1px solid var(--ligne);display:grid;place-items:center;overflow:hidden;flex:none;font-weight:700;color:var(--doux)}
+.logo img{width:26px;height:26px;object-fit:contain}
+.outil h3{margin:0;font-size:16px;font-weight:650}
+.outil small{color:var(--doux);font-size:12.5px}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--surface2);border:1px solid var(--ligne);color:var(--doux);margin:0 4px 2px 0}
+.badge.ok{background:var(--vert-pale);border-color:transparent;color:var(--vert)}.badge.payant{background:rgba(168,103,8,.1);border-color:transparent;color:var(--ambre)}.badge.inutile{opacity:.8}
+.outil.inutile{opacity:.7}
+.outil p{margin:0;color:var(--doux);font-size:14px}
+.outil .prix{font-size:13.5px;color:var(--encre);font-weight:600}
+.outil details{font-size:13.5px;color:var(--doux)}.outil summary{cursor:pointer;color:var(--encre);font-weight:600}
+.outil code{font-size:12px;background:var(--surface2);padding:2px 6px;border-radius:6px;word-break:break-all}
+.outil .agir{margin-top:auto;display:flex;gap:8px;align-items:center}
+.outil .agir button{border:0;background:var(--vert);color:var(--sur-vert);font-weight:600;padding:9px 15px;border-radius:10px;cursor:pointer}
+.outil .agir button:hover{background:var(--vert2)}
+.outil .agir button[disabled]{background:var(--vert-pale);color:var(--vert);cursor:default}
+.outil .agir button.second{background:var(--surface);color:var(--doux);border:1px solid var(--ligne-forte)}
+.manque{font-size:13px;color:var(--ambre);font-weight:600}
+.cerveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.cerveau{background:var(--surface);border:1px solid var(--ligne);border-radius:16px;padding:15px;box-shadow:var(--ombre);display:flex;flex-direction:column;gap:6px}
+.cerveau h3{margin:0;font-size:16px;font-weight:650}.cerveau p{margin:0;font-size:13.5px;color:var(--doux)}
+.cerveau .gros{font-size:15.5px;font-weight:650;color:var(--encre)}
+.note-prix{font-size:13px;color:var(--doux);margin:6px 0 0}
+.prog{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--vert);border-radius:99px;transition:width .4s}
+.prog.indef i{width:35%!important;animation:indef 1.3s ease-in-out infinite}
+@keyframes indef{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.journal{font:12px/1.45 ui-monospace,Consolas,monospace;color:var(--doux);max-height:72px;overflow:hidden;white-space:pre-wrap;word-break:break-all}
+
 .ill .anneau{animation:anneau 1.6s ease-in-out infinite}.ill .anneau2{animation:anneau 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes anneau{0%,100%{opacity:.25}50%{opacity:1}}
 .ill .curseur{animation:curseur 3s ease-in-out infinite}@keyframes curseur{0%{transform:translate(120px,100px)}60%,100%{transform:translate(262px,52px)}}
@@ -120,78 +241,46 @@ h2 .tout{margin-left:auto;border:0;background:var(--oui);color:#fff;padding:6px 
 .ill .fleche{animation:fleche 1.4s ease-in-out infinite}@keyframes fleche{0%,100%{transform:translateX(0)}50%{transform:translateX(8px)}}
 .ill .ok{animation:okk 2.8s infinite}@keyframes okk{0%,60%{opacity:0}70%,100%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ill *{animation:none!important}}
-.guide .progres{display:flex;gap:6px;margin-bottom:10px}.guide .progres span{flex:1;height:5px;border-radius:9px;background:var(--ligne)}.guide .progres span.ok{background:var(--lilas)}
-.guide .boutons{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.guide button{border:1px solid var(--ligne);background:var(--carte);padding:8px 12px;border-radius:11px;cursor:pointer;font-size:14px}
-.guide .ouvrir{background:var(--lilas);border-color:var(--lilas);color:#fff}.guide .fait{background:var(--oui);border-color:var(--oui);color:#fff}.guide .stop{color:var(--doux)}.guide small{color:var(--doux)}
-.fil{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 18px 10px;scroll-behavior:smooth}
-.msg{max-width:88%;padding:10px 14px;border-radius:18px;margin:8px 0;font-size:15px;animation:entree .35s both;white-space:pre-line;overflow-wrap:anywhere;word-break:break-word}
-.msg.lion{background:var(--carte);border:1px solid var(--ligne);border-bottom-left-radius:6px}
-.msg.moi{margin-left:auto;background:var(--encre);color:var(--ciel1);border-bottom-right-radius:6px}
-.puces{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 10px}
-.puces button{font-size:13px;border:1px solid var(--ligne);background:var(--carte);border-radius:99px;padding:6px 12px;cursor:pointer}
-.puces button:hover{border-color:var(--lilas)}
-form.ecrire{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--ligne)}
-form.ecrire input{flex:1;border:1px solid var(--ligne);background:var(--carte);border-radius:14px;padding:11px 14px}
-form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14px;padding:0 16px;cursor:pointer;font-size:18px}
-
-@media (max-width:900px){
-  .page,body.discuter .page{grid-template-columns:1fr}
-  .panneau{position:relative;top:0;height:540px}
-  #lion{width:130px;height:130px}
-  header{padding:12px 16px}.page{padding:16px}
-}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-
-/* ---- équipement ---- */
-.equip-tete{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;color:var(--doux);font-size:15px}
-.equip-tete b{color:var(--encre)}
-.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.outil{background:var(--carte);border:1px solid var(--ligne);border-radius:20px;padding:16px;box-shadow:var(--ombre);display:flex;flex-direction:column;gap:8px}
-.outil .haut{display:flex;align-items:center;gap:12px}
-.logo{width:42px;height:42px;border-radius:12px;background:#fff;display:grid;place-items:center;overflow:hidden;flex:none;border:1px solid var(--ligne);font-weight:700;color:#5b4fd6}
-.logo img{width:30px;height:30px;object-fit:contain}
-.outil h3{margin:0;font-size:16px}
-.outil small{color:var(--doux);font-size:12.5px}
-.badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:rgba(139,124,246,.14);color:#5b4fd6;margin-right:4px}
-.badge.ok{background:rgba(24,160,107,.14);color:#12865a}.badge.payant{background:rgba(242,163,58,.16);color:#a5640b}
-.outil p{margin:0;color:var(--doux);font-size:14px}
-.outil details{font-size:13.5px;color:var(--doux)}.outil summary{cursor:pointer;color:var(--lilas);font-weight:600}
-.outil code{font-size:12px;background:rgba(23,32,58,.06);padding:2px 6px;border-radius:6px;word-break:break-all}
-.outil .agir{margin-top:auto;display:flex;gap:8px;align-items:center}
-.outil .agir button{border:0;background:var(--oui);color:#fff;padding:8px 14px;border-radius:12px;cursor:pointer}
-.outil .agir button[disabled]{background:transparent;color:var(--oui);border:1px solid var(--ligne);cursor:default}
-.manque{font-size:13px;color:#a5640b}
-.badge.inutile{background:rgba(23,32,58,.07);color:var(--doux)}
-.outil.inutile{opacity:.72}
-.outil .prix{font-size:13.5px;color:var(--encre);margin:0}
-.outil .agir button.second{background:transparent;color:var(--doux);border:1px solid var(--ligne)}
-.equip-section{margin:22px 0 10px;font-size:17px;display:flex;align-items:baseline;gap:8px}
-.equip-section small{color:var(--doux);font-weight:400;font-size:13.5px}
-.cerveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
-.cerveau{background:var(--carte);border:1px solid var(--ligne);border-radius:18px;padding:14px;box-shadow:var(--ombre);display:flex;flex-direction:column;gap:6px}
-.cerveau h3{margin:0;font-size:15px}.cerveau p{margin:0;font-size:13.5px;color:var(--doux)}
-.cerveau .gros{font-size:15px;color:var(--encre);font-weight:600}
-.note-prix{font-size:13px;color:var(--doux);margin:4px 0 0}
-.prog{height:8px;border-radius:99px;background:rgba(23,32,58,.08);overflow:hidden}
-.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--lilas),var(--oui));border-radius:99px;transition:width .4s}
-.prog.indef i{width:35%!important;animation:indef 1.3s ease-in-out infinite}
-@keyframes indef{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
-.journal{font:12px/1.45 ui-monospace,Consolas,monospace;color:var(--doux);max-height:72px;overflow:hidden;white-space:pre-wrap;word-break:break-all}
-/* ---- le lion ---- */
-#lion .tete{transform-origin:110px 120px;animation:flotte 5s ease-in-out infinite}
+/* ---- Léo, le lion à crinière de nuages ---- */
+/* Les couleurs des nuages suivent le temps : blanc lumineux (connexion stable), gris (lente), orage (coupée), lune (nuit), soleil couchant */
+#lion{--n1:#ffffff;--n2:#eef3fa;--n3:#bfcde2;--b1:#ffffff;--b2:#f7eee0;--b3:#e3c99c;--ombre:rgba(70,95,140,.35)}
+#lion[data-ciel=chaud]{--n1:#fff7ee;--n2:#ffe0c6;--n3:#d9a08f;--b2:#ffe2c4;--b3:#e7ad7f}
+#lion[data-ciel=nuit]{--n1:#f1f3ff;--n2:#c9d1f0;--n3:#6f7cab;--b2:#d8dcf2;--b3:#9aa2c7;--ombre:rgba(20,25,60,.55)}
+html[data-meteo=nuage] #lion{--n1:#f4f6f9;--n2:#d6dce5;--n3:#8f9bad;--b2:#e6e2da;--b3:#b5aa98;--ombre:rgba(60,70,90,.4)}
+html[data-meteo=orage] #lion{--n1:#c9ced8;--n2:#8a93a3;--n3:#454e5e;--b1:#d2d6de;--b2:#979ba5;--b3:#5a5f6c;--ombre:rgba(20,25,35,.6)}
+#lion stop{transition:stop-color 2.5s}
+#lion .leo-meteo{position:absolute;left:-15%;top:-10%;width:130%;height:150%;pointer-events:none}
+#lion .tete{transform-origin:110px 120px;animation:flotte 5s ease-in-out infinite;transition:transform .8s var(--ressort)}
 @keyframes flotte{50%{transform:translateY(-6px) rotate(-1.5deg)}}
-.criniere ellipse{fill:url(#nuage);transform-box:fill-box;transform-origin:center;animation:respire 4s ease-in-out infinite}
-@keyframes respire{50%{transform:scale(1.07)}}
-#lion.reflechit .criniere{animation:pense 2.4s linear infinite}
-#lion.reflechit .criniere ellipse{fill:url(#nuageOr)}
-.criniere .ext{fill:url(#nuageBord)}
-@keyframes pense{to{filter:hue-rotate(360deg)}}
+.criniere circle{transform-box:fill-box;transform-origin:center;animation:respire 4s ease-in-out infinite}
+@keyframes respire{50%{transform:scale(1.08)}}
+.criniere .int{fill:url(#nuage)}.criniere .ext{fill:url(#nuageBord)}
+/* connexion lente : les nuages s'alourdissent, il regarde le ciel, inquiet */
+html[data-meteo=nuage] #lion .tete{animation-duration:7s}
+html[data-meteo=nuage] .criniere circle{animation-duration:6.5s}
+html[data-meteo=nuage] #lion .sourcil.g{transform:translateY(-3px) rotate(-6deg)}
+html[data-meteo=nuage] #lion .sourcil.d{transform:translateY(-3px) rotate(6deg)}
+/* coupée : nuage d'orage, tête basse, il pleut de sa crinière */
+html[data-meteo=orage] #lion .tete{animation:none;transform:translateY(5px) rotate(-4deg)}
+html[data-meteo=orage] .criniere circle{animation-duration:8s}
+html[data-meteo=orage] #lion .sourcil{transform:rotate(-12deg)}
+html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
+#lion.eclair svg{filter:brightness(1.7) drop-shadow(0 0 14px rgba(220,235,255,.9))}
+#lion.ebroue .tete{animation:ebroue .9s cubic-bezier(.36,.07,.19,.97)!important}
+@keyframes ebroue{10%,50%,90%{transform:rotate(-9deg)}30%,70%{transform:rotate(9deg)}100%{transform:none}}
+/* il parle : la crinière vibre avec la voix */
+#lion.parle .criniere{animation:voix .32s ease-in-out infinite alternate;transform-origin:110px 118px}
+@keyframes voix{to{transform:scale(1.025)}}
+/* il réfléchit : un rayon de soleil traverse ses nuages */
+#lion.reflechit .criniere .int{fill:url(#nuageOr)}
+#lion.reflechit .criniere{animation:pense 2.6s ease-in-out infinite;transform-origin:110px 118px}
+@keyframes pense{50%{transform:rotate(4deg) scale(1.02)}}
 #lion.joie .tete{animation:saute .6s ease 2}
 @keyframes saute{40%{transform:translateY(-16px) scale(1.05)}}
 #lion.question .tete,#lion.desole .tete{animation:none;transform:rotate(-8deg)}
 #lion.desole .sourcil{transform:rotate(-14deg)}
 #lion.question .sourcil.g{transform:translateY(-6px) rotate(-8deg)}
-.sourcil{transform-box:fill-box;transform-origin:center;transition:transform .3s}
+.sourcil{transform-box:fill-box;transform-origin:center;transition:transform .4s}
 .oeil{transform-box:fill-box;transform-origin:center}
 .oeil.cligne{animation:cligne .18s ease}
 @keyframes cligne{50%{transform:scaleY(.08)}}
@@ -201,6 +290,7 @@ form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14p
 </style>
 </head>
 <body>
+<div class="ciel-vivant" aria-hidden="true"><canvas id="ciel"></canvas></div>
 <header>
   <div class="marque">
     <img src="/icone.svg" alt="" width="40" height="40" style="border-radius:11px">
@@ -209,6 +299,7 @@ form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14p
   <div class="pastilles">
     <span class="pastille"><span class="point" id="point"></span><span id="reseau">Connexion…</span></span>
     <span class="pastille" id="eco" hidden></span>
+    <button class="pastille" id="theme" type="button">Auto</button>
     <div class="bascule" role="group" aria-label="Mode">
       <button id="mDecider" aria-pressed="true">Décider</button>
       <button id="mDiscuter" aria-pressed="false">Discuter</button>
@@ -219,6 +310,7 @@ form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14p
 
 <div class="page">
   <main class="tableau">
+    <h1 class="salut" id="salut">Bonjour<small>Voici ce que Léo a préparé pour toi. Tu décides.</small></h1>
     <div class="lanceurs replie">
       <button class="lanceur" data-dire="Trie mes mails" data-module="mails"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><b>Trier mes mails</b><small>Par expéditeur, sans les lire</small></button>
       <button class="lanceur" data-dire="Cherche des offres d'emploi" data-module="emploi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><b>Chercher des offres</b><small>Selon ton profil</small></button>
@@ -241,28 +333,34 @@ form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14p
   </main>
 
   <aside class="panneau" aria-label="Discussion avec Léo">
-    <div class="scene" id="scene"></div>
+    <div class="scene" id="scene"><canvas id="cielScene"></canvas></div>
     <div class="fil" id="fil" aria-live="polite"></div>
     <div class="puces" id="puces">
       <button>Qu'est-ce qui m'attend ?</button><button>Vérifie la santé de mon ordinateur</button><button>De quoi as-tu besoin ?</button><button>Montre mes applications</button><button>Cherche sur le web : nouveautés IA locale</button>
     </div>
-    <form class="ecrire" id="fEcrire"><input id="saisie" placeholder="Parle à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer">➤</button></form>
+    <form class="ecrire" id="fEcrire"><input id="saisie" placeholder="Parle à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
   </aside>
 </div>
 
-<div id="lion" role="img" aria-label="Léo, le petit lion">
+<div id="lion" role="img" aria-label="Léo, le petit lion à crinière de nuages">
   <span class="bulle-pense">•••</span>
+  <canvas class="leo-meteo" width="260" height="300" aria-hidden="true"></canvas>
   <svg viewBox="0 0 220 220">
     <defs>
-      <radialGradient id="nuage" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".65" stop-color="#f2f6fd"/><stop offset="1" stop-color="#d6e1f3"/></radialGradient>
-      <radialGradient id="nuageBord" cx="30%" cy="30%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fbf3e4"/><stop offset="1" stop-color="#f1d9ae"/></radialGradient>
-      <radialGradient id="nuageOr" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff7df"/><stop offset=".6" stop-color="#ffd27a"/><stop offset="1" stop-color="#f29b4b"/></radialGradient>
+      <radialGradient id="nuage" cx="34%" cy="28%" r="80%"><stop offset="0" style="stop-color:var(--n1)"/><stop offset=".55" style="stop-color:var(--n2)"/><stop offset="1" style="stop-color:var(--n3)"/></radialGradient>
+      <radialGradient id="nuageBord" cx="30%" cy="26%" r="85%"><stop offset="0" style="stop-color:var(--b1)"/><stop offset=".6" style="stop-color:var(--b2)"/><stop offset="1" style="stop-color:var(--b3)"/></radialGradient>
+      <radialGradient id="nuageOr" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#ffe2a6"/><stop offset="1" stop-color="#e9ae6a"/></radialGradient>
       <radialGradient id="visage" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fffdf8"/><stop offset="1" stop-color="#efe6d6"/></radialGradient>
       <radialGradient id="pupille" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#3a4566"/><stop offset="1" stop-color="#121729"/></radialGradient>
+      <!-- des bords de nuage vrais : bosselés, doux, qui bougent lentement -->
+      <filter id="cotonneux" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence id="nuageBruit" type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="7" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="10" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation=".7"/></filter>
+      <filter id="flou" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
     </defs>
     <ellipse cx="110" cy="212" rx="58" ry="8" fill="rgba(40,60,120,.12)"/>
     <g class="tete">
-      <g class="criniere" id="criniere"></g>
+      <g class="criniere" id="criniere" filter="url(#cotonneux)"></g>
+      <circle cx="110" cy="124" r="60" style="fill:var(--ombre)" filter="url(#flou)"/>
+
       <circle cx="74" cy="74" r="13" fill="url(#visage)"/><circle cx="74" cy="74" r="6" fill="#f2b9a6"/>
       <circle cx="146" cy="74" r="13" fill="url(#visage)"/><circle cx="146" cy="74" r="6" fill="#f2b9a6"/>
       <circle cx="110" cy="120" r="54" fill="url(#visage)"/>
@@ -292,16 +390,122 @@ const RESEAU={'bonne':'Bonne connexion','lente':'Connexion lente · petits lots'
 const reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 
+/* ================= LE CIEL VIVANT =================
+   Un vrai ciel calculé en temps réel (nuages en volume, soleil, lune, étoiles, pluie, neige).
+   Il suit l'heure, la saison et la connexion : stable = beau temps, lente = nuageux, coupée = pluie. */
+const Ciel=(()=>{
+  const cv=document.getElementById('ciel'),miroir=document.getElementById('cielScene');
+  const etat={couv:.40,nuit:0,chaud:0,pluie:0,neige:0,sx:.78,sy:.78},cible={...etat};
+  let gl,prog,U={},t0=performance.now(),derniere=0,visible=true;
+  const FS=`precision mediump float;
+uniform vec2 R;uniform float T,couv,nuit,chaud,pluie,neige;uniform vec2 S;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<6;i++){v+=a*n(p);p=m*p;a*=.5;}return v;}
+void main(){
+ vec2 uv=gl_FragCoord.xy/R;float as=R.x/R.y;vec2 p=vec2(uv.x*as,uv.y);
+ vec3 zen=mix(mix(vec3(.16,.38,.74),vec3(.26,.27,.52),chaud),vec3(.008,.014,.05),nuit);
+ vec3 hor=mix(mix(vec3(.60,.78,.94),vec3(.98,.63,.40),chaud),vec3(.04,.07,.16),nuit);
+ vec3 col=mix(zen,hor,pow(1.-uv.y,1.5));
+ vec3 gris=mix(vec3(.56,.60,.65),vec3(.05,.06,.09),nuit);
+ col=mix(col,gris,smoothstep(.45,.95,couv)*.8);
+ vec2 sp=vec2(S.x*as,S.y);float d=length(p-sp);
+ vec3 sc=mix(vec3(1.,.96,.88),vec3(1.,.72,.45),chaud);
+ float voile=1.-smoothstep(.35,.85,couv);
+ col+=sc*(exp(-d*6.)*.45+exp(-d*30.)*.6)*(1.-nuit)*(.35+.65*voile);
+ col=mix(col,vec3(1.,.99,.95),smoothstep(.034,.028,d)*(1.-nuit)*voile);
+ float lune=smoothstep(.026,.022,d)*(1.-smoothstep(.026,.02,length(p-sp-vec2(.011,.007))));
+ col+=nuit*(lune*vec3(.95,.93,.86)+exp(-d*14.)*.07*vec3(.7,.8,1.))*voile;
+ vec2 g=floor(p*170.);float s=h(g);float tw=.55+.45*sin(T*(1.5+s*3.)+s*60.);
+ col+=nuit*voile*step(.9935,s)*tw*smoothstep(.05,.7,uv.y);
+ for(int L=0;L<3;L++){float fl=float(L);
+  vec2 q=p*vec2(1.1,2.6)*(1.+fl*.55)+vec2(T*(.010+fl*.006),0.)+fl*17.3;
+  float dn=fbm(q+fbm(q*.55+vec2(0.,T*.006))*.7);
+  float c=smoothstep(1.-couv-.02,1.-couv+.32,dn)*(.95-fl*.18);
+  vec2 versS=normalize(sp-p+vec2(.0001));
+  float o=fbm(q+versS*.09+fbm(q*.55)*.7);
+  float lum=clamp(.62+(dn-o)*3.2,0.,1.);
+  vec3 cl=mix(vec3(1.,.995,.98),vec3(1.,.83,.67),chaud);cl=mix(cl,vec3(.20,.23,.32),nuit);
+  vec3 fo=mix(vec3(.60,.65,.73),vec3(.56,.43,.50),chaud);fo=mix(fo,vec3(.035,.045,.08),nuit);fo*=1.-smoothstep(.6,1.,couv)*.4;
+  float bord=smoothstep(.0,.5,c)*(1.-smoothstep(.5,1.,c));
+  vec3 cc=mix(fo,cl,lum)+sc*bord*.25*(1.-nuit)*voile;
+  col=mix(col,cc,c);}
+ if(pluie>.01){vec2 rp=vec2((uv.x+uv.y*.18)*as*140.,uv.y*3.+T*5.5);float id=floor(rp.x);float of=h(vec2(id,3.));float y=fract(rp.y+of*9.);
+  float st=step(.93,h(vec2(id,floor(rp.y+of*9.))))*smoothstep(0.,.25,y)*(1.-y);col=mix(col,vec3(.82,.86,.92),st*.45*pluie);col*=1.-.12*pluie;}
+ if(neige>.01){for(int k=0;k<3;k++){float fk=float(k);vec2 q=p*(7.+fk*5.)+vec2(sin(T*.4+fk*2.+uv.y*3.)*.35,T*(.35+fk*.22));
+  vec2 ce=floor(q);vec2 f=fract(q)-.5;vec2 o=vec2(h(ce+3.1),h(ce+5.7))-.5;float r=h(ce+fk*9.);
+  col+=smoothstep(.09-fk*.025,0.,length(f-o*.6))*step(.55,r)*neige*(.85-fk*.2);}}
+ gl_FragColor=vec4(col,1.);}`;
+  function init(){
+    try{gl=cv.getContext('webgl',{antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:!!miroir})}catch{}
+    if(!gl)return false;
+    const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+    prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog);gl.useProgram(prog);
+    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+    for(const k of['R','T','couv','nuit','chaud','pluie','neige','S'])U[k]=gl.getUniformLocation(prog,k);
+    return true;
+  }
+  function taille(){const r=cv.getBoundingClientRect(),k=Math.min(1,(devicePixelRatio||1))*.5;cv.width=Math.max(2,r.width*k|0);cv.height=Math.max(2,r.height*k|0);gl&&gl.viewport(0,0,cv.width,cv.height);
+    if(miroir){const m=miroir.getBoundingClientRect();miroir.width=Math.max(2,m.width*.5|0);miroir.height=Math.max(2,m.height*.5|0);}}
+  function dessiner(now){
+    const dt=Math.min(.1,(now-(derniere||now))/1000);derniere=now;
+    for(const k in cible)etat[k]+=(cible[k]-etat[k])*Math.min(1,dt*.8);
+    gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,(now-t0)/1000);
+    for(const k of['couv','nuit','chaud','pluie','neige'])gl.uniform1f(U[k],etat[k]);gl.uniform2f(U.S,etat.sx,etat.sy);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(miroir){const c=miroir.getContext('2d'),w=miroir.width,hh=miroir.height,src=cv.width*.42;c.drawImage(cv,cv.width-src,0,src,src*hh/w,0,0,w,hh);}
+  }
+  let suivant=0;
+  function boucle(now){requestAnimationFrame(boucle);if(!visible||document.hidden||now<suivant)return;suivant=now+33;dessiner(now);}
+  function regler(o){Object.assign(cible,o);if(reduit&&gl){Object.assign(etat,o);dessiner(performance.now());}}
+  if(cv&&init()){taille();addEventListener('resize',taille);
+    new IntersectionObserver(e=>{visible=e[0].isIntersecting||!!miroir}).observe(cv);
+    reduit?dessiner(performance.now()):requestAnimationFrame(boucle);}
+  return{regler};
+})();
+
+/* L'heure, la saison, la connexion et le thème choisi décident du ciel et des couleurs. */
+const THEMES=['auto','clair','sombre'],NOM_THEME={auto:'Auto',clair:'Clair',sombre:'Sombre'};
+let reseauActuel='bonne';
+function moment(){const d=new Date(),h=d.getHours()+d.getMinutes()/60,m=d.getMonth(),j=d.getDate();
+  const noel=(m===11&&j>=15)||(m===0&&j<=6);
+  const nuit=h<6||h>=20.5?1:h<7?(7-h):h>19.5?(h-19.5):0;
+  const chaud=Math.max(0,1-Math.abs(h-7)/1.4,1-Math.abs(h-19.3)/1.4);
+  const jour=Math.min(1,Math.max(0,(h-6)/14));const sx=.15+.7*jour,sy=.35+.5*Math.sin(Math.PI*jour);
+  return{nuit:Math.min(1,nuit),chaud:Math.min(1,chaud),noel,sx:nuit>.5?.8:sx,sy:nuit>.5?.75:sy};}
+function appliquerTheme(){const choix=pref('leo-theme')||'auto',m=moment();
+  const sombre=choix==='sombre'||(choix==='auto'&&m.nuit>.5);
+  document.documentElement.dataset.theme=sombre?'sombre':'clair';
+  document.querySelector('meta[name=theme-color]').content=sombre?'#0e1211':'#3d74c4';
+  const bt=$('#theme');if(bt){bt.textContent=NOM_THEME[choix];bt.title='Thème : '+NOM_THEME[choix]+' (cliquer pour changer)';}}
+function meteo(reseau=reseauActuel){reseauActuel=reseau;const m=moment();
+  const couv=reseau==='hors-ligne'?.93:reseau==='lente'?.68:.40;
+  Ciel.regler({couv,nuit:m.nuit,chaud:m.chaud,pluie:reseau==='hors-ligne'?1:0,neige:m.noel&&reseau!=='hors-ligne'?1:0,sx:m.sx,sy:m.sy});
+  const ciel=m.noel&&reseau!=='hors-ligne'?'Il neige':reseau==='hors-ligne'?'Pluie':reseau==='lente'?'Nuageux':m.nuit>.5?'Nuit étoilée':m.chaud>.5?(new Date().getHours()<12?'Lever du soleil':'Coucher du soleil'):'Ciel dégagé';
+  const conn={bonne:'connexion stable',lente:'connexion lente',['hors-ligne']:'hors ligne, j’attends'}[reseau];
+  $('#reseau').textContent=`${ciel} · ${conn}`;appliquerTheme();
+  document.documentElement.dataset.meteo=reseau==='hors-ligne'?'orage':reseau==='lente'?'nuage':'clair';
+  if(typeof Gouttes!=='undefined')Gouttes.regler(reseau==='hors-ligne'?'orage':m.noel?'neige':reseau==='lente'?'nuage':'');
+  lion.dataset.ciel=m.nuit>.5?'nuit':m.chaud>.5?'chaud':'jour';}
+function salut(){const h=new Date().getHours();const s=$('#salut');if(!s)return;
+  s.firstChild.textContent=h<5?'Bonne nuit':h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir';}
+
 /* ================= LE LION ================= */
 const lion=$('#lion'), bouche=$('#bouche');
+// La crinière : de vrais petits cumulus, de tailles variées, sur trois couronnes
 (function criniere(){
-  const g=$('#criniere'), ns='http://www.w3.org/2000/svg';
-  const anneau=(n,R,lx,ly,dec,cl)=>{for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+dec,x=110+Math.cos(a)*R,y=118+Math.sin(a)*R;
-    const w=document.createElementNS(ns,'g');w.setAttribute('transform',`rotate(${(a*180/Math.PI).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`);
-    const e=document.createElementNS(ns,'ellipse');e.setAttribute('cx',x.toFixed(1));e.setAttribute('cy',y.toFixed(1));e.setAttribute('rx',lx);e.setAttribute('ry',ly);
-    e.setAttribute('class',cl);e.style.animationDelay=(-i*.3)+'s';w.appendChild(e);g.appendChild(w);}};
-  anneau(16,80,30,17,Math.PI/16,'ext');anneau(16,62,28,19,0,'int');
+  const g=$('#criniere'), ns='http://www.w3.org/2000/svg';let graine=7;const alea=()=>(graine=(graine*16807)%2147483647)/2147483647;
+  const anneau=(n,R,rmin,rmax,dec,cl)=>{for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+dec+(alea()-.5)*.18,rr=R+(alea()-.5)*6,x=110+Math.cos(a)*rr,y=118+Math.sin(a)*rr*.97;
+    const c=document.createElementNS(ns,'circle');c.setAttribute('cx',x.toFixed(1));c.setAttribute('cy',y.toFixed(1));c.setAttribute('r',(rmin+alea()*(rmax-rmin)).toFixed(1));
+    c.setAttribute('class',cl);c.style.animationDelay=(-alea()*4).toFixed(2)+'s';g.appendChild(c);}};
+  anneau(20,84,15,22,Math.PI/20,'ext');anneau(18,68,16,22,0,'int');anneau(12,52,14,18,Math.PI/12,'int');
 })();
+// Les nuages bougent doucement (bords qui bouillonnent), plus vite quand le temps se gâte
+(function bouillonne(){const b=document.getElementById('nuageBruit');if(!b||reduit)return;let t=0,suivant=0;
+  (function boucle(now){requestAnimationFrame(boucle);if(document.hidden||now<suivant)return;suivant=now+50;
+    const m=document.documentElement.dataset.meteo;t+=m==='orage'?.03:m==='nuage'?.018:.01;
+    b.setAttribute('baseFrequency',`${(.045+Math.sin(t)*.006).toFixed(4)} ${(.045+Math.cos(t*.8)*.006).toFixed(4)}`);})(0);})();
 function placerLion(){
   if(lion.dataset.voyage)return;
   const s=$('#scene').getBoundingClientRect(), t=lion.offsetWidth;
@@ -315,17 +519,48 @@ let dernierMouvement=Date.now();
 addEventListener('pointermove',e=>{dernierMouvement=Date.now();regarder(e.clientX,e.clientY);});
 function regarder(x,y){const r=lion.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*.5;
   const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy)||1,k=Math.min(4.5,d/40);
-  document.querySelectorAll('#lion .pup').forEach(p=>p.setAttribute('transform',`translate(${(dx/d*k).toFixed(2)},${(dy/d*k).toFixed(2)})`));}
+  // connexion lente : il jette des coups d'œil inquiets vers le ciel
+  const haut=document.documentElement.dataset.meteo==='nuage'?-2.5:0;
+  document.querySelectorAll('#lion .pup').forEach(p=>p.setAttribute('transform',`translate(${(dx/d*k).toFixed(2)},${(dy/d*k+haut).toFixed(2)})`));}
 (function cligner(){setTimeout(()=>{document.querySelectorAll('.oeil').forEach(o=>{o.classList.remove('cligne');void o.getBBox();o.classList.add('cligne')});cligner()},2500+Math.random()*3500)})();
 setInterval(()=>{if(Date.now()-dernierMouvement>25000&&!lion.classList.contains('reflechit')){let a=0;const r=lion.getBoundingClientRect();
   const t=setInterval(()=>{a+=.35;regarder(r.left+r.width/2+Math.cos(a)*200,r.top+r.height/2+Math.sin(a)*200);if(a>Math.PI*2)clearInterval(t)},40);dernierMouvement=Date.now();}},5000);
-const BOUCHES=['M100 147q5 5 10 0q5 5 10 0','M101 146q9 14 18 0q-9 4-18 0z','M100 146q10 20 20 0q-10 5-20 0z','M102 147q8 9 16 0q-8 3-16 0z'];
+// Il parle : la bouche suit les voyelles, la crinière vibre, les sourcils se lèvent sur les questions
+const BOUCHES=['M100 147q5 5 10 0q5 5 10 0','M101 146q9 14 18 0q-9 4-18 0z','M100 146q10 20 20 0q-10 5-20 0z','M102 147q8 9 16 0q-8 3-16 0z','M104 146q6 10 12 0q-6 2-12 0z'];
+const VOY=/[aàâä]/i,VOY2=/[eéèêëiîïy]/i,VOY3=/[oôöuùûü]/i;
 function parler(el,texte){return new Promise(fin=>{
-  bouche.setAttribute('fill','#7a2e36');let i=0,f=0;
-  const tick=setInterval(()=>{f++;bouche.setAttribute('d',BOUCHES[1+(f%3)]);},110);
+  bouche.setAttribute('fill','#7a2e36');lion.classList.add('parle');let i=0;
   const ecrire=setInterval(()=>{i+=reduit?texte.length:2;el.textContent=texte.slice(0,i);fil.scrollTop=1e9;
-    if(i>=texte.length){clearInterval(ecrire);clearInterval(tick);bouche.setAttribute('d',BOUCHES[0]);bouche.setAttribute('fill','none');fin();}},28);
+    const c=texte.slice(Math.max(0,i-2),i);
+    bouche.setAttribute('d',VOY.test(c)?BOUCHES[2]:VOY3.test(c)?BOUCHES[4]:VOY2.test(c)?BOUCHES[1]:/[ ,.;:\n]/.test(c)?BOUCHES[0]:BOUCHES[3]);
+    if(/\?/.test(c))humeur('question',900);
+    if(i>=texte.length){clearInterval(ecrire);lion.classList.remove('parle');bouche.setAttribute('d',BOUCHES[0]);bouche.setAttribute('fill','none');fin();}},38);
 });}
+// La météo de Léo : il pleut de sa crinière quand la connexion est coupée, des éclairs passent,
+// la neige se pose sur lui à Noël, et il s'ébroue quand la connexion revient.
+const Gouttes=(()=>{const cv=lion.querySelector('.leo-meteo'),c=cv.getContext('2d');let mode='',parts=[],eclairA=0;
+  function regler(m){if(m===mode)return;const avant=mode;mode=m;
+    if(avant==='orage'&&m!=='orage'){lion.classList.remove('ebroue');void lion.offsetWidth;lion.classList.add('ebroue');setTimeout(()=>{lion.classList.remove('ebroue');humeur('joie')},950);
+      for(let k=0;k<46;k++){const a=Math.random()*Math.PI*2,v=2.5+Math.random()*5;parts.push({x:130+Math.cos(a)*60,y:110+Math.sin(a)*55,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,r:1.3+Math.random()*2.2,vie:1,type:'eclat'})}}
+    if(m==='orage')eclairA=performance.now()+3000+Math.random()*4000;}
+  function eclair(){lion.classList.add('eclair');setTimeout(()=>lion.classList.remove('eclair'),110);setTimeout(()=>{lion.classList.add('eclair');setTimeout(()=>lion.classList.remove('eclair'),70)},200);}
+  function boucle(now){requestAnimationFrame(boucle);if(document.hidden)return;c.clearRect(0,0,260,300);
+    if(mode==='orage'){if(Math.random()<.45)parts.push({x:62+Math.random()*136,y:150+Math.random()*40,vx:-.15,vy:2+Math.random()*2,r:.9+Math.random()*1.1,vie:1,type:'goutte'});
+      if(now>eclairA){eclair();eclairA=now+5000+Math.random()*6000;}}
+    if(mode==='nuage'&&Math.random()<.04)parts.push({x:70+Math.random()*120,y:165,vx:0,vy:1.4,r:.8,vie:.6,type:'goutte'});
+    if(mode==='neige'&&Math.random()<.18)parts.push({x:20+Math.random()*220,y:-4,vx:(Math.random()-.5)*.3,vy:.45+Math.random()*.5,r:1+Math.random()*1.8,vie:1,type:'flocon'});
+    parts=parts.filter(p=>p.vie>0&&p.y<300);
+    for(const p of parts){p.x+=p.vx;p.y+=p.vy;
+      if(p.type==='eclat'){p.vy+=.22;p.vie-=.022}
+      else if(p.type==='goutte'){p.vy+=.12;p.vie-=.004}
+      else if(p.type==='flocon'){p.x+=Math.sin(p.y/16)*.35;if(p.y>40&&p.y<70&&Math.abs(p.x-130)<70&&Math.random()<.03){p.type='pose';p.vx=p.vy=0}}
+      else if(p.type==='pose'){p.vie-=mode==='neige'?.0015:.02}
+      c.globalAlpha=Math.max(0,Math.min(1,p.vie));
+      if(p.type==='goutte'){c.strokeStyle='rgba(215,230,250,.85)';c.lineWidth=p.r;c.lineCap='round';c.beginPath();c.moveTo(p.x,p.y);c.lineTo(p.x-p.vx*2,p.y-p.vy*2.2);c.stroke();}
+      else{c.fillStyle=p.type==='eclat'?'rgba(220,235,255,.9)':'#fff';c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill();}}
+    c.globalAlpha=1;}
+  if(!reduit)requestAnimationFrame(boucle);
+  return{regler};})();
 lion.onclick=()=>{humeur('joie');dire('Coucou ! On regarde ce qui t’attend ?','content');};
 async function montrer(id){
   const c=document.querySelector(`.carte[data-id="${id}"]`);if(!c)return;
@@ -561,7 +796,7 @@ ILLUS['jauge-solde']=d=>{const du=d.duree;if(!du)return ILLUS['solde'];const id=
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k.startsWith('on')?n[k]=v:n.setAttribute(k,v);n.append(...e.filter(x=>x!==''&&x!=null));return n}
 async function rafraichir(){
   const {reseau,cartes,economies}=await api('etat');
-  $('#reseau').textContent=RESEAU[reseau];$('#point').className='point '+reseau;
+  $('#reseau').textContent=RESEAU[reseau];$('#point').className='point '+reseau;meteo(reseau);
   if(economies.appels){$('#eco').hidden=false;$('#eco').textContent=`≈ ${economies.jetonsEvites.toLocaleString('fr-FR')} jetons évités`}
   const actives=cartes.filter(c=>['attente','plus-tard','file','echec','en-cours','verifier'].includes(c.statut));
   lesCartes=actives;
@@ -592,11 +827,11 @@ async function rafraichir(){
     if(l.length>3)z.append(el('button',{class:'voir',onclick:()=>{ouvert?ouverts.delete(m):ouverts.add(m);empreinte='';rafraichir()}},ouvert?'Réduire':`Voir les ${l.length-3} autres`));}
   return actives;
 }
-async function choisir(id,d,k,choix,confirme){if(d==='oui')humeur('reflechit');k.classList.add('part');
+async function choisir(id,d,k,choix,confirme){if(d==='oui')humeur('reflechit');k.classList.add(d==='oui'?'envol':d==='non'?'chute':'part');
   const r=await api('decider/'+id,{decision:d,choix,confirme});
   if(d==='oui'){if(r.statut==='fait')prevenir('Léo a fini',r.resultat?.message||'C’est fait.');r.statut==='fait'?dire(r.resultat?.message||'C’est fait !','joie'):r.statut==='file'?dire('Pas de connexion : je le ferai dès qu’elle revient.','explique'):dire('Oups : '+(r.erreur||'ça n’a pas marché.'),'desole')}
   else humeur(d==='non'?'question':'content');
-  setTimeout(rafraichir,400);}
+  setTimeout(rafraichir,d==='oui'?850:500);}
 async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');await api('cascade/'+m,{});await rafraichir();dire(`Les ${n} actions sont faites, une après l’autre.`,'joie');}
 
 /* ================= NOTIFICATIONS ================= */
@@ -616,6 +851,10 @@ async function proposerNotifs(){
 let iaConnues=null;
 
 /* ================= DÉMARRAGE ================= */
+$('#theme').onclick=()=>{const c=pref('leo-theme')||'auto';garder('leo-theme',THEMES[(THEMES.indexOf(c)+1)%3]);appliquerTheme();};
+const entete=document.querySelector('header');
+addEventListener('scroll',()=>entete.classList.toggle('solide',scrollY>120),{passive:true});
+meteo('bonne');salut();setInterval(()=>{meteo();salut()},60000);
 placerLion();
 (async()=>{await rafraichir();const r=await api('relance');setTimeout(async()=>{await dire(r.texte,r.humeur,r.carte,r.choix,r.guide);setTimeout(proposerNotifs,5000)},700);})();
 setInterval(rafraichir,3000);
