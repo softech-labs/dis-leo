@@ -189,14 +189,22 @@ async function executer({ commande, dossier = '.', pourquoi = '', admin = false 
 }
 
 async function inventaireIA() {
-  const inv = boutique.inventaire(await boutique.environnement());
-  const l = x => `${x.nom} (${x.categorie}, ${x.prix})`;
+  const inv = await boutique.inventaireAvecPrix(await boutique.environnement());
+  const l = x => `${x.nom} (${x.categorie} ; ${x.prixTexte})`;
+  const de = st => inv.outils.filter(x => x.statut === st);
   return [
+    inv.monnaie.explication,
     `IA locale : ${inv.moteur ? `${inv.moteur.nom}, modèle ${inv.moteur.modele}` : 'aucune lancée'}`,
-    `Installé (${inv.possede}) : ${inv.outils.filter(x => x.installe).map(l).join(', ') || 'rien'}`,
-    `Pas encore (${inv.manque}) : ${inv.outils.filter(x => !x.installe).map(x => l(x) + (x.manque.length ? ` [requiert ${x.manque.join(', ')}]` : '')).join(', ')}`,
+    `Déjà sur le PC (${de('installe').length}) : ${de('installe').map(l).join(', ') || 'rien'}`,
+    `À installer (${de('a-installer').length}) : ${de('a-installer').map(x => l(x) + (x.raison ? ` [${x.raison}]` : '')).join(', ') || 'rien'}`,
+    `Inutile pour lui (${de('inutile').length}) : ${de('inutile').map(x => `${x.nom} [${x.raison}]`).join(', ') || 'rien'}`,
     inv.autresOutilsIA.length ? `Autres outils IA déjà branchés : ${inv.autresOutilsIA.join(', ')}` : '',
   ].filter(Boolean).join('\n');
+}
+
+async function tarifsIAOutil() {
+  const [{ texteTarifsIA }, { EN_LIGNE }] = await Promise.all([import('./tarifs.mjs'), import('./ia.mjs')]);
+  return texteTarifsIA(EN_LIGNE);
 }
 
 async function proposerOutil(args, ctx) {
@@ -419,7 +427,10 @@ export const OUTILS = [
     description: 'Ce que l’utilisateur regarde dans son navigateur, déjà lu et résumé par Léo (titre, adresse, ce qu’il en a compris). Évite de demander une capture d’écran : appelle cet outil.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'leo_inventaire', annotations: lecture, fn: inventaireIA,
-    description: 'Ce que Léo possède et ce qui lui manque : IA locale, logiciels, modèles, outils MCP. À consulter avant de recommander un outil.',
+    description: 'Pour chaque outil : déjà sur le PC, à installer ou inutile pour cet utilisateur (avec la raison), gratuit ou payant, prix dans sa monnaie au taux du jour. À consulter avant de recommander un outil.',
+    inputSchema: { type: 'object', properties: {} } },
+  { name: 'leo_tarifs_ia', annotations: lecture, fn: tarifsIAOutil,
+    description: 'Prix des IA (DeepSeek, Qwen, GLM, Kimi, OpenRouter, Groq, NVIDIA, ChatGPT, Claude…) dans la monnaie de l’utilisateur au taux du jour : gratuit, solde à recharger ou abonnement, et nombre de questions estimé pour 5 $. À consulter avant de conseiller une IA payante.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'leo_proposer_outil', annotations: { ...action, openWorldHint: true }, fn: proposerOutil,
     description: 'Recommande à l’utilisateur un outil à installer (logiciel winget, modèle IA, serveur MCP, dépôt GitHub ou simple lien). Léo l’affiche avec explication ; l’utilisateur choisit et paie lui-même si c’est payant. Rien n’est installé sans son accord.',

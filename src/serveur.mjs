@@ -99,7 +99,13 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
       if (req.method === 'POST' && u.pathname === '/api/discuter') { const { message } = await corps(req); return json(200, await repondre(String(message || '').slice(0, 2000))); }
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
-      if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, boutique.inventaire(await boutique.environnement()));
+      if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
+      if (req.method === 'GET' && u.pathname === '/api/tarifs-ia') {
+        const [{ tarifsIA }, { EN_LIGNE, etatCerveaux }] = await Promise.all([import('./tarifs.mjs'), import('./ia.mjs')]);
+        const [x, e] = await Promise.all([tarifsIA(EN_LIGNE), etatCerveaux()]);
+        for (const c of x.cerveaux) c.branche = !!e.enLigne.find(f => f.id === c.id)?.branche;
+        return json(200, x);
+      }
       if (req.method === 'POST' && u.pathname.startsWith('/api/installer/')) return json(200, boutique.lancerInstallation(decodeURIComponent(u.pathname.split('/').pop())));
       if (req.method === 'GET' && u.pathname === '/api/travaux') return json(200, travaux.liste());
       if (req.method === 'POST' && u.pathname === '/api/relancer') return json(200, await relancerFile());

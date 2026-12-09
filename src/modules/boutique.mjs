@@ -11,7 +11,7 @@ import { espaces } from '../espaces.mjs';
 import { moteurLocal } from '../ia.mjs';
 import * as travaux from '../travaux.mjs';
 import { decouvrir, resumeCapacites, serveursConnus } from '../client-mcp.mjs';
-import { OUTILS_METIERS } from '../metiers.mjs';
+import { OUTILS_METIERS, METIERS } from '../metiers.mjs';
 import { config } from '../store.mjs';
 
 const exec = promisify(execFile);
@@ -51,7 +51,7 @@ export const CATALOGUE = [
     details: 'Fonctionne avec Microsoft 365 installé sur ton PC. Licence FSL : gratuit pour un usage personnel. Au premier lancement, Windows demande d’approuver un certificat (une seule fois).' },
   { id: 'playwright-mcp', apres: ['office-mcp'], nom: 'Playwright MCP', categorie: 'Outil pour IA', prix: 'gratuit', type: 'mcp', serveur: { command: 'npx', args: ['@playwright/mcp@latest'] }, logo: 'https://github.com/microsoft.png', lien: 'https://github.com/microsoft/playwright-mcp',
     pourquoi: 'Ton IA navigue sur des sites web pour toi : chercher, comparer, remplir.', details: 'Outil officiel de Microsoft, open source.' },
-  { id: 'zapier', nom: 'Zapier MCP', categorie: 'Outil pour IA', prix: 'freemium', type: 'lien', logo: ico('zapier.com'), lien: 'https://zapier.com/mcp',
+  { id: 'zapier', nom: 'Zapier MCP', categorie: 'Outil pour IA', prix: 'freemium', tarif: { offre: 'Professional', montant: 29.99, periode: 'mois', note: '19,99 $ par mois si tu paies l’année. Le gratuit : 100 tâches par mois.' }, type: 'lien', logo: ico('zapier.com'), lien: 'https://zapier.com/mcp',
     pourquoi: 'Relie tes IA à des milliers d’applis en ligne.', details: 'Gratuit au début, payant au-delà d’un certain usage. Si tu t’abonnes, c’est toi qui paies, directement chez Zapier.' },
 ];
 
@@ -127,6 +127,23 @@ export function commandeVisible(o) {
   return null;
 }
 
+// Pour chaque outil : déjà sur ton PC, à installer, ou inutile pour toi (et pourquoi).
+const MOTEURS_LOCAUX = ['ollama', 'lmstudio', 'jan'];
+export function pertinence(o, env, profil = config().profil || {}) {
+  if (estInstalle(o, env)) return { statut: 'installe', raison: 'Déjà sur ton PC.' };
+  if (o.requiert?.includes('office') && !env.apps?.office) return { statut: 'inutile', raison: 'Il marche avec Microsoft Office, qui n’est pas sur ton PC.' };
+  if (!encoreValable({ donnees: { id: o.id } })) return { statut: 'inutile', raison: 'Léo réfléchit avec un cerveau en ligne. Une IA installée sur ton PC ne sert que si tu veux travailler sans internet.' };
+  if (MOTEURS_LOCAUX.includes(o.id)) {
+    const autre = MOTEURS_LOCAUX.filter(id => id !== o.id).map(outil).find(x => x && estInstalle(x, env));
+    if (autre) return { statut: 'inutile', raison: `Tu as déjà ${autre.nom}, qui fait la même chose.` };
+  }
+  const miens = profil.metiers || [];
+  if (o.metiers?.length && !o.proposePar && miens.length && !o.metiers.some(m => miens.includes(m)))
+    return { statut: 'inutile', raison: `Sert surtout pour : ${o.metiers.map(m => METIERS[m]?.nom || m).join(', ')}. Ce n’est pas ton métier (dis-moi si ça change).` };
+  const manque = requisManquants(o, env);
+  return { statut: 'a-installer', raison: manque.length ? `Il faut d’abord : ${manque.map(r => outil(r)?.nom || (r === 'office' ? 'Microsoft Office' : r)).join(', ')}.` : '' };
+}
+
 // Ce que Léo possède et ce qui lui manque.
 export function inventaire(env) {
   const tout = catalogueComplet();
@@ -134,6 +151,7 @@ export function inventaire(env) {
     id: o.id, nom: o.nom, categorie: o.categorie || 'Autre', prix: o.prix, type: o.type, logo: o.logo || null, lien: o.lien,
     pourquoi: o.pourquoi, details: o.details || '', proposePar: o.proposePar || null, commande: commandeVisible(o),
     installe: estInstalle(o, env), manque: requisManquants(o, env).map(r => tout.find(x => x.id === r)?.nom || (r === 'office' ? 'Microsoft Office' : r)),
+    ...pertinence(o, env), tarif: o.tarif || null,
   }));
   const connus = new Set(tout.map(o => o.id));
   const autres = Object.keys(env.mcp).filter(k => !connus.has(k) && !['leo', 'dis-leo', 'mandat'].includes(k));
@@ -141,7 +159,18 @@ export function inventaire(env) {
     moteur: env.moteur ? { nom: env.moteur.nom, modele: env.moteur.modele } : null,
     outils, autresOutilsIA: autres,
     possede: outils.filter(o => o.installe).length, manque: outils.filter(o => !o.installe).length,
+    compte: { installe: outils.filter(o => o.statut === 'installe').length, 'a-installer': outils.filter(o => o.statut === 'a-installer').length, inutile: outils.filter(o => o.statut === 'inutile').length },
   };
+}
+
+// L'inventaire avec les prix dans ta monnaie, au taux du jour.
+export async function inventaireAvecPrix(env) {
+  const { monnaie, texteTarif } = await import('../tarifs.mjs');
+  const inv = inventaire(env);
+  const m = await monnaie();
+  for (const o of inv.outils) { const src = outil(o.id) || o; o.prixTexte = texteTarif(src, m); o.tarifNote = src.tarif?.note || ''; }
+  inv.monnaie = { devise: m.devise, nom: m.nom, explication: m.explication };
+  return inv;
 }
 
 const etiquette = { gratuit: 'Gratuit', freemium: 'Gratuit au début, payant ensuite (tu paies toi-même)', payant: 'Payant (tu paies toi-même, Léo ne paie jamais)' };

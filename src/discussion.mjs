@@ -176,7 +176,9 @@ const ACTIONS = {
       return { texte: `${m.explication}\n\n${c ? 'Je te propose de télécharger Qwen3.5 4B (environ 3 Go, gratuit) : dis oui sur la carte, je m’occupe de tout.' : 'Il me faut d’abord LM Studio pour faire tourner un cerveau : je te le propose dans l’Équipement.'} Tu pourras toujours garder un cerveau en ligne en plus : je prends le plus rapide disponible.`, carte: c?.id, humeur: 'explique' };
     }
     if (/compar|tous les cerveaux|liste/i.test(t)) {
-      return { texte: 'Les cerveaux que je sais utiliser, sans rien installer :\n\n' + EN_LIGNE.map(f => `• ${f.nom}${f.chinois ? ' (chinois)' : ''} : ${f.prix}. ${f.quota}.\n  Fort pour : ${f.forces}.\n  À savoir : ${f.limites}.`).join('\n\n') + '\n\nEt sur ton PC : Qwen3.5 (gratuit, privé, sans internet, mais il faut une machine assez puissante).',
+      const { tarifsIA } = await import('./tarifs.mjs');
+      const px = Object.fromEntries((await tarifsIA(EN_LIGNE)).cerveaux.map(c => [c.id, c]));
+      return { texte: 'Les cerveaux que je sais utiliser, sans rien installer :\n\n' + EN_LIGNE.map(f => `• ${f.nom}${f.chinois ? ' (chinois)' : ''} : ${px[f.id]?.modeTexte || f.prix}. ${f.quota}.\n  Prix : ${px[f.id]?.pour5 || f.prix}\n  Fort pour : ${f.forces}.\n  À savoir : ${f.limites}.`).join('\n\n') + '\n\nEt sur ton PC : Qwen3.5 (gratuit, privé, sans internet, mais il faut une machine assez puissante).',
         choix: recommander(profilUtilisateur(), branches.map(b => b.id)).slice(0, 3).map(f => `Brancher ${f.nom.split(/[ (]/)[0]}`), humeur: 'explique' };
     }
     if (/en ligne ou|en local|t[ée]l[ée]charg|install|besoin en local|outils/i.test(t)) {
@@ -374,6 +376,18 @@ async function repondreBrut(message) {
       const [c] = ajouterCartes([M.proposer(m)]);
       return { texte: `Je te propose : ${M.proposer(m).titre}. Dis oui sur la carte.`, carte: c?.id, humeur: 'explique' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  }
+  // Les prix dans TA monnaie : « affiche les prix en FCFA », « ma monnaie c'est le dollar canadien ».
+  if (/(ma|notre) (monnaie|devise)|(prix|tarifs?|montants?) en (f\s?cfa|francs?|euros?|dollars?|naira|cedis?|dirhams?|livres?)|affiche.{0,25} en (f\s?cfa|francs?|euros?|dollars?)/i.test(brut)) {
+    const T = await import('./tarifs.mjs');
+    const d = T.choisirDevise(brut);
+    if (d) { const m = await T.monnaie(); return { texte: `C’est noté : je t’affiche les prix en ${m.nom}. ${m.explication}`, humeur: 'joie' }; }
+  }
+  // Combien coûtent les IA : prix local, abonnement ou solde, questions pour 5 $.
+  if (/(tarifs?|prix|co[uû]ts?|co[uû]te|combien|cher|payer|abonnements?|solde).{0,50}\b(ia|i\.a|cerveaux?|intelligences?( artificielles?)?|deepseek|kimi|qwen|glm|z\.?ai|groq|openrouter|nvidia|chatgpt|claude|gemini)\b|\b(ia|cerveaux?|deepseek|kimi|qwen|glm|chatgpt|claude)\b.{0,40}(tarifs?|prix|co[uû]te|combien|cher)/i.test(brut)) {
+    const { texteTarifsIA } = await import('./tarifs.mjs');
+    return { texte: 'Voici ce que coûtent les IA, dans ta monnaie :\n\n' + await texteTarifsIA(EN_LIGNE) + '\n\nLéo ne paie jamais à ta place : si tu recharges un solde, c’est toi qui le fais, et tu ne paies jamais plus que ce que tu as mis.',
+      choix: ['Brancher un cerveau en ligne', 'Ouvrir l’Équipement'], humeur: 'explique', cle: 'tarifs-ia' };
   }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);

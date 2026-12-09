@@ -161,6 +161,17 @@ form.ecrire button{border:0;background:var(--lilas);color:#fff;border-radius:14p
 .outil .agir button{border:0;background:var(--oui);color:#fff;padding:8px 14px;border-radius:12px;cursor:pointer}
 .outil .agir button[disabled]{background:transparent;color:var(--oui);border:1px solid var(--ligne);cursor:default}
 .manque{font-size:13px;color:#a5640b}
+.badge.inutile{background:rgba(23,32,58,.07);color:var(--doux)}
+.outil.inutile{opacity:.72}
+.outil .prix{font-size:13.5px;color:var(--encre);margin:0}
+.outil .agir button.second{background:transparent;color:var(--doux);border:1px solid var(--ligne)}
+.equip-section{margin:22px 0 10px;font-size:17px;display:flex;align-items:baseline;gap:8px}
+.equip-section small{color:var(--doux);font-weight:400;font-size:13.5px}
+.cerveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cerveau{background:var(--carte);border:1px solid var(--ligne);border-radius:18px;padding:14px;box-shadow:var(--ombre);display:flex;flex-direction:column;gap:6px}
+.cerveau h3{margin:0;font-size:15px}.cerveau p{margin:0;font-size:13.5px;color:var(--doux)}
+.cerveau .gros{font-size:15px;color:var(--encre);font-weight:600}
+.note-prix{font-size:13px;color:var(--doux);margin:4px 0 0}
 .prog{height:8px;border-radius:99px;background:rgba(23,32,58,.08);overflow:hidden}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--lilas),var(--oui));border-radius:99px;transition:width .4s}
 .prog.indef i{width:35%!important;animation:indef 1.3s ease-in-out infinite}
@@ -345,7 +356,7 @@ async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await p
     else bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer(guide.suite||'C’est fait')}},guide.suite||'C’est fait'));
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
-  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
+  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
   if(carte)montrer(carte);}
 async function envoyer(m){m=m.trim();if(!m)return;bulle('moi',masquer(m));$('#saisie').value='';
   humeur('reflechit');const r=await api('discuter',{message:m}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));
@@ -375,32 +386,59 @@ function logo(o){const d=el('div',{class:'logo'},(o.nom.match(/[A-Z0-9]/g)||[o.n
   if(o.logo){const i=el('img',{src:o.logo,alt:'',loading:'lazy'});i.onerror=()=>i.remove();i.onload=()=>{d.firstChild.nodeType===3&&d.firstChild.remove()};d.prepend(i)}return d}
 function barre(t){return el('div',{},el('div',{class:'prog'+(t.pourcent==null?' indef':'')},el('i',{style:`width:${t.pourcent??0}%`})),
   el('small',{},`${t.etape}${t.pourcent!=null?` · ${Math.round(t.pourcent)} %`:''}`),el('div',{class:'journal'},t.journal.slice(-3).join('\n')))}
+const STATUTS={'installe':['Déjà sur ton PC','ok'],'a-installer':['À installer',''],'inutile':['Inutile pour toi','inutile']};
+function tuileOutil(o){
+  const zoneAction=el('div',{class:'agir'});
+  const t=[...travauxSuivis.values()].find(x=>x.outil===o.id&&x.statut==='en-cours');
+  if(t)zoneAction.replaceChildren(barre(t));
+  else if(o.statut==='installe')zoneAction.append(el('button',{disabled:''},'Installé ✓'));
+  else zoneAction.append(el('button',{class:o.statut==='inutile'?'second':'',onclick:()=>installer(o,zoneAction)},o.statut==='inutile'?(o.type==='lien'?'Voir quand même':'Installer quand même'):(o.type==='lien'?'Découvrir':'Installer')));
+  const [lib,cl]=STATUTS[o.statut]||STATUTS['a-installer'];
+  return el('article',{class:'outil'+(o.statut==='inutile'?' inutile':''),'data-outil':o.id},
+    el('div',{class:'haut'},logo(o),el('div',{},el('h3',{},o.nom),el('small',{},o.categorie+(o.proposePar?` · conseillé par ${o.proposePar}`:'')))),
+    el('div',{},el('span',{class:'badge '+cl},lib),el('span',{class:'badge'+(o.prix!=='gratuit'?' payant':'')},o.prix==='gratuit'?'Gratuit':o.prix==='freemium'?'Gratuit + version payante':'Payant')),
+    o.prix!=='gratuit'?el('p',{class:'prix'},o.prixTexte):'',
+    el('p',{},o.pourquoi),
+    o.raison&&o.statut!=='installe'?el('div',{class:o.statut==='inutile'?'note-prix':'manque'},o.raison):'',
+    el('details',{},el('summary',{},'Lire plus'),el('p',{},o.details||o.pourquoi),o.tarifNote?el('p',{},'Prix : '+o.tarifNote):'',o.commande?el('p',{},'Commande : ',el('code',{},o.commande)):'',el('p',{},el('a',{href:o.lien,target:'_blank',rel:'noopener'},'Page officielle'))),
+    zoneAction);
+}
+function tuileCerveau(c){
+  const badge=c.mode==='gratuit'?['Gratuit','ok']:c.mode==='abonnement'?['Abonnement','payant']:c.mode==='essai'?['Essai gratuit, puis solde','payant']:['Solde à recharger','payant'];
+  return el('article',{class:'cerveau'},
+    el('h3',{},c.nom),
+    el('div',{},el('span',{class:'badge '+badge[1]},badge[0]),c.branche?el('span',{class:'badge ok'},'Branché ✓'):''),
+    c.mode==='abonnement'?el('p',{class:'gros'},c.prixTexte):el('p',{class:'gros'},c.mode==='gratuit'?c.prixTexte:c.pour5),
+    c.mode==='abonnement'?el('p',{},'Pour : '+c.pour):c.mode==='gratuit'?el('p',{},c.pour5):el('p',{},c.modele+' · '+c.prixTexte),
+    c.note?el('p',{},c.note):'');
+}
 async function equipement(){
   const z=$('#equip');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo fait l’inventaire…'));humeur('reflechit');
-  const inv=await api('inventaire');humeur('content');z.replaceChildren();
-  z.append(el('div',{class:'equip-tete'},el('span',{},'Léo possède ',el('b',{},String(inv.possede)),' outils, il lui en manque ',el('b',{},String(inv.manque)),'.'),
+  const [inv,ia]=await Promise.all([api('inventaire'),api('tarifs-ia').catch(()=>null)]);humeur('content');z.replaceChildren();
+  const n=inv.compte||{};
+  z.append(el('div',{class:'equip-tete'},
+    el('span',{},el('b',{},String(n.installe??inv.possede)),' déjà sur ton PC · ',el('b',{},String(n['a-installer']??inv.manque)),' à installer · ',el('b',{},String(n.inutile??0)),' inutiles pour toi'),
     el('span',{class:'badge'+(inv.moteur?' ok':'')},inv.moteur?`IA locale : ${inv.moteur.nom} · ${inv.moteur.modele}`:'Aucune IA locale lancée'),
-    inv.autresOutilsIA.length?el('span',{},'Déjà branchés : '+inv.autresOutilsIA.join(', ')):''));
-  const tri=[...inv.outils].sort((a,b)=>(a.installe-b.installe)||((b.proposePar?1:0)-(a.proposePar?1:0)));
-  const g=el('div',{class:'grille'});
-  for(const o of tri){
-    const zoneAction=el('div',{class:'agir'});
-    const t=[...travauxSuivis.values()].find(x=>x.outil===o.id&&x.statut==='en-cours');
-    if(t)zoneAction.replaceChildren(barre(t));
-    else zoneAction.append(o.installe?el('button',{disabled:''},'Installé ✓'):el('button',{onclick:()=>installer(o,zoneAction)},o.type==='lien'?'Découvrir':'Installer'));
-    g.append(el('article',{class:'outil','data-outil':o.id},
-      el('div',{class:'haut'},logo(o),el('div',{},el('h3',{},o.nom),el('small',{},o.categorie+(o.proposePar?` · conseillé par ${o.proposePar}`:'')))),
-      el('div',{},el('span',{class:'badge'+(o.prix!=='gratuit'?' payant':'')},o.prix==='gratuit'?'Gratuit':o.prix==='freemium'?'Gratuit puis payant':'Payant'),o.installe?el('span',{class:'badge ok'},'Installé'):''),
-      el('p',{},o.pourquoi),
-      o.manque.length&&!o.installe?el('div',{class:'manque'},'Il faut d’abord : '+o.manque.join(', ')):'',
-      el('details',{},el('summary',{},'Lire plus'),el('p',{},o.details||o.pourquoi),o.commande?el('p',{},'Commande : ',el('code',{},o.commande)):'',el('p',{},el('a',{href:o.lien,target:'_blank',rel:'noopener'},'Page officielle'))),
-      zoneAction));
+    inv.autresOutilsIA.length?el('span',{},'Déjà branchés : '+inv.autresOutilsIA.join(', ')):''),
+    el('p',{class:'note-prix'},inv.monnaie?.explication||''));
+  if(ia){
+    z.append(el('h2',{class:'equip-section'},'Ce que coûtent les IA',el('small',{},'gratuit, solde ou abonnement')));
+    const g=el('div',{class:'cerveaux'});
+    for(const c of [...ia.cerveaux].sort((a,b)=>(a.mode==='gratuit'?0:1)-(b.mode==='gratuit'?0:1)||(b.questions5||0)-(a.questions5||0)))g.append(tuileCerveau(c));
+    for(const a of ia.abonnements)g.append(tuileCerveau(a));
+    z.append(g,el('p',{class:'note-prix'},ia.hypothese+' Léo ne paie jamais à ta place.'));
   }
-  z.append(g);
+  for(const [st,titre,aide] of [['a-installer','À installer','utile pour toi, pas encore sur ton PC'],['installe','Déjà sur ton PC','rien à faire'],['inutile','Inutile pour toi','Léo t’explique pourquoi']]){
+    const l=inv.outils.filter(o=>(o.statut||(o.installe?'installe':'a-installer'))===st).sort((a,b)=>((b.proposePar?1:0)-(a.proposePar?1:0))||((a.prix==='gratuit'?0:1)-(b.prix==='gratuit'?0:1)));
+    if(!l.length)continue;
+    z.append(el('h2',{class:'equip-section'},`${titre} (${l.length})`,el('small',{},aide)));
+    const g=el('div',{class:'grille'});for(const o of l)g.append(tuileOutil(o));z.append(g);
+  }
 }
 async function installer(o,zone){
-  const payant=o.prix!=='gratuit'?' C’est payant : si tu t’abonnes, c’est toi qui paies.':'';
-  if(!confirm(`${o.type==='lien'?'Ouvrir la page de':'Installer'} ${o.nom} ?${payant}${o.commande?`\n\nCommande : ${o.commande}`:''}`))return;
+  const payant=o.prix!=='gratuit'?` ${o.prixTexte||'C’est payant'}. Si tu t’abonnes, c’est toi qui paies.`:'';
+  const inutile=o.statut==='inutile'?` Attention : ${o.raison}`:'';
+  if(!confirm(`${o.type==='lien'?'Ouvrir la page de':'Installer'} ${o.nom} ?${inutile}${payant}${o.commande?`\n\nCommande : ${o.commande}`:''}`))return;
   const t=await api('installer/'+encodeURIComponent(o.id),{});
   if(t.erreur){dire(t.erreur,'desole');return}
   travauxSuivis.set(t.id,t);zone.replaceChildren(barre(t));humeur('reflechit');dire(`Je m’occupe de ${o.nom}. Regarde la barre : je te montre chaque étape.`,'explique');suivre();
