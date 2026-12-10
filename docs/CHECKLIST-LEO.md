@@ -1,0 +1,50 @@
+# Léo : où il en est, et ce qui lui manque pour être au niveau d'un assistant comme Claude
+
+État au 10 décembre 2026. ✅ = en place et testé · 🟡 = en place mais limité ou pas encore testé en vrai · ❌ = manque.
+
+## 1. Comprendre et raisonner
+- 🟡 **La qualité de son cerveau.** C'est l'écart le plus important. Léo pense avec les modèles gratuits qu'on lui branche (NVIDIA Nemotron Lightning, Gemma via OpenRouter) : rapides, mais nettement moins bons qu'un modèle de pointe pour raisonner, écrire long ou coder juste.
+  → Brancher au moins un cerveau fort pour les tâches difficiles (Nemotron Ultra ou Kimi chez NVIDIA quand ils ne sont pas saturés, DeepSeek à quelques centimes, ou Claude Code et Codex via ton abonnement), et laisser Léo choisir le cerveau selon la difficulté de la tâche.
+- ✅ Comprend les expressions familières et répond avec ce qu'il sait de toi.
+- ❌ **Routage par difficulté.** Une question simple devrait aller au cerveau rapide, une tâche dure au cerveau fort, automatiquement. Aujourd'hui l'ordre des cerveaux est fixe.
+- ❌ **Réflexion en plusieurs étapes avec outils.** Claude enchaîne : chercher → lire → calculer → vérifier → répondre, en décidant lui-même de l'étape suivante. Léo suit surtout des chemins écrits à l'avance (intentions) et ne fait qu'un appel au cerveau pour le reste.
+
+## 2. Agir pour de vrai
+- ✅ Ranger, retrouver, renommer et mettre à la corbeille des fichiers, toujours annulable.
+- ✅ Projets avec dossier structuré, plan et instructions relues à chaque discussion.
+- ✅ Montage vidéo (express FFmpeg, animé Remotion) et présentations animées.
+- 🟡 Brouillons de mails avec pièces jointes : écrit, mais pas encore testé avec ta boîte.
+- 🟡 Publications programmées (Postiz) : écrit, mais pas encore testé avec un compte.
+- ❌ **Exécuter et tester le code** que l'équipe écrit. Il faudrait un « labo » isolé (dossier temporaire, aucun réseau, temps limité) pour lancer les tests et les corriger jusqu'à ce qu'ils passent.
+- ❌ **Lire les documents en profondeur** : PDF, Word et Excel (le texte simple est déjà lu).
+- ❌ **Voir les images** : il faudrait un cerveau qui comprend les images (vision) pour décrire une photo ou une capture d'écran.
+- ❌ **Piloter un navigateur** pour remplir un formulaire ou récupérer une info derrière une connexion (Browser Use existe dans le catalogue, mais n'est pas encore branché).
+
+## 3. Travail d'équipe des agents
+- ✅ Découpe des missions, choix de l'agent par compétence, schéma et bureau animés.
+- ✅ **Relecture croisée.** Un collègue vérifie chaque travail (la testeuse pour le code et les calculs, un autre cerveau pour le reste) ; l'auteur corrige, jusqu'à 2 tours.
+- ✅ Chaque agent dit ce qui lui a manqué, et Léo en déduit les agents à recruter.
+- ✅ Étapes de test et de sécurité ajoutées automatiquement aux missions.
+- 🟡 **Lenteur.** Une mission de 5 étapes avec relectures prend 5 à 10 minutes avec des cerveaux gratuits. Il faut lancer en parallèle les étapes indépendantes.
+- 🟡 Codex fonctionne, mais échoue parfois sur les longues consignes : le relais par un cerveau est signalé.
+- ❌ Claude Code n'est pas connecté : la connexion dans la fenêtre de terminal n'a pas été terminée.
+- ❌ Sellbird n'est pas encore installé (il faut d'abord Python 3.11+ et Claude Code connecté).
+
+## 4. Mémoire et continuité
+- ✅ Discussions par session, résumés, leçons, « retiens ceci », relecture des anciennes discussions du même sujet.
+- 🟡 **Recherche par le sens.** Léo retrouve les anciennes discussions par mots communs, pas par sens : « mon site » ne retrouve pas « portfolio ». Il faudrait des embeddings locaux.
+- ❌ **Sauvegarde et restauration** chiffrées de la mémoire (changement de PC, Ottawa).
+
+## 5. Fiabilité et confiance
+- ✅ Il n'invente plus d'actions, masque les clés, ne publie, n'envoie et ne paie rien sans ton oui.
+- ✅ 112 tests automatiques passent.
+- ❌ **Évaluation régulière.** Il faudrait une série de 30 demandes types avec leurs bonnes réponses, rejouée après chaque changement, pour mesurer si Léo progresse ou régresse.
+- ❌ **Journal des erreurs** visible dans les Paramètres (ce qui a échoué, pourquoi, combien de fois).
+
+## Priorités conseillées (dans l'ordre)
+1. Connecter Claude Code et brancher un cerveau fort pour les tâches dures, avec routage automatique selon la difficulté.
+2. Le labo d'exécution du code : l'équipe teste et retest pour de vrai, et ne se contente plus de relire.
+3. Les étapes de mission en parallèle, pour aller plus vite.
+4. La lecture des PDF, Word et Excel, et la vision des images.
+5. L'évaluation automatique (30 cas types) pour mesurer les progrès.
+6. Le navigateur piloté (Browser Use) et l'installation guidée de Sellbird.
