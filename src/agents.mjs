@@ -80,7 +80,7 @@ const POSTES = {
 };
 const CONSEIL = [AV('Woman teacher', 'Medium-Dark'), AV('Man teacher', 'Dark'), AV('Woman scientist', 'Dark'), AV('Man scientist', 'Medium')];
 export const PATRON = { nom: 'Toi', poste: 'Directeur', visage: AV('Man in tuxedo', 'Dark') };
-export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: 'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Lion/3D/lion_3d.png' };
+export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: '/icone-512.png' };
 const PROFIL_COMPETENCES = { dev: ['code', 'automatisation', 'donnees', 'prospection'], video: ['video', 'voix', 'design'], graphisme: ['design'], bureau: ['redaction', 'donnees', 'design'], etudes: ['recherche', 'redaction'], reseaux: ['redaction', 'video', 'prospection'] };
 
 const etat = () => ({ perso: [], ...lireJson('agents.json', { equipe: [], retires: [], missions: [] }) });
