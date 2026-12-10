@@ -16,7 +16,7 @@ import * as ext from './extension.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
-const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png', '/archivo-latin.woff2': 'font/woff2', '/archivo-latin-ext.woff2': 'font/woff2' };
+const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png', '/archivo-latin.woff2': 'font/woff2', '/archivo-latin-ext.woff2': 'font/woff2', '/claude-bureau.js': 'text/javascript; charset=utf-8', '/claude-page.js': 'text/javascript; charset=utf-8' };
 
 function corps(req) {
   return new Promise((ok, ko) => {

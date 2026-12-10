@@ -257,6 +257,35 @@ form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
 .engrenage{width:38px;height:38px;padding:0;display:grid;place-items:center}.engrenage svg{width:19px;height:19px;transition:transform .6s var(--ressort)}.engrenage:hover svg{transform:rotate(90deg)}.engrenage[aria-pressed=true]{background:var(--vert);color:var(--sur-vert);border-color:var(--vert)}
 /* ---------- pages Projets & Paramètres ---------- */
 .pp{animation:apparait .4s var(--ressort) both}
+.cl-bureau{border:1px solid var(--ligne);border-radius:18px;padding:14px;margin:14px 0 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 55%,transparent),transparent)}
+.cl-rang{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.cl-services{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.cl-poste{position:relative;width:150px;border:1px solid var(--ligne);background:var(--surface);border-radius:16px;padding:6px 6px 9px;display:flex;flex-direction:column;align-items:center;gap:1px;transition:border-color .3s,box-shadow .3s;animation:arrive .5s var(--ressort) both}
+.cl-poste.chef{border-color:#e9d3c4;background:linear-gradient(180deg,#fff8f3,var(--surface))}
+.cl-poste b{font-size:12.5px;text-align:center;line-height:1.2}.cl-poste small{font-size:11px;color:var(--doux)}
+.cl-st{font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 8px;margin-top:3px;background:var(--surface2);color:var(--doux)}
+.cl-poste.travaille{border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale)}.cl-poste.travaille .cl-st{background:var(--vert-pale);color:var(--vert)}
+.cl-svg{width:138px;height:auto;display:block;border-radius:12px;background:linear-gradient(180deg,#eef1ef,#f7f8f7)}
+.cl-svg .tete-g{transform-box:fill-box;transform-origin:50% 100%;animation:respireP 4.8s ease-in-out infinite}
+.cl-poste:nth-child(2n) .tete-g{animation-delay:-2s}
+.cl-svg .paupiere{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);animation:cligne var(--cl,5s) infinite var(--d,0s)}
+@keyframes cligne{0%,93%,100%{transform:scaleY(0)}95.5%{transform:scaleY(1)}}
+.cl-svg .bouche-s,.cl-svg .joues{opacity:0;transition:opacity .35s}.cl-svg .bouche-n{transition:opacity .35s}
+.sourit .cl-svg .bouche-s{opacity:1}.sourit .cl-svg .joues{opacity:.3}.sourit .cl-svg .bouche-n{opacity:0}
+.cl-svg .iris{transition:transform .5s}.travaille .cl-svg .iris{transform:translate(2.2px,1.6px)}
+.cl-svg .lueur{opacity:0;transition:opacity .4s}.travaille .cl-svg .lueur{opacity:.35;animation:ecranL .7s steps(2) infinite}
+@keyframes ecranL{50%{opacity:.18}}
+.travaille .cl-svg .tete-g{animation:penche 3s ease-in-out infinite}@keyframes penche{0%,100%{transform:rotate(3deg)}50%{transform:rotate(4.5deg) translateY(1px)}}
+.travaille .cl-svg .m1,.travaille .cl-svg .m2{animation:frappeM .24s ease-in-out infinite alternate}.travaille .cl-svg .m2{animation-delay:.12s}
+@keyframes frappeM{to{transform:translateY(-2px)}}
+.cl-salle{margin-top:12px;border:1px dashed var(--ligne);border-radius:16px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.cl-eleves{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.cl-eleve{display:flex;align-items:center;gap:6px;border:1px solid var(--ligne);border-radius:99px;padding:3px 10px 3px 4px;background:var(--surface);font-size:12px}
+.cl-eleve img{width:24px;height:24px}.cl-eleve i{font-style:normal;color:var(--doux);font-size:11px}
+.cl-eleve.forme-ok,.cl-eleve.apprend{border-color:var(--vert)}.cl-eleve.apprend{animation:apprend 1.2s ease-in-out 2}
+@keyframes apprend{50%{box-shadow:0 0 0 4px var(--vert-pale)}}
+.cl-fil{margin-top:8px;font-size:12.5px;display:grid;gap:3px}.cl-ev b{font-weight:650}
+.cl-poste .pense{top:-10px;right:-6px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .cl-etat{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--vert-pale);color:var(--vert2);font-size:13px;font-weight:600}
 .cl-etat.non{background:rgba(200,80,60,.1);color:var(--rouge,#c0503c)}
 .cl-form{display:grid;gap:10px;margin:16px 0 22px;padding:16px;border:1px solid var(--bord,#e3e6e4);border-radius:14px;background:var(--carte,#fff)}
@@ -1022,7 +1051,7 @@ $('#lPlus').onclick=()=>{const l=document.querySelector('.lanceurs');const r=l.c
 $('#toutEffacer').onclick=(()=>{const b=$('#toutEffacer');return()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.arme;b.textContent='Tout effacer'},4000);return}delete b.dataset.arme;b.textContent='Tout effacer';effacer()}})();
 $('#fPc').onsubmit=e=>{e.preventDefault();const d=$('#dossier').value.trim();if(!d){dire('Colle-moi le chemin du dossier d’abord.','question');return}envoyer('Nettoie '+d)};
 function mode(m,detail){const discuter=m==='discuter',equip=m==='equip',proj=m==='projets',par=m==='parametres',ag=m==='agents',cl=m==='claude',page=equip||proj||par||ag||cl;document.body.classList.toggle('discuter',discuter);
-  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;$('#mClaude').setAttribute('aria-pressed',cl);$('#claude').hidden=!cl;if(!cl)clearTimeout(suiviClaude);if(!ag)clearTimeout(suiviMission);
+  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;$('#mClaude').setAttribute('aria-pressed',cl);$('#claude').hidden=!cl;if(!cl&&typeof suiviClaude!=='undefined')clearTimeout(suiviClaude);if(!ag)clearTimeout(suiviMission);
   $('#equip').hidden=!equip;$('#projets').hidden=!proj;$('#parametres').hidden=!par;$('#barre').style.display=page?'none':'';$('#cartes').hidden=page;document.querySelector('.lanceurs').hidden=page;$('#fPc').hidden=true;
   if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(ag)pageAgents(detail);if(cl)pageClaude();if(page)scrollTo({top:0});setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
 $('#mDiscuter').onclick=()=>mode('discuter');$('#mDecider').onclick=()=>mode('decider');$('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mAgents').onclick=()=>mode('agents');$('#mClaude').onclick=()=>mode('claude');$('#mParam').onclick=()=>mode('parametres');
@@ -1553,31 +1582,6 @@ ILLUS['jauge-solde']=d=>{const du=d.duree;if(!du)return ILLUS['solde'];const id=
   <g transform="translate(286 44)"><text class="${id}-q" x="0" y="0" text-anchor="middle" font-size="14">💬</text></g>
   ${du.rythmes.map((r,i)=>`<g transform="translate(14 ${72+i*24})"><rect width="292" height="20" rx="10" fill="${['#fbf8ff','#f6f3ff','#eef2ef'][i]}"/><text x="10" y="14" font-size="11" fill="#1f2a24">${esc(r.nom)}</text><text x="282" y="14" text-anchor="end" font-size="11" font-weight="700" fill="#5b4fd6">≈ ${esc(r.duree)}</text></g>`).join('')}
 </svg>`};
-// ---------- Page Claude : Claude Code dirige ses sous-agents ; Leonel décide ----------
-let suiviClaude=null,CL_DEPOT='mandat';
-const CL_STATUT={'en-cours':'⏳ En cours','a-valider':'🟢 Prêt — à toi de décider','fini':'✅ Terminé','fusionnee':'✅ Fusionné (pas encore poussé)','abandonnee':'Abandonné','interrompue':'⏹ Interrompu','echec':'❌ Échec'};
-async function pageClaude(){const z=$('#claude');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Je regarde si Claude Code est prêt…'));const v=await api('claude');z.replaceChildren();
-  const e=v.etat,dep=v.depots.find(d=>d.id===CL_DEPOT)||v.depots[0];CL_DEPOT=dep.id;
-  const etat=el('div',{style:'display:flex;gap:10px;align-items:center;flex-wrap:wrap'},el('span',{class:'cl-etat'+(e.connecte?'':' non')},e.connecte?'✅ Claude Code connecté'+(e.version?' · '+e.version:''):'❌ '+(e.detail||'Claude Code pas prêt')),
-    el('button',{class:'btn discret',onclick:async ev=>{ev.currentTarget.textContent='Vérification…';await api('claude/etat',{});pageClaude()}},'Revérifier'));
-  const sel=el('select',{onchange:()=>{CL_DEPOT=sel.value;pageClaude()}},...v.depots.map(d=>{const o=el('option',{value:d.id},d.nom+' ('+d.equipe.length+' sous-agents)');if(d.id===CL_DEPOT)o.selected=true;return o}));
-  const txt=el('textarea',{placeholder:'Ex. : ajoute un bouton « exporter en PDF » sur la page Projets, avec son test.'});
-  const go=async m=>{if(!txt.value.trim()){dire('Écris la mission d’abord.','question');return}const r=await api('claude/mission',{texte:txt.value,depot:CL_DEPOT,mode:m});if(r.erreur){dire(r.erreur,'desole');return}humeur('joie');pageClaude()};
-  const form=el('div',{class:'cl-form'},el('b',{},'Confier une mission à Claude'),sel,txt,
-    el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},el('button',{class:'btn',...(e.connecte?{}:{disabled:''}),onclick:()=>go('plan')},'Préparer un plan (ne touche à rien)'),el('button',{class:'btn vert',...(e.connecte?{}:{disabled:''}),onclick:()=>go('travail')},'Faire le travail (copie isolée)')),
-    el('small',{style:'opacity:.7'},'« Faire le travail » crée une copie séparée du projet (worktree). Claude et ses sous-agents y codent et testent. Rien n’arrive dans ton projet sans ton clic « Fusionner », et rien n’est poussé sur GitHub.'));
-  const modCls=m=>/gpt/i.test(m)?'gpt':/opus/.test(m)?'opus':/haiku/.test(m)?'haiku':'';
-  const equipe=dep.equipe.length?el('div',{class:'cl-equipe'},...dep.equipe.map(a=>el('div',{class:'cl-agent'},el('b',{},a.poste),el('span',{class:'cl-mod '+modCls(a.modele)},a.modele),el('small',{},a.role)))):el('p',{class:'vide'},'Ce projet n’a pas encore d’équipe (.claude/agents). Copie celle de Dis Léo pour commencer.');
-  const ms=v.missions.filter(m=>m.depot===CL_DEPOT||!CL_DEPOT);
-  const liste=ms.length?el('div',{},...ms.map(m=>{const act=el('div',{class:'ag-act'});
-      if(m.statut==='en-cours')act.append(el('button',{class:'btn discret',onclick:async()=>{await api('claude/mission/'+m.id+'/arreter',{});pageClaude()}},'Arrêter'));
-      if(m.statut==='a-valider'){act.append(el('button',{class:'btn vert',onclick:async ev=>{const b=ev.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Confirmer la fusion';return}const r=await api('claude/mission/'+m.id+'/fusionner',{});dire(r.erreur||r.message,r.erreur?'desole':'joie');pageClaude()}},'Fusionner dans mon projet'));}
-      if(['a-valider','fini','echec','interrompue'].includes(m.statut)&&m.mode==='travail')act.append(el('button',{class:'btn discret',onclick:async ev=>{const b=ev.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Jeter ce travail ?';return}await api('claude/mission/'+m.id+'/abandonner',{});pageClaude()}},'Abandonner'));
-      return el('div',{class:'cl-mission'},el('div',{style:'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'},el('b',{},(m.mode==='plan'?'Plan · ':'Travail · ')+m.texte.slice(0,90)),el('span',{},CL_STATUT[m.statut]||m.statut)),
-        m.etape?el('small',{style:'opacity:.7'},m.etape+'…'):'',m.tests?el('div',{style:'font-size:13px;margin-top:6px'},'Tests : '+m.tests):'',
-        m.diff?el('pre',{},'Fichiers changés :\n'+m.diff):'',m.journal?el('details',m.statut!=='en-cours'?{open:''}:{},el('summary',{},'Compte rendu de Claude'),el('pre',{},m.journal)):'',act)})):el('p',{class:'vide'},'Aucune mission pour l’instant.');
-  z.append(el('div',{class:'pp'},el('h1',{},'Claude'),el('p',{class:'sous'},'Ton équipe Claude Code. Claude dirige ses sous-agents : un modèle par tâche et un avis extérieur de GPT. Toi, tu es le chef : tu décides de ce qui entre dans ton projet.'),etat,form,el('h2',{},'Son équipe'),equipe,el('h2',{},'Missions'),liste));
-  clearTimeout(suiviClaude);if(ms.some(m=>m.statut==='en-cours'))suiviClaude=setTimeout(()=>{if(!$('#claude').hidden)pageClaude()},5000)}
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k.startsWith('on')?n[k]=v:n.setAttribute(k,v);n.append(...e.filter(x=>x!==''&&x!=null));return n}
 async function rafraichir(){
   const {reseau,cartes,economies}=await api('etat');
@@ -1645,5 +1649,7 @@ placerLion();
 setInterval(rafraichir,3000);
 setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000)return;dire(r.texte,r.humeur);},60000);
 </script>
+<script src="/claude-bureau.js?v=3"></script>
+<script src="/claude-page.js?v=3"></script>
 </body>
 </html>

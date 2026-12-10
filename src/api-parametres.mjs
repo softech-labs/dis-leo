@@ -78,6 +78,8 @@ export async function router(req, u, json, corps) {
       const C = await import('./claude-equipe.mjs');
       if (!id && m === 'GET') return json(200, await C.vue());
       if (id === 'etat' && m === 'POST') return json(200, await C.etat(true));
+      if (id === 'former' && m === 'POST') return json(200, await C.former());
+      if (id === 'formations' && m === 'GET') return json(200, C.formations());
       if (id === 'mission' && !action && m === 'POST') return json(200, await C.lancer(await corps(req)));
       if (id === 'mission' && action && m === 'GET') return json(200, C.lire(action) || { erreur: 'Mission introuvable' });
       const op = morceaux[3];

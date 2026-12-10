@@ -61,14 +61,33 @@ export function depots() {
 export async function vue() {
   return { etat: await etat(), depots: depots(), missions: [...missions.values()].reverse().map(resume) };
 }
-const resume = m => ({ ...m, proc: undefined, journal: (m.journal || '').slice(-6000) });
+const resume = m => ({ ...m, proc: undefined, brut: undefined, journal: (m.journal || '').slice(-6000), actifs: Object.values(m.actifs || {}), evenements: (m.evenements || []).slice(-40) });
+
+// Lit le flux JSON de Claude Code ligne par ligne : quel sous-agent démarre, ce qu'il fait, quand il a fini.
+function lireFlux(m, texte) {
+  const lignes = texte.split('\n'); m.reste = lignes.pop();
+  for (const l of lignes) {
+    let o; try { o = JSON.parse(l); } catch { continue; }
+    const parent = o.parent_tool_use_id, blocs = o.message?.content || [];
+    if (o.type === 'assistant') for (const b of blocs) {
+      if (b.type === 'tool_use' && ['Task', 'Agent'].includes(b.name)) {
+        const qui = b.input?.subagent_type || 'general'; m.actifs[b.id] = { qui, quoi: b.input?.description || 'travaille', debut: Date.now() };
+        m.evenements.push({ de: 'claude', a: qui, texte: b.input?.description || 'nouvelle tâche' });
+      } else if (b.type === 'tool_use' && parent && m.actifs[parent]) m.actifs[parent].quoi = (b.name === 'Read' ? 'lit ' : b.name === 'Grep' ? 'cherche ' : b.name === 'Edit' || b.name === 'Write' ? 'écrit ' : b.name === 'Bash' ? 'lance ' : b.name + ' ') + String(b.input?.file_path || b.input?.pattern || b.input?.command || '').split(/[\\/]/).pop().slice(0, 40);
+      else if (b.type === 'text' && !parent && b.text.trim() && !b.text.trim().startsWith('{')) m.evenements.push({ de: 'claude', texte: b.text.trim().slice(0, 220) });
+    }
+    if (o.type === 'user') for (const b of blocs) if (b.type === 'tool_result' && m.actifs[b.tool_use_id]) { const a = m.actifs[b.tool_use_id]; m.evenements.push({ de: a.qui, a: 'claude', texte: 'J’ai fini : ' + a.quoi, fini: true }); delete m.actifs[b.tool_use_id]; }
+    if (o.type === 'result') { m.journal = o.result || ''; m.cout = o.total_cost_usd; m.erreurClaude = o.is_error; }
+  }
+  if (m.evenements.length > 80) m.evenements = m.evenements.slice(-80);
+}
 export const lire = id => { const m = missions.get(id); return m ? resume(m) : null; };
 
 // ---------- Confier une mission ----------
 const CONSIGNE = (mode, texte) => `Tu es le chef d'équipe de Leonel sur ce dépôt. Leonel est le patron : il décide.
 Suis AGENTS.md s'il existe (section « Comment Claude dirige l'équipe ») :
 - petite modif (1 fichier, < 30 lignes, sans clé/réseau/suppression) → fais-la seul ;
-- sinon : sous-agent explorateur d'abord, puis découpage, dev, testeur, securite si besoin, relecteur, et avis-exterieur (un autre modèle) avant de conclure. Un modèle adapté par tâche.
+- sinon : lance RÉELLEMENT tes sous-agents avec l'outil Task (pas de simulation) — explorateur d'abord, puis découpage, dev, testeur, securite si besoin, relecteur, et avis-exterieur (un autre modèle) avant de conclure. Un modèle adapté par tâche.
 ${mode === 'plan'
     ? 'MODE PLAN : ne modifie AUCUN fichier. Rends le découpage, qui fait quoi (sous-agent + modèle), les risques et ta recommandation.'
     : 'Tu travailles dans un worktree déjà créé pour cette mission. Ne crée pas d’autre branche, ne fais ni commit, ni fusion, ni push : Léo prépare le commit et Leonel décidera.'}
@@ -79,12 +98,12 @@ ${texte}`;
 
 const OUTILS = ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Task', 'Agent', 'TodoWrite', 'Bash(npm test)', 'Bash(npm test:*)', 'Bash(node --check:*)', 'Bash(git status)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(codex exec:*)', 'Bash(gemini -p:*)'];
 
-export async function lancer({ texte, depot = 'mandat', mode = 'plan' }) {
+export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne = null, titre = null, onFin = null }) {
   texte = String(texte || '').trim(); if (!texte) throw new Error('Décris la mission.');
   const d = depots().find(x => x.id === depot); if (!d) throw new Error('Projet introuvable (il doit être un dépôt git).');
   const e = await etat(); if (!e.connecte) throw new Error(e.detail || 'Claude Code n’est pas prêt.');
   const id = Date.now().toString(36), slug = texte.toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'mission';
-  const m = { id, texte, depot: d.id, depotNom: d.nom, mode, statut: 'en-cours', debut: Date.now(), journal: '', etape: 'Préparation' };
+  const m = { id, texte: titre || texte, onFin, depot: d.id, depotNom: d.nom, mode, statut: 'en-cours', debut: Date.now(), journal: '', etape: 'Préparation' };
   missions.set(id, m); garder();
   (async () => {
     let cwd = d.dossier;
@@ -97,9 +116,11 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan' }) {
       cwd = m.worktree;
     }
     m.etape = 'Claude dirige l’équipe';
-    const args = ['-p', '--model', MODELE, '--output-format', 'text', '--permission-mode', mode === 'plan' ? 'plan' : 'acceptEdits', '--allowedTools', ...OUTILS.map(o => process.platform === 'win32' ? `"${o}"` : o)];
-    const r = await exec('claude', args, { cwd, entree: CONSIGNE(mode, texte), ms: (mode === 'plan' ? 15 : 45) * 60e3, suivi: (s, p) => { if (p) m.proc = p; m.journal = s; } });
-    m.proc = undefined; m.journal = r.sortie; m.fin = Date.now();
+    m.actifs = {}; m.evenements = []; m.reste = '';
+    const args = ['-p', '--model', MODELE, '--output-format', 'stream-json', '--verbose', '--permission-mode', mode === 'plan' ? 'plan' : 'acceptEdits', '--allowedTools', ...OUTILS.map(o => process.platform === 'win32' ? `"${o}"` : o)];
+    const r = await exec('claude', args, { cwd, entree: consigne || CONSIGNE(mode, texte), ms: (mode === 'plan' ? 15 : 45) * 60e3, suivi: (s, p) => { if (p) m.proc = p; const neuf = s.slice(m.lu || 0); m.lu = s.length; lireFlux(m, (m.reste || '') + neuf); } });
+    lireFlux(m, (m.reste || '') + '\n'); m.proc = undefined; m.actifs = {}; m.fin = Date.now();
+    if (!m.journal) m.journal = r.sortie.split('\n').filter(l => !l.startsWith('{')).join('\n').slice(-3000) || 'Claude n’a rien rendu.';
     if (mode === 'travail') {
       m.etape = 'Préparation du commit';
       await git(cwd, 'add', '-A');
@@ -108,7 +129,8 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan' }) {
       m.vide = !c.ok && /nothing to commit|rien à valider/i.test(c.sortie);
       m.tests = (await exec('npm', ['test'], { cwd, ms: 5 * 60e3 })).sortie.split('\n').filter(l => /^# (pass|fail)/.test(l)).join(' · ') || 'pas de tests';
     }
-    m.statut = r.ok ? (mode === 'travail' && !m.vide ? 'a-valider' : 'fini') : 'echec'; m.etape = '';
+    if (m.onFin) { try { await m.onFin(m); } catch (e) { m.journal += '\n' + e.message; } }
+    delete m.onFin; m.statut = r.ok && !m.erreurClaude ? (mode === 'travail' && !m.vide ? 'a-valider' : 'fini') : 'echec'; m.etape = '';
     garder();
   })().catch(err => { m.statut = 'echec'; m.journal += '\n' + err.message; garder(); });
   return resume(m);
@@ -132,4 +154,35 @@ export async function abandonner(id) {
   const d = depots().find(x => x.id === m.depot);
   if (m.worktree) { await git(d.dossier, 'worktree', 'remove', '--force', m.worktree); await git(d.dossier, 'branch', '-D', m.branche); }
   m.statut = 'abandonnee'; garder(); return { ok: true };
+}
+
+// ---------- Formation : l'équipe de Claude forme les agents de Léo ----------
+export const formations = () => lireJson('formations.json', {});
+export function formationPour(agentId) {
+  const f = formations()[agentId]; if (!f) return '';
+  return `\nFormation reçue de ${f.de} (équipe de Claude) — applique-la :\n${(f.regles || []).map(x => '- ' + x).join('\n')}${f.piege ? `\nPiège à éviter : ${f.piege}` : ''}${f.exemple ? `\nExemple de bon rendu : ${f.exemple}` : ''}\n`;
+}
+export async function former() {
+  const Ag = await import('./agents.mjs'), v = await Ag.vue();
+  const eleves = v.equipe.filter(a => ['interne', 'cerveau', 'cli', 'perso'].includes(a.type) && a.id !== 'claude-code'), agents = eleves.map(a => `- ${a.id} : ${a.nom} (${a.poste || a.type}) — sait : ${(a.competences || []).join(', ')}`).join('\n');
+  const passees = (v.missions || []).slice(0, 5).map(m => `• Mission « ${m.texte} » :\n${(m.etapes || []).map(e => `  - ${e.agent?.id || '?'} → ${e.statut}${(e.revues || []).flatMap(x => x.problemes).length ? ' | relecture : ' + e.revues.flatMap(x => x.problemes).join(' ; ') : ''}\n    ${String(e.resultat || '').slice(0, 300).replace(/\n/g, ' ')}`).join('\n')}`).join('\n') || '(aucune mission encore)';
+  const consigne = `Tu es Claude, chef d'équipe. Ta mission : FORMER les agents de Léo (Dis Léo) pour qu'ils fassent un travail de qualité, même avec des cerveaux gratuits plus faibles.
+OBLIGATOIRE : lance réellement tes sous-agents avec l'outil Task (en parallèle) : « relecteur » analyse leurs rendus passés, « testeur » repère ce qui manque de vérification, puis « avis-exterieur » (un autre modèle) contrôle tes fiches. N'écris les fiches qu'après leurs retours. Ne modifie aucun fichier.
+
+Agents de Léo :
+${agents}
+
+Leurs dernières missions (avec les problèmes relevés en relecture) :
+${passees}
+
+Pour CHAQUE agent de Léo utile, écris une fiche courte et concrète. Choisis comme formateur le sous-agent de ton équipe le plus proche de son métier (testeur, securite, relecteur, dev-moteur, documentaliste, chef-de-projet, architecte, explorateur).
+Réponds UNIQUEMENT avec ce JSON (sans texte autour) :
+{"formations":[{"agent":"<id de l'agent de Léo>","de":"<nom de ton sous-agent formateur>","regles":["3 à 5 règles précises et vérifiables"],"piege":"l'erreur la plus fréquente à éviter","exemple":"un mini exemple de bon rendu (1 à 3 lignes)"}]}`;
+  return lancer({ texte: 'Former l’équipe de Léo', titre: 'Formation de l’équipe de Léo', depot: 'mandat', mode: 'plan', consigne, onFin: async m => {
+    const j = /\{[\s\S]*"formations"[\s\S]*\}/.exec(m.journal || ''); if (!j) throw new Error('Pas de fiches de formation lisibles dans la réponse.');
+    const liste = JSON.parse(j[0]).formations || [], f = formations(), ids = new Set(eleves.map(a => a.id));
+    for (const x of liste) if (ids.has(x.agent)) { f[x.agent] = { de: x.de, regles: (x.regles || []).slice(0, 6), piege: x.piege || '', exemple: x.exemple || '', le: Date.now() }; m.evenements.push({ de: x.de, a: x.agent, texte: (x.regles || [])[0] || 'Voici ta formation.', formation: true }); }
+    ecrireJson('formations.json', f); m.formes = liste.filter(x => ids.has(x.agent)).map(x => ({ agent: x.agent, nom: v.equipe.find(a => a.id === x.agent)?.nom, de: x.de, regles: x.regles }));
+    m.journal = `${m.formes.length} agents de Léo formés.\n\n` + m.formes.map(x => `${x.de} → ${x.nom} :\n${(x.regles || []).map(r => '  • ' + r).join('\n')}`).join('\n\n');
+  } });
 }
