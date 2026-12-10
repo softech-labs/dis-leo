@@ -20,6 +20,7 @@ export async function router(req, u, json, corps) {
       if (['rapide', 'equilibree', 'approfondie'].includes(b.reflexion)) c.ia.reflexion = b.reflexion;
       if (['auto', 'toujours', 'jamais'].includes(b.autocritique)) c.ia.autocritique = b.autocritique;
       if (['local', 'en-ligne'].includes(b.priorite)) c.ia.priorite = b.priorite;
+      if (['auto', 'gratuit', 'claude'].includes(b.moteurAgents)) c.agents = { ...(c.agents || {}), moteur: b.moteurAgents };
       if (b.premier) { const I = await import('./ia.mjs'); I.mettreEnPremier(String(b.premier)); }
       ecrireJson('config.json', c); return json(200, { ok: true, ia: c.ia });
     }

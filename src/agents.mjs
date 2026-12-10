@@ -61,6 +61,7 @@ export const CATALOGUE = [
 ];
 const AV = (nom, ton = 'Dark') => { const t = ton.toLowerCase(); return `https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/${encodeURIComponent(nom)}/${ton}/3D/${nom.toLowerCase().replace(/ /g, '_')}_3d_${t}.png`; };
 export const SERVICES = [
+  { id: 'direction', nom: 'Direction de projet', mission: 'Organiser, concevoir, décider' },
   { id: 'commercial', nom: 'Service commercial', mission: 'Trouver des clients' },
   { id: 'dev', nom: 'Développement', mission: 'Construire tes applis et sites' },
   { id: 'recherche', nom: 'Recherche et veille', mission: 'Chercher, vérifier, résumer' },
@@ -81,6 +82,32 @@ const POSTES = {
 const CONSEIL = [AV('Woman teacher', 'Medium-Dark'), AV('Man teacher', 'Dark'), AV('Woman scientist', 'Dark'), AV('Man scientist', 'Medium')];
 export const PATRON = { nom: 'Toi', poste: 'Directeur', visage: AV('Man in tuxedo', 'Dark') };
 export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: '/icone-512.png' };
+// ---------- Sous-agents partagés avec Claude Code (.claude/agents/*.md) ----------
+// Une seule définition par agent : Claude Code les utilise comme sous-agents, et Léo les fait travailler
+// lui aussi — avec Claude Code s'il est connecté, sinon gratuitement avec tes cerveaux branchés.
+import { readdirSync as lireDossier, readFileSync as lireFichier, existsSync as existe } from 'node:fs';
+import { fileURLToPath as versChemin } from 'node:url';
+const VISAGES_SA = { 'chef-de-projet': AV('Woman office worker', 'Medium-Dark'), architecte: AV('Man scientist', 'Dark'), 'dev-moteur': AV('Man technologist', 'Medium-Dark'), 'dev-interface': AV('Woman technologist', 'Dark'), testeur: AV('Woman scientist', 'Medium-Dark'), securite: AV('Man health worker', 'Dark'), relecteur: AV('Man teacher', 'Dark'), documentaliste: AV('Woman teacher', 'Medium') };
+const COMP_SERVICE = { direction: ['planification'], dev: ['code'], qualite: ['tests', 'securite'], com: ['redaction'], commercial: ['prospection'], recherche: ['recherche'], admin: ['automatisation'], juridique: ['juridique'] };
+export function sousAgents() {
+  const dossiers = [versChemin(new URL('../.claude/agents', import.meta.url))];
+  try { for (const p of lireJson('projets.json', [])) dossiers.push(join(p.dossier, '.claude', 'agents')); } catch {}
+  const vus = new Map();
+  for (const d of dossiers) {
+    if (!existe(d)) continue;
+    for (const f of lireDossier(d).filter(x => x.endsWith('.md'))) {
+      try {
+        const t = lireFichier(join(d, f), 'utf8'), fm = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(t); if (!fm) continue;
+        const meta = Object.fromEntries(fm[1].split(/\r?\n/).map(l => /^(\w[\w-]*)\s*:\s*(.*)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2].trim()]));
+        if (!meta.name || vus.has(meta.name)) continue;
+        const service = meta.service || 'dev';
+        const comp = meta.name === 'testeur' ? ['tests'] : meta.name === 'securite' ? ['securite'] : meta.name === 'relecteur' ? ['tests'] : meta.name === 'architecte' ? ['planification'] : COMP_SERVICE[service] || ['redaction'];
+        vus.set(meta.name, { id: 'sa-' + meta.name, nom: meta.poste || meta.name, editeur: 'Sous-agent (Claude Code + Léo)', type: 'sousagent', sousAgent: meta.name, consignes: fm[2].trim().slice(0, 4000), modeleClaude: meta.model || 'sonnet', competences: comp, fait: meta.description || '', poste: meta.poste || meta.name, service, visage: VISAGES_SA[meta.name] || AV('Man office worker', 'Medium-Dark'), ouvert: true, gratuit: true, domaine: '' });
+      } catch {}
+    }
+  }
+  return [...vus.values()];
+}
 const PROFIL_COMPETENCES = { dev: ['code', 'automatisation', 'donnees', 'prospection'], video: ['video', 'voix', 'design'], graphisme: ['design'], bureau: ['redaction', 'donnees', 'design'], etudes: ['recherche', 'redaction'], reseaux: ['redaction', 'video', 'prospection'] };
 
 const etat = () => ({ perso: [], ...lireJson('agents.json', { equipe: [], retires: [], missions: [] }) });
@@ -113,20 +140,23 @@ function besoinsDetectes() {
 export async function vue() {
   const e = etat(), inst = await installes(), cv = await cerveaux(), besoins = besoinsDetectes();
   const perso = (e.perso || []).map(p => ({ ...p, type: p.lien ? 'web' : 'perso', perso: true, editeur: 'Créé par toi', domaine: p.lien ? (() => { try { return new URL(p.lien).hostname; } catch { return ''; } })() : '', fait: p.instructions.slice(0, 160), ouvert: false, gratuit: true }));
-  const tous = [...CATALOGUE, ...cv, ...perso].map(a => {
-    const pret = a.perso || a.type === 'interne' || a.type === 'cerveau' || (a.type === 'cli' && inst.has(a.id));
-    const dansEquipe = a.perso || a.type === 'interne' || a.type === 'cerveau' || (a.type === 'cli' && pret && !(e.sortis || []).includes(a.id)) || e.equipe.includes(a.id);
+  const sa = sousAgents();
+  const tous = [...CATALOGUE, ...cv, ...perso, ...sa].map(a => {
+    const pret = a.type === 'sousagent' || a.perso || a.type === 'interne' || a.type === 'cerveau' || (a.type === 'cli' && inst.has(a.id));
+    const dansEquipe = (a.type === 'sousagent' && !(e.sortis || []).includes(a.id)) || a.perso || a.type === 'interne' || a.type === 'cerveau' || (a.type === 'cli' && pret && !(e.sortis || []).includes(a.id)) || e.equipe.includes(a.id);
     const poids = a.competences.map(c => besoins[c] || 0).sort((x, y) => y - x);
     const score = (poids[0] || 0) * 1.5 + poids.slice(1).reduce((t, x) => t + x * 0.5, 0) + (pret ? 2 : 0) + (a.ouvert ? 0.5 : 0) + (a.gratuit === true ? 1 : a.gratuit === 'partiel' ? 0.5 : 0);
     const raison = pret && a.type === 'cli' ? 'Déjà installé sur ton PC' : a.competences.filter(c => besoins[c]).length ? `Utile pour : ${a.competences.filter(c => besoins[c]).map(c => COMPETENCES[c].toLowerCase()).join(', ')}` : 'Rien dans ton travail actuel ne le demande';
-    const [poste, service, visage] = a.type === 'cerveau' ? (k => [(k % 2 ? 'Conseiller' : 'Conseillère') + ' IA', 'conseil', CONSEIL[k % CONSEIL.length]])(cv.indexOf(cv.find(x => x.id === a.id))) : a.perso ? [a.poste || 'Agent sur mesure', a.service || 'admin', AV(a.genre === 'homme' ? 'Man office worker' : 'Woman office worker', 'Medium-Dark')] : POSTES[a.id] || ['Agent', 'admin', AV('Man office worker', 'Default')];
+    const [poste, service, visage] = a.type === 'sousagent' ? [a.poste, a.service, a.visage] : a.type === 'cerveau' ? (k => [(k % 2 ? 'Conseiller' : 'Conseillère') + ' IA', 'conseil', CONSEIL[k % CONSEIL.length]])(cv.indexOf(cv.find(x => x.id === a.id))) : a.perso ? [a.poste || 'Agent sur mesure', a.service || 'admin', AV(a.genre === 'homme' ? 'Man office worker' : 'Woman office worker', 'Medium-Dark')] : POSTES[a.id] || ['Agent', 'admin', AV('Man office worker', 'Default')];
     return { ...a, poste, service, visage, args: undefined, commande: a.commande, logo: a.domaine ? `https://www.google.com/s2/favicons?domain=${a.domaine}&sz=64` : null, pret, dansEquipe, score: Math.round(score * 10) / 10, raison };
-  }).filter(a => !e.retires.includes(a.id));
+  }).filter(a => !e.retires.includes(a.id))
+    // Un sous-agent partagé remplace le poste interne équivalent (pas de doublon dans le bureau).
+    .filter(a => !(a.id === 'leo-testeur' && sa.some(x => x.sousAgent === 'testeur')) && !(a.id === 'leo-securite' && sa.some(x => x.sousAgent === 'securite')));
   const hors = tous.filter(a => !a.dansEquipe).sort((a, b) => b.score - a.score);
   return {
     equipe: tous.filter(a => a.dansEquipe),
     prioritaires: hors.filter(a => a.score >= 4), aEnvisager: hors.filter(a => a.score >= 1.5 && a.score < 4), pasUtiles: hors.filter(a => a.score < 1.5),
-    services: SERVICES, patron: PATRON, leo: LEO,
+    services: SERVICES, patron: PATRON, leo: LEO, moteur: config().agents?.moteur || 'auto',
     besoins: Object.entries(besoins).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ competence: c, nom: COMPETENCES[c], poids: n })),
     missions: e.missions.slice(-12).reverse(),
   };
@@ -155,17 +185,19 @@ async function planifier(texte, equipe, rediger) {
   return [{ titre: court(texte, 80), competence: /client|prospect/i.test(texte) ? 'prospection' : /cherche|veille|compare/i.test(texte) ? 'recherche' : 'redaction', consigne: texte }];
 }
 function choisir(competence, equipe, texte = '') {
+  if ((config().agents?.moteur || 'auto') === 'gratuit') equipe = equipe.filter(a => a.id !== 'claude-code'); // mode gratuit : rien de payant
   const nomme = equipe.find(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret) && new RegExp(`\\b${a.nom.split(/[ (]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(texte));
   if (nomme) return nomme;
-  const ordre = { perso: -1, interne: 0, cli: 1, cerveau: 2, web: 3, framework: 4 };
+  const ordre = { sousagent: -2, perso: -1, interne: 0, cli: 1, cerveau: 2, web: 3, framework: 4 };
   if (competence === 'tests' || competence === 'securite') { const q = equipe.find(a => a.competences.includes(competence)); if (q) return q; }
   const ok = equipe.filter(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret)).sort((a, b) => (competence === 'redaction' || competence === 'planification' ? (a.type === 'cerveau' ? -1 : 0) - (b.type === 'cerveau' ? -1 : 0) : 0) || ordre[a.type] - ordre[b.type]);
   return ok[0] || null;
 }
 // Qui relit ? Le code et les calculs passent par la testeuse ; le reste par un autre cerveau que l'auteur.
 function relecteur(e, equipe) {
-  if (['code', 'donnees', 'comptabilite'].includes(e.competence)) { const t = equipe.find(a => a.id === 'leo-testeur'); if (t) return t; }
-  return equipe.find(a => a.type === 'cerveau' && a.id !== e.agent.id) || equipe.find(a => a.id === 'leo-testeur') || null;
+  const qualite = equipe.find(a => ['sa-testeur', 'leo-testeur'].includes(a.id) && a.id !== e.agent.id);
+  if (['code', 'donnees', 'comptabilite'].includes(e.competence) && qualite) return qualite;
+  return equipe.find(a => a.type === 'cerveau' && a.id !== e.agent.id) || qualite || null;
 }
 function lancerCli(a, consigne) {
   const def = CATALOGUE.find(x => x.id === a.id);
@@ -213,6 +245,12 @@ export async function lancerMission(texte) {
         }
         else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = await R.synthese(e.consigne, res); }
         else if (e.agent.id === 'leo-fichiers') { const F = await import('./fichiers.mjs'); const t = await F.chercher(e.consigne, F.racines(), { max: 6 }); r = t.resultats.length ? 'Fichiers trouvés :\n' + t.resultats.map(x => `- ${x.nom} (${x.dossier})`).join('\n') : 'Aucun fichier correspondant.'; }
+        else if (e.agent.type === 'sousagent') {
+          const def = v.equipe.find(x => x.id === e.agent.id), mode = config().agents?.moteur || 'auto';
+          const consigneSA = `Tu es le sous-agent « ${def.sousAgent} » (${def.poste}) de l'équipe de Léo.\n${def.consignes}\n\nTâche :\n${consigne}`;
+          if (mode !== 'gratuit' && v.equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
+          if (r == null) { r = await rediger(consigneSA + `\nTermine par une ligne « MANQUE : … » (ou « MANQUE : rien »).`, { repli: null, tache: e.competence }); e.via = e.via || 'cerveau gratuit'; }
+        }
         else if (e.agent.id === 'leo-testeur') r = await rediger(`Tu es la testeuse qualité de l'équipe. Teste le travail déjà produit : relis-le ligne à ligne, cherche les bugs, les cas limites oubliés, les incohérences. Donne : ✅ ce qui est bon, ❌ chaque problème avec sa correction exacte, et un verdict final (prêt / à corriger).\n\n${consigne}`, { repli: null, tache: 'code' });
         else if (e.agent.id === 'leo-securite') r = await rediger(`Tu es le responsable sécurité de l'équipe. Vérifie le travail produit : secrets exposés (clés, mots de passe), failles (injection, XSS, permissions), données personnelles, actions irréversibles sans accord. Pour chaque risque : gravité (élevée/moyenne/faible), où, comment corriger. Si rien de grave, dis-le clairement.\n\n${consigne}`, { repli: null, tache: 'code' });
         else if (e.agent.id === 'leo-terminal') { r = await rediger(`Tu es le technicien informatique de l'équipe. Donne les commandes exactes (Windows PowerShell) pour cette tâche, chacune avec une phrase simple qui explique ce qu'elle fait et si elle est sans risque. Ne les exécute pas : l'utilisateur les lancera ou demandera à Léo de les lancer.\n\n${consigne}`, { repli: null, tache: 'code' }); if (r) e.statut = 'a-toi'; }
@@ -225,7 +263,7 @@ export async function lancerMission(texte) {
         // Ce qui manque à l'agent (outil, info, collègue) : il le dit, Léo le note.
         if (r) { const mq = /\n?\s*MANQUE\s*:\s*(.+)\s*$/i.exec(r); if (mq) { r = r.slice(0, mq.index).trim(); if (!/^(rien|aucun|non|-)\b/i.test(mq[1])) m.besoins.push({ agent: e.agent.nom, manque: court(mq[1], 200) }); } }
         // Relecture croisée : un collègue vérifie, l'auteur corrige (jusqu'à 2 tours). Pas pour la recherche web ni les briefs.
-        if (r && e.statut === 'en-cours' && !['leo-web', 'leo-fichiers', 'leo-testeur', 'leo-securite'].includes(e.agent.id) && e.agent.type !== 'web') {
+        if (r && e.statut === 'en-cours' && !['leo-web', 'leo-fichiers', 'leo-testeur', 'leo-securite', 'sa-testeur', 'sa-securite', 'sa-relecteur'].includes(e.agent.id) && e.agent.type !== 'web') {
           e.revues = [];
           for (let tour = 1; tour <= 2; tour++) {
             const rel = relecteur(e, v.equipe); if (!rel) break;
