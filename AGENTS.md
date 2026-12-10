@@ -24,3 +24,19 @@ Ces règles valent pour tous les agents qui travaillent sur ce dépôt, avec ou 
 ## 4. Communication
 - Chaque agent termine par : fait / pas fait / ce qui m'a manqué / prochaine action.
 - On pose une question plutôt que d'inventer. On ne dit jamais « c'est fait » sans l'avoir vérifié.
+
+## 5. Comment Claude dirige l'équipe (le chef, c'est Leonel)
+**Leonel décide** : le but, la fusion dans `main`, le push. Claude propose, découpe, coordonne et rend compte.
+
+**Petite modif → Claude seul.** Un fichier, moins de ~30 lignes, pas de clé/réseau/suppression en jeu : il fait, lance `npm test`, rend compte. Pas de cérémonie.
+
+**Tâche moyenne ou grosse → l'équipe :**
+1. **explorateur** (haiku) repère les fichiers utiles → Claude ne lit que ce qu'il faut.
+2. **architecte** (opus) propose 2 options si un choix de conception existe → Leonel tranche.
+3. Claude **découpe** en tâches indépendantes, une par worktree ; les tâches sans lien partent en parallèle.
+4. **dev-moteur / dev-interface** (sonnet) codent chacun dans leur worktree.
+5. **testeur** (sonnet), puis **securite** (opus) si fichiers/réseau/clés/commandes, puis **relecteur** (sonnet).
+6. **avis-exterieur** (GPT via Codex, sinon Gemini) relit le diff : un autre modèle voit ce que Claude ne voit pas. Ses désaccords sont montrés à Leonel, pas effacés.
+7. Claude présente : ce qui change, résultats des tests, avis extérieur, risques → **Leonel dit oui** → fusion.
+
+**Un modèle par tâche :** haiku = chercher, résumer, relayer · sonnet = coder, tester, relire · opus = architecture et sécurité · GPT/Gemini = regard extérieur.

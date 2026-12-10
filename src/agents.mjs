@@ -87,7 +87,7 @@ export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: '/icone-512.
 // lui aussi — avec Claude Code s'il est connecté, sinon gratuitement avec tes cerveaux branchés.
 import { readdirSync as lireDossier, readFileSync as lireFichier, existsSync as existe } from 'node:fs';
 import { fileURLToPath as versChemin } from 'node:url';
-const VISAGES_SA = { 'chef-de-projet': AV('Woman office worker', 'Medium-Dark'), architecte: AV('Man scientist', 'Dark'), 'dev-moteur': AV('Man technologist', 'Medium-Dark'), 'dev-interface': AV('Woman technologist', 'Dark'), testeur: AV('Woman scientist', 'Medium-Dark'), securite: AV('Man health worker', 'Dark'), relecteur: AV('Man teacher', 'Dark'), documentaliste: AV('Woman teacher', 'Medium') };
+const VISAGES_SA = { 'chef-de-projet': AV('Woman office worker', 'Medium-Dark'), architecte: AV('Man scientist', 'Dark'), 'dev-moteur': AV('Man technologist', 'Medium-Dark'), 'dev-interface': AV('Woman technologist', 'Dark'), testeur: AV('Woman scientist', 'Medium-Dark'), explorateur: AV('Woman detective', 'Medium-Dark'), 'avis-exterieur': AV('Man judge', 'Medium-Dark'), securite: AV('Man health worker', 'Dark'), relecteur: AV('Man teacher', 'Dark'), documentaliste: AV('Woman teacher', 'Medium') };
 const COMP_SERVICE = { direction: ['planification'], dev: ['code'], qualite: ['tests', 'securite'], com: ['redaction'], commercial: ['prospection'], recherche: ['recherche'], admin: ['automatisation'], juridique: ['juridique'] };
 export function sousAgents() {
   const dossiers = [versChemin(new URL('../.claude/agents', import.meta.url))];
@@ -102,7 +102,7 @@ export function sousAgents() {
         if (!meta.name || vus.has(meta.name)) continue;
         const service = meta.service || 'dev';
         const comp = meta.name === 'testeur' ? ['tests'] : meta.name === 'securite' ? ['securite'] : meta.name === 'relecteur' ? ['tests'] : meta.name === 'architecte' ? ['planification'] : COMP_SERVICE[service] || ['redaction'];
-        vus.set(meta.name, { id: 'sa-' + meta.name, nom: meta.poste || meta.name, editeur: 'Sous-agent (Claude Code + Léo)', type: 'sousagent', sousAgent: meta.name, consignes: fm[2].trim().slice(0, 4000), modeleClaude: meta.model || 'sonnet', competences: comp, fait: meta.description || '', poste: meta.poste || meta.name, service, visage: VISAGES_SA[meta.name] || AV('Man office worker', 'Medium-Dark'), ouvert: true, gratuit: true, domaine: '' });
+        vus.set(meta.name, { id: 'sa-' + meta.name, nom: meta.poste || meta.name, editeur: 'Sous-agent (Claude Code + Léo)', type: 'sousagent', sousAgent: meta.name, consignes: fm[2].trim().slice(0, 4000), modeleClaude: meta.model || 'sonnet', moteur: meta.moteur || '', competences: comp, fait: meta.description || '', poste: meta.poste || meta.name, service, visage: VISAGES_SA[meta.name] || AV('Man office worker', 'Medium-Dark'), ouvert: true, gratuit: true, domaine: '' });
       } catch {}
     }
   }
@@ -248,7 +248,9 @@ export async function lancerMission(texte) {
         else if (e.agent.type === 'sousagent') {
           const def = v.equipe.find(x => x.id === e.agent.id), mode = config().agents?.moteur || 'auto';
           const consigneSA = `Tu es le sous-agent « ${def.sousAgent} » (${def.poste}) de l'équipe de Léo.\n${def.consignes}\n\nTâche :\n${consigne}`;
-          if (mode !== 'gratuit' && v.equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
+          // Un sous-agent « moteur: codex » passe d'abord par un AUTRE modèle (GPT) : c'est tout l'intérêt de l'avis extérieur.
+          if (def.moteur === 'codex') { for (const id of ['codex', 'gemini-cli']) { if (r != null || !v.equipe.some(x => x.id === id && x.pret)) continue; const c = await lancerCli({ id }, consigneSA); if (c?.texte) { r = c.texte; e.via = id === 'codex' ? 'GPT (Codex)' : 'Gemini'; } } }
+          if (r == null && mode !== 'gratuit' && v.equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
           if (r == null) { r = await rediger(consigneSA + `\nTermine par une ligne « MANQUE : … » (ou « MANQUE : rien »).`, { repli: null, tache: e.competence }); e.via = e.via || 'cerveau gratuit'; }
         }
         else if (e.agent.id === 'leo-testeur') r = await rediger(`Tu es la testeuse qualité de l'équipe. Teste le travail déjà produit : relis-le ligne à ligne, cherche les bugs, les cas limites oubliés, les incohérences. Donne : ✅ ce qui est bon, ❌ chaque problème avec sa correction exacte, et un verdict final (prêt / à corriger).\n\n${consigne}`, { repli: null, tache: 'code' });

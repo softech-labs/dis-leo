@@ -1,6 +1,6 @@
 # Dis Léo — consignes pour Claude Code
 
-Lis et respecte les règles de l’équipe : @AGENTS.md
+Lis et respecte les règles de l’équipe : @AGENTS.md (surtout la section 5 : petite modif seul, sinon l'équipe ; Leonel décide).
 
-Sous-agents disponibles dans `.claude/agents/` : chef-de-projet, architecte, dev-moteur, dev-interface, testeur, securite, relecteur, documentaliste.
-Léo utilise les mêmes définitions dans son onglet « Mon entreprise » (avec Claude Code si connecté, sinon gratuitement).
+Sous-agents dans `.claude/agents/` : explorateur, chef-de-projet, architecte, dev-moteur, dev-interface, testeur, securite, relecteur, avis-exterieur (GPT), documentaliste.
+Léo utilise les mêmes définitions dans « Mon entreprise » (Claude Code si connecté, sinon gratuit ; avis-exterieur passe par Codex/Gemini).
