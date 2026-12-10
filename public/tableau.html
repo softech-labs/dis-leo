@@ -257,6 +257,19 @@ form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
 .engrenage{width:38px;height:38px;padding:0;display:grid;place-items:center}.engrenage svg{width:19px;height:19px;transition:transform .6s var(--ressort)}.engrenage:hover svg{transform:rotate(90deg)}.engrenage[aria-pressed=true]{background:var(--vert);color:var(--sur-vert);border-color:var(--vert)}
 /* ---------- pages Projets & Paramètres ---------- */
 .pp{animation:apparait .4s var(--ressort) both}
+.cl-etat{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--vert-pale);color:var(--vert2);font-size:13px;font-weight:600}
+.cl-etat.non{background:rgba(200,80,60,.1);color:var(--rouge,#c0503c)}
+.cl-form{display:grid;gap:10px;margin:16px 0 22px;padding:16px;border:1px solid var(--bord,#e3e6e4);border-radius:14px;background:var(--carte,#fff)}
+.cl-form textarea{min-height:90px;resize:vertical;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--bord,#dcdfdd)}
+.cl-form select{font:inherit;padding:8px;border-radius:10px;border:1px solid var(--bord,#dcdfdd);max-width:320px}
+.cl-equipe{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:10px 0 24px}
+.cl-agent{padding:12px;border:1px solid var(--bord,#e3e6e4);border-radius:12px;background:var(--carte,#fff)}
+.cl-agent b{display:block;font-size:14px}.cl-agent small{display:block;opacity:.75;font-size:12px;margin-top:4px;line-height:1.35}
+.cl-mod{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef1ef;color:#4a554f}
+.cl-mod.opus{background:#e3eee8;color:#1f5a38}.cl-mod.haiku{background:#f1f3f2;color:#6a736e}.cl-mod.gpt{background:#e8eef3;color:#2d5470}
+.cl-mission{padding:14px;border:1px solid var(--bord,#e3e6e4);border-radius:12px;margin-bottom:10px;background:var(--carte,#fff)}
+.cl-mission pre{white-space:pre-wrap;max-height:320px;overflow:auto;font-size:12px;background:#f6f7f6;padding:10px;border-radius:8px;margin:8px 0 0}
+
 .pp h1{font-size:26px;letter-spacing:-.02em;margin:6px 0 4px}.pp>p.sous{color:var(--doux);margin:0 0 20px}
 .pp-nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px;position:sticky;top:74px;z-index:3;padding:8px 0}
 .pp-nav a{font-size:13.5px;font-weight:600;color:var(--doux);text-decoration:none;padding:7px 13px;border-radius:99px;border:1px solid var(--ligne);background:var(--surface)}
@@ -599,6 +612,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
       <button id="mEquip" aria-pressed="false">Équipement</button>
       <button id="mProjets" aria-pressed="false">Projets</button>
       <button id="mAgents" aria-pressed="false">Agents</button>
+      <button id="mClaude" aria-pressed="false">Claude</button>
     </div>
     <button class="pastille engrenage" id="mParam" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
   </div>
@@ -628,6 +642,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
     <section id="equip" hidden></section>
     <section id="projets" hidden></section>
     <section id="agents" hidden></section>
+    <section id="claude" hidden></section>
     <section id="parametres" hidden></section>
   </main>
 
@@ -1006,11 +1021,11 @@ $('#lPc').onclick=()=>basculer($('#lPc'),()=>{if(lesCartes.some(c=>c.module==='p
 $('#lPlus').onclick=()=>{const l=document.querySelector('.lanceurs');const r=l.classList.toggle('replie');$('#lPlus').setAttribute('aria-expanded',String(!r));$('#lPlus').querySelector('b').textContent=r?'Plus':'Moins'};
 $('#toutEffacer').onclick=(()=>{const b=$('#toutEffacer');return()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.arme;b.textContent='Tout effacer'},4000);return}delete b.dataset.arme;b.textContent='Tout effacer';effacer()}})();
 $('#fPc').onsubmit=e=>{e.preventDefault();const d=$('#dossier').value.trim();if(!d){dire('Colle-moi le chemin du dossier d’abord.','question');return}envoyer('Nettoie '+d)};
-function mode(m,detail){const discuter=m==='discuter',equip=m==='equip',proj=m==='projets',par=m==='parametres',ag=m==='agents',page=equip||proj||par||ag;document.body.classList.toggle('discuter',discuter);
-  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;if(!ag)clearTimeout(suiviMission);
+function mode(m,detail){const discuter=m==='discuter',equip=m==='equip',proj=m==='projets',par=m==='parametres',ag=m==='agents',cl=m==='claude',page=equip||proj||par||ag||cl;document.body.classList.toggle('discuter',discuter);
+  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;$('#mClaude').setAttribute('aria-pressed',cl);$('#claude').hidden=!cl;if(!cl)clearTimeout(suiviClaude);if(!ag)clearTimeout(suiviMission);
   $('#equip').hidden=!equip;$('#projets').hidden=!proj;$('#parametres').hidden=!par;$('#barre').style.display=page?'none':'';$('#cartes').hidden=page;document.querySelector('.lanceurs').hidden=page;$('#fPc').hidden=true;
-  if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(ag)pageAgents(detail);if(page)scrollTo({top:0});setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
-$('#mDiscuter').onclick=()=>mode('discuter');$('#mDecider').onclick=()=>mode('decider');$('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mAgents').onclick=()=>mode('agents');$('#mParam').onclick=()=>mode('parametres');
+  if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(ag)pageAgents(detail);if(cl)pageClaude();if(page)scrollTo({top:0});setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
+$('#mDiscuter').onclick=()=>mode('discuter');$('#mDecider').onclick=()=>mode('decider');$('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mAgents').onclick=()=>mode('agents');$('#mClaude').onclick=()=>mode('claude');$('#mParam').onclick=()=>mode('parametres');
 
 /* ================= ÉQUIPEMENT ================= */
 let travauxSuivis=new Map();
@@ -1538,6 +1553,31 @@ ILLUS['jauge-solde']=d=>{const du=d.duree;if(!du)return ILLUS['solde'];const id=
   <g transform="translate(286 44)"><text class="${id}-q" x="0" y="0" text-anchor="middle" font-size="14">💬</text></g>
   ${du.rythmes.map((r,i)=>`<g transform="translate(14 ${72+i*24})"><rect width="292" height="20" rx="10" fill="${['#fbf8ff','#f6f3ff','#eef2ef'][i]}"/><text x="10" y="14" font-size="11" fill="#1f2a24">${esc(r.nom)}</text><text x="282" y="14" text-anchor="end" font-size="11" font-weight="700" fill="#5b4fd6">≈ ${esc(r.duree)}</text></g>`).join('')}
 </svg>`};
+// ---------- Page Claude : Claude Code dirige ses sous-agents ; Leonel décide ----------
+let suiviClaude=null,CL_DEPOT='mandat';
+const CL_STATUT={'en-cours':'⏳ En cours','a-valider':'🟢 Prêt — à toi de décider','fini':'✅ Terminé','fusionnee':'✅ Fusionné (pas encore poussé)','abandonnee':'Abandonné','interrompue':'⏹ Interrompu','echec':'❌ Échec'};
+async function pageClaude(){const z=$('#claude');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Je regarde si Claude Code est prêt…'));const v=await api('claude');z.replaceChildren();
+  const e=v.etat,dep=v.depots.find(d=>d.id===CL_DEPOT)||v.depots[0];CL_DEPOT=dep.id;
+  const etat=el('div',{style:'display:flex;gap:10px;align-items:center;flex-wrap:wrap'},el('span',{class:'cl-etat'+(e.connecte?'':' non')},e.connecte?'✅ Claude Code connecté'+(e.version?' · '+e.version:''):'❌ '+(e.detail||'Claude Code pas prêt')),
+    el('button',{class:'btn discret',onclick:async ev=>{ev.currentTarget.textContent='Vérification…';await api('claude/etat',{});pageClaude()}},'Revérifier'));
+  const sel=el('select',{onchange:()=>{CL_DEPOT=sel.value;pageClaude()}},...v.depots.map(d=>{const o=el('option',{value:d.id},d.nom+' ('+d.equipe.length+' sous-agents)');if(d.id===CL_DEPOT)o.selected=true;return o}));
+  const txt=el('textarea',{placeholder:'Ex. : ajoute un bouton « exporter en PDF » sur la page Projets, avec son test.'});
+  const go=async m=>{if(!txt.value.trim()){dire('Écris la mission d’abord.','question');return}const r=await api('claude/mission',{texte:txt.value,depot:CL_DEPOT,mode:m});if(r.erreur){dire(r.erreur,'desole');return}humeur('joie');pageClaude()};
+  const form=el('div',{class:'cl-form'},el('b',{},'Confier une mission à Claude'),sel,txt,
+    el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},el('button',{class:'btn',...(e.connecte?{}:{disabled:''}),onclick:()=>go('plan')},'Préparer un plan (ne touche à rien)'),el('button',{class:'btn vert',...(e.connecte?{}:{disabled:''}),onclick:()=>go('travail')},'Faire le travail (copie isolée)')),
+    el('small',{style:'opacity:.7'},'« Faire le travail » crée une copie séparée du projet (worktree). Claude et ses sous-agents y codent et testent. Rien n’arrive dans ton projet sans ton clic « Fusionner », et rien n’est poussé sur GitHub.'));
+  const modCls=m=>/gpt/i.test(m)?'gpt':/opus/.test(m)?'opus':/haiku/.test(m)?'haiku':'';
+  const equipe=dep.equipe.length?el('div',{class:'cl-equipe'},...dep.equipe.map(a=>el('div',{class:'cl-agent'},el('b',{},a.poste),el('span',{class:'cl-mod '+modCls(a.modele)},a.modele),el('small',{},a.role)))):el('p',{class:'vide'},'Ce projet n’a pas encore d’équipe (.claude/agents). Copie celle de Dis Léo pour commencer.');
+  const ms=v.missions.filter(m=>m.depot===CL_DEPOT||!CL_DEPOT);
+  const liste=ms.length?el('div',{},...ms.map(m=>{const act=el('div',{class:'ag-act'});
+      if(m.statut==='en-cours')act.append(el('button',{class:'btn discret',onclick:async()=>{await api('claude/mission/'+m.id+'/arreter',{});pageClaude()}},'Arrêter'));
+      if(m.statut==='a-valider'){act.append(el('button',{class:'btn vert',onclick:async ev=>{const b=ev.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Confirmer la fusion';return}const r=await api('claude/mission/'+m.id+'/fusionner',{});dire(r.erreur||r.message,r.erreur?'desole':'joie');pageClaude()}},'Fusionner dans mon projet'));}
+      if(['a-valider','fini','echec','interrompue'].includes(m.statut)&&m.mode==='travail')act.append(el('button',{class:'btn discret',onclick:async ev=>{const b=ev.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Jeter ce travail ?';return}await api('claude/mission/'+m.id+'/abandonner',{});pageClaude()}},'Abandonner'));
+      return el('div',{class:'cl-mission'},el('div',{style:'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap'},el('b',{},(m.mode==='plan'?'Plan · ':'Travail · ')+m.texte.slice(0,90)),el('span',{},CL_STATUT[m.statut]||m.statut)),
+        m.etape?el('small',{style:'opacity:.7'},m.etape+'…'):'',m.tests?el('div',{style:'font-size:13px;margin-top:6px'},'Tests : '+m.tests):'',
+        m.diff?el('pre',{},'Fichiers changés :\n'+m.diff):'',m.journal?el('details',m.statut!=='en-cours'?{open:''}:{},el('summary',{},'Compte rendu de Claude'),el('pre',{},m.journal)):'',act)})):el('p',{class:'vide'},'Aucune mission pour l’instant.');
+  z.append(el('div',{class:'pp'},el('h1',{},'Claude'),el('p',{class:'sous'},'Ton équipe Claude Code. Claude dirige ses sous-agents : un modèle par tâche et un avis extérieur de GPT. Toi, tu es le chef : tu décides de ce qui entre dans ton projet.'),etat,form,el('h2',{},'Son équipe'),equipe,el('h2',{},'Missions'),liste));
+  clearTimeout(suiviClaude);if(ms.some(m=>m.statut==='en-cours'))suiviClaude=setTimeout(()=>{if(!$('#claude').hidden)pageClaude()},5000)}
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k.startsWith('on')?n[k]=v:n.setAttribute(k,v);n.append(...e.filter(x=>x!==''&&x!=null));return n}
 async function rafraichir(){
   const {reseau,cartes,economies}=await api('etat');

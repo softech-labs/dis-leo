@@ -73,6 +73,16 @@ export async function router(req, u, json, corps) {
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }
       if (id && action === 'retirer') { Ag.retirer(id); return json(200, { ok: true }); }
     }
+    // ---------- Claude (Claude Code + ses sous-agents) ----------
+    if (zone === 'claude') {
+      const C = await import('./claude-equipe.mjs');
+      if (!id && m === 'GET') return json(200, await C.vue());
+      if (id === 'etat' && m === 'POST') return json(200, await C.etat(true));
+      if (id === 'mission' && !action && m === 'POST') return json(200, await C.lancer(await corps(req)));
+      if (id === 'mission' && action && m === 'GET') return json(200, C.lire(action) || { erreur: 'Mission introuvable' });
+      const op = morceaux[3];
+      if (id === 'mission' && action && m === 'POST' && ['fusionner', 'abandonner', 'arreter'].includes(op)) return json(200, await C[op](action));
+    }
     // ---------- Artefacts ----------
     if (zone === 'artefacts') {
       const A = await import('./artefacts.mjs');

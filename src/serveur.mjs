@@ -108,7 +108,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return createReadStream(p).pipe(res);
       }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
-      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');
