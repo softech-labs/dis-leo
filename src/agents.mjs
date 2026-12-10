@@ -235,7 +235,7 @@ export async function lancerMission(texte) {
       let fil = '';
       for (const e of m.etapes) {
         e.statut = 'en-cours'; m.phase = `${e.agent?.nom || 'Léo'} : ${e.titre}`;
-        const formation = e.agent ? (await import('./claude-equipe.mjs')).formationPour(e.agent.id) : '';
+        const F = await import('./claude-equipe.mjs'), formation = e.agent ? F.formationPour(e.agent.id) + F.formationMetier(e.competence, e.agent.id, v.equipe) : '';
         const consigne = `${formation}${e.consigne}\n${fil ? `\nCe que l'équipe a déjà produit :\n${court(fil, 2500)}` : ''}\n\nMission globale : ${texte}`;
         let r = null;
         if (!e.agent) { e.statut = 'manque'; e.resultat = 'Aucun agent de ton équipe ne sait faire ça : voir « Agents à ajouter ».'; continue; }

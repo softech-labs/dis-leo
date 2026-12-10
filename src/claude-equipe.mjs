@@ -162,6 +162,12 @@ export function formationPour(agentId) {
   const f = formations()[agentId]; if (!f) return '';
   return `\nFormation reçue de ${f.de} (équipe de Claude) — applique-la :\n${(f.regles || []).map(x => '- ' + x).join('\n')}${f.piege ? `\nPiège à éviter : ${f.piege}` : ''}${f.exemple ? `\nExemple de bon rendu : ${f.exemple}` : ''}\n`;
 }
+// Formation du métier : un cerveau qui fait du code reçoit aussi la fiche de l'agent de code formé (ex. relais de Codex).
+export function formationMetier(competence, agentId, equipe = []) {
+  const f = formations();
+  const modele = equipe.find(a => a.id !== agentId && f[a.id] && (a.competences || []).includes(competence) && a.type === 'cli') || equipe.find(a => a.id !== agentId && f[a.id] && (a.competences || []).includes(competence));
+  return modele ? formationPour(modele.id).replace('Formation reçue de', `Formation du métier « ${competence} » (donnée à ${modele.nom}) par`) : '';
+}
 export async function former() {
   const Ag = await import('./agents.mjs'), v = await Ag.vue();
   const eleves = v.equipe.filter(a => ['interne', 'cerveau', 'cli', 'perso'].includes(a.type) && a.id !== 'claude-code'), agents = eleves.map(a => `- ${a.id} : ${a.nom} (${a.poste || a.type}) — sait : ${(a.competences || []).join(', ')}`).join('\n');
