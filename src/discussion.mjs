@@ -372,6 +372,22 @@ async function repondreBrut(message) {
 
   // Demandes sans ambiguïté : clé d'IA en ligne, cerveau, routines, LinkedIn, examen d'un MCP ou d'une skill.
   const brut = String(message || '');
+  // ---------- Léo Terminal : vérifier les cerveaux, ouvrir une connexion ----------
+  {
+    const t = brut.trim();
+    if (/^(v[ée]rifie|teste|contr[ôo]le|check)\s+(mes|tous mes|les|tes)\s+(cerveaux|ia|agents|outils ia|mod[eè]les)/i.test(t) || /quels? cerveaux (sont|j.ai) (install|branch)/i.test(t)) {
+      const V = await import('./verif.mjs'); const r = await V.verifier();
+      return { texte: r.texte + (r.actions.length ? '\n\nJe peux régler ça pour toi :' : '\n\nTout est en ordre.'), choix: r.actions.slice(0, 4), humeur: r.actions.length ? 'explique' : 'joie' };
+    }
+    const cx = /^(connecte|lance|ouvre|d[ée]marre|configure|branche)\s+(claude(?: code)?|codex|gemini(?: cli)?|ollama)\b/i.exec(t);
+    if (cx) {
+      const V = await import('./verif.mjs'); const q = /claude/i.test(cx[2]) ? 'claude' : /codex/i.test(cx[2]) ? 'codex' : /gemini/i.test(cx[2]) ? 'gemini' : 'ollama';
+      try { const nom = await V.ouvrirTerminal(q);
+        const aide = { claude: 'Dans la fenêtre noire : choisis le thème, puis « Se connecter avec un compte Claude ». Ton navigateur s’ouvre : valide, reviens, c’est fini. Tape /exit pour fermer.', codex: 'Ton navigateur s’ouvre sur la page de connexion ChatGPT : connecte-toi, c’est fini.', gemini: 'Choisis « Se connecter avec Google » et valide dans le navigateur.', ollama: 'Laisse cette fenêtre ouverte : tant qu’elle tourne, ton IA locale est allumée.' }[q];
+        return { texte: `J’ai ouvert un terminal pour ${nom}.\n${aide}\nQuand c’est fait, dis « vérifie mes cerveaux ».`, humeur: 'explique' }; }
+      catch (e) { return { texte: e.message, humeur: 'desole' }; }
+    }
+  }
   // Un guide pas à pas est en cours : Léo suit l'utilisateur étape par étape.
   if (guides.enCours()) {
     if (/^\s*(c.?est fait|fait|ok|okay|oui|compris|d.?accord|suivant|[ée]tape suivante|continue|next|termin[ée]|voil[aà]|c.?est parti)\b/i.test(brut) && !/https?:|sk-|gsk_/i.test(brut)) {

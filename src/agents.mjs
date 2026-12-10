@@ -13,7 +13,7 @@ import { config, lireJson, ecrireJson } from './store.mjs';
 // Compétences : le vocabulaire commun entre les missions et les agents.
 export const COMPETENCES = {
   redaction: 'Écrire (textes, mails, posts)', recherche: 'Chercher sur le web', code: 'Programmer', prospection: 'Trouver des clients',
-  juridique: 'Droit et contrats', video: 'Vidéo et montage', voix: 'Voix et audio', design: 'Design et présentations',
+  juridique: 'Droit et contrats', comptabilite: 'Comptabilité et devis', terminal: 'Commandes sur le PC', tests: 'Tester et vérifier', securite: 'Sécurité', video: 'Vidéo et montage', voix: 'Voix et audio', design: 'Design et présentations',
   donnees: 'Analyser des données', automatisation: 'Automatiser', fichiers: 'Ranger et retrouver des fichiers', planification: 'Planifier un projet',
 };
 
@@ -25,17 +25,26 @@ export const CATALOGUE = [
   { id: 'leo-web', nom: 'Léo Recherche', type: 'interne', domaine: '', competences: ['recherche'], fait: 'Cherche sur le web et résume avec les sources.', ouvert: true, gratuit: true },
   { id: 'leo-fichiers', nom: 'Léo Fichiers', type: 'interne', domaine: '', competences: ['fichiers'], fait: 'Retrouve, range et organise tes fichiers et projets.', ouvert: true, gratuit: true },
   { id: 'leo-studio', nom: 'Léo Studio', type: 'interne', domaine: '', competences: ['video'], fait: 'Analyse et monte tes vidéos (FFmpeg, Remotion).', ouvert: true, gratuit: true },
+  { id: 'leo-comptable', nom: 'Léo Comptable', type: 'interne', domaine: '', competences: ['donnees', 'comptabilite'], fait: 'Budgets, devis, factures, calculs justes en FCFA ou en euros (skill budget-et-devis).', ouvert: true, gratuit: true },
+  { id: 'leo-terminal', nom: 'Léo Terminal', type: 'interne', domaine: '', competences: ['automatisation', 'terminal'], fait: 'Prépare les commandes pour ton PC et ouvre un terminal pour toi (connexion de Claude Code, Codex…). Il ne lance rien de risqué sans ton oui.', ouvert: true, gratuit: true },
+  { id: 'leo-testeur', nom: 'Léo Testeur', type: 'interne', domaine: '', competences: ['tests'], fait: 'Teste le travail des autres : relit le code, cherche les bugs et les cas oubliés, vérifie que tout marche.', ouvert: true, gratuit: true },
+  { id: 'leo-securite', nom: 'Léo Sécurité', type: 'interne', domaine: '', competences: ['securite'], fait: 'Vérifie la sécurité : clés et mots de passe exposés, failles (OWASP), données personnelles, actions risquées.', ouvert: true, gratuit: true },
   // Agents à piloter depuis ton PC (ligne de commande)
   { id: 'claude-code', nom: 'Claude Code', editeur: 'Anthropic', type: 'cli', commande: 'claude', args: ['-p'], domaine: 'claude.com', competences: ['code', 'redaction', 'donnees'], fait: 'Agent de code très solide : lit un projet, propose et écrit du code.', ouvert: false, gratuit: false, installer: 'npm install -g @anthropic-ai/claude-code', lien: 'https://claude.com/product/claude-code' },
   { id: 'codex', nom: 'Codex CLI', editeur: 'OpenAI', type: 'cli', commande: 'codex', args: ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '--color', 'never', '-'], domaine: 'openai.com', competences: ['code', 'redaction'], fait: 'Agent de code d’OpenAI dans le terminal.', ouvert: true, gratuit: false, installer: 'npm install -g @openai/codex', lien: 'https://github.com/openai/codex' },
   { id: 'gemini-cli', nom: 'Gemini CLI', editeur: 'Google', type: 'cli', commande: 'gemini', args: [], domaine: 'gemini.google.com', competences: ['code', 'recherche', 'redaction'], fait: 'Agent de Google dans le terminal, avec un quota gratuit via ton compte Google.', ouvert: true, gratuit: 'partiel', installer: 'npm install -g @google/gemini-cli', lien: 'https://github.com/google-gemini/gemini-cli' },
   { id: 'aider', nom: 'Aider', editeur: 'Open source', type: 'cli', commande: 'aider', args: ['--message-file', 'consigne.txt', '--yes-always', '--no-git', '--dry-run'], domaine: 'aider.chat', competences: ['code'], fait: 'Programme à deux dans ton dépôt Git, avec n’importe quelle IA.', ouvert: true, gratuit: true, installer: 'pip install aider-install && aider-install', lien: 'https://aider.chat' },
   { id: 'open-interpreter', nom: 'Open Interpreter', editeur: 'Open source', type: 'cli', commande: 'interpreter', domaine: 'openinterpreter.com', competences: ['donnees', 'automatisation'], fait: 'Exécute du code sur ton PC pour analyser des fichiers ou automatiser.', ouvert: true, gratuit: true, installer: 'pip install open-interpreter', lien: 'https://github.com/openinterpreter/open-interpreter' },
+  { id: 'opencode', nom: 'OpenCode', editeur: 'Open source', type: 'cli', commande: 'opencode', domaine: 'opencode.ai', competences: ['code'], fait: 'Agent de code open source dans le terminal, branchable sur n’importe quelle IA (y compris gratuite).', ouvert: true, gratuit: true, installer: 'npm install -g opencode-ai', lien: 'https://opencode.ai' },
+  { id: 'goose', nom: 'Goose', editeur: 'Block (open source)', type: 'framework', domaine: 'block.github.io', competences: ['automatisation', 'code'], fait: 'Agent open source qui agit sur ton PC (fichiers, terminal, applis) avec l’IA de ton choix.', ouvert: true, gratuit: true, lien: 'https://github.com/block/goose' },
   // Frameworks et plateformes open source (pour bâtir tes propres agents)
   { id: 'n8n', nom: 'n8n', editeur: 'Open source', type: 'framework', domaine: 'n8n.io', competences: ['automatisation'], fait: 'Automatisations et agents IA en blocs visuels, auto-hébergeable.', ouvert: true, gratuit: true, lien: 'https://n8n.io' },
   { id: 'crewai', nom: 'CrewAI', editeur: 'Open source', type: 'framework', domaine: 'crewai.com', competences: ['automatisation', 'code'], fait: 'Construire des équipes d’agents en Python.', ouvert: true, gratuit: true, lien: 'https://github.com/crewAIInc/crewAI' },
   { id: 'browser-use', nom: 'Browser Use', editeur: 'Open source', type: 'framework', domaine: 'browser-use.com', competences: ['automatisation', 'recherche'], fait: 'Un agent qui navigue sur les sites web comme un humain.', ouvert: true, gratuit: true, lien: 'https://github.com/browser-use/browser-use' },
   { id: 'openhands', nom: 'OpenHands', editeur: 'Open source', type: 'framework', domaine: 'all-hands.dev', competences: ['code'], fait: 'Agent développeur autonome (dans Docker).', ouvert: true, gratuit: true, lien: 'https://github.com/All-Hands-AI/OpenHands' },
+  { id: 'sellbird', nom: 'Sellbird', editeur: 'Open source (ex-Harvey)', type: 'framework', domaine: 'sellbird.ai', competences: ['prospection'], fait: 'Agent commercial open source : trouve les entreprises et les décideurs, vérifie les emails, écrit des messages personnalisés et prépare les relances. Chaque mail attend ton accord. Tourne sur ton PC avec Claude Code ou Codex.', ouvert: true, gratuit: true, lien: 'https://github.com/ethanplusai/sellbird', installer: 'git clone https://github.com/ethanplusai/sellbird.git' },
+  { id: 'anythingllm', nom: 'AnythingLLM', editeur: 'Open source', type: 'framework', domaine: 'anythingllm.com', competences: ['recherche', 'donnees'], fait: 'Discute avec tes documents (PDF, Word, sites) en privé, avec une IA locale ou en ligne.', ouvert: true, gratuit: true, lien: 'https://anythingllm.com' },
+  { id: 'perplexica', nom: 'Perplexica', editeur: 'Open source', type: 'framework', domaine: 'github.com', competences: ['recherche'], fait: 'Moteur de recherche IA open source (alternative gratuite à Perplexity), à installer chez toi.', ouvert: true, gratuit: true, lien: 'https://github.com/ItzCrazyKns/Perplexica' },
   // Agents en ligne : Léo prépare le brief, tu les lances
   { id: 'apollo', nom: 'Apollo.io', type: 'web', domaine: 'apollo.io', competences: ['prospection'], fait: 'Base de prospects B2B et séquences d’emails : trouver des clients par secteur, pays, poste.', ouvert: false, gratuit: 'partiel', lien: 'https://www.apollo.io' },
   { id: 'clay', nom: 'Clay', type: 'web', domaine: 'clay.com', competences: ['prospection', 'donnees'], fait: 'Enrichit une liste de prospects (contacts, entreprise) avec des agents IA.', ouvert: false, gratuit: 'partiel', lien: 'https://www.clay.com' },
@@ -50,6 +59,28 @@ export const CATALOGUE = [
   { id: 'heygen', nom: 'HeyGen', type: 'web', domaine: 'heygen.com', competences: ['video'], fait: 'Vidéos avec avatar parlant.', ouvert: false, gratuit: 'partiel', lien: 'https://www.heygen.com' },
   { id: 'lovable', nom: 'Lovable', type: 'web', domaine: 'lovable.dev', competences: ['code', 'design'], fait: 'Crée une application web à partir d’une description.', ouvert: false, gratuit: 'partiel', lien: 'https://lovable.dev' },
 ];
+const AV = (nom, ton = 'Dark') => { const t = ton.toLowerCase(); return `https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/${encodeURIComponent(nom)}/${ton}/3D/${nom.toLowerCase().replace(/ /g, '_')}_3d_${t}.png`; };
+export const SERVICES = [
+  { id: 'commercial', nom: 'Service commercial', mission: 'Trouver des clients' },
+  { id: 'dev', nom: 'Développement', mission: 'Construire tes applis et sites' },
+  { id: 'recherche', nom: 'Recherche et veille', mission: 'Chercher, vérifier, résumer' },
+  { id: 'com', nom: 'Communication et studio', mission: 'Vidéos, voix, présentations' },
+  { id: 'admin', nom: 'Administration et finances', mission: 'Fichiers, comptes, commandes' },
+  { id: 'qualite', nom: 'Qualité et sécurité', mission: 'Tester, protéger, valider' },
+  { id: 'juridique', nom: 'Juridique', mission: 'Contrats et droit' },
+];
+const POSTES = {
+  'leo-web': ['Documentaliste', 'recherche', AV('Woman detective', 'Medium-Dark')], 'perplexity': ['Analyste web', 'recherche', AV('Man scientist', 'Medium')], 'perplexica': ['Analyste web (open source)', 'recherche', AV('Woman scientist', 'Dark')], 'anythingllm': ['Archiviste documentaire', 'recherche', AV('Woman teacher', 'Medium')], 'manus': ['Enquêteur', 'recherche', AV('Man detective', 'Medium-Dark')], 'chatgpt-agent': ['Assistant polyvalent', 'recherche', AV('Man office worker', 'Default')],
+  'leo-fichiers': ['Coursier et archiviste', 'admin', AV('Man factory worker', 'Medium-Dark')], 'leo-comptable': ['Comptable', 'admin', AV('Woman office worker', 'Dark')], 'leo-terminal': ['Technicien informatique', 'admin', AV('Man mechanic', 'Dark')], 'n8n': ['Responsable des automatisations', 'admin', AV('Woman mechanic', 'Medium')], 'lindy': ['Assistante de direction', 'admin', AV('Woman office worker', 'Medium')], 'open-interpreter': ['Opérateur PC', 'admin', AV('Man mechanic', 'Medium')], 'goose': ['Opérateur PC (open source)', 'admin', AV('Woman mechanic', 'Dark')],
+  'leo-studio': ['Monteuse vidéo', 'com', AV('Woman artist', 'Dark')], 'elevenlabs': ['Voix off', 'com', AV('Woman singer', 'Medium-Dark')], 'heygen': ['Présentateur vidéo', 'com', AV('Man singer', 'Dark')], 'gamma': ['Graphiste présentations', 'com', AV('Man artist', 'Medium')],
+  'sellbird': ['Commerciale (prospection)', 'commercial', AV('Woman office worker', 'Medium-Dark')], 'apollo': ['Chargé de prospects', 'commercial', AV('Man office worker', 'Dark')], 'clay': ['Analyste commercial', 'commercial', AV('Woman technologist', 'Medium')], 'relevance': ['Responsable ventes', 'commercial', AV('Man office worker', 'Medium-Dark')],
+  'claude-code': ['Développeuse senior', 'dev', AV('Woman technologist', 'Medium-Dark')], 'codex': ['Développeur', 'dev', AV('Man technologist', 'Dark')], 'gemini-cli': ['Développeuse', 'dev', AV('Woman technologist', 'Dark')], 'aider': ['Développeur (binôme)', 'dev', AV('Man technologist', 'Medium')], 'opencode': ['Développeur (open source)', 'dev', AV('Man technologist', 'Medium-Dark')], 'openhands': ['Développeur autonome', 'dev', AV('Woman technologist', 'Light')], 'lovable': ['Intégrateur web', 'dev', AV('Man technologist', 'Light')], 'crewai': ['Architecte d’équipes', 'dev', AV('Man scientist', 'Dark')], 'browser-use': ['Navigateur web', 'recherche', AV('Woman detective', 'Dark')],
+  'harvey': ['Juriste', 'juridique', AV('Man judge', 'Medium-Dark')],
+  'leo-testeur': ['Testeuse qualité', 'qualite', AV('Woman scientist', 'Medium-Dark')], 'leo-securite': ['Responsable sécurité', 'qualite', AV('Man health worker', 'Dark')], 'webapp-testing': ['Testeur web', 'qualite', AV('Man scientist', 'Dark')],
+};
+const CONSEIL = [AV('Woman teacher', 'Medium-Dark'), AV('Man teacher', 'Dark'), AV('Woman scientist', 'Dark'), AV('Man scientist', 'Medium')];
+export const PATRON = { nom: 'Toi', poste: 'Directeur', visage: AV('Man in tuxedo', 'Dark') };
+export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: 'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Lion/3D/lion_3d.png' };
 const PROFIL_COMPETENCES = { dev: ['code', 'automatisation', 'donnees', 'prospection'], video: ['video', 'voix', 'design'], graphisme: ['design'], bureau: ['redaction', 'donnees', 'design'], etudes: ['recherche', 'redaction'], reseaux: ['redaction', 'video', 'prospection'] };
 
 const etat = () => ({ perso: [], ...lireJson('agents.json', { equipe: [], retires: [], missions: [] }) });
@@ -88,12 +119,14 @@ export async function vue() {
     const poids = a.competences.map(c => besoins[c] || 0).sort((x, y) => y - x);
     const score = (poids[0] || 0) * 1.5 + poids.slice(1).reduce((t, x) => t + x * 0.5, 0) + (pret ? 2 : 0) + (a.ouvert ? 0.5 : 0) + (a.gratuit === true ? 1 : a.gratuit === 'partiel' ? 0.5 : 0);
     const raison = pret && a.type === 'cli' ? 'Déjà installé sur ton PC' : a.competences.filter(c => besoins[c]).length ? `Utile pour : ${a.competences.filter(c => besoins[c]).map(c => COMPETENCES[c].toLowerCase()).join(', ')}` : 'Rien dans ton travail actuel ne le demande';
-    return { ...a, args: undefined, commande: a.commande, logo: a.domaine ? `https://www.google.com/s2/favicons?domain=${a.domaine}&sz=64` : null, pret, dansEquipe, score: Math.round(score * 10) / 10, raison };
+    const [poste, service, visage] = a.type === 'cerveau' ? (k => [(k % 2 ? 'Conseiller' : 'Conseillère') + ' IA', 'conseil', CONSEIL[k % CONSEIL.length]])(cv.indexOf(cv.find(x => x.id === a.id))) : a.perso ? [a.poste || 'Agent sur mesure', a.service || 'admin', AV(a.genre === 'homme' ? 'Man office worker' : 'Woman office worker', 'Medium-Dark')] : POSTES[a.id] || ['Agent', 'admin', AV('Man office worker', 'Default')];
+    return { ...a, poste, service, visage, args: undefined, commande: a.commande, logo: a.domaine ? `https://www.google.com/s2/favicons?domain=${a.domaine}&sz=64` : null, pret, dansEquipe, score: Math.round(score * 10) / 10, raison };
   }).filter(a => !e.retires.includes(a.id));
   const hors = tous.filter(a => !a.dansEquipe).sort((a, b) => b.score - a.score);
   return {
     equipe: tous.filter(a => a.dansEquipe),
     prioritaires: hors.filter(a => a.score >= 4), aEnvisager: hors.filter(a => a.score >= 1.5 && a.score < 4), pasUtiles: hors.filter(a => a.score < 1.5),
+    services: SERVICES, patron: PATRON, leo: LEO,
     besoins: Object.entries(besoins).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ competence: c, nom: COMPETENCES[c], poids: n })),
     missions: e.missions.slice(-12).reverse(),
   };
@@ -117,14 +150,15 @@ const court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.sl
 
 async function planifier(texte, equipe, rediger) {
   const liste = Object.keys(COMPETENCES).join(', ');
-  const brut = await rediger(`Tu es Léo, chef d'une équipe d'agents IA. Découpe cette mission en 2 à 5 étapes concrètes, dans l'ordre. Pour chaque étape, choisis UNE compétence parmi : ${liste}.\nRéponds UNIQUEMENT en JSON : [{"titre":"…","competence":"…","consigne":"ce que l'agent doit produire, précis"}]\n\nMission : ${texte}`, { repli: null, critique: false, memoire: false, tache: 'planification' });
-  try { const j = JSON.parse(String(brut).replace(/^[\s\S]*?\[/, '[').replace(/\][^\]]*$/, ']')); if (Array.isArray(j) && j.length) return j.slice(0, 5).map(x => ({ titre: court(x.titre, 80), competence: /v[ée]rif|valid|reli[st]|relecture|corrig|am[ée]liore/i.test(x.titre || '') ? 'redaction' : COMPETENCES[x.competence] ? x.competence : 'redaction', consigne: court(x.consigne || x.titre, 600) })); } catch {}
+  const brut = await rediger(`Tu es Léo, chef d'une équipe d'agents IA. Découpe cette mission en 2 à 6 étapes concrètes, dans l'ordre. Si la mission produit du code, un site ou un document à publier, termine par une étape de test (tests) ; si des données, des accès ou de l'argent sont en jeu, ajoute une étape de sécurité (securite). Pour chaque étape, choisis UNE compétence parmi : ${liste}.\nRéponds UNIQUEMENT en JSON : [{"titre":"…","competence":"…","consigne":"ce que l'agent doit produire, précis"}]\n\nMission : ${texte}`, { repli: null, critique: false, memoire: false, tache: 'planification' });
+  try { const j = JSON.parse(String(brut).replace(/^[\s\S]*?\[/, '[').replace(/\][^\]]*$/, ']')); if (Array.isArray(j) && j.length) return j.slice(0, 6).map(x => ({ titre: court(x.titre, 80), competence: /v[ée]rif|valid|reli[st]|relecture|corrig|am[ée]liore/i.test(x.titre || '') ? 'redaction' : COMPETENCES[x.competence] ? x.competence : 'redaction', consigne: court(x.consigne || x.titre, 600) })); } catch {}
   return [{ titre: court(texte, 80), competence: /client|prospect/i.test(texte) ? 'prospection' : /cherche|veille|compare/i.test(texte) ? 'recherche' : 'redaction', consigne: texte }];
 }
 function choisir(competence, equipe, texte = '') {
   const nomme = equipe.find(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret) && new RegExp(`\\b${a.nom.split(/[ (]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(texte));
   if (nomme) return nomme;
   const ordre = { perso: -1, interne: 0, cli: 1, cerveau: 2, web: 3, framework: 4 };
+  if (competence === 'tests' || competence === 'securite') { const q = equipe.find(a => a.competences.includes(competence)); if (q) return q; }
   const ok = equipe.filter(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret)).sort((a, b) => (competence === 'redaction' || competence === 'planification' ? (a.type === 'cerveau' ? -1 : 0) - (b.type === 'cerveau' ? -1 : 0) : 0) || ordre[a.type] - ordre[b.type]);
   return ok[0] || null;
 }
@@ -174,6 +208,10 @@ export async function lancerMission(texte) {
         }
         else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = await R.synthese(e.consigne, res); }
         else if (e.agent.id === 'leo-fichiers') { const F = await import('./fichiers.mjs'); const t = await F.chercher(e.consigne, F.racines(), { max: 6 }); r = t.resultats.length ? 'Fichiers trouvés :\n' + t.resultats.map(x => `- ${x.nom} (${x.dossier})`).join('\n') : 'Aucun fichier correspondant.'; }
+        else if (e.agent.id === 'leo-testeur') r = await rediger(`Tu es la testeuse qualité de l'équipe. Teste le travail déjà produit : relis-le ligne à ligne, cherche les bugs, les cas limites oubliés, les incohérences. Donne : ✅ ce qui est bon, ❌ chaque problème avec sa correction exacte, et un verdict final (prêt / à corriger).\n\n${consigne}`, { repli: null, tache: 'code' });
+        else if (e.agent.id === 'leo-securite') r = await rediger(`Tu es le responsable sécurité de l'équipe. Vérifie le travail produit : secrets exposés (clés, mots de passe), failles (injection, XSS, permissions), données personnelles, actions irréversibles sans accord. Pour chaque risque : gravité (élevée/moyenne/faible), où, comment corriger. Si rien de grave, dis-le clairement.\n\n${consigne}`, { repli: null, tache: 'code' });
+        else if (e.agent.id === 'leo-terminal') { r = await rediger(`Tu es le technicien informatique de l'équipe. Donne les commandes exactes (Windows PowerShell) pour cette tâche, chacune avec une phrase simple qui explique ce qu'elle fait et si elle est sans risque. Ne les exécute pas : l'utilisateur les lancera ou demandera à Léo de les lancer.\n\n${consigne}`, { repli: null, tache: 'code' }); if (r) e.statut = 'a-toi'; }
+        else if (e.agent.id === 'leo-comptable') { let sk = ''; try { sk = (await import('./modules/atelier.mjs')).lireSkillInstallee('budget-et-devis').slice(0, 3000); } catch {} r = await rediger(`Tu es la comptable de l'équipe. ${sk}\nTous les calculs doivent être exacts et vérifiés ligne par ligne ; montre le détail.\n\n${consigne}`, { repli: null, tache: 'donnees' }); }
         else if (e.agent.type === 'web') { r = `Brief prêt pour ${e.agent.nom} (à coller dans l’outil) :\n${e.consigne}`; e.statut = 'a-toi'; }
         if (e.agent.id === 'leo-web' && /rien trouv|pas de connexion/i.test(r || '')) { e.statut = 'echec'; e.resultat = r; fil += `\n## ${e.titre}\n(Recherche sans résultat fiable : ne rien inventer.)\n`; continue; }
         const agentDef = v.equipe.find(x => x.id === e.agent.id);
