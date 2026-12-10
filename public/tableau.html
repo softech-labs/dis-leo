@@ -386,8 +386,8 @@ form.ecrire .micro.ecoute{background:#d64545;border-color:#d64545;color:#fff;ani
 .bulle-b::after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--encre)}
 .bulle-b.droite{background:var(--vert);color:var(--sur-vert)}.bulle-b.droite::after{border-top-color:var(--vert)}
 .bulle-b.part{opacity:0;transition:opacity .4s}
-.pers.arrive{animation:embauche 1.2s var(--ressort)}
-@keyframes embauche{0%{transform:translateX(-60px) scale(.8);opacity:0}60%{transform:translateX(6px) scale(1.04);opacity:1}100%{transform:none}}
+.pers.arrive{animation:embauche 1.2s var(--ressort) forwards}
+@keyframes embauche{0%{transform:translateX(-60px) scale(.8);opacity:0}60%{transform:translateX(6px) scale(1.04);opacity:1}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.pers .visage>img:first-child{animation:none!important}}
 /* ---------- agents ---------- */
 body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
@@ -1302,7 +1302,10 @@ function schema(equipe,m){const W=760,H=455,cx=W/2,cy=66;const NS='http://www.w3
       (a.manque?`<text y="7" text-anchor="middle" class="plus">+</text>`:a.visage?`<clipPath id="cl${i}"><circle r="26"/></clipPath><image href="${a.visage}" x="-24" y="-24" width="48" height="48" clip-path="url(#cl${i})"/>`:a.logo?`<clipPath id="cl${i}"><circle r="17"/></clipPath><image href="${a.logo}" x="-17" y="-17" width="34" height="34" clip-path="url(#cl${i})"/>`:`<text y="7" text-anchor="middle" class="ini">${({'leo-web':'🔎','leo-fichiers':'📁','leo-studio':'🎬','cerveau-local':'🧠'})[a.id]||a.nom.slice(0,2).replace(/[<&]/g,'')}</text>`)+
       (fait?`<g transform="translate(20 -20)"><circle r="9" class="ok"/><path d="M-4 0l3 3 5-6" class="coche"/></g>`:'')+(toi?`<g transform="translate(20 -20)"><circle r="9" class="toi"/><text y="4" text-anchor="middle" class="mini">✋</text></g>`:'')+
       `<text y="44" text-anchor="middle" class="lbl">${a.nom.replace(/[<&]/g,'').slice(0,22)}</text>${a.manque?`<text y="58" text-anchor="middle" class="lbl petit">à ajouter · ${a.pour.replace(/[<&]/g,'')}</text>`:et.length?`<text y="58" text-anchor="middle" class="lbl petit">tâche ${et.map(e=>e.n).join(', ')}</text>`:''}</g></g>`});
-  svg.innerHTML=h;return svg}
+  svg.innerHTML=h;
+  // Léo au centre : le vrai lion blanc à crinière de nuages
+  const gl=svg.querySelector('.noeud-leo');if(gl){gl.querySelector('g[filter]')?.remove();const fo=document.createElementNS(NS,'foreignObject');fo.setAttribute('x','-34');fo.setAttribute('y','-34');fo.setAttribute('width','68');fo.setAttribute('height','68');const l=lionBureau();l.style.width=l.style.height='68px';fo.append(l);gl.insertBefore(fo,gl.querySelector('text'))}
+  return svg}
 function vueMission(zone,equipe,m){zone.replaceChildren();
   const etapes=el('ol',{class:'ag-etapes'},...(m.etapes||[]).map(e=>{const li=el('li',{class:e.statut},el('div',{class:'tete'},el('span',{class:'num'},String(e.n)),e.agent?logoAgent(e.agent,26):el('span',{class:'ag-logo',style:'width:26px;height:26px'},'?'),el('div',{},el('b',{},e.titre),el('small',{},`${e.agent?.nom||'Aucun agent'} · ${({attente:'en attente','en-cours':'travaille…',fait:'terminé','a-toi':'brief prêt : à toi de le lancer',manque:'agent manquant',echec:'échec'})[e.statut]||e.statut}`))));
     if(e.resultat){const d=el('details',{},el('summary',{},'Voir le résultat'),el('div',{class:'md'}));d.lastChild.innerHTML=markdown(e.resultat);li.append(d)}return li}));
