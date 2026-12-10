@@ -148,3 +148,28 @@ export function montageAnime(a, { titre, sousTitre = '', fin = 'Merci d’avoir 
   })();
   return t;
 }
+
+// ---------- 3c. Présentation animée en vidéo (Remotion) ----------
+// Un seul projet « presentations » réutilisé : Remotion ne s'installe qu'une fois.
+export function presentationVideo(donnees, { format = 'vertical' } = {}) {
+  const projet = join(dossierStudio(), 'projets', 'presentations');
+  const nom = String(donnees.titre || 'Présentation').replace(/[^\w\- àâçéèêëîïôûùüÿœ]+/gi, '').trim().slice(0, 50) || 'Présentation';
+  const sortie = nomLibre(join(dossierStudio(), `${nom} - présentation.mp4`));
+  const t = travaux.creer(`Vidéo « ${nom} »`, { type: 'montage', etapes: ['Je prépare les scènes', 'J’installe Remotion (1re fois seulement)', 'Je fabrique la vidéo image par image'], indice: 0 });
+  (async () => {
+    try {
+      mkdirSync(join(projet, 'public'), { recursive: true });
+      cpSync(MODELE, projet, { recursive: true, filter: s => !/node_modules/.test(s) });
+      const [L, H] = format === 'horizontal' ? [1920, 1080] : format === 'carre' ? [1080, 1080] : [1080, 1920];
+      writeFileSync(join(projet, 'public', 'presentation.json'), JSON.stringify({ titre: donnees.titre, sousTitre: donnees.sousTitre || '', scenes: donnees.scenes, largeur: L, hauteur: H }, null, 2));
+      t.indice = 1; travaux.etape(t, 'J’installe Remotion…', 8);
+      if (!existsSync(join(projet, 'node_modules', 'remotion'))) await travaux.commande(t, 'npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: projet });
+      t.indice = 2; travaux.etape(t, 'Je fabrique la vidéo…', 35);
+      await travaux.commande(t, 'npx', ['remotion', 'render', 'src/index.jsx', 'Presentation', 'sortie.mp4', '--props=public/presentation.json'], { cwd: projet, lirePourcent: l => { const m = /(Rendered|Encoded) (\d+)\/(\d+)/.exec(l); return m ? (m[1] === 'Rendered' ? 35 + 57 * m[2] / m[3] : 92 + 7 * m[2] / m[3]) : null; } });
+      copyFileSync(join(projet, 'sortie.mp4'), sortie);
+      t.resultat = { chemin: sortie, nom: parse(sortie).base, taille: statSync(sortie).size };
+      travaux.finir(t, true, 'Ta vidéo de présentation est prête.');
+    } catch (e) { travaux.finir(t, false, e.message); }
+  })();
+  return t;
+}

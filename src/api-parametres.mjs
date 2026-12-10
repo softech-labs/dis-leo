@@ -20,6 +20,7 @@ export async function router(req, u, json, corps) {
       if (['rapide', 'equilibree', 'approfondie'].includes(b.reflexion)) c.ia.reflexion = b.reflexion;
       if (['auto', 'toujours', 'jamais'].includes(b.autocritique)) c.ia.autocritique = b.autocritique;
       if (['local', 'en-ligne'].includes(b.priorite)) c.ia.priorite = b.priorite;
+      if (b.premier) { const I = await import('./ia.mjs'); I.mettreEnPremier(String(b.premier)); }
       ecrireJson('config.json', c); return json(200, { ok: true, ia: c.ia });
     }
     // ---------- Mémoire ----------
@@ -43,6 +44,9 @@ export async function router(req, u, json, corps) {
       if (!id && m === 'GET') return json(200, C.vue());
       if (id === 'postiz' && m === 'POST') { const b = await corps(req); return json(200, { canaux: await C.brancherPostiz(b.cle, b.url) }); }
       if (id === 'canaux' && m === 'GET') return json(200, await C.canaux());
+      if (id === 'courriel' && m === 'POST') { const b = await corps(req); const M = await import('./courriel.mjs'); return json(200, await M.brancher(b.adresse, b.motDePasse, b.hote)); }
+      if (id === 'courriel' && m === 'DELETE') { (await import('./courriel.mjs')).oublier(); return json(200, { ok: true }); }
+      if (id === 'courriel' && m === 'GET') { const M = await import('./courriel.mjs'); return json(200, { ...M.etat(), fournisseurs: M.FOURNISSEURS }); }
     }
     // ---------- Projets ----------
     if (zone === 'projets') {
@@ -63,6 +67,8 @@ export async function router(req, u, json, corps) {
       if (!id && m === 'GET') return json(200, await Ag.vue());
       if (id === 'mission' && m === 'POST') { const { texte } = await corps(req); if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte)); }
       if (id === 'mission' && action && m === 'GET') return json(200, Ag.lireMission(action) || { erreur: 'Mission introuvable' });
+      if (id === 'perso' && m === 'POST') return json(200, Ag.enregistrerPerso(await corps(req)));
+      if (id === 'perso' && action && m === 'DELETE') { Ag.supprimerPerso(action); return json(200, { ok: true }); }
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }
       if (id && action === 'retirer') { Ag.retirer(id); return json(200, { ok: true }); }
     }

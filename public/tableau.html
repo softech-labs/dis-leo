@@ -319,6 +319,12 @@ form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
 .md blockquote{border-left:3px solid var(--vert);margin:10px 0;padding:2px 14px;color:var(--doux)}.md li{margin:3px 0}.md input[type=checkbox]{margin-right:6px}
 .v-modif{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--ligne)}.v-modif input{flex:1;border:1px solid var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:10px 12px}.v-modif button{border:0;background:var(--vert);color:var(--sur-vert);border-radius:12px;padding:0 16px;font-weight:600;cursor:pointer}
 
+
+/* ---------- micro, voix, mail ---------- */
+form.ecrire .micro.ecoute{background:#d64545;border-color:#d64545;color:#fff;animation:ecoute 1.2s ease-in-out infinite}
+@keyframes ecoute{0%,100%{box-shadow:0 0 0 0 rgba(214,69,69,.45)}50%{box-shadow:0 0 0 9px rgba(214,69,69,0)}}
+.barre-fil #bVoix.actif{background:var(--vert);color:var(--sur-vert)}
+.etapes-mail{margin:0 0 10px;padding-left:20px;font-size:13.5px;line-height:1.6}
 /* ---------- agents ---------- */
 body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .ag-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -565,6 +571,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
     <div class="barre-fil">
       <button id="bSessions" type="button" aria-label="Mes discussions" title="Mes discussions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg></button>
       <div class="titre" id="titreSession" title="Renommer la discussion">Nouvelle discussion</div>
+      <button id="bVoix" type="button" aria-label="Léo lit ses réponses à voix haute" title="Lire les réponses à voix haute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
       <button id="bNouvelle" type="button" aria-label="Nouvelle discussion" title="Nouvelle discussion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
     </div>
     <div class="fil" id="fil" aria-live="polite"></div>
@@ -576,7 +583,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
     </div>
     <div class="depot" id="depot">Dépose ici, Léo s’en occupe<small>Vidéo, son, image, PDF, texte… (2 Go max)</small></div>
     <div class="joints" id="joints"></div>
-    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input id="saisie" placeholder="Parle à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
+    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button type="button" class="trombone micro" id="bMicro" aria-label="Parler à Léo" title="Parler à Léo (micro)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="saisie" placeholder="Parle à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
   </aside>
 </div>
 
@@ -823,7 +830,7 @@ async function montrer(id){
 /* ================= DISCUSSION ================= */
 const fil=$('#fil');
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
-async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);await parler(bulle('lion'),texte||'…');
+async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);lireAVoixHaute(texte||'');await parler(bulle('lion'),texte||'…');
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
     {const d=illus(guide.illustration,guide.donnees);if(d)g.append(d)}
@@ -886,7 +893,8 @@ async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>nul
 async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';fil.replaceChildren();fermerTiroir();
   if(parler)dire('Nouvelle discussion. Je garde le souvenir des autres : si on reprend un ancien travail, pas besoin de tout me réexpliquer.','content')}
 function afficherSessionsTrouvees(l){const z=el('div',{class:'sessions-trouvees'},...l.map((x,i)=>el('button',{style:`animation-delay:${i*60}ms`,onclick:()=>ouvrirSession(x.id)},el('b',{},x.titre),el('small',{},quandLisible(x.maj)+(x.resume?' · '+x.resume.slice(0,110):'')))));fil.appendChild(z);fil.scrollTop=1e9}
-$('#bSessions').onclick=ouvrirTiroir;$('#fermerTiroir').onclick=fermerTiroir;$('#bNouvelle').onclick=()=>nouvelleSession();$('#tNouvelle').onclick=()=>nouvelleSession();
+$('#bSessions').onclick=ouvrirTiroir;$('#bMicro').onclick=()=>basculerMicro();
+$('#fermerTiroir').onclick=fermerTiroir;$('#bNouvelle').onclick=()=>nouvelleSession();$('#tNouvelle').onclick=()=>nouvelleSession();
 $('#titreSession').onclick=()=>{if(SESSION)renommerSession(SESSION,$('#titreSession').textContent);else ouvrirTiroir()};
 {let t;$('#chercherSession').oninput=e=>{clearTimeout(t);t=setTimeout(()=>listerSessions(e.target.value.trim()),220)}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tiroir').classList.contains('ouvert'))fermerTiroir()});
@@ -1156,7 +1164,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   // IA
   const branche=[...(d.ia.local?[{nom:`${d.ia.local.nom} · ${d.ia.local.modele}`,local:true}]:[]),...d.ia.enLigne.filter(x=>x.branche)];
   w.append(bloc('ia','Cerveaux (IA)','Les IA que Léo utilise pour comprendre et écrire. Il passe à la suivante si l’une est saturée.',
-    h3(`Branchés (${branche.length})`,'6px 0'),...(branche.length?branche.map(x=>el('div',{class:'pp-ligne'},el('span',{class:'rang epingle'},'✓'),el('div',{class:'txt'},el('b',{},x.nom),el('small',{},x.local?'Sur ton PC : gratuit et privé':[x.modele,x.prix].filter(Boolean).join(' · '))))):[el('small',{},'Aucun pour l’instant.')]),
+    h3(`Branchés (${branche.length})`,'6px 0'),...(branche.length?branche.map((x,k)=>el('div',{class:'pp-ligne'},el('span',{class:'rang epingle'},String(k+1)),el('div',{class:'txt'},el('b',{},x.nom,k===0?' ':'',k===0?el('span',{class:'badge choix'},'Utilisé en premier'):''),el('small',{},x.local?'Sur ton PC : gratuit et privé':[x.modele,x.prix].filter(Boolean).join(' · '))),k>0&&!x.local?el('button',{onclick:async()=>{await api('reglages',{premier:x.id,priorite:'en-ligne'});pageParametres('ia')}},'Mettre en premier'):'')):[el('small',{},'Aucun pour l’instant.')]),
     h3('À brancher'),...d.ia.enLigne.filter(x=>!x.branche).map(x=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},x.nom),el('small',{},x.prix||'')),el('button',{onclick:()=>{mode('discuter');envoyer('branche '+x.id)}},'Brancher'))),
     el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>mode('equip')},'Comparer les prix'))));
   // Skills
@@ -1178,14 +1186,15 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   // Connecteurs
   const fam=[...new Set(d.connecteurs.map(c=>c.famille))];
   w.append(bloc('connecteurs','Connecteurs','Branche tes comptes : Léo prépare, programme et gère en pro. Rien n’est publié ni envoyé sans ton oui, carte par carte.',
-    ...fam.flatMap(f=>[h3(f,'12px 0 8px'),el('div',{class:'co-grille'},...d.connecteurs.filter(c=>c.famille===f).map(c=>{const co=el('div',{class:'co'},el('b',{},c.nom,' ',c.branche?el('span',{class:'badge ok'},'Branché via '+c.via):el('span',{class:'badge'},'À brancher')),el('p',{},c.fait),
+    ...fam.flatMap(f=>[h3(f,'12px 0 8px'),el('div',{class:'co-grille'},...d.connecteurs.filter(c=>c.famille===f).map(c=>{const co=el('div',{class:'co'},el('b',{},c.nom,' ',c.branche?el('span',{class:'badge ok'},c.compte?'Branché : '+c.compte:'Branché via '+c.via):el('span',{class:'badge'},'À brancher')),el('p',{},c.fait),
       el('div',{class:'voies'},...c.voiesDetail.map(v=>el('button',{class:'btn'+(v.pret||v.id==='partage'?'':' vert'),type:'button',onclick:()=>brancherVoie(v,co,c)},v.id==='partage'?'Comment ça marche':v.id==='direct'?'Connexion directe':(v.pret?'✓ ':'Via ')+v.nom))));return co}))])));
   // Sécurité
   w.append(bloc('securite','Sécurité et confidentialité','',el('div',{class:'md'},el('ul',{},...['Tout reste sur ton PC (dossier .mandat) : discussions, mémoire, skills, projets.','Aucune clé ni aucun mot de passe n’est envoyé à une IA ni gardé en clair dans la mémoire.','Léo ne publie, n’envoie, ne supprime et ne paie jamais rien sans ton oui.','Chaque rangement s’annule avec « remets comme avant ».','Chaque skill et chaque connecteur passe le banc d’essai avant d’être installé.'].map(t=>el('li',{},t))))));
   z.append(w);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
 function brancherVoie(v,co,c){co.querySelector('.depliant')?.remove();
   if(v.id==='zapier'){mode('discuter');envoyer('branche zapier');return}
-  if(v.id==='direct'){mode('discuter');envoyer(c.id==='gmail'?'Trie mes mails':c.id==='linkedin'?'Prépare mes messages LinkedIn':'Branche '+c.nom);return}
+  if(v.id==='direct'&&c.id==='gmail'){const d=el('div',{class:'depliant'});co.append(d);formBoiteMail(d);return}
+  if(v.id==='direct'){mode('discuter');envoyer(c.id==='linkedin'?'Prépare mes messages LinkedIn':'Branche '+c.nom);return}
   const d=el('div',{class:'depliant'},el('p',{style:'margin:0 0 8px'},v.id==='partage'?c.fait:v.comment));
   if(v.id==='postiz'){const cle=el('input',{placeholder:'Ta clé API Postiz',type:'password',autocomplete:'off'}),url=el('input',{placeholder:'Adresse de ton Postiz (vide = Postiz en ligne)'});
     d.append(el('div',{class:'choix-mini',style:'margin:0 0 8px'},el('button',{class:'btn',type:'button',onclick:()=>window.open(v.lien,'_blank','noopener')},'Ouvrir Postiz ↗')),el('form',{class:'champ',onsubmit:async e=>{e.preventDefault();const r=await api('connecteurs/postiz',{cle:cle.value,url:url.value||undefined});if(r.erreur){dire(r.erreur,'desole');return}dire(`Postiz est branché : ${r.canaux.map(x=>x.nom+' ('+x.type+')').join(', ')||'aucun réseau encore'}.`,'joie');pageParametres('connecteurs')}},cle,el('button',{class:'btn vert'},'Brancher')),url)}
@@ -1194,7 +1203,7 @@ async function suivreTravail(t,fin){if(t.erreur){dire(t.erreur,'desole');return}
 
 
 /* ================= AGENTS : Léo chef d'équipe ================= */
-const TYPE_AG={interne:['Léo','ok'],cerveau:['Cerveau branché','ok'],cli:['Sur ton PC',''],web:['En ligne',''],framework:['Open source à installer','']};
+const TYPE_AG={perso:['Agent créé par toi','ok'],interne:['Léo','ok'],cerveau:['Cerveau branché','ok'],cli:['Sur ton PC',''],web:['En ligne',''],framework:['Open source à installer','']};
 let MISSION=null,suiviMission=null;
 function logoAgent(a,taille=40){const d=el('div',{class:'ag-logo',style:`width:${taille}px;height:${taille}px`});
   if(a.type==='interne'||a.id==='leo-chef'){d.classList.add('leo');d.textContent='L'}
@@ -1202,7 +1211,8 @@ function logoAgent(a,taille=40){const d=el('div',{class:'ag-logo',style:`width:$
   else d.textContent=a.nom.slice(0,2);return d}
 function carteAgent(a,ctx){const t=TYPE_AG[a.type]||['',''];
   const act=el('div',{class:'ag-act'});
-  if(ctx==='equipe'&&!['interne','cerveau'].includes(a.type))act.append(el('button',{class:'btn discret',onclick:async()=>{await api('agents/'+a.id+'/retirer',{});pageAgents()}},'Retirer'));
+  if(a.perso){act.append(el('button',{class:'btn',onclick:()=>formAgentPerso(document.querySelector('#agents .pp'),a)},'Modifier'),el('button',{class:'btn discret',onclick:async e=>{const b=e.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Supprimer ?';return}await fetch('/api/agents/perso/'+a.id,{method:'DELETE',headers:{'x-mandat':JETON}});pageAgents()}},'Supprimer'))}
+  else if(ctx==='equipe'&&!['interne','cerveau'].includes(a.type))act.append(el('button',{class:'btn discret',onclick:async()=>{await api('agents/'+a.id+'/retirer',{});pageAgents()}},'Retirer'));
   if(ctx!=='equipe'){act.append(el('button',{class:'btn vert',onclick:async()=>{await api('agents/'+a.id+'/ajouter',{});humeur('joie');pageAgents()}},'Ajouter à l’équipe'));}
   if(a.type==='cli'&&!a.pret&&a.installer)act.append(el('button',{class:'btn',onclick:async e=>{try{await navigator.clipboard.writeText(a.installer);e.target.textContent='Commande copiée ✓'}catch{e.target.textContent=a.installer}}},'Copier l’installation'));
   if(a.lien)act.append(el('button',{class:'btn',onclick:()=>window.open(a.lien,'_blank','noopener')},'Site ↗'));
@@ -1243,6 +1253,7 @@ async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCoun
   const w=el('div',{class:'pp'},el('h1',{},'Agents'),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
     el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer')),
     el('div',{class:'choix-mini',style:'margin:-2px 0 14px'},...['Trouve des clients pour mes services de développement web à Yaoundé','Prépare une semaine de posts TikTok sur mon activité','Fais une veille des offres d’emploi remote en React'].map(t=>el('button',{type:'button',onclick:()=>lancer(t)},t))),
+    el('div',{class:'choix-mini ag-ajout',style:'margin:0 0 14px'},el('button',{class:'btn vert',type:'button',onclick:()=>formAgentPerso(w)},'+ Créer un agent'),el('button',{class:'btn',type:'button',onclick:()=>{const u=prompt('Adresse ou commande du serveur MCP de l’agent (ex. https://…/mcp ou npx -y @editeur/agent-mcp) :');if(u){mode('discuter');envoyer('Teste le MCP '+u)}}},'Brancher un agent MCP')),
     el('div',{class:'pp-bloc'},el('h2',{},`Ton équipe (${v.equipe.length})`),el('p',{class:'aide'},'Ceux que Léo fait travailler. Les traits montrent qui reçoit des tâches.'),zoneMission));
   if(missionId||MISSION?.statut==='en-cours')suivreMission(missionId||MISSION.id,zoneMission,v.equipe);else zoneMission.append(schema(v.equipe,null),el('div',{class:'legende'},'Au repos : les petites boules montrent que l’équipe est prête. Lance une mission pour la voir travailler.'));
   const section=(titre,aide,l,ctx)=>l.length?el('div',{class:'pp-bloc'},el('h2',{},`${titre} (${l.length})`),el('p',{class:'aide'},aide),el('div',{class:'ag-grille'},...l.map(a=>carteAgent(a,ctx)))):'';
@@ -1253,6 +1264,39 @@ async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCoun
     section('Pas utiles pour l’instant','Léo te les proposera si ton travail change.',v.pasUtiles,'reco'),
     v.missions.length?el('div',{class:'pp-bloc'},el('h2',{},'Missions passées'),...v.missions.map(m=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},m.texte.slice(0,90)),el('small',{},`${quandLisible(m.quand)} · ${m.etapes.length} étape(s) · ${m.statut==='fait'?'terminée':'inachevée'}`)),el('button',{onclick:()=>{MISSION=m;vueMission(zoneMission,v.equipe,m);zoneMission.scrollIntoView({behavior:'smooth'})}},'Revoir')))):'');
   z.append(w)}
+
+
+/* ================= BOÎTE MAIL (mot de passe d'application) ================= */
+async function formBoiteMail(d){const info=await api('connecteurs/courriel');const F=info.fournisseurs;
+  if(info.branche){d.append(el('p',{},`Branchée : ${info.adresse}. Léo peut déposer des brouillons (il n’envoie jamais).`),el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>{mode('discuter');envoyer('Prépare un mail pour relancer un client')}},'Essayer : préparer un mail'),el('button',{class:'btn discret',type:'button',onclick:async()=>{await fetch('/api/connecteurs/courriel',{method:'DELETE',headers:{'x-mandat':JETON}});pageParametres('connecteurs')}},'Débrancher')));return}
+  const adr=el('input',{placeholder:'ton.adresse@gmail.com',type:'email',autocomplete:'email'}),mdp=el('input',{placeholder:'Mot de passe d’application (16 lettres)',type:'password',autocomplete:'off'}),hote=el('input',{placeholder:'Serveur IMAP (seulement si ce n’est pas Gmail, Outlook ou Yahoo)'});
+  const etapes=el('ol',{class:'etapes-mail'},el('li',{},'Ouvre la page Google ci-dessous (connecte-toi si besoin).'),el('li',{},'Si Google le demande, active d’abord la « Validation en deux étapes ».'),el('li',{},'Donne un nom, par exemple « Léo », puis clique sur Créer.'),el('li',{},'Copie les 16 lettres affichées et colle-les ici. Ton vrai mot de passe ne sert jamais.'));
+  d.append(etapes,el('div',{class:'choix-mini',style:'margin:0 0 8px'},el('button',{class:'btn',type:'button',onclick:()=>window.open(F.gmail.motDePasse,'_blank','noopener')},'Créer mon mot de passe Google ↗'),el('button',{class:'btn discret',type:'button',onclick:()=>window.open(F.outlook.motDePasse,'_blank','noopener')},'Outlook ↗')),
+    el('form',{class:'champ',style:'flex-wrap:wrap',onsubmit:async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;b.textContent='Je teste…';const r=await api('connecteurs/courriel',{adresse:adr.value,motDePasse:mdp.value,hote:hote.value||undefined});b.disabled=false;b.textContent='Brancher';if(r.erreur){dire(r.erreur,'desole');return}mdp.value='';dire(`Ta boîte ${r.adresse} est branchée. Je déposerai mes mails dans « ${r.brouillons} ».`,'joie');pageParametres('connecteurs')}},adr,mdp,el('button',{class:'btn vert'},'Brancher')),hote)}
+
+/* ================= AGENTS PERSONNALISÉS (comme sur Claude) ================= */
+function formAgentPerso(w,existant){w.querySelector('.ag-form')?.remove();
+  const nom=el('input',{placeholder:'Nom de l’agent (ex. Chasseur de clients)',value:existant?.nom||''}),role=el('textarea',{placeholder:'Son rôle et sa façon de travailler : « Tu trouves des PME à Douala qui ont un site vieillissant, tu vérifies chaque info et tu proposes un message court… »'});role.value=existant?.instructions||'';
+  const comps=el('div',{class:'choix-mini'},'Ce qu’il sait faire :',...Object.entries({redaction:'Écrire',recherche:'Chercher',code:'Programmer',prospection:'Trouver des clients',juridique:'Droit',video:'Vidéo',design:'Design',donnees:'Données',automatisation:'Automatiser',planification:'Planifier'}).map(([k,t])=>el('button',{type:'button','aria-pressed':String(!!existant?.competences?.includes(k)),onclick:e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true')}, 'data-c':k},t)));
+  const lien=el('input',{placeholder:'Lien (facultatif) : site de l’outil, ex. https://…',value:existant?.lien||''});
+  const f=el('div',{class:'pp-bloc ag-form'},el('h2',{},existant?'Modifier l’agent':'Créer un agent'),el('p',{class:'aide'},'Comme sur Claude : donne-lui un nom, un rôle et des compétences. Léo le fera travailler dans ses missions avec ton meilleur cerveau. Avec un lien, c’est un agent en ligne : Léo lui prépare les briefs.'),
+    el('div',{class:'champ'},nom),role,comps,el('div',{class:'champ'},lien),
+    el('div',{class:'choix-mini'},el('button',{class:'btn vert',type:'button',onclick:async()=>{const c=[...comps.querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.c);if(!nom.value.trim()||!role.value.trim()||!c.length){dire('Il me faut un nom, un rôle et au moins une compétence.','question');return}
+      const r=await api('agents/perso',{id:existant?.id,nom:nom.value,instructions:role.value,competences:c,lien:lien.value.trim()||undefined});if(r.erreur){dire(r.erreur,'desole');return}humeur('joie');pageAgents()}},existant?'Enregistrer':'Créer l’agent'),el('button',{class:'btn discret',type:'button',onclick:()=>f.remove()},'Annuler')));
+  w.querySelector('.ag-ajout').after(f);nom.focus()}
+
+/* ================= MICRO : parler à Léo ================= */
+const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;let reco=null,ecoute=false,voixLeo=(()=>{try{return localStorage.getItem('leo-voix')==='oui'}catch{return false}})();
+function lireAVoixHaute(t){if(!voixLeo||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').slice(0,900));u.lang='fr-FR';u.rate=1.03;const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang)&&/natural|online|google|denise|henri|vivienne/i.test(x.name))||speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne gère pas la dictée. Ouvre Léo dans Chrome ou Edge pour me parler.','desole');return}
+  if(ecoute){reco?.stop();return}
+  reco=new Reco();reco.lang='fr-FR';reco.interimResults=true;reco.continuous=false;let final='';const base=$('#saisie').value;
+  reco.onstart=()=>{ecoute=true;b.classList.add('ecoute');$('#saisie').placeholder='Je t’écoute… parle naturellement';humeur('question')};
+  reco.onresult=e=>{let prov='';for(const r of e.results){if(r.isFinal)final+=r[0].transcript;else prov+=r[0].transcript}$('#saisie').value=(base+' '+final+prov).trim()};
+  reco.onerror=e=>{if(e.error==='not-allowed')dire('Autorise le micro pour Léo (icône dans la barre d’adresse), puis réessaie.','desole');else if(e.error!=='no-speech'&&e.error!=='aborted')dire('Le micro a eu un souci : '+e.error,'desole')};
+  reco.onend=()=>{ecoute=false;b.classList.remove('ecoute');$('#saisie').placeholder='Parle à Léo…';const t=$('#saisie').value.trim();if(final.trim()&&t){voixLeo=voixLeo||false;envoyer(t)}};
+  reco.start()}
+{const v=$('#bVoix');const maj=()=>{v.classList.toggle('actif',voixLeo);v.title=voixLeo?'Léo lit ses réponses (cliquer pour couper)':'Lire les réponses à voix haute'};maj();v.onclick=()=>{voixLeo=!voixLeo;try{localStorage.setItem('leo-voix',voixLeo?'oui':'non')}catch{};if(!voixLeo)speechSynthesis?.cancel();maj();if(voixLeo)lireAVoixHaute('D’accord, je te lis mes réponses.')}}
 
 function afficherFichiers(l){const z=el('div',{class:'fichiers'},...l.map(carteFichier));fil.appendChild(z);fil.scrollTop=1e9}
 

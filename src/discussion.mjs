@@ -567,6 +567,68 @@ async function repondreBrut(message) {
     if (ap) { const Pj = await import('./projets.mjs'); const r = await Pj.appliquerOrganisation(ap[1]); return { texte: `C’est fait : ${r.deplaces} fichier(s) rangé(s)${r.crees.length ? `, ${r.crees.length} élément(s) créé(s)` : ''}. Dis « remets comme avant » pour annuler.`, ouvrirProjet: ap[1], humeur: 'joie' }; }
     if (/^d.accord, je ne touche [àa] rien$/i.test(t)) return { texte: 'Je ne touche à rien.', humeur: 'content' };
   }
+  // ---------- Mails : Léo rédige, trouve les pièces jointes, dépose le brouillon (il n'envoie jamais) ----------
+  {
+    const t = brut.trim();
+    const br = /^mail ([\w-]+) : brouillon( sans pi[eè]ce)?$/i.exec(t);
+    if (br) {
+      const A = await import('./artefacts.mjs'), M = await import('./courriel.mjs'); const a = A.lire(br[1]); const d = a.meta;
+      if (!d) return { texte: 'Je ne retrouve plus ce mail. Redemande-le-moi.', humeur: 'desole' };
+      const contenu = a.versions.at(-1).contenu;
+      const corps = contenu.split(/\n---\n/).slice(1).join('\n---\n').trim() || d.corps;
+      try { const r = await M.brouillon({ a: d.a, objet: d.objet, corps, pieces: br[2] ? [] : (d.pieces || []).map(p => p.chemin) });
+        return { texte: `C’est dans tes brouillons (${r.dossier}, ${r.adresse})${!br[2] && d.pieces?.length ? ` avec ${d.pieces.length} pièce(s) jointe(s)` : ''}. Relis-le et clique sur Envoyer quand tu veux : je n’envoie jamais à ta place.`, humeur: 'joie' }; }
+      catch (e) { return e.code === 'NON_BRANCHE' ? { texte: 'Ta boîte mail n’est pas encore branchée. Je t’ouvre le bon réglage : 2 minutes, avec un mot de passe d’application.', ouvrirParametres: 'connecteurs', humeur: 'explique' } : { texte: e.message, humeur: 'desole' }; }
+    }
+    if (/^(?:peux-tu |tu peux |stp )?(?:pr[ée]pare|[ée]cri[st]|r[ée]dige|fais|envoie|r[ée]ponds?)(?:-moi| moi)?\s+(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message mail|r[ée]ponse (?:au |par )mail)\b/i.test(t) || /^(?:envoie|r[ée]ponds?) (?:un mail |par mail )?[àa] /i.test(t)) {
+      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq).', humeur: 'explique' };
+      let moi = ''; try { moi = (await import('./profil.mjs')).texteProfil(); } catch {}
+      const brut2 = await rediger(`Rédige ce mail pour l’utilisateur (il signe de son prénom). Ton professionnel et humain, court, sans formule creuse. Ne mets aucune adresse inventée : si l’adresse du destinataire n’est pas donnée, laisse "a" vide.
+Indique aussi les fichiers qu’il faudrait joindre (ex. CV, devis, facture, portfolio), en mots-clés courts pour les retrouver sur son PC.
+Réponds UNIQUEMENT en JSON : {"a":"adresse ou vide","destinataire":"nom ou vide","objet":"…","corps":"…","pieces":["mot-clé fichier", "…"]}
+${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: null, critique: false, tache: 'redaction' });
+      let d = null; try { d = JSON.parse(String(brut2).slice(String(brut2).indexOf('{'), String(brut2).lastIndexOf('}') + 1)); } catch {}
+      if (!d?.corps) return { texte: 'Mon cerveau n’a pas réussi à écrire ce mail. Réessaie dans un instant.', humeur: 'desole' };
+      if (d.a && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(d.a)) d.a = '';
+      const F = await import('./fichiers.mjs'); const pieces = [], vus = new Set();
+      for (const k of (d.pieces || []).slice(0, 4)) { try { const r = await F.chercher(String(k), F.racines(), { max: 2, budgetMs: 2500 }); const f = r.resultats.find(x => !vus.has(x.chemin) && x.type !== 'dossier'); if (f) { vus.add(f.chemin); pieces.push({ ...f, pour: k }); } } catch {} }
+      const manquent = (d.pieces || []).filter(k => !pieces.some(p => p.pour === k));
+      const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
+      const contenu = `# ${d.objet}\n\n**À :** ${d.a || d.destinataire || '_à compléter_'}  \n**Objet :** ${d.objet}${pieces.length ? `  \n**Pièces jointes :** ${pieces.map(p => p.nom).join(', ')}` : ''}\n\n---\n${d.corps}`;
+      const art = A.creer({ contenu, titre: 'Mail : ' + d.objet, session: S.courante(), consigne: t, meta: { a: d.a, objet: d.objet, corps: d.corps, pieces: pieces.map(p => ({ chemin: p.chemin, nom: p.nom })) } });
+      const M = await import('./courriel.mjs'), branche = M.etat().branche;
+      return { texte: `Voici ton mail, ouvert à côté.${pieces.length ? `\nJe propose de joindre : ${pieces.map(p => `« ${p.nom} » (pour : ${p.pour})`).join(', ')}.` : ''}${manquent.length ? `\nJe n’ai pas trouvé sur ton PC : ${manquent.join(', ')}. Dis-moi où ils sont, ou joins-les avec le trombone.` : ''}${d.a ? '' : '\nAjoute l’adresse du destinataire dans Gmail avant d’envoyer.'}`, artefact: art, fichiers: pieces.slice(0, 4),
+        formulaire: { question: branche ? 'Je le mets dans tes brouillons ?' : 'Ta boîte n’est pas encore branchée', choix: branche ? [{ label: pieces.length ? `Oui, avec les ${pieces.length} pièce(s) jointe(s)` : 'Oui, dans mes brouillons', valeur: `mail ${art.id} : brouillon` }, ...(pieces.length ? [{ label: 'Oui, mais sans pièce jointe', valeur: `mail ${art.id} : brouillon sans pièce` }] : [])] : [{ label: 'Brancher ma boîte mail (2 min)', valeur: 'branche ma boîte mail' }], autre: 'Ou dis-moi ce qu’il faut changer dans le mail…' }, humeur: 'joie' };
+    }
+    if (/^(branche|connecte|relie)( ma| mon)? (bo[iî]te( mail)?|gmail|outlook|e-?mail|mail)\b/i.test(t)) return { texte: 'Je t’ouvre le réglage : il te faut ton adresse et un « mot de passe d’application » (16 lettres, créé en 1 minute dans ton compte Google). Ton vrai mot de passe ne sert jamais.', ouvrirParametres: 'connecteurs', humeur: 'explique' };
+  }
+  // ---------- Présentation animée (journée, projet, sujet) : page animée tout de suite, vidéo si tu veux ----------
+  {
+    const t = brut.trim();
+    const pv = /^pr[ée]sentation ([\w-]+) : vid[ée]o( horizontale| carr[ée]e)?$/i.exec(t);
+    if (pv) {
+      const A = await import('./artefacts.mjs'), St = await import('./studio.mjs'); const a = A.lire(pv[1]);
+      if (!a.meta?.scenes) return { texte: 'Je ne retrouve pas les scènes de cette présentation. Redemande-la-moi.', humeur: 'desole' };
+      const tr = St.presentationVideo(a.meta, { format: /horizontale/i.test(pv[2] || '') ? 'horizontal' : /carr/i.test(pv[2] || '') ? 'carre' : 'vertical' });
+      return { texte: 'Je fabrique la vraie vidéo MP4 avec Remotion. Suis l’avancement ici : je te la montre dès qu’elle est prête.', travail: tr, humeur: 'reflechit' };
+    }
+    if (/\b(pr[ée]sentation|pr[ée]sente|pitch|vid[ée]o de pr[ée]sentation|r[ée]cap(itulatif)?)\b/i.test(t) && /\b(anim[ée]e?|vid[ée]o|fais|fait|cr[ée]e|pr[ée]pare|g[ée]n[èe]re|montre)\b/i.test(t) && !/^pi[eè]ce /i.test(t)) {
+      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire la présentation, branche-moi un cerveau (gratuit : NVIDIA ou Groq).', humeur: 'explique' };
+      const P = await import('./presentation.mjs'), Pj = await import('./projets.mjs'), S = await import('./sessions.mjs'), A = await import('./artefacts.mjs');
+      let source;
+      const nomProjet = /projet\s+«?\s*([^»?.!,]+?)\s*»?(?:\s|$|[?.!,])/i.exec(t)?.[1];
+      const pr = nomProjet ? Pj.trouver(nomProjet) : (/\b(ce|mon|le) projet\b/i.test(t) && S.projetDe(S.courante()) ? Pj.lire(S.projetDe(S.courante())) : null);
+      if (pr) source = await P.sourceProjet(pr.id);
+      else if (/aujourd.hui|ma journ[ée]e|ce qu.on a fait|ce que j.ai fait/i.test(t)) source = await P.sourceAujourdhui();
+      else source = { titre: 'Présentation', texte: t };
+      if (!source.texte.trim()) return { texte: 'Je n’ai rien trouvé d’aujourd’hui à raconter. Dis-moi le sujet de la présentation.', humeur: 'question' };
+      const d = await P.scenes(source, t, rediger);
+      if (!d) return { texte: 'Mon cerveau n’a pas réussi à découper la présentation. Réessaie dans un instant.', humeur: 'desole' };
+      const s = S.courante();
+      const art = A.creer({ contenu: P.html(d), titre: d.titre, session: s, projet: pr?.id || (s ? S.projetDe(s) : null), consigne: t, meta: d });
+      return { texte: `Voici ta présentation animée « ${d.titre} » (${d.scenes.length + 1} scènes) : elle se joue toute seule à côté. Demande-moi un changement en une phrase, ou fais-en une vraie vidéo.`, artefact: art, formulaire: { question: 'J’en fais une vidéo MP4 ?', choix: [{ label: 'Oui, vidéo verticale (TikTok, Reels, statut)', valeur: `présentation ${art.id} : vidéo` }, { label: 'Oui, vidéo horizontale (YouTube, réunion)', valeur: `présentation ${art.id} : vidéo horizontale` }, { label: 'Pas maintenant', valeur: 'D’accord, je ne touche à rien' }], autre: 'Ou dis-moi ce qu’il faut changer…' }, humeur: 'joie' };
+    }
+  }
   // ---------- Artefacts : Léo écrit un document qui s'ouvre à côté, avec ses versions ----------
   {
     const t = brut.trim();
@@ -581,6 +643,14 @@ async function repondreBrut(message) {
       const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';
       if (sk) try { K.noterUsage(sk.nom); } catch {}
       let consigne;
+      if (mod && A.lire(mod[1]).meta?.scenes) {
+        const a = A.lire(mod[1]), P = await import('./presentation.mjs');
+        const brut = await rediger(`Voici une présentation en JSON. Applique la modification demandée et renvoie UNIQUEMENT le JSON complet, même structure, textes courts.\nModification : ${mod[2]}\n\n${JSON.stringify(a.meta)}`, { repli: null, critique: false, memoire: false });
+        let d = null; try { d = JSON.parse(String(brut).slice(String(brut).indexOf('{'), String(brut).lastIndexOf('}') + 1)); } catch {}
+        if (!d?.scenes?.length) return { texte: 'Je n’ai pas réussi à appliquer ce changement. Reformule-le ?', humeur: 'desole' };
+        const art = A.nouvelleVersion(mod[1], P.html(d), mod[2]); const x = A.lire(mod[1]); x.meta = d; (await import('node:fs')).writeFileSync((await import('node:path')).join((await import('./store.mjs')).dossier(), 'artefacts', mod[1] + '.json'), JSON.stringify(x));
+        return { texte: `C’est modifié (version ${art.versions}).`, artefact: art, humeur: 'joie' };
+      }
       if (mod) { const a = A.lire(mod[1]); consigne = `${savoir}Voici un document. Applique cette modification et renvoie le document COMPLET modifié, sans commentaire avant ni après.\nModification : ${mod[2]}\n\nDocument actuel :\n${a.versions.at(-1).contenu}`; }
       else consigne = `${savoir}Écris le document demandé, complet et prêt à l’emploi, en Markdown propre (titre # en première ligne). Pas de phrase d’introduction ni de conclusion hors du document.\nDemande : ${demande}`;
       const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
@@ -677,20 +747,30 @@ async function repondreBrut(message) {
     }
     return r;
   }
-  // Une skill installée correspond à la demande : Léo suit ses instructions.
-  try {
-    const A = await import('./modules/atelier.mjs');
-    const sk = A.skillPour(message);
-    if (sk) {
-      try { (await import('./skills.mjs')).noterUsage(sk.nom); } catch {}
-      const texte = await rediger(`Suis ces instructions (skill « ${sk.nom} ») pour répondre en français, simplement.\n\n${A.lireSkillInstallee(sk.nom).slice(0, 12000)}\n\nDemande : ${message}`, { repli: null });
-      if (texte) return { texte: `(avec la skill « ${sk.nom} »)\n${texte}`, humeur: 'explique' };
-    }
-  } catch {}
+  // Conversation libre : Léo répond comme un vrai assistant, avec ce qu'il sait de toi, sa mémoire,
+  // la skill utile, et une recherche web quand la question porte sur le monde actuel.
   if (config().ia.fournisseur !== 'aucune') {
+    const A = await import('./modules/atelier.mjs');
+    let guide = '';
+    try { const sk = A.skillPour(message); if (sk) { (await import('./skills.mjs')).noterUsage(sk.nom); guide = `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`; } } catch {}
+    let moi = ''; try { const { texteProfil } = await import('./profil.mjs'); moi = texteProfil(); } catch {}
+    const actuel = /\b(actu|aujourd.hui|r[ée]cent|derni[eè]re?s?|nouveaut|prix|co[uû]te|tarif|combien|qui est|c.est quoi|meilleur|compar|cherche|trouve|en ligne|sur (le )?web|internet|202\d|m[ée]t[ée]o|taux|horaire|adresse|loi|version)\b/i.test(message) && !/\b(mon|ma|mes) (fichier|dossier|pc)\b/i.test(message);
+    let web = '', sources = [];
+    if (actuel) {
+      try { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(message, { pages: 2 });
+        sources = (res.resultats || []).slice(0, 4);
+        if (sources.length) web = 'Résultats web (récents, à citer) :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}\n${(r.phrases || []).join(' ').slice(0, 600) || r.extrait || ''}`).join('\n') + '\n\n';
+      } catch {}
+    }
     const l = enAttente().slice(0, 5).map(x => '- ' + x.titre).join('\n');
-    const texte = await rediger(`Tu es Léo, un petit lion assistant de l’outil Dis Léo, chaleureux et bref (3 phrases max, en français simple). Si la demande est floue, reformule-la gentiment et propose deux pistes. Ne fais jamais sentir à l’utilisateur qu’il s’est mal exprimé. Décisions en attente :\n${l || 'aucune'}\n\nUtilisateur : ${(await import('./memoire.mjs')).masquer(message)}`, { repli: null });
-    if (texte) return { texte, humeur: 'explique' };
+    const texte = await rediger(`Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Réponds en français naturel, comme un humain qui le connaît bien.
+- Comprends les expressions familières et locales (« on dit quoi », « c’est comment », « je suis dans la sauce », « ça me dépasse », « tchatcher », « gérer »…) et réponds au même niveau de langage.
+- Longueur adaptée : une question simple → 1 à 3 phrases ; une vraie question → une réponse complète et structurée.
+- HONNÊTETÉ : tu ne peux ici qu’écrire une réponse. N’affirme JAMAIS avoir fait, créé, monté, envoyé, enregistré ou programmé quoi que ce soit. Si une action est nécessaire, dis ce que tu proposes et la phrase exacte que l’utilisateur peut te dire pour que tu le fasses.
+- N’invente aucun fait, chiffre ou nom. ${web ? 'Appuie-toi sur les résultats web et cite-les avec [1], [2].' : 'Si l’info dépend de l’actualité et que tu ne l’as pas, dis-le.'}
+${moi ? `Ce que tu sais de l’utilisateur :\n${moi}\n` : ''}${l ? `Décisions en attente chez lui :\n${l}\n` : ''}
+${guide}${web}Message de l’utilisateur : ${(await import('./memoire.mjs')).masquer(message)}`, { repli: null, tache: 'general' });
+    if (texte) return { texte: texte + (sources.length && /\[\d\]/.test(texte) ? '\n\nSources :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}`).join('\n') : ''), humeur: 'explique' };
   }
   // Il hésite : il ne dit pas "je n'ai pas compris", il propose les pistes les plus proches.
   const pistes = [c.meilleure, ...c.autres].filter(x => x.score > 0).map(x => x.phrase);

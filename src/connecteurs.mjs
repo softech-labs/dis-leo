@@ -8,7 +8,7 @@ import { config, lireJson, ecrireJson } from './store.mjs';
 
 const P = 'https://postiz.com', Z = 'https://zapier.com/mcp';
 export const CATALOGUE = [
-  { id: 'gmail', nom: 'Gmail', famille: 'Messagerie', voies: ['direct', 'zapier'], fait: 'Trier ta boîte par expéditeur, archiver, te désabonner, préparer des réponses et des envois programmés (après ton oui).' },
+  { id: 'gmail', nom: 'Gmail / boîte mail', famille: 'Messagerie', voies: ['direct', 'zapier'], fait: 'Préparer tes mails dans tes Brouillons avec les bonnes pièces jointes, voir tes derniers mails. Marche aussi avec Outlook et Yahoo. Léo n’envoie jamais : tu cliques sur Envoyer.' },
   { id: 'agenda', nom: 'Google Agenda', famille: 'Organisation', voies: ['zapier'], fait: 'Voir tes rendez-vous, proposer des créneaux, créer un événement après ton oui.' },
   { id: 'tiktok', nom: 'TikTok', famille: 'Réseaux sociaux', voies: ['postiz'], fait: 'Programmer tes vidéos montées par Léo Studio, avec légende et hashtags.' },
   { id: 'youtube', nom: 'YouTube', famille: 'Réseaux sociaux', voies: ['postiz', 'zapier'], fait: 'Programmer vidéos et Shorts, titre, description et miniature.' },
@@ -25,19 +25,20 @@ export const CATALOGUE = [
 export const VOIES = {
   postiz: { nom: 'Postiz', lien: P, comment: 'Crée un compte Postiz (ou installe-le gratuitement chez toi), branches-y tes réseaux, puis copie ta clé API (Réglages › API) et colle-la ici.' },
   zapier: { nom: 'Zapier', lien: Z, comment: 'Crée ton serveur MCP Zapier, choisis les actions (Gmail, Agenda, WhatsApp Business…), puis colle l’adresse dans la discussion : Léo le teste et le branche.' },
-  direct: { nom: 'Direct', comment: 'Léo se connecte lui-même au service (page de connexion officielle).' },
+  direct: { nom: 'Direct', comment: 'Léo se connecte lui-même au service.' },
   partage: { nom: 'Partage', comment: 'Léo prépare tout et ouvre l’application : tu valides en un geste.' },
 };
 
 const etatVoies = () => {
   const c = config(), mcp = lireJson('serveurs-leo.json', {});
-  return { postiz: !!c.connecteurs?.postiz?.cle, zapier: !!mcp.zapier, direct: false, partage: true, gmail: !!lireJson('gmail.json', null)?.refresh_token || !!c.mails?.jeton };
+  const boite = lireJson('courriel.json', null);
+  return { postiz: !!c.connecteurs?.postiz?.cle, zapier: !!mcp.zapier, direct: false, partage: true, gmail: !!boite || !!lireJson('gmail.json', null)?.refresh_token, boite: boite?.adresse || null };
 };
 export function vue() {
   const v = etatVoies();
   return CATALOGUE.map(x => {
     const branche = x.voies.find(w => w === 'direct' ? (x.id === 'gmail' ? v.gmail : false) : v[w] && w !== 'partage');
-    return { ...x, branche: branche || null, via: branche ? VOIES[branche].nom : null, voiesDetail: x.voies.map(w => ({ id: w, ...VOIES[w], pret: !!v[w] })) };
+    return { ...x, compte: x.id === 'gmail' ? v.boite : null, branche: branche || null, via: branche ? VOIES[branche].nom : null, voiesDetail: x.voies.map(w => ({ id: w, ...VOIES[w], pret: !!v[w] })) };
   });
 }
 

@@ -164,6 +164,12 @@ export async function rafraichirModeles() {
   for (const id of Object.keys(c)) { try { const r = await enregistrerCle(c[id].cle, id); faits.push(`${r.fournisseur.nom} → ${r.modele}`); } catch {} }
   return faits;
 }
+// Mettre un cerveau en premier (les autres restent en secours, dans leur ordre).
+export function mettreEnPremier(id) {
+  const c = cles(); if (!c[id]) throw new Error('Ce cerveau n’est pas branché.');
+  const ordre = Object.keys(c).sort((a, b) => (c[a].priorite ?? 0) - (c[b].priorite ?? 0)).filter(x => x !== id);
+  [id, ...ordre].forEach((k, i) => { c[k].priorite = i; }); ecrireJson('cles.json', c); return [id, ...ordre];
+}
 export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cles.json', c); detecte = null; }
 
 // Tous les cerveaux en ligne branchés, dans l'ordre où Léo les essaie.
@@ -181,7 +187,7 @@ export function preferer(tache, fournisseurId, modele) {
 export function cerveauxEnLigne(tache = 'general') {
   const c = cles();
   const liste = EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => (c[a.id].priorite ?? 0) - (c[b.id].priorite ?? 0))
-    .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id, secours: f.id === 'openrouter' ? 'openrouter/free' : null }));
+    .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id, secours: f.id === 'openrouter' ? 'openrouter/free' : f.id === 'nvidia' ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : null }));
   const p = preferences()[tache] || (tache !== 'general' ? null : null);
   if (p && c[p.fournisseur]) { const base = liste.find(x => x.id === p.fournisseur); if (base) liste.unshift({ ...base, modele: p.modele, prefere: true }); }
   return liste;
@@ -213,7 +219,7 @@ export async function cerveau(tache) {
 // Ce que Léo sait utiliser en ligne, et ce qui doit rester sur ta machine.
 export async function etatCerveaux() {
   const c = cles();
-  return { local: await moteurLocal(), enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele })) };
+  return { local: await moteurLocal(), enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
 }
 
 export const MOTEURS = [

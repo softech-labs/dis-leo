@@ -51,13 +51,13 @@ export async function connecter({ ouvrir = console.log } = {}) {
 async function acces() {
   const { mails = {} } = config();
   const g = lireJson('gmail.json', null);
-  if (!g?.refresh_token) throw new Error('Gmail non connecté : lance « mandat connecter-gmail ».');
+  if (!g?.refresh_token) throw new Error('Ta boîte Gmail n’est pas encore branchée. Va dans ⚙ Paramètres › Connecteurs › Gmail : 2 minutes, je te guide. En attendant, je peux déjà préparer tes mails en brouillon une fois la boîte branchée.');
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     body: new URLSearchParams({ client_id: mails.clientId, client_secret: mails.clientSecret || '', refresh_token: g.refresh_token, grant_type: 'refresh_token' }),
   });
   const j = await r.json();
-  if (!j.access_token) throw new Error('Connexion Gmail expirée : relance « mandat connecter-gmail ».');
+  if (!j.access_token) throw new Error('La connexion Gmail a expiré : rebranche-la dans ⚙ Paramètres › Connecteurs › Gmail.');
   return j.access_token;
 }
 
