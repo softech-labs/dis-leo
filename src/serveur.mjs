@@ -1,7 +1,8 @@
 // Le tableau : une page web locale (127.0.0.1 uniquement), protégée par un jeton de session.
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { cartes } from './store.mjs';
 import { preparer, decider, cascade, relancerFile, effacer, retirerPerimees } from './moteur.mjs';
@@ -11,7 +12,7 @@ import { repondre, relance } from './discussion.mjs';
 import * as boutique from './modules/boutique.mjs';
 import * as travaux from './travaux.mjs';
 import { economies } from './outils.mjs';
-import { lireJson, ecrireJson } from './store.mjs';
+import { lireJson, ecrireJson, dossier } from './store.mjs';
 import * as ext from './extension.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
@@ -48,6 +49,28 @@ export function demandeLocale(req) {
   return HOTE_LOCAL.test(String(req.headers.host || ''));
 }
 
+// Comparaison de clés en temps constant : le temps de réponse ne trahit pas les bons caractères.
+const empreinte = v => createHash('sha256').update(String(v)).digest();
+export const memeCle = (a, b) => typeof a === 'string' && a.length > 0 && timingSafeEqual(empreinte(a), empreinte(b));
+
+// Où la porte MCP lit la clé. L'en-tête « Authorization: Bearer <clé> » est le bon endroit.
+// L'adresse /mcp/<clé> reste acceptée pendant la transition (ChatGPT sans authentification n'envoie pas d'en-tête),
+// mais elle finit dans les journaux du tunnel : « "mcp": { "cleDansAdresse": false } » dans config.json la refuse.
+export function cleFournie(req, chemin, { adresseAutorisee = () => true } = {}) {
+  const entete = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '')?.[1]?.trim();
+  if (entete) return entete;
+  if (!chemin.startsWith('/mcp/') || !adresseAutorisee()) return '';
+  try { return decodeURIComponent(chemin.slice(5)); } catch { return ''; } // adresse mal formée : pas de clé
+}
+
+// Lecture sans effet de bord : un config.json illisible ferme l'adresse (on ne rouvre rien par erreur).
+// Seul « true » ou l'absence du réglage laisse passer la clé dans l'adresse.
+export function cleDansAdresseAutorisee() {
+  const lu = lireJson('config.json', undefined);
+  if (lu === undefined) return !existsSync(join(dossier(), 'config.json'));
+  return (lu?.mcp?.cleDansAdresse ?? true) === true;
+}
+
 export function demarrer({ port = 4747, routines = true } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(() => {});
   const jeton = randomBytes(24).toString('hex');
@@ -63,10 +86,9 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' blob:" });
         return res.end(readFileSync(PAGE, 'utf8').replace('__JETON__', jeton));
       }
-      // Porte MCP : en-tête "Authorization: Bearer <clé>" ou chemin /mcp/<clé> (ChatGPT sans authentification).
+      // Porte MCP : en-tête "Authorization: Bearer <clé>" (conseillé) ou chemin /mcp/<clé> (transition, ChatGPT).
       if (porteMcp) {
-        const fournie = u.pathname.slice(5) || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-        if (fournie !== cle) return json(401, { erreur: 'Clé MCP invalide' });
+        if (!memeCle(cleFournie(req, u.pathname, { adresseAutorisee: cleDansAdresseAutorisee }), cle)) return json(401, { erreur: 'Clé MCP invalide' });
         if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); return res.end(); }
         const msg = await corps(req);
         const lot = Array.isArray(msg) ? msg : [msg];

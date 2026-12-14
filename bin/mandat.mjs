@@ -54,7 +54,7 @@ try {
   else if (cmd === 'connecter-gmail') { await connecter({ ouvrir: u => console.log('Ouvre ce lien pour autoriser Mandat :\n' + u) }); console.log('Gmail connecté.'); }
   else if (cmd === 'relancer') console.log(`${(await relancerFile()).length} action(s) relancée(s).`);
   else if (cmd === 'mcp') stdio();
-  else if (cmd === 'cle-mcp') console.log(`Adresse MCP locale : http://127.0.0.1:4747/mcp/${cleMcp()}\nGarde-la secrète : elle donne accès à tes espaces autorisés.`);
+  else if (cmd === 'cle-mcp') console.log(`Conseillé : adresse http://127.0.0.1:4747/mcp avec l'en-tête « Authorization: Bearer ${cleMcp()} »\nChatGPT (sans en-tête) : http://127.0.0.1:4747/mcp/${cleMcp()}\nGarde la clé secrète : elle donne accès à tes espaces autorisés.`);
   else if (cmd === 'economies') { const e = economies(); console.log(`${e.appels} appel(s), ${e.cache} réponse(s) en cache, ~${e.jetonsEvites} jetons évités.`); }
   else if (cmd === 'reseau') console.log('Connexion : ' + await qualite({ force: true }));
   else console.log(AIDE);
