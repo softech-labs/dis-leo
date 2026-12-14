@@ -33,6 +33,21 @@ export function cleMcp() {
   return m.cle;
 }
 
+// Seules les demandes du PC lui-même ouvrent le tableau. Une page piégée qui se fait passer pour 127.0.0.1
+// (« DNS rebinding ») arrive avec un autre nom d'hôte ; un tunnel (cloudflared, ngrok…) ajoute ses en-têtes de relais.
+// Dans les deux cas, seule la porte /mcp (protégée par sa clé) reste ouverte.
+const HOTE_LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/i;
+const ENTETES_RELAIS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-forwarded-port', 'x-forwarded-server',
+  'forwarded', 'x-real-ip', 'true-client-ip', 'via', 'cdn-loop', 'cf-connecting-ip', 'cf-ray', 'cf-visitor', 'cf-ipcountry',
+  'cf-warp-tag-id', 'tailscale-user-login'];
+export function demandeLocale(req) {
+  if (ENTETES_RELAIS.some(e => e in req.headers)) return false;
+  if (req.url && !req.url.startsWith('/')) return false; // « GET http://… » : jamais envoyé par un navigateur
+  const hotes = (req.rawHeaders || []).filter((v, i) => i % 2 === 0 && v.toLowerCase() === 'host');
+  if (req.rawHeaders && hotes.length !== 1) return false; // un seul en-tête Host
+  return HOTE_LOCAL.test(String(req.headers.host || ''));
+}
+
 export function demarrer({ port = 4747, routines = true } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(() => {});
   const jeton = randomBytes(24).toString('hex');
@@ -42,12 +57,14 @@ export function demarrer({ port = 4747, routines = true } = {}) {
     const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
     try {
       const u = new URL(req.url, 'http://127.0.0.1');
+      const porteMcp = u.pathname === '/mcp' || u.pathname.startsWith('/mcp/');
+      if (!porteMcp && !demandeLocale(req)) return json(403, { erreur: 'Le tableau de Léo ne s’ouvre que sur ce PC.' });
       if (req.method === 'GET' && u.pathname === '/') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' blob:" });
         return res.end(readFileSync(PAGE, 'utf8').replace('__JETON__', jeton));
       }
       // Porte MCP : en-tête "Authorization: Bearer <clé>" ou chemin /mcp/<clé> (ChatGPT sans authentification).
-      if (u.pathname === '/mcp' || u.pathname.startsWith('/mcp/')) {
+      if (porteMcp) {
         const fournie = u.pathname.slice(5) || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
         if (fournie !== cle) return json(401, { erreur: 'Clé MCP invalide' });
         if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }); return res.end(); }
