@@ -1,11 +1,12 @@
 // Léo vérifie tous les cerveaux et agents de ta machine : branchés, installés mais éteints, à connecter.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { lireJson } from './store.mjs';
+import { executerSansShell } from './lancer.mjs';
 
-const lancer = (cmd, args, ms = 15000) => new Promise(ok => execFile(cmd, args, { windowsHide: true, timeout: ms, shell: process.platform === 'win32' }, (e, so, se) => ok({ ok: !e, sortie: String(so || '') + String(se || '') })));
+const lancer = (cmd, args, ms = 15000) => new Promise(ok => executerSansShell(cmd, args, { windowsHide: true, timeout: ms }, (e, so, se) => ok({ ok: !e, sortie: String(so || '') + String(se || '') })));
 const existe = cmd => lancer(process.platform === 'win32' ? 'where' : 'which', [cmd], 5000).then(r => r.ok);
 const LOCALAPP = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local');
 

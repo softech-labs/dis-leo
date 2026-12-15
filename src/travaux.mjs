@@ -1,6 +1,7 @@
 // Les travaux en cours (installations…) : progression et journal visibles en direct sur le tableau.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { lancerSansShell } from './lancer.mjs';
 
 const travaux = new Map();
 
@@ -29,7 +30,9 @@ function noter(t, ligne) {
 // Lance une commande et lit sa progression ("45%", "Receiving objects: 45%"…) en direct.
 export function commande(t, cmd, args, { lirePourcent, ...options } = {}) {
   return new Promise((ok, ko) => {
-    const p = spawn(cmd, args, { windowsHide: true, shell: process.platform === 'win32' && !/\.exe$/i.test(cmd), ...options });
+    // shell: true seulement pour une ligne de commande entière que tu as lue et acceptée (leo_executer).
+    // Sinon, jamais de shell : les arguments ne peuvent pas lancer d'autres commandes.
+    const p = options.shell === true ? spawn(cmd, args, { windowsHide: true, ...options }) : lancerSansShell(cmd, args, { windowsHide: true, ...options });
     const lire = flux => flux.on('data', d => {
       for (const l of String(d).split(/[\r\n]+/)) {
         const v2 = lirePourcent?.(l); if (v2 != null) { t.pourcent = v2; noter(t, l); continue; }
