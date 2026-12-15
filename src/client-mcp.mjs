@@ -1,6 +1,7 @@
 // Léo se branche lui-même aux outils MCP installés : il découvre ce qu'ils savent faire,
 // l'ajoute à ses capacités, et peut s'en servir (pour toi ou pour une autre IA).
 import { lancerSansShell } from './lancer.mjs';
+import { VERSION } from './version.mjs';
 import { readFileSync } from 'node:fs';
 import { lireJson, ecrireJson } from './store.mjs';
 
@@ -39,7 +40,7 @@ export function parler(serveur, demandes, { delai = 20000 } = {}) {
         if (reponses.size >= attendues) stop(null, demandes.map((_, k) => reponses.get(k + 1)));
       }
     });
-    p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Dis Léo', version: '0.5.0' } } }) + '\n');
+    p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Dis Léo', version: VERSION } } }) + '\n');
   });
 }
 

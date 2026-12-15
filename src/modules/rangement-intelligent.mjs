@@ -5,6 +5,7 @@
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, extname, basename, relative, sep } from 'node:path';
 import { CATEGORIES, classer } from './rangement.mjs';
+import { CORBEILLES } from '../corbeille.mjs';
 
 const BRUIT = /\b(1080p|720p|480p|2160p|4k|uhd|hdr|x264|x265|h264|h265|hevc|aac|ac3|web[- ]?dl|webrip|web|bluray|brrip|dvdrip|hdtv|vf|vff|vfq|vostfr|vost|multi|french|truefrench|subfrench|proper|repack|final|complete|integrale|intégrale)\b/gi;
 const PETITS = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'en', 'à', 'au', 'of', 'the', 'and', 'a']);
@@ -75,7 +76,7 @@ function fichiers(base) {
   const ajouter = (dossier, profondeur) => {
     let entrees; try { entrees = readdirSync(dossier, { withFileTypes: true }); } catch { return; }
     for (const e of entrees) {
-      if (e.name.startsWith('.') || e.name.startsWith('~$') || e.name === 'desktop.ini' || e.name === '_corbeille_mandat') continue;
+      if (e.name.startsWith('.') || e.name.startsWith('~$') || e.name === 'desktop.ini' || CORBEILLES.includes(e.name)) continue;
       const p = join(dossier, e.name);
       if (e.isFile()) l.push(p);
       else if (e.isDirectory() && profondeur > 0 && (CATEGORIES.some(c => c.nom === e.name) || ['Séries', 'Films', 'Saison'].some(x => e.name.startsWith(x)) || dossier !== base)) ajouter(p, profondeur - 1);

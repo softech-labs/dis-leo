@@ -1,14 +1,14 @@
 {
   "name": "dis-leo",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Dis Léo : Léo prépare le travail, tu décides, il exécute. Agent personnel local, sans jeton par défaut.",
   "type": "module",
   "bin": {
-    "leo": "bin/mandat.mjs",
+    "leo": "bin/leo.mjs",
     "mandat": "bin/mandat.mjs"
   },
   "scripts": {
-    "tableau": "node bin/mandat.mjs tableau",
+    "tableau": "node bin/leo.mjs tableau",
     "test": "node --test test/*.test.mjs",
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
   },

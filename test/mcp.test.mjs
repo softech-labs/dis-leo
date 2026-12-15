@@ -97,8 +97,8 @@ test('Porte HTTP : clé obligatoire', async () => {
   } finally { srv.close(); }
 });
 
-test('Porte stdio : une IA locale peut parler à Mandat', async () => {
-  const bin = fileURLToPath(new URL('../bin/mandat.mjs', import.meta.url));
+test('Porte stdio : une IA locale peut parler à Léo', async () => {
+  const bin = fileURLToPath(new URL('../bin/leo.mjs', import.meta.url));
   const p = spawn(process.execPath, [bin, 'mcp'], { env: process.env });
   const rep = await new Promise((ok, ko) => {
     let out = '';

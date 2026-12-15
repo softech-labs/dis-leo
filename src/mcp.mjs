@@ -1,6 +1,7 @@
 // Mandat parle le MCP (Model Context Protocol), la langue commune des IA pour utiliser des outils.
 // Deux portes : stdio (IA installées sur le PC, 100 % hors ligne) et HTTP (IA distantes comme ChatGPT).
 import { OUTILS } from './outils.mjs';
+import { VERSION } from './version.mjs';
 
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
@@ -19,7 +20,7 @@ export function creerSession({ attente = 90 } = {}) {
         return ok({
           protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: 'dis-leo', title: 'Dis Léo', version: '0.3.0' },
+          serverInfo: { name: 'dis-leo', title: 'Dis Léo', version: VERSION },
           instructions: 'Léo (outil Dis Léo) agit sur la machine de l’utilisateur. Commence par leo_carte_projet au lieu de lire tous les fichiers. Les actions (créer, écrire) demandent l’accord de l’utilisateur sur son tableau : préviens-le de regarder son tableau Dis Léo.',
         });
       case 'ping': return ok({});

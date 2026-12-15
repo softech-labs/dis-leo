@@ -6,7 +6,7 @@ Léo fait le travail ennuyeux à ta place (trier tes mails, nettoyer ton PC, che
 
 - **0 jeton par défaut** : tout marche avec des règles, sans IA. L'IA est une option (modèle local ou quota gratuit).
 - **Tout reste chez toi** : le tableau tourne sur ta machine (`127.0.0.1`), tes données restent dans `~/.mandat`.
-- **Rien n'est supprimé** : les fichiers vont dans `_corbeille_mandat`, les mails sont archivés.
+- **Rien n'est supprimé** : les fichiers vont dans `_corbeille_leo`, les mails sont archivés.
 - **S'adapte à ta connexion** : bonne, lente (petits lots, nouvelles tentatives) ou coupée (les actions internet attendent dans une file et repartent au retour du réseau).
 
 ## Installer (Windows, sans rien connaître à l'informatique)
@@ -23,12 +23,13 @@ Fabriquer l'installateur (développeurs) : `npm run installateur` → `dist/DisL
 ## Démarrer (développeurs)
 
 ```bash
-node bin/mandat.mjs tableau      # ouvre http://127.0.0.1:4747
+node bin/leo.mjs tableau         # ouvre http://127.0.0.1:4747
+node bin/leo.mjs --version       # affiche la version de Dis Léo
 ```
 
-Node 22 ou plus. Aucune dépendance à installer.
+Node 22 ou plus. Aucune dépendance à installer. Avec `npm link`, la commande devient simplement `leo` (`leo tableau`, `leo --version`…). L'ancienne commande `mandat` marche encore.
 
-Au premier lancement, Mandat crée `~/.mandat/config.json`. Remplis ton profil :
+Au premier lancement, Léo crée `~/.mandat/config.json`. Remplis ton profil :
 
 ```json
 {
@@ -47,7 +48,7 @@ Au premier lancement, Mandat crée `~/.mandat/config.json`. Remplis ton profil :
 
 | Module | Ce qu'il prépare | Ce qu'il fait après ton oui |
 | --- | --- | --- |
-| PC | Doublons et gros fichiers pas modifiés depuis longtemps | Les met de côté dans `_corbeille_mandat` |
+| PC | Doublons et gros fichiers pas modifiés depuis longtemps | Les met de côté dans `_corbeille_leo` |
 | Emploi | Offres notées selon tes compétences (Remotive, Arbeitnow) | Écrit la lettre de motivation ; tu postules via le lien |
 | Mails | Ta boîte Gmail regroupée par expéditeur, en-têtes seulement | Archive et se désabonne en un clic quand c'est possible |
 
@@ -55,13 +56,13 @@ Au premier lancement, Mandat crée `~/.mandat/config.json`. Remplis ton profil :
 
 1. Dans Google Cloud Console, crée un identifiant OAuth de type **Application de bureau** et active l'API Gmail.
 2. Ajoute dans `config.json` : `"mails": { "clientId": "...", "clientSecret": "..." }`.
-3. Lance `node bin/mandat.mjs connecter-gmail` et autorise l'accès dans ton navigateur.
+3. Lance `leo connecter-gmail` et autorise l'accès dans ton navigateur.
 
 Tant que l'appli Google reste en mode test, elle sert jusqu'à 100 utilisateurs déclarés, sans audit.
 
 ## Brancher tes IA (ChatGPT, Claude, Qwen, Ollama…)
 
-Mandat parle le **MCP**, la langue commune des IA pour utiliser des outils. Une IA qui n'a pas accès à ton PC demande à Mandat, Mandat fait le travail (avec ton oui pour toute action), puis lui répond, et l'IA continue.
+Léo parle le **MCP**, la langue commune des IA pour utiliser des outils. Une IA qui n'a pas accès à ton PC demande à Léo, Léo fait le travail (avec ton oui pour toute action), puis lui répond, et l'IA continue.
 
 Déclare d'abord les dossiers où les IA ont le droit d'agir, dans `config.json` :
 
@@ -84,14 +85,16 @@ Déclare d'abord les dossiers où les IA ont le droit d'agir, dans `config.json`
 Claude Desktop, Qwen Code, Cursor, etc. — ajoute dans leur configuration MCP :
 
 ```json
-{ "mcpServers": { "mandat": { "command": "node", "args": ["C:\\chemin\\vers\\mandat\\bin\\mandat.mjs", "mcp"] } } }
+{ "mcpServers": { "dis-leo": { "command": "node", "args": ["C:\\chemin\\vers\\dis-leo\\bin\\leo.mjs", "mcp"] } } }
 ```
+
+Une ancienne configuration qui pointe vers `bin\mandat.mjs` marche encore.
 
 ### ChatGPT (dans le cloud, demande une connexion)
 
-1. Lance le tableau : `node bin/mandat.mjs tableau`.
+1. Lance le tableau : `leo tableau`.
 2. Rends-le joignable depuis internet avec un tunnel, par exemple `cloudflared tunnel --url http://127.0.0.1:4747`.
-3. Dans ChatGPT, active le mode développeur et crée une app avec l'adresse `https://<ton-tunnel>/mcp/<clé>` (la clé : `node bin/mandat.mjs cle-mcp`).
+3. Dans ChatGPT, active le mode développeur et crée une app avec l'adresse `https://<ton-tunnel>/mcp/<clé>` (la clé : `leo cle-mcp`).
 
 **Le tunnel n'ouvre que la porte `/mcp`.** Le tableau, son jeton et toute l'API `/api/*` refusent les demandes qui arrivent par un tunnel (ou d'un autre nom que `127.0.0.1`, `localhost`, `[::1]`) : ils ne s'ouvrent que sur ton PC. Attention : un tunnel « TCP brut » (`ngrok tcp`, `ssh -R`) ne signale pas qu'il est un tunnel ; préfère un tunnel HTTP comme `cloudflared`.
 
@@ -105,7 +108,7 @@ La clé donne accès à tes espaces : ne la partage pas. Même avec la clé, auc
 
 ### Économies de jetons
 
-`node bin/mandat.mjs economies` affiche ce que les IA n'ont pas eu à lire grâce aux résumés, aux tranches et au cache. Le tableau l'affiche aussi.
+`leo economies` affiche ce que les IA n'ont pas eu à lire grâce aux résumés, aux tranches et au cache. Le tableau l'affiche aussi.
 
 ## IA optionnelle
 
@@ -119,7 +122,7 @@ La clé donne accès à tes espaces : ne la partage pas. Même avec la clé, auc
 
 - Le tableau n'écoute que sur `127.0.0.1` et exige un jeton de session à chaque action.
 - Aucune action sans décision explicite. « Tout accepter » demande une confirmation.
-- Mandat ne lit pas le contenu de tes mails, seulement l'expéditeur et le lien de désabonnement.
+- Léo ne lit pas le contenu de tes mails, seulement l'expéditeur et le lien de désabonnement.
 
 ## Licence
 
