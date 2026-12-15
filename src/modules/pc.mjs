@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { deplacer, noter, nomLibre } from '../annuler.mjs';
 import { existsSync } from 'node:fs';
 import { join, relative, basename, resolve } from 'node:path';
-import { dossierInterdit, phraseInterdit, estDans, doublonsSurs, raisonSimple, contientProtege } from '../garde-fous.mjs';
+import { dossierInterdit, phraseInterdit, estDans, doublonsSurs, raisonSimple, contientProtege, empreinte } from '../garde-fous.mjs';
 import { config } from '../store.mjs';
 import { CORBEILLE, CORBEILLES } from '../corbeille.mjs';
 
@@ -49,7 +49,7 @@ export async function preparer({ dossier, lire } = {}) {
   const cartes = [];
   // 1. Doublons : même taille, puis même contenu (OneDrive « en ligne seulement » : jamais lu).
   const groupes = await doublonsSurs(fichiers.filter(f => f.taille >= MIN_DOUBLON), { tailleMax: Infinity, ...(lire ? { lire } : {}) });
-  const oneDrive = groupes.nonAnalyses.filter(n => /OneDrive/.test(n.raison)).length;
+  const oneDrive = groupes.nonAnalyses.filter(n => n.onedrive).length;
   const dejaDoublon = new Set();
   for (const copies of groupes) {
     copies.sort((a, b) => b.modifie - a.modifie); // on garde la plus récente
@@ -61,7 +61,8 @@ export async function preparer({ dossier, lire } = {}) {
       gain: garder.taille * autres.length,
       resume: `Contenu identique, vérifié. Garder la plus récente, mettre ${autres.length} copie(s) de côté. Libère ${taille(garder.taille * autres.length)}. (Je ne compare pas les fichiers de moins de 1 Mo : peu de place à gagner.)`,
       details: copies.map(f => relative(racine, f.chemin)),
-      options: OPTIONS, donnees: { racine, deplacer: autres.map(f => f.chemin) },
+      // garder + empreinte : au moment d'agir, on revérifie que rien n'a changé depuis la carte.
+      options: OPTIONS, donnees: { racine, deplacer: autres.map(f => f.chemin), garder: garder.chemin, empreinte: copies.empreinte },
     });
   }
   // 2. Gros fichiers pas modifiés depuis longtemps.
@@ -97,8 +98,36 @@ async function versCorbeilleWindows(liste) {
 
 export const encoreValable = c => (c.donnees?.deplacer || []).some(f => existsSync(f));
 
-// options : { deplacer } pour les tests (simuler un fichier ouvert, un chemin trop long…).
-export async function agir(carte, { deplacer: bouger = deplacer } = {}) {
+// Carte « doublons » : l'empreinte attendue (notée sur la carte, ou dans sa clé pour les anciennes cartes).
+function empreinteAttendue(carte) {
+  if (carte.donnees?.empreinte) return carte.donnees.empreinte;
+  if (String(carte.cle || '').startsWith('doublon:')) return carte.cle.slice('doublon:'.length);
+  return null;
+}
+const estCarteDoublon = c => !!c.donnees?.empreinte || /^doublons?(-choisis)?:/.test(String(c.cle || ''));
+
+// Juste avant d'agir : l'original gardé existe toujours avec le même contenu, et chaque copie est encore identique.
+// Une copie modifiée après la carte n'est jamais touchée.
+async function reverifierCopies(carte, liste, lire, nonDeplaces) {
+  const attendue = empreinteAttendue(carte), garder = carte.donnees?.garder;
+  if (!attendue) return { refus: 'Cette carte est trop ancienne pour que je revérifie les copies. Relance « fais de la place » : je ne touche à rien.' };
+  if (garder) {
+    let ok = false;
+    try { ok = !liste.includes(garder) && existsSync(garder) && await lire(garder) === attendue; } catch {}
+    if (!ok) return { refus: 'Le fichier que je devais garder a changé ou a disparu depuis la carte : je ne touche à aucune copie. Relance l’analyse si tu veux.' };
+  }
+  const sures = [];
+  for (const src of liste) {
+    try {
+      if (await lire(src) === attendue) sures.push(src);
+      else nonDeplaces.push({ chemin: src, raison: 'modifié depuis la carte, plus une copie : je n’y touche pas' });
+    } catch (e) { nonDeplaces.push({ chemin: src, raison: raisonSimple(e) }); }
+  }
+  return { sures };
+}
+
+// options : { deplacer, lire } pour les tests (simuler un fichier ouvert, un chemin trop long, un contenu changé…).
+export async function agir(carte, { deplacer: bouger = deplacer, lire = empreinte } = {}) {
   const { racine } = carte.donnees;
   const interdit = dossierInterdit(racine);
   if (interdit) throw new Error(phraseInterdit(interdit));
@@ -107,10 +136,15 @@ export async function agir(carte, { deplacer: bouger = deplacer } = {}) {
   const choix = carte.choix || 'corbeille-leo';
   for (const src of liste) if (!estDans(racine, src) || estDans(src, racine)) throw new Error('Chemin hors du dossier analysé : refusé.');
   const nonDeplaces = [];
-  const permis = liste.filter(src => {
+  let permis = liste.filter(src => {
     if (dossierInterdit(src) || contientProtege(src)) { nonDeplaces.push({ chemin: src, raison: 'dossier protégé' }); return false; }
     return true;
   });
+  if (estCarteDoublon(carte)) { // corbeille de Léo, corbeille Windows ou suppression définitive : toujours revérifié
+    const v = await reverifierCopies(carte, permis, lire, nonDeplaces);
+    if (v.refus) return { message: v.refus, aVerifier: true };
+    permis = v.sures;
+  }
   if (choix === 'corbeille-windows') {
     if (permis.length) await versCorbeilleWindows(permis);
     return bilan(`${permis.length} fichier(s) envoyé(s) dans la corbeille Windows. Tu peux les y récupérer.`, nonDeplaces, racine);

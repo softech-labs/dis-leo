@@ -159,9 +159,12 @@ const ACTIONS = {
     if (!r.ajoutees.length) return { texte: `${base} Tout est en ordre : extensions, Git, espace disque.`, humeur: 'joie' };
     return { texte: `${base} J’ai ${r.ajoutees.length} proposition(s) : extensions qui manquent, place à récupérer, et ton Git. Je te montre.`, carte: r.ajoutees[0].id, humeur: 'explique' };
   },
-  annuler: async () => {
+  annuler: async (t = '') => {
     const { annulerDernier } = await import('./annuler.mjs');
-    const r = await annulerDernier();
+    // « annule les fichiers / le rangement » ou « annule les mails » : vise ce type d'action seulement.
+    const cible = /fichiers?|rangement|range|dossiers?|t[ée]l[ée]chargements?|corbeille|doublons?/i.test(t) ? 'fichiers'
+      : /mails?|gmail|archiv/i.test(t) ? 'mails' : undefined;
+    const r = await annulerDernier({ cible });
     return { texte: r.message, humeur: r.ok ? 'joie' : 'explique' };
   },
   cerveau: async (t) => {
@@ -331,19 +334,20 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
 
 // Doublons choisis dans une recherche : une carte du module PC, comme celles de « fais de la place ».
 // La racine est le dossier commun aux copies : le module PC refuse tout fichier hors de cette racine.
-async function carteDoublons(tri) {
-  const { dirname, relative, isAbsolute, parse } = await import('node:path');
+async function carteDoublons(tri, empreinte) {
+  const { dirname, relative, parse } = await import('node:path');
   const { OPTIONS } = await import('./modules/pc.mjs');
-  if (tri.length < 2) return null;
+  const { estDans } = await import('./garde-fous.mjs');
+  if (tri.length < 2 || !empreinte) return null;
   let racine = dirname(tri[0].chemin);
-  const dedans = (r, f) => { const x = relative(r, f); return x && !x.startsWith('..') && !isAbsolute(x); };
+  const dedans = (r, f) => estDans(r, f) && !estDans(f, r); // strictement à l'intérieur
   while (!tri.every(f => dedans(racine, f.chemin)) && racine !== parse(racine).root) racine = dirname(racine);
   const deplacer = tri.slice(1).map(f => f.chemin).filter(f => dedans(racine, f));
   if (!deplacer.length || racine === parse(racine).root) return null; // jamais une racine de disque entière
   const cle = 'doublons-choisis:' + [tri[0].chemin, ...deplacer].join('|');
   const [nouvelle] = ajouterCartes([{ module: 'pc', cle, titre: `${tri.length} copies de « ${tri[0].nom} »`, gain: tri[0].taille * deplacer.length,
     resume: `Garder « ${tri[0].nom} » (${tri[0].dossier}), mettre ${deplacer.length} copie(s) de côté. Contenu identique, vérifié fichier par fichier.`,
-    details: tri.map(f => relative(racine, f.chemin)), options: OPTIONS, donnees: { racine, deplacer } }]);
+    details: tri.map(f => relative(racine, f.chemin)), options: OPTIONS, donnees: { racine, deplacer, garder: tri[0].chemin, empreinte } }]);
   return nouvelle || cartes().filter(c => c.cle === cle).at(-1) || null;
 }
 
@@ -572,7 +576,7 @@ async function repondreBrut(message) {
     const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-6, -1).reverse();
     return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : 'Je ne trouve rien là-dessus dans nos conversations.', humeur: 'explique' };
   }
-  if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement/i.test(brut)) return ACTIONS.annuler(brut);
+  if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement|annule (les |mes |l.)?(fichiers|mails|archivage)/i.test(brut)) return ACTIONS.annuler(brut);
   // Retrouver un fichier : Léo demande où chercher, regarde vite, montre ce qu'il a trouvé (aperçu + « Voir l'emplacement »).
   {
     const t = brut.trim();
@@ -591,7 +595,7 @@ async function repondreBrut(message) {
       DERNIERE_RECHERCHE = r.resultats;
       // « Copies identiques » seulement si le contenu est le même (empreinte) ; OneDrive n'est jamais lu.
       const dbl = await F.doublonsSurs(r.resultats);
-      const oneDrive = dbl.nonAnalyses.filter(n => /OneDrive/.test(n.raison)).length;
+      const oneDrive = dbl.nonAnalyses.filter(n => n.onedrive).length;
       const rep = { texte: `J’ai trouvé ${r.total > r.resultats.length ? `${r.total} fichiers, voici les ${r.resultats.length} plus proches` : `${r.resultats.length} fichier(s)`} pour « ${quoi} » dans ${ou}. Clique sur « Voir l’emplacement » pour aller droit au fichier.${oneDrive ? ` (${oneDrive} fichier(s) OneDrive pas comparés : je ne les télécharge pas.)` : ''}`, fichiers: r.resultats, humeur: 'joie' };
       if (dbl.length) rep.formulaire = { question: `J’ai remarqué ${dbl[0].length} copies identiques de « ${dbl[0][0].nom} ». Que veux-tu faire ?`, choix: [
         { label: 'Garder le plus récent, mettre le reste de côté', valeur: 'doublons : garder le plus récent' },
@@ -607,7 +611,7 @@ async function repondreBrut(message) {
       const groupe = (await F.doublonsSurs(DERNIERE_RECHERCHE))[0] || []; // revérifié au clic : le contenu a pu changer
       const tri = [...groupe].sort((a, b) => /r[ée]cent/i.test(d[1]) ? b.modifie - a.modifie : a.modifie - b.modifie);
       if (groupe.length < 2) return { texte: 'Ces fichiers ne sont plus des copies identiques (l’un a changé ou a disparu). Je ne touche à rien.', humeur: 'explique' };
-      const c = await carteDoublons(tri);
+      const c = await carteDoublons(tri, groupe.empreinte);
       if (!c) return { texte: 'Ces copies sont trop éparpillées pour que je les mette de côté ensemble. Je ne touche à rien.', humeur: 'desole' };
       if (c.statut !== 'attente') return { texte: 'Tu m’as déjà répondu pour ces copies : je n’y touche plus sans nouvelle demande de ta part.', humeur: 'explique' };
       return { texte: `Je garde « ${tri[0].nom} » (${tri[0].dossier}) et je te propose de mettre ${c.donnees.deplacer.length} copie(s) de côté, dans ma corbeille. Rien ne bouge avant ton oui sur la carte ; ensuite, « remets comme avant » les récupère.`, carte: c.id, humeur: 'explique' };

@@ -80,14 +80,6 @@ export async function infos(p, score = 0) {
   return { chemin: p, nom: basename(p), dossier: dirname(p), taille: s.size, modifie: s.mtimeMs, type: typeDe(p), score };
 }
 
-// Doublons « probables » parmi des résultats : même taille et même nom sans « (2) » / « - Copie ».
-// Pour dire « copies identiques », confirmer avec doublonsSurs() (compare le contenu).
-export function doublons(liste) {
-  const g = new Map();
-  for (const f of liste) { const k = f.taille + ':' + basename(f.nom, extname(f.nom)).toLowerCase().replace(/\s*(\(\d+\)|- copie|copie|copy)\s*$/i, '') + extname(f.nom).toLowerCase(); g.set(k, [...(g.get(k) || []), f]); }
-  return [...g.values()].filter(x => x.length > 1);
-}
-
 // ---------- Actions (déclenchées par un clic de l'utilisateur) ----------
 const ouvrirAvec = (exe, args) => new Promise(ok => execFile(exe, args, { windowsHide: false }, () => ok()));
 export async function montrerEmplacement(chemin) {

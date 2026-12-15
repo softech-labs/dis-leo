@@ -3,12 +3,13 @@
 // Actions possibles, chacune sur SA carte et après ton oui : archiver (jamais supprimer, rien marqué lu)
 // et, sur une carte à part par expéditeur, envoyer une demande de désabonnement « un clic » (RFC 8058).
 import { createServer } from 'node:http';
+import { request as requeteHttps } from 'node:https';
 import { randomBytes, createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { config, lireJson, ecrireJson } from '../store.mjs';
 import { noterErreur } from '../journal.mjs';
-import { noterMails, historique, annulerEntreeMails } from '../annuler.mjs';
+import { noterMails, historique } from '../annuler.mjs';
 
 export const besoinReseau = true;
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -70,6 +71,7 @@ const simple = message => Object.assign(new Error(message), { attendue: true });
 export const outils = {
   pauseMs: 1000,
   resoudre: async hote => (await lookup(hote, { all: true })).map(x => x.address),
+  poster: (url, ip) => posterVersIp(url, ip),
 };
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
@@ -97,7 +99,7 @@ async function acces() {
   if (!g?.refresh_token) {
     const boite = lireJson('courriel.json', null);
     throw simple(boite
-      ? `Ta boîte${boite.adresse ? ' ' + boite.adresse : ''} est branchée pour lire (IMAP), mais pas encore pour trier. Pour trier, relie Gmail avec ton compte Google : ${RECONNECTER}. Je n’ai rien touché.`
+      ? `Ta boîte${boite.adresse ? ' ' + boite.adresse : ''} est branchée pour lire tes mails, pas encore pour les trier. Pour trier, relie Gmail avec ton compte Google : ${RECONNECTER}. Je n’ai rien touché.`
       : `Ta boîte Gmail n’est pas encore branchée pour le tri. Relie-la avec ton compte Google : ${RECONNECTER}. Je n’ai rien touché.`);
   }
   let r;
@@ -140,18 +142,74 @@ export function regrouper(messages) {
 }
 
 // --- Lien de désabonnement : https seulement, jamais ton ordinateur ni ton réseau local ---
+function ipv4Privee(x) {
+  const [a, b, c] = x.split('.').map(Number);
+  return a === 0 || a === 10 || a === 127 || a >= 224 // 0.0.0.0/8, privé, boucle locale, multicast et réservé
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+    || (a === 100 && b >= 64 && b <= 127) // 100.64.0.0/10 (réseau de l'opérateur)
+    || (a === 198 && (b === 18 || b === 19)) // 198.18.0.0/15 (bancs de test)
+    || (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
+}
+
+// IPv6 développée en 8 nombres (« ::1 » → [0,0,0,0,0,0,0,1]) ; null si illisible.
+function morceauxIpv6(x) {
+  let t = x.split('%')[0];
+  const v4 = /(\d+\.\d+\.\d+\.\d+)$/.exec(t);
+  if (v4) {
+    if (isIP(v4[1]) !== 4) return null;
+    const [a, b, c, d] = v4[1].split('.').map(Number);
+    t = t.slice(0, -v4[1].length) + ((a << 8) | b).toString(16) + ':' + ((c << 8) | d).toString(16);
+  }
+  const [gauche, droite, ...trop] = t.split('::');
+  if (trop.length) return null;
+  const g = gauche ? gauche.split(':') : [], d = droite !== undefined ? (droite ? droite.split(':') : []) : null;
+  const manque = 8 - g.length - (d ? d.length : 0);
+  if (d ? manque < 0 : manque !== 0) return null;
+  const tout = [...g, ...(d ? Array(manque).fill('0') : []), ...(d || [])].map(h => parseInt(h, 16));
+  return tout.length === 8 && tout.every(n => n >= 0 && n <= 0xffff) ? tout : null;
+}
+
 export function ipPrivee(ip) {
   const x = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
-  if (isIP(x) === 4) {
-    const [a, b] = x.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-  }
-  if (isIP(x) === 6) {
-    if (x.startsWith('::ffff:')) return isIP(x.slice(7)) === 4 ? ipPrivee(x.slice(7)) : true;
-    return x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x);
+  if (isIP(x) === 4) return ipv4Privee(x);
+  if (isIP(x.split('%')[0]) === 6) {
+    const m = morceauxIpv6(x);
+    if (!m) return true;
+    const v4 = () => `${m[6] >> 8}.${m[6] & 255}.${m[7] >> 8}.${m[7] & 255}`;
+    if (m.slice(0, 5).every(n => n === 0) && m[5] === 0xffff) return ipv4Privee(v4()); // ::ffff:x.x.x.x
+    if (m.slice(0, 6).every(n => n === 0)) return true; // ::, ::1 et ::x.x.x.x (ancienne forme) : refusés
+    if (m[0] === 0x64 && m[1] === 0xff9b) return true; // 64:ff9b::/96 et 64:ff9b:1::/48 (passerelle vers IPv4)
+    if (m[0] === 0x2002) return true; // 2002::/16 (6to4 : cache une adresse IPv4)
+    if (m[0] === 0x2001 && (m[1] === 0 || m[1] === 0xdb8)) return true; // Teredo, documentation
+    if (m[0] >= 0xfc00 && m[0] <= 0xfdff) return true; // fc00::/7 (réseau privé)
+    if (m[0] >= 0xfe80 && m[0] <= 0xfeff) return true; // fe80::/10 (lien local) et fec0::/10 (site local)
+    if (m[0] >= 0xff00) return true; // ff00::/8 (multicast)
+    return false;
   }
   return true; // pas une adresse reconnue : on refuse
+}
+
+// Envoie la demande « un clic » à l'adresse IP déjà vérifiée : le nom n'est pas résolu une 2e fois
+// (sinon un site piégé pourrait répondre « réseau local » au 2e coup). Le certificat est vérifié pour le vrai nom.
+export const lookupFixe = ip => (hote, options, rappel) => {
+  if (typeof options === 'function') { rappel = options; options = {}; }
+  const famille = isIP(ip);
+  if (options?.all) rappel(null, [{ address: ip, family: famille }]);
+  else rappel(null, ip, famille);
+};
+
+function posterVersIp(url, ip) {
+  const u = new URL(url), corps = 'List-Unsubscribe=One-Click';
+  return new Promise((ok, ko) => {
+    const req = requeteHttps({
+      hostname: u.hostname.replace(/^\[|\]$/g, ''), port: 443, path: u.pathname + u.search, method: 'POST',
+      servername: u.hostname, lookup: lookupFixe(ip), timeout: 15_000, agent: false,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(corps) },
+    }, res => { res.resume(); ok({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300 }); }); // jamais de redirection suivie
+    req.on('timeout', () => req.destroy(new Error('délai dépassé')));
+    req.on('error', ko);
+    req.end(corps);
+  });
 }
 
 // Renvoie la raison du refus (texte simple), ou null si le lien peut recevoir la demande.
@@ -276,20 +334,6 @@ async function archiver(carte, reglages) {
   return { message: `${faits.length} mail(s) archivé(s) : ils ont quitté ta boîte de réception et restent dans « Tous les messages ». Rien n’est supprimé, rien n’est marqué comme lu.`, archives: faits.length };
 }
 
-// Annule le dernier archivage : remet les mails dans la boîte de réception (INBOX).
-export async function annulerArchivage({ reglages } = {}) {
-  const i = historique().findIndex(e => e.type === 'mails');
-  if (i < 0) return { message: 'Il n’y a aucun archivage de mails à annuler.', remis: 0, reste: 0 };
-  const r = await annulerEntreeMails(i, { reglages });
-  if (r.erreur && !r.remis) throw simple(`Rien n’a été remis dans ta boîte. ${r.erreur.message}`);
-  return {
-    message: r.erreur
-      ? `J’ai remis ${r.remis} mail(s) sur ${r.total} dans ta boîte, puis ça a bloqué : ${r.erreur.message}`
-      : `Annulé : « ${r.titre} ». ${r.remis} mail(s) remis dans ta boîte de réception.`,
-    remis: r.remis, reste: r.reste,
-  };
-}
-
 async function desabonner(carte) {
   const { url, nom: qui = 'cet expéditeur' } = carte.donnees || {};
   if (carte.choix !== 'desabo' || carte.confirme !== true) throw simple('Pour te désabonner, clique sur « Me désabonner » sur la carte, puis sur « Confirmer ». Rien n’a été envoyé.');
@@ -299,12 +343,10 @@ async function desabonner(carte) {
   try { adresses = await outils.resoudre(new URL(url).hostname); } catch { adresses = []; }
   if (!adresses.length) throw simple('Je ne trouve pas le site de l’expéditeur. Rien n’a été envoyé.');
   if (adresses.some(ipPrivee)) throw simple('Je n’envoie pas cette demande : le lien mène vers ton ordinateur ou ton réseau local. Rien n’a été envoyé.');
+  // On résout le nom UNE fois, on vérifie l'adresse, puis on envoie à cette adresse-là (pas de 2e résolution).
   let r;
   try {
-    r = await fetch(url, { // désabonnement « un clic » standard (RFC 8058) : un POST, sans identifiant, sans suivre de redirection
-      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click',
-    });
+    r = await outils.poster(url, adresses[0]); // désabonnement « un clic » (RFC 8058) : un POST, sans identifiant, sans redirection
   } catch { throw simple(`Le site de ${qui} n’a pas répondu. Rien n’est confirmé : tu pourras réessayer plus tard.`); }
   if (!r.ok) throw simple(`Le site de ${qui} a refusé la demande (code ${r.status}). Rien n’est confirmé.`);
   return { message: `Demande de désabonnement envoyée à ${qui}. C’est à lui de l’appliquer : si ses mails continuent dans quelques jours, dis-le-moi.` };

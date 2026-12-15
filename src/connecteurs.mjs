@@ -36,14 +36,15 @@ const etatVoies = () => {
   return { postiz: !!c.connecteurs?.postiz?.cle, zapier: !!mcp.zapier, direct: false, partage: true, gmail: !!boite || tri, tri, boite: boite?.adresse || null, fournisseur: boite?.fournisseur || null };
 };
 
-// L'état exact de Gmail, en mots simples : lire (IMAP) et trier (Google) sont deux branchements différents.
+// L'état exact de Gmail, en mots simples : lire (mot de passe d'application) et trier (Google) sont deux branchements différents.
+// Jamais de mot technique (IMAP) affiché à l'utilisateur.
 const POUR_TRIER = 'tape « leo connecter-gmail » une fois';
 export function etatGmail(v = etatVoies()) {
   if (!v.boite && !v.tri) return { lire: false, trier: false, texte: 'À brancher.' };
   if (v.boite && v.tri) return { lire: true, trier: true, texte: 'Gmail branché pour lire, préparer des brouillons et trier.' };
   if (v.tri) return { lire: false, trier: true, texte: 'Gmail branché pour trier (Google). Pour préparer des brouillons, ajoute aussi ta boîte avec un mot de passe d’application.' };
-  if (v.fournisseur && v.fournisseur !== 'gmail') return { lire: true, trier: false, texte: 'Boîte branchée pour lire et préparer des brouillons (IMAP). Le tri marche seulement avec Gmail pour l’instant.' };
-  return { lire: true, trier: false, texte: `Gmail branché pour lire (IMAP), pas encore pour trier. Pour trier, relie Gmail avec ton compte Google : ${POUR_TRIER}.` };
+  if (v.fournisseur && v.fournisseur !== 'gmail') return { lire: true, trier: false, texte: 'Boîte branchée pour lire tes mails et préparer des brouillons. Le tri marche seulement avec Gmail pour l’instant.' };
+  return { lire: true, trier: false, texte: `Gmail branché pour lire tes mails, pas encore pour les trier. Pour trier, relie Gmail avec ton compte Google : ${POUR_TRIER}.` };
 }
 
 export function vue() {
@@ -53,8 +54,8 @@ export function vue() {
     const base = { ...x, compte: null, branche: branche || null, via: branche ? VOIES[branche].nom : null, voiesDetail: x.voies.map(w => ({ id: w, ...VOIES[w], pret: !!v[w] })) };
     if (x.id !== 'gmail') return base;
     const e = etatGmail(v);
-    // Lecture seule (IMAP) : le badge et le texte le disent, pour ne pas laisser croire que le tri marche.
-    const compte = v.boite ? (e.trier ? v.boite : `${v.boite}, pour lire (IMAP)`) : null;
+    // Lecture seule : le badge et le texte le disent, pour ne pas laisser croire que le tri marche.
+    const compte = v.boite ? (e.trier ? v.boite : `${v.boite}, pour lire tes mails`) : null;
     return { ...base, compte, etat: e.texte, peutTrier: e.trier, fait: e.lire && !e.trier ? `${x.fait} ${e.texte}` : x.fait };
   });
 }

@@ -13,6 +13,9 @@ const C = await import('../src/connecteurs.mjs');
 const J = await import('../src/journal.mjs');
 M.outils.pauseMs = 0;
 M.outils.resoudre = async () => ['93.184.216.34'];
+// Faux envoi du désabonnement : aucun réseau réel. On note l'adresse et l'IP vérifiée utilisées.
+let postes = [], reponsesPoste = [];
+M.outils.poster = async (url, ip) => { postes.push({ url, ip }); const r = reponsesPoste.shift(); if (!r) throw new Error('envoi inattendu : ' + url); return r; };
 
 const FAUX_RAFRAICHI = 'faux-rafraichissement-123';
 let appels = [], reponses = [];
@@ -26,7 +29,7 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 const gmailAppels = () => appels.filter(a => a.url.includes('gmail.googleapis.com'));
 const corps = a => JSON.parse(a.opts.body);
-beforeEach(() => { appels = []; reponses = []; ecrire('gmail.json', { refresh_token: FAUX_RAFRAICHI }); ecrire('annulations.json', []); ecrire('courriel.json', null); });
+beforeEach(() => { appels = []; reponses = []; postes = []; reponsesPoste = []; ecrire('gmail.json', { refresh_token: FAUX_RAFRAICHI }); ecrire('annulations.json', []); ecrire('courriel.json', null); });
 
 const carteArchive = (n = 3) => ({ titre: 'Jumia : ' + n + ' mail(s)', donnees: { type: 'archiver', ids: Array.from({ length: n }, (_, i) => 'm' + i) } });
 
@@ -65,18 +68,21 @@ test('Archiver un gros lot à moitié : on dit exactement ce qui est fait, l’a
   assert.equal(M.annulationsMails()[0].ids.at(-1), 'm999');
 });
 
-test('Annulation : remet INBOX, vérifie la réponse, garde ce qui n’a pas pu revenir', async () => {
+test('Annulation : remet INBOX, vérifie la réponse, garde ce qui n’a pas pu revenir (un seul chemin : annuler.mjs)', async () => {
+  const A = await import('../src/annuler.mjs');
+  assert.equal(M.annulerArchivage, undefined, 'plus de 2e chemin dans mails.mjs');
   reponses = [rep(204)];
   await M.agir(carteArchive(2));
   appels = []; reponses = [rep(401)];
-  await assert.rejects(M.annulerArchivage(), /Rien n’a été remis/);
+  assert.match((await A.annulerDernier({ cible: 'mails' })).message, /aucun mail n’a été remis/);
   assert.equal(M.annulationsMails().length, 1, 'rien n’est perdu si Gmail refuse');
   appels = []; reponses = [rep(204)];
-  const r = await M.annulerArchivage();
+  const r = await A.annulerDernier({ cible: 'mails' });
   assert.match(r.message, /2 mail\(s\) remis/);
   assert.deepEqual(corps(gmailAppels()[0]).addLabelIds, ['INBOX']);
+  assert.deepEqual(corps(gmailAppels()[0]).ids, ['m0', 'm1'], 'seulement les mails que Léo a archivés');
   assert.equal(M.annulationsMails().length, 0);
-  assert.match((await M.annulerArchivage()).message, /aucun archivage/);
+  assert.match((await A.annulerDernier({ cible: 'mails' })).message, /aucun archivage/);
 });
 
 test('Jeton expiré : « reconnecte Gmail », jamais le jeton dans le message ni dans le journal', async () => {
@@ -117,15 +123,13 @@ test('Désabonnement : sa propre carte par expéditeur, jamais envoyé par la ca
   appels = [];
   await assert.rejects(M.agir({ ...desabo, choix: undefined }), /Rien n’a été envoyé/);
   assert.equal(appels.length, 0);
-  reponses = [rep(200)];
+  reponsesPoste = [{ ok: true, status: 200 }];
   const r = await M.agir({ ...desabo, choix: 'desabo', confirme: true });
   assert.match(r.message, /Demande de désabonnement envoyée/);
   assert.doesNotMatch(r.message, /\bdésabonné\b/);
-  const [a] = appels;
-  assert.equal(a.url, 'https://jumia.cm/u?x=1');
-  assert.equal(a.opts.method, 'POST'); assert.equal(a.opts.body, 'List-Unsubscribe=One-Click'); assert.equal(a.opts.redirect, 'manual');
-  assert.equal(a.opts.headers.Authorization, undefined);
-  appels = []; reponses = [rep(500)];
+  assert.deepEqual(postes, [{ url: 'https://jumia.cm/u?x=1', ip: '93.184.216.34' }], 'envoyé à l’IP vérifiée');
+  assert.equal(appels.length, 0, 'pas de fetch : le nom n’est pas résolu une 2e fois');
+  reponsesPoste = [{ ok: false, status: 500 }];
   await assert.rejects(M.agir({ ...desabo, choix: 'desabo', confirme: true }), /a refusé la demande/);
 });
 
@@ -145,17 +149,42 @@ test('Désabonnement refusé : http, localhost, IP privées, mailto seul, sans �
   try { await assert.rejects(M.agir({ choix: 'desabo', confirme: true, donnees: { type: 'desabo', url: 'https://piege.cm/u' } }), /réseau local/); }
   finally { M.outils.resoudre = async () => ['93.184.216.34']; }
   assert.equal(appels.length, 0, 'aucune requête partie');
+  assert.equal(postes.length, 0, 'aucun désabonnement parti');
+});
+
+test('Désabonnement : rebinding DNS impossible, IP piégées refusées (faux lookup, aucun réseau)', async () => {
+  for (const ip of ['::ffff:127.0.0.1', '::ffff:7f00:1', '::127.0.0.1', '64:ff9b::a00:1', '2002:c0a8:101::1', 'fec0::1', 'ff02::1', 'fe80::1%eth0',
+    '198.18.0.1', '198.19.255.1', '100.64.0.1', '0.0.0.0', '0.1.2.3', '224.0.0.1', '239.1.1.1', '::', '::1', 'fd00::1'])
+    assert.ok(M.ipPrivee(ip), 'privée : ' + ip);
+  for (const ip of ['93.184.216.34', '1.1.1.1', '2606:4700::1111', '::ffff:8.8.8.8']) assert.equal(M.ipPrivee(ip), false, 'publique : ' + ip);
+  // Le nom est résolu UNE fois : si la 1re réponse est piégée, rien ne part.
+  let resolutions = 0;
+  M.outils.resoudre = async () => { resolutions++; return resolutions === 1 ? ['::ffff:10.0.0.1'] : ['93.184.216.34']; };
+  try {
+    await assert.rejects(M.agir({ choix: 'desabo', confirme: true, donnees: { type: 'desabo', url: 'https://piege.cm/u' } }), /réseau local/);
+    assert.equal(resolutions, 1); assert.equal(postes.length, 0);
+    // 1re réponse propre, 2e piégée : l'envoi utilise l'IP vérifiée, sans 2e résolution.
+    resolutions = 0; M.outils.resoudre = async () => { resolutions++; return resolutions === 1 ? ['93.184.216.34'] : ['127.0.0.1']; };
+    reponsesPoste = [{ ok: true, status: 200 }];
+    await M.agir({ choix: 'desabo', confirme: true, donnees: { type: 'desabo', url: 'https://piege.cm/u', nom: 'Piège' } });
+    assert.equal(resolutions, 1); assert.equal(postes[0].ip, '93.184.216.34');
+  } finally { M.outils.resoudre = async () => ['93.184.216.34']; }
+  // Le « lookup » donné à https.request renvoie toujours l'IP vérifiée, quel que soit le nom demandé.
+  const l = M.lookupFixe('93.184.216.34');
+  await new Promise(ok => l('piege.cm', {}, (e, ip, famille) => { assert.equal(e, null); assert.equal(ip, '93.184.216.34'); assert.equal(famille, 4); ok(); }));
+  await new Promise(ok => l('piege.cm', { all: true }, (e, liste) => { assert.deepEqual(liste, [{ address: '93.184.216.34', family: 4 }]); ok(); }));
+  await new Promise(ok => M.lookupFixe('2606:4700::1111')('x.cm', (e, ip, f) => { assert.equal(f, 6); ok(); }));
 });
 
 test('Connecteur IMAP seul : état exact affiché, et le tri dit quoi faire sans erreur technique', async () => {
   ecrire('gmail.json', null);
   ecrire('courriel.json', { adresse: 'awa@gmail.com', fournisseur: 'gmail' });
   const g = C.vue().find(x => x.id === 'gmail');
-  assert.match(g.compte, /awa@gmail\.com, pour lire \(IMAP\)/);
-  assert.match(g.etat, /Gmail branché pour lire \(IMAP\), pas encore pour trier/);
+  assert.match(g.compte, /awa@gmail\.com, pour lire tes mails/); assert.doesNotMatch(JSON.stringify(g), /IMAP/);
+  assert.match(g.etat, /branché pour lire tes mails, pas encore pour les trier/);
   assert.match(g.fait, /leo connecter-gmail/);
   assert.equal(g.peutTrier, false);
-  await assert.rejects(M.preparer({ reglages: {} }), e => /branchée pour lire \(IMAP\)/.test(e.message) && /leo connecter-gmail/.test(e.message) && e.attendue === true);
+  await assert.rejects(M.preparer({ reglages: {} }), e => /branchée pour lire tes mails, pas encore pour les trier/.test(e.message) && !/IMAP/.test(e.message) && /leo connecter-gmail/.test(e.message) && e.attendue === true);
   assert.equal(appels.length, 0);
   ecrire('gmail.json', { refresh_token: FAUX_RAFRAICHI });
   const g2 = C.vue().find(x => x.id === 'gmail');
@@ -199,4 +228,25 @@ test('Annulation Gmail à moitié : on dit combien sont revenus, le reste attend
   assert.match(r.message, /remis 1000 mail\(s\) sur 1500/); assert.match(r.message, /500 autres restent archivés/);
   assert.equal(A.historique()[0].ids.length, 500);
   assert.equal(M.annulationsMails()[0].ids[0], 'm1000');
+});
+
+test('Gmail en panne pendant « annule » : le message le dit, et « annule les fichiers » marche quand même', async () => {
+  const A = await import('../src/annuler.mjs');
+  const { mkdirSync } = await import('node:fs');
+  const d = join(DIR, 'rangement-avant-mails'); mkdirSync(join(d, 'Documents'), { recursive: true });
+  writeFileSync(join(d, 'Documents', 'cv.pdf'), 'cv');
+  A.noter('Rangement', [{ de: join(d, 'cv.pdf'), vers: join(d, 'Documents', 'cv.pdf') }], d);
+  reponses = [rep(204)];
+  await M.agir(carteArchive(2)); // l'archivage est la dernière action
+  appels = []; reponses = [rep(503), rep(503), rep(503)];
+  const r = await A.annulerDernier();
+  assert.match(r.message, /aucun mail n’a été remis/); assert.match(r.message, /redis « annule » pour réessayer/);
+  assert.match(r.message, /annule les fichiers/);
+  const f = await A.annulerDernier({ cible: 'fichiers' });
+  assert.match(f.message, /Annulé : « Rangement »\. 1 élément/);
+  assert.ok(existsSync(join(d, 'cv.pdf')));
+  assert.equal(A.historique().length, 1); assert.equal(A.historique()[0].type, 'mails', 'les mails restent à réessayer');
+  const { repondre } = await import('../src/discussion.mjs');
+  appels = []; reponses = [rep(204)];
+  assert.match((await repondre('annule les mails')).texte, /2 mail\(s\) remis/);
 });

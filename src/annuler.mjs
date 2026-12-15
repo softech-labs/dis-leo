@@ -3,6 +3,7 @@ import { rename, mkdir, copyFile, unlink, rmdir, readdir } from 'node:fs/promise
 import { existsSync, constants } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { lireJson, ecrireJson } from './store.mjs';
+import { estDans } from './garde-fous.mjs';
 
 const FICHIER = 'annulations.json';
 
@@ -56,23 +57,29 @@ export async function annulerEntreeMails(i, { reglages } = {}) {
   return { titre: e.titre, total: (e.ids || []).length, remis: faits.length, reste: reste.length, erreur };
 }
 
-async function annulerMailsEnTete() {
-  const r = await annulerEntreeMails(0);
+// Seul chemin pour défaire un archivage Gmail. Si Gmail échoue, l'entrée reste notée (on pourra réessayer),
+// et on dit comment annuler d'abord les fichiers, pour que la panne de Gmail ne bloque rien.
+async function annulerMails(i, j) {
+  const r = await annulerEntreeMails(i);
   if (!r.erreur) return { message: `Annulé : « ${r.titre} ». ${r.remis} mail(s) remis dans ta boîte de réception.`, ok: r.remis, rates: [], nonRevenus: [], restants: 0 };
   const pourquoi = String(r.erreur.message || '').trim();
+  const fichiers = j.some(e => e.type !== 'mails') ? ' Pour annuler d’abord le rangement de tes fichiers, dis « annule les fichiers ».' : '';
   const message = r.remis
-    ? `J’ai remis ${r.remis} mail(s) sur ${r.total} dans ta boîte, puis Gmail a bloqué. ${pourquoi} Les ${r.reste} autres restent archivés : redis « annule » pour réessayer.`
-    : `Gmail a refusé : aucun mail n’a été remis dans ta boîte. ${pourquoi} Je garde « ${r.titre} » de côté : redis « annule » pour réessayer.`;
-  return { message, ok: r.remis, rates: [], nonRevenus: [], restants: r.reste };
+    ? `J’ai remis ${r.remis} mail(s) sur ${r.total} dans ta boîte, puis Gmail a bloqué. ${pourquoi} Les ${r.reste} autres restent archivés : redis « annule » pour réessayer.${fichiers}`
+    : `Gmail a refusé : aucun mail n’a été remis dans ta boîte. ${pourquoi} Je garde « ${r.titre} » de côté : redis « annule » pour réessayer.${fichiers}`;
+  return { message, ok: r.remis, rates: [], nonRevenus: [], restants: r.reste, erreurMails: true };
 }
 
-// Remet les fichiers de la dernière action à leur place d'origine.
-// Ceux qui ne peuvent pas revenir (fichier ouvert, place prise) restent notés : on pourra redire « annule ».
-export async function annulerDernier() {
+// Remet à leur place les éléments de la dernière action (fichiers ou mails archivés).
+// cible : 'fichiers' ou 'mails' pour viser la dernière action de ce type seulement (« annule les fichiers »).
+// Ceux qui ne peuvent pas revenir (fichier ouvert, place prise, Gmail en panne) restent notés : on pourra redire « annule ».
+export async function annulerDernier({ cible } = {}) {
   const j = lireJson(FICHIER, []);
-  if (j[0]?.type === 'mails') return annulerMailsEnTete();
-  const derniere = j.shift();
-  if (!derniere) return { message: 'Il n’y a rien à annuler.' };
+  const k = cible === 'mails' ? j.findIndex(e => e.type === 'mails')
+    : cible === 'fichiers' ? j.findIndex(e => e.type !== 'mails') : (j.length ? 0 : -1);
+  if (k < 0) return { message: cible === 'mails' ? 'Il n’y a aucun archivage de mails à annuler.' : cible === 'fichiers' ? 'Il n’y a aucun rangement de fichiers à annuler.' : 'Il n’y a rien à annuler.' };
+  if (j[k].type === 'mails') return annulerMails(k, j);
+  const [derniere] = j.splice(k, 1);
   let ok = 0; const rates = [], restants = [];
   for (const m of [...derniere.mouvements].reverse()) {
     const { de, vers } = m;
@@ -85,9 +92,9 @@ export async function annulerDernier() {
   if (derniere.racine) {
     const base = resolve(derniere.racine);
     const dossiers = [...new Set(derniere.mouvements.map(m => dirname(m.vers)))].sort((a, b) => b.length - a.length);
-    for (let d of dossiers) { while (resolve(d) !== base && resolve(d).startsWith(base)) { try { if ((await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
+    for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base)) { try { if ((await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
   }
-  if (restants.length) j.unshift({ ...derniere, mouvements: restants });
+  if (restants.length) j.splice(k, 0, { ...derniere, mouvements: restants });
   ecrireJson(FICHIER, j);
   const nom = c => c.split(/[\\/]/).pop();
   const detail = rates.length ? ` ${rates.length} n’ont pas pu revenir : ${rates.slice(0, 3).map(r => `« ${nom(r.chemin)} » (${r.raison})`).join(', ')}${rates.length > 3 ? '…' : ''}.` : '';

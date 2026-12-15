@@ -136,7 +136,7 @@ test('7. Vrais doublons : même nom + même taille mais contenu différent = pas
   writeFileSync(join(d, 'facture.pdf'), 'AAAA'); writeFileSync(join(d, 'facture (2).pdf'), 'BBBB');
   writeFileSync(join(d, 'cv.pdf'), 'pareil'); writeFileSync(join(d, 'cv - Copie.pdf'), 'pareil');
   const liste = await Promise.all(['facture.pdf', 'facture (2).pdf', 'cv.pdf', 'cv - Copie.pdf'].map(n => F.infos(join(d, n))));
-  assert.equal(F.doublons(liste).length, 2, 'au nom, on croit voir 2 groupes');
+  assert.equal(F.doublons, undefined, 'l’ancienne comparaison au nom a disparu');
   const surs = await F.doublonsSurs(liste);
   assert.equal(surs.length, 1);
   assert.deepEqual(surs[0].map(f => f.nom).sort(), ['cv - Copie.pdf', 'cv.pdf']);
@@ -145,6 +145,7 @@ test('7. Vrais doublons : même nom + même taille mais contenu différent = pas
   const g = await F.doublonsSurs([{ chemin: '/x/a.mkv', taille: 3 * 1024 ** 3 }, { chemin: '/x/b.mkv', taille: 3 * 1024 ** 3 },
     { chemin: '/u/OneDrive/c.pdf', taille: 10 }, { chemin: '/u/OneDrive/d.pdf', taille: 10 }], { lire: async c => { lus.push(c); return 'h'; } });
   assert.equal(g.length, 0); assert.equal(lus.length, 0); assert.equal(g.nonAnalyses.length, 4);
+  assert.deepEqual(g.nonAnalyses.map(n => !!n.onedrive), [false, false, true, true], 'OneDrive : champ structuré, pas le texte');
 });
 
 test('8. Chemin trop long (ENAMETOOLONG) : signalé, pas de plantage', async () => {
@@ -171,4 +172,73 @@ test('9. Carte doublon : dit que le contenu est vérifié et que les fichiers de
   assert.equal(dbl.length, 1, 'les petits fichiers ne font pas de carte');
   assert.match(dbl[0].resume, /Contenu identique, vérifié/);
   assert.match(dbl[0].resume, /moins de 1 Mo/);
+});
+
+test('10. « range / classe / trie mes téléchargements » = rangement, pas « faire de la place »', async () => {
+  const { comprendre } = await import('../src/comprendre.mjs');
+  for (const t of ['range mes téléchargements', 'classe mes téléchargements', 'trie mes fichiers', 'trier mes téléchargements', 'range mon dossier', 'classe mes fichiers'])
+    assert.equal(comprendre(t).meilleure.id, 'rangement', t);
+  for (const t of ['fais de la place dans mes téléchargements', 'nettoie mes téléchargements', 'supprime les doublons'])
+    assert.equal(comprendre(t).meilleure.id, 'pc', t);
+  assert.equal(comprendre('trie mes mails').meilleure.id, 'mails');
+});
+
+test('11. Carte doublon : au moment d’agir, chaque copie est revérifiée (définitif et corbeille)', async () => {
+  const d = dossier('reverif');
+  const ecrireCopies = () => { for (const n of ['a.iso', 'a (2).iso', 'a (3).iso']) writeFileSync(join(d, n), Buffer.alloc(2 * MO, 1)); };
+  ecrireCopies();
+  const prendre = async () => (await pc.preparer({ dossier: d })).find(c => c.cle.startsWith('doublon:'));
+  let carte = await prendre();
+  assert.ok(carte.donnees.garder && carte.donnees.empreinte, 'la carte note l’original et l’empreinte');
+  const [c1, c2] = carte.donnees.deplacer;
+  writeFileSync(c1, Buffer.alloc(2 * MO, 9)); // copie modifiée après la carte
+  const r = await pc.agir({ ...carte, choix: 'definitif', confirme: true });
+  assert.ok(existsSync(c1), 'la copie modifiée n’est JAMAIS effacée');
+  assert.ok(!existsSync(c2), 'la vraie copie est effacée');
+  assert.match(r.message, /1 fichier\(s\) supprimé\(s\) définitivement/);
+  assert.match(r.message, /modifié depuis la carte/);
+
+  // Corbeille de Léo : même revérification.
+  ecrireCopies(); carte = await prendre();
+  writeFileSync(carte.donnees.deplacer[0], 'autre chose');
+  const r2 = await pc.agir({ ...carte, choix: 'corbeille-leo' });
+  assert.ok(existsSync(carte.donnees.deplacer[0]));
+  assert.equal(r2.faits.length, 1);
+  await annulerDernier();
+
+  // L’original gardé a changé (ou a disparu) : on ne touche à aucune copie.
+  ecrireCopies(); carte = await prendre();
+  writeFileSync(carte.donnees.garder, 'modifié');
+  const r3 = await pc.agir({ ...carte, choix: 'definitif', confirme: true });
+  assert.match(r3.message, /je devais garder a changé ou a disparu/);
+  assert.ok(carte.donnees.deplacer.every(f => existsSync(f)));
+  rmSync(carte.donnees.garder);
+  const r4 = await pc.agir({ ...carte, choix: 'corbeille-leo' });
+  assert.match(r4.message, /je ne touche à aucune copie/);
+  assert.ok(carte.donnees.deplacer.every(f => existsSync(f)));
+
+  // Ancienne carte sans empreinte notée : l’empreinte de la clé sert ; sans aucune, on refuse.
+  ecrireCopies(); carte = await prendre();
+  const { garder, empreinte, ...ancien } = carte.donnees;
+  const r5 = await pc.agir({ ...carte, donnees: ancien, choix: 'definitif', confirme: true });
+  assert.match(r5.message, /2 fichier\(s\) supprimé/);
+  ecrireCopies();
+  const r6 = await pc.agir({ cle: 'doublons-choisis:x', titre: 't', choix: 'definitif', confirme: true, donnees: { racine: d, deplacer: [join(d, 'a (2).iso')] } });
+  assert.match(r6.message, /trop ancienne/);
+  assert.ok(existsSync(join(d, 'a (2).iso')));
+});
+
+test('12. Windows simulé : chemins réseau, d’appareil et flux cachés NTFS refusés', () => {
+  for (const [c, raison] of [
+    ['\\\\serveur\\partage\\Downloads', /réseau/], ['//serveur/partage', /réseau/], ['\\\\localhost\\C$\\Users\\Awa', /réseau/],
+    ['\\\\?\\UNC\\serveur\\partage', /réseau/], ['\\\\.\\PhysicalDrive0', /appareil/], ['\\\\.\\C:\\Users\\Awa', /appareil/],
+    ['\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1', /appareil/], ['\\\\?\\Volume{1234}\\', /appareil/],
+    ['C:\\Users\\Awa\\Downloads\\a.txt:secret', /flux/], ['C:\\Users\\Awa\\Downloads\\a.txt::$DATA', /flux/], ['C:\\Users\\Awa\\Down:loads', /flux/],
+  ]) assert.match(G.dossierInterdit(c, WIN) || '', raison, 'devrait être refusé : ' + c);
+  assert.equal(G.dossierInterdit('\\\\?\\C:\\Users\\Awa\\Downloads', WIN), null, 'chemin long permis');
+  assert.equal(G.dossierInterdit('C:\\Users\\Awa\\Downloads\\a.txt', WIN), null);
+  assert.ok(!G.estDans('C:\\Users\\Awa', '\\\\?\\GLOBALROOT\\Users\\Awa\\x', 'win32'));
+  assert.ok(!G.estDans('C:\\Users\\Awa', '\\\\localhost\\C$\\Users\\Awa\\x', 'win32'));
+  assert.ok(G.estDans('C:\\Users\\Awa', '\\\\?\\C:\\Users\\Awa\\x', 'win32'));
+  assert.equal(G.cheminSpecial('/home/awa/a:b', 'linux'), null, 'sous Linux, « : » est un caractère normal');
 });

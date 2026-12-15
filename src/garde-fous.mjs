@@ -15,16 +15,30 @@ const APPLI = path.resolve(fileURLToPath(new URL('..', import.meta.url))); // le
 const outils = plateforme => plateforme === 'win32' ? path.win32 : path.posix;
 const insensible = plateforme => plateforme === 'win32' || plateforme === 'darwin';
 
+// Windows : chemins réseau (\\serveur\partage, \\?\UNC\…), chemins d'appareil (\\.\…, \\?\GLOBALROOT\…)
+// et flux cachés NTFS (« fichier.txt:secret », « ::$DATA ») : jamais. Seul « \\?\C:\… » (chemin long) est permis.
+export function cheminSpecial(chemin, plateforme = process.platform) {
+  if (plateforme !== 'win32') return null;
+  const c = String(chemin ?? '').trim();
+  const long = /^[\\/]{2}\?[\\/][a-z]:([\\/]|$)/i.test(c);
+  if (!long && /^[\\/]{2}[?.][\\/]/.test(c)) return /^[\\/]{2}\?[\\/]unc([\\/]|$)/i.test(c) ? 'un chemin réseau' : 'un chemin d’appareil';
+  if (!long && /^[\\/]{2}/.test(c)) return 'un chemin réseau';
+  const reste = c.replace(/^[\\/]{2}\?[\\/]/, '').replace(/^[a-z]:/i, '');
+  if (reste.includes(':')) return 'un flux caché du disque';
+  return null;
+}
+
 function normaliser(chemin, plateforme) {
   const P = outils(plateforme);
   let c = String(chemin);
-  if (plateforme === 'win32') c = c.replace(/^\\\\\?\\(?!UNC\\)/i, ''); // « \\?\C:\… » (chemins longs)
+  if (plateforme === 'win32') c = c.replace(/^[\\/]{2}\?[\\/](?=[a-z]:([\\/]|$))/i, ''); // « \\?\C:\… » (chemins longs) seulement
   let r = P.resolve(c);
   if (r.length > P.parse(r).root.length) r = r.replace(/[\\/]+$/, '');
   return insensible(plateforme) ? r.toLowerCase() : r;
 }
 
 export function estDans(base, chemin, plateforme = process.platform) {
+  if (cheminSpecial(base, plateforme) || cheminSpecial(chemin, plateforme)) return false;
   const P = outils(plateforme);
   const rel = P.relative(normaliser(base, plateforme), normaliser(chemin, plateforme));
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + P.sep) && !P.isAbsolute(rel));
@@ -49,6 +63,8 @@ export function zonesProtegees({ plateforme = process.platform, env = process.en
 export function dossierInterdit(chemin, o = {}) {
   const { plateforme = process.platform, temp = tmpdir() } = o;
   if (!chemin || typeof chemin !== 'string') return 'un chemin vide';
+  const special = cheminSpecial(chemin, plateforme);
+  if (special) return special;
   if (plateforme === 'win32' && /^[a-z]:[\\/.]*$/i.test(chemin.trim())) return 'la racine d’un disque'; // « C: » seul
   const P = outils(plateforme);
   const formes = [normaliser(chemin, plateforme)];
@@ -105,7 +121,7 @@ export async function doublonsSurs(liste, { lire = empreinte, tailleMax = DEUX_G
     if (groupe.length < 2) continue;
     const parHash = new Map();
     for (const f of groupe) {
-      if (estOneDrive(f.chemin, { env, plateforme })) { nonAnalyses.push({ chemin: f.chemin, raison: 'fichier OneDrive (peut-être en ligne seulement) : pas lu' }); continue; }
+      if (estOneDrive(f.chemin, { env, plateforme })) { nonAnalyses.push({ chemin: f.chemin, onedrive: true, raison: 'fichier OneDrive (peut-être en ligne seulement) : pas lu' }); continue; }
       if (f.taille > tailleMax) { nonAnalyses.push({ chemin: f.chemin, raison: 'fichier de plus de 2 Go : pas lu' }); continue; }
       try { const h = await lire(f.chemin); (parHash.get(h) || parHash.set(h, []).get(h)).push(f); }
       catch (e) { nonAnalyses.push({ chemin: f.chemin, raison: raisonSimple(e) }); }

@@ -97,6 +97,9 @@ function proche(m, i) {
   return best;
 }
 
+const RANGER = /^(ranger?|rangement|classer?|trier?|tri|organiser?)$/;
+const OBJET_RANGE = /^(fichiers?|telechargements?|dossiers?)$/;
+
 export function comprendre(texte) {
   const mots = normaliser(texte).filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));
   // Un mot reconnu tel quel quelque part n'est pas une faute de frappe ailleurs : « lent » ne compte pas comme « plein ».
@@ -105,7 +108,13 @@ export function comprendre(texte) {
     let s = 0, net = 0, reconnus = 0;
     for (const ligne of grille) { const v = ligne[n]; s += v; net = Math.max(net, v); if (v > 0) reconnus++; }
     return { id: i.id, phrase: i.phrase, score: s, net, reconnus };
-  }).sort(departager);
+  });
+  // « range / classe / trie mes fichiers | téléchargements | dossier » : c'est du rangement, pas « faire de la place ».
+  if (mots.some(m => RANGER.test(m)) && mots.some(m => OBJET_RANGE.test(m))) {
+    const r = scores.find(s => s.id === 'rangement'), pc = scores.find(s => s.id === 'pc');
+    r.score = Math.max(r.score + 1, pc.score + 0.5); r.net = 1;
+  }
+  scores.sort(departager);
   const [premier, second] = scores;
   const sur = premier.score >= 0.95 && premier.score - (second?.score || 0) >= 0.3;
   const probable = premier.score >= 0.75;
