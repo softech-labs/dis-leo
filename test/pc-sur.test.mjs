@@ -1,0 +1,163 @@
+// Séance 9 : ranger le PC plus sûr (dossiers interdits, OneDrive, fichier ouvert, corbeille, annulation, vrais doublons).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, symlinkSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+const TMP = mkdtempSync(join(tmpdir(), 'leo-pc-sur-'));
+process.env.HOME = process.env.USERPROFILE = join(TMP, 'maison');
+process.env.MANDAT_DIR = join(TMP, 'etat'); process.env.MANDAT_RESEAU = 'hors-ligne';
+delete process.env.DISLEO_DIR;
+mkdirSync(process.env.MANDAT_DIR, { recursive: true });
+writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ ia: { fournisseur: 'aucune' } }));
+
+const G = await import('../src/garde-fous.mjs');
+const F = await import('../src/fichiers.mjs');
+const pc = await import('../src/modules/pc.mjs');
+const rangement = await import('../src/modules/rangement.mjs');
+const { annulerDernier, historique } = await import('../src/annuler.mjs');
+const { CORBEILLE } = await import('../src/corbeille.mjs');
+
+const MO = 1024 * 1024;
+const erreur = code => Object.assign(new Error(code), { code });
+const dossier = nom => { const d = join(TMP, nom); mkdirSync(d, { recursive: true }); return d; };
+const WIN = { plateforme: 'win32', maison: 'C:\\Users\\Awa', env: { SystemRoot: 'C:\\Windows', ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', ProgramData: 'C:\\ProgramData', APPDATA: 'C:\\Users\\Awa\\AppData\\Roaming' } };
+
+test('1. Dossiers interdits : Windows simulé (casse, / ou \\, \\\\?\\), Linux, dossier de Léo', () => {
+  for (const c of ['C:\\Windows', 'c:/windows/System32', 'C:\\Program Files\\App', 'C:\\PROGRAM FILES (X86)', 'C:\\ProgramData\\x',
+    'C:\\Users\\Awa\\AppData\\Local\\Temp\\x', 'D:\\', 'C:', '\\\\?\\C:\\Windows\\System32', 'D:\\Windows', 'C:\\Users\\Awa\\.disleo\\pieces'])
+    assert.ok(G.dossierInterdit(c, WIN), 'devrait être interdit : ' + c);
+  for (const c of ['C:\\Users\\Awa\\Downloads', 'c:/users/awa/Desktop/Windows', 'D:\\Films'])
+    assert.equal(G.dossierInterdit(c, WIN), null, 'devrait être permis : ' + c);
+  assert.match(G.dossierInterdit('C:\\WINDOWS\\system32', WIN), /système/);
+  for (const c of ['/etc', '/usr/bin', '/', '/System/Library']) assert.ok(G.dossierInterdit(c, { plateforme: 'linux', maison: '/home/awa', leo: [] }), c);
+  assert.match(G.dossierInterdit(join(process.env.MANDAT_DIR, 'x')), /Léo/);
+  assert.equal(G.dossierInterdit(dossier('Telechargements')), null);
+});
+
+test('1. preparer refuse /etc (et un raccourci vers /etc) ; agir revérifie après le oui', async () => {
+  await assert.rejects(pc.preparer({ dossier: '/etc' }), /Je ne touche pas à ce dossier/);
+  await assert.rejects(rangement.preparer({ dossier: '/etc' }), /Je ne touche pas à ce dossier/);
+  await assert.rejects(rangement.preparer({ dossier: process.env.MANDAT_DIR }), /dossier de Léo/);
+  const lien = join(TMP, 'raccourci-etc');
+  try { symlinkSync('/etc', lien); await assert.rejects(rangement.preparer({ dossier: lien }), /système/); } catch (e) { if (e.code !== 'EPERM') throw e; }
+  await assert.rejects(pc.agir({ titre: 't', donnees: { racine: '/etc', deplacer: ['/etc/hostname'] } }), /Je ne touche pas/);
+  await assert.rejects(rangement.agir({ titre: 't', donnees: { racine: '/etc', mouvements: [{ de: '/etc/hostname', vers: '/etc/x/hostname' }] } }), /Je ne touche pas/);
+});
+
+test('2. OneDrive : jamais lu pour l’empreinte, et la carte le dit', async () => {
+  const d = dossier('analyse-onedrive');
+  mkdirSync(join(d, 'OneDrive'), { recursive: true });
+  const gros = Buffer.alloc(MO + 10, 7);
+  writeFileSync(join(d, 'video.mp4'), gros); writeFileSync(join(d, 'video (2).mp4'), gros);
+  writeFileSync(join(d, 'OneDrive', 'cours.pdf'), Buffer.alloc(MO + 20, 1)); writeFileSync(join(d, 'OneDrive', 'cours (2).pdf'), Buffer.alloc(MO + 20, 1));
+  const lus = [];
+  const cartes = await pc.preparer({ dossier: d, lire: async c => { lus.push(c); return G.empreinte(c); } });
+  assert.ok(lus.length === 2 && lus.every(c => !/OneDrive/.test(c)), 'aucun fichier OneDrive lu : ' + lus.join(' | '));
+  assert.equal(cartes.length, 1);
+  assert.match(cartes[0].resume, /2 fichier\(s\) OneDrive non analysés/);
+  assert.ok(G.estOneDrive('E:\\Cloud\\Perso\\a.pdf', { env: { OneDrive: 'E:\\Cloud' }, plateforme: 'win32' }));
+  assert.ok(G.estOneDrive('C:\\Users\\Awa\\OneDrive - Société\\b.pdf', { env: {} }));
+  assert.ok(!G.estOneDrive('C:\\Users\\Awa\\Documents\\OneDriveNotes.txt', { env: {} }));
+});
+
+test('3 + 6. Fichier ouvert au milieu d’un lot : les autres bougent, tout est noté, « annule » ramène les autres', async () => {
+  const d = dossier('lot-pc');
+  const noms = ['a.bin', 'b.bin', 'c.bin'];
+  for (const n of noms) writeFileSync(join(d, n), n);
+  const carte = { titre: 'Lot pc', donnees: { racine: d, deplacer: noms.map(n => join(d, n)) } };
+  const { deplacer } = await import('../src/annuler.mjs');
+  const r = await pc.agir(carte, { deplacer: async (de, vers) => { if (de.endsWith('b.bin')) throw erreur('EBUSY'); return deplacer(de, vers); } });
+  assert.equal(r.nonDeplaces.length, 1);
+  assert.match(r.message, /« b\.bin » \(fichier ouvert dans un autre programme/);
+  assert.ok(r.aVerifier);
+  assert.ok(!existsSync(join(d, 'a.bin')) && existsSync(join(d, 'b.bin')) && !existsSync(join(d, 'c.bin')));
+  assert.equal(historique()[0].mouvements.length, 2, 'les fichiers déjà déplacés sont notés');
+  const a = await annulerDernier();
+  assert.equal(a.ok, 2);
+  assert.ok(noms.every(n => existsSync(join(d, n))));
+
+  // Rangement : même chose
+  const r2 = dossier('lot-rangement');
+  for (const n of ['x.pdf', 'y.pdf', 'z.pdf']) writeFileSync(join(r2, n), n);
+  const plan = ['x.pdf', 'y.pdf', 'z.pdf'].map(n => ({ de: join(r2, n), vers: join(r2, 'Documents', n) }));
+  const res = await rangement.agir({ titre: 'Lot rangement', donnees: { racine: r2, mouvements: plan } },
+    { deplacer: async (de, vers) => { if (de.endsWith('y.pdf')) throw erreur('EPERM'); return deplacer(de, vers); } });
+  assert.equal(res.nonDeplaces.length, 1);
+  assert.ok(existsSync(join(r2, 'Documents', 'x.pdf')) && existsSync(join(r2, 'y.pdf')));
+  await annulerDernier();
+  assert.ok(['x.pdf', 'y.pdf', 'z.pdf'].every(n => existsSync(join(r2, n))));
+});
+
+test('6. Annulation partielle : ce qui ne peut pas revenir reste noté, on peut redire « annule »', async () => {
+  const d = dossier('annule-partiel');
+  writeFileSync(join(d, 'p.txt'), 'p'); writeFileSync(join(d, 'q.txt'), 'q');
+  await pc.agir({ titre: 'Partiel', donnees: { racine: d, deplacer: [join(d, 'p.txt'), join(d, 'q.txt')] } });
+  writeFileSync(join(d, 'q.txt'), 'nouveau'); // la place est prise
+  const a = await annulerDernier();
+  assert.equal(a.ok, 1);
+  assert.match(a.message, /« q\.txt » \(un autre fichier a pris sa place\).*redis « annule »/);
+  assert.equal(historique()[0].titre, 'Partiel');
+  assert.equal(historique()[0].mouvements.length, 1);
+  rmSync(join(d, 'q.txt'));
+  const b = await annulerDernier();
+  assert.equal(b.ok, 1);
+  assert.equal(readFileSync(join(d, 'q.txt'), 'utf8'), 'q');
+});
+
+test('4. Deux passages le même jour : rien n’est écrasé dans la corbeille de Léo', async () => {
+  const d = dossier('double-passage');
+  const jour = new Date().toISOString().slice(0, 10);
+  writeFileSync(join(d, 'gros.iso'), 'premier');
+  await pc.agir({ titre: '1', donnees: { racine: d, deplacer: [join(d, 'gros.iso')] } });
+  writeFileSync(join(d, 'gros.iso'), 'second');
+  const r = await pc.agir({ titre: '2', donnees: { racine: d, deplacer: [join(d, 'gros.iso')] } });
+  assert.equal(readFileSync(join(d, CORBEILLE, jour, 'gros.iso'), 'utf8'), 'premier');
+  assert.equal(readFileSync(join(d, CORBEILLE, jour, 'gros (2).iso'), 'utf8'), 'second');
+  assert.deepEqual(r.faits, [join(CORBEILLE, jour, 'gros (2).iso')]);
+});
+
+test('5. « Est dedans » : pas de faux préfixe, casse Windows comprise', async () => {
+  assert.ok(!G.estDans('/tmp/x/Telech', '/tmp/x/Telechargements2/f'));
+  assert.ok(G.estDans('C:\\Users\\Awa\\Downloads', 'c:/users/awa/DOWNLOADS/f.pdf', 'win32'));
+  assert.ok(!G.estDans('C:\\Users\\Awa\\Downloads', 'C:\\Users\\Awa\\Downloads2\\f.pdf', 'win32'));
+  assert.ok(!G.estDans('/a/b', '/a/b/../c'));
+  const base = dossier('Telech'), voisin = dossier('Telechargements2');
+  writeFileSync(join(voisin, 'secret.txt'), 's');
+  const r = await rangement.agir({ titre: 'Voisin', donnees: { racine: base, mouvements: [{ de: join(voisin, 'secret.txt'), vers: join(base, 'Documents', 'secret.txt') }] } });
+  assert.ok(existsSync(join(voisin, 'secret.txt')), 'le dossier voisin n’est pas touché');
+  assert.match(r.message, /hors du dossier choisi/);
+  await assert.rejects(pc.agir({ titre: 'v', donnees: { racine: base, deplacer: [join(voisin, 'secret.txt')] } }), /hors du dossier/);
+});
+
+test('7. Vrais doublons : même nom + même taille mais contenu différent = pas une copie', async () => {
+  const d = dossier('faux-doublons');
+  writeFileSync(join(d, 'facture.pdf'), 'AAAA'); writeFileSync(join(d, 'facture (2).pdf'), 'BBBB');
+  writeFileSync(join(d, 'cv.pdf'), 'pareil'); writeFileSync(join(d, 'cv - Copie.pdf'), 'pareil');
+  const liste = await Promise.all(['facture.pdf', 'facture (2).pdf', 'cv.pdf', 'cv - Copie.pdf'].map(n => F.infos(join(d, n))));
+  assert.equal(F.doublons(liste).length, 2, 'au nom, on croit voir 2 groupes');
+  const surs = await F.doublonsSurs(liste);
+  assert.equal(surs.length, 1);
+  assert.deepEqual(surs[0].map(f => f.nom).sort(), ['cv - Copie.pdf', 'cv.pdf']);
+  // > 2 Go et OneDrive : jamais lus
+  const lus = [];
+  const g = await F.doublonsSurs([{ chemin: '/x/a.mkv', taille: 3 * 1024 ** 3 }, { chemin: '/x/b.mkv', taille: 3 * 1024 ** 3 },
+    { chemin: '/u/OneDrive/c.pdf', taille: 10 }, { chemin: '/u/OneDrive/d.pdf', taille: 10 }], { lire: async c => { lus.push(c); return 'h'; } });
+  assert.equal(g.length, 0); assert.equal(lus.length, 0); assert.equal(g.nonAnalyses.length, 4);
+});
+
+test('8. Chemin trop long (ENAMETOOLONG) : signalé, pas de plantage', async () => {
+  const d = dossier('chemin-long');
+  writeFileSync(join(d, 'long.txt'), 'l'); writeFileSync(join(d, 'court.txt'), 'c');
+  const { deplacer } = await import('../src/annuler.mjs');
+  const r = await pc.agir({ titre: 'Long', donnees: { racine: d, deplacer: [join(d, 'long.txt'), join(d, 'court.txt')] } },
+    { deplacer: async (de, vers) => { if (de.endsWith('long.txt')) throw erreur('ENAMETOOLONG'); return deplacer(de, vers); } });
+  assert.match(r.message, /« long\.txt » \(chemin trop long pour Windows\)/);
+  assert.ok(existsSync(join(d, 'long.txt')) && !existsSync(join(d, 'court.txt')));
+  const r2 = await rangement.agir({ titre: 'Long2', donnees: { racine: d, mouvements: [{ de: join(d, 'long.txt'), vers: join(d, 'Documents', 'long.txt') }] } },
+    { deplacer: async () => { throw erreur('ENAMETOOLONG'); } });
+  assert.equal(r2.nonDeplaces[0].raison, 'chemin trop long pour Windows');
+  await annulerDernier(); // remet court.txt
+  assert.ok(existsSync(join(d, 'court.txt')));
+});

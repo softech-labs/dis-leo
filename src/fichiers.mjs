@@ -11,6 +11,8 @@ import { normaliser } from './comprendre.mjs';
 import { deplacer, noter, nomLibre } from './annuler.mjs';
 import { CORBEILLE, CORBEILLES } from './corbeille.mjs';
 import { dossier as dossierLeo } from './store.mjs';
+// Garde-fous communs (dossiers du système interdits, OneDrive, vraies copies) : voir garde-fous.mjs
+export { dossierInterdit, phraseInterdit, estDans, estOneDrive, doublonsSurs } from './garde-fous.mjs';
 
 const PERSO = [['Téléchargements', 'Downloads'], ['Documents', 'Documents'], ['Bureau', 'Desktop'], ['Images', 'Pictures'], ['Vidéos', 'Videos'], ['Musique', 'Music']];
 const IGNORER = new Set(['node_modules', '.git', 'AppData', '$RECYCLE.BIN', ...CORBEILLES, '__pycache__', '.venv', 'venv', 'dist', 'build', 'target']);
@@ -77,7 +79,8 @@ export async function infos(p, score = 0) {
   return { chemin: p, nom: basename(p), dossier: dirname(p), taille: s.size, modifie: s.mtimeMs, type: typeDe(p), score };
 }
 
-// Doublons parmi des résultats : même taille et même nom sans « (2) » / « - Copie »
+// Doublons « probables » parmi des résultats : même taille et même nom sans « (2) » / « - Copie ».
+// Pour dire « copies identiques », confirmer avec doublonsSurs() (compare le contenu).
 export function doublons(liste) {
   const g = new Map();
   for (const f of liste) { const k = f.taille + ':' + basename(f.nom, extname(f.nom)).toLowerCase().replace(/\s*(\(\d+\)|- copie|copie|copy)\s*$/i, '') + extname(f.nom).toLowerCase(); g.set(k, [...(g.get(k) || []), f]); }
