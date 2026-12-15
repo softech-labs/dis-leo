@@ -5,7 +5,7 @@
 Léo fait le travail ennuyeux à ta place (trier tes mails, nettoyer ton PC, chercher des offres d'emploi), puis te présente un tableau de cartes. Une carte = une décision : **Oui**, **Non** ou **Plus tard**. Rien n'est fait sans ton oui.
 
 - **0 jeton par défaut** : tout marche avec des règles, sans IA. L'IA est une option (modèle local ou quota gratuit).
-- **Tout reste chez toi** : le tableau tourne sur ta machine (`127.0.0.1`), tes données restent dans `~/.mandat`.
+- **Tout reste chez toi** : le tableau tourne sur ta machine (`127.0.0.1`), tes données restent dans `~/.disleo` (l’ancien `~/.mandat` est renommé tout seul).
 - **Rien n'est supprimé** : les fichiers vont dans `_corbeille_leo`, les mails sont archivés.
 - **S'adapte à ta connexion** : bonne, lente (petits lots, nouvelles tentatives) ou coupée (les actions internet attendent dans une file et repartent au retour du réseau).
 
@@ -29,7 +29,7 @@ node bin/leo.mjs --version       # affiche la version de Dis Léo
 
 Node 22 ou plus. Aucune dépendance à installer. Avec `npm link`, la commande devient simplement `leo` (`leo tableau`, `leo --version`…). L'ancienne commande `mandat` marche encore.
 
-Au premier lancement, Léo crée `~/.mandat/config.json`. Remplis ton profil :
+Au premier lancement, Léo crée `~/.disleo/config.json`. Remplis ton profil :
 
 ```json
 {

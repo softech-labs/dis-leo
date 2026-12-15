@@ -3,7 +3,7 @@
 # - télécharge Node.js tout seul s'il n'est pas sur le PC
 # - crée les raccourcis (Bureau, menu Démarrer), lance Léo au démarrage de Windows
 # - l'ajoute dans « Applications installées » pour pouvoir le désinstaller proprement
-# Relancer l'installateur = mettre Léo à jour. Tes réglages et sa mémoire (~/.mandat) sont toujours gardés.
+# Relancer l'installateur = mettre Léo à jour. Tes réglages et sa mémoire (~/.disleo) sont toujours gardés.
 param(
   [string]$Source = (Join-Path $PSScriptRoot 'app'),
   [string]$Dossier = (Join-Path $env:LOCALAPPDATA 'DisLeo'),
