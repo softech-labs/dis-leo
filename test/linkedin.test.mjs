@@ -247,3 +247,9 @@ test('Léo comprend « relance », « prospects », « jamais répondu » comme 
   assert.equal(comprendre('trie mes mails').meilleure.id, 'mails');
   assert.equal(comprendre('range mes fichiers').meilleure.id, 'rangement');
 });
+
+test('« relance mon pc / le serveur / Léo » n’est pas une relance LinkedIn ; « relance Awa » oui', async () => {
+  const { comprendre } = await import('../src/comprendre.mjs');
+  for (const p of ['relance mon pc', 'relance le serveur', 'relance Léo']) assert.notEqual(comprendre(p).meilleure.id, 'linkedin', p);
+  for (const p of ['relance Awa', 'relance mes prospects', 'qui dois-je relancer ?']) assert.equal(comprendre(p).meilleure.id, 'linkedin', p);
+});

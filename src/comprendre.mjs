@@ -99,6 +99,9 @@ function proche(m, i) {
 
 const RANGER = /^(ranger?|rangement|classer?|trier?|tri|organiser?)$/;
 const OBJET_RANGE = /^(fichiers?|telechargements?|dossiers?)$/;
+const RELANCE = /^relance[rsz]?$/;
+// « relance mon pc / le serveur / Léo » : redémarrer une machine, pas relancer un contact LinkedIn.
+const MACHINE = /^(pc|ordi|ordinateur|serveur|leo|lion|appli|application|programme|logiciel|windows|navigateur|ia|cerveau|ollama|tunnel)$/;
 
 export function comprendre(texte) {
   const mots = normaliser(texte).filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));
@@ -113,6 +116,12 @@ export function comprendre(texte) {
   if (mots.some(m => RANGER.test(m)) && mots.some(m => OBJET_RANGE.test(m))) {
     const r = scores.find(s => s.id === 'rangement'), pc = scores.find(s => s.id === 'pc');
     r.score = Math.max(r.score + 1, pc.score + 0.5); r.net = 1;
+  }
+  if (mots.some(m => RELANCE.test(m)) && mots.some(m => MACHINE.test(m))) {
+    const l = scores.find(s => s.id === 'linkedin');
+    const i = INTENTIONS.findIndex(x => x.id === 'linkedin');
+    for (const [k, m] of mots.entries()) if (RELANCE.test(m)) { l.score -= grille[k][i]; l.reconnus -= grille[k][i] > 0 ? 1 : 0; }
+    l.net = Math.max(0, ...mots.map((m, k) => RELANCE.test(m) ? 0 : grille[k][i]));
   }
   scores.sort(departager);
   const [premier, second] = scores;
