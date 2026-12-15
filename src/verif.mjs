@@ -33,7 +33,7 @@ export async function verifier() {
   if (existsSync(join(LOCALAPP, 'Programs', 'Jan')) || existsSync(join(LOCALAPP, 'Programs', 'jan'))) { if (!local || !/jan/i.test(local.nom)) lignes.push('• Jan — installé mais pas lancé'); }
   // 3. Agents qui travaillent dans le terminal.
   const H = homedir();
-  if (await existe('claude')) { const t = await lancer('claude', ['-p', '--model', 'claude-sonnet-5-5', 'Réponds juste ok'], 45000); const co = t.ok && !/not logged in|please run \/login|invalid api key|authentication/i.test(t.sortie); lignes.push(`• Claude Code — installé · ${co ? '✅ connecté' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Claude Code'); }
+  if (await existe('claude')) { const t = await lancer('claude', ['-p', 'Réponds juste ok'], 45000); const co = t.ok && !/not logged in|please run \/login|invalid api key|authentication/i.test(t.sortie); lignes.push(`• Claude Code — installé · ${co ? '✅ connecté' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Claude Code'); }
   else lignes.push('• Claude Code — pas installé');
   if (await existe('codex')) { const s = (await lancer('codex', ['login', 'status'], 20000)).sortie; const co = /logged in/i.test(s) && !/not logged/i.test(s); lignes.push(`• Codex — installé · ${co ? '✅ connecté (compte ChatGPT)' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Codex'); }
   if (await existe('gemini')) { const co = existsSync(join(H, '.gemini', 'oauth_creds.json')) || existsSync(join(H, '.gemini', 'google_accounts.json')); lignes.push(`• Gemini CLI — installé · ${co ? '✅ connecté' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Gemini CLI'); }
