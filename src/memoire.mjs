@@ -19,13 +19,23 @@ export function conversations() { return lireJson(CONV, []); }
 export function noter(moi, leo) {
   if (!String(moi || '').trim()) return;
   const l = conversations();
-  l.push({ quand: new Date().toISOString(), moi: court(masquer(moi), 600), leo: court(leo, 900) });
+  l.push({ quand: new Date().toISOString(), moi: court(masquer(moi), 600), leo: court(masquer(leo), 900) });
   ecrireJson(CONV, l.slice(-MAX_CONV));
 }
-// On ne garde jamais une clé ou un mot de passe dans la mémoire.
+// On ne garde jamais une clé, un mot de passe, un code ni un numéro de carte ou d'IBAN dans la mémoire.
+// « mot de passe gmail c'est X », « mdp: X », « code pin est X » : on cache X (pas seulement le mot qui suit).
+const MOT = String.raw`(?:mots?[ -]de[ -]passe|mdp|password|passwd|pwd|code(?:\s+(?:pin|secret|d.acc[eè]s|de\s+(?:ma\s+|la\s+)?carte))|pin|cvv|cvc)`;
+const RE_MDP = new RegExp(String.raw`\b(${MOT})((?:\s+[\wÀ-ÿ'’.-]+){0,3}?)(\s*(?:[:=]|\b(?:est|c.?est)\b)\s*|\s*[:=]?\s+(?=\S*\d))(["«“]\s*)?((?<=["«“]\s*)[^"»”]+|[^\s"»”]+)`, 'gi');
+const RE_IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g;
+// 13 à 19 chiffres (espaces ou tirets permis). Pas après « + » ni commençant par « 00 » : c'est un téléphone international.
+const RE_CARTE = /(?<![+\d])\d(?:[ -]?\d){12,18}(?!\d)/g;
+export function masquerSecrets(t) {
+  return String(t || '').replace(RE_IBAN, '[IBAN masqué]')
+    .replace(RE_CARTE, n => n.startsWith('00') ? n : '[carte masquée]')
+    .replace(RE_MDP, (_, m, mi, l) => `${m}${mi}${l}[masqué]`);
+}
 export function masquer(t) {
-  return String(t || '').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|[a-f0-9]{32}\.[\w]{8,})\b/gi, '[clé masquée]')
-    .replace(/(mot de passe|password|mdp)\s*[:=]?\s*\S+/gi, '$1 [masqué]');
+  return masquerSecrets(String(t || '').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|[a-f0-9]{32}\.[\w]{8,})\b/gi, '[clé masquée]'));
 }
 function score(cible, motsQ) { const m = new Set(mots(cible)); return motsQ.reduce((s, x) => s + (m.has(x) ? 1 : 0), 0); }
 export function rechercherConversations(question, max = 5) {

@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireJson, ecrireJson, config } from './store.mjs';
+import { masquer } from './memoire.mjs';
 import { prenomUtilisateur, avecDe } from './profil.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -149,7 +150,8 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
   const d = depots().find(x => x.id === depot); if (!d) throw new Error('Projet introuvable (il doit être un dépôt git).');
   const e = await etat(); if (!e.connecte) throw new Error(e.detail || 'Claude Code n’est pas prêt.');
   const id = Date.now().toString(36), slug = texte.toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'mission';
-  const m = { id, texte: titre || texte, onFin, depot: d.id, depotNom: d.nom, mode, statut: 'en-cours', debut: Date.now(), journal: '', etape: 'Préparation' };
+  // Jamais de secret dans claude-missions.json : le texte gardé est masqué.
+  const m = { id, texte: masquer(titre || texte), onFin, depot: d.id, depotNom: d.nom, mode, statut: 'en-cours', debut: Date.now(), journal: '', etape: 'Préparation' };
   missions.set(id, m); garder();
   (async () => {
     let cwd = d.dossier;

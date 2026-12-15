@@ -306,7 +306,12 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   let id = session; try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
   message = String(message || '').trim();
+  // Avant toute écriture sur le disque : mot de passe, code, carte et IBAN sont effacés du message.
+  // (Les clés d'IA restent brutes ici : enregistrerCle en a besoin, et la mémoire les masque ensuite.)
+  const propre = M.masquerSecrets(message), efface = propre !== message;
+  message = propre;
   let r = await repondreDansSession(message, jointes, M, S);
+  if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) id = r.session;
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
