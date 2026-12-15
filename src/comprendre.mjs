@@ -75,7 +75,7 @@ export const INTENTIONS = [
   { id: 'dev', phrase: 'Équiper mon poste de développeur', mots: ['vscode', 'code', 'equipe', 'coder', 'dev', 'developpeur', 'developpement', 'programmer', 'programmation', 'projet', 'projets', 'git', 'github', 'commit', 'commits', 'node_modules', 'npm', 'extension', 'extensions', 'editeur', 'ide', 'spring', 'react', 'expo', 'python', 'java'] },
   { id: 'annuler', phrase: 'Annuler la dernière action', mots: ['annule', 'annuler', 'defaire', 'defais', 'remets', 'remettre', 'revenir', 'restaure', 'restaurer', 'oups'] },
   { id: 'routine', phrase: 'Programmer une routine', mots: ['routine', 'routines', 'matin', 'matinale', 'chaque', 'quotidien', 'programme', 'programmer', 'planifier', 'automatique', 'reveil', 'habitude'] },
-  { id: 'linkedin', phrase: 'Préparer un post LinkedIn', mots: ['linkedin', 'linkdin', 'post', 'poster', 'publication', 'publier', 'reseau', 'personal', 'branding'] },
+  { id: 'linkedin', phrase: 'Préparer un post LinkedIn', mots: ['linkedin', 'linkdin', 'post', 'poster', 'publication', 'publier', 'reseau', 'personal', 'branding', 'relance', 'relancer', 'relances', 'prospect', 'prospects'] },
   { id: 'atelier', phrase: 'Tester un MCP ou une skill', mots: ['skill', 'skills', 'teste', 'tester', 'test', 'verifie', 'verifier', 'audit', 'auditer', 'examine', 'serveur'] },
   { id: 'aide', phrase: 'Savoir ce que Léo sait faire', mots: ['aide', 'aider', 'help', 'comment', 'sais', 'capable', 'peux', 'fonctionne', 'marche', 'expliquer', 'explique'] },
 ];

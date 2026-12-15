@@ -295,17 +295,35 @@ Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante
   linkedin: async (t) => {
     const L = await import('./modules/linkedin.mjs');
     if (/profil|organis|optimis|range/i.test(t)) { const r = await preparer('linkedin', { profil: true }); return { texte: `Je t’ai préparé ${r.ajoutees.length || 'les'} amélioration(s) de profil. À chaque fois : j’ouvre la bonne page et je copie le texte, tu colles et tu enregistres.`, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
+    // « Paul Martin m'a répondu » : seul l'utilisateur peut le dire (une IA extérieure ne le peut pas).
+    if (/m.a (r[ée]pondu|recontact[ée]|[ée]crit)/i.test(t) && !/\bne\b|\bn['’]|jamais|\bpas\b/i.test(t)) {
+      if (L.listeAbimee()) return { texte: L.MSG_ABIMEE, humeur: 'explique' };
+      const p = L.prospects().find(x => t.toLowerCase().includes(x.nom.toLowerCase()));
+      if (p) {
+        const dans7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('sv-SE');
+        L.majProspect({ nom: p.nom, aRepondu: true, statut: p.statut === 'clos' ? 'actif' : p.statut, ...(p.relancerApres ? {} : { relancerApres: dans7 }), note: 'a répondu (dit par l’utilisateur)' });
+        return { texte: `C’est noté : ${p.nom} t’a répondu. Si la conversation s’arrête, je te proposerai une relance${p.relancerApres ? ` à partir du ${p.relancerApres}` : ' dans 7 jours'}. Je prépare, tu envoies toi-même.`, humeur: 'joie' };
+      }
+    }
     if (/relanc|prospect|message|r[ée]pon/i.test(t)) {
+      if (L.listeAbimee()) return { texte: L.MSG_ABIMEE, humeur: 'explique' };
       const r = await preparer('linkedin', { seulementRelances: true });
       const l = L.prospects();
-      const jamais = l.filter(p => !p.aRepondu).map(p => p.nom);
-      return { texte: `${l.length} contact(s) suivis. ${r.ajoutees.length ? `${r.ajoutees.length} action(s) aujourd’hui : je te montre.` : 'Personne à relancer aujourd’hui.'}${jamais.length ? `
+      const jamais = L.jamaisRepondu().map(p => p.nom);
+      const vises = jamais.filter(n => t.toLowerCase().includes(n.toLowerCase()) || t.toLowerCase().includes(n.split(' ')[0].toLowerCase() + ' '));
+      const avant = vises.length ? `Je ne relance pas ${vises.join(', ')}, même à ta demande : pas de réponse à ton premier message. Relancer quelqu’un qui n’a jamais répondu abîme ta réputation. Si on t’a répondu, dis-le moi : « ${vises[0]} m’a répondu sur LinkedIn ».\n` : '';
+      return { texte: `${avant}${l.length} contact(s) suivis. ${r.ajoutees.length ? `${r.ajoutees.length} action(s) aujourd’hui : je te montre. Je prépare, tu envoies toi-même.` : 'Personne à relancer aujourd’hui.'}${jamais.length && !vises.length ? `
 Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, carte: r.ajoutees[0]?.id, humeur: 'explique' };
     }
     const sujet = /sur (.{6,120})$/i.exec(t)?.[1];
     const r = await preparer('linkedin', sujet ? { sujet } : {});
     const n = r.ajoutees.length;
-    return { texte: `Je t’ai préparé un brouillon de post${n > 1 ? ` et ${n - 1} relance(s) ou réponse(s)` : ''}. Tu dis oui, j’ouvre LinkedIn avec le texte copié : tu relis et tu cliques toi-même sur Publier ou Envoyer. Je ne clique jamais à ta place sur LinkedIn : ils bannissent les comptes automatisés.`, carte: r.ajoutees[0]?.id, humeur: 'explique' };
+    const post = r.ajoutees.find(c => c.donnees?.type === 'post');
+    if (!post) {
+      const deja = cartes().find(c => c.module === 'linkedin' && c.statut === 'attente' && c.donnees?.type === 'post');
+      if (deja) return { texte: `Ton brouillon de post t’attend déjà sur le tableau : relis-le et dis oui, j’ouvre LinkedIn avec le texte. Tu cliques toi-même sur Publier.${n ? ` J’ai aussi ${n} relance(s) ou réponse(s) à te montrer.` : ''}`, carte: deja.id, humeur: 'explique' };
+    }
+    return { texte: `Je t’ai préparé un brouillon de post${n > 1 ? ` et ${n - 1} relance(s) ou réponse(s)` : ''}. Tu dis oui, j’ouvre LinkedIn avec le texte copié : tu relis et tu cliques toi-même sur Publier ou Envoyer. Je ne clique jamais à ta place sur LinkedIn : ils bannissent les comptes automatisés.`, carte: (post || r.ajoutees[0])?.id, humeur: 'explique' };
   },
   atelier: async (t, chemin) => {
     const A = await import('./modules/atelier.mjs');
