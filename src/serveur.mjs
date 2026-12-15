@@ -15,6 +15,7 @@ import { economies } from './outils.mjs';
 import { lireJson, ecrireJson, dossier } from './store.mjs';
 import * as ext from './extension.mjs';
 import { VERSION } from './version.mjs';
+import { noterErreur, estPanne } from './journal.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
@@ -73,7 +74,7 @@ export function cleDansAdresseAutorisee() {
 }
 
 export function demarrer({ port = 4747, routines = true } = {}) {
-  if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(() => {});
+  if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
   const jeton = randomBytes(24).toString('hex');
   const cle = cleMcp();
   const sessionMcp = creerSession();
@@ -148,7 +149,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return createReadStream(p).pipe(res);
       }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
-      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');
@@ -203,6 +204,8 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       if (req.method === 'POST' && u.pathname === '/api/relancer') return json(200, await relancerFile());
       return json(404, { erreur: 'Introuvable' });
     } catch (e) {
+      // Seulement les vraies pannes : pas les erreurs de saisie prévues (« Projet introuvable. »…).
+      if (estPanne(e)) noterErreur('serveur', e, { details: { methode: req.method, route: String(req.url || '').split('?')[0].slice(0, 120) } });
       return json(400, { erreur: String(e.message || e) });
     }
   });
