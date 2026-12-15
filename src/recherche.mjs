@@ -8,9 +8,10 @@ import { espaces } from './espaces.mjs';
 import { config } from './store.mjs';
 import { qualite } from './reseau.mjs';
 import { normaliser } from './comprendre.mjs';
+import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
 
-const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', '_corbeille_mandat', '.next']);
+const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
 const VIDES = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'et', 'ou', 'a', 'au', 'aux', 'en', 'pour', 'sur', 'dans', 'par', 'avec', 'que', 'qui', 'quoi', 'est', 'sont', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'cherche', 'recherche', 'trouve', 'moi', 'me', 'stp', 'the', 'of', 'to', 'and', 'in', 'what', 'how']);
 

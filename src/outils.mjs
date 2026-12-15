@@ -15,9 +15,10 @@ import * as boutique from './modules/boutique.mjs';
 import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
 import { capacites, utiliser, serveursConnus } from './client-mcp.mjs';
 import { profil as lireProfil, mettreAJour, texteProfil } from './profil.mjs';
+import { CORBEILLES } from './corbeille.mjs';
 
 const exec = promisify(execFile);
-const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'target', '__pycache__', '.venv', 'venv', '_corbeille_mandat']);
+const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES]);
 
 // ---------- Compteur d'économies : ce que l'IA n'a pas eu à lire ----------
 export function compter(lu, renvoye) {

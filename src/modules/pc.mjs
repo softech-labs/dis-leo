@@ -9,6 +9,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative, basename, resolve } from 'node:path';
 import { config } from '../store.mjs';
+import { CORBEILLE, CORBEILLES } from '../corbeille.mjs';
 
 export const besoinReseau = false;
 const exec = promisify(execFile);
@@ -17,8 +18,7 @@ export const OPTIONS = [
   { id: 'corbeille-windows', label: 'Corbeille', aide: 'Récupérable dans la corbeille Windows' },
   { id: 'definitif', label: 'Supprimer', aide: 'Définitif : deux clics', attention: true },
 ];
-const CORBEILLE = '_corbeille_mandat';
-const IGNORER = new Set(['node_modules', '.git', CORBEILLE, 'AppData', '$RECYCLE.BIN', 'System Volume Information']);
+const IGNORER = new Set(['node_modules', '.git', ...CORBEILLES, 'AppData', '$RECYCLE.BIN', 'System Volume Information']);
 const MIN_DOUBLON = 1024 * 1024; // on ignore les petits fichiers : peu de gain, beaucoup de bruit
 
 async function* parcourir(dir) {

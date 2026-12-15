@@ -4,6 +4,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { deplacer, noter, nomLibre } from '../annuler.mjs';
+import { CORBEILLES } from '../corbeille.mjs';
 
 export const besoinReseau = false;
 
@@ -18,7 +19,7 @@ export const CATEGORIES = [
   { nom: '3D', ext: ['blend', 'obj', 'fbx', 'stl', 'glb', 'gltf'] },
 ];
 const MARQUEURS_PROJET = ['package.json', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'requirements.txt', 'pyproject.toml', 'composer.json', 'app.json', 'angular.json', 'manage.py', 'Cargo.toml', 'go.mod', '.git'];
-const RESERVES = new Set([...CATEGORIES.map(c => c.nom), 'Projets', '_corbeille_mandat', 'desktop.ini']);
+const RESERVES = new Set([...CATEGORIES.map(c => c.nom), 'Projets', ...CORBEILLES, 'desktop.ini']);
 
 export function dossierParDefaut() { return join(homedir(), 'Downloads'); }
 

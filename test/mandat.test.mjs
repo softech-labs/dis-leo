@@ -47,12 +47,12 @@ test('PC : relancer ne crée pas de cartes en double', async () => {
   assert.equal(ajoutees.length, 0);
 });
 
-test('PC : "oui" déplace dans la corbeille Mandat, ne supprime rien', async () => {
+test('PC : "oui" déplace dans la corbeille de Léo, ne supprime rien', async () => {
   const carte = store.cartes().find(c => c.titre.includes('film.mp4'));
   const r = await moteur.decider(carte.id, 'oui');
   assert.equal(r.statut, 'fait');
   assert.ok(!existsSync(join(DOS, 'film.mp4')));
-  const corbeille = join(DOS, '_corbeille_mandat');
+  const corbeille = join(DOS, '_corbeille_leo');
   const jour = readdirSync(corbeille)[0];
   assert.ok(existsSync(join(corbeille, jour, 'film.mp4')));
 });
@@ -114,6 +114,7 @@ test('Tableau : refuse les appels sans jeton de session', async () => {
     assert.equal((await fetch(url + '/api/etat')).status, 403);
     const ok = await fetch(url + '/api/etat', { headers: { 'x-mandat': jeton } });
     assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).version, JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
     const page = await (await fetch(url + '/')).text();
     assert.match(page, /Il prépare\. Tu décides\. Il fait\./);
   } finally { srv.close(); }

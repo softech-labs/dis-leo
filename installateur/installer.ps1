@@ -25,7 +25,7 @@ Write-Host "  Dis Léo — il prépare, tu décides, il fait." -ForegroundColor 
 Write-Host "  Installation en cours, ne ferme pas cette fenêtre." -ForegroundColor DarkGray
 
 try {
-  if (-not (Test-Path (Join-Path $Source 'bin\mandat.mjs'))) { throw "Je ne trouve pas les fichiers de Léo à côté de l'installateur ($Source)." }
+  if (-not (Test-Path (Join-Path $Source 'bin\leo.mjs'))) { throw "Je ne trouve pas les fichiers de Léo à côté de l'installateur ($Source)." }
 
   # 1. Node.js : celui du PC s'il est assez récent, sinon une copie privée pour Léo
   Etape 1 'Je vérifie le moteur de Léo (Node.js)…'
@@ -74,7 +74,7 @@ Else
   env("MANDAT_OUVRIR") = "1"
 End If
 sh.CurrentDirectory = "$app"
-sh.Run Chr(34) & "$node" & Chr(34) & " " & Chr(34) & "$app\bin\mandat.mjs" & Chr(34) & " tableau", 0, False
+sh.Run Chr(34) & "$node" & Chr(34) & " " & Chr(34) & "$app\bin\leo.mjs" & Chr(34) & " tableau", 0, False
 "@
   [IO.File]::WriteAllText((Join-Path $Dossier 'leo.vbs'), $vbs, [Text.Encoding]::Default)
   $icone = Join-Path $app 'public\icone.ico'

@@ -85,7 +85,7 @@ export async function agir(carte) {
   }
   if (d.type === 'leo-demarrage') {
     const racine = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '');
-    const valeur = `"${process.env.SystemRoot || 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -WindowStyle Hidden -NoProfile -Command "Set-Location -LiteralPath '${racine.replace(/'/g, "''")}'; & '${process.execPath.replace(/'/g, "''")}' bin/mandat.mjs tableau"`;
+    const valeur = `"${process.env.SystemRoot || 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -WindowStyle Hidden -NoProfile -Command "Set-Location -LiteralPath '${racine.replace(/'/g, "''")}'; & '${process.execPath.replace(/'/g, "''")}' bin/leo.mjs tableau"`;
     await exec('powershell.exe', ['-NoProfile', '-Command', "Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'DisLeo' -Value $env:LEO_VAL"], { windowsHide: true, timeout: 30000, env: { ...process.env, LEO_VAL: valeur } });
     return { message: 'Léo se lancera tout seul au démarrage de Windows : tes routines se feront même si tu oublies de l’ouvrir.' };
   }

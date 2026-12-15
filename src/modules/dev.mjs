@@ -7,6 +7,7 @@ import { readdir, lstat, rm } from 'node:fs/promises';
 import { join, basename, relative } from 'node:path';
 import { config } from '../store.mjs';
 import { taille } from './pc.mjs';
+import { CORBEILLES } from '../corbeille.mjs';
 
 const sh = promisify(execCb), ex = promisify(execFile);
 export const besoinReseau = false;
@@ -33,7 +34,7 @@ export const PILES = [
 ];
 const SECRET = /(^|\/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|credentials\.json|service-account[\w-]*\.json|[\w-]+\.(pem|p12|pfx|keystore|jks))$/i;
 const PAS_SECRET = /\.(example|sample|template|dist)$|\.env\.(example|sample|template)$/i;
-const SAUTER = new Set(['node_modules', '.git', 'target', 'build', 'dist', '.gradle', 'venv', '.venv', '__pycache__', '_corbeille_mandat']);
+const SAUTER = new Set(['node_modules', '.git', 'target', 'build', 'dist', '.gradle', 'venv', '.venv', '__pycache__', ...CORBEILLES]);
 
 function lit(d, f) { try { return readFileSync(join(d, f), 'utf8'); } catch { return ''; } }
 

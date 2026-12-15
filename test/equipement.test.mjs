@@ -96,7 +96,7 @@ test('Extraction : seules les phrases utiles d’une page', () => {
 
 const client = await import('../src/client-mcp.mjs');
 test('Léo se branche à un outil MCP, apprend ce qu’il sait faire, et s’en sert', async () => {
-  const bin = new URL('../bin/mandat.mjs', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
+  const bin = new URL('../bin/leo.mjs', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
   const srv = { command: process.execPath, args: [bin, 'mcp'] }; // Léo lui-même sert de serveur de test
   const outils = await client.decouvrir('test-leo', srv);
   assert.ok(outils.some(o => o.nom === 'leo_carte_projet' && o.lecture));

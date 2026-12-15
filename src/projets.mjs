@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { lireJson, ecrireJson } from './store.mjs';
 import { deplacer, nomLibre, noter } from './annuler.mjs';
+import { CORBEILLES } from './corbeille.mjs';
 
 const FICHIER = 'projets.json';
 export const racineProjets = () => join(homedir(), 'Documents', 'Léo Projets');
@@ -18,7 +19,7 @@ export const TYPES = {
   etudes: { nom: 'Études / recherche', dossiers: ['Cours', 'Lectures', 'Notes', 'Travaux-rendus'] },
   general: { nom: 'Projet général', dossiers: ['Documents', 'Images', 'Ressources', 'Livrables'] },
 };
-const IGNORER = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', 'dist', 'build', 'target', '.next', '_corbeille_mandat']);
+const IGNORER = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', 'dist', 'build', 'target', '.next', ...CORBEILLES]);
 const propre = n => String(n || '').replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 60);
 
 export function liste() { return lireJson(FICHIER, []).sort((a, b) => (b.maj || '').localeCompare(a.maj || '')); }

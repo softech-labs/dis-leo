@@ -18,7 +18,7 @@ const { repondre } = await import('../src/discussion.mjs');
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 
 test('Banc d’essai : le vrai serveur de Léo passe tous les tests', { timeout: 60000 }, async () => {
-  const b = await A.banc({ command: process.execPath, args: [join(RACINE, 'bin', 'mandat.mjs'), 'mcp'], cwd: RACINE, env: { MANDAT_DIR: process.env.MANDAT_DIR, MANDAT_RESEAU: 'hors-ligne' } });
+  const b = await A.banc({ command: process.execPath, args: [join(RACINE, 'bin', 'leo.mjs'), 'mcp'], cwd: RACINE, env: { MANDAT_DIR: process.env.MANDAT_DIR, MANDAT_RESEAU: 'hors-ligne' } });
   const rates = b.tests.filter(t => !t.ok).map(t => t.nom + ' ' + t.detail);
   assert.deepEqual(rates, []);
   assert.ok(b.outils.some(o => o.name === 'leo_examiner'));

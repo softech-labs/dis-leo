@@ -14,6 +14,7 @@ import * as travaux from './travaux.mjs';
 import { economies } from './outils.mjs';
 import { lireJson, ecrireJson, dossier } from './store.mjs';
 import * as ext from './extension.mjs';
+import { VERSION } from './version.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
@@ -179,7 +180,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       if (req.method === 'POST' && u.pathname === '/api/extension/code') return json(200, { code: ext.nouveauCode(), appareils: ext.appareils() });
       if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
       if (req.method === 'GET' && u.pathname === '/api/etat') { try { retirerPerimees(); } catch {} }
-      if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { reseau: await qualite(), cartes: cartes(), economies: economies() });
+      if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { version: VERSION, reseau: await qualite(), cartes: cartes(), economies: economies() });
       if (req.method === 'POST' && u.pathname.startsWith('/api/preparer/')) {
         return json(200, await preparer(u.pathname.split('/').pop(), await corps(req)));
       }
