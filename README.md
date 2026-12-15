@@ -118,6 +118,13 @@ La clé donne accès à tes espaces : ne la partage pas. Même avec la clé, auc
 | `ollama` | 0 (tourne sur ton PC) | PC allumé, ex. modèle `qwen3:4b` |
 | `workers-ai` | Quota gratuit quotidien Cloudflare | Bonne connexion |
 
+## Noter Léo (`npm run eval`)
+
+`npm run eval` pose à Léo 30 demandes types (`eval/cas.json`) et donne une note sur 30, sans réseau ni IA, dans un dossier temporaire (tes vrais fichiers ne sont pas touchés).
+Le détail va dans `eval/resultats/derniere.json` ; `npm run eval -- --garder seance-07` garde aussi la note dans `eval/resultats/seance-07.json` pour comparer plus tard.
+C'est une note, pas un test : certains cas peuvent échouer. Ne modifie pas un cas juste pour le faire passer.
+Compare les notes sur la même machine : Windows et Linux peuvent donner des notes différentes (le résultat note la plateforme et la version de Node). `--garder` refuse d'écraser une note déjà gardée, sauf avec `--ecraser`.
+
 ## Sécurité
 
 - Le tableau n'écoute que sur `127.0.0.1` et exige un jeton de session à chaque action.

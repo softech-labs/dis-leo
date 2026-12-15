@@ -10,6 +10,7 @@
   "scripts": {
     "tableau": "node bin/leo.mjs tableau",
     "test": "node --test test/*.test.mjs",
+    "eval": "node eval/noter.mjs",
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
   },
   "engines": {

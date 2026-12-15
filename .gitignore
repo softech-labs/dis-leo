@@ -9,3 +9,4 @@ _corbeille_mandat/
 .seed-claude.mjs
 dist/
 public/leo/
+eval/resultats/derniere.json
