@@ -13,7 +13,7 @@
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "license": "MIT"
 }
