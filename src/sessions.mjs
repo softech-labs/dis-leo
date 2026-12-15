@@ -2,7 +2,7 @@
 //  - chaque session garde ses messages (sans clé ni mot de passe) et un résumé tenu à jour ;
 //  - avant de répondre, Léo relit la session en cours ET les résumés des anciennes sessions qui parlent du même sujet.
 //    Tu n'as donc jamais à lui réexpliquer un travail.
-// Tout reste sur ta machine, dans ~/.mandat/sessions.
+// Tout reste sur ta machine, dans ~/.disleo/sessions.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
