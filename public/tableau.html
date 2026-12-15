@@ -1366,7 +1366,7 @@ async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCoun
   const lancer=async t=>{if(!t.trim())return;const m=await api('agents/mission',{texte:t});if(m.erreur){dire(m.erreur,'desole');return}q.value='';humeur('reflechit');suivreMission(m.id,zoneMission,v.equipe)};
   const w=el('div',{class:'pp'},el('h1',{},'Mon entreprise'),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
     el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer')),
-    el('div',{class:'choix-mini',style:'margin:-2px 0 14px'},...['Trouve des clients pour mes services de développement web à Yaoundé','Prépare une semaine de posts TikTok sur mon activité','Fais une veille des offres d’emploi remote en React'].map(t=>el('button',{type:'button',onclick:()=>lancer(t)},t))),
+    el('div',{class:'choix-mini',style:'margin:-2px 0 14px'},...['Trouve des clients pour mon activité dans ma ville','Prépare une semaine de posts TikTok sur mon activité','Fais une veille des offres d’emploi remote en React'].map(t=>el('button',{type:'button',onclick:()=>lancer(t)},t))),
     el('div',{class:'choix-mini',style:'margin:0 0 10px'},'Qui fait travailler l’équipe :',...[['auto','Auto (Claude Code si connecté, sinon gratuit)'],['gratuit','Gratuit (mes cerveaux branchés)'],['claude','Avec Claude Code (plus fort, payant à l’usage)']].map(([k,t])=>el('button',{type:'button','aria-pressed':String((v.moteur||'auto')===k),onclick:async()=>{await api('reglages',{moteurAgents:k});pageAgents()}},t))),
     el('div',{class:'choix-mini ag-ajout',style:'margin:0 0 14px'},el('button',{class:'btn vert',type:'button',onclick:()=>formAgentPerso(w)},'+ Créer un agent'),el('button',{class:'btn',type:'button',onclick:()=>{const u=prompt('Adresse ou commande du serveur MCP de l’agent (ex. https://…/mcp ou npx -y @editeur/agent-mcp) :');if(u){mode('discuter');envoyer('Teste le MCP '+u)}}},'Brancher un agent MCP')),
     el('div',{class:'pp-bloc'},el('h2',{},`Ton équipe (${v.equipe.length})`),el('p',{class:'aide'},'Ceux que Léo fait travailler. Les traits montrent qui reçoit des tâches.'),zoneMission));
@@ -1649,7 +1649,7 @@ placerLion();
 setInterval(rafraichir,3000);
 setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000)return;dire(r.texte,r.humeur);},60000);
 </script>
-<script src="/claude-bureau.js?v=3"></script>
-<script src="/claude-page.js?v=3"></script>
+<script src="/claude-bureau.js?v=4"></script>
+<script src="/claude-page.js?v=4"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 // Règle d'or : on ne relance JAMAIS quelqu'un qui n'a jamais répondu.
 import { execFile } from 'node:child_process';
 import { rediger } from '../ia.mjs';
-import { profil } from '../profil.mjs';
+import { profil, nomUtilisateur, prenomUtilisateur, avecDe } from '../profil.mjs';
 import { cartes, lireJson, ecrireJson } from '../store.mjs';
 
 export const besoinReseau = false;
@@ -31,14 +31,25 @@ export function aRelancer(aujourdhui = jour()) {
 }
 export const aRepondre = () => prospects().filter(p => p.statut === 'a-repondre');
 
+// Le prénom et la description viennent du profil de l'utilisateur (config), jamais écrits en dur.
+const court = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+function descriptionAuteur(moi = profil()) {
+  const nom = nomUtilisateur(moi);
+  const metiers = (moi.metiers || []).filter(Boolean).map(court).filter(Boolean).join(', ');
+  const quoi = [court(moi.role) || metiers, court(moi.ville)].filter(Boolean).join(', ');
+  if (!nom) return quoi ? `de l’utilisateur (${quoi})` : 'de l’utilisateur';
+  return quoi ? `${avecDe(nom)} (${quoi})` : avecDe(nom);
+}
 export function gabaritRelance(p) {
-  return `Bonjour ${p.nom.split(' ')[0]},\n\n[Rappel du dernier échange : ${p.contexte || '…'}]\n\nUne question rapide : ${p.prochaineAction || 'où en êtes-vous sur ce sujet ?'}\n\nBonne journée,\nLeonel`;
+  const prenom = prenomUtilisateur();
+  return `Bonjour ${p.nom.split(' ')[0]},\n\n[Rappel du dernier échange : ${p.contexte || '…'}]\n\nUne question rapide : ${p.prochaineAction || 'où en êtes-vous sur ce sujet ?'}\n\nBonne journée,${prenom ? '\n' + prenom : ''}`;
 }
 export async function brouillonRelance(p) {
-  const t = await rediger(`Écris un message LinkedIn court (60 à 90 mots), en français, de Leonel Maken (développeur full-stack, paiements mobile money, Yaoundé) à ${p.nom}${p.role ? `, ${p.role}` : ''}${p.entreprise ? ` chez ${p.entreprise}` : ''}.
+  const moi = profil(), prenom = prenomUtilisateur(moi);
+  const t = await rediger(`Écris un message LinkedIn court (60 à 90 mots), en français, ${descriptionAuteur(moi)} à ${p.nom}${p.role ? `, ${p.role}` : ''}${p.entreprise ? ` chez ${p.entreprise}` : ''}.
 Contexte de l’échange : ${p.contexte || 'non précisé'}.
 Objectif : ${p.prochaineAction || 'relancer la conversation'}.
-Méthode : pas de vente directe ; une seule question précise qui l’aide à mesurer son problème, pour qu’il demande lui-même de l’aide. Ton humain, vouvoiement, pas de flatterie, aucun chiffre inventé. Signe « Leonel ».`, { repli: null });
+Méthode : pas de vente directe ; une seule question précise qui l’aide à mesurer son problème, pour qu’il demande lui-même de l’aide. Ton humain, vouvoiement, pas de flatterie, aucun chiffre inventé. ${prenom ? `Signe « ${prenom} ».` : 'Ne signe pas : l’utilisateur ajoutera son nom.'}`, { repli: null });
   return t?.trim() || gabaritRelance(p);
 }
 
@@ -76,7 +87,7 @@ export function conseilsProfil(p = profil()) {
   const comp = (p.competences || []).slice(0, 12);
   return [
     { cle: 'linkedin:profil:competences', titre: 'Profil : afficher tes compétences clés', resume: 'Les recruteurs et l’algorithme filtrent sur la section Compétences. Je copie ta liste ; tu l’ajoutes (une par une) et tu épingles les 3 premières. Ignore si c’est déjà fait.', details: comp, donnees: { type: 'profil', copie: comp.join('\n'), url: url + '/details/skills/' } },
-    { cle: 'linkedin:profil:selection', titre: 'Profil : mettre tes preuves en « Sélection »', resume: 'Épingle ton site, ton meilleur post et un projet (Kinyan ou SmartBudget) : c’est la première chose qu’un prospect regarde.', details: ['https://leonelmaken.com', 'Post Kinyan', 'SmartBudget Africa'], donnees: { type: 'profil', copie: 'https://leonelmaken.com', url: url + '/details/featured/' } },
+    { cle: 'linkedin:profil:selection', titre: 'Profil : mettre tes preuves en « Sélection »', resume: 'Épingle ton site, ton meilleur post et un projet : c’est la première chose qu’un prospect regarde.', details: [String(p.site || '').trim() || 'Ton site', 'Ton meilleur post', (p.projets || []).find(x => x?.nom)?.nom || 'Un projet'], donnees: { type: 'profil', copie: String(p.site || '').trim(), url: url + '/details/featured/' } },
     { cle: 'linkedin:profil:anglais', titre: 'Profil : ajouter la version anglaise', resume: 'Les offres remote sont en anglais. LinkedIn permet un second profil dans une autre langue, avec ton titre et ton « Infos » traduits.', details: ['Profil > Ajouter un profil dans une autre langue'], donnees: { type: 'profil', copie: p.role || '', url } },
   ];
 }

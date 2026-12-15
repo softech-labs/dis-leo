@@ -10,7 +10,7 @@ process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
 const PROJETS = join(TMP, 'Projet');
-writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ espaces: [PROJETS], profil: { nom: 'Leonel' } }));
+writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ espaces: [PROJETS], profil: { nom: 'Awa' } }));
 
 const rangement = await import('../src/modules/rangement.mjs');
 const dev = await import('../src/modules/dev.mjs');

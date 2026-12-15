@@ -9,7 +9,7 @@ const TMP = mkdtempSync(join(tmpdir(), 'leo-at-'));
 process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
-writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ espaces: [TMP], ia: { fournisseur: 'aucune' }, profil: { nom: 'Leonel', role: 'Développeur full-stack', projets: [{ nom: 'Kinyan' }] } }));
+writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ espaces: [TMP], ia: { fournisseur: 'aucune' }, profil: { nom: 'Awa', role: 'Développeur full-stack', projets: [{ nom: 'Projet Kora' }] } }));
 
 const A = await import('../src/modules/atelier.mjs');
 const R = await import('../src/modules/routines.mjs');
@@ -90,7 +90,7 @@ test('Routines : comprend la phrase, programme après le oui, se lance à l’he
 
 test('LinkedIn : sans IA locale, un gabarit honnête (rien d’inventé), jamais publié à ta place', async () => {
   const [c] = await L.preparer();
-  assert.match(c.donnees.texte, /Kinyan/);
+  assert.match(c.donnees.texte, /Projet Kora/);
   assert.match(c.resume, /tu publies/);
   assert.doesNotMatch(c.donnees.texte, /\d+ ?%/);
 });
@@ -145,7 +145,7 @@ test('LinkedIn : relance seulement ceux qui ont répondu, à la bonne date ; le 
 test('Guides pas à pas : Zapier, avec les erreurs courantes expliquées', async () => {
   const r1 = await repondre('zapier ça sert à quoi pour toi ?');
   assert.equal(r1.guide.etape, 1); assert.equal(r1.guide.total, 4); assert.match(r1.guide.bouton.url, /mcp\.zapier\.com/);
-  // L'erreur de Leonel : coller le lien des connexions Zapier, au lieu de l'URL du serveur
+  // L'erreur d'Awa : coller le lien des connexions Zapier, au lieu de l'URL du serveur
   const r2 = await repondre('https://zapier.com/app/assets/connections voici mon zappier');
   assert.match(r2.texte, /comptes connectés/); assert.doesNotMatch(r2.texte, /dossier/);
   assert.match((await repondre('https://mcp.zapier.com/mcp/servers/abc/config')).texte, /onglet « Connect »/);

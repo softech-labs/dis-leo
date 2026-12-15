@@ -1,10 +1,11 @@
-// Page « Claude » : Leonel confie une mission à Claude Code, qui dirige ses sous-agents (.claude/agents)
-// dans un worktree isolé. Rien n'est fusionné ni poussé sans le oui de Leonel.
+// Page « Claude » : l'utilisateur confie une mission à Claude Code, qui dirige ses sous-agents (.claude/agents)
+// dans un worktree isolé. Rien n'est fusionné ni poussé sans le oui de l'utilisateur.
 import { lancerSansShell } from './lancer.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireJson, ecrireJson, config } from './store.mjs';
+import { prenomUtilisateur, avecDe } from './profil.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
 // Modèle de Claude Code : par défaut, aucun (Claude Code prend celui de ton compte).
@@ -88,7 +89,7 @@ export function depots() {
 }
 
 export async function vue() {
-  return { etat: await etat(), depots: depots(), missions: [...missions.values()].reverse().map(resume) };
+  return { etat: await etat(), depots: depots(), missions: [...missions.values()].reverse().map(resume), prenom: prenom() };
 }
 const resume = m => ({ ...m, proc: undefined, brut: undefined, journal: (m.journal || '').slice(-6000), actifs: Object.values(m.actifs || {}), evenements: (m.evenements || []).slice(-40) });
 
@@ -113,16 +114,19 @@ function lireFlux(m, texte) {
 export const lire = id => { const m = missions.get(id); return m ? resume(m) : null; };
 
 // ---------- Confier une mission ----------
-const CONSIGNE = (mode, texte) => `Tu es le chef d'équipe de Leonel sur ce dépôt. Leonel est le patron : il décide.
+// Le prénom vient du profil (config) ; repli neutre s'il est vide.
+const prenom = () => prenomUtilisateur();
+const de = avecDe;
+const CONSIGNE = (mode, texte, p = prenom()) => `Tu es le chef d'équipe ${p ? de(p) : 'de l’utilisateur'} sur ce dépôt. ${p || 'L’utilisateur'} décide de tout.
 Suis AGENTS.md s'il existe (section « Comment Claude dirige l'équipe ») :
 - petite modif (1 fichier, < 30 lignes, sans clé/réseau/suppression) → fais-la seul ;
 - sinon : lance RÉELLEMENT tes sous-agents avec l'outil Task (pas de simulation) — explorateur d'abord, puis découpage, dev, testeur, securite si besoin, relecteur, et avis-exterieur (un autre modèle) avant de conclure. Un modèle adapté par tâche.
 ${mode === 'plan'
     ? 'MODE PLAN : ne modifie AUCUN fichier. Rends le découpage, qui fait quoi (sous-agent + modèle), les risques et ta recommandation.'
-    : 'Tu travailles dans un worktree déjà créé pour cette mission. Ne crée pas d’autre branche, ne fais ni commit, ni fusion, ni push : Léo prépare le commit et Leonel décidera.'}
+    : 'Tu travailles dans un worktree déjà créé pour cette mission. Ne crée pas d’autre branche, ne fais ni commit, ni fusion, ni push : Léo prépare le commit et ' + (p || 'l’utilisateur') + ' décidera.'}
 N'écris jamais de clé ni de mot de passe. Termine par 4 lignes : Fait / Pas fait / Ce qui m'a manqué / Prochaine action.
 
-Mission de Leonel :
+Mission${p ? ' ' + de(p) : ''} :
 ${texte}`;
 
 const OUTILS = ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Task', 'Agent', 'TodoWrite', 'Bash(npm test)', 'Bash(npm test:*)', 'Bash(node --check:*)', 'Bash(git status)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(codex exec:*)', 'Bash(gemini -p:*)'];
@@ -167,7 +171,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
 
 export function arreter(id) { const m = missions.get(id); if (m?.proc) m.proc.kill(); if (m) { m.statut = 'interrompue'; garder(); } return { ok: true }; }
 
-// ---------- Décision de Leonel ----------
+// ---------- Décision de l'utilisateur ----------
 export async function fusionner(id) {
   const m = missions.get(id); if (!m || m.statut !== 'a-valider') throw new Error('Rien à fusionner.');
   const d = depots().find(x => x.id === m.depot);

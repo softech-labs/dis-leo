@@ -22,7 +22,7 @@ const TMP = mkdtempSync(join(tmpdir(), 'leo-met-'));
 process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
-writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ profil: { nom: 'Leonel' }, ia: { fournisseur: 'auto', url: `http://127.0.0.1:${cerveau.address().port}/v1` } }));
+writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ profil: { nom: 'Awa' }, ia: { fournisseur: 'auto', url: `http://127.0.0.1:${cerveau.address().port}/v1` } }));
 writeFileSync(join(process.env.MANDAT_DIR, 'capacites.json'), JSON.stringify({ dessin: { outils: [
   { nom: 'creer_svg', description: 'Créer un dessin ou une illustration vectorielle SVG.', lecture: false, schema: { properties: { sujet: { type: 'string' } } } },
   { nom: 'lister_polices', description: 'Lister les polices.', lecture: true, schema: {} }] } }));
@@ -88,15 +88,15 @@ test('Profil : une IA présente l’utilisateur, Léo fusionne, toute IA peut le
   const s = creerSession();
   await s({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'ChatGPT' } } });
   const appel = (name, args) => s({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } });
-  await appel('leo_profil_mettre_a_jour', { nom: 'Leonel', role: 'Développeur full-stack', competences: ['React', 'Spring Boot'], projets: [{ nom: 'Kinyan', etat: 'en pause' }, { nom: 'Dis Léo', etat: 'en cours' }] });
+  await appel('leo_profil_mettre_a_jour', { nom: 'Awa', role: 'Développeur full-stack', competences: ['React', 'Spring Boot'], projets: [{ nom: 'Projet Kora', etat: 'en pause' }, { nom: 'Dis Léo', etat: 'en cours' }] });
   const lu = (await appel('leo_profil', {})).result.content[0].text;
-  assert.match(lu, /Kinyan \(en pause\)/);
+  assert.match(lu, /Projet Kora \(en pause\)/);
   assert.match(lu, /Dis Léo \(en cours\)/);
-  await appel('leo_profil_mettre_a_jour', { competences: ['Python'], projets: [{ nom: 'kinyan', etat: 'en cours' }] });
+  await appel('leo_profil_mettre_a_jour', { competences: ['Python'], projets: [{ nom: 'projet kora', etat: 'en cours' }] });
   const lu2 = (await appel('leo_profil', {})).result.content[0].text;
   assert.match(lu2, /React, Spring Boot, Python/);
-  assert.match(lu2, /Kinyan \(en cours\)/, 'projet mis à jour par nom, pas dupliqué');
+  assert.match(lu2, /Projet Kora \(en cours\)/, 'projet mis à jour par nom, pas dupliqué');
   const carte = store.cartes().filter(c => c.module === 'profil' && c.statut === 'attente').pop();
   await moteur.decider(carte.id, 'non');
-  assert.match((await appel('leo_profil', {})).result.content[0].text, /Kinyan \(en pause\)/, 'Non = annulé');
+  assert.match((await appel('leo_profil', {})).result.content[0].text, /Projet Kora \(en pause\)/, 'Non = annulé');
 });

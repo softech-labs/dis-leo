@@ -33,10 +33,10 @@ test('Sessions : titre automatique, reprise, recherche dans les anciennes discus
 
 test('« Retiens ceci » garde le dernier échange pour toutes les discussions', async () => {
   const s = S.creer();
-  await repondre('Mon dossier de travail est D:\\Clients\\Brivoq', { session: s.id });
+  await repondre('Mon dossier de travail est D:\\Clients\\Client Alpha', { session: s.id });
   const r = await repondre('retiens ceci', { session: s.id });
   assert.match(r.texte, /gardé pour toujours/);
-  assert.match(M.lecons()[0].texte, /Brivoq/);
+  assert.match(M.lecons()[0].texte, /Client Alpha/);
 });
 
 test('Une clé NVIDIA collée est reconnue et jamais gardée en clair', async () => {

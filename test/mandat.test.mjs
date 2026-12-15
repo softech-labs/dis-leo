@@ -9,7 +9,7 @@ process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'bonne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
 writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({
-  profil: { nom: 'Leonel Maken', competences: ['React', 'Spring Boot', 'Node.js'], exclure: ['senior staff'] },
+  profil: { nom: 'Awa Ndiaye', competences: ['React', 'Spring Boot', 'Node.js'], exclure: ['senior staff'] },
   pc: { tailleMinGrosFichierMo: 2, ageMinJours: 30 },
 }));
 
@@ -82,7 +82,7 @@ test('Emploi : cartes triées, lettre écrite sans IA', async () => {
   assert.equal(r.statut, 'fait');
   const lettre = readFileSync(r.resultat.fichier, 'utf8');
   assert.match(lettre, /Acme/);
-  assert.match(lettre, /Leonel Maken/);
+  assert.match(lettre, /Awa Ndiaye/);
 });
 
 test('Mails : regroupe par expéditeur, ignore les vraies personnes', () => {

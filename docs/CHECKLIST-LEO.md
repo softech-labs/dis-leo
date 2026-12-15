@@ -33,7 +33,7 @@
 ## 4. Mémoire et continuité
 - ✅ Discussions par session, résumés, leçons, « retiens ceci », relecture des anciennes discussions du même sujet.
 - 🟡 **Recherche par le sens.** Léo retrouve les anciennes discussions par mots communs, pas par sens : « mon site » ne retrouve pas « portfolio ». Il faudrait des embeddings locaux.
-- ❌ **Sauvegarde et restauration** chiffrées de la mémoire (changement de PC, Ottawa).
+- ❌ **Sauvegarde et restauration** chiffrées de la mémoire (changement de PC).
 
 ## 5. Fiabilité et confiance
 - ✅ Il n'invente plus d'actions, masque les clés, ne publie, n'envoie et ne paie rien sans ton oui.
