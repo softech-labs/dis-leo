@@ -1253,12 +1253,38 @@ async function pageProjet(id){const z=$('#projets');const p=await api('projets/'
 
 /* ================= PARAMÈTRES ================= */
 let VERSION_LEO=''; // donnée par /api/etat, affichée en bas des Paramètres
+// ---------- Journal des problèmes (Paramètres) ----------
+const SOURCES_JOURNAL={serveur:'Léo','module:mails':'Mails',ia:'Intelligence artificielle',routines:'Routines',mission:'Missions',processus:'Plantage'};
+const sourceJournal=s=>SOURCES_JOURNAL[s]||(String(s||'').startsWith('module:')?String(s).slice(7):'Léo');
+const quandJournal=d=>{const j=new Date(d);if(isNaN(j))return '';const hm=`${j.getHours()} h ${String(j.getMinutes()).padStart(2,'0')}`;
+  if(j.toDateString()===new Date().toDateString())return 'aujourd’hui '+hm;return `${String(j.getDate()).padStart(2,'0')}/${String(j.getMonth()+1).padStart(2,'0')}`};
+async function pageJournal(z){let d;try{d=await api('erreurs')}catch{d=null}
+  const nav=$('#nav-journal');nav?.querySelector('.badge')?.remove();
+  if(!d||!Array.isArray(d.erreurs)){z.replaceChildren(el('small',{},'Le journal n’est pas disponible pour l’instant.'));return}
+  const liste=d.erreurs,n=d.total??liste.length;
+  if(n>0&&nav)nav.append(' ',el('span',{class:'badge',style:'margin:0 0 0 4px;padding:0 7px'},String(n)));
+  if(!liste.length){z.replaceChildren(el('p',{style:'display:flex;align-items:center;gap:8px;margin:0'},el('span',{class:'badge ok',style:'margin:0','aria-hidden':'true'},'✓'),'Aucun problème noté.'));return}
+  const lignes=liste.map(e=>el('div',{class:'pp-ligne',style:'align-items:flex-start'},
+    el('div',{class:'txt'},
+      el('b',{},String(e.message??''),e.nb>1?' ':'',e.nb>1?el('span',{class:'badge'},'×'+e.nb):''),
+      el('small',{},[quandJournal(e.derniere||e.quand),sourceJournal(e.source)].filter(Boolean).join(' · ')),
+      e.pile?el('details',{style:'margin-top:4px'},el('summary',{style:'cursor:pointer;color:var(--doux);font-size:12.5px'},'Détails techniques'),
+        el('pre',{style:'white-space:pre-wrap;overflow:auto;max-height:220px;font-size:11.5px;background:var(--surface2);border:1px solid var(--ligne);padding:8px;border-radius:8px;margin:6px 0 0'},String(e.pile))):'')));
+  const copier=el('button',{class:'btn',type:'button',onclick:async()=>{
+    let v=VERSION_LEO;if(!v){try{v=(await api('etat')).version||''}catch{}}
+    const texte=['Journal de Dis Léo'+(v?' '+v:''),'',...liste.slice(0,20).map(e=>`- ${quandJournal(e.derniere||e.quand)} · ${sourceJournal(e.source)} · ${e.message??''}${e.nb>1?' (×'+e.nb+')':''}`)].join('\n');
+    try{await navigator.clipboard.writeText(texte);copier.textContent='Copié.'}catch{copier.textContent='Copie impossible'}
+    setTimeout(()=>copier.textContent='Copier pour signaler',1800)}},'Copier pour signaler');
+  const vider=el('button',{class:'btn',type:'button',onclick:async()=>{
+    if(!confirm(`Effacer les ${n} problèmes notés ? Ça ne peut pas être annulé.`))return;
+    vider.disabled=true;try{await api('erreurs/vider',{})}catch{}pageJournal(z)}},'Vider le journal');
+  z.replaceChildren(...lignes,el('div',{class:'choix-mini',style:'margin-top:12px;display:flex;gap:8px;flex-wrap:wrap'},copier,vider))}
 const REFLEXION=[['rapide','Rapide','Une passe, sans relecture. Le moins cher.'],['equilibree','Équilibrée','Relit les réponses longues ou douteuses. Conseillé.'],['approfondie','Approfondie','Réfléchit, compare deux pistes, vérifie, puis relit tout.']];
 async function pageParametres(section){const z=$('#parametres');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo prépare ses réglages…'));const d=await api('parametres');z.replaceChildren();
   const bloc=(id,titre,aide,...c)=>el('section',{class:'pp-bloc',id:'p-'+id},el('h2',{},titre),aide?el('p',{class:'aide'},aide):'',...c);
   const h3=(t,m='16px 0 6px')=>el('h3',{style:`font-size:14px;margin:${m}`},t);
   const w=el('div',{class:'pp'},el('h1',{},'Paramètres'),el('p',{class:'sous'},'Tout ce qui fait Léo : sa mémoire, sa façon de réfléchir, ses cerveaux, ses skills et tes comptes connectés.'),
-    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['securite','Sécurité']].map(([i,t])=>el('a',{href:'#p-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
+    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
   // Mémoire
   const lecons=el('div',{},...(d.memoire.lecons.length?d.memoire.lecons.map(l=>el('div',{class:'lecon'},el('span',{},l.texte,el('small',{},`${l.source==='correction'?'Correction':'Dicté'} · ${quandLisible(l.quand)}${l.fois>1?` · rappelé ${l.fois} fois`:''}${l.relue?` · relu ${l.relue} fois`:''}`)),el('button',{title:'Oublier','aria-label':'Oublier',onclick:async e=>{await fetch('/api/memoire/lecon/'+l.id,{method:'DELETE',headers:{'x-mandat':JETON}});e.target.closest('.lecon').remove()}},'×'))):[el('small',{},'Léo n’a encore rien retenu. Dis-lui « retiens que… ».')]));
   const ap=el('input',{placeholder:'Apprends quelque chose à Léo : « je facture toujours en FCFA »'});
@@ -1301,8 +1327,11 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
       el('div',{class:'voies'},...c.voiesDetail.map(v=>el('button',{class:'btn'+(v.pret||v.id==='partage'?'':' vert'),type:'button',onclick:()=>brancherVoie(v,co,c)},v.id==='partage'?'Comment ça marche':v.id==='direct'?'Connexion directe':(v.pret?'✓ ':'Via ')+v.nom))));return co}))])));
   // Sécurité
   w.append(bloc('securite','Sécurité et confidentialité','',el('div',{class:'md'},el('ul',{},...['Tout reste sur ton PC (dossier .disleo) : discussions, mémoire, skills, projets.','Aucune clé ni aucun mot de passe n’est envoyé à une IA ni gardé en clair dans la mémoire.','Léo ne publie, n’envoie, ne supprime et ne paie jamais rien sans ton oui.','Chaque rangement s’annule avec « remets comme avant ».','Chaque skill et chaque connecteur passe le banc d’essai avant d’être installé.'].map(t=>el('li',{},t))))));
+  // Journal : les problèmes notés par Léo (rien ne quitte le PC)
+  const journal=el('div',{},el('small',{},'Léo ouvre son journal…'));
+  w.append(bloc('journal','Journal','Ici, Léo note les problèmes qu’il a rencontrés. Rien ne quitte ton PC.',journal));
   if(VERSION_LEO)w.append(el('p',{class:'version-leo'},'Dis Léo '+VERSION_LEO));
-  z.append(w);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
+  z.append(w);pageJournal(journal);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
 function brancherVoie(v,co,c){co.querySelector('.depliant')?.remove();
   if(v.id==='zapier'){mode('discuter');envoyer('branche zapier');return}
   if(v.id==='direct'&&c.id==='gmail'){const d=el('div',{class:'depliant'});co.append(d);formBoiteMail(d);return}
