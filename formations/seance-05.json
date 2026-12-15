@@ -1,0 +1,41 @@
+{
+  "seance": 5,
+  "date": "2026-12-15",
+  "sujet": "Nettoyage avant de rendre le dépôt public, et alerte quand Claude Code est envoyé ailleurs qu'Anthropic",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Avant de coder, fais chercher par l'explorateur tout ce qui est écrit en dur (noms, sites, chemins) et classe chaque trouvaille : à retirer, normal, exemple.",
+        "Ce qui appartient à l'utilisateur (nom, site, ville) va dans son profil, jamais dans le code : le code lit le profil et prévoit un texte neutre s'il est vide.",
+        "Découpe : explorateur, puis dev, puis testeur et sécurité en parallèle, puis relecteur. Une tâche par agent."
+      ],
+      "piege": "Laisser passer un nom réel dans les tests ou la doc parce qu'on n'a cherché que dans le code.",
+      "exemple": "« Bonjour Awa. » si le profil a un nom, « Bonjour. » sinon, jamais « Bonjour undefined. »"
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Pour tout texte construit avec le nom de l'utilisateur, teste : vide, absent, espaces en trop, nom qui commence par une voyelle (d’Awa), par un y (de Yannick), très long, avec du HTML.",
+        "Vérifie qu'on ne voit jamais « undefined », « null » ni deux espaces à la suite.",
+        "Garde un test qui échoue si un nom personnel réapparaît dans src, public, test ou docs, en excluant le fichier du test lui-même."
+      ],
+      "piege": "Remplacer un nom accentué par un nom sans accent dans un test qui vérifie justement l'encodage des accents.",
+      "exemple": "CV Zoé.pdf doit donner CV%20Zo%C3%A9.pdf dans l'en-tête du mail."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Avant de rendre un dépôt public, cherche dans tout l'historique git les chaînes en forme de clé (sk-, nvapi-, ghp_, AKIA, BEGIN PRIVATE KEY) et n'affiche que le début et la longueur, jamais la valeur.",
+        "Juge à la longueur : une vraie clé OpenRouter fait 73 caractères, une vraie clé Anthropic plus de 100 ; 25 caractères dans un test, c'est une fausse clé.",
+        "Si une vraie clé a fui, ne réécris pas l'historique : dis laquelle (sans la valeur) et demande à l'utilisateur de la révoquer.",
+        "D'une adresse lue dans une variable (ex. ANTHROPIC_BASE_URL), n'affiche que le nom de l'hôte : l'adresse entière peut contenir un identifiant ou une clé."
+      ],
+      "piege": "Couper un texte avant de le vérifier : un hôte très long qui finit par .anthropic.com.evil.net passait le contrôle une fois coupé.",
+      "exemple": "« Claude Code est envoyé vers integrate.api.nvidia.com au lieu d’Anthropic » : l'hôte, rien d'autre."
+    }
+  ]
+}
