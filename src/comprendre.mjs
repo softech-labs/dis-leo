@@ -100,8 +100,17 @@ function proche(m, i) {
 const RANGER = /^(ranger?|rangement|classer?|trier?|tri|organiser?)$/;
 const OBJET_RANGE = /^(fichiers?|telechargements?|dossiers?)$/;
 const RELANCE = /^relance[rsz]?$/;
-// « relance mon pc / le serveur / Léo » : redémarrer une machine, pas relancer un contact LinkedIn.
-const MACHINE = /^(pc|ordi|ordinateur|serveur|leo|lion|appli|application|programme|logiciel|windows|navigateur|ia|cerveau|ollama|tunnel)$/;
+// « relance mon pc / chrome / la mise à jour / le wifi… » : redémarrer une machine, un logiciel ou une tâche,
+// pas relancer un contact LinkedIn. « relance » ne compte pour LinkedIn que sans objet de ce genre.
+// (Pas de « jour », « reseau » ni « connexion » ici : « mes relances du jour », « mon réseau » restent LinkedIn.)
+const MACHINE = new RegExp('^(' + [
+  'pc', 'ordi', 'ordinateur', 'serveurs?', 'leo', 'lion', 'appli', 'applis', 'applications?', 'programmes?', 'logiciels?', 'windows', 'mac', 'macos', 'linux',
+  'navigateur', 'ia', 'cerveau', 'ollama', 'tunnel', 'chrome', 'firefox', 'edge', 'opera', 'brave', 'safari',
+  'whatsapp', 'telegram', 'signal', 'zoom', 'teams', 'skype', 'spotify', 'steam', 'discord', 'vscode', 'code', 'word', 'excel', 'powerpoint', 'docker', 'npm', 'node',
+  'mise', 'maj', 'installation', 'install', 'installeur', 'telechargements?', 'copie', 'sauvegarde', 'synchro', 'synchronisation',
+  'telephone', 'portable', 'smartphone', 'mobile', 'tablette', 'box', 'wifi', 'routeur', 'modem', 'machine', 'imprimante', 'ecran', 'camera', 'bluetooth',
+  'jeu', 'jeux', 'console', 'video', 'musique', 'script', 'build', 'compilation',
+].join('|') + ')$');
 
 export function comprendre(texte) {
   const mots = normaliser(texte).filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));

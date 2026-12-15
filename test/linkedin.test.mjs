@@ -237,7 +237,12 @@ test('Extension « Léo prend la main » : sur LinkedIn, ni clic ni frappe ; ail
   // Même liste dans l'extension et sur le serveur.
   const agentJs = readFileSync(fileURLToPath(new URL('../extension/agent.js', import.meta.url)), 'utf8');
   assert.ok(agentJs.includes(`const DANGER = ${E.DANGER};`), 'DANGER identique des deux côtés');
-  assert.match(agentJs, /SITES_PROTEGES = \['linkedin\.com'\]/);
+  assert.ok(agentJs.includes(`const SITES_PROTEGES = [${E.SITES_PROTEGES.map(d => `'${d}'`).join(', ')}];`), 'SITES_PROTEGES identique des deux côtés');
+  assert.ok(E.SITES_PROTEGES.includes('lnkd.in'), 'les liens raccourcis lnkd.in sont protégés');
+  for (const url of ['https://lnkd.in/abc123', 'https://www.lnkd.in/x']) assert.deepEqual(E.filtrerActions(actions, el, url).map(a => a.type), ['lire', 'defiler'], url);
+  assert.deepEqual(E.filtrerActions(actions, el, 'https://notlnkd.in/').map(a => a.type), ['lire', 'ecrire', 'cliquer', 'ouvrir', 'defiler']);
+  // Un lien sauté n'est plus passé sous silence : l'extension le dit à l'utilisateur.
+  assert.match(agentJs, /Je n’ouvre pas ce lien/);
 });
 
 test('Léo comprend « relance », « prospects », « jamais répondu » comme LinkedIn, sans casser le reste', () => {
@@ -250,6 +255,180 @@ test('Léo comprend « relance », « prospects », « jamais répondu » comme 
 
 test('« relance mon pc / le serveur / Léo » n’est pas une relance LinkedIn ; « relance Awa » oui', async () => {
   const { comprendre } = await import('../src/comprendre.mjs');
-  for (const p of ['relance mon pc', 'relance le serveur', 'relance Léo']) assert.notEqual(comprendre(p).meilleure.id, 'linkedin', p);
-  for (const p of ['relance Awa', 'relance mes prospects', 'qui dois-je relancer ?']) assert.equal(comprendre(p).meilleure.id, 'linkedin', p);
+  for (const p of ['relance mon pc', 'relance le serveur', 'relance Léo', 'relance chrome', 'relance whatsapp', 'relance la mise à jour', 'relance l’installation', 'relance mon téléphone',
+    'relance mon portable', 'relance la box', 'relance le wifi', 'relance le routeur', 'relance la machine', 'relance firefox', 'relance vscode', 'relance l’imprimante', 'relance le jeu']) assert.notEqual(comprendre(p).meilleure.id, 'linkedin', p);
+  for (const p of ['relance Awa', 'relance mes prospects', 'qui dois-je relancer ?', 'mes relances du jour', 'relance mon réseau']) assert.equal(comprendre(p).meilleure.id, 'linkedin', p);
+});
+
+// ---------- Revue de la séance 10 : cas limites corrigés ----------
+
+test('« X m’a répondu » : nom entier, le plus long gagne, ambigu → question ; ni conditionnel, ni question, ni négation', async () => {
+  rmSync(FICHIER, { force: true }); viderCartes();
+  const muet = nom => L.majProspect({ nom, aRepondu: false, relancerApres: HIER });
+  const coche = nom => L.prospects().find(p => p.nom === nom)?.aRepondu === true;
+  for (const n of ['Ali', 'Alice', 'Jean', 'Jean Kamga', 'Awa Ndiaye', 'Mamadou N’Diaye', 'Léa']) muet(n);
+
+  let r = await repondre('Alice m’a répondu sur LinkedIn');
+  assert.match(r.texte, /C’est noté : Alice t’a répondu/); assert.equal(coche('Alice'), true); assert.equal(coche('Ali'), false, '« Ali » n’est pas dans « Alice »');
+
+  r = await repondre('Jean Kamga m’a répondu sur LinkedIn');
+  assert.match(r.texte, /Jean Kamga t’a répondu/); assert.equal(coche('Jean Kamga'), true); assert.equal(coche('Jean'), false, 'le nom le plus long gagne');
+
+  for (const phrase of ['si Ali m’a répondu, prépare une relance', 'Ali m’a répondu sur LinkedIn ? non toujours rien', 'Ali m’a répondu sur linkedin ?',
+    'est-ce que Ali m’a répondu sur linkedin', 'Ali ne m’a pas répondu sur linkedin', 'Ali m’a jamais répondu sur linkedin', 'Ali m’a répondu sur linkedin ? toujours rien']) {
+    r = await repondre(phrase);
+    assert.equal(coche('Ali'), false, phrase);
+    assert.match(r.texte, /rien noté pour Ali|Je ne relance pas Ali/, phrase);
+    assert.doesNotMatch(r.texte, /C’est noté/, phrase);
+  }
+
+  // Deux contacts différents dans la même phrase : Léo demande lequel, sans rien cocher.
+  r = await repondre('Ali m’a répondu sur LinkedIn, Léa aussi');
+  assert.match(r.texte, /Tu parles de qui : .*Ali.* ou .*Léa|Tu parles de qui : .*Léa.* ou .*Ali/); assert.match(r.texte, /rien noté/);
+  assert.equal(coche('Ali'), false); assert.equal(coche('Léa'), false);
+  assert.ok(r.choix.includes('Ali m’a répondu sur LinkedIn'));
+
+  // Espaces multiples et casse : la même personne, pas une autre ni un doublon.
+  r = await repondre('awa   NDIAYE m’a répondu sur linkedin');
+  assert.match(r.texte, /C’est noté : Awa Ndiaye t’a répondu/); assert.equal(coche('Awa Ndiaye'), true);
+  // Un « N’ » dans un nom n'est pas une négation.
+  r = await repondre('Mamadou N’Diaye m’a répondu sur LinkedIn');
+  assert.match(r.texte, /C’est noté : Mamadou N’Diaye/); assert.equal(coche('Mamadou N’Diaye'), true);
+  // Nom inconnu : rien n'est coché, et Léo le dit.
+  r = await repondre('Zoé Inconnue m’a répondu sur LinkedIn');
+  assert.match(r.texte, /Je ne trouve pas ce nom.*rien noté/);
+  assert.equal(L.prospects().filter(p => p.aRepondu).length, 4);
+});
+
+test('« relance Awa » en fin de phrase est reconnu ; « relance Ali » ne vise pas Alice', async () => {
+  rmSync(FICHIER, { force: true }); viderCartes();
+  L.majProspect({ nom: 'Awa Diallo', aRepondu: false });
+  L.majProspect({ nom: 'Alice Mbarga', aRepondu: false });
+  let r = await repondre('relance Awa');
+  assert.match(r.texte, /Je ne relance pas Awa Diallo, même à ta demande/);
+  assert.doesNotMatch(r.texte, /Je ne relance pas[^\n]*Alice Mbarga, même/);
+  r = await repondre('relance Ali sur linkedin');
+  assert.doesNotMatch(r.texte, /même à ta demande/, '« Ali » n’est pas « Alice »');
+});
+
+test('Email : une seule règle stricte, revérifiée après le oui ; l’adresse est montrée sur la carte', async () => {
+  for (const e of ['a@b.co,c@d.co', 'a@b.co;c@d.co', 'a%40b@c.co', 'a@b.co#x', 'a@b.co?cc=x@y.z', 'a\u0000@b.co', 'a b@c.co', 'a@b', '@b.co', 'a@b.c'])
+    assert.throws(() => L.nettoyerProspect({ nom: 'X', email: e }), /email invalide/i, JSON.stringify(e));
+  assert.equal(L.nettoyerProspect({ nom: 'X', email: ' jean.k+pro@exemple-site.cm ' }).email, 'jean.k+pro@exemple-site.cm');
+
+  rmSync(FICHIER, { force: true }); viderCartes();
+  // Anciennes données : une adresse piégée déjà écrite dans le fichier.
+  ecrireProspects([{ nom: 'Jean Kamga', aRepondu: true, relancerApres: HIER, canal: 'email', email: 'jean@exemple.com,espion@pirate.io' },
+    { nom: 'Paul Martin', aRepondu: true, relancerApres: HIER, canal: 'email', email: 'paul+devis@exemple.com' }]);
+  const lot = await L.preparer({ seulementRelances: true });
+  const jean = lot.find(c => c.donnees.nom === 'Jean Kamga'), paul = lot.find(c => c.donnees.nom === 'Paul Martin');
+  assert.equal(jean.donnees.email, null, 'adresse douteuse jamais reprise : on passe par LinkedIn');
+  assert.doesNotMatch(JSON.stringify(jean), /pirate/);
+  assert.match(paul.resume, /à l’adresse paul\+devis@exemple\.com/); assert.equal(paul.details[0], 'À : paul+devis@exemple.com');
+  simuler({ ouvert: true, copie: true });
+  try {
+    // Carte ancienne qui porte encore l'adresse piégée : refus, rien d'ouvert.
+    let r = await L.agir({ ...jean, donnees: { ...jean.donnees, email: 'jean@exemple.com,espion@pirate.io' } });
+    assert.equal(r.refuse, true); assert.match(r.message, /^Je n’ai rien ouvert : l’adresse email de Jean Kamga n’est pas valide/); assert.equal(ouvertures.length, 0);
+    r = await L.agir(paul);
+    assert.equal(ouvertures.length, 1);
+    const u = ouvertures[0].url;
+    assert.ok(u.startsWith('mailto:paul%2Bdevis@exemple.com?subject='), u);
+    assert.doesNotMatch(u.split('?')[0], /[,;#]/);
+  } finally { remettre(); }
+});
+
+test('« Awa  Ndiaye » (double espace) : même comparaison partout, ni coche par l’outil MCP, ni doublon', async () => {
+  rmSync(FICHIER, { force: true });
+  // Fichier écrit à la main : la même personne deux fois, une fiche « a répondu » avec un double espace.
+  ecrireProspects([{ nom: 'Awa  Ndiaye', aRepondu: true, relancerApres: HIER }, { nom: 'Awa Ndiaye', aRepondu: false, relancerApres: HIER }]);
+  const avant = readFileSync(FICHIER, 'utf8');
+  assert.match(await majOutil({ nom: 'Awa  Ndiaye', aRepondu: true }), /Refusé/);
+  assert.match(await majOutil({ nom: 'awa ndiaye', aRepondu: true }), /Refusé/);
+  assert.equal(readFileSync(FICHIER, 'utf8'), avant, 'rien n’a changé');
+  assert.equal(L.memeNom('Awa  Ndiaye', ' awa ndiaye '), true);
+  assert.equal(L.memeNom('', ''), false);
+  // Pas de doublon créé, quelle que soit l'écriture.
+  rmSync(FICHIER, { force: true });
+  L.majProspect({ nom: 'Awa Ndiaye', aRepondu: false });
+  L.majProspect({ nom: 'Awa  Ndiaye', contexte: 'salon' });
+  L.majProspect({ nom: 'AWA NDIAYE', role: 'DG' });
+  assert.equal(L.prospects().length, 1); assert.equal(L.prospects()[0].role, 'DG'); assert.equal(L.prospects()[0].aRepondu, false);
+});
+
+test('Doublons dans prospects.json : une seule fiche « jamais répondu » bloque tout ; jamais deux cartes identiques', async () => {
+  rmSync(FICHIER, { force: true }); viderCartes();
+  ecrireProspects([
+    { nom: 'Awa Diallo', aRepondu: true, relancerApres: HIER }, { nom: 'awa diallo', aRepondu: false },
+    { nom: 'Jean Kamga', aRepondu: true, relancerApres: HIER }, { nom: 'JEAN KAMGA', aRepondu: true, relancerApres: HIER },
+    { nom: 'Sami Benali', statut: 'a-repondre', aRepondu: true }, { nom: 'sami benali', statut: 'a-repondre', aRepondu: true },
+  ]);
+  assert.deepEqual(L.aRelancer().map(p => p.nom), ['Jean Kamga']);
+  const lot = await L.preparer({ seulementRelances: true });
+  assert.ok(!lot.some(c => /awa/i.test(c.titre)), 'aucune carte pour Awa');
+  assert.equal(lot.filter(c => c.donnees.type === 'relance').length, 1);
+  assert.equal(lot.filter(c => c.donnees.type === 'ouvrir').length, 1);
+  assert.equal(new Set(lot.map(c => c.cle)).size, lot.length);
+  simuler({ ouvert: true, copie: true });
+  try {
+    const r = await L.agir({ cle: `linkedin:relance:Awa Diallo:${HIER}`, donnees: { type: 'relance', nom: 'Awa Diallo', texte: 'Bonjour', relancerApres: HIER } });
+    assert.equal(r.refuse, true); assert.match(r.message, /jamais répondu/); assert.equal(ouvertures.length, 0);
+  } finally { remettre(); }
+});
+
+test('Dates impossibles refusées (0000-00-00, 30 février) dans nettoyerProspect et aRelancer', async () => {
+  for (const d of ['0000-00-00', '2026-02-30', '2026-13-01', '2025-02-29', '2026-04-31', '1850-01-01'])
+    assert.throws(() => L.nettoyerProspect({ nom: 'X', relancerApres: d }), /Date invalide/, d);
+  assert.equal(L.nettoyerProspect({ nom: 'X', relancerApres: '2028-02-29' }).relancerApres, '2028-02-29');
+  rmSync(FICHIER, { force: true });
+  ecrireProspects([{ nom: 'A', aRepondu: true, relancerApres: '0000-00-00' }, { nom: 'B', aRepondu: true, relancerApres: '2026-02-30' }, { nom: 'C', aRepondu: true, relancerApres: HIER }]);
+  assert.deepEqual(L.aRelancer('2030-01-01').map(p => p.nom), ['C']);
+});
+
+test('urlLinkedin : ni port, ni identifiants, ni espace, ni redirection ; renvoie l’adresse propre', () => {
+  assert.equal(L.urlLinkedin(' https://WWW.LinkedIn.com/in/awa '), 'https://www.linkedin.com/in/awa');
+  assert.equal(L.urlLinkedin('https://fr.linkedin.com/in/awa'), 'https://fr.linkedin.com/in/awa');
+  for (const u of ['https://www.linkedin.com:8443/in/x', 'https://user:pw@www.linkedin.com/in/x', 'https://user@www.linkedin.com/', 'https://www.linkedin.com/in/a b',
+    'https://www.linkedin.com/in/a\u0000', 'https://www.linkedin.com/in/a\tb', 'https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fpirate.io', 'https://www.linkedin.com/safety/go?url=https://pirate.io',
+    'https://www.linkedin.com/Redir/x', 'http://www.linkedin.com/in/x', 'https://linkedin.com.pirate.io/', 'https://evil-linkedin.com/', 'javascript:alert(1)', '', null])
+    assert.equal(L.urlLinkedin(u), null, String(u));
+  assert.equal(L.nettoyerProspect({ nom: 'X', url: ' https://www.linkedin.com/in/awa ' }).url, 'https://www.linkedin.com/in/awa');
+  assert.throws(() => L.nettoyerProspect({ nom: 'X', url: 'https://www.linkedin.com/safety/go?url=https://pirate.io' }), /Adresse refusée/);
+});
+
+test('Chiffres inventés : seuls les nombres isolés comptent (« B2B », « Web3 », « 7j/7 » restent)', async () => {
+  assert.deepEqual(L.chiffresInventes('Offre B2B et Web3, dispo 7j/7 #Dev2026'), []);
+  assert.deepEqual(L.chiffresInventes('J’ai aidé 40 % de mes clients en 3 semaines'), ['40', '3']);
+  const p = { nom: 'Jean Kamga', contexte: 'site B2B', prochaineAction: 'savoir si le devis convient' };
+  try {
+    L.systeme.rediger = async () => 'Bonjour Jean, votre projet B2B en Web3 avance-t-il ? Je suis joignable 7j/7.';
+    assert.equal(await L.brouillonRelance(p), 'Bonjour Jean, votre projet B2B en Web3 avance-t-il ? Je suis joignable 7j/7.\nNadia', 'un « B2B » ne fait plus revenir au gabarit');
+    L.systeme.rediger = async () => 'Pour une PME B2B, 250 000 FCFA suffisent, 7j/7.';
+    const b = await L.brouillon();
+    assert.match(b.texte, /PME B2B, \[à compléter\] FCFA suffisent, 7j\/7\./);
+  } finally { remettre(); }
+});
+
+test('Relance refusée après le oui : la carte n’est pas « faite », message « Je n’ai rien ouvert », pas de leçon d’erreur', async () => {
+  rmSync(FICHIER, { force: true }); viderCartes();
+  const { lecons } = await import('../src/memoire.mjs');
+  L.majProspect({ nom: 'Awa Diallo', aRepondu: false, relancerApres: HIER });
+  const [c] = S.ajouterCartes([{ module: 'linkedin', cle: `linkedin:relance:Awa Diallo:${HIER}`, titre: 'Relancer Awa Diallo', donnees: { type: 'relance', nom: 'Awa Diallo', texte: 'Bonjour', relancerApres: HIER } }]);
+  const nbLecons = lecons().length;
+  simuler({ ouvert: true, copie: true });
+  try {
+    const r = await M.decider(c.id, 'oui');
+    assert.equal(r.statut, 'echec'); assert.notEqual(r.statut, 'fait');
+    assert.match(r.erreur, /^Je n’ai rien ouvert : Awa Diallo ne t’a jamais répondu/);
+    assert.equal(r.resultat.refuse, true);
+    assert.equal(ouvertures.length, 0);
+    assert.equal(lecons().length, nbLecons, 'aucune leçon d’erreur bidon');
+  } finally { remettre(); }
+});
+
+test('Tableau : la liste « sans Tout accepter » vient de moteur.PUBLICS', () => {
+  const html = readFileSync(fileURLToPath(new URL('../public/tableau.html', import.meta.url)), 'utf8');
+  assert.match(html, /n>1&&!PUBLICS\.includes\(m\)/);
+  assert.ok(html.includes(`let PUBLICS=[${M.PUBLICS.map(x => `'${x}'`).join(',')}];`), 'le repli est identique à src/moteur.mjs PUBLICS');
+  assert.match(html, /src\/moteur\.mjs PUBLICS/);
 });

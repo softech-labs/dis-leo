@@ -309,8 +309,9 @@ async function majProspectOutil(args = {}) {
   const L = await import('./modules/linkedin.mjs');
   const { historique, ...reste } = args || {};
   if (reste.aRepondu === true) {
-    const avant = L.prospects().find(x => x.nom.trim().toLowerCase() === String(reste.nom || '').trim().toLowerCase());
-    if (avant?.aRepondu !== true) return `Refusé : je ne peux pas marquer ${String(reste.nom || 'ce contact').slice(0, 120)} comme « a répondu ». Seul l’utilisateur peut le dire, en écrivant à Léo « ${String(reste.nom || 'X').slice(0, 120)} m’a répondu sur LinkedIn ». Rien n’a été changé.`;
+    // Même comparaison des noms que partout ailleurs (casse, espaces multiples) ; une seule fiche « jamais répondu » suffit à refuser.
+    const memes = L.prospects().filter(x => L.memeNom(x.nom, reste.nom));
+    if (!memes.length || memes.some(x => x.aRepondu !== true)) return `Refusé : je ne peux pas marquer ${String(reste.nom || 'ce contact').slice(0, 120)} comme « a répondu ». Seul l’utilisateur peut le dire, en écrivant à Léo « ${String(reste.nom || 'X').slice(0, 120)} m’a répondu sur LinkedIn ». Rien n’a été changé.`;
   }
   let p;
   try { p = L.majProspect(reste); } catch (e) { return `Refusé : ${e.message} Rien n’a été changé.`; }
