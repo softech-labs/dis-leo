@@ -2,12 +2,12 @@
 // et le tableau affiche la vraie raison.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.MANDAT_DIR = mkdtempSync(join(tmpdir(), 'mandat-claude-etat-'));
-const { etat, lireEtat, premiereLigne } = await import('../src/claude-equipe.mjs');
+const { etat, lireEtat, premiereLigne, modeleClaude } = await import('../src/claude-equipe.mjs');
 
 // Faux « claude » : rend les réponses prévues, dans l'ordre, et compte les appels.
 function faux(...reponses) {
@@ -62,4 +62,20 @@ test('etat : deux demandes en même temps = une seule vérification', async () =
   const [a, b] = await Promise.all([etat(true, f), etat(true, f)]);
   assert.equal(a, b);
   assert.equal(f.appels, 2);
+});
+
+test('modeleClaude : « sonnet » par défaut, réglable, valeur bizarre refusée', () => {
+  assert.equal(modeleClaude(), 'sonnet'); // crée aussi config.json s'il manque
+  const cfg = join(process.env.MANDAT_DIR, 'config.json');
+  const avant = readFileSync(cfg, 'utf8');
+  writeFileSync(cfg, JSON.stringify({ ...JSON.parse(avant), claude: { modele: 'opus' } }));
+  assert.equal(modeleClaude(), 'opus');
+  writeFileSync(cfg, JSON.stringify({ ...JSON.parse(avant), claude: { modele: 'opus & calc' } }));
+  assert.equal(modeleClaude(), 'sonnet');
+  writeFileSync(cfg, avant);
+});
+
+test('aucun identifiant de modèle Claude écrit en dur dans src/', () => {
+  const fichiers = readdirSync('src', { recursive: true }).filter(f => String(f).endsWith('.mjs'));
+  for (const f of fichiers) assert.doesNotMatch(readFileSync(join('src', String(f)), 'utf8'), /claude-(sonnet|opus|haiku)-\d/, String(f));
 });
