@@ -1,0 +1,40 @@
+{
+  "seance": 8,
+  "date": "2026-12-15",
+  "sujet": "Journal des erreurs dans le dossier de données et sa page dans les Paramètres",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Quand le moteur et l'interface peuvent avancer en même temps, écris d'abord le contrat de l'API (routes et forme des réponses), puis donne un worktree à chaque dev.",
+        "Un journal sert à l'utilisateur : il ne doit noter que les vraies pannes, pas les erreurs de saisie normales.",
+        "Après la fusion des deux branches, relance tous les tests avant de passer au testeur."
+      ],
+      "piege": "Brancher le journal sur le catch global sans filtre : « Projet introuvable. » remplissait le journal de bruit.",
+      "exemple": "GET /api/erreurs → { erreurs: [{ id, quand, source, message, pile, nb, derniere }], total }."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Provoque de vraies erreurs sur le vrai serveur (route qui plante, promesse rejetée, module qui échoue) et regarde ce qui arrive dans le journal.",
+        "Teste une rafale de 1000 erreurs : le serveur ne doit pas ralentir, et le fichier ne doit pas grossir sans limite.",
+        "Vérifie qu'un message contenant <script> s'affiche comme du texte."
+      ],
+      "piege": "Écrire le fichier à chaque erreur : 1000 erreurs prenaient 2 s. On regroupe les écritures (au plus une par seconde).",
+      "exemple": "1000 fois la même erreur → une seule ligne « ×1000 », 2 écritures sur le disque."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Avant d'écrire une erreur, masque les secrets : Bearer, ?key=, user:mdp@ dans les adresses, clés Google/GitHub/Hugging Face/Slack, JWT, en-têtes x-api-key.",
+        "Remplace le dossier personnel par ~, y compris la forme courte Windows (C:\\Users\\PRENOM~1).",
+        "Le bouton « Copier pour signaler » montre d'abord le texte : l'utilisateur vérifie avant de l'envoyer."
+      ],
+      "piege": "Une vraie erreur fetch de Node contient l'adresse complète, avec identifiant et mot de passe.",
+      "exemple": "« https://bob:Secret123@api.exemple.com » devient « https://[identifiants masqués]@api.exemple.com »."
+    }
+  ]
+}
