@@ -13,7 +13,7 @@ import { VERSION } from '../src/version.mjs';
 
 const [cmd = 'tableau', ...args] = process.argv.slice(2);
 
-const AIDE = `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
+const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
 
   leo tableau                 ouvre le tableau de décisions (http://127.0.0.1:4747)
   leo pc <dossier>            cherche doublons et gros fichiers oubliés
@@ -61,7 +61,7 @@ try {
   else if (cmd === 'cle-mcp') console.log(`Conseillé : adresse http://127.0.0.1:4747/mcp avec l'en-tête « Authorization: Bearer ${cleMcp()} »\nChatGPT (sans en-tête) : http://127.0.0.1:4747/mcp/${cleMcp()}\nGarde la clé secrète : elle donne accès à tes espaces autorisés.`);
   else if (cmd === 'economies') { const e = economies(); console.log(`${e.appels} appel(s), ${e.cache} réponse(s) en cache, ~${e.jetonsEvites} jetons évités.`); }
   else if (cmd === 'reseau') console.log('Connexion : ' + await qualite({ force: true }));
-  else console.log(AIDE);
+  else console.log(AIDE());
 } catch (e) {
   console.error('Erreur : ' + (e.message || e));
   process.exitCode = 1;

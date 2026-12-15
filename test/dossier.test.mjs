@@ -10,36 +10,41 @@ const NOUVEAU = join(MAISON, '.disleo');
 const ANCIEN = join(MAISON, '.mandat');
 
 // Faux disque : un ensemble de chemins qui « existent », et la liste des renommages faits.
-function fauxDisque(chemins, { echec } = {}) {
-  const la = new Set(chemins);
-  const renommages = [];
+function fauxDisque(chemins, { echec, fichiers = [], vides = [], course = false } = {}) {
+  const la = new Set(chemins), estFichier = new Set(fichiers), sontVides = new Set(vides);
+  const renommages = [], retires = [];
   return {
-    la, renommages,
+    la, renommages, retires,
     existe: (p) => la.has(p),
+    estDossier: (p) => la.has(p) && !estFichier.has(p),
+    vide: (p) => sontVides.has(p),
+    retirer: (p) => { retires.push(p); la.delete(p); },
     renommer: (a, b) => {
+      if (course) { la.delete(a); la.add(b); const e = new Error('déjà fait'); e.code = 'ENOENT'; throw e; } // un autre Léo a été plus rapide
       if (echec) { const e = new Error('verrouillé'); e.code = echec; throw e; }
       renommages.push([a, b]); la.delete(a); la.add(b);
     },
   };
 }
+const options = d => ({ env: {}, maison: MAISON, existe: d.existe, renommer: d.renommer, estDossier: d.estDossier, vide: d.vide, retirer: d.retirer });
 
 test('Dossier : rien n\'existe → ~/.disleo, aucun renommage', () => {
   const d = fauxDisque([]);
-  const r = choisirDossier({ env: {}, maison: MAISON, existe: d.existe, renommer: d.renommer });
+  const r = choisirDossier(options(d));
   assert.deepEqual(r, { chemin: NOUVEAU, migre: false, erreur: null });
   assert.equal(d.renommages.length, 0);
 });
 
 test('Dossier : seulement l\'ancien ~/.mandat → renommé en ~/.disleo', () => {
   const d = fauxDisque([ANCIEN]);
-  const r = choisirDossier({ env: {}, maison: MAISON, existe: d.existe, renommer: d.renommer });
+  const r = choisirDossier(options(d));
   assert.deepEqual(r, { chemin: NOUVEAU, migre: true, erreur: null });
   assert.deepEqual(d.renommages, [[ANCIEN, NOUVEAU]]);
 });
 
 test('Dossier : renommage refusé (EPERM) → on garde ~/.mandat, erreur notée, rien supprimé', () => {
   const d = fauxDisque([ANCIEN], { echec: 'EPERM' });
-  const r = choisirDossier({ env: {}, maison: MAISON, existe: d.existe, renommer: d.renommer });
+  const r = choisirDossier(options(d));
   assert.equal(r.chemin, ANCIEN);
   assert.equal(r.migre, false);
   assert.equal(r.erreur, 'EPERM');
@@ -49,7 +54,7 @@ test('Dossier : renommage refusé (EPERM) → on garde ~/.mandat, erreur notée,
 
 test('Dossier : les deux existent → ~/.disleo, l\'ancien n\'est pas touché', () => {
   const d = fauxDisque([ANCIEN, NOUVEAU]);
-  const r = choisirDossier({ env: {}, maison: MAISON, existe: d.existe, renommer: d.renommer });
+  const r = choisirDossier(options(d));
   assert.deepEqual(r, { chemin: NOUVEAU, migre: false, erreur: null });
   assert.equal(d.renommages.length, 0);
   assert.ok(d.la.has(ANCIEN));
@@ -82,4 +87,25 @@ test('Dossier : vrai disque — config.json de ~/.mandat se retrouve dans ~/.dis
   // Deuxième démarrage : rien ne bouge.
   const r2 = choisirDossier({ env: {}, maison, existe: existsSync, renommer: renameSync });
   assert.deepEqual(r2, { chemin: join(maison, '.disleo'), migre: false, erreur: null });
+});
+
+test('Dossier : ~/.mandat est un FICHIER → on n’y touche pas', () => {
+  const d = fauxDisque([ANCIEN], { fichiers: [ANCIEN] });
+  const r = choisirDossier(options(d));
+  assert.deepEqual(r, { chemin: NOUVEAU, migre: false, erreur: null });
+  assert.equal(d.renommages.length, 0);
+});
+
+test('Dossier : deux Léo démarrent ensemble → le second suit le renommage du premier', () => {
+  const d = fauxDisque([ANCIEN], { course: true });
+  const r = choisirDossier(options(d));
+  assert.deepEqual(r, { chemin: NOUVEAU, migre: false, erreur: null });
+});
+
+test('Dossier : un ~/.disleo vide créé trop tôt ne cache pas les anciennes données', () => {
+  const d = fauxDisque([ANCIEN, NOUVEAU], { vides: [NOUVEAU] });
+  const r = choisirDossier(options(d));
+  assert.equal(r.migre, true);
+  assert.deepEqual(d.retires, [NOUVEAU]);
+  assert.deepEqual(d.renommages, [[ANCIEN, NOUVEAU]]);
 });

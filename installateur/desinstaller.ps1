@@ -9,10 +9,13 @@ Get-CimInstance Win32_Process -Filter "Name='wscript.exe'" | Where-Object { $_.C
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo'
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo' -Recurse -Force
 foreach ($lieu in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) { Remove-Item (Join-Path $lieu 'Dis Léo.lnk') -Force }
-$donnees = @(
-  (Join-Path $env:USERPROFILE '.disleo'),
-  (Join-Path $env:USERPROFILE '.mandat')  # ancien nom, s'il n'a pas encore été renommé
-) | Where-Object { Test-Path $_ }
+$donnees = @()
+if ($env:USERPROFILE) {  # sans dossier utilisateur connu, on ne propose de supprimer aucune donnée
+  $donnees = @(
+    (Join-Path $env:USERPROFILE '.disleo'),
+    (Join-Path $env:USERPROFILE '.mandat')  # ancien nom, s'il n'a pas encore été renommé
+  ) | Where-Object { Test-Path $_ -PathType Container }
+}
 if ($donnees) {
   $g = [Windows.Forms.MessageBox]::Show("Garder tes réglages et la mémoire de Léo ?`n(Oui : si tu le réinstalles, il se souviendra de toi.)", 'Dis Léo', 'YesNo', 'Question')
   if ($g -eq 'No') { foreach ($d in $donnees) { Remove-Item $d -Recurse -Force } }
