@@ -37,7 +37,8 @@ Réglages : ${dossier()}/config.json`;
 
 try {
   const voirVersion = ['--version', '-v', 'version'].includes(cmd);
-  if (!voirVersion) config(); // crée config.json au premier lancement
+  // crée config.json au premier lancement (sauf pour version et nettoyer-secrets, qui ne doivent rien créer)
+  if (!voirVersion && cmd !== 'nettoyer-secrets') config();
   if (voirVersion) console.log(`Dis Léo ${VERSION}`);
   else if (cmd === 'tableau') {
     const port = Number(process.env.PORT) || 4747;
