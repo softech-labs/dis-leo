@@ -111,7 +111,7 @@ export function planOrganiser(id) {
   const p = lire(id), d = p.dossier;
   const manquent = TYPES[p.type].dossiers.filter(s => !existsSync(join(d, s)));
   if (p.type === 'logiciel') {
-    const docs = ['README.md', 'PLAN.md', '.gitignore'].filter(f => !existsSync(join(d, f)));
+    const docs = FICHIERS_CREABLES.filter(f => !existsSync(join(d, f)));
     return { projet: p, mouvements: [], manquent: [...manquent.filter(s => ['docs', 'tests'].includes(s)), ...docs], note: 'Projet de code : je ne déplace aucun fichier (ça casserait les imports). Je propose seulement ce qui manque.' };
   }
   const mouvements = [];
