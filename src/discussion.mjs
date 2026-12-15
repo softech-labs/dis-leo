@@ -657,13 +657,16 @@ async function repondreBrut(message) {
       const Pj = await import('./projets.mjs'), S = await import('./sessions.mjs');
       const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.courante()) && Pj.lire(S.projetDe(S.courante())));
       if (!pr) return { texte: 'Quel projet ? Dis « organise le projet » suivi de son nom, ou ouvre d’abord le projet.', humeur: 'question' };
-      const pl = Pj.planOrganiser(pr.id);
-      if (!pl.mouvements.length && !pl.manquent.length) return { texte: `« ${pr.nom} » est déjà bien rangé.`, humeur: 'joie' };
-      const lignes = [...pl.manquent.map(x => `＋ ${x}`), ...pl.mouvements.slice(0, 25).map(x => `→ ${x.nom}  ⟶  ${x.dossier}/`)];
-      return { texte: `Voici ce que je propose pour « ${pr.nom} »${pl.note ? ` (${pl.note})` : ''} :\n${lignes.join('\n')}${pl.mouvements.length > 25 ? `\n… et ${pl.mouvements.length - 25} autre(s)` : ''}\n\nRien n’est supprimé, et tout s’annule avec « remets comme avant ».`, formulaire: { question: 'J’applique ?', choix: [{ label: 'Oui, organise', valeur: `projet ${pr.id} : appliquer l’organisation` }, { label: 'Non, laisse comme ça', valeur: 'D’accord, je ne touche à rien' }], autre: 'Autre chose ? Dis-moi…' }, humeur: 'explique' };
+      try {
+        const { proposer } = await import('./modules/projets.mjs');
+        const c = await proposer(pr.id);
+        if (!c) return { texte: `« ${pr.nom} » est déjà bien rangé.`, humeur: 'joie' };
+        const note = pr.type === 'logiciel' ? ' (projet de code : je ne déplace aucun fichier, ça casserait les imports ; je propose seulement ce qui manque)' : '';
+        return { texte: `Voici ce que je propose pour « ${pr.nom} »${note} :\n${c.details.slice(0, 25).join('\n')}${c.details.length > 25 ? `\n… et ${c.details.length - 25} autre(s)` : ''}\n\nRien ne bouge avant ton oui sur la carte. Rien n’est supprimé, et tout s’annule avec « remets comme avant ».`, carte: c.id, humeur: 'explique' };
+      } catch (e) { return { texte: e.message, humeur: 'desole' }; }
     }
-    const ap = /^projet ([\w-]+) : appliquer l.organisation$/i.exec(t);
-    if (ap) { const Pj = await import('./projets.mjs'); const r = await Pj.appliquerOrganisation(ap[1]); return { texte: `C’est fait : ${r.deplaces} fichier(s) rangé(s)${r.crees.length ? `, ${r.crees.length} élément(s) créé(s)` : ''}. Dis « remets comme avant » pour annuler.`, ouvrirProjet: ap[1], humeur: 'joie' }; }
+    // Ancienne phrase d'action : elle ne déplace plus rien, tout passe par la carte et ton oui.
+    if (/^projet ([\w-]+) : appliquer l.organisation$/i.test(t)) return { texte: 'Pour organiser un projet, je passe maintenant par une carte : dis « organise le projet » suivi de son nom, puis dis oui sur la carte.', humeur: 'explique' };
     if (/^d.accord, je ne touche [àa] rien$/i.test(t)) return { texte: 'Je ne touche à rien.', humeur: 'content' };
   }
   // ---------- Mails : Léo rédige, trouve les pièces jointes, dépose le brouillon (il n'envoie jamais) ----------

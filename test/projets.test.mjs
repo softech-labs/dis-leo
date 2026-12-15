@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync, unlinkSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -14,6 +14,11 @@ const S = await import('../src/sessions.mjs');
 const K = await import('../src/skills.mjs');
 const A = await import('../src/artefacts.mjs');
 const { repondre } = await import('../src/discussion.mjs');
+const { decider } = await import('../src/moteur.mjs');
+const { cartes, lireJson, ecrireJson } = await import('../src/store.mjs');
+const Mod = await import('../src/modules/projets.mjs');
+const { router } = await import('../src/api-parametres.mjs');
+const carte = id => cartes().find(c => c.id === id);
 
 test('Projet : créé avec une structure pro, un README et un PLAN', async () => {
   const r = await repondre('crée le projet « Vlog Kribi »');
@@ -24,16 +29,90 @@ test('Projet : créé avec une structure pro, un README et un PLAN', async () =>
   assert.match(S.contexteSession('', r.session), /PROJET « Vlog Kribi »/);
 });
 
-test('Projet : Léo range ce qui traîne, et on peut annuler', async () => {
+test('Projet : Léo montre une carte sans rien bouger, range après le oui, et on peut annuler', async () => {
   const p = Pj.trouver('Vlog Kribi');
   for (const f of ['plage.mp4', 'musique.mp3', 'final v2.mp4', 'idee.txt']) writeFileSync(join(p.dossier, f), 'x');
   const plan = await repondre('organise le projet Vlog Kribi');
   assert.match(plan.texte, /plage\.mp4\s+⟶\s+01-Rushes/);
-  const ok = await repondre(plan.formulaire.choix[0].valeur);
-  assert.match(ok.texte, /4 fichier/);
+  assert.equal(plan.formulaire, undefined, 'plus de formulaire texte : on passe par la carte');
+  const c = carte(plan.carte);
+  assert.equal(c.module, 'projets'); assert.equal(c.statut, 'attente'); assert.equal(c.donnees.mouvements.length, 4);
+  for (const f of ['plage.mp4', 'musique.mp3', 'final v2.mp4', 'idee.txt']) assert.ok(existsSync(join(p.dossier, f)), 'rien ne bouge avant le oui : ' + f);
+  const fin = await decider(plan.carte, 'oui');
+  assert.equal(fin.statut, 'fait'); assert.match(fin.resultat.message, /4 fichier/);
   assert.ok(existsSync(join(p.dossier, '05-Exports', 'final v2.mp4')) && existsSync(join(p.dossier, '02-Sons-et-musiques', 'musique.mp3')));
+  const a = await repondre('remets comme avant');
+  assert.match(a.texte, /Annulé/);
+  for (const f of ['plage.mp4', 'musique.mp3', 'final v2.mp4', 'idee.txt']) assert.ok(existsSync(join(p.dossier, f)), 'revenu : ' + f);
+  assert.ok(existsSync(join(p.dossier, '01-Rushes')), 'la structure du projet (créée avant) reste en place');
+});
+
+test('Projet : seul ce qui est sur la carte bouge (ajouté après : non ; supprimé ou modifié après : sauté)', async () => {
+  const d = join(TMP, 'diane'); mkdirSync(d);
+  const p = Pj.creer({ nom: 'Mission Diane', type: 'client', dossier: d });
+  for (const f of ['devis.pdf', 'facture.pdf', 'notes.txt']) writeFileSync(join(d, f), 'x');
+  const plan = await repondre('organise le projet Mission Diane');
+  assert.equal(carte(plan.carte).donnees.mouvements.length, 3);
+  unlinkSync(join(d, 'facture.pdf'));             // supprimé après la carte
+  writeFileSync(join(d, 'contrat.pdf'), 'x');     // ajouté après la carte
+  appendFileSync(join(d, 'notes.txt'), 'modifié'); // changé après la carte
+  const fin = await decider(plan.carte, 'oui');
+  assert.equal(fin.statut, 'verifier'); assert.match(fin.resultat.message, /modifié depuis la carte/);
+  assert.ok(existsSync(join(d, '01-Contrat-et-devis', 'devis.pdf')));
+  assert.ok(existsSync(join(d, 'contrat.pdf')), 'un fichier arrivé après la carte ne bouge pas');
+  assert.ok(existsSync(join(d, 'notes.txt')), 'un fichier modifié après la carte ne bouge pas');
   await repondre('remets comme avant');
-  assert.ok(existsSync(join(p.dossier, 'plage.mp4')));
+  assert.ok(existsSync(join(d, 'devis.pdf')));
+  Pj.oublier(p.id);
+});
+
+test('Projet : refus si le projet a changé de dossier, n’existe plus ou vise un dossier système ; nouvelle demande = ancienne carte retirée', async () => {
+  const d = join(TMP, 'kola'); mkdirSync(d);
+  const p = Pj.creer({ nom: 'Etudes Kola', type: 'etudes', dossier: d });
+  writeFileSync(join(d, 'cours chapitre 1.pdf'), 'x');
+  const premiere = await repondre('organise le projet Etudes Kola');
+  const seconde = await repondre('organise le projet Etudes Kola');
+  assert.equal(carte(premiere.carte).statut, 'efface');
+  assert.equal((await decider(premiere.carte, 'oui')).statut, 'efface', 'une carte remplacée ne fait plus rien');
+  assert.ok(existsSync(join(d, 'cours chapitre 1.pdf')));
+  // le projet pointe maintenant ailleurs : la carte est refusée
+  const ailleurs = join(TMP, 'kola-2'); mkdirSync(ailleurs);
+  ecrireJson('projets.json', lireJson('projets.json', []).map(x => x.id === p.id ? { ...x, dossier: ailleurs } : x));
+  const fin = await decider(seconde.carte, 'oui');
+  assert.equal(fin.statut, 'echec'); assert.match(fin.erreur, /ne pointe plus/);
+  assert.ok(existsSync(join(d, 'cours chapitre 1.pdf')));
+  const c = carte(seconde.carte);
+  ecrireJson('projets.json', lireJson('projets.json', []).map(x => x.id === p.id ? { ...x, dossier: d } : x));
+  const win = process.platform === 'win32';
+  const sys = win ? (process.env.SystemRoot || 'C:\\Windows') : '/etc';
+  await assert.rejects(Mod.agir({ ...c, donnees: { ...c.donnees, racine: sys } }), /Je ne touche pas à ce dossier/);
+  Pj.oublier(p.id);
+  await assert.rejects(Mod.agir(c), /n’existe plus/);
+  assert.ok(existsSync(join(d, 'cours chapitre 1.pdf')));
+});
+
+test('Projet : l’ancienne phrase et la route /appliquer ne déplacent plus rien (elles mènent à la carte)', async () => {
+  const d = join(TMP, 'clip'); mkdirSync(d);
+  const p = Pj.creer({ nom: 'Clip Douala', type: 'video', dossier: d });
+  writeFileSync(join(d, 'rush1.mp4'), 'x');
+  const r = await repondre(`projet ${p.id} : appliquer l’organisation`);
+  assert.match(r.texte, /carte/); assert.equal(r.carte, undefined);
+  assert.ok(existsSync(join(d, 'rush1.mp4')));
+  const json = (code, corps) => ({ code, corps });
+  const api = (m, action) => router({ method: m }, new URL(`http://x/api/projets/${p.id}/${action}`), json, async () => ({}));
+  const ap = await api('POST', 'appliquer');
+  assert.equal(ap.code, 200); assert.ok(ap.corps.carte); assert.equal(carte(ap.corps.carte).statut, 'attente');
+  assert.ok(existsSync(join(d, 'rush1.mp4')), 'la route prépare une carte, elle n’agit pas');
+  const lu = await api('GET', 'organiser');
+  assert.equal(lu.corps.mouvements.length, 1, 'la lecture du plan marche toujours');
+  Pj.oublier(p.id);
+});
+
+test('Projet : créer un projet dans un dossier système est refusé', () => {
+  const sys = process.platform === 'win32' ? (process.env.SystemRoot || 'C:\\Windows') : '/etc';
+  assert.throws(() => Pj.creer({ nom: 'Pirate', dossier: sys }), /Je ne crée pas de projet dans ce dossier/);
+  assert.equal(Pj.trouver('Pirate'), undefined);
+  assert.throws(() => Pj.creer({ nom: 'Pirate 2', dossier: process.env.MANDAT_DIR }), /dossier de Léo/);
 });
 
 test('Projet de code : Léo ne déplace jamais les fichiers', () => {
@@ -41,6 +120,27 @@ test('Projet de code : Léo ne déplace jamais les fichiers', () => {
   const p = Pj.creer({ nom: 'Mon app', dossier: d });
   assert.equal(p.type, 'logiciel');
   assert.equal(Pj.planOrganiser(p.id).mouvements.length, 0);
+});
+
+test('Projet de code : la carte ne déplace rien ; l’annulation retire ce qui a été créé, sauf ce que tu as modifié', async () => {
+  const p = Pj.trouver('Mon app'), d = p.dossier;
+  unlinkSync(join(d, 'README.md')); unlinkSync(join(d, 'PLAN.md'));
+  const plan = await repondre('organise le projet Mon app');
+  const c = carte(plan.carte);
+  assert.equal(c.donnees.mouvements.length, 0);
+  assert.ok(!existsSync(join(d, 'README.md')), 'rien n’est créé avant le oui');
+  const fin = await decider(plan.carte, 'oui');
+  assert.equal(fin.statut, 'fait');
+  for (const x of ['README.md', 'PLAN.md', '.gitignore', 'docs', 'tests']) assert.ok(existsSync(join(d, x)), x);
+  assert.deepEqual(readdirSync(d).filter(x => ['package.json', 'index.js'].includes(x)).sort(), ['index.js', 'package.json']);
+  appendFileSync(join(d, 'PLAN.md'), '- [ ] J2 — à moi\n');
+  writeFileSync(join(d, 'tests', 'a.test.js'), '');
+  const a = await repondre('remets comme avant');
+  for (const x of ['README.md', '.gitignore', 'docs']) assert.ok(!existsSync(join(d, x)), 'retiré : ' + x);
+  assert.ok(existsSync(join(d, 'PLAN.md')) && /à moi/.test(readFileSync(join(d, 'PLAN.md'), 'utf8')), 'un fichier modifié depuis reste');
+  assert.ok(existsSync(join(d, 'tests', 'a.test.js')), 'un dossier plus vide reste');
+  assert.match(a.texte, /Je laisse .*PLAN\.md/);
+  assert.ok(existsSync(join(d, 'index.js')) && existsSync(join(d, 'package.json')));
 });
 
 test('Skills de base installées et classées ; artefacts versionnés', () => {
