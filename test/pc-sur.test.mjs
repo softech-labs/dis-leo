@@ -217,11 +217,13 @@ test('11. Carte doublon : au moment d’agir, chaque copie est revérifiée (dé
   assert.match(r4.message, /je ne touche à aucune copie/);
   assert.ok(carte.donnees.deplacer.every(f => existsSync(f)));
 
-  // Ancienne carte sans empreinte notée : l’empreinte de la clé sert ; sans aucune, on refuse.
+  // Ancienne carte (faite avant la séance 9) sans original noté : on refuse, même si l’original a disparu.
   ecrireCopies(); carte = await prendre();
   const { garder, empreinte, ...ancien } = carte.donnees;
+  rmSync(garder);
   const r5 = await pc.agir({ ...carte, donnees: ancien, choix: 'definitif', confirme: true });
-  assert.match(r5.message, /2 fichier\(s\) supprimé/);
+  assert.match(r5.message, /trop ancienne/);
+  assert.ok(carte.donnees.deplacer.every(f => existsSync(f)), 'aucune copie supprimée');
   ecrireCopies();
   const r6 = await pc.agir({ cle: 'doublons-choisis:x', titre: 't', choix: 'definitif', confirme: true, donnees: { racine: d, deplacer: [join(d, 'a (2).iso')] } });
   assert.match(r6.message, /trop ancienne/);
@@ -231,6 +233,7 @@ test('11. Carte doublon : au moment d’agir, chaque copie est revérifiée (dé
 test('12. Windows simulé : chemins réseau, d’appareil et flux cachés NTFS refusés', () => {
   for (const [c, raison] of [
     ['\\\\serveur\\partage\\Downloads', /réseau/], ['//serveur/partage', /réseau/], ['\\\\localhost\\C$\\Users\\Awa', /réseau/],
+    ['\\\\?\\C:', /racine/], ['\\\\?\\C:\\', /racine/],
     ['\\\\?\\UNC\\serveur\\partage', /réseau/], ['\\\\.\\PhysicalDrive0', /appareil/], ['\\\\.\\C:\\Users\\Awa', /appareil/],
     ['\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy1', /appareil/], ['\\\\?\\Volume{1234}\\', /appareil/],
     ['C:\\Users\\Awa\\Downloads\\a.txt:secret', /flux/], ['C:\\Users\\Awa\\Downloads\\a.txt::$DATA', /flux/], ['C:\\Users\\Awa\\Down:loads', /flux/],

@@ -65,7 +65,7 @@ export function dossierInterdit(chemin, o = {}) {
   if (!chemin || typeof chemin !== 'string') return 'un chemin vide';
   const special = cheminSpecial(chemin, plateforme);
   if (special) return special;
-  if (plateforme === 'win32' && /^[a-z]:[\\/.]*$/i.test(chemin.trim())) return 'la racine d’un disque'; // « C: » seul
+  if (plateforme === 'win32' && /^[a-z]:[\\/.]*$/i.test(chemin.trim().replace(/^[\\/]{2}\?[\\/]/, ''))) return 'la racine d’un disque'; // « C: » ou « \\?\C: » seul
   const P = outils(plateforme);
   const formes = [normaliser(chemin, plateforme)];
   if (plateforme === process.platform) { try { formes.push(normaliser(realpathSync.native(P.resolve(chemin)), plateforme)); } catch {} }

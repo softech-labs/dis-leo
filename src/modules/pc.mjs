@@ -111,7 +111,9 @@ const estCarteDoublon = c => !!c.donnees?.empreinte || /^doublons?(-choisis)?:/.
 async function reverifierCopies(carte, liste, lire, nonDeplaces) {
   const attendue = empreinteAttendue(carte), garder = carte.donnees?.garder;
   if (!attendue) return { refus: 'Cette carte est trop ancienne pour que je revérifie les copies. Relance « fais de la place » : je ne touche à rien.' };
-  if (garder) {
+  // Sans original noté (anciennes cartes), on ne peut pas vérifier qu'une copie reste : on ne touche à rien.
+  if (!garder) return { refus: 'Cette carte est trop ancienne pour que je vérifie le fichier gardé. Relance « fais de la place » : je ne touche à rien.' };
+  {
     let ok = false;
     try { ok = !liste.includes(garder) && existsSync(garder) && await lire(garder) === attendue; } catch {}
     if (!ok) return { refus: 'Le fichier que je devais garder a changé ou a disparu depuis la carte : je ne touche à aucune copie. Relance l’analyse si tu veux.' };

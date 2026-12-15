@@ -207,6 +207,9 @@ function posterVersIp(url, ip) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(corps) },
     }, res => { res.resume(); ok({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300 }); }); // jamais de redirection suivie
     req.on('timeout', () => req.destroy(new Error('délai dépassé')));
+    // Délai maximum, même si le serveur envoie sa réponse au goutte-à-goutte.
+    const limite = setTimeout(() => req.destroy(new Error('délai dépassé')), 15_000); limite.unref?.();
+    req.on('close', () => clearTimeout(limite));
     req.on('error', ko);
     req.end(corps);
   });
