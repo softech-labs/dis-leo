@@ -27,7 +27,9 @@ test('hors Windows : rien ne change et le shell est coupé', () => {
 test('Windows : npx est trouvé dans le PATH et lancé par cmd.exe sans shell', () => {
   assert.equal(trouver('npx', { plateforme: 'win32', env: ENV, existe }).toLowerCase(), 'c:\\nodejs\\npx.cmd');
   const r = win('npx', ['-y', 'mcp-remote'], { shell: true, windowsHide: true });
-  assert.equal(r.cmd, 'C:\\Windows\\System32\\cmd.exe');
+  // Sur un vrai Windows, cmd.exe vient du ComSpec du PC (ex. « system32 » en minuscules).
+  const comspec = Object.entries(process.env).find(([k]) => k.toUpperCase() === 'COMSPEC')?.[1];
+  assert.equal(r.cmd, comspec || 'C:\\Windows\\System32\\cmd.exe');
   assert.deepEqual(r.args.slice(0, 3), ['/d', '/s', '/c']);
   assert.equal(r.options.windowsVerbatimArguments, true);
   assert.equal(r.options.shell, false);
