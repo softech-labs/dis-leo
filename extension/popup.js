@@ -35,7 +35,7 @@ async function pageActive() {
 
 async function ecranPrincipal() {
   let etat;
-  try { etat = await api('/api/ext/etat'); } catch (e) { if (/reconnaît plus/.test(e.message)) return ecranAppairage(e.message); m.replaceChildren(el('p', { className: 'err', textContent: 'Léo est fermé. Lance-le sur ton PC (node bin/mandat.mjs tableau), puis rouvre-moi.' })); return; }
+  try { etat = await api('/api/ext/etat'); } catch (e) { if (/reconnaît plus/.test(e.message)) return ecranAppairage(e.message); m.replaceChildren(el('p', { className: 'err', textContent: 'Léo est fermé. Lance-le sur ton PC (commande : leo tableau), puis rouvre-moi.' })); return; }
   const sortie = el('div');
   const voir = el('button', { textContent: '👀  Léo, regarde cette page' });
   voir.onclick = async () => { voir.disabled = true; sortie.replaceChildren(el('div', { className: 'bulle', textContent: 'Je lis…' }));

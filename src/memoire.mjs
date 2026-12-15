@@ -1,4 +1,4 @@
-// La mémoire de Léo, gardée uniquement sur ta machine (~/.mandat) :
+// La mémoire de Léo, gardée uniquement sur ta machine (~/.disleo) :
 //  - conversations.json : ce que vous vous êtes dit (les 400 derniers échanges) ;
 //  - lecons.json : le carnet de leçons. Une correction de ta part devient une leçon ;
 //    Léo relit les leçons utiles avant chaque tâche qu'il confie à un cerveau, et les autres IA aussi (MCP).

@@ -21,7 +21,7 @@ export async function connecter({ ouvrir = console.log } = {}) {
     const srv = createServer((req, res) => {
       const u = new URL(req.url, 'http://127.0.0.1');
       if (u.searchParams.get('state') !== etat) { res.end('État invalide.'); return; }
-      res.end('Mandat est connecté à Gmail. Tu peux fermer cet onglet.');
+      res.end('Léo est connecté à Gmail. Tu peux fermer cet onglet.');
       srv.close();
       u.searchParams.get('code') ? ok(u.searchParams.get('code')) : ko(new Error('Connexion refusée.'));
     }).listen(0, '127.0.0.1', () => {

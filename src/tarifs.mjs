@@ -1,6 +1,6 @@
 // Les prix dans TA monnaie, au taux du jour.
 // Léo ne paie jamais rien : il t'aide seulement à savoir combien ça coûte avant de décider.
-// Taux : récupéré une fois toutes les 12 h et gardé sur ta machine (~/.mandat/taux.json).
+// Taux : récupéré une fois toutes les 12 h et gardé sur ta machine (~/.disleo/taux.json).
 // Hors ligne : Léo utilise le dernier taux connu et te dit de quand il date. Jamais de taux inventé.
 import { config, lireJson, ecrireJson } from './store.mjs';
 import { qualite, requete } from './reseau.mjs';

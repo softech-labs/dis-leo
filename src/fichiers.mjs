@@ -1,6 +1,6 @@
 // Les fichiers de l'utilisateur : chercher, montrer (aperçu dans Léo), ouvrir l'emplacement, renommer, mettre à la corbeille.
 // Léo ne cherche que dans tes dossiers personnels (Téléchargements, Documents, Bureau, Images, Vidéos, Musique) et tes espaces.
-// Rien n'est jamais supprimé pour de bon : la « corbeille » de Léo est un dossier _corbeille_mandat, et tout s'annule.
+// Rien n'est jamais supprimé pour de bon : la « corbeille » de Léo est un dossier _corbeille_leo (l'ancien _corbeille_mandat reste reconnu), et tout s'annule.
 import { readdir, stat } from 'node:fs/promises';
 import { existsSync, realpathSync } from 'node:fs';
 import { join, resolve, relative, isAbsolute, dirname, basename, extname } from 'node:path';
@@ -9,10 +9,11 @@ import { execFile } from 'node:child_process';
 import { espaces } from './espaces.mjs';
 import { normaliser } from './comprendre.mjs';
 import { deplacer, noter, nomLibre } from './annuler.mjs';
+import { CORBEILLE, CORBEILLES } from './corbeille.mjs';
 import { dossier as dossierLeo } from './store.mjs';
 
 const PERSO = [['Téléchargements', 'Downloads'], ['Documents', 'Documents'], ['Bureau', 'Desktop'], ['Images', 'Pictures'], ['Vidéos', 'Videos'], ['Musique', 'Music']];
-const IGNORER = new Set(['node_modules', '.git', 'AppData', '$RECYCLE.BIN', '_corbeille_mandat', '__pycache__', '.venv', 'venv', 'dist', 'build', 'target']);
+const IGNORER = new Set(['node_modules', '.git', 'AppData', '$RECYCLE.BIN', ...CORBEILLES, '__pycache__', '.venv', 'venv', 'dist', 'build', 'target']);
 const TYPES = { image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'], video: ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi'], audio: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'], pdf: ['pdf'],
   texte: ['txt', 'md', 'csv', 'json', 'js', 'mjs', 'ts', 'py', 'java', 'html', 'css', 'xml', 'yml', 'yaml', 'sql', 'log', 'ini'] };
 export const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4', mkv: 'video/x-matroska',
@@ -98,14 +99,14 @@ export async function ouvrir(chemin) {
 }
 export async function corbeille(chemin) {
   const p = autorise(chemin);
-  const vers = nomLibre(join(dirname(p), '_corbeille_mandat', basename(p)));
+  const vers = nomLibre(join(dirname(p), CORBEILLE, basename(p)));
   await deplacer(p, vers);
   noter(`Mettre « ${basename(p)} » à la corbeille`, [{ de: p, vers }], dirname(p));
   return { message: `« ${basename(p)} » est dans ma corbeille. Dis « remets comme avant » pour le récupérer.` };
 }
 export async function corbeilleTout(chemins) {
   const fait = [];
-  for (const c of chemins) { try { const p = autorise(c); const vers = nomLibre(join(dirname(p), '_corbeille_mandat', basename(p))); await deplacer(p, vers); fait.push({ de: p, vers }); } catch {} }
+  for (const c of chemins) { try { const p = autorise(c); const vers = nomLibre(join(dirname(p), CORBEILLE, basename(p))); await deplacer(p, vers); fait.push({ de: p, vers }); } catch {} }
   noter(`Mettre ${fait.length} copie(s) à la corbeille`, fait);
   return fait.length;
 }

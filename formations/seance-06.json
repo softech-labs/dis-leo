@@ -1,0 +1,40 @@
+{
+  "seance": 6,
+  "date": "2026-12-15",
+  "sujet": "Finir le changement de nom : dossier ~/.disleo, commande leo, version unique",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Pour un renommage, fais d'abord dresser la liste de tout ce qui dépend de l'ancien nom chez l'utilisateur : dossier de données, raccourcis, démarrage automatique, connecteurs déjà inscrits.",
+        "Garde l'ancien nom comme simple renvoi (ex. bin/mandat.mjs qui charge bin/leo.mjs) : ce qui est déjà installé chez les gens continue de marcher.",
+        "Quand deux devs travaillent en parallèle, donne-leur des fichiers séparés et un worktree chacun, puis fusionne et relance tous les tests."
+      ],
+      "piege": "Renommer un fichier que d'autres programmes appellent déjà (démarrage auto, Claude Desktop) sans laisser de renvoi.",
+      "exemple": "« leo --version » et « node bin/mandat.mjs --version » affichent tous les deux « Dis Léo 0.4.0 »."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Pour une migration de dossier, teste : rien n'existe, ancien seul, les deux, ancien qui est un fichier, nouveau vide créé trop tôt, renommage refusé (EPERM), deux lancements en même temps.",
+        "Teste avec un faux disque (fonctions existe/renommer passées en paramètre) et une fois sur un vrai dossier temporaire.",
+        "Vérifie qu'une commande simple comme --version ne touche à aucun dossier."
+      ],
+      "piege": "Ne tester que le cas heureux : un fichier ~/.mandat était renommé et Léo ne démarrait plus.",
+      "exemple": "HOME temporaire + fichier .mandat + « leo --version » : le fichier reste en place."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Une migration de données renomme, elle ne copie pas et ne supprime jamais l'ancien.",
+        "Pense aux courses : deux processus qui migrent en même temps ne doivent pas créer deux dossiers différents.",
+        "Un désinstalleur ne propose de supprimer que des dossiers qui existent, et ne calcule aucun chemin si le dossier utilisateur est inconnu."
+      ],
+      "piege": "Un mkdir lancé avant la décision crée un dossier vide qui cache les vraies données.",
+      "exemple": "Si un autre Léo a déjà renommé ~/.mandat, on suit ~/.disleo au lieu de recréer un ~/.mandat vide."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dis Léo",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Léo dans ton navigateur : il regarde la page, la parcourt devant toi, t'explique, te pose ses questions et prépare la suite. Tu cliques toi-même sur Envoyer, Publier ou Payer.",
   "action": { "default_popup": "popup.html", "default_title": "Dis Léo", "default_icon": "icone.png" },
   "icons": { "128": "icone.png" },
