@@ -28,18 +28,38 @@ function exec(cmd, args, { cwd = RACINE, entree = null, ms = 60000, suivi = null
 const git = (cwd, ...a) => exec('git', ['-c', 'core.quotepath=false', ...a], { cwd });
 
 // ---------- État : Claude Code installé ? connecté (abonnement ou API) ? ----------
-let cacheEtat = null;
-export async function etat(forcer = false) {
-  if (cacheEtat && !forcer && Date.now() - cacheEtat.le < 10 * 60e3) return cacheEtat;
-  const v = await exec('claude', ['--version'], { ms: 20000 });
-  let connecte = false, detail = '';
-  if (v.ok) {
-    const t = await exec('claude', ['-p', '--model', MODELE], { entree: 'Réponds juste : ok', ms: 60000 });
-    connecte = t.ok && !/not logged in|\/login|invalid api key|authentication|credit balance/i.test(t.sortie);
-    if (!connecte) detail = /credit balance/i.test(t.sortie) ? 'Crédit épuisé : recharge ou abonne-toi.' : 'Pas connecté : dans un terminal, lance claude puis /login.';
-  } else detail = 'Claude Code n’est pas installé : npm install -g @anthropic-ai/claude-code';
-  cacheEtat = { installe: v.ok, version: v.ok ? v.sortie.split(/\s/)[0] : '', connecte, detail, le: Date.now() };
-  return cacheEtat;
+// On garde en mémoire seulement un « connecté » (10 min). Un échec n'est jamais gardé :
+// après un /login, la prochaine ouverture de l'onglet revérifie tout de suite.
+let cacheEtat = null, enCours = null;
+const PAS_CONNECTE = /not logged in|please run \/login|invalid api key|oauth token|authentication[_ ]error|unauthorized/i;
+
+// Première ligne utile de la sortie, sans rien qui ressemble à une clé.
+export function premiereLigne(sortie = '') {
+  const l = String(sortie).split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
+  return l.replace(/sk-[A-Za-z0-9_-]{8,}/g, 'sk-…').slice(0, 200);
+}
+
+// Traduit le résultat de « claude -p » en { connecte, detail } lisible.
+export function lireEtat(v, t) {
+  if (!v.ok) return { connecte: false, detail: 'Claude Code n’est pas installé : npm install -g @anthropic-ai/claude-code' };
+  if (t.ok && !PAS_CONNECTE.test(t.sortie)) return { connecte: true, detail: '' };
+  if (/credit balance/i.test(t.sortie)) return { connecte: false, detail: 'Crédit épuisé : recharge ou abonne-toi.' };
+  if (PAS_CONNECTE.test(t.sortie)) return { connecte: false, detail: 'Pas connecté : dans un terminal, lance claude puis /login, puis clique sur Revérifier.' };
+  if (/temps dépassé/.test(t.sortie)) return { connecte: false, detail: 'Claude Code n’a pas répondu en 60 s. Clique sur Revérifier.' };
+  const l = premiereLigne(t.sortie);
+  return { connecte: false, detail: l ? 'Claude Code a répondu : « ' + l + ' »' : 'Claude Code s’est arrêté sans message. Clique sur Revérifier.' };
+}
+
+export async function etat(forcer = false, lancer = exec) {
+  if (cacheEtat && cacheEtat.connecte && !forcer && Date.now() - cacheEtat.le < 10 * 60e3) return cacheEtat;
+  if (enCours) return enCours; // une seule vérification à la fois
+  enCours = (async () => {
+    const v = await lancer('claude', ['--version'], { ms: 20000 });
+    const t = v.ok ? await lancer('claude', ['-p', '--model', MODELE], { entree: 'Réponds juste : ok', ms: 60000 }) : { ok: false, sortie: '' };
+    cacheEtat = { installe: v.ok, version: v.ok ? v.sortie.split(/\s/)[0] : '', ...lireEtat(v, t), le: Date.now() };
+    return cacheEtat;
+  })().finally(() => { enCours = null; });
+  return enCours;
 }
 
 // ---------- L'équipe de Claude (sous-agents d'un dépôt) ----------
