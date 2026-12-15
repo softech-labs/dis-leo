@@ -4,6 +4,7 @@
 // Règle : un agent en ligne qu'on ne peut pas piloter (Harvey, Apollo…) reçoit un brief prêt à coller ;
 // Léo ne se connecte jamais à ta place et ne paie rien.
 import { execFile } from 'node:child_process';
+import { executerSansShell } from './lancer.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -206,7 +207,7 @@ function lancerCli(a, consigne) {
   writeFileSync(join(dossier, 'consigne.txt'), consigne);
   // La consigne passe par l'entrée standard (ou un fichier), jamais dans la ligne de commande : rien ne peut s'y glisser.
   return new Promise(ok => {
-    const p = execFile(def.commande, def.args, { cwd: dossier, windowsHide: true, timeout: 5 * 60e3, maxBuffer: 8e6, shell: process.platform === 'win32' }, (e, so, se) => {
+    const p = executerSansShell(def.commande, def.args, { cwd: dossier, windowsHide: true, timeout: 5 * 60e3, maxBuffer: 8e6 }, (e, so, se) => {
       const sortie = String(so || '').trim(), err = String(se || '') + ' ' + sortie;
       if (e || !sortie || /not logged in|please run \/login|not inside a trusted directory|unauthorized|login required/i.test(err)) return ok({ echec: /log ?in/i.test(err) ? `${def.nom} n’est pas connecté sur ce PC (lance « ${def.commande} » une fois pour te connecter)` : `${def.nom} n’a pas répondu${e?.killed ? ' (trop long)' : ''}` });
       // Codex affiche son en-tête puis « codex » suivi de la réponse : on garde la réponse.

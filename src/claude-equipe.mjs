@@ -1,6 +1,6 @@
 // Page « Claude » : Leonel confie une mission à Claude Code, qui dirige ses sous-agents (.claude/agents)
 // dans un worktree isolé. Rien n'est fusionné ni poussé sans le oui de Leonel.
-import { spawn } from 'node:child_process';
+import { lancerSansShell } from './lancer.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ const garder = () => ecrireJson('claude-missions.json', [...missions.values()].s
 function exec(cmd, args, { cwd = RACINE, entree = null, ms = 60000, suivi = null } = {}) {
   return new Promise(res => {
     let sortie = '', fini = false;
-    const p = spawn(cmd, args, { cwd, shell: process.platform === 'win32', windowsHide: true, env: { ...process.env, FORCE_COLOR: '0' } });
+    const p = lancerSansShell(cmd, args, { cwd, windowsHide: true, env: { ...process.env, FORCE_COLOR: '0' } });
     const t = setTimeout(() => { if (!fini) { p.kill(); sortie += '\n(temps dépassé)'; } }, ms);
     const prendre = d => { sortie += d; if (suivi) suivi(sortie); };
     p.stdout.on('data', prendre); p.stderr.on('data', prendre);
@@ -117,7 +117,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
     }
     m.etape = 'Claude dirige l’équipe';
     m.actifs = {}; m.evenements = []; m.reste = '';
-    const args = ['-p', '--model', MODELE, '--output-format', 'stream-json', '--verbose', '--permission-mode', mode === 'plan' ? 'plan' : 'acceptEdits', '--allowedTools', ...OUTILS.map(o => process.platform === 'win32' ? `"${o}"` : o)];
+    const args = ['-p', '--model', MODELE, '--output-format', 'stream-json', '--verbose', '--permission-mode', mode === 'plan' ? 'plan' : 'acceptEdits', '--allowedTools', ...OUTILS];
     const r = await exec('claude', args, { cwd, entree: consigne || CONSIGNE(mode, texte), ms: (mode === 'plan' ? 15 : 45) * 60e3, suivi: (s, p) => { if (p) m.proc = p; const neuf = s.slice(m.lu || 0); m.lu = s.length; lireFlux(m, (m.reste || '') + neuf); } });
     lireFlux(m, (m.reste || '') + '\n'); m.proc = undefined; m.actifs = {}; m.fin = Date.now();
     if (!m.journal) m.journal = r.sortie.split('\n').filter(l => !l.startsWith('{')).join('\n').slice(-3000) || 'Claude n’a rien rendu.';

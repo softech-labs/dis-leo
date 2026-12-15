@@ -2,7 +2,7 @@
 // 1. Lecture du code : repère ce qui est dangereux (commandes shell, eval, vol de clés…).
 // 2. Banc d'essai : démarre le serveur dans un coin isolé et le bombarde de tests de protocole.
 // 3. Verdict noté sur 100. Si c'est sûr, une carte propose de le brancher. Rien sans ton oui.
-import { spawn } from 'node:child_process';
+import { lancerSansShell } from '../lancer.mjs';
 import { readFileSync, readdirSync, statSync, existsSync, mkdirSync, cpSync, mkdtempSync } from 'node:fs';
 import { join, extname, basename, resolve, relative, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -48,7 +48,8 @@ export function lireCode(racine) {
 function lancerServeur({ command, args = [], cwd, env = {} }) {
   // Environnement réduit : le serveur testé ne voit pas tes clés et jetons.
   const base = Object.fromEntries(['PATH', 'Path', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'HOME', 'PATHEXT', 'COMSPEC'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
-  const p = spawn(command, args, { cwd: cwd || mkdtempSync(join(tmpdir(), 'leo-banc-')), env: { ...base, ...env }, windowsHide: true, shell: process.platform === 'win32' && !/\.exe$/i.test(command) });
+  // Sans shell : une adresse avec & ou % reste un seul argument, cmd.exe ne peut rien en faire.
+  const p = lancerSansShell(command, args, { cwd: cwd || mkdtempSync(join(tmpdir(), 'leo-banc-')), env: { ...base, ...env }, windowsHide: true });
   const s = { p, tampon: '', attente: new Map(), sale: [], stderr: '', mort: null, id: 100 };
   p.stdout.on('data', d => { s.tampon += d; let i;
     while ((i = s.tampon.indexOf('\n')) >= 0) { const l = s.tampon.slice(0, i).trim(); s.tampon = s.tampon.slice(i + 1); if (!l) continue;

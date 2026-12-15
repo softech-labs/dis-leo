@@ -1,6 +1,6 @@
 // Léo se branche lui-même aux outils MCP installés : il découvre ce qu'ils savent faire,
 // l'ajoute à ses capacités, et peut s'en servir (pour toi ou pour une autre IA).
-import { spawn } from 'node:child_process';
+import { lancerSansShell } from './lancer.mjs';
 import { readFileSync } from 'node:fs';
 import { lireJson, ecrireJson } from './store.mjs';
 
@@ -14,9 +14,8 @@ export function serveursConnus(cheminConfig) {
 // Une conversation MCP courte avec un serveur (stdio) : initialisation puis une demande.
 export function parler(serveur, demandes, { delai = 20000 } = {}) {
   return new Promise((ok, ko) => {
-    const p = spawn(serveur.command, serveur.args || [], { cwd: serveur.cwd,
+    const p = lancerSansShell(serveur.command, serveur.args || [], { cwd: serveur.cwd,
       env: { ...process.env, ...(serveur.env || {}) }, windowsHide: true,
-      shell: process.platform === 'win32' && !/\.exe$/i.test(serveur.command),
     });
     let tampon = '', fini = false;
     const reponses = new Map();
