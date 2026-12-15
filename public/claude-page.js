@@ -19,7 +19,8 @@ async function pageClaude(){const z=$('#claude');CL_PREMIER=true;CL_VUS=new Set(
 async function majClaude(){if($('#claude').hidden)return;const v=await api('claude');rendreClaude(v)}
 function rendreClaude(v){const e=v.etat,ms=v.missions.filter(m=>m.depot===CL_DEPOT);
   $('#clEtat').replaceChildren(el('span',{class:'cl-etat'+(e.connecte?'':' non')},e.connecte?'✅ Claude Code connecté'+(e.version?' · '+e.version:''):'❌ '+(e.detail||'Claude Code pas prêt')),
-    el('button',{class:'btn discret',onclick:async ev=>{ev.currentTarget.textContent='Vérification…';await api('claude/etat',{});majClaude()}},'Revérifier'));
+    el('button',{class:'btn discret',onclick:async ev=>{ev.currentTarget.textContent='Vérification…';await api('claude/etat',{});majClaude()}},'Revérifier'),
+    v.alerte?el('div',{class:'cl-alerte',style:'flex-basis:100%;padding:8px 12px;border-radius:8px;background:#eef3ee;border:1px solid #b9cbb9;font-size:14px'},'⚠️ '+v.alerte.detail):'');
   document.querySelectorAll('#claude .cl-go,#clFormer').forEach(b=>{if(b.id==='clFormer'&&b.textContent.includes('cours')&&!ms.some(m=>m.statut==='en-cours'))b.textContent='Former l’équipe de Léo';b.disabled=!e.connecte||(b.id==='clFormer'&&ms.some(m=>m.statut==='en-cours'&&/Formation/.test(m.texte)))});
   const liste=ms.length?ms.map(m=>{const act=el('div',{class:'ag-act'});
       if(m.statut==='en-cours')act.append(el('button',{class:'btn discret',onclick:async()=>{await api('claude/mission/'+m.id+'/arreter',{});majClaude()}},'Arrêter'));

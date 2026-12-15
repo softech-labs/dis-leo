@@ -60,6 +60,19 @@ export function lireEtat(v, t) {
   return { connecte: false, detail: l ? 'Claude Code a répondu : « ' + l + ' »' : 'Claude Code s’est arrêté sans message. Clique sur Revérifier.' };
 }
 
+// Claude Code envoyé ailleurs qu'Anthropic (variable ANTHROPIC_BASE_URL) ? On ne montre que le nom
+// de l'hôte : jamais l'adresse entière, qui peut contenir un identifiant ou une clé.
+export function redirection(env = process.env) {
+  const brut = String(env.ANTHROPIC_BASE_URL ?? Object.entries(env).find(([k]) => k.toUpperCase() === 'ANTHROPIC_BASE_URL')?.[1] ?? '').trim();
+  if (!brut) return null;
+  let hote = '';
+  try { hote = new URL(brut).hostname.toLowerCase(); } catch { /* adresse illisible */ }
+  if (hote === 'anthropic.com' || hote.endsWith('.anthropic.com')) return null; // test sur l'hôte complet
+  hote = hote.replace(/[^a-z0-9.:\[\]-]/g, '').slice(0, 100); // seulement pour l'affichage
+  return { hote, detail: 'Claude Code est envoyé vers ' + (hote || 'une adresse illisible') + ' au lieu d’Anthropic (variable ANTHROPIC_BASE_URL). '
+    + 'Si ce n’est pas voulu : dans Windows, cherche « Modifier les variables d’environnement », supprime ANTHROPIC_BASE_URL (utilisateur et système), puis ferme Léo et relance-le.' };
+}
+
 export async function etat(forcer = false, lancer = exec) {
   if (cacheEtat && cacheEtat.connecte && !forcer && Date.now() - cacheEtat.le < 10 * 60e3) return cacheEtat;
   if (enCours) return enCours; // une seule vérification à la fois
@@ -89,7 +102,7 @@ export function depots() {
 }
 
 export async function vue() {
-  return { etat: await etat(), depots: depots(), missions: [...missions.values()].reverse().map(resume), prenom: prenom() };
+  return { etat: await etat(), alerte: redirection(), depots: depots(), missions: [...missions.values()].reverse().map(resume), prenom: prenom() };
 }
 const resume = m => ({ ...m, proc: undefined, brut: undefined, journal: (m.journal || '').slice(-6000), actifs: Object.values(m.actifs || {}), evenements: (m.evenements || []).slice(-40) });
 

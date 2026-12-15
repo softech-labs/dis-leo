@@ -87,3 +87,19 @@ test('aucun identifiant de modèle Claude écrit en dur dans src/', () => {
   const fichiers = readdirSync('src', { recursive: true }).filter(f => String(f).endsWith('.mjs'));
   for (const f of fichiers) assert.doesNotMatch(readFileSync(join('src', String(f)), 'utf8'), /claude-(sonnet|opus|haiku)-\d/, String(f));
 });
+
+test('Alerte : Claude Code redirigé hors d’Anthropic, on ne montre que l’hôte', async () => {
+  const { redirection } = await import('../src/claude-equipe.mjs');
+  assert.equal(redirection({}), null);
+  assert.equal(redirection({ ANTHROPIC_BASE_URL: '' }), null);
+  assert.equal(redirection({ ANTHROPIC_BASE_URL: 'https://api.anthropic.com' }), null);
+  const r = redirection({ anthropic_base_url: 'https://moi:motdepasse-secret@integrate.api.nvidia.com/v1?cle=abc123' });
+  assert.equal(r.hote, 'integrate.api.nvidia.com');
+  assert.match(r.detail, /integrate\.api\.nvidia\.com/);
+  assert.match(r.detail, /supprime ANTHROPIC_BASE_URL/);
+  assert.doesNotMatch(r.detail, /motdepasse|abc123|moi:/);
+  assert.equal(redirection({ ANTHROPIC_BASE_URL: 'https://evil-anthropic.com' }).hote, 'evil-anthropic.com');
+  assert.match(redirection({ ANTHROPIC_BASE_URL: 'pas une adresse' }).detail, /adresse illisible/);
+  assert.notEqual(redirection({ ANTHROPIC_BASE_URL: 'https://' + 'a'.repeat(86) + '.anthropic.com.evil.net' }), null);
+  assert.notEqual(redirection({ ANTHROPIC_BASE_URL: 'https://evil.net', anthropic_base_url: 'https://api.anthropic.com' }), null);
+});
