@@ -93,6 +93,14 @@ Claude Desktop, Qwen Code, Cursor, etc. — ajoute dans leur configuration MCP :
 2. Rends-le joignable depuis internet avec un tunnel, par exemple `cloudflared tunnel --url http://127.0.0.1:4747`.
 3. Dans ChatGPT, active le mode développeur et crée une app avec l'adresse `https://<ton-tunnel>/mcp/<clé>` (la clé : `node bin/mandat.mjs cle-mcp`).
 
+**Le tunnel n'ouvre que la porte `/mcp`.** Le tableau, son jeton et toute l'API `/api/*` refusent les demandes qui arrivent par un tunnel (ou d'un autre nom que `127.0.0.1`, `localhost`, `[::1]`) : ils ne s'ouvrent que sur ton PC. Attention : un tunnel « TCP brut » (`ngrok tcp`, `ssh -R`) ne signale pas qu'il est un tunnel ; préfère un tunnel HTTP comme `cloudflared`.
+
+**Où mettre la clé.** Les IA qui le permettent envoient la clé dans l'en-tête `Authorization: Bearer <clé>` vers `https://<ton-tunnel>/mcp` : c'est le plus sûr. La clé dans l'adresse (`/mcp/<clé>`) reste acceptée pour ChatGPT, qui n'envoie pas d'en-tête, mais elle apparaît dans les journaux du tunnel. Si aucune de tes IA n'en a besoin, refuse-la dans `config.json` :
+
+```json
+{ "mcp": { "cleDansAdresse": false } }
+```
+
 La clé donne accès à tes espaces : ne la partage pas. Même avec la clé, aucune action ne se fait sans ton oui sur le tableau.
 
 ### Économies de jetons
