@@ -36,14 +36,19 @@ test('1. Dossiers interdits : Windows simulé (casse, / ou \\, \\\\?\\), Linux, 
   assert.equal(G.dossierInterdit(dossier('Telechargements')), null);
 });
 
-test('1. preparer refuse /etc (et un raccourci vers /etc) ; agir revérifie après le oui', async () => {
-  await assert.rejects(pc.preparer({ dossier: '/etc' }), /Je ne touche pas à ce dossier/);
-  await assert.rejects(rangement.preparer({ dossier: '/etc' }), /Je ne touche pas à ce dossier/);
+test('1. preparer refuse un dossier système (/etc, ou C:\\Windows sous Windows) ; agir revérifie après le oui', async () => {
+  const win = process.platform === 'win32';
+  const sys = win ? (process.env.SystemRoot || 'C:\\Windows') : '/etc';
+  const fichier = win ? join(sys, 'win.ini') : '/etc/hostname';
+  await assert.rejects(pc.preparer({ dossier: sys }), /Je ne touche pas à ce dossier/);
+  await assert.rejects(rangement.preparer({ dossier: sys }), /Je ne touche pas à ce dossier/);
   await assert.rejects(rangement.preparer({ dossier: process.env.MANDAT_DIR }), /dossier de Léo/);
-  const lien = join(TMP, 'raccourci-etc');
-  try { symlinkSync('/etc', lien); await assert.rejects(rangement.preparer({ dossier: lien }), /système/); } catch (e) { if (e.code !== 'EPERM') throw e; }
-  await assert.rejects(pc.agir({ titre: 't', donnees: { racine: '/etc', deplacer: ['/etc/hostname'] } }), /Je ne touche pas/);
-  await assert.rejects(rangement.agir({ titre: 't', donnees: { racine: '/etc', mouvements: [{ de: '/etc/hostname', vers: '/etc/x/hostname' }] } }), /Je ne touche pas/);
+  if (!win) { // un raccourci (lien symbolique) vers /etc ; sous Windows, créer un lien demande des droits
+    const lien = join(TMP, 'raccourci-etc');
+    try { symlinkSync('/etc', lien); await assert.rejects(rangement.preparer({ dossier: lien }), /système/); } catch (e) { if (e.code !== 'EPERM') throw e; }
+  }
+  await assert.rejects(pc.agir({ titre: 't', donnees: { racine: sys, deplacer: [fichier] } }), /Je ne touche pas/);
+  await assert.rejects(rangement.agir({ titre: 't', donnees: { racine: sys, mouvements: [{ de: fichier, vers: join(sys, 'x', 'f') }] } }), /Je ne touche pas/);
 });
 
 test('2. OneDrive : jamais lu pour l’empreinte, et la carte le dit', async () => {
