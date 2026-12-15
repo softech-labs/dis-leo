@@ -45,11 +45,7 @@ test('Léo : salue par le prénom et résume ce qui attend', async () => {
   assert.ok(r.carte);
 });
 
-test('Léo : demande le dossier avant de nettoyer', async () => {
-  const r = await repondre('nettoie mon pc');
-  assert.equal(r.humeur, 'question');
-  assert.match(r.texte, /Quel dossier/);
-});
+// « nettoie mon pc » sans dossier : voir corvees.test.mjs (Téléchargements par défaut, dans un bac à sable).
 
 test('Léo : comprend sans IA et ne reste jamais muet', async () => {
   assert.match((await repondre('merci !')).texte, /plaisir/);
