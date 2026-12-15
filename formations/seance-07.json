@@ -1,0 +1,41 @@
+{
+  "seance": 7,
+  "date": "2026-12-15",
+  "sujet": "30 demandes types avec la bonne réponse, et une note avec npm run eval",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Avant d'améliorer Léo, mesure-le : lance npm run eval et note le score de départ dans le rapport.",
+        "Compare deux notes seulement si elles viennent de la même machine et de la même version de Node.",
+        "Quand l'éval trouve un vrai problème de sécurité, on le corrige tout de suite, dans la même séance, avec un test."
+      ],
+      "piege": "Annoncer « Léo est meilleur » sans avoir relancé l'éval après le changement.",
+      "exemple": "Séance 7 : départ 14/30, puis 15/30 après la correction des mots de passe."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Un cas d'éval doit être juste : accepte toutes les bonnes réponses possibles, pas seulement une phrase exacte.",
+        "Lance l'éval dans un bac à sable : faux dossier de données, réseau coupé, temps limité par cas.",
+        "Ne mets jamais un chemin de ta machine dans un résultat qu'on garde dans le dépôt."
+      ],
+      "piege": "Un cas trop strict fait baisser la note sans que Léo soit en faute (ex. exiger une carte quand Léo est hors ligne).",
+      "exemple": "Pour « trie mes mails » hors ligne, on accepte aussi « il faut une connexion internet »."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Cache un secret dès qu'il entre, avant toute écriture sur le disque (conversations, leçons, missions).",
+        "Cache la valeur, pas le mot autour : « mot de passe est : X » doit donner « mot de passe est : [masqué] ».",
+        "Ne cache un numéro de carte que s'il passe le contrôle de Luhn, et mets de côté les clés d'IA avant de masquer pour ne pas les abîmer.",
+        "Teste toujours la vitesse sur un texte piégé de 100 000 caractères : une regex lente peut bloquer Léo."
+      ],
+      "piege": "Masquer « mot de passe est perdu » : la phrase d'aide devient illisible et Léo ne peut plus aider.",
+      "exemple": "« ma carte 4970 1012 3456 7893 » devient « ma carte [carte masquée] », mais « facture 1234567890123 » reste intacte."
+    }
+  ]
+}

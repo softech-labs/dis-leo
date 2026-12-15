@@ -300,13 +300,23 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
 // Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 let DERNIERE_RECHERCHE = [];
+// Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
+const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
+const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 export async function repondre(message, { session, pieces: idsPieces, nouvelle = false } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   let id = session; try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
   message = String(message || '').trim();
+  // Avant toute écriture sur le disque : mot de passe, code, carte et IBAN sont effacés du message.
+  // Les clés d'IA (et le lien Zapier) sont mis de côté pendant ce nettoyage : enregistrerCle en a besoin
+  // intactes, et la mémoire les masque ensuite.
+  const morceaux = message.split(CLE_OU_LIEN);
+  const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
+  message = propre;
   let r = await repondreDansSession(message, jointes, M, S);
+  if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) id = r.session;
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
@@ -409,7 +419,7 @@ async function repondreBrut(message) {
       return { texte: r.verdict.utilisable ? `Ton serveur Zapier répond (${r.outils.length} action(s) : ${r.outils.slice(0, 5).map(o => o.name).join(', ')}). Dis oui sur la carte et je le branche.` : `Zapier ne répond pas comme prévu :\n${r.lignes.slice(0, 4).join('\n')}\nVérifie que tu as copié l’URL en entier, ou génère un nouveau jeton.`, carte: carte?.id, humeur: r.verdict.utilisable ? 'joie' : 'desole' };
     } catch (e) { return { texte: e.message, humeur: 'desole' }; }
   }
-  const cle = /(?<![\w-])(nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])/i.exec(brut)?.[1];
+  const cle = new RegExp(`(${CLE_IA})`, 'i').exec(brut)?.[1];
   if (cle) {
     const g = guides.enCours();
     const id = (g?.fournisseur) || (/^nvapi-/i.test(cle) || /nvidia/i.test(brut) ? 'nvidia' : /openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /deepseek/i.test(brut) ? 'deepseek' : /kimi|moonshot/i.test(brut) ? 'kimi' : /z\.?ai|glm|zhipu/i.test(brut) ? 'zai' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined);
