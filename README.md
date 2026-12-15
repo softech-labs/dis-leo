@@ -26,7 +26,7 @@ Fabriquer l'installateur (développeurs) : `npm run installateur` → `dist/DisL
 node bin/mandat.mjs tableau      # ouvre http://127.0.0.1:4747
 ```
 
-Node 20 ou plus. Aucune dépendance à installer.
+Node 22 ou plus. Aucune dépendance à installer.
 
 Au premier lancement, Mandat crée `~/.mandat/config.json`. Remplis ton profil :
 

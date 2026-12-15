@@ -31,7 +31,7 @@ try {
   Etape 1 'Je vérifie le moteur de Léo (Node.js)…'
   $node = $null
   $cmd = Get-Command node -ErrorAction SilentlyContinue
-  if ($cmd) { try { $v = (& $cmd.Source -v) -replace '^v', ''; if ([int]($v.Split('.')[0]) -ge 20) { $node = $cmd.Source; Dire "Node.js $v est déjà sur ton PC." } } catch {} }
+  if ($cmd) { try { $v = (& $cmd.Source -v) -replace '^v', ''; if ([int]($v.Split('.')[0]) -ge 22) { $node = $cmd.Source; Dire "Node.js $v est déjà sur ton PC." } } catch {} }
   $prive = Join-Path $Dossier 'node\node.exe'
   if (-not $node -and (Test-Path $prive)) { $node = $prive; Dire 'Le moteur de Léo est déjà installé.' }
   if (-not $node) {
