@@ -2,6 +2,7 @@
 // Il prépare les cartes ; tu décides toujours. Si le PC était éteint à l'heure prévue,
 // la routine se fait dès que Léo se réveille, le même jour.
 import { lireJson, ecrireJson, cartes } from '../store.mjs';
+import { noterErreur } from '../journal.mjs';
 
 export const besoinReseau = false;
 const FICHIER = 'routines.json';
@@ -92,7 +93,7 @@ let minuteur = null;
 export function demarrerPlanificateur(intervalle = 60000) {
   if (minuteur) return;
   let occupe = false;
-  const tic = async () => { if (occupe) return; occupe = true; try { for (const r of aFaire()) await lancer(r); await (await import('./messages.mjs')).echeances(); } catch {} finally { occupe = false; } };
+  const tic = async () => { if (occupe) return; occupe = true; try { for (const r of aFaire()) await lancer(r); await (await import('./messages.mjs')).echeances(); } catch (e) { noterErreur('routines', e); } finally { occupe = false; } };
   minuteur = setInterval(tic, intervalle); minuteur.unref?.();
   setTimeout(tic, 5000).unref?.();
 }

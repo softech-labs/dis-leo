@@ -48,6 +48,7 @@ try {
       if (process.platform === 'win32' && !process.env.MANDAT_SANS_NAVIGATEUR) (await import('node:child_process')).execFile('cmd', ['/c', 'start', '', `http://127.0.0.1:${port}`], { windowsHide: true }, () => {});
     } else {
       try {
+        (await import('../src/journal.mjs')).brancherProcessus(); // les pannes imprévues vont dans le journal
         const { url } = await demarrer({ port });
         console.log(`Tableau ouvert : ${url}`);
         if (process.env.MANDAT_OUVRIR && !process.env.MANDAT_SANS_NAVIGATEUR) { const { ouvrir } = await import('../src/navigateur.mjs'); ouvrir(url); }

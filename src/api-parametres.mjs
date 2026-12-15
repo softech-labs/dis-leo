@@ -24,6 +24,13 @@ export async function router(req, u, json, corps) {
       if (b.premier) { const I = await import('./ia.mjs'); I.mettreEnPremier(String(b.premier)); }
       ecrireJson('config.json', c); return json(200, { ok: true, ia: c.ia });
     }
+    // ---------- Journal des erreurs ----------
+    if (zone === 'erreurs') {
+      const J = await import('./journal.mjs');
+      if (!id && m === 'GET') { const l = J.erreurs(); return json(200, { erreurs: l, total: l.length }); }
+      // Vider seulement sur ce POST : l'interface demande d'abord le oui de l'utilisateur.
+      if (id === 'vider' && !action && m === 'POST') return json(200, { retirees: J.viderErreurs() });
+    }
     // ---------- Mémoire ----------
     if (zone === 'memoire') {
       const M = await import('./memoire.mjs');

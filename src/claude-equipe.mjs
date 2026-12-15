@@ -6,6 +6,7 @@ import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireJson, ecrireJson, config } from './store.mjs';
 import { masquer } from './memoire.mjs';
+import { noterErreur } from './journal.mjs';
 import { prenomUtilisateur, avecDe } from './profil.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -160,7 +161,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
       m.base = base; m.branche = `agent/claude/${slug}-${id}`; m.worktree = join(dirname(d.dossier), basename(d.dossier) + '-travaux', `claude-${slug}-${id}`);
       m.etape = 'Création du worktree';
       const w = await git(d.dossier, 'worktree', 'add', m.worktree, '-b', m.branche, base);
-      if (!w.ok) { m.statut = 'echec'; m.journal = w.sortie; garder(); return; }
+      if (!w.ok) { m.statut = 'echec'; m.journal = w.sortie; noterErreur('mission', new Error('Le worktree de la mission n’a pas pu être créé.'), { details: { mode } }); garder(); return; }
       cwd = m.worktree;
     }
     m.etape = 'Claude dirige l’équipe';
@@ -179,8 +180,9 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
     }
     if (m.onFin) { try { await m.onFin(m); } catch (e) { m.journal += '\n' + e.message; } }
     delete m.onFin; m.statut = r.ok && !m.erreurClaude ? (mode === 'travail' && !m.vide ? 'a-valider' : 'fini') : 'echec'; m.etape = '';
+    if (m.statut === 'echec') noterErreur('mission', new Error(m.erreurClaude ? 'Claude a signalé une erreur pendant la mission.' : 'La mission Claude s’est arrêtée en échec.'), { details: { mode } });
     garder();
-  })().catch(err => { m.statut = 'echec'; m.journal += '\n' + err.message; garder(); });
+  })().catch(err => { m.statut = 'echec'; m.journal += '\n' + err.message; noterErreur('mission', err, { details: { mode } }); garder(); });
   return resume(m);
 }
 
