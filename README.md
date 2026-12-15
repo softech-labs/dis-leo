@@ -25,6 +25,8 @@ Fabriquer l'installateur (développeurs) : `npm run installateur` → `dist/DisL
 ```bash
 node bin/leo.mjs tableau         # ouvre http://127.0.0.1:4747
 node bin/leo.mjs --version       # affiche la version de Dis Léo
+node bin/leo.mjs nettoyer-secrets        # montre les anciens mots de passe, cartes, IBAN gardés en clair dans tes discussions (rien n'est modifié)
+node bin/leo.mjs nettoyer-secrets --oui  # les cache (Léo fermé ; une sauvegarde est faite d'abord, à supprimer toi-même)
 ```
 
 Node 22 ou plus. Aucune dépendance à installer. Avec `npm link`, la commande devient simplement `leo` (`leo tableau`, `leo --version`…). L'ancienne commande `mandat` marche encore.

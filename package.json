@@ -9,6 +9,7 @@
   },
   "scripts": {
     "tableau": "node bin/leo.mjs tableau",
+    "nettoyer-secrets": "node bin/leo.mjs nettoyer-secrets",
     "test": "node --test test/*.test.mjs",
     "eval": "node eval/noter.mjs",
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
