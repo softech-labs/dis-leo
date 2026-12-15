@@ -5,6 +5,7 @@ import { join, extname, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { deplacer, noter, nomLibre } from '../annuler.mjs';
 import { CORBEILLES } from '../corbeille.mjs';
+import { dossierInterdit, phraseInterdit, estDans, contientProtege, raisonSimple } from '../garde-fous.mjs';
 
 export const besoinReseau = false;
 
@@ -31,6 +32,8 @@ export function classer(nom, estDossier, contenu = []) {
 
 export async function preparer({ dossier } = {}) {
   const racine = resolve(dossier || dossierParDefaut());
+  const interdit = dossierInterdit(racine);
+  if (interdit) throw new Error(phraseInterdit(interdit));
   if (!existsSync(racine)) throw new Error(`Je ne trouve pas le dossier ${racine}.`);
   const { planifier } = await import('./rangement-intelligent.mjs');
   const plan = planifier(racine);
@@ -53,17 +56,28 @@ export async function preparer({ dossier } = {}) {
 
 export const encoreValable = c => (c.donnees?.mouvements || []).some(m => existsSync(m.de));
 
-export async function agir(carte) {
+// options : { deplacer } pour les tests (simuler un fichier ouvert, un chemin trop long…).
+export async function agir(carte, { deplacer: bouger = deplacer } = {}) {
   const { racine, mouvements: plan } = carte.donnees;
-  const fait = [];
-  for (const { de, vers } of plan || []) {
-    // sécurité : on ne bouge que des éléments à l'intérieur du dossier choisi
-    if (!de.startsWith(racine) || !vers.startsWith(racine) || /[\\/]\.\.[\\/]/.test(vers)) continue;
-    if (!existsSync(de)) continue;
-    const dest = nomLibre(vers);
-    await deplacer(de, dest);
-    fait.push({ de, vers: dest });
-  }
-  noter(carte.titre, fait, racine);
-  return { message: `${fait.length} fichier(s) rangé(s) dans des dossiers clairs. Dis « remets comme avant » pour tout remettre.` };
+  const interdit = dossierInterdit(racine);
+  if (interdit) throw new Error(phraseInterdit(interdit)); // défense en profondeur : revérifié après le oui
+  const fait = [], nonDeplaces = [];
+  try {
+    for (const { de, vers } of plan || []) {
+      // sécurité : on ne bouge que des éléments à l'intérieur du dossier choisi (séparateurs et casse Windows compris)
+      const dedans = estDans(racine, de) && estDans(racine, vers) && !estDans(de, racine) && !estDans(de, vers);
+      if (!dedans || dossierInterdit(de) || dossierInterdit(vers) || contientProtege(de)) { nonDeplaces.push({ chemin: de, raison: 'hors du dossier choisi ou protégé' }); continue; }
+      if (!existsSync(de)) continue;
+      try {
+        const dest = nomLibre(vers);
+        await bouger(de, dest);
+        fait.push({ de, vers: dest });
+      } catch (e) { nonDeplaces.push({ chemin: de, raison: raisonSimple(e) }); }
+    }
+  } finally { noter(carte.titre, fait, racine); } // toujours noté : ce qui a bougé peut être remis
+  const base = `${fait.length} fichier(s) rangé(s) dans des dossiers clairs.${fait.length ? ' Dis « remets comme avant » pour tout remettre.' : ''}`;
+  if (!nonDeplaces.length) return { message: base };
+  const nom = c => c.split(/[\\/]/).pop();
+  const liste = nonDeplaces.slice(0, 3).map(n => `« ${nom(n.chemin)} » (${n.raison})`).join(', ');
+  return { message: `${base} ${nonDeplaces.length} non déplacé(s) : ${liste}${nonDeplaces.length > 3 ? '…' : ''}.`, nonDeplaces, aVerifier: true };
 }
