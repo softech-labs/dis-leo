@@ -342,7 +342,7 @@ async function carteDoublons(tri) {
   if (!deplacer.length || racine === parse(racine).root) return null; // jamais une racine de disque entière
   const cle = 'doublons-choisis:' + [tri[0].chemin, ...deplacer].join('|');
   const [nouvelle] = ajouterCartes([{ module: 'pc', cle, titre: `${tri.length} copies de « ${tri[0].nom} »`, gain: tri[0].taille * deplacer.length,
-    resume: `Garder « ${tri[0].nom} » (${tri[0].dossier}), mettre ${deplacer.length} copie(s) de côté. Même nom et même taille : vérifie avant de dire oui.`,
+    resume: `Garder « ${tri[0].nom} » (${tri[0].dossier}), mettre ${deplacer.length} copie(s) de côté. Contenu identique, vérifié fichier par fichier.`,
     details: tri.map(f => relative(racine, f.chemin)), options: OPTIONS, donnees: { racine, deplacer } }]);
   return nouvelle || cartes().filter(c => c.cle === cle).at(-1) || null;
 }
@@ -589,8 +589,10 @@ async function repondreBrut(message) {
       const ou = lieux.length > 2 ? 'tes dossiers' : lieux.map(l => l.nom).join(' et ');
       if (!r.resultats.length) return { texte: `Rien trouvé pour « ${quoi} » dans ${ou} (j’ai regardé ${r.vus} fichiers${r.complet ? '' : ', en allant vite'}).`, formulaire: { question: 'Je cherche ailleurs ?', choix: [...choixLieux(quoi).filter(c => !lieux.some(l => l.nom === c.label)), { label: 'Sur le web', valeur: `cherche sur le web ${quoi}` }], autre: 'Ou un autre nom de fichier…', modele: 'cherche « {} » partout' }, humeur: 'desole' };
       DERNIERE_RECHERCHE = r.resultats;
-      const dbl = F.doublons(r.resultats);
-      const rep = { texte: `J’ai trouvé ${r.total > r.resultats.length ? `${r.total} fichiers, voici les ${r.resultats.length} plus proches` : `${r.resultats.length} fichier(s)`} pour « ${quoi} » dans ${ou}. Clique sur « Voir l’emplacement » pour aller droit au fichier.`, fichiers: r.resultats, humeur: 'joie' };
+      // « Copies identiques » seulement si le contenu est le même (empreinte) ; OneDrive n'est jamais lu.
+      const dbl = await F.doublonsSurs(r.resultats);
+      const oneDrive = dbl.nonAnalyses.filter(n => /OneDrive/.test(n.raison)).length;
+      const rep = { texte: `J’ai trouvé ${r.total > r.resultats.length ? `${r.total} fichiers, voici les ${r.resultats.length} plus proches` : `${r.resultats.length} fichier(s)`} pour « ${quoi} » dans ${ou}. Clique sur « Voir l’emplacement » pour aller droit au fichier.${oneDrive ? ` (${oneDrive} fichier(s) OneDrive pas comparés : je ne les télécharge pas.)` : ''}`, fichiers: r.resultats, humeur: 'joie' };
       if (dbl.length) rep.formulaire = { question: `J’ai remarqué ${dbl[0].length} copies identiques de « ${dbl[0][0].nom} ». Que veux-tu faire ?`, choix: [
         { label: 'Garder le plus récent, mettre le reste de côté', valeur: 'doublons : garder le plus récent' },
         { label: 'Garder le plus ancien', valeur: 'doublons : garder le plus ancien' },
@@ -602,8 +604,9 @@ async function repondreBrut(message) {
       if (/tout garder/i.test(d[1])) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
       // Un clic ne déplace rien : il prépare une carte normale du module PC (oui / non, puis « annule »).
       const F = await import('./fichiers.mjs');
-      const groupe = F.doublons(DERNIERE_RECHERCHE)[0] || [];
+      const groupe = (await F.doublonsSurs(DERNIERE_RECHERCHE))[0] || []; // revérifié au clic : le contenu a pu changer
       const tri = [...groupe].sort((a, b) => /r[ée]cent/i.test(d[1]) ? b.modifie - a.modifie : a.modifie - b.modifie);
+      if (groupe.length < 2) return { texte: 'Ces fichiers ne sont plus des copies identiques (l’un a changé ou a disparu). Je ne touche à rien.', humeur: 'explique' };
       const c = await carteDoublons(tri);
       if (!c) return { texte: 'Ces copies sont trop éparpillées pour que je les mette de côté ensemble. Je ne touche à rien.', humeur: 'desole' };
       if (c.statut !== 'attente') return { texte: 'Tu m’as déjà répondu pour ces copies : je n’y touche plus sans nouvelle demande de ta part.', humeur: 'explique' };

@@ -8,6 +8,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { config, lireJson, ecrireJson } from '../store.mjs';
 import { noterErreur } from '../journal.mjs';
+import { noterMails, historique, annulerEntreeMails } from '../annuler.mjs';
 
 export const besoinReseau = true;
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -236,7 +237,6 @@ export async function preparer({ reglages = {}, requeteGmail = 'in:inbox', max =
 
 // --- Actions (après ton oui sur la carte) ---
 const LOT = 1000; // maximum accepté par Gmail en une fois
-const ANNULATIONS = 'annulations-mails.json';
 
 async function modifier(jeton, ids, changement, reglages = {}) {
   return appelGmail(`${API}/messages/batchModify`, {
@@ -257,17 +257,20 @@ async function parLotsGmail(ids, changement, reglages) {
   return { faits, erreur: null };
 }
 
-export function annulationsMails() { return lireJson(ANNULATIONS, []); }
+// Les archivages sont notés dans le journal commun (annulations.json) : « annule » les défait comme les fichiers.
+export function annulationsMails() { return historique().filter(e => e.type === 'mails'); }
+
+// Remet des mails dans la boîte de réception. Ne lance jamais : renvoie ce qui est VRAIMENT revenu.
+export async function remettreDansBoite(ids, reglages) {
+  try { return await parLotsGmail(ids, { addLabelIds: ['INBOX'] }, reglages); }
+  catch (e) { return { faits: [], erreur: e }; } // Gmail pas branché ou connexion expirée
+}
 
 async function archiver(carte, reglages) {
   const ids = carte.donnees?.ids || [];
   if (!ids.length) return { message: 'Il n’y avait aucun mail à archiver.' };
   const { faits, erreur } = await parLotsGmail(ids, { removeLabelIds: ['INBOX'] }, reglages); // archiver seulement : l'état « lu » ne change pas
-  if (faits.length) { // on ne note pour l'annulation QUE ce qui a vraiment été archivé
-    const l = annulationsMails();
-    l.unshift({ titre: carte.titre, quand: new Date().toISOString(), ids: faits });
-    ecrireJson(ANNULATIONS, l.slice(0, 50));
-  }
+  noterMails(carte.titre, faits); // on ne note pour l'annulation QUE ce qui a vraiment été archivé
   if (erreur && !faits.length) throw simple(`Rien n’a été archivé. ${erreur.message}`);
   if (erreur) throw simple(`J’ai archivé ${faits.length} mail(s) sur ${ids.length}, puis ça a bloqué : ${erreur.message} Les ${ids.length - faits.length} autres sont restés dans ta boîte.`);
   return { message: `${faits.length} mail(s) archivé(s) : ils ont quitté ta boîte de réception et restent dans « Tous les messages ». Rien n’est supprimé, rien n’est marqué comme lu.`, archives: faits.length };
@@ -275,20 +278,15 @@ async function archiver(carte, reglages) {
 
 // Annule le dernier archivage : remet les mails dans la boîte de réception (INBOX).
 export async function annulerArchivage({ reglages } = {}) {
-  const l = annulationsMails();
-  const derniere = l[0];
-  if (!derniere) return { message: 'Il n’y a aucun archivage de mails à annuler.', remis: 0, reste: 0 };
-  const { faits, erreur } = await parLotsGmail(derniere.ids, { addLabelIds: ['INBOX'] }, reglages);
-  const remis = new Set(faits);
-  const reste = derniere.ids.filter(id => !remis.has(id));
-  if (reste.length) l[0] = { ...derniere, ids: reste }; else l.shift();
-  ecrireJson(ANNULATIONS, l);
-  if (erreur && !faits.length) throw simple(`Rien n’a été remis dans ta boîte. ${erreur.message}`);
+  const i = historique().findIndex(e => e.type === 'mails');
+  if (i < 0) return { message: 'Il n’y a aucun archivage de mails à annuler.', remis: 0, reste: 0 };
+  const r = await annulerEntreeMails(i, { reglages });
+  if (r.erreur && !r.remis) throw simple(`Rien n’a été remis dans ta boîte. ${r.erreur.message}`);
   return {
-    message: erreur
-      ? `J’ai remis ${faits.length} mail(s) sur ${derniere.ids.length} dans ta boîte, puis ça a bloqué : ${erreur.message}`
-      : `Annulé : « ${derniere.titre} ». ${faits.length} mail(s) remis dans ta boîte de réception.`,
-    remis: faits.length, reste: reste.length,
+    message: r.erreur
+      ? `J’ai remis ${r.remis} mail(s) sur ${r.total} dans ta boîte, puis ça a bloqué : ${r.erreur.message}`
+      : `Annulé : « ${r.titre} ». ${r.remis} mail(s) remis dans ta boîte de réception.`,
+    remis: r.remis, reste: r.reste,
   };
 }
 

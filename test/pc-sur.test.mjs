@@ -161,3 +161,14 @@ test('8. Chemin trop long (ENAMETOOLONG) : signalé, pas de plantage', async () 
   await annulerDernier(); // remet court.txt
   assert.ok(existsSync(join(d, 'court.txt')));
 });
+
+test('9. Carte doublon : dit que le contenu est vérifié et que les fichiers de moins de 1 Mo ne sont pas comparés', async () => {
+  const d = dossier('carte-doublon');
+  writeFileSync(join(d, 'a.iso'), Buffer.alloc(2 * MO, 1)); writeFileSync(join(d, 'a (2).iso'), Buffer.alloc(2 * MO, 1));
+  writeFileSync(join(d, 'petit.txt'), 'p'); writeFileSync(join(d, 'petit (2).txt'), 'p');
+  const cartes = await pc.preparer({ dossier: d });
+  const dbl = cartes.filter(c => c.cle.startsWith('doublon:'));
+  assert.equal(dbl.length, 1, 'les petits fichiers ne font pas de carte');
+  assert.match(dbl[0].resume, /Contenu identique, vérifié/);
+  assert.match(dbl[0].resume, /moins de 1 Mo/);
+});

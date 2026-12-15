@@ -119,3 +119,21 @@ test('« Envoie ce mail à … : texte » : un brouillon à relire avec tes mots
   const s = await repondre('envoie un mail à mon proprio pour le loyer');
   assert.match(s.texte, /n.envoie jamais/); assert.ok(s.choix?.length);
 });
+
+test('Recherche : même nom et même taille mais contenu différent = pas « copies identiques »', async () => {
+  writeFileSync(join(DL, 'recu.pdf'), 'AAAA'); writeFileSync(join(DL, 'recu (2).pdf'), 'BBBB');
+  const a = await repondre('cherche « recu » dans Téléchargements');
+  assert.equal(a.fichiers?.length, 2);
+  assert.equal(a.formulaire, undefined, 'aucune proposition de doublons');
+});
+
+test('« Tout accepter » ne touche jamais aux cartes de désabonnement', async () => {
+  const [arch, desabo] = store.ajouterCartes([
+    { module: 'mails', cle: 'expediteur:t@promo.cm', titre: 'Promo : 9 mail(s)', resume: '', details: [], besoinReseau: true, donnees: { type: 'archiver', ids: ['1'] } },
+    { module: 'mails', cle: 'desabo:t@promo.cm', titre: 'Se désabonner de Promo ?', resume: '', details: [], besoinReseau: true,
+      options: [{ id: 'desabo', label: 'Me désabonner', attention: true }], donnees: { type: 'desabo', url: 'https://promo.cm/u' } }]);
+  await moteur.cascade('mails');
+  assert.equal(carte(arch.id).statut, 'file', 'l’archivage part (en file, hors ligne)');
+  assert.equal(carte(desabo.id).statut, 'attente', 'le désabonnement attend son propre clic');
+  assert.equal(moteur.aPart(desabo), true);
+});

@@ -1,4 +1,4 @@
-// Journal des actions réversibles : chaque déplacement fait par Léo peut être défait.
+// Journal des actions réversibles : chaque déplacement (et chaque archivage Gmail) fait par Léo peut être défait.
 import { rename, mkdir, copyFile, unlink, rmdir, readdir } from 'node:fs/promises';
 import { existsSync, constants } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -31,12 +31,46 @@ export function noter(titre, mouvements, racine) {
   ecrireJson(FICHIER, j.slice(0, 50));
 }
 
+// Archivage Gmail : noté dans le même journal, pour que « annule » le défasse comme un déplacement.
+export function noterMails(titre, ids) {
+  if (!ids?.length) return;
+  const j = lireJson(FICHIER, []);
+  j.unshift({ type: 'mails', titre, quand: new Date().toISOString(), ids: [...ids] });
+  ecrireJson(FICHIER, j.slice(0, 50));
+}
+
 export function historique() { return lireJson(FICHIER, []); }
+
+// Défait l'entrée « mails » n° i : remet les mails dans la boîte de réception (réponse de Gmail vérifiée).
+// Ce que Gmail refuse reste noté : on pourra redire « annule ».
+export async function annulerEntreeMails(i, { reglages } = {}) {
+  const e = lireJson(FICHIER, [])[i];
+  if (e?.type !== 'mails') throw new Error('Pas un archivage de mails.');
+  const { remettreDansBoite } = await import('./modules/mails.mjs');
+  const { faits, erreur } = await remettreDansBoite(e.ids || [], reglages);
+  const revenus = new Set(faits);
+  const reste = (e.ids || []).filter(id => !revenus.has(id));
+  const j = lireJson(FICHIER, []); // relu : autre chose a pu être noté pendant l'appel à Gmail
+  const k = j.findIndex(x => x.type === 'mails' && x.quand === e.quand && x.titre === e.titre);
+  if (k >= 0 && faits.length) { if (reste.length) j[k] = { ...e, ids: reste }; else j.splice(k, 1); ecrireJson(FICHIER, j); }
+  return { titre: e.titre, total: (e.ids || []).length, remis: faits.length, reste: reste.length, erreur };
+}
+
+async function annulerMailsEnTete() {
+  const r = await annulerEntreeMails(0);
+  if (!r.erreur) return { message: `Annulé : « ${r.titre} ». ${r.remis} mail(s) remis dans ta boîte de réception.`, ok: r.remis, rates: [], nonRevenus: [], restants: 0 };
+  const pourquoi = String(r.erreur.message || '').trim();
+  const message = r.remis
+    ? `J’ai remis ${r.remis} mail(s) sur ${r.total} dans ta boîte, puis Gmail a bloqué. ${pourquoi} Les ${r.reste} autres restent archivés : redis « annule » pour réessayer.`
+    : `Gmail a refusé : aucun mail n’a été remis dans ta boîte. ${pourquoi} Je garde « ${r.titre} » de côté : redis « annule » pour réessayer.`;
+  return { message, ok: r.remis, rates: [], nonRevenus: [], restants: r.reste };
+}
 
 // Remet les fichiers de la dernière action à leur place d'origine.
 // Ceux qui ne peuvent pas revenir (fichier ouvert, place prise) restent notés : on pourra redire « annule ».
 export async function annulerDernier() {
   const j = lireJson(FICHIER, []);
+  if (j[0]?.type === 'mails') return annulerMailsEnTete();
   const derniere = j.shift();
   if (!derniere) return { message: 'Il n’y a rien à annuler.' };
   let ok = 0; const rates = [], restants = [];

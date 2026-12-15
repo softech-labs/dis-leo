@@ -59,7 +59,7 @@ export async function preparer({ dossier, lire } = {}) {
       cle: 'doublon:' + copies.empreinte,
       titre: `${copies.length} copies de « ${basename(garder.chemin)} »`,
       gain: garder.taille * autres.length,
-      resume: `Garder la plus récente, mettre ${autres.length} copie(s) de côté. Libère ${taille(garder.taille * autres.length)}.`,
+      resume: `Contenu identique, vérifié. Garder la plus récente, mettre ${autres.length} copie(s) de côté. Libère ${taille(garder.taille * autres.length)}. (Je ne compare pas les fichiers de moins de 1 Mo : peu de place à gagner.)`,
       details: copies.map(f => relative(racine, f.chemin)),
       options: OPTIONS, donnees: { racine, deplacer: autres.map(f => f.chemin) },
     });

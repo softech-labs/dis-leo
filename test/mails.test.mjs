@@ -26,7 +26,7 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 const gmailAppels = () => appels.filter(a => a.url.includes('gmail.googleapis.com'));
 const corps = a => JSON.parse(a.opts.body);
-beforeEach(() => { appels = []; reponses = []; ecrire('gmail.json', { refresh_token: FAUX_RAFRAICHI }); ecrire('annulations-mails.json', []); ecrire('courriel.json', null); });
+beforeEach(() => { appels = []; reponses = []; ecrire('gmail.json', { refresh_token: FAUX_RAFRAICHI }); ecrire('annulations.json', []); ecrire('courriel.json', null); });
 
 const carteArchive = (n = 3) => ({ titre: 'Jumia : ' + n + ' mail(s)', donnees: { type: 'archiver', ids: Array.from({ length: n }, (_, i) => 'm' + i) } });
 
@@ -163,4 +163,40 @@ test('Connecteur IMAP seul : état exact affiché, et le tri dit quoi faire sans
   ecrire('courriel.json', null); ecrire('gmail.json', null);
   await assert.rejects(M.preparer({ reglages: {} }), /pas encore branchée pour le tri/);
   assert.equal(C.vue().find(x => x.id === 'gmail').branche, null);
+});
+
+test('« Remets comme avant » défait aussi l’archivage Gmail, par le même chemin que les fichiers', async () => {
+  const A = await import('../src/annuler.mjs');
+  reponses = [rep(204)];
+  await M.agir(carteArchive(2));
+  assert.equal(A.historique()[0].type, 'mails');
+  // Gmail refuse : on le dit, rien n'est annoncé comme fait, l'entrée reste pour réessayer.
+  appels = []; reponses = [rep(403)];
+  const r1 = await A.annulerDernier();
+  assert.match(r1.message, /Gmail a refusé/); assert.match(r1.message, /redis « annule »/);
+  assert.doesNotMatch(r1.message, /^Annulé/);
+  assert.equal(r1.ok, 0);
+  assert.equal(A.historique()[0].ids.length, 2);
+  // Gmail débranché : même chose, sans planter.
+  ecrire('gmail.json', null); appels = [];
+  assert.match((await A.annulerDernier()).message, /aucun mail n’a été remis/);
+  assert.equal(A.historique()[0].ids.length, 2);
+  ecrire('gmail.json', { refresh_token: FAUX_RAFRAICHI });
+  appels = []; reponses = [rep(204)];
+  const r2 = await A.annulerDernier();
+  assert.match(r2.message, /Annulé : « Jumia : 2 mail\(s\) »\. 2 mail\(s\) remis/);
+  assert.deepEqual(corps(gmailAppels()[0]).addLabelIds, ['INBOX']);
+  assert.equal(A.historique().length, 0);
+  assert.match((await A.annulerDernier()).message, /rien à annuler/);
+});
+
+test('Annulation Gmail à moitié : on dit combien sont revenus, le reste attend un nouvel « annule »', async () => {
+  const A = await import('../src/annuler.mjs');
+  reponses = [rep(204), rep(204)];
+  await M.agir(carteArchive(1500));
+  appels = []; reponses = [rep(204), rep(429)];
+  const r = await A.annulerDernier();
+  assert.match(r.message, /remis 1000 mail\(s\) sur 1500/); assert.match(r.message, /500 autres restent archivés/);
+  assert.equal(A.historique()[0].ids.length, 500);
+  assert.equal(M.annulationsMails()[0].ids[0], 'm1000');
 });

@@ -66,10 +66,14 @@ export async function decider(id, decision, options = {}) {
   return executer({ ...carte, statut: 'oui', choix, confirme: options.confirme === true });
 }
 
-// "Tout accepter" d'un module : exécution en cascade, une carte après l'autre.
+// Cartes que « Tout accepter » ne touche jamais : chacune demande son propre clic
+// (désabonnement, ou carte dont tous les choix demandent une confirmation).
+export const aPart = c => c.donnees?.type === 'desabo' || (c.options?.length > 0 && c.options.every(o => o.attention));
+
+// "Tout accepter" d'un module : exécution en cascade, une carte après l'autre (choix par défaut, le plus sûr).
 export async function cascade(nom) {
   const resultats = [];
-  for (const c of cartes().filter(c => c.module === nom && c.statut === 'attente')) {
+  for (const c of cartes().filter(c => c.module === nom && c.statut === 'attente' && !aPart(c))) {
     resultats.push(await decider(c.id, 'oui'));
   }
   return resultats;

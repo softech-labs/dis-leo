@@ -1162,7 +1162,7 @@ function carteFichier(f,i){const ap=el('div',{class:'apercu'});
     el('button',{onclick:()=>action('ouvrir')},'Ouvrir'),
     el('button',{onclick:async()=>{const n=prompt('Nouveau nom :',f.nom);if(!n||n===f.nom)return;const r=await action('renommer',{nom:n});if(r){dire(r.message,'joie');f.chemin=r.chemin;f.nom=r.chemin.split(/[\\/]/).pop();k.querySelector('b').textContent=f.nom}}},'Renommer'),
     el('button',{class:'danger',onclick:async e=>{const b=e.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Confirmer ?';setTimeout(()=>{delete b.dataset.arme;b.textContent='Mettre à la corbeille'},4000);return}
-      const r=await action('corbeille');if(r){k.classList.add('parti');setTimeout(()=>k.remove(),450);dire(r.message,'explique')}}},'Mettre à la corbeille'));
+      const r=await action('corbeille',{confirme:true});if(r){k.classList.add('parti');setTimeout(()=>k.remove(),450);dire(r.message,'explique')}}},'Mettre à la corbeille'));
   k.append(ap,el('div',{class:'infos'},el('b',{},f.nom),el('small',{},`${tailleLisible(f.taille)} · modifié le ${new Date(f.modifie).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}`),el('small',{},f.dossier),bt));
   return k;}
 
