@@ -44,6 +44,9 @@ async function executer(carte) {
   }
   try {
     const resultat = await mod.agir(carte, { reseau: q, reglages: reglages(q) });
+    // Le module a refusé d'agir après ton oui (ex. relance devenue interdite) : la carte n'est pas « faite ».
+    // Ce n'est pas une panne : pas de leçon d'erreur, juste le message du module.
+    if (resultat?.refuse) return majCarte(carte.id, { statut: 'echec', erreur: String(resultat.message || 'Je n’ai rien fait.'), resultat });
     // Travail long (installation, commande) : la carte passe « en cours », le travail la mettra à jour.
     return majCarte(carte.id, { statut: resultat?.enCours ? 'en-cours' : resultat?.aVerifier ? 'verifier' : 'fait', resultat });
   } catch (e) {

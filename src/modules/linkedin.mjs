@@ -21,7 +21,36 @@ const F = 'prospects.json';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUTS = ['chaud', 'actif', 'a-repondre', 'froid', 'clos'];
 const valide = p => p && typeof p === 'object' && typeof p.nom === 'string' && p.nom.trim();
-const memeNom = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// UNE seule façon de comparer deux noms, partout (module, discussion, outils MCP) :
+// même forme Unicode, apostrophes unifiées, espaces multiples réduits, sans tenir compte des majuscules.
+export const cleNom = n => String(n ?? '').normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+export const memeNom = (a, b) => !!cleNom(a) && cleNom(a) === cleNom(b);
+// Le nom entier apparaît-il dans la phrase, comme mot à part (« Ali » n'est pas dans « Alice ») ?
+const echapper = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const motEntier = nom => new RegExp(`(?<![\\p{L}\\p{N}])${echapper(cleNom(nom))}(?![\\p{L}\\p{N}])`, 'u');
+export const nomDans = (texte, nom) => !!cleNom(nom) && motEntier(nom).test(cleNom(texte));
+// Les contacts nommés dans une phrase : le nom le plus long d'abord (« Jean Kamga » avant « Jean »),
+// et un nom déjà pris n'est pas recompté dans un nom plus court. Renvoie un contact par nom.
+export function contactsNommes(texte, liste = prospects()) {
+  let t = cleNom(texte);
+  const vus = new Map();
+  for (const p of [...liste].sort((a, b) => cleNom(b.nom).length - cleNom(a.nom).length)) {
+    const k = cleNom(p.nom);
+    if (!k || vus.has(k)) continue;
+    const re = motEntier(p.nom);
+    if (re.test(t)) { vus.set(k, p); t = t.replace(new RegExp(re.source, 'gu'), m => ' '.repeat(m.length)); }
+  }
+  return [...vus.values()];
+}
+// Une adresse email simple et sûre : rien qui puisse cacher un autre destinataire (, ; % # ? & espaces…).
+const EMAIL = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+export const emailValide = e => typeof e === 'string' && e.length <= 200 && EMAIL.test(e);
+// Une vraie date du calendrier (pas de 0000-00-00 ni de 30 février).
+export function dateValide(d) {
+  if (typeof d !== 'string' || !DATE.test(d) || Number(d.slice(0, 4)) < 1900) return false;
+  const x = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(x.getTime()) && x.toISOString().slice(0, 10) === d;
+}
 
 // Lit la liste sans jamais planter. abime = le fichier existe mais n'est pas lisible : on n'y écrit plus rien.
 function lireProspects() {
@@ -50,25 +79,36 @@ export function nettoyerProspect(p = {}) {
     propre.aRepondu = p.aRepondu;
   }
   for (const k of ['dernierContact', 'relancerApres']) if (p[k] !== undefined && p[k] !== '') {
-    if (!DATE.test(String(p[k])) || Number.isNaN(Date.parse(p[k]))) throw new Error(`Date invalide pour ${k} : écris-la au format AAAA-MM-JJ.`);
+    if (!dateValide(String(p[k]))) throw new Error(`Date invalide pour ${k} : écris-la au format AAAA-MM-JJ.`);
     propre[k] = String(p[k]);
   }
   if (p.statut !== undefined) { if (!STATUTS.includes(p.statut)) throw new Error(`Statut inconnu : choisis ${STATUTS.join(', ')}.`); propre.statut = p.statut; }
   if (p.canal !== undefined) { if (!['linkedin', 'email'].includes(p.canal)) throw new Error('Canal inconnu : linkedin ou email.'); propre.canal = p.canal; }
   if (p.email !== undefined && p.email !== '') {
     const e = String(p.email).trim();
-    if (e.length > 200 || !/^[^\s@<>"'?&]+@[^\s@<>"'?&]+\.[a-z]{2,}$/i.test(e)) throw new Error('Adresse email invalide.');
+    if (!emailValide(e)) throw new Error('Adresse email invalide : écris-la simplement, par exemple nom@exemple.com.');
     propre.email = e;
   }
   if (p.url !== undefined && p.url !== '') {
-    if (!urlLinkedin(p.url)) throw new Error('Adresse refusée : je ne garde que des liens https vers linkedin.com.');
-    propre.url = String(p.url).trim();
+    const url = urlLinkedin(p.url);
+    if (!url) throw new Error('Adresse refusée : je ne garde que des liens https vers linkedin.com.');
+    propre.url = url;
   }
   return propre;
 }
 // Seuls les liens https de linkedin.com (et ses sous-domaines) sont ouverts par ce module.
+// Renvoie l'adresse propre, ou null : pas de port, pas d'identifiants, pas d'espace ni de caractère invisible,
+// et pas de page de redirection de LinkedIn (/redir/, /safety/go) qui enverrait ailleurs.
 export function urlLinkedin(u) {
-  try { const x = new URL(String(u).trim()); return x.protocol === 'https:' && /(^|\.)linkedin\.com$/i.test(x.hostname) && String(u).length <= 500; } catch { return false; }
+  const s = String(u ?? '').trim();
+  if (!s || s.length > 500 || /[\s\u0000-\u001f\u007f-\u009f]/.test(s)) return null;
+  try {
+    const x = new URL(s);
+    if (x.protocol !== 'https:' || x.port || x.username || x.password) return null;
+    if (!/(^|\.)linkedin\.com$/i.test(x.hostname)) return null;
+    if (/^\/(redir|safety\/go)(\/|$)/i.test(x.pathname)) return null;
+    return x.href;
+  } catch { return null; }
 }
 
 export function majProspect(p) {
@@ -77,31 +117,45 @@ export function majProspect(p) {
   const { brut, abime } = lireProspects();
   if (abime) throw new Error(MSG_ABIMEE);
   const l = [...brut];
-  const i = l.findIndex(x => valide(x) && memeNom(x.nom, propre.nom));
-  if (i >= 0) { const { nom, ...reste } = propre; l[i] = { ...l[i], ...reste, historique: [...(Array.isArray(l[i].historique) ? l[i].historique : []), ...(note ? [note] : [])].slice(-50) }; }
-  else l.push({ aRepondu: false, statut: 'actif', canal: 'linkedin', ...propre, historique: note ? [note] : [] });
+  // Le même nom (à la casse et aux espaces près) = la même personne : toutes ses fiches sont mises à jour, rien n'est créé en double.
+  const idx = l.map((x, k) => valide(x) && memeNom(x.nom, propre.nom) ? k : -1).filter(k => k >= 0);
+  const { nom, ...reste } = propre;
+  for (const i of idx) l[i] = { ...l[i], ...reste, historique: [...(Array.isArray(l[i].historique) ? l[i].historique : []), ...(note ? [note] : [])].slice(-50) };
+  if (!idx.length) l.push({ aRepondu: false, statut: 'actif', canal: 'linkedin', ...propre, historique: note ? [note] : [] });
   ecrireJson(F, l);
-  return i >= 0 ? l[i] : l[l.length - 1];
+  return idx.length ? l[idx[0]] : l[l.length - 1];
 }
 
 // Qui relancer aujourd'hui ? Uniquement ceux qui ont déjà répondu, quand la date est passée.
-const dateOk = d => typeof d === 'string' && DATE.test(d);
+// Fiches en double (même nom) : si UNE seule dit « jamais répondu », ce nom n'est jamais relancé.
+const dateOk = dateValide;
+const unParNom = l => { const vus = new Set(); return l.filter(p => { const k = cleNom(p.nom); if (vus.has(k)) return false; vus.add(k); return true; }); };
+const nomsMuets = (l = prospects()) => new Set(l.filter(p => p.aRepondu !== true).map(p => cleNom(p.nom)));
 export function aRelancer(aujourdhui = jour()) {
-  return prospects().filter(p => p.aRepondu === true && dateOk(p.relancerApres) && p.relancerApres <= aujourdhui && !['clos', 'a-repondre'].includes(p.statut));
+  const l = prospects(), muets = nomsMuets(l);
+  return unParNom(l.filter(p => p.aRepondu === true && !muets.has(cleNom(p.nom)) && dateOk(p.relancerApres) && p.relancerApres <= aujourdhui && !['clos', 'a-repondre'].includes(p.statut)));
 }
-export const aRepondre = () => prospects().filter(p => p.statut === 'a-repondre');
-export const jamaisRepondu = () => prospects().filter(p => p.aRepondu !== true);
+export const aRepondre = () => unParNom(prospects().filter(p => p.statut === 'a-repondre'));
+export const jamaisRepondu = () => unParNom(prospects().filter(p => p.aRepondu !== true));
 
 // Un chiffre que le cerveau a inventé (absent de ce qu'on lui a donné) ne part jamais dans un brouillon.
+// Seuls les nombres comptent : « B2B », « Web3 », « 7j/7 » ou « #Dev2026 » sont des mots, pas des chiffres.
+// (Un mot = un hashtag, ou une lettre placée avant un chiffre, ou une lettre entre deux chiffres.)
+const estMot = tok => tok.startsWith('#') || /\p{L}\S*\d|\d\S*\p{L}\S*\d/u.test(tok);
+const LISTE = /^(\s*\d+[.)]\s)?(.*)$/;
 export function chiffresInventes(t, sources = '') {
   const connus = new Set((String(sources).match(/\d+/g) || []));
   const an = new Date().getFullYear(); connus.add(String(an)); connus.add(String(an - 1));
-  return String(t).split('\n').flatMap(l => (l.replace(/^\s*\d+[.)]\s/, '').replace(/#\S+/g, '').match(/\d+/g) || [])).filter(n => !connus.has(n));
+  return String(t).split('\n').flatMap(l => LISTE.exec(l)[2].split(/\s+/).filter(x => x && !estMot(x)).flatMap(x => x.match(/\d+/g) || [])).filter(n => !connus.has(n));
 }
 const sansChiffresInventes = (t, sources) => {
   const faux = new Set(chiffresInventes(t, sources));
   if (!faux.size) return t;
-  return String(t).split('\n').map(l => { const m = /^(\s*\d+[.)]\s)?(.*)$/.exec(l); return (m[1] || '') + m[2].replace(/(#\S+)|\d[\d\s.,]*\d|\d/g, (x, tag) => tag || (x.match(/\d+/g).some(n => faux.has(n)) ? '[à compléter]' : x)); }).join('\n');
+  return String(t).split('\n').map(l => {
+    const m = LISTE.exec(l);
+    const corps = m[2].replace(/\S+/g, tok => estMot(tok) ? tok : tok.replace(/\d[\d.,]*\d|\d/g, x => x.match(/\d+/g).some(n => faux.has(n)) ? '[à compléter]' : x));
+    return (m[1] || '') + corps.replace(/\[à compléter\](\s+\[à compléter\])+/g, '[à compléter]');
+  }).join('\n');
 };
 
 // Le prénom et la description viennent du profil de l'utilisateur (config), jamais écrits en dur.
@@ -173,7 +227,7 @@ export function conseilsProfil(p = profil()) {
 
 // ---------- Cartes ----------
 const postEnAttente = () => cartes().find(c => c.module === 'linkedin' && c.statut === 'attente' && c.donnees?.type === 'post');
-const lienContact = p => urlLinkedin(p.url) ? p.url : null;
+const lienContact = p => urlLinkedin(p.url);
 
 export async function preparer(opts = {}) {
   const out = [];
@@ -186,10 +240,13 @@ export async function preparer(opts = {}) {
   for (const p of aRepondre()) out.push({ cle: `linkedin:repondre:${p.nom}:${p.dernierContact || ''}`, titre: `C’est à toi de répondre à ${p.nom}`, resume: `${p.prochaineAction || 'Ce contact attend ta réponse.'}${p.entreprise ? ` (${p.entreprise})` : ''}`, details: [p.contexte || ''], donnees: { type: 'ouvrir', nom: p.nom, url: lienContact(p) || 'https://www.linkedin.com/messaging/' } });
   for (const p of aRelancer()) {
     const msg = await brouillonRelance(p);
-    const email = p.canal === 'email' && p.email;
-    out.push({ cle: `linkedin:relance:${p.nom}:${p.relancerApres}`, titre: `Relancer ${p.nom}${p.entreprise ? ` (${p.entreprise})` : ''}`, resume: `${email ? 'Par email. ' : ''}Ce contact t’a déjà répondu, et la date de relance est arrivée. Dis oui : je copie le message et j’ouvre ${email ? 'ton mail' : 'LinkedIn'}. Tu colles (Ctrl+V), tu relis, tu envoies toi-même.`, details: msg.split('\n'), donnees: { type: 'relance', nom: p.nom, texte: msg, email: email || null, relancerApres: p.relancerApres, url: lienContact(p) || `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(p.nom)}` } });
+    // Une adresse douteuse (anciennes données) n'est jamais utilisée : on passe par LinkedIn.
+    const email = p.canal === 'email' && emailValide(p.email) ? p.email : null;
+    out.push({ cle: `linkedin:relance:${p.nom}:${p.relancerApres}`, titre: `Relancer ${p.nom}${p.entreprise ? ` (${p.entreprise})` : ''}`, resume: `${email ? `Par email, à l’adresse ${email}. ` : ''}Ce contact t’a déjà répondu, et la date de relance est arrivée. Dis oui : je copie le message et j’ouvre ${email ? 'ton mail' : 'LinkedIn'}. Tu colles (Ctrl+V), tu relis, tu envoies toi-même.`, details: [...(email ? [`À : ${email}`, ''] : []), ...msg.split('\n')], donnees: { type: 'relance', nom: p.nom, texte: msg, email, relancerApres: p.relancerApres, url: lienContact(p) || `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(p.nom)}` } });
   }
-  return out;
+  // Jamais deux cartes identiques dans un même lot (fiches en double dans prospects.json).
+  const cles = new Set();
+  return out.filter(c => !cles.has(c.cle) && cles.add(c.cle));
 }
 
 // ---------- Après ton oui : on revérifie, puis on ouvre et on copie (jamais on n'envoie ni ne publie) ----------
@@ -198,7 +255,8 @@ function refusRelance(carte) {
   const d = carte.donnees || {};
   const { abime } = lireProspects();
   if (abime) return MSG_ABIMEE;
-  const p = prospects().find(x => memeNom(x.nom, d.nom));
+  const memes = prospects().filter(x => memeNom(x.nom, d.nom));
+  const p = memes.find(x => x.aRepondu !== true) || memes[0];
   if (!p) return `${d.nom || 'Ce contact'} n’est plus dans tes contacts suivis.`;
   if (p.aRepondu !== true) return `${p.nom} ne t’a jamais répondu : je ne relance jamais dans ce cas.`;
   if (p.statut === 'clos') return `le suivi de ${p.nom} est clos.`;
@@ -233,20 +291,23 @@ export async function agir(carte) {
   const d = carte.donnees || {};
   if (d.type === 'relance') {
     const refus = refusRelance(carte);
+    // refuse : le moteur classe la carte « pas faite » avec ce message (pas de « Léo a fini », pas de leçon d'erreur).
     if (refus) return { message: `Je n’ai rien ouvert : ${refus}`, refuse: true };
-    const email = d.email && !/[\s<>"'?&]/.test(d.email) ? d.email : null;
-    const url = email ? `mailto:${email}?subject=${encodeURIComponent('Suite à notre échange')}&body=${encodeURIComponent(d.texte || '')}` : (urlLinkedin(d.url) ? d.url : 'https://www.linkedin.com/messaging/');
+    // Revérifiée ici aussi : une ancienne carte peut porter une adresse qui cache un autre destinataire.
+    if (d.email && !emailValide(d.email)) return { message: `Je n’ai rien ouvert : l’adresse email de ${d.nom || 'ce contact'} n’est pas valide. Corrige-la dans tes contacts, puis redemande-moi la relance.`, refuse: true };
+    const email = d.email || null;
+    const url = email ? `mailto:${encodeURIComponent(email).replace('%40', '@')}?subject=${encodeURIComponent('Suite à notre échange')}&body=${encodeURIComponent(d.texte || '')}` : (urlLinkedin(d.url) || 'https://www.linkedin.com/messaging/');
     const r = await ouvrirEtCopier(url, d.texte);
     majProspect({ nom: d.nom, dernierContact: jour(), relancerApres: plusJours(14), note: 'relance préparée par Léo' });
     return { message: bilan(r, { quoi: email ? 'ton logiciel de mail' : 'LinkedIn', adresse: email || url, aCopier: true, fin: `Relis et envoie toi-même : je n’envoie rien. Prochaine relance possible dans 14 jours, seulement en cas de réponse.` }), ...r };
   }
   if (d.type === 'profil') {
-    const url = urlLinkedin(d.url) ? d.url : 'https://www.linkedin.com/in/me';
+    const url = urlLinkedin(d.url) || 'https://www.linkedin.com/in/me';
     const r = await ouvrirEtCopier(url, d.copie);
     return { message: bilan(r, { quoi: 'la page de ton profil', adresse: url, aCopier: !!d.copie, fin: d.copie ? 'Colle le texte (Ctrl+V) au bon endroit et enregistre.' : 'Fais le changement et enregistre.' }), ...r };
   }
   if (d.type === 'ouvrir') {
-    const url = urlLinkedin(d.url) ? d.url : 'https://www.linkedin.com/messaging/';
+    const url = urlLinkedin(d.url) || 'https://www.linkedin.com/messaging/';
     const r = await ouvrirEtCopier(url);
     return { message: bilan(r, { quoi: 'LinkedIn', adresse: url, aCopier: false, fin: 'Tu réponds toi-même.' }), ...r };
   }

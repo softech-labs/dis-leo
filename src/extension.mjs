@@ -75,7 +75,8 @@ function lireJsonIA(t) {
 // Libellés d'actions irréversibles ou publiques, en français et en anglais.
 export const DANGER = /envoy|send|publi|post(er)?\b|repost|republi|partag|share|pay|achet|buy|commander|order|supprim|delete|effacer|retirer|confirm|valider|submit|soumettre|s.inscri|subscribe|sign ?(up|in)|s.identifier|connexion|log ?in|se connecter|connect|suivre|follow|j.aime|like|comment|message|transf[eé]r|virement|donner|don\b|checkout|r[ée]serv/i;
 // Sites où Léo ne clique ni n'écrit jamais tout seul : il propose, l'utilisateur fait.
-export const SITES_PROTEGES = ['linkedin.com'];
+// lnkd.in : les liens raccourcis de LinkedIn (ils mènent n'importe où).
+export const SITES_PROTEGES = ['linkedin.com', 'lnkd.in'];
 export function siteProtege(url) {
   try { const h = new URL(String(url)).hostname.toLowerCase().replace(/\.$/, ''); return SITES_PROTEGES.some(d => h === d || h.endsWith('.' + d)); }
   catch { return true; } // adresse illisible : prudence
@@ -117,7 +118,7 @@ Règles strictes :
 - "dire" : en français simple, 3 phrases max. Au premier tour, explique ce qu’est la page et ce que tu y vois d’utile pour lui.
 - Pose une question seulement si tu en as besoin ; mets "attendre": true seulement si tu ne peux rien faire sans la réponse.
 - Jamais "cliquer" sur un élément ⚠ (envoyer, publier, payer, supprimer, valider…) : dis à l’utilisateur de le faire lui-même.
-${siteProtege(page.url) ? '- Ce site est PROTÉGÉ (LinkedIn) : aucune action "cliquer", "ecrire" ni "ouvrir". Tu lis, tu expliques, tu proposes un texte dans "dire" ; l’utilisateur clique et tape lui-même.' : ''}
+${siteProtege(page.url) ? '- Ce site est PROTÉGÉ (LinkedIn ou ses liens lnkd.in) : aucune action "cliquer", "ecrire" ni "ouvrir". Tu lis, tu expliques, tu proposes un texte dans "dire" ; l’utilisateur clique et tape lui-même.' : ''}
 - Jamais "ecrire" dans un champ 🔒. N’invente aucune information sur l’utilisateur.
 - Juge la crédibilité comme un expert : offre d’emploi, annonce, document, information, vendeur. Indices d’arnaque : paiement ou « frais » demandés au candidat, contact uniquement par WhatsApp/Telegram, salaire irréaliste, urgence, fautes, adresse e-mail gratuite pour une grande entreprise, site au nom bizarre. Mets "fiabilite" et explique "pourquoi" en une phrase ; si c’est une arnaque, conseille clairement de l’ignorer.
 - "retenir" : 0 à 3 phrases courtes à garder en mémoire pour lui (offre intéressante + date limite, contact, étape apprise). Rien de sensible (santé, argent personnel, papiers).
