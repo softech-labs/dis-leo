@@ -9,7 +9,7 @@ import { prenomUtilisateur, avecDe } from './profil.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
 // Modèle de Claude Code : par défaut, aucun (Claude Code prend celui de ton compte).
-// Pour en imposer un : ~/.mandat/config.json → { "claude": { "modele": "<nom vu avec /model>" } }.
+// Pour en imposer un : ~/.disleo/config.json → { "claude": { "modele": "<nom vu avec /model>" } }.
 export function modeleClaude() {
   const m = String(config().claude?.modele || '').trim();
   return /^[A-Za-z0-9._\[\]-]{1,60}$/.test(m) ? m : '';
@@ -54,7 +54,7 @@ export function lireEtat(v, t) {
   if (/credit balance/i.test(t.sortie)) return { connecte: false, detail: 'Crédit épuisé : recharge ou abonne-toi.' };
   if (PAS_CONNECTE.test(t.sortie)) return { connecte: false, detail: 'Pas connecté : dans un terminal, lance claude puis /login, puis clique sur Revérifier.' };
   const refuse = /issue with the selected model \(([^)]{1,60})\)/i.exec(t.sortie);
-  if (refuse) return { connecte: false, detail: 'Ton compte n’a pas accès au modèle « ' + refuse[1] + ' ». Dans un terminal : claude puis /model pour voir les modèles permis, et mets-en un dans ~/.mandat/config.json : { "claude": { "modele": "…" } }.' };
+  if (refuse) return { connecte: false, detail: 'Ton compte n’a pas accès au modèle « ' + refuse[1] + ' ». Dans un terminal : claude puis /model pour voir les modèles permis, et mets-en un dans ~/.disleo/config.json : { "claude": { "modele": "…" } }.' };
   if (/temps dépassé/.test(t.sortie)) return { connecte: false, detail: 'Claude Code n’a pas répondu en 60 s. Clique sur Revérifier.' };
   const l = premiereLigne(t.sortie);
   return { connecte: false, detail: l ? 'Claude Code a répondu : « ' + l + ' »' : 'Claude Code s’est arrêté sans message. Clique sur Revérifier.' };

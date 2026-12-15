@@ -27,7 +27,7 @@ function corps(req) {
   });
 }
 
-// Clé MCP stable (pour ChatGPT & co) : générée une fois, gardée dans ~/.mandat/mcp.json.
+// Clé MCP stable (pour ChatGPT & co) : générée une fois, gardée dans ~/.disleo/mcp.json.
 export function cleMcp() {
   let m = lireJson('mcp.json', null);
   if (!m?.cle) { m = { cle: randomBytes(24).toString('hex') }; ecrireJson('mcp.json', m); }

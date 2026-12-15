@@ -1,4 +1,4 @@
-﻿# Désinstaller Dis Léo proprement. Tes réglages et la mémoire de Léo (~/.mandat) sont gardés si tu le veux.
+﻿# Désinstaller Dis Léo proprement. Tes réglages et la mémoire de Léo (~/.disleo, et l'ancien ~/.mandat s'il existe encore) sont gardés si tu le veux.
 $ErrorActionPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 $Dossier = $PSScriptRoot
@@ -9,10 +9,13 @@ Get-CimInstance Win32_Process -Filter "Name='wscript.exe'" | Where-Object { $_.C
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo'
 Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo' -Recurse -Force
 foreach ($lieu in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) { Remove-Item (Join-Path $lieu 'Dis Léo.lnk') -Force }
-$donnees = Join-Path $env:USERPROFILE '.mandat'
-if (Test-Path $donnees) {
+$donnees = @(
+  (Join-Path $env:USERPROFILE '.disleo'),
+  (Join-Path $env:USERPROFILE '.mandat')  # ancien nom, s'il n'a pas encore été renommé
+) | Where-Object { Test-Path $_ }
+if ($donnees) {
   $g = [Windows.Forms.MessageBox]::Show("Garder tes réglages et la mémoire de Léo ?`n(Oui : si tu le réinstalles, il se souviendra de toi.)", 'Dis Léo', 'YesNo', 'Question')
-  if ($g -eq 'No') { Remove-Item $donnees -Recurse -Force }
+  if ($g -eq 'No') { foreach ($d in $donnees) { Remove-Item $d -Recurse -Force } }
 }
 Start-Sleep -Milliseconds 800
 Remove-Item $Dossier -Recurse -Force

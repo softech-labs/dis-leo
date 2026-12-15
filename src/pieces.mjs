@@ -1,5 +1,5 @@
 // Les fichiers que tu joins à Léo (vidéo, son, image, PDF, texte…), comme dans Claude.
-// Ils sont copiés dans ~/.mandat/pieces : l'original n'est jamais touché.
+// Ils sont copiés dans ~/.disleo/pieces : l'original n'est jamais touché.
 import { mkdirSync, createWriteStream, statSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
 import { join, extname, basename } from 'node:path';
 import { randomUUID } from 'node:crypto';

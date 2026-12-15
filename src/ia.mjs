@@ -6,7 +6,7 @@
 import { config, lireJson, ecrireJson } from './store.mjs';
 
 // Cerveaux EN LIGNE : rien à télécharger. Il faut juste une clé, créée par toi
-// (Léo ne crée jamais de compte à ta place). Les clés restent dans ~/.mandat/cles.json, sur ton PC.
+// (Léo ne crée jamais de compte à ta place). Les clés restent dans ~/.disleo/cles.json, sur ton PC.
 // Plusieurs cerveaux peuvent être branchés : si l'un est épuisé ou en panne, Léo passe au suivant.
 const parTache = (ids, motifs) => { for (const m of motifs) { const t = ids.find(i => m.test(i)); if (t) return t; } return null; };
 export const EN_LIGNE = [
