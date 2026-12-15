@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { lireJson, ecrireJson, config } from './store.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
-// Modèle de Claude Code : un alias (« sonnet », « opus », « haiku ») marche avec tous les comptes
-// et suit les nouvelles versions. Réglable dans ~/.mandat/config.json : { "claude": { "modele": "opus" } }.
+// Modèle de Claude Code : par défaut, aucun (Claude Code prend celui de ton compte).
+// Pour en imposer un : ~/.mandat/config.json → { "claude": { "modele": "<nom vu avec /model>" } }.
 export function modeleClaude() {
   const m = String(config().claude?.modele || '').trim();
-  return /^[A-Za-z0-9._\[\]-]{1,60}$/.test(m) ? m : 'sonnet';
+  return /^[A-Za-z0-9._\[\]-]{1,60}$/.test(m) ? m : '';
 }
 const missions = new Map(lireJson('claude-missions.json', []).map(m => [m.id, m.statut === 'en-cours' ? { ...m, statut: 'interrompue' } : m]));
 const garder = () => ecrireJson('claude-missions.json', [...missions.values()].slice(-30).map(m => ({ ...m, proc: undefined })));
@@ -39,6 +39,8 @@ let cacheEtat = null, enCours = null;
 const PAS_CONNECTE = /not logged in|please run \/login|invalid api key|oauth token|authentication[_ ]error|unauthorized/i;
 
 // Première ligne utile de la sortie, sans rien qui ressemble à une clé.
+export const argsModele = () => { const m = modeleClaude(); return m ? ['--model', m] : []; };
+
 export function premiereLigne(sortie = '') {
   const l = String(sortie).split(/\r?\n/).map(x => x.trim()).find(Boolean) || '';
   return l.replace(/sk-[A-Za-z0-9_-]{8,}/g, 'sk-…').slice(0, 200);
@@ -50,6 +52,8 @@ export function lireEtat(v, t) {
   if (t.ok && !PAS_CONNECTE.test(t.sortie)) return { connecte: true, detail: '' };
   if (/credit balance/i.test(t.sortie)) return { connecte: false, detail: 'Crédit épuisé : recharge ou abonne-toi.' };
   if (PAS_CONNECTE.test(t.sortie)) return { connecte: false, detail: 'Pas connecté : dans un terminal, lance claude puis /login, puis clique sur Revérifier.' };
+  const refuse = /issue with the selected model \(([^)]{1,60})\)/i.exec(t.sortie);
+  if (refuse) return { connecte: false, detail: 'Ton compte n’a pas accès au modèle « ' + refuse[1] + ' ». Dans un terminal : claude puis /model pour voir les modèles permis, et mets-en un dans ~/.mandat/config.json : { "claude": { "modele": "…" } }.' };
   if (/temps dépassé/.test(t.sortie)) return { connecte: false, detail: 'Claude Code n’a pas répondu en 60 s. Clique sur Revérifier.' };
   const l = premiereLigne(t.sortie);
   return { connecte: false, detail: l ? 'Claude Code a répondu : « ' + l + ' »' : 'Claude Code s’est arrêté sans message. Clique sur Revérifier.' };
@@ -60,7 +64,7 @@ export async function etat(forcer = false, lancer = exec) {
   if (enCours) return enCours; // une seule vérification à la fois
   enCours = (async () => {
     const v = await lancer('claude', ['--version'], { ms: 20000 });
-    const t = v.ok ? await lancer('claude', ['-p', '--model', modeleClaude()], { entree: 'Réponds juste : ok', ms: 60000 }) : { ok: false, sortie: '' };
+    const t = v.ok ? await lancer('claude', ['-p', ...argsModele()], { entree: 'Réponds juste : ok', ms: 60000 }) : { ok: false, sortie: '' };
     cacheEtat = { installe: v.ok, version: v.ok ? v.sortie.split(/\s/)[0] : '', ...lireEtat(v, t), le: Date.now() };
     return cacheEtat;
   })().finally(() => { enCours = null; });
@@ -142,7 +146,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
     }
     m.etape = 'Claude dirige l’équipe';
     m.actifs = {}; m.evenements = []; m.reste = '';
-    const args = ['-p', '--model', modeleClaude(), '--output-format', 'stream-json', '--verbose', '--permission-mode', mode === 'plan' ? 'plan' : 'acceptEdits', '--allowedTools', ...OUTILS];
+    const args = ['-p', ...argsModele(), '--output-format', 'stream-json', '--verbose', '--permission-mode', mode === 'plan' ? 'plan' : 'acceptEdits', '--allowedTools', ...OUTILS];
     const r = await exec('claude', args, { cwd, entree: consigne || CONSIGNE(mode, texte), ms: (mode === 'plan' ? 15 : 45) * 60e3, suivi: (s, p) => { if (p) m.proc = p; const neuf = s.slice(m.lu || 0); m.lu = s.length; lireFlux(m, (m.reste || '') + neuf); } });
     lireFlux(m, (m.reste || '') + '\n'); m.proc = undefined; m.actifs = {}; m.fin = Date.now();
     if (!m.journal) m.journal = r.sortie.split('\n').filter(l => !l.startsWith('{')).join('\n').slice(-3000) || 'Claude n’a rien rendu.';

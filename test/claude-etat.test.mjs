@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.MANDAT_DIR = mkdtempSync(join(tmpdir(), 'mandat-claude-etat-'));
-const { etat, lireEtat, premiereLigne, modeleClaude } = await import('../src/claude-equipe.mjs');
+const { etat, lireEtat, premiereLigne, modeleClaude, argsModele } = await import('../src/claude-equipe.mjs');
 
 // Faux « claude » : rend les réponses prévues, dans l'ordre, et compte les appels.
 function faux(...reponses) {
@@ -64,15 +64,23 @@ test('etat : deux demandes en même temps = une seule vérification', async () =
   assert.equal(f.appels, 2);
 });
 
-test('modeleClaude : « sonnet » par défaut, réglable, valeur bizarre refusée', () => {
-  assert.equal(modeleClaude(), 'sonnet'); // crée aussi config.json s'il manque
+test('modeleClaude : aucun par défaut (modèle du compte), réglable, valeur bizarre refusée', () => {
+  assert.equal(modeleClaude(), ''); // crée aussi config.json s'il manque
+  assert.deepEqual(argsModele(), []);
   const cfg = join(process.env.MANDAT_DIR, 'config.json');
   const avant = readFileSync(cfg, 'utf8');
   writeFileSync(cfg, JSON.stringify({ ...JSON.parse(avant), claude: { modele: 'opus' } }));
-  assert.equal(modeleClaude(), 'opus');
+  assert.deepEqual(argsModele(), ['--model', 'opus']);
   writeFileSync(cfg, JSON.stringify({ ...JSON.parse(avant), claude: { modele: 'opus & calc' } }));
-  assert.equal(modeleClaude(), 'sonnet');
+  assert.equal(modeleClaude(), '');
   writeFileSync(cfg, avant);
+});
+
+test('lireEtat : modèle refusé par le compte = message clair avec son nom', () => {
+  const e = lireEtat(VERSION, { ok: false, sortie: "There's an issue with the selected model (claude-sonnet-5-5). It may not exist or you may not have access to it." });
+  assert.equal(e.connecte, false);
+  assert.match(e.detail, /pas accès au modèle « claude-sonnet-5-5 »/);
+  assert.match(e.detail, /\/model/);
 });
 
 test('aucun identifiant de modèle Claude écrit en dur dans src/', () => {
