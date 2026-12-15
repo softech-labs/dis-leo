@@ -1254,8 +1254,9 @@ async function pageProjet(id){const z=$('#projets');const p=await api('projets/'
 /* ================= PARAMÈTRES ================= */
 let VERSION_LEO=''; // donnée par /api/etat, affichée en bas des Paramètres
 // ---------- Journal des problèmes (Paramètres) ----------
-const SOURCES_JOURNAL={serveur:'Léo','module:mails':'Mails',ia:'Intelligence artificielle',routines:'Routines',mission:'Missions',processus:'Plantage'};
-const sourceJournal=s=>SOURCES_JOURNAL[s]||(String(s||'').startsWith('module:')?String(s).slice(7):'Léo');
+const SOURCES_JOURNAL={serveur:'Léo','module:mails':'Mails',ia:'Intelligence artificielle',routines:'Routines',mission:'Missions',processus:'Plantage',discussion:'Discussion'};
+// Source inconnue : affichée telle quelle (plutôt que « Léo », qui tromperait).
+const sourceJournal=s=>{const t=String(s??'');return SOURCES_JOURNAL[t]||(t.startsWith('module:')?t.slice(7):(t||'Inconnue'))};
 const quandJournal=d=>{const j=new Date(d);if(isNaN(j))return '';const hm=`${j.getHours()} h ${String(j.getMinutes()).padStart(2,'0')}`;
   if(j.toDateString()===new Date().toDateString())return 'aujourd’hui '+hm;return `${String(j.getDate()).padStart(2,'0')}/${String(j.getMonth()+1).padStart(2,'0')}`};
 async function pageJournal(z){let d;try{d=await api('erreurs')}catch{d=null}
@@ -1270,15 +1271,20 @@ async function pageJournal(z){let d;try{d=await api('erreurs')}catch{d=null}
       el('small',{},[quandJournal(e.derniere||e.quand),sourceJournal(e.source)].filter(Boolean).join(' · ')),
       e.pile?el('details',{style:'margin-top:4px'},el('summary',{style:'cursor:pointer;color:var(--doux);font-size:12.5px'},'Détails techniques'),
         el('pre',{style:'white-space:pre-wrap;overflow:auto;max-height:220px;font-size:11.5px;background:var(--surface2);border:1px solid var(--ligne);padding:8px;border-radius:8px;margin:6px 0 0'},String(e.pile))):'')));
+  // « Copier pour signaler » : on montre d'abord le texte, l'utilisateur le relit, puis il copie.
+  const apercu=el('div',{style:'margin-top:12px'});
   const copier=el('button',{class:'btn',type:'button',onclick:async()=>{
     let v=VERSION_LEO;if(!v){try{v=(await api('etat')).version||''}catch{}}
     const texte=['Journal de Dis Léo'+(v?' '+v:''),'',...liste.slice(0,20).map(e=>`- ${quandJournal(e.derniere||e.quand)} · ${sourceJournal(e.source)} · ${e.message??''}${e.nb>1?' (×'+e.nb+')':''}`)].join('\n');
-    try{await navigator.clipboard.writeText(texte);copier.textContent='Copié.'}catch{copier.textContent='Copie impossible'}
-    setTimeout(()=>copier.textContent='Copier pour signaler',1800)}},'Copier pour signaler');
+    const zone=el('textarea',{readonly:'',rows:'8','aria-label':'Texte à envoyer',style:'width:100%;box-sizing:border-box;font-size:12px;background:var(--surface2);border:1px solid var(--ligne);border-radius:8px;padding:8px'});zone.value=texte;
+    const ok=el('button',{class:'btn vert',type:'button',onclick:async()=>{
+      try{await navigator.clipboard.writeText(texte);ok.textContent='Copié.'}catch{zone.select();ok.textContent='Copie impossible : sélectionne et copie à la main'}
+      setTimeout(()=>ok.textContent='Copier',1800)}},'Copier');
+    apercu.replaceChildren(el('p',{class:'aide'},'Vérifie le texte avant de l’envoyer : il peut contenir des noms de fichiers.'),zone,el('div',{class:'choix-mini',style:'margin-top:8px'},ok))}},'Copier pour signaler');
   const vider=el('button',{class:'btn',type:'button',onclick:async()=>{
     if(!confirm(`Effacer les ${n} problèmes notés ? Ça ne peut pas être annulé.`))return;
     vider.disabled=true;try{await api('erreurs/vider',{})}catch{}pageJournal(z)}},'Vider le journal');
-  z.replaceChildren(...lignes,el('div',{class:'choix-mini',style:'margin-top:12px;display:flex;gap:8px;flex-wrap:wrap'},copier,vider))}
+  z.replaceChildren(...lignes,el('div',{class:'choix-mini',style:'margin-top:12px;display:flex;gap:8px;flex-wrap:wrap'},copier,vider),apercu)}
 const REFLEXION=[['rapide','Rapide','Une passe, sans relecture. Le moins cher.'],['equilibree','Équilibrée','Relit les réponses longues ou douteuses. Conseillé.'],['approfondie','Approfondie','Réfléchit, compare deux pistes, vérifie, puis relit tout.']];
 async function pageParametres(section){const z=$('#parametres');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo prépare ses réglages…'));const d=await api('parametres');z.replaceChildren();
   const bloc=(id,titre,aide,...c)=>el('section',{class:'pp-bloc',id:'p-'+id},el('h2',{},titre),aide?el('p',{class:'aide'},aide):'',...c);

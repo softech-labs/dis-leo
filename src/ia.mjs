@@ -4,7 +4,10 @@
 //   workers-ai : quota gratuit quotidien Cloudflare (PC éteint possible)
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
-import { noterErreur } from './journal.mjs';
+import { noterErreur, estErreurReseau } from './journal.mjs';
+
+// Pour le journal : un problème de réseau devient un message clair en français.
+const pourJournal = e => estErreurReseau(e) ? new Error('Pas de connexion à l’IA (réseau)') : e;
 
 // Cerveaux EN LIGNE : rien à télécharger. Il faut juste une clé, créée par toi
 // (Léo ne crée jamais de compte à ta place). Les clés restent dans ~/.disleo/cles.json, sur ton PC.
@@ -283,7 +286,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
             return await relire(t, consigne, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: lecons() });
           }
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
-        } catch (e) { noterErreur('ia', e, { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */ }
+        } catch (e) { noterErreur('ia', pourJournal(e), { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */ }
       }
     }
     if (ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
@@ -294,6 +297,6 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       });
       if (r.ok) return (await r.json()).result?.response?.trim() || repli;
     }
-  } catch (e) { noterErreur('ia', e); /* hors ligne ou mal configuré : repli sans IA */ }
+  } catch (e) { noterErreur('ia', pourJournal(e)); /* hors ligne ou mal configuré : repli sans IA */ }
   return repli;
 }

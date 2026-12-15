@@ -15,7 +15,7 @@ import { economies } from './outils.mjs';
 import { lireJson, ecrireJson, dossier } from './store.mjs';
 import * as ext from './extension.mjs';
 import { VERSION } from './version.mjs';
-import { noterErreur } from './journal.mjs';
+import { noterErreur, estPanne } from './journal.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
@@ -204,7 +204,8 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       if (req.method === 'POST' && u.pathname === '/api/relancer') return json(200, await relancerFile());
       return json(404, { erreur: 'Introuvable' });
     } catch (e) {
-      noterErreur('serveur', e, { details: { methode: req.method, route: String(req.url || '').split('?')[0].slice(0, 120) } });
+      // Seulement les vraies pannes : pas les erreurs de saisie prévues (« Projet introuvable. »…).
+      if (estPanne(e)) noterErreur('serveur', e, { details: { methode: req.method, route: String(req.url || '').split('?')[0].slice(0, 120) } });
       return json(400, { erreur: String(e.message || e) });
     }
   });

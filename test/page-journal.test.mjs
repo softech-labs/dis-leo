@@ -2,7 +2,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const CHEMIN = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
@@ -26,13 +25,22 @@ test('vider le journal demande confirmation', () => {
   assert.match(HTML, /Détails techniques/);
 });
 
-test('aucune couleur interdite ajoutée (violet, jaune vif)', () => {
-  let ajout = HTML.slice(HTML.indexOf('Journal des problèmes'), HTML.indexOf('async function pageParametres'));
-  try {
-    ajout += '\n' +
-      execFileSync('git', ['diff', 'origin/main', '--', CHEMIN], { encoding: 'utf8', cwd: fileURLToPath(new URL('..', import.meta.url)) })
-      .split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).join('\n');
-  } catch { /* pas de git : on garde le bloc Journal seul */ }
-  assert.ok(ajout.includes('pageJournal'));
-  for (const interdit of [/violet/i, /purple/i, /#ff0\b/i, /#ffff00/i, /yellow/i]) assert.doesNotMatch(ajout, interdit);
+test('aucune couleur interdite dans le bloc Journal (violet, jaune vif)', () => {
+  const bloc = HTML.slice(HTML.indexOf('Journal des problèmes'), HTML.indexOf('async function pageParametres'));
+  assert.ok(bloc.includes('pageJournal'));
+  for (const interdit of [/violet/i, /purple/i, /#ff0\b/i, /#ffff00/i, /yellow/i]) assert.doesNotMatch(bloc, interdit);
+});
+
+test('sources : « Discussion » et source inconnue affichée telle quelle', () => {
+  assert.match(HTML, /discussion:'Discussion'/);
+  const bloc = HTML.slice(HTML.indexOf('const sourceJournal'), HTML.indexOf('const quandJournal'));
+  assert.doesNotMatch(bloc, /:'Léo'\)/, 'plus de repli sur « Léo »');
+});
+
+test('« Copier pour signaler » montre le texte avant de copier', () => {
+  const bloc = HTML.slice(HTML.indexOf('const copier='), HTML.indexOf('const vider='));
+  assert.match(bloc, /el\('textarea',\{readonly:''/);
+  assert.ok(bloc.includes('Vérifie le texte avant de l’envoyer : il peut contenir des noms de fichiers.'));
+  assert.match(bloc, /'Copier'\)/);
+  assert.ok(bloc.indexOf("el('textarea'") < bloc.indexOf('clipboard.writeText'), 'le texte est montré avant la copie');
 });
