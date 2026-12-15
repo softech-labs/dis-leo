@@ -23,16 +23,117 @@ export function noter(moi, leo) {
   ecrireJson(CONV, l.slice(-MAX_CONV));
 }
 // On ne garde jamais une clé, un mot de passe, un code ni un numéro de carte ou d'IBAN dans la mémoire.
-// « mot de passe gmail c'est X », « mdp: X », « code pin est X » : on cache X (pas seulement le mot qui suit).
-const MOT = String.raw`(?:mots?[ -]de[ -]passe|mdp|password|passwd|pwd|code(?:\s+(?:pin|secret|d.acc[eè]s|de\s+(?:ma\s+|la\s+)?carte))|pin|cvv|cvc)`;
-const RE_MDP = new RegExp(String.raw`\b(${MOT})((?:\s+[\wÀ-ÿ'’.-]+){0,3}?)(\s*(?:[:=]|\b(?:est|c.?est)\b)\s*|\s*[:=]?\s+(?=\S*\d))(["«“]\s*)?((?<=["«“]\s*)[^"»”]+|[^\s"»”]+)`, 'gi');
-const RE_IBAN = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g;
-// 13 à 19 chiffres (espaces ou tirets permis). Pas après « + » ni commençant par « 00 » : c'est un téléphone international.
-const RE_CARTE = /(?<![+\d])\d(?:[ -]?\d){12,18}(?!\d)/g;
+// Tout se fait en un seul passage (temps linéaire) : même un très long texte piégé ne bloque pas Léo.
+
+// 1) Mots de passe et codes. On repère le mot-clé, puis, dans les 6 mots qui suivent, un séparateur
+//    (« : », « = », « , », « est », « c'est », « is »). La valeur, c'est le texte entre guillemets s'il y en a,
+//    sinon le mot suivant. Sans séparateur : le mot suivant seulement s'il contient un chiffre ou un symbole.
+const RE_MOT_CLE = /(?<![\p{L}\p{N}_])(?:mots?[ -]de[ -]passe|mdp|password|passwd|pwd|code[ \t]{1,3}(?:pin|secret|d['’]acc[eè]s|de[ \t]{1,3}(?:(?:ma|la)[ \t]{1,3})?carte)|pin|cvv|cvc)(?![\p{L}\p{N}_])/giu;
+const SEP_MOTS = new Set(['est', "c'est", 'cest', 'is', 'etait', "c'etait"]);
+// Mots d'aide ou mots courants : « mot de passe oublié », « le pin est bloqué », « mdp : je l'ai perdu ».
+const AIDE = new Set(('oublie oubliee oublies perdu perdue bloque bloquee change changee expire expiree incorrect incorrecte faux fausse '
+  + 'trop reinitialise reinitialisee invalide errone erronee refuse refusee vole pirate piratee compromis modifie nouveau nouvelle '
+  + 'ancien ancienne faible fort forte robuste simple long longue court courte vide requis requise obligatoire necessaire demande '
+  + 'different pareil identique secret prive personnel confidentiel correct correcte bon bonne mauvais valide accepte '
+  + 'le la les l un une des de du d mon ma mes ton ta tes son sa ses notre votre leur je j tu il elle on nous vous ils elles '
+  + 'et ou mais donc car pas ne n plus ca ce cela quoi ici dans sur en a au aux toujours encore deja bien tres qui que qu '
+  + 'hier demain maintenant aussi alors svp stp actuel actuelle the a an my your not wrong forgotten lost expired').split(' '));
+const UNITES = /^(caract[eè]res?|lettres?|chiffres?|signes?|fois|minutes?|heures?|jours?|mois|ans?|characters?|digits?)\b/i;
+const OUVRE = '"«“', FERME = { '"': '"', '«': '»', '“': '”' };
+const SEPARATEURS = ':=,';
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+const estAide = v => { const n = norm(v); return !n || AIDE.has(n); };
+
+function sauterBlancs(t, i) { let n = 0; while (i < t.length && /\s/.test(t[i]) && n < 6) { i++; n++; } return n < 6 ? i : -1; }
+function finMot(t, i) { let j = i; while (j < t.length && j - i < 200 && !/\s/.test(t[j]) && !SEPARATEURS.includes(t[j])) j++; return j; }
+function finValeur(t, i) { let j = i; while (j < t.length && j - i < 200 && !/\s/.test(t[j])) j++; return j; }
+// Une valeur entre guillemets qui commence en i (t[i] ouvre) : [début, fin] du contenu, ou null.
+function entreGuillemets(t, i) {
+  const f = FERME[t[i]];
+  for (let j = i + 1; j < t.length && j - i <= 200 && t[j] !== '\n'; j++) if (t[j] === f || (f === '»' && t[j] === '"')) { let a = i + 1, b = j; while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--; return b > a ? [a, b] : null; }
+  return null;
+}
+// Cherche, après le mot-clé (fin en i), la valeur à cacher : [début, fin] ou null.
+// « libre » : mdp, password… où le mot suivant est presque toujours le secret, même sans chiffre.
+function valeurApres(t, i, libre) {
+  const apresCle = i;
+  let vuSep = false, premier = null;
+  for (let mots = 0; mots <= 6;) {
+    const k = sauterBlancs(t, i); if (k < 0 || k >= t.length) break;
+    const c = t[k];
+    if (SEPARATEURS.includes(c)) { vuSep = true; i = k + 1; continue; }
+    if (OUVRE.includes(c) && k > apresCle) { const g = entreGuillemets(t, k); if (g) return estAide(t.slice(...g)) ? null : g; }
+    const j = finMot(t, k); if (j === k) { i = k + 1; mots++; continue; }
+    const mot = t.slice(k, j), n = norm(mot);
+    if (SEP_MOTS.has(n) && !/[.!?]$/.test(mot)) { vuSep = true; i = j; continue; }
+    if (vuSep) {
+      // La valeur : le mot entier jusqu'au prochain blanc (symboles compris).
+      const fin = finValeur(t, k), v = t.slice(k, fin);
+      if (estAide(v) || /^[ldjnc]['’]/i.test(v) && !/\d/.test(v)) return null;
+      if (/^\d{1,3}[.,]?$/.test(v) && UNITES.test(t.slice(fin).trimStart())) return null;
+      return [k, fin];
+    }
+    if (mots === 0) premier = [k, finValeur(t, k)];
+    if (AIDE_STOP.has(n) || /[.!?]$/.test(mot)) break;
+    i = j; mots++;
+  }
+  // Pas de séparateur : le mot qui suit directement le mot-clé, s'il a un chiffre ou un symbole (ou toujours, pour mdp).
+  if (!premier) return null;
+  const v = t.slice(...premier), net = v.replace(/[.,;:!?)»”"]+$/, '');
+  if (estAide(v) || UNITES.test(t.slice(premier[1]).trimStart())) return null;
+  if (/^[ldjnc]['’]/i.test(v) && !/\d/.test(v)) return null;
+  const symbole = /\d|[^\p{L}'’-]/u.test(net);
+  return (symbole && net.length >= 3) || (libre && net.length >= 3) ? premier : null;
+}
+// Ces mots d'aide arrêtent la recherche (« mot de passe oublié, comment faire ? »).
+const AIDE_STOP = new Set(['oublie', 'oubliee', 'perdu', 'perdue', 'bloque', 'bloquee', 'change', 'changee', 'expire', 'expiree', 'incorrect', 'incorrecte',
+  'faux', 'fausse', 'reinitialise', 'reinitialisee', 'invalide', 'errone', 'erronee', 'refuse', 'refusee', 'vole', 'pirate', 'piratee', 'compromis', 'modifie', 'trop']);
+function masquerMotsDePasse(t) {
+  let out = '', dernier = 0, m;
+  RE_MOT_CLE.lastIndex = 0;
+  while ((m = RE_MOT_CLE.exec(t))) {
+    const fin = m.index + m[0].length;
+    if (m.index < dernier) continue;
+    const v = valeurApres(t, fin, /^(mdp|password|passwd|pwd)$/i.test(m[0]));
+    if (!v) continue;
+    out += t.slice(dernier, v[0]) + '[masqué]';
+    dernier = v[1]; RE_MOT_CLE.lastIndex = v[1];
+  }
+  return out + t.slice(dernier);
+}
+
+// 2) Cartes : 13 à 19 chiffres (espaces, points ou tirets permis), seulement s'ils passent le contrôle de Luhn.
+//    Pas après « + » ni commençant par « 00 » : c'est un téléphone international.
+const RE_CARTE = /(?<![+\d])\d(?:[ .-]{0,2}\d){12,18}(?!\d)/g;
+function luhn(n) { let s = 0; for (let i = 0; i < n.length; i++) { let d = n.charCodeAt(n.length - 1 - i) - 48; if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; } return s % 10 === 0; }
+
+// 3) IBAN (majuscules ou minuscules, blocs de 4 ou blocs RIB comme « CM20 10005 00001 01234567890 12 »).
+//    On cache s'il passe le contrôle « modulo 97 », ou s'il suit le mot IBAN ou RIB.
+const RE_IBAN = /(?<![\p{L}\p{N}])[a-z]{2}\d{2}(?: ?[a-z0-9]){11,30}(?![\p{L}\p{N}])/giu;
+function ibanValide(s) {
+  s = s.toUpperCase(); if (s.length < 15 || s.length > 34) return false;
+  let r = 0; for (const c of s.slice(4) + s.slice(0, 4)) { const v = c >= 'A' ? String(c.charCodeAt(0) - 55) : c; for (const d of v) r = (r * 10 + +d) % 97; }
+  return r === 1;
+}
+function masquerIban(t) {
+  return t.replace(RE_IBAN, (x, pos) => {
+    const annonce = /\b(iban|rib)\b[^\n]{0,20}$/i.test(t.slice(Math.max(0, pos - 30), pos));
+    // Le plus long morceau qui finit à la fin d'un bloc et qui est un IBAN valide ; le reste est rendu tel quel.
+    for (let fin = x.length; fin >= 15; fin--) {
+      if (fin < x.length && x[fin] !== ' ') continue;
+      const morceau = x.slice(0, fin), brut = morceau.replace(/ /g, '');
+      if (ibanValide(brut)) return '[IBAN masqué]' + x.slice(fin);
+    }
+    // Après « IBAN » ou « RIB », on cache même un IBAN mal recopié (sans les mots qui le suivent).
+    const m = annonce && /^\S+(?: \S*\d\S*)*/.exec(x);
+    return m && m[0].replace(/ /g, '').length >= 15 ? '[IBAN masqué]' + x.slice(m[0].length) : x;
+  });
+}
+
 export function masquerSecrets(t) {
-  return String(t || '').replace(RE_IBAN, '[IBAN masqué]')
-    .replace(RE_CARTE, n => n.startsWith('00') ? n : '[carte masquée]')
-    .replace(RE_MDP, (_, m, mi, l) => `${m}${mi}${l}[masqué]`);
+  t = masquerIban(String(t || ''));
+  t = t.replace(RE_CARTE, n => { const d = n.replace(/\D/g, ''); return !n.startsWith('00') && luhn(d) ? '[carte masquée]' : n; });
+  return masquerMotsDePasse(t);
 }
 export function masquer(t) {
   return masquerSecrets(String(t || '').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|[a-f0-9]{32}\.[\w]{8,})\b/gi, '[clé masquée]'));
