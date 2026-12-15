@@ -37,6 +37,9 @@ test('Discussion : Léo demande où chercher, puis montre les fichiers ; il rep�
   assert.match(c.formulaire.question, /copies identiques/);
   const d = await repondre('doublons : garder le plus récent');
   assert.match(d.texte, /corbeille/);
+  assert.ok(d.carte, 'une carte à valider, pas un déplacement direct');
+  assert.equal([join(DL, 'facture orange.pdf'), join(BUREAU, 'facture orange (2).pdf')].filter(existsSync).length, 2, 'rien ne bouge avant le oui');
+  await (await import('../src/moteur.mjs')).decider(d.carte, 'oui');
   assert.equal([join(DL, 'facture orange.pdf'), join(BUREAU, 'facture orange (2).pdf')].filter(existsSync).length, 1);
   const e = await repondre('remets comme avant');
   assert.match(e.texte, /remis à leur place/);
