@@ -37,7 +37,7 @@ Réglages : ${dossier()}/config.json`;
 
 try {
   const voirVersion = ['--version', '-v', 'version'].includes(cmd);
-  // crée config.json au premier lancement (sauf pour version et nettoyer-secrets, qui ne doivent rien créer)
+  // crée config.json au premier lancement (pas pour version ni nettoyer-secrets, qui ne créent pas config.json)
   if (!voirVersion && cmd !== 'nettoyer-secrets') config();
   if (voirVersion) console.log(`Dis Léo ${VERSION}`);
   else if (cmd === 'tableau') {

@@ -127,12 +127,20 @@ export function nettoyerSecrets({ dossier = dossierLeo(), appliquer = false, mai
     try {
       const cible = sauvegarde ?? nomSauvegarde(dossier, maintenant);
       try { sauvegarder(cible, rel, octets); } finally { if (existsSync(cible)) sauvegarde = cible; }
-    } catch (e) { erreurs.push({ fichier: rel, erreur: 'sauvegarde impossible : ' + (e.code || e.message) }); continue; }
+    } catch (e) { erreurs.push({ fichier: rel, erreur: 'sauvegarde impossible : ' + raison(e) }); continue; }
     // 2) Écriture sûre de la version nettoyée.
     try {
       remplacer(chemin, JSON.stringify(valeur, null, retrait(texte)), octets);
       fichiers.push({ fichier: rel, nbChainesModifiees: n });
-    } catch (e) { erreurs.push({ fichier: rel, erreur: e.change ? e.message : 'écriture impossible : ' + (e.code || e.message) }); }
+    } catch (e) { erreurs.push({ fichier: rel, erreur: e.change ? e.message : 'écriture impossible : ' + raison(e) }); }
   }
   return { fichiers, illisibles, erreurs, sauvegarde };
+}
+
+// Une phrase simple à la place d'un code d'erreur brut (EPERM, EACCES…).
+function raison(e) {
+  if (e.code === 'EPERM' || e.code === 'EBUSY') return 'fichier occupé, ferme Léo et relance';
+  if (e.code === 'EACCES') return 'pas le droit d’écrire ce fichier';
+  if (e.code === 'ENOSPC') return 'disque plein';
+  return e.code || e.message;
 }

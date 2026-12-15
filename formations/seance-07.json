@@ -1,8 +1,41 @@
 {
   "seance": 7,
   "date": "2026-12-15",
-  "sujet": "30 demandes types avec la bonne réponse, et une note avec npm run eval",
+  "sujet": "30 demandes types avec la bonne réponse, et une note avec npm run eval ; nettoyer les anciens secrets (leo nettoyer-secrets)",
   "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Un outil qui réécrit les fichiers de l'utilisateur commence par un aperçu, et n'écrit qu'avec son oui (--oui).",
+        "Fais une sauvegarde avant d'écrire, et dis clairement à l'utilisateur ce qu'elle contient et que c'est à lui de la supprimer.",
+        "Dis aussi ce qui n'est pas nettoyé, pour qu'il ne croie pas que tout l'est."
+      ],
+      "piege": "Annoncer « tous tes secrets sont effacés » alors que la sauvegarde et certains fichiers les gardent encore.",
+      "exemple": "« La sauvegarde contient encore les anciens secrets. Vérifie que Léo marche bien, puis supprime ce dossier toi-même. »"
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Pour un outil qui modifie des fichiers, essaie : lien vers un fichier hors du dossier, fichier en lecture seule, JSON cassé, gros fichier, deuxième lancement.",
+        "Vérifie octet pour octet que les fichiers qu'on ne doit pas toucher sont identiques.",
+        "Un deuxième lancement ne doit rien changer ni créer de nouvelle sauvegarde."
+      ],
+      "piege": "Un fichier en lecture seule créait une nouvelle sauvegarde à chaque lancement : les copies de secrets s'accumulaient.",
+      "exemple": "Un lien sessions/lien → /ailleurs/x.json : le fichier visé reste intact et le lien reste un lien."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Liste les fichiers qu'on a le droit de modifier (liste autorisée), au lieu de lister ceux à éviter.",
+        "Ne suis jamais un lien symbolique quand tu réécris (lstat, O_NOFOLLOW).",
+        "Avant de remplacer un fichier, relis-le : s'il a changé entre-temps, n'écris pas. Écris d'abord un fichier temporaire, fsync, puis renomme."
+      ],
+      "piege": "Masquer tous les .json abîmait des chemins (« …\\mdp\\notes 2024.txt ») dans annulations.json : « Annuler » aurait déplacé un fichier au mauvais endroit.",
+      "exemple": "Seuls conversations, leçons, souvenirs, pages vues, missions et sessions/ sont nettoyés ; clés, réglages, annulations et documents restent intacts."
+    },
     {
       "agent": "leo-chef",
       "de": "chef-de-projet",
