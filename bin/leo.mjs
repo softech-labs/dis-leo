@@ -13,6 +13,11 @@ import { VERSION } from '../src/version.mjs';
 
 const [cmd = 'tableau', ...args] = process.argv.slice(2);
 
+// Léo tourne-t-il déjà sur ce port ? (sa page d'accueil répond « Dis Léo »)
+async function leoTourne(port) {
+  try { return /Dis L[ée]o/.test(await (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) })).text()); } catch { return false; }
+}
+
 const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
 
   leo tableau                 ouvre le tableau de décisions (http://127.0.0.1:4747)
@@ -26,6 +31,7 @@ const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
   leo cle-mcp                 affiche l'adresse MCP à donner à ChatGPT (via un tunnel)
   leo version                 affiche la version de Dis Léo
   leo economies               jetons évités grâce à Léo
+  leo nettoyer-secrets [--oui] cache les anciens mots de passe, cartes et IBAN gardés par Léo
 
 Réglages : ${dossier()}/config.json`;
 
@@ -36,9 +42,7 @@ try {
   else if (cmd === 'tableau') {
     const port = Number(process.env.PORT) || 4747;
     // Léo tourne déjà (lancé au démarrage, ou dans une autre fenêtre) : on ouvre juste la page.
-    let deja = false;
-    try { deja = /Dis L[ée]o/.test(await (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) })).text()); } catch {}
-    if (deja) {
+    if (await leoTourne(port)) {
       console.log(`Léo tourne déjà : http://127.0.0.1:${port} (je l’ouvre dans ton navigateur).`);
       if (process.platform === 'win32' && !process.env.MANDAT_SANS_NAVIGATEUR) (await import('node:child_process')).execFile('cmd', ['/c', 'start', '', `http://127.0.0.1:${port}`], { windowsHide: true }, () => {});
     } else {
@@ -60,6 +64,24 @@ try {
   else if (cmd === 'mcp') stdio();
   else if (cmd === 'cle-mcp') console.log(`Conseillé : adresse http://127.0.0.1:4747/mcp avec l'en-tête « Authorization: Bearer ${cleMcp()} »\nChatGPT (sans en-tête) : http://127.0.0.1:4747/mcp/${cleMcp()}\nGarde la clé secrète : elle donne accès à tes espaces autorisés.`);
   else if (cmd === 'economies') { const e = economies(); console.log(`${e.appels} appel(s), ${e.cache} réponse(s) en cache, ~${e.jetonsEvites} jetons évités.`); }
+  else if (cmd === 'nettoyer-secrets') {
+    const { nettoyerSecrets } = await import('../src/nettoyage.mjs');
+    const oui = args.includes('--oui');
+    if (oui && await leoTourne(Number(process.env.PORT) || 4747)) { console.log('Ferme d’abord Léo, puis relance la commande.'); process.exitCode = 1; }
+    else {
+      const r = nettoyerSecrets({ appliquer: oui });
+      for (const f of r.fichiers) console.log(`  ${f.fichier} : ${f.nbChainesModifiees} texte(s) ${oui ? 'nettoyé(s)' : 'à nettoyer'}`);
+      for (const f of r.illisibles) console.log(`  ${f} : illisible, laissé tel quel`);
+      for (const e of r.erreurs) console.log(`  ${e.fichier} : pas touché (${e.erreur})`);
+      if (!oui) console.log(r.fichiers.length ? `${r.fichiers.length} fichier(s) contiennent des secrets à cacher. Rien n’a été modifié. Relance avec --oui pour nettoyer.` : 'Aucun secret à cacher. Rien n’a été modifié.');
+      else if (!r.fichiers.length) console.log(r.erreurs.length ? 'Rien n’a été nettoyé.' : 'Aucun secret à cacher. Rien n’a été modifié.');
+      else {
+        console.log(`${r.fichiers.length} fichier(s) nettoyé(s). Sauvegarde : ${r.sauvegarde}`);
+        console.log('La sauvegarde contient encore les anciens secrets. Vérifie que Léo marche bien, puis supprime ce dossier toi-même.');
+      }
+      if (r.erreurs.length) process.exitCode = 1;
+    }
+  }
   else if (cmd === 'reseau') console.log('Connexion : ' + await qualite({ force: true }));
   else console.log(AIDE());
 } catch (e) {
