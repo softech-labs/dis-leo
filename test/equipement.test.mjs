@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 const TMP = mkdtempSync(join(tmpdir(), 'leo-eq-'));
 const ESPACE = join(TMP, 'Projet');
 mkdirSync(join(ESPACE, 'cv'), { recursive: true });
-writeFileSync(join(ESPACE, 'cv', 'lettre-motivation-canada.md'), 'Lettre pour un poste de développeur à Ottawa.\nSpring Boot et React.');
+writeFileSync(join(ESPACE, 'cv', 'lettre-motivation-canada.md'), 'Lettre pour un poste de développeur à Montréal.\nSpring Boot et React.');
 writeFileSync(join(ESPACE, 'notes.txt'), 'Courses : riz, plantain.');
 process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
@@ -76,7 +76,7 @@ test('Léo exécute une commande demandée par une IA, après le oui, et renvoie
 });
 
 test('Recherche locale : trouve par le nom et le contenu, classe par pertinence', async () => {
-  const r = await recherche.rechercheLocale('lettre de motivation ottawa');
+  const r = await recherche.rechercheLocale('lettre de motivation montréal');
   assert.equal(r.resultats[0].fichier.replace(/\\/g, '/'), 'cv/lettre-motivation-canada.md');
   assert.ok(!r.resultats.some(x => x.fichier.includes('notes')));
 });
@@ -88,10 +88,10 @@ test('Recherche web hors ligne : Léo le dit et cherche en local', async () => {
 });
 
 test('Extraction : seules les phrases utiles d’une page', () => {
-  const html = '<html><script>var x=1</script><p>Le Canada recrute des développeurs Spring Boot à Ottawa cette année, surtout en télétravail.</p><p>Notre boulangerie vend du pain frais tous les matins depuis vingt ans.</p></html>';
-  const p = recherche.extrairePhrases(html, ['spring', 'ottawa']);
+  const html = '<html><script>var x=1</script><p>Le Canada recrute des développeurs Spring Boot à Montréal cette année, surtout en télétravail.</p><p>Notre boulangerie vend du pain frais tous les matins depuis vingt ans.</p></html>';
+  const p = recherche.extrairePhrases(html, ['spring', 'montréal']);
   assert.equal(p.length, 1);
-  assert.match(p[0], /Ottawa/);
+  assert.match(p[0], /Montréal/);
 });
 
 const client = await import('../src/client-mcp.mjs');
@@ -102,7 +102,7 @@ test('Léo se branche à un outil MCP, apprend ce qu’il sait faire, et s’en 
   assert.ok(outils.some(o => o.nom === 'leo_carte_projet' && o.lecture));
   assert.match(client.resumeCapacites('test-leo', outils), /je sais maintenant faire \d+ chose/);
   assert.ok(client.capacites()['test-leo']);
-  const r = await client.utiliser(srv, 'leo_rechercher_local', { question: 'lettre ottawa' });
+  const r = await client.utiliser(srv, 'leo_rechercher_local', { question: 'lettre montréal' });
   assert.match(r.texte, /lettre-motivation-canada/);
 });
 
@@ -114,7 +114,7 @@ test('Après une installation, Léo propose ce qui va bien avec', () => {
 
 const reglages = await import('../src/modules/reglages.mjs');
 test('Réglages : winget, démarrage (jamais l’antivirus), LM Studio, Git', () => {
-  const cartes = reglages.analyser({ plateforme: 'win32', winget: false, demarrage: [{ nom: 'Spotify', actif: true }, { nom: 'Kaspersky', actif: true }, { nom: 'Discord', actif: false }], lmstudio: true, serveurLM: false, modeleLLM: true, git: true, gitNom: '' }, { nom: 'Leonel Maken' });
+  const cartes = reglages.analyser({ plateforme: 'win32', winget: false, demarrage: [{ nom: 'Spotify', actif: true }, { nom: 'Kaspersky', actif: true }, { nom: 'Discord', actif: false }], lmstudio: true, serveurLM: false, modeleLLM: true, git: true, gitNom: '' }, { nom: 'Awa Ndiaye' });
   const cles = cartes.map(c => c.cle);
   assert.ok(cles.includes('reglage:winget'));
   assert.ok(cles.includes('reglage:demarrage:Spotify'));
@@ -125,7 +125,7 @@ test('Réglages : winget, démarrage (jamais l’antivirus), LM Studio, Git', ()
   assert.deepEqual(sansModele, ['reglage:cerveau-en-ligne'], 'sans cerveau : en ligne d’abord, rien à télécharger');
   const horsLigne = reglages.analyser({ plateforme: 'win32', winget: true, demarrage: [], lmstudio: true, serveurLM: false, modeleLLM: false, horsLigne: true, cerveau: true, git: true, gitNom: 'x' }, {}).map(c => c.cle);
   assert.deepEqual(horsLigne, ['reglage:cerveau'], 'le téléchargement local seulement si on veut travailler hors ligne');
-  assert.match(cartes.find(c => c.cle === 'reglage:git').details[0], /Leonel Maken/);
+  assert.match(cartes.find(c => c.cle === 'reglage:git').details[0], /Awa Ndiaye/);
 });
 
 test('Suggestion : jamais un outil déjà là, ni un doublon', () => {

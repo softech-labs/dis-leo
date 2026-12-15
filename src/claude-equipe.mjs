@@ -1,10 +1,11 @@
-// Page « Claude » : Leonel confie une mission à Claude Code, qui dirige ses sous-agents (.claude/agents)
-// dans un worktree isolé. Rien n'est fusionné ni poussé sans le oui de Leonel.
+// Page « Claude » : l'utilisateur confie une mission à Claude Code, qui dirige ses sous-agents (.claude/agents)
+// dans un worktree isolé. Rien n'est fusionné ni poussé sans le oui de l'utilisateur.
 import { lancerSansShell } from './lancer.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireJson, ecrireJson, config } from './store.mjs';
+import { prenomUtilisateur, avecDe } from './profil.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
 // Modèle de Claude Code : par défaut, aucun (Claude Code prend celui de ton compte).
@@ -59,6 +60,19 @@ export function lireEtat(v, t) {
   return { connecte: false, detail: l ? 'Claude Code a répondu : « ' + l + ' »' : 'Claude Code s’est arrêté sans message. Clique sur Revérifier.' };
 }
 
+// Claude Code envoyé ailleurs qu'Anthropic (variable ANTHROPIC_BASE_URL) ? On ne montre que le nom
+// de l'hôte : jamais l'adresse entière, qui peut contenir un identifiant ou une clé.
+export function redirection(env = process.env) {
+  const brut = String(env.ANTHROPIC_BASE_URL ?? Object.entries(env).find(([k]) => k.toUpperCase() === 'ANTHROPIC_BASE_URL')?.[1] ?? '').trim();
+  if (!brut) return null;
+  let hote = '';
+  try { hote = new URL(brut).hostname.toLowerCase(); } catch { /* adresse illisible */ }
+  if (hote === 'anthropic.com' || hote.endsWith('.anthropic.com')) return null; // test sur l'hôte complet
+  hote = hote.replace(/[^a-z0-9.:\[\]-]/g, '').slice(0, 100); // seulement pour l'affichage
+  return { hote, detail: 'Claude Code est envoyé vers ' + (hote || 'une adresse illisible') + ' au lieu d’Anthropic (variable ANTHROPIC_BASE_URL). '
+    + 'Si ce n’est pas voulu : dans Windows, cherche « Modifier les variables d’environnement », supprime ANTHROPIC_BASE_URL (utilisateur et système), puis ferme Léo et relance-le.' };
+}
+
 export async function etat(forcer = false, lancer = exec) {
   if (cacheEtat && cacheEtat.connecte && !forcer && Date.now() - cacheEtat.le < 10 * 60e3) return cacheEtat;
   if (enCours) return enCours; // une seule vérification à la fois
@@ -88,7 +102,7 @@ export function depots() {
 }
 
 export async function vue() {
-  return { etat: await etat(), depots: depots(), missions: [...missions.values()].reverse().map(resume) };
+  return { etat: await etat(), alerte: redirection(), depots: depots(), missions: [...missions.values()].reverse().map(resume), prenom: prenom() };
 }
 const resume = m => ({ ...m, proc: undefined, brut: undefined, journal: (m.journal || '').slice(-6000), actifs: Object.values(m.actifs || {}), evenements: (m.evenements || []).slice(-40) });
 
@@ -113,16 +127,19 @@ function lireFlux(m, texte) {
 export const lire = id => { const m = missions.get(id); return m ? resume(m) : null; };
 
 // ---------- Confier une mission ----------
-const CONSIGNE = (mode, texte) => `Tu es le chef d'équipe de Leonel sur ce dépôt. Leonel est le patron : il décide.
+// Le prénom vient du profil (config) ; repli neutre s'il est vide.
+const prenom = () => prenomUtilisateur();
+const de = avecDe;
+const CONSIGNE = (mode, texte, p = prenom()) => `Tu es le chef d'équipe ${p ? de(p) : 'de l’utilisateur'} sur ce dépôt. ${p || 'L’utilisateur'} décide de tout.
 Suis AGENTS.md s'il existe (section « Comment Claude dirige l'équipe ») :
 - petite modif (1 fichier, < 30 lignes, sans clé/réseau/suppression) → fais-la seul ;
 - sinon : lance RÉELLEMENT tes sous-agents avec l'outil Task (pas de simulation) — explorateur d'abord, puis découpage, dev, testeur, securite si besoin, relecteur, et avis-exterieur (un autre modèle) avant de conclure. Un modèle adapté par tâche.
 ${mode === 'plan'
     ? 'MODE PLAN : ne modifie AUCUN fichier. Rends le découpage, qui fait quoi (sous-agent + modèle), les risques et ta recommandation.'
-    : 'Tu travailles dans un worktree déjà créé pour cette mission. Ne crée pas d’autre branche, ne fais ni commit, ni fusion, ni push : Léo prépare le commit et Leonel décidera.'}
+    : 'Tu travailles dans un worktree déjà créé pour cette mission. Ne crée pas d’autre branche, ne fais ni commit, ni fusion, ni push : Léo prépare le commit et ' + (p || 'l’utilisateur') + ' décidera.'}
 N'écris jamais de clé ni de mot de passe. Termine par 4 lignes : Fait / Pas fait / Ce qui m'a manqué / Prochaine action.
 
-Mission de Leonel :
+Mission${p ? ' ' + de(p) : ''} :
 ${texte}`;
 
 const OUTILS = ['Read', 'Edit', 'Write', 'Grep', 'Glob', 'Task', 'Agent', 'TodoWrite', 'Bash(npm test)', 'Bash(npm test:*)', 'Bash(node --check:*)', 'Bash(git status)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(codex exec:*)', 'Bash(gemini -p:*)'];
@@ -167,7 +184,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
 
 export function arreter(id) { const m = missions.get(id); if (m?.proc) m.proc.kill(); if (m) { m.statut = 'interrompue'; garder(); } return { ok: true }; }
 
-// ---------- Décision de Leonel ----------
+// ---------- Décision de l'utilisateur ----------
 export async function fusionner(id) {
   const m = missions.get(id); if (!m || m.statut !== 'a-valider') throw new Error('Rien à fusionner.');
   const d = depots().find(x => x.id === m.depot);
@@ -186,7 +203,30 @@ export async function abandonner(id) {
 }
 
 // ---------- Formation : l'équipe de Claude forme les agents de Léo ----------
-export const formations = () => lireJson('formations.json', {});
+// Fiches des séances (dossier formations/ du dépôt) : ce que l'équipe de Claude a fait et comment le refaire.
+// Elles s'ajoutent aux formations faites sur le PC (bouton « Former »), qui restent en tête.
+export function fichesSeances(dossier = join(RACINE, 'formations')) {
+  const f = {};
+  if (!existsSync(dossier)) return f;
+  for (const n of readdirSync(dossier).filter(x => /^seance-\d+\.json$/.test(x)).sort().reverse()) { // la plus récente d'abord
+    let j; try { j = JSON.parse(readFileSync(join(dossier, n), 'utf8')); } catch { continue; }
+    for (const x of j.formations || []) {
+      if (!x?.agent || !Array.isArray(x.regles)) continue;
+      const a = f[x.agent] ||= { de: x.de || 'équipe de Claude', regles: [], piege: x.piege || '', exemple: x.exemple || '', seance: j.seance };
+      a.regles.push(...x.regles.map(String));
+    }
+  }
+  return f;
+}
+export function formations() {
+  const loc = lireJson('formations.json', {}), rep = fichesSeances(), f = { ...loc };
+  for (const [id, r] of Object.entries(rep)) {
+    const l = loc[id];
+    f[id] = l ? { ...l, regles: [...new Set([...(l.regles || []), ...r.regles])].slice(0, 12), piege: l.piege || r.piege, exemple: l.exemple || r.exemple }
+      : { ...r, regles: [...new Set(r.regles)].slice(0, 12) };
+  }
+  return f;
+}
 export function formationPour(agentId) {
   const f = formations()[agentId]; if (!f) return '';
   return `\nFormation reçue de ${f.de} (équipe de Claude) — applique-la :\n${(f.regles || []).map(x => '- ' + x).join('\n')}${f.piege ? `\nPiège à éviter : ${f.piege}` : ''}${f.exemple ? `\nExemple de bon rendu : ${f.exemple}` : ''}\n`;
@@ -215,7 +255,7 @@ Réponds UNIQUEMENT avec ce JSON (sans texte autour) :
 {"formations":[{"agent":"<id de l'agent de Léo>","de":"<nom de ton sous-agent formateur>","regles":["3 à 5 règles précises et vérifiables"],"piege":"l'erreur la plus fréquente à éviter","exemple":"un mini exemple de bon rendu (1 à 3 lignes)"}]}`;
   return lancer({ texte: 'Former l’équipe de Léo', titre: 'Formation de l’équipe de Léo', depot: 'mandat', mode: 'plan', consigne, onFin: async m => {
     const j = /\{[\s\S]*"formations"[\s\S]*\}/.exec(m.journal || ''); if (!j) throw new Error('Pas de fiches de formation lisibles dans la réponse.');
-    const liste = JSON.parse(j[0]).formations || [], f = formations(), ids = new Set(eleves.map(a => a.id));
+    const liste = JSON.parse(j[0]).formations || [], f = lireJson('formations.json', {}), ids = new Set(eleves.map(a => a.id));
     for (const x of liste) if (ids.has(x.agent)) { f[x.agent] = { de: x.de, regles: (x.regles || []).slice(0, 6), piege: x.piege || '', exemple: x.exemple || '', le: Date.now() }; m.evenements.push({ de: x.de, a: x.agent, texte: (x.regles || [])[0] || 'Voici ta formation.', formation: true }); }
     ecrireJson('formations.json', f); m.formes = liste.filter(x => ids.has(x.agent)).map(x => ({ agent: x.agent, nom: v.equipe.find(a => a.id === x.agent)?.nom, de: x.de, regles: x.regles }));
     m.journal = `${m.formes.length} agents de Léo formés.\n\n` + m.formes.map(x => `${x.de} → ${x.nom} :\n${(x.regles || []).map(r => '  • ' + r).join('\n')}`).join('\n\n');

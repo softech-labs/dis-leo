@@ -24,7 +24,7 @@ function ecrireJson(nom, valeur) {
 }
 
 export const CONFIG_DEFAUT = {
-  profil: { nom: '', ville: '', competences: [], exclure: [], langues: ['fr'] },
+  profil: { nom: '', ville: '', site: '', competences: [], exclure: [], langues: ['fr'] },
   ia: { fournisseur: 'auto' }, // auto (moteur local détecté) | aucune | workers-ai
   pc: { tailleMinGrosFichierMo: 200, ageMinJours: 90 },
 };

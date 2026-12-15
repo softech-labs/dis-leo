@@ -1,6 +1,6 @@
 // ---------- Bureau de Claude : personnages vivants (clignent, sourient, tapent quand ils travaillent) ----------
 const CL_LOOK={
-  leonel:{peau:'#5b3a29',cheveux:'court',couleur:'#151010',haut:'#f4f4f2',nom:'Leonel',poste:'Le patron',service:'top'},
+  patron:{peau:'#5b3a29',cheveux:'court',couleur:'#151010',haut:'#f4f4f2',nom:'Toi',poste:'Le patron',service:'top'}, // nom remplacé par le prénom du profil (pageClaude)
   claude:{peau:'#d08a6a',cheveux:'claude',couleur:'#3a3f3c',haut:'#e8e1d5',nom:'Claude',poste:'Chef d’équipe',service:'top'},
   'chef-de-projet':{peau:'#6e4630',cheveux:'long',couleur:'#1b1411',haut:'#7d9a86',femme:1},
   architecte:{peau:'#4a2f22',cheveux:'court',couleur:'#6f6a66',haut:'#4b5350',lunettes:1,barbe:1},
@@ -58,7 +58,7 @@ function posteCl(id,info){const o=CL_LOOK[id]||{peau:'#8a5a40',cheveux:'court',c
 function bulleCl(id,texte,duree=4500,vert){const p=document.querySelector(`#claude .cl-poste[data-sa="${CSS.escape(id)}"]`);if(!p)return;p.querySelector('.bulle-b')?.remove();const b=el('div',{class:'bulle-b'+(vert?' droite':'')},texte);p.append(b);setTimeout(()=>{b.classList.add('part');setTimeout(()=>b.remove(),450)},duree)}
 function sourireCl(id,ms=2600){const p=document.querySelector(`#claude .cl-poste[data-sa="${CSS.escape(id)}"]`);if(!p)return;p.classList.add('sourit');setTimeout(()=>p.classList.remove('sourit'),ms)}
 function bureauClaude(dep,agentsLeo){
-  const top=el('div',{class:'cl-rang'},posteCl('leonel'),posteCl('claude'));
+  const top=el('div',{class:'cl-rang'},posteCl('patron'),posteCl('claude'));
   const par=Object.fromEntries(dep.equipe.map(a=>[a.nom,a]));
   const services=el('div',{class:'cl-services'},...CL_SERVICES.map(([k,t,ids])=>{const pr=ids.filter(i=>par[i]);return pr.length?el('div',{class:'service cl-serv'},el('div',{class:'titre-service'},el('b',{},t)),el('div',{class:'cl-rang'},...pr.map(i=>posteCl(i,par[i])))):''}),
     ...dep.equipe.filter(a=>!CL_SERVICES.some(s=>s[2].includes(a.nom))).map(a=>el('div',{class:'service cl-serv'},el('div',{class:'cl-rang'},posteCl(a.nom,a)))));
@@ -69,7 +69,7 @@ function bureauClaude(dep,agentsLeo){
 let CL_VUS=new Set(),CL_DORT=null;
 function animerBureau(missions){const enCours=missions.find(m=>m.statut==='en-cours');const actifs=new Map((enCours?.actifs||[]).map(a=>[a.qui,a.quoi]));
   document.querySelectorAll('#claude .cl-poste').forEach(p=>{const id=p.dataset.sa,trav=id==='claude'?!!enCours:actifs.has(id);p.classList.toggle('travaille',trav);
-    p.querySelector('.cl-st').textContent=trav?(id==='claude'?'Dirige l’équipe':'Au travail'):id==='leonel'?'Décide':'Disponible';
+    p.querySelector('.cl-st').textContent=trav?(id==='claude'?'Dirige l’équipe':'Au travail'):id==='patron'?'Décide':'Disponible';
     let pe=p.querySelector('.pense');const t=id==='claude'?(enCours?.etape||''):actifs.get(id);if(trav&&t){if(!pe){pe=el('span',{class:'pense'});p.append(pe)}pe.textContent=t.slice(0,46)}else pe?.remove()});
   for(const m of missions)(m.evenements||[]).forEach((e,i)=>{const k=m.id+':'+i;if(CL_VUS.has(k))return;CL_VUS.add(k);if(!m.statut||m.statut!=='en-cours'&&!e.formation)return;
     setTimeout(()=>{if(e.formation){bulleCl(e.de,'→ '+(document.querySelector(`.cl-eleve[data-leo="${CSS.escape(e.a)}"] span`)?.textContent||e.a)+' : '+e.texte,5200,1);sourireCl(e.de);document.querySelector(`.cl-eleve[data-leo="${CSS.escape(e.a)}"]`)?.classList.add('apprend')}

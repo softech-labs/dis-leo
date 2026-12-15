@@ -8,7 +8,7 @@ const TMP = mkdtempSync(join(tmpdir(), 'leo-'));
 process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
-writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ profil: { nom: 'Leonel Maken', competences: ['React'] } }));
+writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ profil: { nom: 'Awa Ndiaye', competences: ['React'] } }));
 
 const applis = await import('../src/modules/applis.mjs');
 const { repondre, relance } = await import('../src/discussion.mjs');
@@ -40,7 +40,7 @@ test('Applis : les cartes arrivent sur le tableau via le moteur', async () => {
 
 test('Léo : salue par le prénom et résume ce qui attend', async () => {
   const r = await repondre('Salut Léo');
-  assert.match(r.texte, /^Salut Leonel/);
+  assert.match(r.texte, /^Salut Awa/);
   assert.match(r.texte, /2 décision/);
   assert.ok(r.carte);
 });
@@ -92,7 +92,7 @@ test('Léo apprend : une proposition refusée ne revient pas', async () => {
 test('Chaque bouton rapide du tableau est compris par Léo', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../public/tableau.html', import.meta.url), 'utf8');
-  const puces = []; // les suggestions sous la discussion ont été retirées (demande de Leonel) : restent les lanceurs
+  const puces = []; // les suggestions sous la discussion ont été retirées (demande d’Awa) : restent les lanceurs
   const lanceurs = [...page.matchAll(/data-dire="([^"]+)"/g)].map(m => m[1]);
   assert.ok([...page.matchAll(/data-dire=/g)].length >= 4);
   for (const phrase of [...puces, ...lanceurs]) {

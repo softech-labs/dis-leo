@@ -11,8 +11,8 @@ mkdirSync(process.env.MANDAT_DIR, { recursive: true });
 writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ ia: { fournisseur: 'aucune' } }));
 const DL = join(TMP, 'maison', 'Downloads'), BUREAU = join(TMP, 'maison', 'Desktop');
 mkdirSync(join(DL, 'Documents', 'CV et lettres'), { recursive: true }); mkdirSync(BUREAU, { recursive: true });
-writeFileSync(join(DL, 'Documents', 'CV et lettres', 'CV Leonel Maken 2026.pdf'), 'pdf');
-writeFileSync(join(DL, 'Lettre motivation Ottawa.docx'), 'a');
+writeFileSync(join(DL, 'Documents', 'CV et lettres', 'CV Awa Ndiaye 2026.pdf'), 'pdf');
+writeFileSync(join(DL, 'Lettre motivation Montréal.docx'), 'a');
 writeFileSync(join(DL, 'facture orange.pdf'), 'meme contenu');
 writeFileSync(join(BUREAU, 'facture orange (2).pdf'), 'meme contenu');
 
@@ -20,8 +20,8 @@ const F = await import('../src/fichiers.mjs');
 const { repondre } = await import('../src/discussion.mjs');
 
 test('Recherche : trouve par le nom, même rangé au fond d’un dossier', async () => {
-  const r = await F.chercher('mon cv leonel', F.racines());
-  assert.equal(r.resultats[0].nom, 'CV Leonel Maken 2026.pdf');
+  const r = await F.chercher('mon cv awa', F.racines());
+  assert.equal(r.resultats[0].nom, 'CV Awa Ndiaye 2026.pdf');
   assert.equal(r.resultats[0].type, 'pdf');
 });
 
@@ -31,7 +31,7 @@ test('Discussion : Léo demande où chercher, puis montre les fichiers ; il rep�
   assert.ok(a.formulaire.choix.some(c => c.label === 'Téléchargements'));
   assert.ok(a.formulaire.autre, 'un champ « Autre »');
   const b = await repondre(a.formulaire.choix.find(c => c.label === 'Téléchargements').valeur);
-  assert.equal(b.fichiers[0].nom, 'CV Leonel Maken 2026.pdf');
+  assert.equal(b.fichiers[0].nom, 'CV Awa Ndiaye 2026.pdf');
   const c = await repondre('cherche « facture orange » partout');
   assert.equal(c.fichiers.length, 2);
   assert.match(c.formulaire.question, /copies identiques/);
@@ -44,10 +44,10 @@ test('Discussion : Léo demande où chercher, puis montre les fichiers ; il rep�
 });
 
 test('Actions : renommer puis annuler ; rien hors des dossiers personnels', async () => {
-  const r = await F.renommer(join(DL, 'Lettre motivation Ottawa.docx'), 'Lettre Ottawa finale');
-  assert.ok(existsSync(join(DL, 'Lettre Ottawa finale.docx')));
+  const r = await F.renommer(join(DL, 'Lettre motivation Montréal.docx'), 'Lettre Montréal finale');
+  assert.ok(existsSync(join(DL, 'Lettre Montréal finale.docx')));
   await (await import('../src/annuler.mjs')).annulerDernier();
-  assert.ok(existsSync(join(DL, 'Lettre motivation Ottawa.docx')));
+  assert.ok(existsSync(join(DL, 'Lettre motivation Montréal.docx')));
   assert.throws(() => F.autorise(join(TMP, 'etat', 'config.json')), /hors de tes dossiers/);
-  await assert.rejects(F.renommer(join(DL, 'Lettre motivation Ottawa.docx'), '../evil'), /pas valable/);
+  await assert.rejects(F.renommer(join(DL, 'Lettre motivation Montréal.docx'), '../evil'), /pas valable/);
 });

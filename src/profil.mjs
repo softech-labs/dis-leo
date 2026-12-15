@@ -16,6 +16,12 @@ export function estVide(p = profil()) {
 
 const propre = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 
+// Nom et prénom de l'utilisateur, nettoyés (un seul espace, sans saut de ligne, longueur bornée).
+export const nomUtilisateur = (p = profil()) => String(p.nom || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+export const prenomUtilisateur = (p = profil()) => nomUtilisateur(p).split(' ')[0].slice(0, 40);
+// « d’Awa », « d’Hugo », « de Paul », « de Yannick ».
+export const avecDe = n => (/^[aeiouhàâéèêîôû]/i.test(n) ? 'd’' : 'de ') + n;
+
 // Fusionne une mise à jour venue d'une IA ; renvoie l'ancien profil (pour pouvoir annuler).
 export function mettreAJour(maj, source = 'une IA') {
   const brut = lireJson('config.json', {});

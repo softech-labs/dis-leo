@@ -87,3 +87,41 @@ test('aucun identifiant de modèle Claude écrit en dur dans src/', () => {
   const fichiers = readdirSync('src', { recursive: true }).filter(f => String(f).endsWith('.mjs'));
   for (const f of fichiers) assert.doesNotMatch(readFileSync(join('src', String(f)), 'utf8'), /claude-(sonnet|opus|haiku)-\d/, String(f));
 });
+
+test('Alerte : Claude Code redirigé hors d’Anthropic, on ne montre que l’hôte', async () => {
+  const { redirection } = await import('../src/claude-equipe.mjs');
+  assert.equal(redirection({}), null);
+  assert.equal(redirection({ ANTHROPIC_BASE_URL: '' }), null);
+  assert.equal(redirection({ ANTHROPIC_BASE_URL: 'https://api.anthropic.com' }), null);
+  const r = redirection({ anthropic_base_url: 'https://moi:motdepasse-secret@integrate.api.nvidia.com/v1?cle=abc123' });
+  assert.equal(r.hote, 'integrate.api.nvidia.com');
+  assert.match(r.detail, /integrate\.api\.nvidia\.com/);
+  assert.match(r.detail, /supprime ANTHROPIC_BASE_URL/);
+  assert.doesNotMatch(r.detail, /motdepasse|abc123|moi:/);
+  assert.equal(redirection({ ANTHROPIC_BASE_URL: 'https://evil-anthropic.com' }).hote, 'evil-anthropic.com');
+  assert.match(redirection({ ANTHROPIC_BASE_URL: 'pas une adresse' }).detail, /adresse illisible/);
+  assert.notEqual(redirection({ ANTHROPIC_BASE_URL: 'https://' + 'a'.repeat(86) + '.anthropic.com.evil.net' }), null);
+  assert.notEqual(redirection({ ANTHROPIC_BASE_URL: 'https://evil.net', anthropic_base_url: 'https://api.anthropic.com' }), null);
+});
+
+test('Formations : les fiches des séances du dépôt s’ajoutent à celles du PC', async () => {
+  const C = await import('../src/claude-equipe.mjs');
+  const d = mkdtempSync(join(tmpdir(), 'fiches-'));
+  writeFileSync(join(d, 'seance-01.json'), JSON.stringify({ seance: 1, formations: [{ agent: 'leo-testeur', de: 'testeur', regles: ['vieille règle'] }] }));
+  writeFileSync(join(d, 'seance-02.json'), JSON.stringify({ seance: 2, formations: [{ agent: 'leo-testeur', de: 'testeur', regles: ['nouvelle règle'], piege: 'p' }, { regles: ['sans agent'] }] }));
+  writeFileSync(join(d, 'seance-03.json'), '{ pas du json');
+  const f = C.fichesSeances(d);
+  assert.deepEqual(f['leo-testeur'].regles, ['nouvelle règle', 'vieille règle']);
+  assert.equal(Object.keys(f).length, 1);
+  // Les vraies fiches du dépôt sont valides et visées sur des agents de Léo qui existent.
+  const vraies = C.fichesSeances();
+  assert.ok(vraies['leo-securite']?.regles.length >= 3);
+  const { CATALOGUE } = await import('../src/agents.mjs'); const ids = new Set(CATALOGUE.map(a => a.id));
+  for (const id of Object.keys(vraies)) assert.ok(ids.has(id), 'agent inconnu : ' + id);
+  // Le PC garde ses fiches en tête ; celles du dépôt viennent après, sans doublon.
+  writeFileSync(join(process.env.MANDAT_DIR, 'formations.json'), JSON.stringify({ 'leo-securite': { de: 'securite', regles: ['règle du PC'] } }));
+  const tout = C.formations();
+  assert.equal(tout['leo-securite'].regles[0], 'règle du PC');
+  assert.ok(tout['leo-securite'].regles.length > 1);
+  assert.match(C.formationPour('leo-testeur'), /Formation reçue de testeur/);
+});

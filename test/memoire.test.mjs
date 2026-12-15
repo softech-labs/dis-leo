@@ -36,7 +36,7 @@ test('Les clés et mots de passe ne sont jamais gardés', () => {
 });
 
 test('Avant une tâche, Léo relit les leçons utiles et les échanges liés (court)', () => {
-  M.noter('prépare une relance pour Quentaro', 'Brouillon prêt pour Quentaro.');
+  M.noter('prépare une relance pour Moussa', 'Brouillon prêt pour Moussa.');
   const c = M.contexte('relancer un contact LinkedIn');
   assert.match(c, /retenir/);
   assert.match(c, /LinkedIn/);
@@ -49,8 +49,8 @@ test('Discussion : « retiens que », « montre tes leçons », « de quoi on a 
   const r = await repondre('Retiens que je préfère le vert et pas le jaune');
   assert.match(r.texte, /carnet de leçons/);
   assert.match((await repondre('montre tes leçons')).texte, /préfère le vert/);
-  const p = await repondre('de quoi on a parlé à propos de Quentaro ?');
-  assert.match(p.texte, /Quentaro/);
+  const p = await repondre('de quoi on a parlé à propos de Moussa ?');
+  assert.match(p.texte, /Moussa/);
 });
 
 test('MCP : les autres IA lisent et complètent le carnet', async () => {
