@@ -63,8 +63,9 @@ export const INTENTIONS = [
   { id: 'jetons', phrase: 'Voir les jetons économisés', mots: ['jeton', 'jetons', 'token', 'tokens', 'economise', 'economie', 'economies', 'gagne'] },
   { id: 'mails', phrase: 'Trier mes mails', mots: ['mail', 'mails', 'boite', 'inbox', 'gmail', 'outlook', 'newsletter', 'spam', 'pub', 'message', 'messages', 'desabonner'] },
   { id: 'emploi', phrase: 'Chercher des offres d’emploi', mots: ['emploi', 'offre', 'offres', 'poste', 'travail', 'candidature', 'postuler', 'recrutement', 'lettre', 'motivation', 'cv', 'stage'] },
-  { id: 'pc', phrase: 'Faire de la place sur mon ordinateur', mots: ['ordinateur', 'nettoyer', 'nettoie', 'place', 'espace', 'disque', 'doublon', 'doublons', 'fichier', 'fichiers', 'telechargement', 'telechargements', 'plein', 'stockage', 'dossier'] },
-  { id: 'sante', phrase: 'Vérifier la santé de mon ordinateur', mots: ['sante', 'lent', 'lente', 'rame', 'ralenti', 'virus', 'antivirus', 'securite', 'proteger', 'protection', 'plante', 'bug', 'chauffe', 'memoire', 'diagnostic', 'probleme', 'malware', 'pub', 'pubs'] },
+  // « ordinateur » n'est qu'un décor : « mon ordi rame » parle de santé, pas de place. Il compte à moitié.
+  { id: 'pc', phrase: 'Faire de la place sur mon ordinateur', decor: ['ordinateur'], mots: ['nettoyer', 'nettoie', 'place', 'espace', 'disque', 'doublon', 'doublons', 'fichier', 'fichiers', 'telechargement', 'telechargements', 'plein', 'stockage', 'dossier'] },
+  { id: 'sante', phrase: 'Vérifier la santé de mon ordinateur', mots: ['sante', 'lent', 'lente', 'lenteur', 'rame', 'ramer', 'rament', 'ralenti', 'lag', 'lagge', 'freeze', 'bloque', 'fige', 'virus', 'antivirus', 'securite', 'proteger', 'protection', 'plante', 'bug', 'chauffe', 'memoire', 'diagnostic', 'probleme', 'malware', 'pub', 'pubs'] },
   { id: 'applis', phrase: 'Voir mes applications', mots: ['application', 'applications', 'logiciel', 'logiciels', 'programme', 'programmes', 'desinstaller', 'supprimer', 'encombre'] },
   { id: 'boutique', phrase: 'Voir ce dont Léo a besoin', mots: ['besoin', 'manque', 'outil', 'outils', 'installer', 'install', 'plugin', 'extension', 'mcp', 'blender', 'office', 'word', 'excel', 'powerpoint', 'equiper', 'necessaire'] },
   { id: 'reglages', phrase: 'Configurer ma machine pour moi', mots: ['configure', 'configurer', 'configuration', 'regler', 'reglage', 'reglages', 'parametrer', 'parametre', 'parametres', 'setup', 'demarrage', 'allumage'] },
@@ -82,13 +83,38 @@ export const INTENTIONS = [
 // Mots trop courants pour compter seuls.
 const VIDE = new Set(['je', 'tu', 'il', 'me', 'te', 'le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'et', 'a', 'est', 'ce', 'que', 'qui', 'en', 'sur', 'pour', 'pas', 'ne', 'moi', 'toi', 'veux', 'voudrais', 'peut', 'stp', 's', 'il', 'plait', 'vous', 'mais', 'avec', 'dans', 'qu', 'y', 'ai', 'as', 'fait', 'fais', 'est', 'sont', 'c']);
 
+// Départage : d'abord le score ; à égalité, le mot le plus net (« rame » bat un mot à peu près reconnu),
+// puis le nombre de mots reconnus. Jamais l'ordre de la liste.
+export function departager(a, b) {
+  return (b.score - a.score) || (b.net - a.net) || (b.reconnus - a.reconnus);
+}
+
+// Ressemblance d'un mot avec une intention (le « décor » compte à moitié).
+function proche(m, i) {
+  let best = 0;
+  for (const k of i.mots) best = Math.max(best, ressemble(m, k));
+  for (const k of i.decor || []) best = Math.max(best, ressemble(m, k) / 2);
+  return best;
+}
+
+const RANGER = /^(ranger?|rangement|classer?|trier?|tri|organiser?)$/;
+const OBJET_RANGE = /^(fichiers?|telechargements?|dossiers?)$/;
+
 export function comprendre(texte) {
   const mots = normaliser(texte).filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));
-  const scores = INTENTIONS.map(i => {
-    let s = 0;
-    for (const m of mots) { let best = 0; for (const k of i.mots) best = Math.max(best, ressemble(m, k)); s += best; }
-    return { id: i.id, phrase: i.phrase, score: s };
-  }).sort((a, b) => b.score - a.score);
+  // Un mot reconnu tel quel quelque part n'est pas une faute de frappe ailleurs : « lent » ne compte pas comme « plein ».
+  const grille = mots.map(m => { const l = INTENTIONS.map(i => proche(m, i)); const net = Math.max(0, ...l) >= 0.95; return l.map(v => net && v < 0.9 ? 0 : v); });
+  const scores = INTENTIONS.map((i, n) => {
+    let s = 0, net = 0, reconnus = 0;
+    for (const ligne of grille) { const v = ligne[n]; s += v; net = Math.max(net, v); if (v > 0) reconnus++; }
+    return { id: i.id, phrase: i.phrase, score: s, net, reconnus };
+  });
+  // « range / classe / trie mes fichiers | téléchargements | dossier » : c'est du rangement, pas « faire de la place ».
+  if (mots.some(m => RANGER.test(m)) && mots.some(m => OBJET_RANGE.test(m))) {
+    const r = scores.find(s => s.id === 'rangement'), pc = scores.find(s => s.id === 'pc');
+    r.score = Math.max(r.score + 1, pc.score + 0.5); r.net = 1;
+  }
+  scores.sort(departager);
   const [premier, second] = scores;
   const sur = premier.score >= 0.95 && premier.score - (second?.score || 0) >= 0.3;
   const probable = premier.score >= 0.75;

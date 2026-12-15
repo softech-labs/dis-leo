@@ -1,15 +1,21 @@
-// Journal des actions réversibles : chaque déplacement fait par Léo peut être défait.
+// Journal des actions réversibles : chaque déplacement (et chaque archivage Gmail) fait par Léo peut être défait.
 import { rename, mkdir, copyFile, unlink, rmdir, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, constants } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { lireJson, ecrireJson } from './store.mjs';
+import { estDans } from './garde-fous.mjs';
 
 const FICHIER = 'annulations.json';
 
 export async function deplacer(src, dest) {
   await mkdir(dirname(dest), { recursive: true });
   try { await rename(src, dest); }
-  catch (e) { if (e.code !== 'EXDEV') throw e; await copyFile(src, dest); await unlink(src); }
+  catch (e) {
+    if (e.code !== 'EXDEV') throw e;
+    // Autre disque : copier puis effacer l'original. Si l'original est verrouillé, on retire la copie (pas de doublon caché).
+    await copyFile(src, dest, constants.COPYFILE_EXCL);
+    try { await unlink(src); } catch (e2) { try { await unlink(dest); } catch {} throw e2; }
+  }
 }
 
 // Choisit un nom libre : « photo.jpg » → « photo (2).jpg » si besoin.
@@ -26,24 +32,72 @@ export function noter(titre, mouvements, racine) {
   ecrireJson(FICHIER, j.slice(0, 50));
 }
 
+// Archivage Gmail : noté dans le même journal, pour que « annule » le défasse comme un déplacement.
+export function noterMails(titre, ids) {
+  if (!ids?.length) return;
+  const j = lireJson(FICHIER, []);
+  j.unshift({ type: 'mails', titre, quand: new Date().toISOString(), ids: [...ids] });
+  ecrireJson(FICHIER, j.slice(0, 50));
+}
+
 export function historique() { return lireJson(FICHIER, []); }
 
-// Remet les fichiers de la dernière action à leur place d'origine.
-export async function annulerDernier() {
+// Défait l'entrée « mails » n° i : remet les mails dans la boîte de réception (réponse de Gmail vérifiée).
+// Ce que Gmail refuse reste noté : on pourra redire « annule ».
+export async function annulerEntreeMails(i, { reglages } = {}) {
+  const e = lireJson(FICHIER, [])[i];
+  if (e?.type !== 'mails') throw new Error('Pas un archivage de mails.');
+  const { remettreDansBoite } = await import('./modules/mails.mjs');
+  const { faits, erreur } = await remettreDansBoite(e.ids || [], reglages);
+  const revenus = new Set(faits);
+  const reste = (e.ids || []).filter(id => !revenus.has(id));
+  const j = lireJson(FICHIER, []); // relu : autre chose a pu être noté pendant l'appel à Gmail
+  const k = j.findIndex(x => x.type === 'mails' && x.quand === e.quand && x.titre === e.titre);
+  if (k >= 0 && faits.length) { if (reste.length) j[k] = { ...e, ids: reste }; else j.splice(k, 1); ecrireJson(FICHIER, j); }
+  return { titre: e.titre, total: (e.ids || []).length, remis: faits.length, reste: reste.length, erreur };
+}
+
+// Seul chemin pour défaire un archivage Gmail. Si Gmail échoue, l'entrée reste notée (on pourra réessayer),
+// et on dit comment annuler d'abord les fichiers, pour que la panne de Gmail ne bloque rien.
+async function annulerMails(i, j) {
+  const r = await annulerEntreeMails(i);
+  if (!r.erreur) return { message: `Annulé : « ${r.titre} ». ${r.remis} mail(s) remis dans ta boîte de réception.`, ok: r.remis, rates: [], nonRevenus: [], restants: 0 };
+  const pourquoi = String(r.erreur.message || '').trim();
+  const fichiers = j.some(e => e.type !== 'mails') ? ' Pour annuler d’abord le rangement de tes fichiers, dis « annule les fichiers ».' : '';
+  const message = r.remis
+    ? `J’ai remis ${r.remis} mail(s) sur ${r.total} dans ta boîte, puis Gmail a bloqué. ${pourquoi} Les ${r.reste} autres restent archivés : redis « annule » pour réessayer.${fichiers}`
+    : `Gmail a refusé : aucun mail n’a été remis dans ta boîte. ${pourquoi} Je garde « ${r.titre} » de côté : redis « annule » pour réessayer.${fichiers}`;
+  return { message, ok: r.remis, rates: [], nonRevenus: [], restants: r.reste, erreurMails: true };
+}
+
+// Remet à leur place les éléments de la dernière action (fichiers ou mails archivés).
+// cible : 'fichiers' ou 'mails' pour viser la dernière action de ce type seulement (« annule les fichiers »).
+// Ceux qui ne peuvent pas revenir (fichier ouvert, place prise, Gmail en panne) restent notés : on pourra redire « annule ».
+export async function annulerDernier({ cible } = {}) {
   const j = lireJson(FICHIER, []);
-  const derniere = j.shift();
-  if (!derniere) return { message: 'Il n’y a rien à annuler.' };
-  let ok = 0; const rates = [];
-  for (const { de, vers } of [...derniere.mouvements].reverse()) {
-    try { if (existsSync(de)) { rates.push(de); continue; } await deplacer(vers, de); ok++; }
-    catch { rates.push(vers); }
+  const k = cible === 'mails' ? j.findIndex(e => e.type === 'mails')
+    : cible === 'fichiers' ? j.findIndex(e => e.type !== 'mails') : (j.length ? 0 : -1);
+  if (k < 0) return { message: cible === 'mails' ? 'Il n’y a aucun archivage de mails à annuler.' : cible === 'fichiers' ? 'Il n’y a aucun rangement de fichiers à annuler.' : 'Il n’y a rien à annuler.' };
+  if (j[k].type === 'mails') return annulerMails(k, j);
+  const [derniere] = j.splice(k, 1);
+  let ok = 0; const rates = [], restants = [];
+  for (const m of [...derniere.mouvements].reverse()) {
+    const { de, vers } = m;
+    if (!existsSync(vers)) { rates.push({ chemin: de, raison: 'introuvable (déplacé ou supprimé entre-temps)' }); continue; }
+    if (existsSync(de)) { rates.push({ chemin: de, raison: 'un autre fichier a pris sa place' }); restants.unshift(m); continue; }
+    try { await deplacer(vers, de); ok++; }
+    catch (e) { rates.push({ chemin: de, raison: e?.code === 'EBUSY' || e?.code === 'EPERM' || e?.code === 'EACCES' ? 'fichier ouvert dans un autre programme' : 'erreur du disque' }); restants.unshift(m); }
   }
   // Les dossiers que Léo avait créés et qui sont redevenus vides disparaissent (jamais au-dessus du dossier rangé).
   if (derniere.racine) {
     const base = resolve(derniere.racine);
     const dossiers = [...new Set(derniere.mouvements.map(m => dirname(m.vers)))].sort((a, b) => b.length - a.length);
-    for (let d of dossiers) { while (resolve(d) !== base && resolve(d).startsWith(base)) { try { if ((await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
+    for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base)) { try { if ((await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
   }
+  if (restants.length) j.splice(k, 0, { ...derniere, mouvements: restants });
   ecrireJson(FICHIER, j);
-  return { message: `Annulé : « ${derniere.titre} ». ${ok} élément(s) remis à leur place.${rates.length ? ` ${rates.length} n’ont pas pu revenir (déjà déplacés ou supprimés entre-temps).` : ''}`, ok, rates };
+  const nom = c => c.split(/[\\/]/).pop();
+  const detail = rates.length ? ` ${rates.length} n’ont pas pu revenir : ${rates.slice(0, 3).map(r => `« ${nom(r.chemin)} » (${r.raison})`).join(', ')}${rates.length > 3 ? '…' : ''}.` : '';
+  const encore = restants.length ? ` Je les garde de côté : redis « annule » quand ils seront libres.` : '';
+  return { message: `Annulé : « ${derniere.titre} ». ${ok} élément(s) remis à leur place.${detail}${encore}`, ok, rates: rates.map(r => r.chemin), nonRevenus: rates, restants: restants.length };
 }

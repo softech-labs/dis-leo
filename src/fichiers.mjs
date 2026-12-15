@@ -11,6 +11,9 @@ import { normaliser } from './comprendre.mjs';
 import { deplacer, noter, nomLibre } from './annuler.mjs';
 import { CORBEILLE, CORBEILLES } from './corbeille.mjs';
 import { dossier as dossierLeo } from './store.mjs';
+import { dossierInterdit, contientProtege, phraseInterdit } from './garde-fous.mjs';
+// Garde-fous communs (dossiers du système interdits, OneDrive, vraies copies) : voir garde-fous.mjs
+export { dossierInterdit, phraseInterdit, estDans, estOneDrive, doublonsSurs } from './garde-fous.mjs';
 
 const PERSO = [['Téléchargements', 'Downloads'], ['Documents', 'Documents'], ['Bureau', 'Desktop'], ['Images', 'Pictures'], ['Vidéos', 'Videos'], ['Musique', 'Music']];
 const IGNORER = new Set(['node_modules', '.git', 'AppData', '$RECYCLE.BIN', ...CORBEILLES, '__pycache__', '.venv', 'venv', 'dist', 'build', 'target']);
@@ -77,13 +80,6 @@ export async function infos(p, score = 0) {
   return { chemin: p, nom: basename(p), dossier: dirname(p), taille: s.size, modifie: s.mtimeMs, type: typeDe(p), score };
 }
 
-// Doublons parmi des résultats : même taille et même nom sans « (2) » / « - Copie »
-export function doublons(liste) {
-  const g = new Map();
-  for (const f of liste) { const k = f.taille + ':' + basename(f.nom, extname(f.nom)).toLowerCase().replace(/\s*(\(\d+\)|- copie|copie|copy)\s*$/i, '') + extname(f.nom).toLowerCase(); g.set(k, [...(g.get(k) || []), f]); }
-  return [...g.values()].filter(x => x.length > 1);
-}
-
 // ---------- Actions (déclenchées par un clic de l'utilisateur) ----------
 const ouvrirAvec = (exe, args) => new Promise(ok => execFile(exe, args, { windowsHide: false }, () => ok()));
 export async function montrerEmplacement(chemin) {
@@ -97,18 +93,17 @@ export async function ouvrir(chemin) {
   if (process.platform === 'win32') await ouvrirAvec('explorer.exe', [p]); else await ouvrirAvec(process.platform === 'darwin' ? 'open' : 'xdg-open', [p]);
   return { message: `J’ai ouvert « ${basename(p)} ».` };
 }
-export async function corbeille(chemin) {
+// Un seul fichier, choisi par l'utilisateur : deux clics (« Mettre à la corbeille » puis « Confirmer ? »).
+// Sans confirmation, rien ne bouge. Annulable avec « remets comme avant ».
+export async function corbeille(chemin, { confirme = false } = {}) {
+  if (confirme !== true) throw new Error('Pour mettre ce fichier à la corbeille, clique sur « Mettre à la corbeille » puis sur « Confirmer ? ». Rien n’a bougé.');
   const p = autorise(chemin);
+  const interdit = dossierInterdit(p) || (contientProtege(p) ? 'un dossier protégé' : null);
+  if (interdit) throw new Error(phraseInterdit(interdit));
   const vers = nomLibre(join(dirname(p), CORBEILLE, basename(p)));
   await deplacer(p, vers);
   noter(`Mettre « ${basename(p)} » à la corbeille`, [{ de: p, vers }], dirname(p));
   return { message: `« ${basename(p)} » est dans ma corbeille. Dis « remets comme avant » pour le récupérer.` };
-}
-export async function corbeilleTout(chemins) {
-  const fait = [];
-  for (const c of chemins) { try { const p = autorise(c); const vers = nomLibre(join(dirname(p), CORBEILLE, basename(p))); await deplacer(p, vers); fait.push({ de: p, vers }); } catch {} }
-  noter(`Mettre ${fait.length} copie(s) à la corbeille`, fait);
-  return fait.length;
 }
 export async function renommer(chemin, nouveau) {
   const p = autorise(chemin);

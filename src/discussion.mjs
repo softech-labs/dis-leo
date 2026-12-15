@@ -52,9 +52,19 @@ const ACTIONS = {
     const e = economies();
     return { texte: e.appels ? `Les IA ont évité environ ${e.jetonsEvites.toLocaleString('fr-FR')} jetons grâce à moi, et ${e.cache} réponses sont venues du cache.` : 'Aucune IA ne m’a encore sollicité. Branche-moi à ChatGPT, Claude ou Qwen et je compterai les jetons évités.', humeur: 'joie' };
   },
-  mails: async () => {
-    try { const r = await preparer('mails'); return { texte: r.message + (r.ajoutees.length ? ' Regarde, je les ai rangées par expéditeur.' : ''), carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
-    catch (e) { return { texte: `Je ne peux pas encore lire ta boîte : ${e.message}`, humeur: 'desole' }; }
+  // Léo reprend le mot de la demande (désabonner, newsletters…) et dit ce qui manque, sans rien promettre.
+  mails: async (t = '') => {
+    const veut = /d[ée]sabonn/i.test(t) ? 'te désabonner de ces newsletters' : /newsletter/i.test(t) ? 'm’occuper de tes newsletters' : /spam|pub/i.test(t) ? 'm’occuper de tes pubs et spams' : 'trier tes mails';
+    const pour = veut.charAt(0).toUpperCase() + veut.slice(1);
+    try {
+      const r = await preparer('mails');
+      if (!r.ajoutees.length && /^hors ligne/i.test(r.message)) return { texte: `Pour ${veut}, il me faut internet, et tu es hors ligne. Redis-le-moi quand la connexion revient : je regroupe tes mails par expéditeur et je te propose une carte. Je ne touche à rien sans ton oui.`, humeur: 'desole' };
+      const sujet = veut !== 'trier tes mails' && r.ajoutees.length ? ` ${pour} : chaque carte te propose d’archiver, et de te désabonner quand l’expéditeur le permet. Je ne le fais qu’après ton oui.` : '';
+      return { texte: r.message + (r.ajoutees.length ? ' Regarde, je les ai rangées par expéditeur.' : '') + sujet, carte: r.ajoutees[0]?.id, humeur: 'explique' };
+    } catch (e) {
+      if (/pas encore branch/i.test(e.message)) return { texte: `Pour ${veut}, il faut d’abord connecter ta boîte Gmail (2 minutes, je te guide). Ensuite je te propose des cartes, et je ne touche à rien sans ton oui.`, choix: ['Branche ma boîte mail'], humeur: 'explique' };
+      return { texte: `Pour ${veut}, je ne peux pas encore lire ta boîte : ${e.message}`, humeur: 'desole' };
+    }
   },
   boutique: async () => {
     const r = await preparer('boutique');
@@ -78,10 +88,27 @@ const ACTIONS = {
     try { const r = await preparer('emploi'); return { texte: r.ajoutees.length ? `${r.message} Voici la plus proche de ton profil.` : r.message, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
     catch (e) { return { texte: e.message, humeur: 'desole' }; }
   },
-  pc: async (_t, chemin) => {
-    if (!chemin) return { texte: 'Quel dossier je regarde ? Colle-moi son chemin, par exemple C:\\Users\\toi\\Downloads. Tes Téléchargements sont souvent le meilleur endroit pour commencer.', humeur: 'question' };
-    try { const r = await preparer('pc', { dossier: chemin }); return { texte: r.message, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
-    catch (e) { return { texte: e.message, humeur: 'desole' }; }
+  // Faire de la place : sans chemin, Léo regarde tes Téléchargements (comme le rangement) et propose une carte.
+  // Rien ne bouge avant ton oui ; tout s'annule avec « annule ».
+  pc: async (t = '', chemin) => {
+    const { dossierParDefaut } = await import('./modules/rangement.mjs');
+    const dossier = chemin || dossierParDefaut();
+    const doubles = /doubl|en double|copies?\b/i.test(t);
+    const ou = chemin ? 'ce dossier' : 'tes Téléchargements';
+    const intro = chemin ? '' : `Je commence par tes Téléchargements pour te faire de la place${doubles ? ' et trouver les fichiers en double' : ''}. `;
+    const suite = chemin ? '' : ' Pour un autre dossier, colle son chemin.';
+    try {
+      const r = await preparer('pc', { dossier });
+      const racine = (await import('node:path')).resolve(dossier);
+      const enAttentePc = cartes().filter(c => c.module === 'pc' && c.statut === 'attente' && c.donnees?.racine === racine);
+      const liste = r.ajoutees.length ? r.ajoutees : enAttentePc;
+      if (!liste.length) return { texte: `${intro}Rien de gros à libérer dans ${ou} : ni doublon, ni vieux gros fichier oublié.${suite}`, choix: ['Ranger mes fichiers', 'Vérifier la santé de mon ordinateur'], humeur: 'joie' };
+      const premiere = (doubles && liste.find(c => String(c.cle).startsWith('doublon:'))) || liste[0];
+      const gain = liste.reduce((n, c) => n + (c.gain || 0), 0);
+      const nDoublons = liste.filter(c => String(c.cle).startsWith('doublon:')).length;
+      const deja = r.ajoutees.length ? '' : 'Mes propositions t’attendent déjà sur le tableau. ';
+      return { texte: `${intro}${deja}J’ai trouvé ${liste.length} chose(s) à libérer${nDoublons ? `, dont ${nDoublons} groupe(s) de fichiers en double` : ''} : environ ${taille(gain)} de place. Je te montre la plus grosse. Rien ne bouge sans ton oui sur la carte, et tu pourras dire « annule ».${suite}`, carte: premiere.id, humeur: 'explique' };
+    } catch (e) { return { texte: e.message, humeur: 'desole' }; }
   },
   capacites: async () => {
     const res = await boutique.apprendreTout();
@@ -96,11 +123,15 @@ const ACTIONS = {
     if (!r.ajoutees.length) return { texte: 'Je ne vois rien à régler sur ta machine. Je peux aussi te guider pas à pas pour brancher tes services :', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'joie' };
     return { texte: `J’ai ${r.ajoutees.length} réglage(s) à te proposer. Dis oui et je m’en occupe : tu n’as rien à configurer toi-même.`, carte: r.ajoutees[0].id, humeur: 'explique' };
   },
-  sante: async () => {
+  sante: async (t = '') => {
     const r = await preparer('sante');
     const note = sante.derniereNote;
-    if (!r.ajoutees.length) return { texte: `J’ai examiné ta machine : ${note ?? 100}/100. Rien d’inquiétant pour l’instant.`, humeur: 'joie' };
-    return { texte: `J’ai examiné ta machine : ${note}/100. J’ai trouvé ${r.ajoutees.length} chose(s) à corriger. Je te montre la plus importante : je ne touche à rien sans ton oui.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+    // « Mon ordi rame / plante / chauffe » : Léo reprend le symptôme, pour montrer qu'il a compris.
+    const signe = /\b(ram|lent|lag|plant|chauff|bloqu|fig|freez)/i.exec(t)?.[1]?.toLowerCase();
+    const mot = { ram: 'rame', lent: 'est lent', lag: 'rame', plant: 'plante', chauff: 'chauffe', bloqu: 'se bloque', fig: 'se fige', freez: 'se fige' }[signe];
+    const intro = mot ? `Ton ordinateur ${mot} : j’ai vérifié sa santé (mémoire, disque${process.platform === 'win32' ? ', démarrage, protection' : ''}).` : 'J’ai vérifié la santé de ta machine.';
+    if (!r.ajoutees.length) return { texte: `${intro} Note : ${note ?? 100}/100. Rien d’inquiétant pour l’instant.${mot ? ' Si ça continue, redis-le-moi et je regarde à nouveau.' : ''}`, humeur: 'joie' };
+    return { texte: `${intro} Note : ${note}/100. J’ai trouvé ${r.ajoutees.length} chose(s) à corriger. Je te montre la plus importante : je ne touche à rien sans ton oui.`, carte: r.ajoutees[0].id, humeur: 'explique' };
   },
   profil: async () => {
     const p = lireProfil();
@@ -128,9 +159,12 @@ const ACTIONS = {
     if (!r.ajoutees.length) return { texte: `${base} Tout est en ordre : extensions, Git, espace disque.`, humeur: 'joie' };
     return { texte: `${base} J’ai ${r.ajoutees.length} proposition(s) : extensions qui manquent, place à récupérer, et ton Git. Je te montre.`, carte: r.ajoutees[0].id, humeur: 'explique' };
   },
-  annuler: async () => {
+  annuler: async (t = '') => {
     const { annulerDernier } = await import('./annuler.mjs');
-    const r = await annulerDernier();
+    // « annule les fichiers / le rangement » ou « annule les mails » : vise ce type d'action seulement.
+    const cible = /fichiers?|rangement|range|dossiers?|t[ée]l[ée]chargements?|corbeille|doublons?/i.test(t) ? 'fichiers'
+      : /mails?|gmail|archiv/i.test(t) ? 'mails' : undefined;
+    const r = await annulerDernier({ cible });
     return { texte: r.message, humeur: r.ok ? 'joie' : 'explique' };
   },
   cerveau: async (t) => {
@@ -297,6 +331,38 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
   },
   aide: async () => ({ texte: 'Je trie tes mails, je fais de la place sur ton ordinateur, je gère tes applications, je cherche des offres et j’écris tes lettres. Les IA comme ChatGPT ou Claude peuvent aussi me confier du travail. Je prépare tout, tu décides, je fais.', humeur: 'explique' }),
 };
+
+// Doublons choisis dans une recherche : une carte du module PC, comme celles de « fais de la place ».
+// La racine est le dossier commun aux copies : le module PC refuse tout fichier hors de cette racine.
+async function carteDoublons(tri, empreinte) {
+  const { dirname, relative, parse } = await import('node:path');
+  const { OPTIONS } = await import('./modules/pc.mjs');
+  const { estDans } = await import('./garde-fous.mjs');
+  if (tri.length < 2 || !empreinte) return null;
+  let racine = dirname(tri[0].chemin);
+  const dedans = (r, f) => estDans(r, f) && !estDans(f, r); // strictement à l'intérieur
+  while (!tri.every(f => dedans(racine, f.chemin)) && racine !== parse(racine).root) racine = dirname(racine);
+  const deplacer = tri.slice(1).map(f => f.chemin).filter(f => dedans(racine, f));
+  if (!deplacer.length || racine === parse(racine).root) return null; // jamais une racine de disque entière
+  const cle = 'doublons-choisis:' + [tri[0].chemin, ...deplacer].join('|');
+  const [nouvelle] = ajouterCartes([{ module: 'pc', cle, titre: `${tri.length} copies de « ${tri[0].nom} »`, gain: tri[0].taille * deplacer.length,
+    resume: `Garder « ${tri[0].nom} » (${tri[0].dossier}), mettre ${deplacer.length} copie(s) de côté. Contenu identique, vérifié fichier par fichier.`,
+    details: tri.map(f => relative(racine, f.chemin)), options: OPTIONS, donnees: { racine, deplacer, garder: tri[0].chemin, empreinte } }]);
+  return nouvelle || cartes().filter(c => c.cle === cle).at(-1) || null;
+}
+
+// Brouillon d'un mail dicté mot pour mot : aucun cerveau, aucun envoi. Même suite que les mails rédigés
+// (« mail <id> : brouillon » le dépose dans tes brouillons, seulement si tu cliques).
+async function brouillonDicte(a, corps, consigne) {
+  const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), M = await import('./courriel.mjs');
+  const premiere = corps.split(/(?<=[.!?])\s|\n/)[0].replace(/[.!?]+$/, '').trim();
+  const objet = (premiere.charAt(0).toUpperCase() + premiere.slice(1)).slice(0, 70);
+  const contenu = `# ${objet}\n\n**À :** ${a}  \n**Objet :** ${objet}\n\n---\n${corps}`;
+  const art = A.creer({ contenu, titre: 'Mail : ' + objet, session: S.courante(), consigne, meta: { a, objet, corps, pieces: [] } });
+  const branche = M.etat().branche;
+  return { texte: `Je n’envoie jamais un mail à ta place. Voici ton brouillon pour ${a}, avec tes mots, ouvert à côté : relis-le. ${branche ? 'Si tu dis oui, je le dépose dans tes brouillons, et c’est toi qui cliques sur Envoyer.' : 'Ta boîte n’est pas encore branchée : branche-la, puis je le dépose dans tes brouillons. C’est toi qui cliqueras sur Envoyer.'}`,
+    artefact: art, formulaire: { question: branche ? 'Je le mets dans tes brouillons ?' : 'Ta boîte n’est pas encore branchée', choix: branche ? [{ label: 'Oui, dans mes brouillons', valeur: `mail ${art.id} : brouillon` }] : [{ label: 'Brancher ma boîte mail (2 min)', valeur: 'branche ma boîte mail' }], autre: 'Ou dis-moi ce qu’il faut changer dans le mail…' }, humeur: 'explique' };
+}
 
 // Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
@@ -510,7 +576,7 @@ async function repondreBrut(message) {
     const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-6, -1).reverse();
     return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : 'Je ne trouve rien là-dessus dans nos conversations.', humeur: 'explique' };
   }
-  if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement/i.test(brut)) return ACTIONS.annuler(brut);
+  if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement|annule (les |mes |l.)?(fichiers|mails|archivage)/i.test(brut)) return ACTIONS.annuler(brut);
   // Retrouver un fichier : Léo demande où chercher, regarde vite, montre ce qu'il a trouvé (aperçu + « Voir l'emplacement »).
   {
     const t = brut.trim();
@@ -527,10 +593,12 @@ async function repondreBrut(message) {
       const ou = lieux.length > 2 ? 'tes dossiers' : lieux.map(l => l.nom).join(' et ');
       if (!r.resultats.length) return { texte: `Rien trouvé pour « ${quoi} » dans ${ou} (j’ai regardé ${r.vus} fichiers${r.complet ? '' : ', en allant vite'}).`, formulaire: { question: 'Je cherche ailleurs ?', choix: [...choixLieux(quoi).filter(c => !lieux.some(l => l.nom === c.label)), { label: 'Sur le web', valeur: `cherche sur le web ${quoi}` }], autre: 'Ou un autre nom de fichier…', modele: 'cherche « {} » partout' }, humeur: 'desole' };
       DERNIERE_RECHERCHE = r.resultats;
-      const dbl = F.doublons(r.resultats);
-      const rep = { texte: `J’ai trouvé ${r.total > r.resultats.length ? `${r.total} fichiers, voici les ${r.resultats.length} plus proches` : `${r.resultats.length} fichier(s)`} pour « ${quoi} » dans ${ou}. Clique sur « Voir l’emplacement » pour aller droit au fichier.`, fichiers: r.resultats, humeur: 'joie' };
+      // « Copies identiques » seulement si le contenu est le même (empreinte) ; OneDrive n'est jamais lu.
+      const dbl = await F.doublonsSurs(r.resultats);
+      const oneDrive = dbl.nonAnalyses.filter(n => n.onedrive).length;
+      const rep = { texte: `J’ai trouvé ${r.total > r.resultats.length ? `${r.total} fichiers, voici les ${r.resultats.length} plus proches` : `${r.resultats.length} fichier(s)`} pour « ${quoi} » dans ${ou}. Clique sur « Voir l’emplacement » pour aller droit au fichier.${oneDrive ? ` (${oneDrive} fichier(s) OneDrive pas comparés : je ne les télécharge pas.)` : ''}`, fichiers: r.resultats, humeur: 'joie' };
       if (dbl.length) rep.formulaire = { question: `J’ai remarqué ${dbl[0].length} copies identiques de « ${dbl[0][0].nom} ». Que veux-tu faire ?`, choix: [
-        { label: 'Garder le plus récent, le reste à la corbeille', valeur: 'doublons : garder le plus récent' },
+        { label: 'Garder le plus récent, mettre le reste de côté', valeur: 'doublons : garder le plus récent' },
         { label: 'Garder le plus ancien', valeur: 'doublons : garder le plus ancien' },
         { label: 'Tout garder', valeur: 'doublons : tout garder' }], autre: 'Autre chose ? Dis-le-moi…' };
       return rep;
@@ -538,11 +606,15 @@ async function repondreBrut(message) {
     const d = /^doublons\s*:\s*(garder le plus r[ée]cent|garder le plus ancien|tout garder)/i.exec(t);
     if (d && DERNIERE_RECHERCHE.length) {
       if (/tout garder/i.test(d[1])) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
+      // Un clic ne déplace rien : il prépare une carte normale du module PC (oui / non, puis « annule »).
       const F = await import('./fichiers.mjs');
-      const groupe = F.doublons(DERNIERE_RECHERCHE)[0] || [];
+      const groupe = (await F.doublonsSurs(DERNIERE_RECHERCHE))[0] || []; // revérifié au clic : le contenu a pu changer
       const tri = [...groupe].sort((a, b) => /r[ée]cent/i.test(d[1]) ? b.modifie - a.modifie : a.modifie - b.modifie);
-      const n = await F.corbeilleTout(tri.slice(1).map(f => f.chemin));
-      return { texte: `C’est fait : j’ai gardé « ${tri[0].nom} » (${tri[0].dossier}) et mis ${n} copie(s) dans ma corbeille. Dis « remets comme avant » pour les récupérer.`, humeur: 'joie' };
+      if (groupe.length < 2) return { texte: 'Ces fichiers ne sont plus des copies identiques (l’un a changé ou a disparu). Je ne touche à rien.', humeur: 'explique' };
+      const c = await carteDoublons(tri, groupe.empreinte);
+      if (!c) return { texte: 'Ces copies sont trop éparpillées pour que je les mette de côté ensemble. Je ne touche à rien.', humeur: 'desole' };
+      if (c.statut !== 'attente') return { texte: 'Tu m’as déjà répondu pour ces copies : je n’y touche plus sans nouvelle demande de ta part.', humeur: 'explique' };
+      return { texte: `Je garde « ${tri[0].nom} » (${tri[0].dossier}) et je te propose de mettre ${c.donnees.deplacer.length} copie(s) de côté, dans ma corbeille. Rien ne bouge avant ton oui sur la carte ; ensuite, « remets comme avant » les récupère.`, carte: c.id, humeur: 'explique' };
     }
   }
   // ---------- Équipe d'agents : Léo découpe, distribue, assemble ----------
@@ -607,8 +679,12 @@ async function repondreBrut(message) {
         return { texte: `C’est dans tes brouillons (${r.dossier}, ${r.adresse})${!br[2] && d.pieces?.length ? ` avec ${d.pieces.length} pièce(s) jointe(s)` : ''}. Relis-le et clique sur Envoyer quand tu veux : je n’envoie jamais à ta place.`, humeur: 'joie' }; }
       catch (e) { return e.code === 'NON_BRANCHE' ? { texte: 'Ta boîte mail n’est pas encore branchée. Je t’ouvre le bon réglage : 2 minutes, avec un mot de passe d’application.', ouvrirParametres: 'connecteurs', humeur: 'explique' } : { texte: e.message, humeur: 'desole' }; }
     }
+    // « envoie ce mail à x@y.z : texte » : tu as écrit le mail toi-même. Léo n'envoie jamais :
+    // il en fait un brouillon avec tes mots exacts, tu relis, et c'est toi qui cliques sur Envoyer.
+    const dicte = /^(?:peux-tu |tu peux |stp )?(?:envoie|[ée]cri[st]|r[ée]dige|pr[ée]pare)(?:-moi| moi)?\s+(?:(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message)\s+)?(?:[àa]\s+)?([^\s@:]+@[^\s@:]+\.[a-z]{2,})\s*:\s*([\s\S]{3,})$/i.exec(t);
+    if (dicte) return brouillonDicte(dicte[1], dicte[2].trim(), t);
     if (/^(?:peux-tu |tu peux |stp )?(?:pr[ée]pare|[ée]cri[st]|r[ée]dige|fais|envoie|r[ée]ponds?)(?:-moi| moi)?\s+(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message mail|r[ée]ponse (?:au |par )mail)\b/i.test(t) || /^(?:envoie|r[ée]ponds?) (?:un mail |par mail )?[àa] /i.test(t)) {
-      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq).', humeur: 'explique' };
+      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Je n’envoie jamais rien à ta place : je prépare un brouillon, tu le relis et tu valides.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
       let moi = ''; try { moi = (await import('./profil.mjs')).texteProfil(); } catch {}
       const brut2 = await rediger(`Rédige ce mail pour l’utilisateur (il signe de son prénom). Ton professionnel et humain, court, sans formule creuse. Ne mets aucune adresse inventée : si l’adresse du destinataire n’est pas donnée, laisse "a" vide.
 Indique aussi les fichiers qu’il faudrait joindre (ex. CV, devis, facture, portfolio), en mots-clés courts pour les retrouver sur son PC.

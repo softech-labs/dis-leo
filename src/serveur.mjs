@@ -172,8 +172,8 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/fichier/')) {
         const F = await import('./fichiers.mjs');
-        const { chemin, nom } = await corps(req);
-        const action = { montrer: () => F.montrerEmplacement(chemin), ouvrir: () => F.ouvrir(chemin), corbeille: () => F.corbeille(chemin), renommer: () => F.renommer(chemin, nom) }[u.pathname.split('/').pop()];
+        const { chemin, nom, confirme } = await corps(req);
+        const action = { montrer: () => F.montrerEmplacement(chemin), ouvrir: () => F.ouvrir(chemin), corbeille: () => F.corbeille(chemin, { confirme: confirme === true }), renommer: () => F.renommer(chemin, nom) }[u.pathname.split('/').pop()];
         if (!action) return json(404, { erreur: 'Action inconnue' });
         return json(200, await action());
       }

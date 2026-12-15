@@ -32,13 +32,31 @@ export const VOIES = {
 const etatVoies = () => {
   const c = config(), mcp = lireJson('serveurs-leo.json', {});
   const boite = lireJson('courriel.json', null);
-  return { postiz: !!c.connecteurs?.postiz?.cle, zapier: !!mcp.zapier, direct: false, partage: true, gmail: !!boite || !!lireJson('gmail.json', null)?.refresh_token, boite: boite?.adresse || null };
+  const tri = !!lireJson('gmail.json', null)?.refresh_token; // Gmail relié avec Google : seul ce lien permet de trier
+  return { postiz: !!c.connecteurs?.postiz?.cle, zapier: !!mcp.zapier, direct: false, partage: true, gmail: !!boite || tri, tri, boite: boite?.adresse || null, fournisseur: boite?.fournisseur || null };
 };
+
+// L'état exact de Gmail, en mots simples : lire (mot de passe d'application) et trier (Google) sont deux branchements différents.
+// Jamais de mot technique (IMAP) affiché à l'utilisateur.
+const POUR_TRIER = 'tape « leo connecter-gmail » une fois';
+export function etatGmail(v = etatVoies()) {
+  if (!v.boite && !v.tri) return { lire: false, trier: false, texte: 'À brancher.' };
+  if (v.boite && v.tri) return { lire: true, trier: true, texte: 'Gmail branché pour lire, préparer des brouillons et trier.' };
+  if (v.tri) return { lire: false, trier: true, texte: 'Gmail branché pour trier (Google). Pour préparer des brouillons, ajoute aussi ta boîte avec un mot de passe d’application.' };
+  if (v.fournisseur && v.fournisseur !== 'gmail') return { lire: true, trier: false, texte: 'Boîte branchée pour lire tes mails et préparer des brouillons. Le tri marche seulement avec Gmail pour l’instant.' };
+  return { lire: true, trier: false, texte: `Gmail branché pour lire tes mails, pas encore pour les trier. Pour trier, relie Gmail avec ton compte Google : ${POUR_TRIER}.` };
+}
+
 export function vue() {
   const v = etatVoies();
   return CATALOGUE.map(x => {
     const branche = x.voies.find(w => w === 'direct' ? (x.id === 'gmail' ? v.gmail : false) : v[w] && w !== 'partage');
-    return { ...x, compte: x.id === 'gmail' ? v.boite : null, branche: branche || null, via: branche ? VOIES[branche].nom : null, voiesDetail: x.voies.map(w => ({ id: w, ...VOIES[w], pret: !!v[w] })) };
+    const base = { ...x, compte: null, branche: branche || null, via: branche ? VOIES[branche].nom : null, voiesDetail: x.voies.map(w => ({ id: w, ...VOIES[w], pret: !!v[w] })) };
+    if (x.id !== 'gmail') return base;
+    const e = etatGmail(v);
+    // Lecture seule : le badge et le texte le disent, pour ne pas laisser croire que le tri marche.
+    const compte = v.boite ? (e.trier ? v.boite : `${v.boite}, pour lire tes mails`) : null;
+    return { ...base, compte, etat: e.texte, peutTrier: e.trier, fait: e.lire && !e.trier ? `${x.fait} ${e.texte}` : x.fait };
   });
 }
 

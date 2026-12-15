@@ -37,6 +37,9 @@ test('Discussion : Léo demande où chercher, puis montre les fichiers ; il rep�
   assert.match(c.formulaire.question, /copies identiques/);
   const d = await repondre('doublons : garder le plus récent');
   assert.match(d.texte, /corbeille/);
+  assert.ok(d.carte, 'une carte à valider, pas un déplacement direct');
+  assert.equal([join(DL, 'facture orange.pdf'), join(BUREAU, 'facture orange (2).pdf')].filter(existsSync).length, 2, 'rien ne bouge avant le oui');
+  await (await import('../src/moteur.mjs')).decider(d.carte, 'oui');
   assert.equal([join(DL, 'facture orange.pdf'), join(BUREAU, 'facture orange (2).pdf')].filter(existsSync).length, 1);
   const e = await repondre('remets comme avant');
   assert.match(e.texte, /remis à leur place/);
@@ -50,4 +53,15 @@ test('Actions : renommer puis annuler ; rien hors des dossiers personnels', asyn
   assert.ok(existsSync(join(DL, 'Lettre motivation Montréal.docx')));
   assert.throws(() => F.autorise(join(TMP, 'etat', 'config.json')), /hors de tes dossiers/);
   await assert.rejects(F.renommer(join(DL, 'Lettre motivation Montréal.docx'), '../evil'), /pas valable/);
+});
+
+test('Corbeille directe : rien ne bouge sans la confirmation (2e clic), puis annulable', async () => {
+  const f = join(DL, 'brouillon.txt'); writeFileSync(f, 'x');
+  await assert.rejects(F.corbeille(f), /Confirmer/);
+  assert.ok(existsSync(f), 'rien n’a bougé');
+  const r = await F.corbeille(f, { confirme: true });
+  assert.match(r.message, /remets comme avant/);
+  assert.ok(!existsSync(f));
+  await (await import('../src/annuler.mjs')).annulerDernier();
+  assert.ok(existsSync(f));
 });

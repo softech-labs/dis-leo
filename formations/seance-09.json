@@ -1,0 +1,40 @@
+{
+  "seance": 9,
+  "date": "2026-12-15",
+  "sujet": "Fiabiliser 2 corvées phares : ranger le PC et trier les mails Gmail",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Pour une corvée qui touche aux fichiers ou aux mails, trace tout le chemin : phrase → intention → carte → oui → action → annulation. Toute action doit passer par une carte validée.",
+        "Découpe par fichiers : un dev pour le PC, un pour Gmail, un pour la discussion, chacun dans son worktree, sans toucher aux fichiers des autres.",
+        "Après la fusion, relie ce qui reste entre les morceaux (ex. annuler aussi l'archivage des mails) avant le testeur."
+      ],
+      "piege": "Trois devs en parallèle laissent deux façons de faire la même chose (deux annulations, deux vérifications de dossier) : le relecteur doit les chercher.",
+      "exemple": "Séance 9 : éval 15/30 → 21/30 ; pc 0/3 → 3/3, mails 2/3 → 3/3."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Teste comme l'utilisateur : « range mes téléchargements », « netoie mon pc », « mon ordi rame », avec fautes de frappe.",
+        "Change un fichier APRÈS la carte et AVANT le oui : Léo ne doit pas le supprimer.",
+        "Pour Gmail, utilise un faux fetch : 200, 401, 429, lot à moitié fait. Vérifie que rien n'est annoncé comme fait quand Gmail refuse."
+      ],
+      "piege": "Une carte doublon faite avant la mise à jour n'avait pas l'original noté : l'original supprimé entre-temps, Léo effaçait les deux copies.",
+      "exemple": "Copie modifiée après la carte → « modifié depuis la carte, plus une copie : je n'y touche pas »."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Avant de déplacer ou supprimer, refuse les dossiers système, la racine d'un disque, le dossier de Léo, les chemins réseau (\\\\serveur\\…), d'appareil (\\\\.\\…) et les flux cachés NTFS (« fichier:secret »).",
+        "Revérifie juste avant d'agir : le dossier est toujours permis et les copies ont toujours le même contenu (empreinte).",
+        "Pour un lien de désabonnement : https seulement, pas d'IP privée, résoudre le nom une seule fois et envoyer à cette IP-là (pas de rebinding DNS), pas de redirection, délai maximum."
+      ],
+      "piege": "Un site piégé peut changer d'adresse IP entre la vérification et l'envoi, et viser une machine du réseau local.",
+      "exemple": "« \\\\localhost\\C$\\Windows » et « \\\\?\\C: » sont refusés ; « \\\\?\\C:\\Users\\…\\Downloads » est permis."
+    }
+  ]
+}

@@ -92,10 +92,10 @@ test('Mails : regroupe par expéditeur, ignore les vraies personnes', () => {
     { id: 'p2', from: 'Maman <maman@gmail.com>', nonLu: false },
   ];
   const cartes = mails.versCartes(mails.regrouper(msgs));
-  assert.equal(cartes.length, 1);
+  assert.equal(cartes.length, 2); // une carte « archiver », une carte « se désabonner » à part
   assert.equal(cartes[0].titre, 'Jumia : 6 mail(s)');
-  assert.equal(cartes[0].donnees.desabo, 'https://jumia.cm/u?x=1');
-  assert.match(cartes[0].resume, /désabonner/);
+  assert.equal(cartes[1].titre, 'Se désabonner de Jumia ?');
+  assert.equal(cartes[1].donnees.url, 'https://jumia.cm/u?x=1');
 });
 
 test('Connexion coupée : action internet mise en file, pas perdue', async () => {
