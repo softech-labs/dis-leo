@@ -1641,7 +1641,7 @@ async function rafraichir(){
   if(!visibles.length){z.append(el('div',{class:'vide'},'Tout est rangé. Clique sur une corvée en haut pour la rouvrir.'));return actives}
   for(const m of Object.keys(NOMS)){const l=visibles.filter(c=>c.module===m);if(!l.length)continue;
     const n=l.filter(c=>c.statut==='attente').length, ouvert=ouverts.has(m);
-    z.append(el('h2',{},el('button',{class:'replier',title:'Masquer',onclick:()=>{masques.add(m);garderMasques();empreinte='';rafraichir()}},'▾'),NOMS[m],el('span',{class:'compte'},String(l.length)),n>1?el('button',{class:'tout',onclick:()=>tout(m,n)},`Tout accepter (${n})`):el('span',{style:'margin-left:auto'}),boutonEffacer('Effacer',()=>effacer(m))));
+    z.append(el('h2',{},el('button',{class:'replier',title:'Masquer',onclick:()=>{masques.add(m);garderMasques();empreinte='';rafraichir()}},'▾'),NOMS[m],el('span',{class:'compte'},String(l.length)),n>1&&!['publications','linkedin'].includes(m)?el('button',{class:'tout',onclick:()=>tout(m,n)},`Tout accepter (${n})`):el('span',{style:'margin-left:auto'}),boutonEffacer('Effacer',()=>effacer(m))));
     (ouvert?l:l.slice(0,3)).forEach((c,i)=>{const neuve=!dejaVues.has(c.id);dejaVues.add(c.id);
       const etat={verifier:'Page ouverte : installe-le, puis dis-moi « c’est installé ».',file:'En file · sera fait au retour de la connexion',echec:'Échec : '+(c.erreur||''),'plus-tard':'Mise de côté'}[c.statut];
       const k=el('article',{class:'carte'+(neuve?' entree':''),'data-id':c.id,style:neuve?`animation-delay:${i*60}ms`:''},
@@ -1659,7 +1659,7 @@ async function choisir(id,d,k,choix,confirme){if(d==='oui')humeur('reflechit');k
   if(d==='oui'){if(r.statut==='fait')prevenir('Léo a fini',r.resultat?.message||'C’est fait.');r.statut==='fait'?dire(r.resultat?.message||'C’est fait !','joie'):r.statut==='file'?dire('Pas de connexion : je le ferai dès qu’elle revient.','explique'):dire('Oups : '+(r.erreur||'ça n’a pas marché.'),'desole')}
   else humeur(d==='non'?'question':'content');
   setTimeout(rafraichir,d==='oui'?850:500);}
-async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');await api('cascade/'+m,{});await rafraichir();dire(`Les ${n} actions sont faites, une après l’autre.`,'joie');}
+async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');const r=await api('cascade/'+m,{});await rafraichir();const k=Array.isArray(r)?r.length:n;dire(k<n?`${k} action(s) faite(s), une après l’autre. Les ${n-k} autres demandent chacune ton propre oui.`:`Les ${k} actions sont faites, une après l’autre.`,k?'joie':'explique');}
 
 /* ================= NOTIFICATIONS ================= */
 const pref=k=>{try{return localStorage.getItem(k)}catch{return null}}, garder=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};

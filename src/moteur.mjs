@@ -68,10 +68,12 @@ export async function decider(id, decision, options = {}) {
 }
 
 // Cartes que « Tout accepter » ne touche jamais : chacune demande son propre clic
-// (désabonnement, ou carte dont tous les choix demandent une confirmation).
+// (désabonnement, carte dont tous les choix demandent une confirmation, et toute publication
+// publique : posts Postiz et cartes LinkedIn demandent chacune leur propre oui).
 // « Organiser un projet » n'en fait pas partie : rien n'est supprimé ni écrasé, le plan est figé sur la carte,
 // et tout s'annule avec « remets comme avant » (comme le rangement).
-export const aPart = c => c.donnees?.type === 'desabo' || (c.options?.length > 0 && c.options.every(o => o.attention));
+export const PUBLICS = ['publications', 'linkedin'];
+export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || (c.options?.length > 0 && c.options.every(o => o.attention));
 
 // "Tout accepter" d'un module : exécution en cascade, une carte après l'autre (choix par défaut, le plus sûr).
 export async function cascade(nom) {

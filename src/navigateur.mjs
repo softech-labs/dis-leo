@@ -28,12 +28,30 @@ export function choisir(id) {
   return n;
 }
 
+// Lance un programme sans jamais faire planter Léo. Renvoie une promesse : true si ça a marché.
+// attente : au-delà, un programme encore en marche (navigateur lancé) compte comme réussi.
+function lancer(cmd, args, opts = {}, attente = 3000) {
+  return new Promise(res => {
+    let fini = false; const fin = v => { if (!fini) { fini = true; res(v); } };
+    let p;
+    try { p = execFile(cmd, args, opts, err => fin(!err)); } catch { fin(false); return; }
+    p.on?.('error', () => fin(false));
+    if (attente === 0) p.on?.('spawn', () => fin(true));
+    else if (Number.isFinite(attente)) p.on?.('spawn', () => setTimeout(() => fin(true), attente).unref?.());
+  });
+}
+
 // Ouvre une adresse dans le navigateur choisi. L'adresse passe en argument, jamais dans une commande.
+// Renvoie une promesse { ouvert, copie } : ce qui s'est VRAIMENT passé (pour ne jamais dire « c'est ouvert » à tort).
+// Hors Windows, le texte n'est pas copié (copie: false) : à l'appelant de le dire.
 export function ouvrir(url, { copier } = {}) {
   if (!/^(https?:|mailto:|ms-windows-store:|ms-settings:)/i.test(String(url))) throw new Error('Adresse refusée.');
-  if (process.platform !== 'win32') { execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {}); return; }
-  if (copier) execFile('powershell.exe', ['-NoProfile', '-Command', 'Set-Clipboard -Value $env:LEO_TEXTE'], { windowsHide: true, env: { ...process.env, LEO_TEXTE: copier } }, () => {});
+  if (process.platform !== 'win32') {
+    return lancer(process.platform === 'darwin' ? 'open' : 'xdg-open', [url]).then(ouvert => ({ ouvert, copie: false }));
+  }
+  const copie = copier ? lancer('powershell.exe', ['-NoProfile', '-Command', 'Set-Clipboard -Value $env:LEO_TEXTE'], { windowsHide: true, timeout: 15000, env: { ...process.env, LEO_TEXTE: copier } }, Infinity) : Promise.resolve(false);
   const n = /^https?:/i.test(url) && installes().find(x => x.id === choisi());
-  if (n) execFile(n.exe, [url], { windowsHide: false }, () => {});
-  else execFile('powershell.exe', ['-NoProfile', '-Command', 'Start-Process $env:LEO_URL'], { windowsHide: true, env: { ...process.env, LEO_URL: url } }, () => {});
+  const ouvert = n ? lancer(n.exe, [url], { windowsHide: false }, 0)
+    : lancer('powershell.exe', ['-NoProfile', '-Command', 'Start-Process $env:LEO_URL'], { windowsHide: true, timeout: 15000, env: { ...process.env, LEO_URL: url } }, Infinity);
+  return Promise.all([ouvert, copie]).then(([o, c]) => ({ ouvert: o, copie: c }));
 }
