@@ -9,6 +9,7 @@ import * as applis from './modules/applis.mjs';
 import { taille } from './modules/pc.mjs';
 
 import { comprendre } from './comprendre.mjs';
+import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
 import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
@@ -324,7 +325,7 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
     r = { ...r, session: id, titre: s.titre };
-  } catch {}
+  } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   return r;
 }
 async function repondreDansSession(message, jointes, M, S) {

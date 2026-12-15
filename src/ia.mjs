@@ -4,6 +4,7 @@
 //   workers-ai : quota gratuit quotidien Cloudflare (PC éteint possible)
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
+import { noterErreur } from './journal.mjs';
 
 // Cerveaux EN LIGNE : rien à télécharger. Il faut juste une clé, créée par toi
 // (Léo ne crée jamais de compte à ta place). Les clés restent dans ~/.disleo/cles.json, sur ton PC.
@@ -161,7 +162,7 @@ export async function enregistrerCle(cle, id) {
 // Revoir les modèles choisis (la liste gratuite change souvent).
 export async function rafraichirModeles() {
   const c = cles(); const faits = [];
-  for (const id of Object.keys(c)) { try { const r = await enregistrerCle(c[id].cle, id); faits.push(`${r.fournisseur.nom} → ${r.modele}`); } catch {} }
+  for (const id of Object.keys(c)) { try { const r = await enregistrerCle(c[id].cle, id); faits.push(`${r.fournisseur.nom} → ${r.modele}`); } catch (e) { noterErreur('ia', e, { details: { etape: 'revoir les modèles', fournisseur: id } }); } }
   return faits;
 }
 // Mettre un cerveau en premier (les autres restent en secours, dans leur ordre).
@@ -200,7 +201,7 @@ export async function modelesDisponibles() {
     try { const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${c[f.id].cle}` }, signal: AbortSignal.timeout(15000) });
       const ids = ((await r.json()).data || []).map(x => x.id).filter(i => f.id !== 'openrouter' || i.endsWith(':free') || i === 'openrouter/free');
       for (const m of ids) out.push({ fournisseur: f.id, nom: f.nom, modele: m });
-    } catch {}
+    } catch (e) { noterErreur('ia', e, { details: { etape: 'liste des modèles', fournisseur: f.id } }); }
   }
   return out;
 }
@@ -282,7 +283,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
             return await relire(t, consigne, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: lecons() });
           }
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
-        } catch { /* injoignable : suivant */ }
+        } catch (e) { noterErreur('ia', e, { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */ }
       }
     }
     if (ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
@@ -293,6 +294,6 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       });
       if (r.ok) return (await r.json()).result?.response?.trim() || repli;
     }
-  } catch { /* hors ligne ou mal configuré : repli sans IA */ }
+  } catch (e) { noterErreur('ia', e); /* hors ligne ou mal configuré : repli sans IA */ }
   return repli;
 }
