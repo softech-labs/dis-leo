@@ -17,5 +17,6 @@
   "engines": {
     "node": ">=22"
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-or-later",
+  "author": "Leonel Maken"
 }

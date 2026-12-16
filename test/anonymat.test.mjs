@@ -41,16 +41,27 @@ test('Profil LinkedIn : « Sélection » générique, le site seulement s’il e
   assert.equal(sel({ site: 'https://exemple.com' }).donnees.copie, 'https://exemple.com');
 });
 
-test('Aucun nom personnel écrit en dur dans src/, public/, test/ et docs/', () => {
+test('Aucun nom personnel écrit en dur dans src/, public/, test/, docs/, .github/ et la doc de la racine', () => {
   const racine = dirname(dirname(fileURLToPath(import.meta.url)));
-  const TEXTE = new Set(['.mjs', '.js', '.html', '.css', '.json', '.svg', '.md', '.webmanifest', '.txt']);
+  const TEXTE = new Set(['.mjs', '.js', '.html', '.css', '.json', '.svg', '.md', '.webmanifest', '.txt', '.yml', '.yaml']);
   const fichiers = [];
   const parcourir = d => { for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) parcourir(f); else if (TEXTE.has(extname(n))) fichiers.push(f); } };
-  for (const d of ['src', 'public', 'test', 'docs']) parcourir(join(racine, d));
+  for (const d of ['src', 'public', 'test', 'docs', '.github']) parcourir(join(racine, d));
+  // Le nom de l'auteur est voulu dans LICENSE, NOTICE, package.json et l'installateur : ils ne sont pas vérifiés ici.
+  const doc = ['README.md', 'README.en.md', 'CONTRIBUTING.md', 'SECURITY.md'].map(n => join(racine, n));
+  for (const f of doc) assert.ok(statSync(f).isFile(), `${f} manque`);
+  fichiers.push(...doc);
   assert.ok(fichiers.length > 10);
   const moiMeme = fileURLToPath(import.meta.url);
   const fautifs = fichiers.filter(f => f !== moiMeme && /l[eé]onel|maken|kinyan|brivoq|quentaro/i.test(readFileSync(f, 'utf8')));
   assert.deepEqual(fautifs, []);
+});
+
+test('Licence : AGPL-3.0-or-later dans package.json, texte officiel dans LICENSE', () => {
+  const racine = dirname(dirname(fileURLToPath(import.meta.url)));
+  const pkg = JSON.parse(readFileSync(join(racine, 'package.json'), 'utf8'));
+  assert.equal(pkg.license, 'AGPL-3.0-or-later');
+  assert.ok(readFileSync(join(racine, 'LICENSE'), 'utf8').replace(/^﻿/, '').startsWith('GNU AFFERO GENERAL PUBLIC LICENSE'));
 });
 
 test('Prénom du profil nettoyé : espaces, longueur, élision', async () => {
