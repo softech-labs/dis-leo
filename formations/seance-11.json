@@ -1,0 +1,40 @@
+{
+  "seance": 11,
+  "date": "2026-12-16",
+  "sujet": "Vitrine open source : licence AGPL-3.0-or-later, README en français et en anglais, CONTRIBUTING, SECURITY",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Une doc publique se vérifie phrase par phrase contre le code : commandes, ports, fichiers, nombre de modules et d'outils.",
+        "Une promesse trop forte (« tout s'annule », « tout est masqué ») est un défaut, même si le code est bon : écris ce que le code fait vraiment, avec ses exceptions.",
+        "Ce qui touche à la licence, au nom de l'auteur ou au passage en public est une décision du mainteneur : propose, ne tranche pas."
+      ],
+      "piege": "Le nouveau README avait perdu l'avertissement sur les tunnels TCP bruts que l'ancien donnait : en réécrivant, on peut effacer une mise en garde utile.",
+      "exemple": "Séance 11 : 6 phrases trop fortes corrigées avant la PR ; GitHub, simple entrée de catalogue, est noté « prévu, pas encore branché »."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Un test qui cherche des mots interdits doit prouver qu'il échoue : ajoute le mot pour de vrai dans un fichier, vérifie l'échec, puis retire-le.",
+        "Essaie les variantes : majuscules, accents, mot collé à un autre, tiret bas.",
+        "Les tests de texte doivent marcher sous Windows : retire le BOM et les retours CRLF avant de comparer."
+      ],
+      "piege": "Le test anonymat ne surveillait que quatre dossiers : un nom privé dans bin/ ou extension/ serait passé sans alerte.",
+      "exemple": "Le test parcourt maintenant tout le dépôt suivi par git, sauf une courte liste autorisée et commentée."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Avant un passage en public, relis aussi les tests et les fichiers de config : une liste de noms interdits écrite en clair est elle-même une fuite.",
+        "Un canal de signalement de faille doit exister vraiment : le bouton GitHub n'apparaît que si le signalement privé est activé.",
+        "Dis où sont les secrets (~/.disleo, en clair sur le PC) et ce qu'il ne faut pas faire : pas de synchronisation, pas de git, pas de tunnel TCP brut."
+      ],
+      "piege": "Le test anonymat contenait en clair le nom d'un client et d'un prospect, et s'excluait de sa propre vérification.",
+      "exemple": "La liste est remplacée par des empreintes sha256 : le test reconnaît le nom sans l'écrire."
+    }
+  ]
+}

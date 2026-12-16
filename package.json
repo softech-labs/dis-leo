@@ -1,6 +1,7 @@
 {
   "name": "dis-leo",
   "version": "0.4.0",
+  "private": true,
   "description": "Dis Léo : Léo prépare le travail, tu décides, il exécute. Agent personnel local, sans jeton par défaut.",
   "type": "module",
   "bin": {
@@ -17,5 +18,6 @@
   "engines": {
     "node": ">=22"
   },
-  "license": "MIT"
+  "license": "AGPL-3.0-or-later",
+  "author": "Leonel Maken"
 }
