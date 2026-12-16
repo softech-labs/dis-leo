@@ -158,6 +158,8 @@ jobs:
             if ($apres -ne $avant) { throw "Le dossier a change malgre le refus ($cas).`nAvant :`n$avant`nApres :`n$apres" }
           }
           Write-Host 'Garde-fous Windows : OK'
+          # Les deux refus attendus laissent $LASTEXITCODE a 1 : l'etape reussit si on arrive ici.
+          exit 0
       # Windows : la commande d'installation en une ligne (install.ps1), lancée comme le ferait « irm … | iex »,
       # avec une archive locale à la place de GitHub. DISLEO_SANS_LANCEMENT=1 (réservé aux tests) :
       # ni raccourcis, ni démarrage automatique, ni lancement de Léo, ni fenêtre.
