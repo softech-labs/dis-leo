@@ -9,43 +9,14 @@ function Avertir($t) {
   if (-not $Silencieux) { [void][Windows.Forms.MessageBox]::Show($t, 'Dis Léo', 'OK', 'Warning') }
 }
 
-# Mêmes garde-fous que l'installateur (installer.ps1).
-function CheminPlein([string]$c) {
-  $p = [IO.Path]::GetFullPath($c); $r = [IO.Path]::GetPathRoot($p)
-  if ($p.Length -gt $r.Length) { $p = $p.TrimEnd('\') }
-  return $p
+# Mêmes garde-fous que l'installateur : garde-fous.ps1, copié à côté de ce script lors de l'installation.
+$gardeFous = $null
+if ($PSScriptRoot) { $gardeFous = Join-Path $PSScriptRoot 'garde-fous.ps1' }
+if (-not $gardeFous -or -not (Test-Path -LiteralPath $gardeFous -PathType Leaf)) {
+  Avertir "Il manque garde-fous.ps1 à côté de ce script ($PSScriptRoot) : par prudence, je ne supprime rien."
+  exit 1
 }
-function Test-DossierInterdit([string]$plein) {
-  if ($plein -eq [IO.Path]::GetPathRoot($plein)) { return "la racine d'un disque" }
-  foreach ($p in @($env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, $env:SystemRoot, $env:windir, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData)) {
-    if (-not $p) { continue }
-    $q = CheminPlein $p
-    if ($plein -eq $q -or $q.StartsWith($plein + '\', [StringComparison]::OrdinalIgnoreCase)) { return "un dossier personnel ou système ($q)" }
-  }
-  foreach ($d in @('.disleo', '.mandat')) { if (Test-Path -LiteralPath (Join-Path $plein $d)) { return "un dossier qui contient $d (les données de Léo)" } }
-  return $null
-}
-function Est-Lien([string]$p) {
-  $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
-  return [bool]($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint))
-}
-# Supprime sans jamais suivre une jonction ou un lien : on retire le lien lui-même, jamais ce qu'il vise.
-# (Remove-Item -Recurse de Windows PowerShell 5.1 peut entrer dans une jonction et vider sa cible.)
-function Supprimer-SansSuivre([string]$p) {
-  $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
-  if (-not $i) { return }
-  try {
-    if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-      if ($i.PSIsContainer) { [IO.Directory]::Delete($i.FullName, $false) } else { [IO.File]::Delete($i.FullName) }
-    } elseif ($i.PSIsContainer) {
-      foreach ($e in @(Get-ChildItem -LiteralPath $i.FullName -Force -ErrorAction SilentlyContinue)) { Supprimer-SansSuivre $e.FullName }
-      [IO.Directory]::Delete($i.FullName, $false)
-    } else {
-      $i.Attributes = 'Normal'
-      [IO.File]::Delete($i.FullName)
-    }
-  } catch {}
-}
+. $gardeFous
 
 # Prudence : on ne touche à rien si ce dossier ne ressemble pas à une installation de Léo
 # (il faut leo.vbs ET app\package.json) ou si c'est un dossier personnel ou système.

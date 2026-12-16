@@ -1,5 +1,5 @@
 # Tests automatiques : à chaque envoi sur main et à chaque PR, on lance « npm test »
-# sur Linux et sur Windows, puis on essaie les commandes d'installation (install.ps1, install.sh)
+# sur Linux et sur Windows, puis on essaie les commandes d'installation (install.ps1 ; install.sh sur macOS)
 # avec une archive locale du code : rien n'est téléchargé. Aucun secret, aucune clé : lecture seule.
 name: Tests
 
@@ -51,7 +51,7 @@ jobs:
           Expand-Archive $zip $source -Force
           powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
           if ($LASTEXITCODE -ne 0) { throw "Installateur en echec (code $LASTEXITCODE)." }
-          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1')) {
+          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1', 'garde-fous.ps1')) {
             if (-not (Test-Path (Join-Path $dossier $f))) { throw "Fichier manquant apres installation : $f" }
           }
           if (Test-Path (Join-Path $dossier 'node')) { throw 'Node.js telecharge alors que le runner l a deja.' }
@@ -112,6 +112,52 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
           if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
           Write-Host "Installateur sans Node (Node telecharge et verifie, leo version = $version) : OK"
+      # Windows : les garde-fous pour de vrai. L'installateur lance sur le dossier personnel lui-meme doit refuser
+      # (code non nul) sans rien creer ni supprimer dans le profil ; le desinstallateur pose dans un dossier qui
+      # n'est pas une installation de Leo doit refuser (code non nul) sans rien supprimer.
+      - name: Garde-fous Windows (dossier personnel refusé, désinstallation hors installation refusée)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'disleo-source-garde-fous'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-source-garde-fous.zip'
+          git archive --format=zip -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          Expand-Archive $zip $source -Force
+          function Contenu([string]$d) { (@(Get-ChildItem -LiteralPath $d -Force -Name | Sort-Object) -join "`n") }
+          # 1. installer.ps1 -Dossier <profil> : refus, et le profil est identique avant et apres.
+          $profil = $env:USERPROFILE
+          $avant = Contenu $profil
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $profil -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          $code = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($code -eq 0) { throw 'installer.ps1 a accepte le dossier personnel comme dossier d installation !' }
+          $apres = Contenu $profil
+          if ($apres -ne $avant) { throw "Le profil a change malgre le refus.`nAvant :`n$avant`nApres :`n$apres" }
+          foreach ($f in @('leo.vbs', 'app', 'node', 'desinstaller.ps1', 'garde-fous.ps1')) {
+            if (Test-Path -LiteralPath (Join-Path $profil $f)) { throw "Cree dans le profil malgre le refus : $f" }
+          }
+          # 2. desinstaller.ps1 dans un dossier qui n'est pas une installation de Leo : refus, rien n'est supprime.
+          #    a) sans leo.vbs ni app ; b) avec leo.vbs mais sans app\package.json.
+          foreach ($cas in @('sans-rien', 'leo-vbs-seul')) {
+            $faux = Join-Path $env:RUNNER_TEMP "disleo-pas-installe-$cas"
+            New-Item -ItemType Directory -Force $faux | Out-Null
+            Set-Content (Join-Path $faux 'temoin.txt') 'ne pas supprimer'
+            if ($cas -eq 'leo-vbs-seul') { Set-Content (Join-Path $faux 'leo.vbs') 'rem faux' }
+            Copy-Item installateur/desinstaller.ps1, installateur/garde-fous.ps1 $faux
+            $avant = Contenu $faux
+            $ErrorActionPreference = 'Continue'
+            powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $faux 'desinstaller.ps1') -Silencieux
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($code -eq 0) { throw "desinstaller.ps1 a accepte un dossier qui n est pas une installation ($cas) !" }
+            if (-not (Test-Path -LiteralPath $faux)) { throw "Le dossier a ete supprime ($cas) !" }
+            $apres = Contenu $faux
+            if ($apres -ne $avant) { throw "Le dossier a change malgre le refus ($cas).`nAvant :`n$avant`nApres :`n$apres" }
+          }
+          Write-Host 'Garde-fous Windows : OK'
       # Windows : la commande d'installation en une ligne (install.ps1), lancée comme le ferait « irm … | iex »,
       # avec une archive locale à la place de GitHub. DISLEO_SANS_LANCEMENT=1 (réservé aux tests) :
       # ni raccourcis, ni démarrage automatique, ni lancement de Léo, ni fenêtre.
@@ -128,7 +174,7 @@ jobs:
           $env:DISLEO_DOSSIER = $dossier
           $env:DISLEO_SANS_LANCEMENT = '1'
           Get-Content -Raw install.ps1 | Invoke-Expression
-          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1')) {
+          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1', 'garde-fous.ps1')) {
             if (-not (Test-Path (Join-Path $dossier $f))) { throw "Fichier manquant apres install.ps1 : $f" }
           }
           if (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo' -ErrorAction SilentlyContinue) { throw 'Demarrage automatique cree malgre DISLEO_SANS_LANCEMENT.' }
@@ -146,16 +192,13 @@ jobs:
           Remove-Item $temoin -Force
           Write-Host 'Commande install.ps1 : OK'
 
-  # macOS et Linux : la commande d'installation en une ligne (install.sh), avec une archive locale
-  # et un dossier personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
+  # macOS : la commande d'installation en une ligne (install.sh), avec une archive locale et un dossier
+  # personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
+  # (Sous Linux, install.sh est déjà essayé pour de vrai par « npm test » : test/install-sh.test.mjs.)
   commande-unix:
-    name: install.sh · ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: install.sh · macOS
+    runs-on: macos-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

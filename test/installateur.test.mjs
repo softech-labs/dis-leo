@@ -108,81 +108,43 @@ test('install.ps1 : DISLEO_SANS_LANCEMENT (tests) coupe raccourcis, démarrage, 
   assert.match(PS1, /RESERVEES AUX TESTS/);
 });
 
-test('install.sh : POSIX, set -eu, tout dans des fonctions appelées à la fin', () => {
+// install.sh est essayé pour de vrai dans test/install-sh.test.mjs (installation, mise à jour, échec, chemins refusés, root…).
+// Ici, seulement les invariants qui ne dépendent pas de la façon dont le code est écrit.
+test('install.sh : POSIX, set -eu, tout dans des fonctions appelées à la fin, ni sudo ni eval', () => {
   assert.match(SH, /^#!\/bin\/sh\n/);
   assert.ok(!brutRacine('install.sh').includes(0x0d), 'install.sh : fins de ligne LF');
   const c = code(SH);
   assert.match(c, /^set -eu$/m);
-  assert.match(c.trimEnd(), /\nprincipal "\$@"$/);
-  const horsMessages = c.split('\n').filter(l => !/^\s*(dire|echec) /.test(l) && !/\|\| echec "/.test(l) && !/^\s*echec "/.test(l)).join('\n');
+  assert.match(c.trimEnd(), /\nprincipal "\$@"$/, 'un téléchargement coupé en route n’exécute rien à moitié');
+  const horsMessages = c.split('\n').filter(l => !/^\s*(dire|echec) /.test(l) && !/\|\| echec "/.test(l)).join('\n');
   assert.doesNotMatch(horsMessages, /\b(sudo|eval)\b/);
-  // Lancé en root : on s'arrête, sauf DISLEO_ROOT_OK=1 explicite.
-  assert.match(c, /uid=\$\(id -u 2>\/dev\/null \|\| echo ''\)\n\s*if \[ "\$uid" = 0 \] && \[ "\$\{DISLEO_ROOT_OK:-\}" != 1 \]; then\n\s*echec /);
-  assert.ok(c.indexOf('  verifier_root\n  preparer_chemins') > 0, 'vérification root avant tout');
-  // wget en https seulement ; DISLEO_DOSSIER et DISLEO_BIN : chemins complets.
-  assert.match(c, /wget -q --https-only -O/);
-  assert.match(c, /absolu "\$BASE" \|\| echec/);
-  assert.match(c, /absolu "\$BIN" \|\| echec/);
   assert.doesNotMatch(c, /\bsource\b|^\s*\.\s/m, 'pas de script chargé avec « . » ou source');
-  const sansMessages = c.split('\n').filter(l => !/^\s*dire /.test(l)).join('\n');
-  assert.doesNotMatch(sansMessages, /\|\s*(ba|z|da)?sh\b/, 'pas de « | sh » dans le script lui-même (hors messages)');
+  assert.doesNotMatch(horsMessages, /\|\s*(ba|z|da)?sh\b/, 'pas de « | sh » dans le script lui-même (hors messages)');
   assert.doesNotMatch(c, /\[\[|(^|[\s;])(function|local)\s/m, 'pas de bashismes');
-  // Node n'est pas installé par le script : il demande de le faire.
-  assert.match(c, /-ge 22/);
-  assert.match(c, /Installe Node 22 ou plus depuis nodejs\.org/);
-  // Nettoyage du temporaire.
-  assert.match(c, /mktemp -d/);
-  assert.match(c, /trap nettoyer EXIT/);
 });
 
-test('install.sh : garde-fou avant chaque suppression, jamais ~/.disleo, pas de démarrage automatique', () => {
+test('install.sh : téléchargement en https seulement (curl et wget)', () => {
   const c = code(SH);
-  // chemin_sur n'accepte que « $DL/app », « $DL/.app-nouveau-… », « $DL/.app-ancien-… », sans // ni . ni ..
-  assert.match(c, /chemin_sur\(\) \{\s*case \$1 in\s*\*\/\/\* \| \*\/\.\/\* \| \*\/\.\.\/\* \| \*\/\. \| \*\/\.\.\) return 1 ;;/);
-  assert.match(c, /case \$\{1%\/\*\} in\s*\/\*\/disleo\) ;;/);
-  assert.match(c, /\[ "\$\{1%\/\*\}" = "\$DL" \] \|\| return 1/);
-  assert.match(c, /app \| \.app-nouveau-\?\* \| \.app-ancien-\?\*\) return 0 ;;/);
-  assert.match(c, /garde\(\) \{\s*chemin_sur "\$1" \|\| echec/);
-  // Chaque suppression d'un dossier de Léo est précédée du garde-fou (ou de chemin_sur, dans le nettoyage).
-  const lignes = c.split('\n');
-  lignes.forEach((l, i) => {
-    const m = l.match(/rm -rf -- "\$([A-Za-z_]+)"/);
-    if (!m || m[1] === 'TMP') return;
-    const avant = lignes.slice(Math.max(0, i - 12), i + 1).join('\n');
-    assert.ok(avant.includes(`garde "$${m[1]}"`) || avant.includes(`chemin_sur "$${m[1]}"`), `ligne ${i + 1} : rm -rf "$${m[1]}" sans garde-fou`);
-  });
+  for (const l of c.split('\n').filter(x => /^\s*curl\s/.test(x))) assert.match(l, /--proto '=https'/, l);
+  for (const l of c.split('\n').filter(x => /^\s*wget\s/.test(x))) assert.match(l, /--https-only/, l);
+  for (const a of adresses(c)) assert.match(a, HOTES_GITHUB, `adresse inattendue ${a}`);
+});
+
+test('install.sh : jamais ~/.disleo supprimé, ni démarrage automatique, ni fichier du shell modifié', () => {
+  const c = code(SH);
+  // ~/.disleo n'apparaît que dans des messages.
+  for (const ligne of c.split('\n').filter(l => l.includes('.disleo'))) assert.match(ligne, /^\s*dire /, ligne);
   // Les seules suppressions : l'app, l'ancienne/nouvelle version provisoire, un reste, le temporaire, notre commande « leo ».
   const rms = [...c.matchAll(/\brm -[a-z]+ -- "([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual([...new Set(rms)].sort(), ['$ANCIEN', '$APP', '$LANCEUR', '$NOUVEAU', '$TMP', '$provisoire', '$reste'].sort());
-  assert.ok(c.indexOf('if est_notre_lanceur "$LANCEUR"; then\n    rm -f -- "$LANCEUR"') > 0, 'on ne retire que notre commande « leo »');
-  // Notre commande « leo » : reconnue par sa 2e ligne exacte, jamais un lien ; écrite via mktemp (pas de « > » sur un lien).
-  assert.match(c, /\[ -f "\$1" \] && \[ ! -L "\$1" \] && \[ "\$\(sed -n 2p "\$1" 2>\/dev\/null\)" = "\$LIGNE_MARQUE" \]/);
-  assert.match(c, /provisoire=\$\(mktemp "\$BIN\/\.leo-nouveau-XXXXXX"/);
-  // Le dossier « …/disleo » ne doit jamais être un lien symbolique.
-  assert.match(c, /if \[ -L "\$DL" \]; then\s*echec/);
-  // Remplacement sûr : nouvelle version copiée à côté (mktemp -d), ancienne mise de côté, puis échange.
-  const mep = c.slice(c.indexOf('\nmettre_en_place() {'), c.indexOf('\n}', c.indexOf('\nmettre_en_place() {')));
-  const ordre = ['nettoyer_restes', 'NOUVEAU=$(mktemp -d "$DL/.app-nouveau-XXXXXX")', 'cp -R -- "$SOURCE" "$NOUVEAU/app"',
-    'ANCIEN=$(mktemp -d "$DL/.app-ancien-XXXXXX")', 'mv -- "$APP" "$ANCIEN/app"', 'if ! mv -- "$NOUVEAU/app" "$APP"; then',
-    'mv -- "$ANCIEN/app" "$APP"', 'rm -rf -- "$ANCIEN"'];
-  let pos = -1;
-  for (const morceau of ordre) {
-    const ici = mep.indexOf(morceau, pos + 1);
-    assert.ok(ici > pos, `mettre_en_place : « ${morceau} » manquant ou dans le mauvais ordre`);
-    pos = ici;
-  }
-  assert.doesNotMatch(mep, /rm -rf -- "\$APP"/, 'l’ancienne app n’est jamais effacée avant que la nouvelle soit en place');
-  // Coupure : le nettoyage remet l'ancienne version si l'app manque.
-  assert.match(c, /if existe "\$ANCIEN\/app" && ! existe "\$APP"; then\s*if mv -- "\$ANCIEN\/app" "\$APP"/);
-  // ~/.disleo n'apparaît que dans des messages.
-  for (const ligne of c.split('\n').filter(l => l.includes('.disleo'))) assert.match(ligne, /^\s*dire /, ligne);
+  assert.doesNotMatch(c, /\brm\s+(-[a-zA-Z]+\s+)*[^-\s"]/, 'rm toujours avec « -- » et un chemin entre guillemets');
   assert.doesNotMatch(c, /crontab|systemctl|launchctl|autostart|LaunchAgents/i);
   assert.doesNotMatch(c, />>?\s*"?(\$HOME|~)\/\.(profile|bashrc|zshrc|bash_profile)/, 'ne modifie pas les fichiers du shell');
-  assert.match(c, /--desinstaller/);
 });
 
 // ---------- Garde-fous Windows : dossier d'installation borné (installer.ps1 et desinstaller.ps1) ----------
 const DESINSTALLER = lire('desinstaller.ps1');
+const GARDE = lire('garde-fous.ps1');
 const GARDE_FOUS = ['CheminPlein', 'Test-DossierInterdit', 'Est-Lien', 'Supprimer-SansSuivre'];
 const corpsFonction = (texte, nom) => {
   const debut = texte.indexOf(`function ${nom}(`);
@@ -191,19 +153,32 @@ const corpsFonction = (texte, nom) => {
   return texte.slice(debut, fin + 2).replace(/\r/g, '');
 };
 
-test('Windows : les garde-fous du dossier sont les mêmes dans installer.ps1 et desinstaller.ps1', () => {
-  for (const nom of GARDE_FOUS) assert.equal(corpsFonction(code(DESINSTALLER), nom), corpsFonction(code(INSTALLER), nom), nom);
+test('Windows : installer.ps1 et desinstaller.ps1 chargent tous deux garde-fous.ps1 (un seul exemplaire des garde-fous)', () => {
+  for (const nom of GARDE_FOUS) corpsFonction(code(GARDE), nom);   // les 4 fonctions sont dans garde-fous.ps1
+  for (const [f, texte] of [['installer.ps1', INSTALLER], ['desinstaller.ps1', DESINSTALLER]]) {
+    const c = code(texte);
+    assert.match(c, /\$gardeFous = Join-Path \$PSScriptRoot 'garde-fous\.ps1'/, f);
+    assert.match(c, /^\. \$gardeFous\r?$/m, `${f} : garde-fous.ps1 chargé avec « . »`);
+    // Fichier absent : on s'arrête (code 1) avant de toucher à quoi que ce soit.
+    assert.ok(c.indexOf('exit 1') < c.indexOf('. $gardeFous'), `${f} : arrêt si garde-fous.ps1 manque`);
+    for (const nom of GARDE_FOUS) assert.ok(!c.includes(`function ${nom}(`), `${f} : ${nom} ne doit plus être recopiée`);
+  }
+  // installer.ps1 le copie à côté de desinstaller.ps1 ; fabriquer.ps1 l'embarque dans DisLeo-Setup.exe.
+  assert.match(code(INSTALLER), /Copy-Item \(Join-Path \$PSScriptRoot 'desinstaller\.ps1'\), \$gardeFous \$Dossier/);
+  const fab = code(lire('fabriquer.ps1'));
+  assert.match(fab, /Join-Path \$PSScriptRoot 'garde-fous\.ps1'\) \$pkg/);
+  const fichier = fab.match(/^(FILE\d+)="garde-fous\.ps1"\r?$/m);
+  assert.ok(fichier, 'fabriquer.ps1 : garde-fous.ps1 dans [Strings] du fichier SED');
+  assert.match(fab, new RegExp(`^%${fichier[1]}%=\\r?$`, 'm'), 'fabriquer.ps1 : garde-fous.ps1 dans [SourceFiles0]');
 });
 
 test('Windows : refuse la racine d’un disque, les dossiers personnels et système, et un dossier avec .disleo/.mandat', () => {
-  for (const texte of [INSTALLER, DESINSTALLER]) {
-    const f = corpsFonction(code(texte), 'Test-DossierInterdit');
-    assert.match(f, /if \(\$plein -eq \[IO\.Path\]::GetPathRoot\(\$plein\)\) \{ return "la racine d'un disque" \}/);
-    for (const v of ['$env:USERPROFILE', '$env:LOCALAPPDATA', '$env:APPDATA', '$env:SystemRoot', '$env:windir']) assert.ok(f.includes(v), v);
-    // Le dossier lui-même, ou un dossier qui les contient (C:\Users par exemple).
-    assert.match(f, /\$plein -eq \$q -or \$q\.StartsWith\(\$plein \+ '\\', \[StringComparison\]::OrdinalIgnoreCase\)/);
-    assert.match(f, /foreach \(\$d in @\('\.disleo', '\.mandat'\)\) \{ if \(Test-Path -LiteralPath \(Join-Path \$plein \$d\)\) \{ return/);
-  }
+  const f = corpsFonction(code(GARDE), 'Test-DossierInterdit');
+  assert.match(f, /if \(\$plein -eq \[IO\.Path\]::GetPathRoot\(\$plein\)\) \{ return "la racine d'un disque" \}/);
+  for (const v of ['$env:USERPROFILE', '$env:LOCALAPPDATA', '$env:APPDATA', '$env:SystemRoot', '$env:windir']) assert.ok(f.includes(v), v);
+  // Le dossier lui-même, ou un dossier qui les contient (C:\Users par exemple).
+  assert.match(f, /\$plein -eq \$q -or \$q\.StartsWith\(\$plein \+ '\\', \[StringComparison\]::OrdinalIgnoreCase\)/);
+  assert.match(f, /foreach \(\$d in @\('\.disleo', '\.mandat'\)\) \{ if \(Test-Path -LiteralPath \(Join-Path \$plein \$d\)\) \{ return/);
 });
 
 test('installer.ps1 : n’accepte qu’un dossier « DisLeo », neuf ou vide, ou qui contient déjà Léo (leo.vbs) — vérifié avant tout', () => {
@@ -240,7 +215,7 @@ test('desinstaller.ps1 : exige leo.vbs ET app\\package.json, ne vise que « $Dos
   assert.match(c, /Supprimer-SansSuivre \$Dossier/);
   assert.doesNotMatch(c, /Remove-Item -LiteralPath \$Dossier -Recurse/);
   assert.match(c, /if \(Test-Path -LiteralPath \$Dossier\) \{\s*Avertir [^\n]*\n\s*exit 1\s*\}/);
-  const s = corpsFonction(c, 'Supprimer-SansSuivre');
+  const s = corpsFonction(code(GARDE), 'Supprimer-SansSuivre');
   assert.ok(s.indexOf('ReparsePoint') < s.indexOf('Get-ChildItem'), 'le lien est repéré avant d’entrer dans le dossier');
 });
 
