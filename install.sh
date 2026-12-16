@@ -63,7 +63,7 @@ nettoyer() {
   if [ -n "$ANCIEN" ] && chemin_sur "$ANCIEN" && [ -d "$ANCIEN" ] && [ ! -L "$ANCIEN" ]; then
     if existe "$ANCIEN/app" && ! existe "$APP"; then
       if mv -- "$ANCIEN/app" "$APP" 2>/dev/null; then
-        printf "  L'installation est coupée : l'ancienne version de Léo est remise en place.\n" >&2
+        printf "  L'installation ne s'est pas terminée : l'ancienne version de Léo est remise en place, elle marche comme avant.\n" >&2
       fi
     fi
     if existe "$ANCIEN/app" && ! existe "$APP"; then
@@ -236,12 +236,8 @@ mettre_en_place() {
     garde "$ANCIEN"
     mv -- "$APP" "$ANCIEN/app" || echec "Je n'ai pas pu mettre l'ancienne version de côté. Rien n'est changé."
   fi
-  if ! mv -- "$NOUVEAU/app" "$APP"; then
-    if [ -n "$ANCIEN" ] && mv -- "$ANCIEN/app" "$APP"; then
-      echec "Je n'ai pas pu mettre la nouvelle version en place : l'ancienne est remise, Léo marche comme avant."
-    fi
-    echec "Je n'ai pas pu mettre la nouvelle version en place."
-  fi
+  # Un seul chemin d'échec : le nettoyage (trap nettoyer) remet l'ancienne version en place et le dit.
+  mv -- "$NOUVEAU/app" "$APP" || echec "Je n'ai pas pu mettre la nouvelle version en place."
   rmdir -- "$NOUVEAU" 2>/dev/null || true
   NOUVEAU=""
   if [ -n "$ANCIEN" ]; then
@@ -273,13 +269,13 @@ installer() {
   version=$(node -p 'require(process.argv[1]).version' "$APP/package.json" 2>/dev/null || echo '?')
   printf '\n'
   dire "C'est prêt : Dis Léo $version est installé."
-  dire "Tes réglages et la mémoire de Léo restent dans ~/.disleo."
+  dire "Tes réglages et la mémoire de Léo restent dans ~/.disleo (par défaut)."
   if [ "$lanceur_ok" -eq 1 ]; then
     dire "Pour démarrer : leo tableau"
     case ":${PATH:-}:" in
       *":$BIN:"*) ;;
       *)
-        dire "Le dossier $BIN n'est pas dans ton PATH. Ajoute cette ligne à ~/.profile (ou ~/.zshrc sur Mac),"
+        dire "Le dossier $BIN n'est pas dans ton PATH. Ajoute cette ligne à ~/.bashrc (ou ~/.zshrc sur Mac),"
         dire "puis ouvre un nouveau terminal :"
         if [ -z "${DISLEO_BIN:-}" ]; then
           # shellcheck disable=SC2016 # la ligne est à copier telle quelle, $HOME et $PATH compris
@@ -313,7 +309,7 @@ desinstaller() {
     dire "La commande « leo » de $BIN n'a pas été créée par ce script : je n'y touche pas."
   fi
   rmdir -- "$DL" 2>/dev/null || true   # seulement s'il est vide
-  dire "Tes réglages et la mémoire de Léo sont gardés dans ~/.disleo (supprime ce dossier toi-même si tu n'en veux plus)."
+  dire "Tes réglages et la mémoire de Léo sont gardés dans ~/.disleo (par défaut) : supprime ce dossier toi-même si tu n'en veux plus."
 }
 
 principal() {
@@ -324,6 +320,9 @@ principal() {
       -h | --aide | --help)
         dire "Installer Dis Léo :    sh install.sh"
         dire "Désinstaller Dis Léo : sh install.sh --desinstaller"
+        dire "Sans télécharger le script avant :"
+        dire "  curl -fsSL https://raw.githubusercontent.com/$DEPOT/main/install.sh | sh"
+        dire "  curl -fsSL https://raw.githubusercontent.com/$DEPOT/main/install.sh | sh -s -- --desinstaller"
         return 0
         ;;
       *) echec "Option inconnue : $option (options possibles : --desinstaller, --aide)" ;;

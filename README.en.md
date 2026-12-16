@@ -38,7 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.s
 
 Then type `leo tableau` to start.
 
-**Good to know**: this command downloads and runs the code of the `main` branch as is, with no checksum: any change published on `main` reaches everyone who installs afterwards. To read it first: download [`install.sh`](install.sh) or [`install.ps1`](install.ps1), read it, then run it (`sh install.sh` on macOS and Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` on Windows).
+**Good to know**: this command downloads and runs the code of the `main` branch as is, with no checksum: any change published on `main` reaches everyone who installs afterwards. To read it first: download [`install.sh`](install.sh) or [`install.ps1`](install.ps1), read it (it then downloads the rest of the code from `main`, also with no checksum), then run it (`sh install.sh` on macOS and Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` on Windows).
 
 No administrator rights needed. On Windows, Léo downloads Node.js if it is missing, creates the « Dis Léo » icon and starts with Windows. On macOS and Linux, he does not start on his own at login.
 
@@ -46,7 +46,7 @@ Running the command again updates Léo. To uninstall:
 - **Windows**: Settings > Apps > Dis Léo > Uninstall (or `desinstaller.ps1` in Léo's folder);
 - **macOS and Linux**: `curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh -s -- --desinstaller`
 
-Your settings and Léo's memory, in `~/.disleo`, are kept.
+Your settings and Léo's memory, in `~/.disleo` (by default), are kept.
 
 ## Three chores Léo does for you
 

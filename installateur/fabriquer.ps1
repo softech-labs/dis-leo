@@ -9,7 +9,7 @@ Push-Location $racine
 git archive --format=zip -o (Join-Path $pkg 'app.zip') HEAD
 $version = (Get-Content (Join-Path $racine 'package.json') -Raw | ConvertFrom-Json).version
 Pop-Location
-Copy-Item (Join-Path $PSScriptRoot 'installer.ps1'), (Join-Path $PSScriptRoot 'desinstaller.ps1') $pkg
+Copy-Item (Join-Path $PSScriptRoot 'installer.ps1'), (Join-Path $PSScriptRoot 'desinstaller.ps1'), (Join-Path $PSScriptRoot 'garde-fous.ps1') $pkg
 Set-Content (Join-Path $pkg 'lancer.cmd') -Encoding Ascii -Value @'
 @echo off
 title Installation de Dis Leo
@@ -45,6 +45,7 @@ FILE0="app.zip"
 FILE1="installer.ps1"
 FILE2="desinstaller.ps1"
 FILE3="lancer.cmd"
+FILE4="garde-fous.ps1"
 [SourceFiles]
 SourceFiles0=$pkg\
 [SourceFiles0]
@@ -52,6 +53,7 @@ SourceFiles0=$pkg\
 %FILE1%=
 %FILE2%=
 %FILE3%=
+%FILE4%=
 "@
 $fichierSed = Join-Path $dist 'disleo.sed'
 Set-Content $fichierSed $sed -Encoding Ascii

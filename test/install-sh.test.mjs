@@ -67,7 +67,8 @@ test('install.sh : si la mise en place échoue, l’ancienne version est remise 
   chmodSync(join(faux, 'mv'), 0o755);
   const r = lancer([], { ...d, PATH: faux + delimiter + process.env.PATH });
   assert.notEqual(r.code, 0);
-  assert.match(r.sortie, /l'ancienne est remise/);
+  assert.match(r.sortie, /Je n'ai pas pu mettre la nouvelle version en place/);
+  assert.match(r.sortie, /l'ancienne version de Léo est remise en place/);
   assert.equal(readFileSync(join(app, 'MARQUE-ANCIENNE'), 'utf8'), 'ancienne');
   assert.deepEqual(readdirSync(join(d.DISLEO_DOSSIER, 'disleo')), ['app'], 'aucun reste provisoire');
   assert.equal(leoVersion(d.DISLEO_BIN).stdout.trim(), `Dis Léo ${VERSION}`);
