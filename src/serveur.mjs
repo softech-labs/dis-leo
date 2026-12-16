@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { cartes } from './store.mjs';
-import { preparer, decider, cascade, relancerFile, effacer, retirerPerimees } from './moteur.mjs';
+import { preparer, decider, cascade, relancerFile, effacer, retirerPerimees, PUBLICS } from './moteur.mjs';
 import { qualite } from './reseau.mjs';
 import { creerSession } from './mcp.mjs';
 import { repondre, relance } from './discussion.mjs';
@@ -181,7 +181,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       if (req.method === 'POST' && u.pathname === '/api/extension/code') return json(200, { code: ext.nouveauCode(), appareils: ext.appareils() });
       if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
       if (req.method === 'GET' && u.pathname === '/api/etat') { try { retirerPerimees(); } catch {} }
-      if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { version: VERSION, reseau: await qualite(), cartes: cartes(), economies: economies() });
+      if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { version: VERSION, reseau: await qualite(), cartes: cartes(), economies: economies(), publics: PUBLICS });
       if (req.method === 'POST' && u.pathname.startsWith('/api/preparer/')) {
         return json(200, await preparer(u.pathname.split('/').pop(), await corps(req)));
       }

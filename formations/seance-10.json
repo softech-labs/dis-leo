@@ -1,0 +1,40 @@
+{
+  "seance": 10,
+  "date": "2026-12-16",
+  "sujet": "« Organiser un projet » passe par une carte ; fiabiliser la 3e corvée phare : préparer LinkedIn",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Cherche toutes les portes d'entrée d'une action : chat, bouton, route HTTP, extension, outil MCP, « Tout accepter ». Une seule porte sans carte suffit pour agir sans le oui.",
+        "Une publication publique (LinkedIn, Postiz) demande toujours son propre oui : jamais dans « Tout accepter ».",
+        "Quand un dev change une fonction partagée (ex. déplacer un fichier), fais revérifier les autres corvées qui l'utilisent (rangement, PC)."
+      ],
+      "piege": "« Organiser un projet » affichait un bouton Oui, mais ce bouton envoyait juste une phrase : n'importe qui qui tapait cette phrase déplaçait les fichiers.",
+      "exemple": "Séance 10 : éval 21/30 → 22/30 ; la phrase « projet X : appliquer l'organisation » ne fait plus rien, il faut la carte."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Pour les noms de contacts, essaie un nom court caché dans un nom long (« Ali » dans « Alice »), deux contacts proches (« Jean » et « Jean Kamga »), une question, un « si », un « non ».",
+        "« Relance » a deux sens : redémarrer (« relance mon pc », « relance chrome ») ou relancer un contact. Teste les deux.",
+        "Remplace un sous-dossier par un raccourci (lien) vers ailleurs après la carte : rien ne doit sortir du dossier."
+      ],
+      "piege": "« Paul Martin m'a répondu » cochait « Paul », qui n'avait jamais répondu : il devenait relançable, contre la règle d'or.",
+      "exemple": "« Ali m'a répondu sur LinkedIn ? non toujours rien » → « Je n'ai rien noté pour Ali »."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Compare les vrais chemins (realpath), pas le texte : un dossier « Documents » peut être un raccourci vers le Bureau ou vers un dossier protégé.",
+        "Une adresse email venue d'ailleurs passe une règle stricte avant d'entrer dans un lien mailto : pas de virgule, point-virgule, %, #, ni retour à la ligne. Montre l'adresse sur la carte avant le oui.",
+        "Le journal d'annulation peut être modifié : ne remets jamais rien dans un dossier protégé et ne supprime que ce que Léo a créé (empreinte identique)."
+      ],
+      "piege": "« ana@b.com,pirate%40evil.com » ajoutait un destinataire caché au mail de relance préparé.",
+      "exemple": "Sous Windows, si un lien dur est impossible (clé USB, OneDrive), Léo renomme comme avant au lieu de recopier le fichier."
+    }
+  ]
+}

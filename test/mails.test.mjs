@@ -233,7 +233,7 @@ test('Annulation Gmail à moitié : on dit combien sont revenus, le reste attend
 test('Gmail en panne pendant « annule » : le message le dit, et « annule les fichiers » marche quand même', async () => {
   const A = await import('../src/annuler.mjs');
   const { mkdirSync } = await import('node:fs');
-  const d = join(DIR, 'rangement-avant-mails'); mkdirSync(join(d, 'Documents'), { recursive: true });
+  const d = join(mkdtempSync(join(tmpdir(), 'leo-rangement-')), 'rangement-avant-mails'); mkdirSync(join(d, 'Documents'), { recursive: true }); // hors du dossier de Léo (protégé)
   writeFileSync(join(d, 'Documents', 'cv.pdf'), 'cv');
   A.noter('Rangement', [{ de: join(d, 'cv.pdf'), vers: join(d, 'Documents', 'cv.pdf') }], d);
   reponses = [rep(204)];

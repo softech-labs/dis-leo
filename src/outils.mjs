@@ -303,9 +303,18 @@ async function listeProspects() {
   if (!l.length) return 'Aucun contact suivi. Ajoute-les avec leo_prospect_maj.';
   return l.map(p => `- ${p.nom}${p.entreprise ? ` (${p.entreprise})` : ''} · ${p.aRepondu ? 'a déjà répondu' : 'JAMAIS répondu : ne pas relancer'} · statut ${p.statut}${p.relancerApres ? ` · relance possible dès ${p.relancerApres}` : ''}${p.prochaineAction ? ` · prochaine action : ${p.prochaineAction}` : ''}${p.contexte ? `\n  contexte : ${p.contexte}` : ''}`).join('\n');
 }
-async function majProspectOutil(args) {
+// Une IA extérieure ne peut pas déclarer « a répondu » : sinon elle rendrait relançable quelqu'un qui n'a jamais répondu.
+// Seul l'utilisateur le dit (tableau ou discussion avec Léo). Elle peut en revanche le remettre à « pas répondu ».
+async function majProspectOutil(args = {}) {
   const L = await import('./modules/linkedin.mjs');
-  const p = L.majProspect(args);
+  const { historique, ...reste } = args || {};
+  if (reste.aRepondu === true) {
+    // Même comparaison des noms que partout ailleurs (casse, espaces multiples) ; une seule fiche « jamais répondu » suffit à refuser.
+    const memes = L.prospects().filter(x => L.memeNom(x.nom, reste.nom));
+    if (!memes.length || memes.some(x => x.aRepondu !== true)) return `Refusé : je ne peux pas marquer ${String(reste.nom || 'ce contact').slice(0, 120)} comme « a répondu ». Seul l’utilisateur peut le dire, en écrivant à Léo « ${String(reste.nom || 'X').slice(0, 120)} m’a répondu sur LinkedIn ». Rien n’a été changé.`;
+  }
+  let p;
+  try { p = L.majProspect(reste); } catch (e) { return `Refusé : ${e.message} Rien n’a été changé.`; }
   return `Contact à jour : ${p.nom} (${p.aRepondu ? 'a répondu' : 'pas encore répondu'}, statut ${p.statut}${p.relancerApres ? `, relance dès ${p.relancerApres}` : ''}).`;
 }
 
@@ -442,8 +451,8 @@ export const OUTILS = [
     description: 'Contacts LinkedIn/email suivis par Léo pour l’utilisateur (prospects, recruteurs) : qui a répondu, contexte, date de relance. À lire avant de rédiger un message. Règle : ne jamais relancer quelqu’un qui n’a jamais répondu.',
     inputSchema: { type: 'object', properties: {} } },
   { name: 'leo_prospect_maj', annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, fn: majProspectOutil,
-    description: 'Ajoute ou met à jour un contact suivi (après un échange LinkedIn ou email). statut : chaud, actif, a-repondre (c’est à l’utilisateur de répondre), froid, clos. Dates au format AAAA-MM-JJ.',
-    inputSchema: { type: 'object', required: ['nom'], properties: { nom: { type: 'string' }, entreprise: { type: 'string' }, role: { type: 'string' }, aRepondu: { type: 'boolean' }, dernierContact: { type: 'string' }, relancerApres: { type: 'string' }, statut: { type: 'string', enum: ['chaud', 'actif', 'a-repondre', 'froid', 'clos'] }, contexte: { type: 'string' }, prochaineAction: { type: 'string' }, canal: { type: 'string', enum: ['linkedin', 'email'] }, email: { type: 'string' }, url: { type: 'string' }, note: { type: 'string', description: 'Ajoutée à l’historique, datée.' } } } },
+    description: 'Ajoute ou met à jour un contact suivi (après un échange LinkedIn ou email). statut : chaud, actif, a-repondre (c’est à l’utilisateur de répondre), froid, clos. Dates au format AAAA-MM-JJ. Tu ne peux pas passer aRepondu à true : seul l’utilisateur le dit à Léo. url : seulement un lien https linkedin.com.',
+    inputSchema: { type: 'object', required: ['nom'], properties: { nom: { type: 'string', maxLength: 120 }, entreprise: { type: 'string', maxLength: 120 }, role: { type: 'string', maxLength: 120 }, aRepondu: { type: 'boolean', description: 'Seulement false : « a répondu » est réservé à l’utilisateur.' }, dernierContact: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, relancerApres: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }, statut: { type: 'string', enum: ['chaud', 'actif', 'a-repondre', 'froid', 'clos'] }, contexte: { type: 'string', maxLength: 500 }, prochaineAction: { type: 'string', maxLength: 300 }, canal: { type: 'string', enum: ['linkedin', 'email'] }, email: { type: 'string', maxLength: 200 }, url: { type: 'string', maxLength: 500 }, note: { type: 'string', maxLength: 300, description: 'Ajoutée à l’historique, datée.' } } } },
   { name: 'leo_lecons', annotations: lecture, fn: leconsIA,
     description: 'Le carnet de leçons de l’utilisateur : ses corrections et consignes passées (ex. « ne relance jamais un contact qui n’a pas répondu »). À LIRE AVANT TOUTE TÂCHE pour lui, et à respecter. Option chercher : seulement les leçons liées à une tâche.',
     inputSchema: { type: 'object', properties: { chercher: { type: 'string' } } } },

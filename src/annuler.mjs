@@ -1,20 +1,44 @@
 // Journal des actions réversibles : chaque déplacement (et chaque archivage Gmail) fait par Léo peut être défait.
-import { rename, mkdir, copyFile, unlink, rmdir, readdir } from 'node:fs/promises';
-import { existsSync, constants } from 'node:fs';
+import { rename, mkdir, copyFile, unlink, rmdir, readdir, link, lstat, utimes } from 'node:fs/promises';
+import { existsSync, constants, readFileSync, realpathSync, lstatSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { lireJson, ecrireJson } from './store.mjs';
-import { estDans } from './garde-fous.mjs';
+import { estDans, dossierInterdit } from './garde-fous.mjs';
 
 const FICHIER = 'annulations.json';
 
+// Déplace sans jamais écraser : si un fichier apparaît à la place entre-temps, on s'arrête (code EEXIST).
+// Fichier : lien dur puis retrait de l'original (le lien échoue si la place est prise, sans course possible).
+// Si le disque ne sait pas faire de lien (clé USB FAT, OneDrive…) : on renomme comme avant ; copie exclusive seulement vers un autre disque.
+// Dossier : on vérifie que la place est libre puis on renomme (un dossier ne peut pas avoir de lien dur).
+const occupe = () => Object.assign(new Error('La place est déjà prise.'), { code: 'EEXIST' });
 export async function deplacer(src, dest) {
   await mkdir(dirname(dest), { recursive: true });
-  try { await rename(src, dest); }
+  const s = await lstat(src);
+  if (!s.isFile()) {
+    if (existsSync(dest)) throw occupe();
+    await rename(src, dest);
+    return;
+  }
+  try { await link(src, dest); }
   catch (e) {
-    if (e.code !== 'EXDEV') throw e;
-    // Autre disque : copier puis effacer l'original. Si l'original est verrouillé, on retire la copie (pas de doublon caché).
-    await copyFile(src, dest, constants.COPYFILE_EXCL);
-    try { await unlink(src); } catch (e2) { try { await unlink(dest); } catch {} throw e2; }
+    if (e.code === 'EEXIST') throw occupe();
+    if (e.code === 'ENOENT' && !existsSync(src)) throw e;
+    // Pas de lien possible ici (clé USB, partage réseau, OneDrive « en ligne seulement »…) : on renomme comme avant,
+    // après avoir vérifié que la place est libre (rien n'est téléchargé ni recopié).
+    if (existsSync(dest)) throw occupe();
+    try { await rename(src, dest); return; }
+    catch (e3) { if (e3.code !== 'EXDEV') throw e3; } // autre disque : seule la copie marche
+    await copyFile(src, dest, constants.COPYFILE_EXCL); // EEXIST si la place est prise : rien n'est écrasé
+    try { await utimes(dest, s.atime, s.mtime); } catch {} // garde la date du fichier
+  }
+  // Si l'original est verrouillé (fichier ouvert), on retire la copie : pas de doublon caché.
+  // Seulement si l'original est toujours là : sinon la destination est la seule copie, on la garde.
+  try { await unlink(src); } catch (e2) {
+    if (e2.code === 'ENOENT') return;
+    if (existsSync(src)) { try { await unlink(dest); } catch {} }
+    throw e2;
   }
 }
 
@@ -25,10 +49,12 @@ export function nomLibre(dest) {
   for (let i = 2; ; i++) { const p = `${m[1]} (${i})${m[2] || ''}`; if (!existsSync(p)) return p; }
 }
 
-export function noter(titre, mouvements, racine) {
-  if (!mouvements.length) return;
+// options.crees : ce que Léo a créé pendant l'action ({ chemin, dossier: true } ou { chemin, empreinte }).
+// Une entrée qui a « crees » ne retire, à l'annulation, que ces dossiers-là (s'ils sont vides) et ces fichiers-là (s'ils n'ont pas changé).
+export function noter(titre, mouvements, racine, { crees } = {}) {
+  if (!mouvements.length && !crees?.length) return;
   const j = lireJson(FICHIER, []);
-  j.unshift({ titre, quand: new Date().toISOString(), mouvements, ...(racine ? { racine } : {}) });
+  j.unshift({ titre, quand: new Date().toISOString(), mouvements, ...(racine ? { racine } : {}), ...(crees ? { crees } : {}) });
   ecrireJson(FICHIER, j.slice(0, 50));
 }
 
@@ -83,21 +109,54 @@ export async function annulerDernier({ cible } = {}) {
   let ok = 0; const rates = [], restants = [];
   for (const m of [...derniere.mouvements].reverse()) {
     const { de, vers } = m;
+    // Journal modifié à la main ? On ne remet jamais rien dans un dossier protégé (système, dossier de Léo…).
+    if (!de || !vers || dossierInterdit(de)) { rates.push({ chemin: de || '?', raison: 'dossier protégé, je n’y touche pas' }); continue; }
     if (!existsSync(vers)) { rates.push({ chemin: de, raison: 'introuvable (déplacé ou supprimé entre-temps)' }); continue; }
     if (existsSync(de)) { rates.push({ chemin: de, raison: 'un autre fichier a pris sa place' }); restants.unshift(m); continue; }
     try { await deplacer(vers, de); ok++; }
-    catch (e) { rates.push({ chemin: de, raison: e?.code === 'EBUSY' || e?.code === 'EPERM' || e?.code === 'EACCES' ? 'fichier ouvert dans un autre programme' : 'erreur du disque' }); restants.unshift(m); }
+    catch (e) { rates.push({ chemin: de, raison: e?.code === 'EEXIST' ? 'un autre fichier a pris sa place' : e?.code === 'EBUSY' || e?.code === 'EPERM' || e?.code === 'EACCES' ? 'fichier ouvert dans un autre programme' : 'erreur du disque' }); restants.unshift(m); }
   }
-  // Les dossiers que Léo avait créés et qui sont redevenus vides disparaissent (jamais au-dessus du dossier rangé).
-  if (derniere.racine) {
+  // Fichiers créés par Léo (README, PLAN…) : retirés seulement s'ils n'ont pas changé depuis ; sinon on les laisse et on le dit.
+  const retires = [], laisses = [], refuses = [];
+  if (Array.isArray(derniere.crees) && derniere.racine) {
+    const base = resolve(derniere.racine);
+    // Défense en plus : le journal pourrait avoir été modifié. Jamais dans un dossier protégé,
+    // et chaque élément doit être VRAIMENT dans le dossier (un raccourci qui mène ailleurs est refusé).
+    let vraieBase = null;
+    if (!dossierInterdit(base)) { try { vraieBase = realpathSync.native(base); } catch {} }
+    const sur = c => {
+      if (!vraieBase || !c.chemin || !estDans(base, c.chemin) || estDans(c.chemin, base)) return false;
+      try { if (lstatSync(c.chemin).isSymbolicLink()) return false; const v = realpathSync.native(c.chemin); return estDans(vraieBase, v) && !estDans(v, vraieBase) && !dossierInterdit(v); } catch { return false; }
+    };
+    for (const c of derniere.crees.filter(c => !c.dossier)) {
+      if (!c.chemin || !existsSync(c.chemin)) continue;
+      if (!sur(c)) { refuses.push(c.chemin); continue; }
+      let pareil = false; try { pareil = createHash('sha256').update(readFileSync(c.chemin)).digest('hex') === c.empreinte; } catch {}
+      if (!pareil) { laisses.push(c.chemin); continue; }
+      try { await unlink(c.chemin); retires.push(c.chemin); } catch { laisses.push(c.chemin); }
+    }
+    const dossiers = [...new Set(derniere.crees.filter(c => c.dossier && c.chemin).map(c => c.chemin))].sort((a, b) => b.length - a.length);
+    for (const d of dossiers) {
+      if (!existsSync(d)) continue;
+      if (!sur({ chemin: d })) { refuses.push(d); continue; }
+      try { if ((await readdir(d)).length) { laisses.push(d); continue; } await rmdir(d); retires.push(d); } catch {}
+    }
+  }
+  // Ancien format : les dossiers que Léo avait créés et qui sont redevenus vides disparaissent (jamais au-dessus du dossier rangé).
+  else if (derniere.racine && !dossierInterdit(resolve(derniere.racine))) {
     const base = resolve(derniere.racine);
     const dossiers = [...new Set(derniere.mouvements.map(m => dirname(m.vers)))].sort((a, b) => b.length - a.length);
-    for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base)) { try { if ((await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
+    for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base) && !dossierInterdit(d)) { try { if (lstatSync(d).isSymbolicLink() || (await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
   }
-  if (restants.length) j.splice(k, 0, { ...derniere, mouvements: restants });
+  // Ce qui n'a pas pu revenir reste noté, avec les dossiers créés encore là (retirés au prochain « annule » s'ils sont vides).
+  if (restants.length) { const { crees, ...reste } = derniere; j.splice(k, 0, { ...reste, mouvements: restants, ...(crees ? { crees: crees.filter(c => c.dossier && existsSync(c.chemin)) } : {}) }); }
   ecrireJson(FICHIER, j);
   const nom = c => c.split(/[\\/]/).pop();
   const detail = rates.length ? ` ${rates.length} n’ont pas pu revenir : ${rates.slice(0, 3).map(r => `« ${nom(r.chemin)} » (${r.raison})`).join(', ')}${rates.length > 3 ? '…' : ''}.` : '';
   const encore = restants.length ? ` Je les garde de côté : redis « annule » quand ils seront libres.` : '';
-  return { message: `Annulé : « ${derniere.titre} ». ${ok} élément(s) remis à leur place.${detail}${encore}`, ok, rates: rates.map(r => r.chemin), nonRevenus: rates, restants: restants.length };
+  const crees = retires.length ? ` J’ai retiré ${retires.length} élément(s) que j’avais créé(s).` : '';
+  const garde = laisses.length ? ` Je laisse ${laisses.slice(0, 3).map(c => `« ${nom(c)} »`).join(', ')}${laisses.length > 3 ? '…' : ''} : modifié(s) ou plus vide(s) depuis.` : '';
+  const horsDossier = refuses.length ? ` Je ne touche pas à ${refuses.slice(0, 3).map(c => `« ${nom(c)} »`).join(', ')}${refuses.length > 3 ? '…' : ''} : ce n’est plus vraiment dans le dossier rangé.` : '';
+  const remis = ok ? ` ${ok} élément(s) remis à leur place.` : derniere.mouvements.length ? ' Rien n’a pu revenir à sa place.' : '';
+  return { message: `Annulé : « ${derniere.titre} ».${remis}${detail}${encore}${crees}${garde}${horsDossier}`, ok, retires: retires.length, laisses, refuses, rates: rates.map(r => r.chemin), nonRevenus: rates, restants: restants.length };
 }

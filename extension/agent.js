@@ -4,7 +4,12 @@
 // Échap ou « Reprendre la main » l'arrête immédiatement.
 (() => {
   if (window.__leoAgent) { window.__leoAgent.montrer(); return; }
-  const DANGER = /envoy|send|publi|post(er)?\b|pay|achet|buy|commander|order|supprim|delete|effacer|retirer|confirm|valider|submit|soumettre|s.inscri|subscribe|sign ?up|connexion|log ?in|se connecter|transf[eé]r|virement|donner|don\b|checkout|r[ée]serv/i;
+  // Même liste que src/extension.mjs (le serveur refait le contrôle : défense en double).
+  const DANGER = /envoy|send|publi|post(er)?\b|repost|republi|partag|share|pay|achet|buy|commander|order|supprim|delete|effacer|retirer|confirm|valider|submit|soumettre|s.inscri|subscribe|sign ?(up|in)|s.identifier|connexion|log ?in|se connecter|connect|suivre|follow|j.aime|like|comment|message|transf[eé]r|virement|donner|don\b|checkout|r[ée]serv/i;
+  // Sites protégés : Léo n'y clique et n'y écrit jamais tout seul. Il montre, tu fais.
+  const SITES_PROTEGES = ['linkedin.com', 'lnkd.in'];
+  const protege = () => { const h = location.hostname.toLowerCase().replace(/\.$/, ''); return SITES_PROTEGES.some(d => h === d || h.endsWith('.' + d)); };
+  const lisible = t => /\p{L}{2,}/u.test(String(t || ''));
   const SENSIBLE = el => el.type === 'password' || /cc-|card|iban|cvv|cvc|password|passwd|otp|one-time/i.test((el.autocomplete || '') + ' ' + (el.name || '') + ' ' + (el.id || ''));
   const attendre = ms => new Promise(r => setTimeout(r, ms));
   const parler = (chemin, corps) => new Promise(r => chrome.runtime.sendMessage({ leo: true, chemin, corps }, x => r(x || { erreur: 'Pas de réponse' })));
@@ -154,12 +159,13 @@
         if (a.type === 'lire' || a.type === 'surligner') { if (el) { etat('lit…'); await viser(el); } continue; }
         if (a.type === 'defiler') { scrollBy({ top: innerHeight * 0.8, behavior: 'smooth' }); await attendre(700); continue; }
         if (!el || !info) continue;
+        if (protege() && ['ecrire', 'cliquer', 'ouvrir'].includes(a.type)) { await viser(el, true); ajouter(`Sur ce site, je ne clique et je n’écris jamais à ta place${info.texte ? ` (« ${info.texte} »)` : ''} : je te montre, tu le fais toi-même.`, 'a'); continue; }
         if (a.type === 'ecrire') {
           if (info.sensible) { await viser(el, true); ajouter(`Je ne remplis jamais ce champ (« ${info.texte || info.role} ») : c’est à toi.`, 'a'); continue; }
           cadre.classList.add('agit'); etat('écrit…'); await viser(el); await ecrire(el, String(a.texte || '').slice(0, 3000)); cadre.classList.remove('agit'); continue;
         }
         if (a.type === 'ouvrir') {
-          if (info.risque || !/^lien/.test(info.role)) continue;
+          if (info.risque || DANGER.test(info.texte) || !lisible(info.texte) || !/^lien/.test(info.role)) { await viser(el, true); ajouter(`Je n’ouvre pas ce lien${lisible(info.texte) ? ` (« ${String(info.texte).slice(0, 80)} »)` : ''} : il me semble risqué ou peu clair. Ouvre-le toi-même si tu veux.`, 'a'); continue; }
           etat('ouvre une page…'); await viser(el);
           historique.push({ tour, dire: `J’ouvre « ${info.texte} »` });
           await parler('/api/ext/suite', {});
@@ -167,7 +173,7 @@
           await attendre(300); el.click(); return;
         }
         if (a.type === 'cliquer') {
-          if (info.risque || DANGER.test(info.texte)) { await viser(el, true); ajouter(`À toi de cliquer sur « ${info.texte} » si tout te va : je ne le fais jamais à ta place.`, 'a'); continue; }
+          if (info.risque || DANGER.test(info.texte) || !lisible(info.texte)) { await viser(el, true); ajouter(`À toi de cliquer sur « ${info.texte || 'ce bouton'} » si tout te va : je ne le fais jamais à ta place.`, 'a'); continue; }
           cadre.classList.add('agit'); etat('clique…'); await viser(el); el.click(); await attendre(1200); cadre.classList.remove('agit'); continue;
         }
       }

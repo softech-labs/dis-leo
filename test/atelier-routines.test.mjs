@@ -137,7 +137,14 @@ test('LinkedIn : relance seulement ceux qui ont répondu, à la bonne date ; le 
   assert.ok(cartes.some(c => c.titre.startsWith('C’est à toi de répondre à Sami')));
   assert.ok(!cartes.some(c => /Awa/.test(c.titre)));
   const r = cartes.find(c => c.donnees.type === 'relance' && c.donnees.nom === 'Jean Kamga');
-  if (r) { await P.agir(r); assert.ok(P.prospects().find(p => p.nom === 'Jean Kamga').relancerApres > '2026-12-10', 'prochaine relance repoussée'); }
+  if (r) {
+    // Jamais le vrai navigateur ni le vrai logiciel de mail (ni Set-Clipboard / Start-Process sur la CI) : ouvrir est simulé.
+    const vrais = { ...P.systeme }; const ouvertures = [];
+    P.systeme.ouvrir = async (url, opts) => { ouvertures.push({ url, opts }); return { ouvert: true, copie: true }; };
+    try { await P.agir(r); } finally { Object.assign(P.systeme, vrais); }
+    assert.equal(ouvertures.length, 1); assert.ok(ouvertures[0].url.startsWith('mailto:joe@exemple.com?'));
+    assert.ok(P.prospects().find(p => p.nom === 'Jean Kamga').relancerApres > '2026-12-10', 'prochaine relance repoussée');
+  }
   assert.equal(P.conseilsProfil().length, 3);
   assert.match((await repondre('relance mes prospects linkedin')).texte, /Je ne relance pas Awa Diallo/);
 });

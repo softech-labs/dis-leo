@@ -65,7 +65,8 @@ export async function router(req, u, json, corps) {
       if (id && action === 'instructions') { const { instructions } = await corps(req); return json(200, Pj.changerInstructions(id, instructions)); }
       if (id && action === 'renommer') { const { nom } = await corps(req); return json(200, Pj.renommer(id, nom)); }
       if (id && action === 'organiser') { const pl = Pj.planOrganiser(id); return json(200, { ...pl, projet: undefined }); }
-      if (id && action === 'appliquer') return json(200, await Pj.appliquerOrganisation(id));
+      // Ne déplace plus rien : prépare la carte « Organiser le projet », qui attend ton oui sur le tableau.
+      if (id && action === 'appliquer') { const { proposer } = await import('./modules/projets.mjs'); const c = await proposer(id); return json(200, { carte: c?.id || null, message: c ? 'J’ai préparé une carte : dis oui sur le tableau pour organiser le projet.' : 'Le projet est déjà bien rangé.' }); }
       if (id && action === 'ouvrir') { const { ouvrir } = await import('./fichiers.mjs'); const pr = Pj.lire(id); const { execFile } = await import('node:child_process'); if (process.platform === 'win32') execFile('explorer.exe', [pr.dossier]); return json(200, { ok: true }); }
       if (id && m === 'DELETE') { Pj.oublier(id); return json(200, { ok: true }); }
     }

@@ -1,14 +1,15 @@
 // Les projets de Léo, comme les Projets de Claude, mais branchés sur un vrai dossier de ton PC :
 //  - un nom, un type, des instructions (« ce que Léo doit savoir »), un dossier structuré proprement ;
-//  - Léo crée la structure pro, range ce qui traîne (annulable), écrit PLAN.md et README.md ;
+//  - Léo crée la structure pro, propose de ranger ce qui traîne (carte, oui, annulable), écrit PLAN.md et README.md ;
 //  - chaque discussion ouverte dans un projet relit ses instructions, son plan et sa structure.
 import { existsSync, mkdirSync, readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, extname, basename, relative, resolve } from 'node:path';
+import { join, extname, basename, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { lireJson, ecrireJson } from './store.mjs';
-import { deplacer, nomLibre, noter } from './annuler.mjs';
+import { nomLibre } from './annuler.mjs';
 import { CORBEILLES } from './corbeille.mjs';
+import { dossierInterdit } from './garde-fous.mjs';
 
 const FICHIER = 'projets.json';
 export const racineProjets = () => join(homedir(), 'Documents', 'Léo Projets');
@@ -42,16 +43,27 @@ export function creer({ nom, type, dossier, instructions = '' } = {}) {
   nom = propre(nom); if (!nom) throw new Error('Donne un nom au projet.');
   if (trouver(nom)?.nom.toLowerCase() === nom.toLowerCase()) throw new Error(`Le projet « ${nom} » existe déjà.`);
   const d = dossier ? resolve(dossier) : join(racineProjets(), nom);
+  const interdit = dossierInterdit(d);
+  if (interdit) throw new Error(`Je ne crée pas de projet dans ce dossier : c’est ${interdit}. Choisis un de tes dossiers, comme Documents.`);
   const existait = existsSync(d);
   type = TYPES[type] ? type : deviner(d, nom);
   mkdirSync(d, { recursive: true });
   const crees = [];
   if (!existait || type !== 'logiciel') for (const s of TYPES[type].dossiers) { const x = join(d, s); if (!existsSync(x)) { mkdirSync(x); crees.push(s); } }
   if (!existsSync(join(d, 'README.md'))) { writeFileSync(join(d, 'README.md'), readme(nom, type)); crees.push('README.md'); }
-  if (!existsSync(join(d, 'PLAN.md'))) { writeFileSync(join(d, 'PLAN.md'), `# ${nom} — plan\nBut : à préciser | Fin visée : à préciser | Statut : 🟢\n\n## Jalons\n- [ ] J1 — \n\n## Risques\n| Risque | Probabilité | Impact | Parade |\n|---|---|---|---|\n\n## Décisions\n`); crees.push('PLAN.md'); }
+  if (!existsSync(join(d, 'PLAN.md'))) { writeFileSync(join(d, 'PLAN.md'), planVide(nom)); crees.push('PLAN.md'); }
   const p = { id: randomUUID().slice(0, 10), nom, type, dossier: d, instructions: String(instructions).slice(0, 4000), cree: new Date().toISOString(), maj: new Date().toISOString(), existait };
   sauver([...lireJson(FICHIER, []), p]);
   return { ...p, crees };
+}
+const planVide = nom => `# ${nom} — plan\nBut : à préciser | Fin visée : à préciser | Statut : 🟢\n\n## Jalons\n- [ ] J1 — \n\n## Risques\n| Risque | Probabilité | Impact | Parade |\n|---|---|---|---|\n\n## Décisions\n`;
+// Les seuls fichiers que Léo crée en organisant un projet (jamais par-dessus un fichier existant).
+export const FICHIERS_CREABLES = ['README.md', 'PLAN.md', '.gitignore'];
+export function contenuCree(projet, nomFichier) {
+  if (nomFichier === 'README.md') return readme(projet.nom, projet.type);
+  if (nomFichier === 'PLAN.md') return planVide(projet.nom);
+  if (nomFichier === '.gitignore') return 'node_modules/\n.env\ndist/\n';
+  throw new Error(`Je ne crée pas « ${nomFichier} ».`);
 }
 function readme(nom, type) {
   const lignes = TYPES[type].dossiers.map(s => `- \`${s}/\` — ${({ src: 'le code', tests: 'les tests', docs: 'la documentation', scripts: 'les scripts utiles', assets: 'images, polices, médias' })[s] || s.replace(/^\d+-/, '').replace(/-/g, ' ').toLowerCase()}`);
@@ -99,7 +111,7 @@ export function planOrganiser(id) {
   const p = lire(id), d = p.dossier;
   const manquent = TYPES[p.type].dossiers.filter(s => !existsSync(join(d, s)));
   if (p.type === 'logiciel') {
-    const docs = ['README.md', 'PLAN.md', '.gitignore'].filter(f => !existsSync(join(d, f)));
+    const docs = FICHIERS_CREABLES.filter(f => !existsSync(join(d, f)));
     return { projet: p, mouvements: [], manquent: [...manquent.filter(s => ['docs', 'tests'].includes(s)), ...docs], note: 'Projet de code : je ne déplace aucun fichier (ça casserait les imports). Je propose seulement ce qui manque.' };
   }
   const mouvements = [];
@@ -109,18 +121,7 @@ export function planOrganiser(id) {
   }
   return { projet: p, mouvements, manquent };
 }
-export async function appliquerOrganisation(id) {
-  const plan = planOrganiser(id), d = plan.projet.dossier, fait = [];
-  for (const s of plan.manquent) { const x = join(d, s); if (/\.\w+$/.test(s)) { if (!existsSync(x)) writeFileSync(x, s === '.gitignore' ? 'node_modules/\n.env\ndist/\n' : s === 'README.md' ? readme(plan.projet.nom, plan.projet.type) : `# ${plan.projet.nom} — plan\n`); } else mkdirSync(x, { recursive: true }); }
-  for (const m of plan.mouvements) {
-    const vers = nomLibre(m.vers); mkdirSync(join(d, m.dossier), { recursive: true });
-    if (relative(d, vers).startsWith('..')) continue;
-    await deplacer(m.de, vers); fait.push({ de: m.de, vers });
-  }
-  if (fait.length) noter(`Organiser le projet « ${plan.projet.nom} »`, fait, d);
-  toucher(id);
-  return { deplaces: fait.length, crees: plan.manquent };
-}
+// L'organisation elle-même passe par une carte (src/modules/projets.mjs) : rien ne bouge sans ton oui.
 
 // Écrire un fichier du projet (plan, README, livrable) sans jamais écraser un fichier existant.
 export function enregistrer(id, nomFichier, contenu) {

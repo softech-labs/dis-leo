@@ -747,7 +747,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
 const api=(c,b)=>fetch('/api/'+c,{method:b?'POST':'GET',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
-const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills'};
+const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills',projets:'Projets'};
 const RESEAU={'bonne':'Bonne connexion','lente':'Connexion lente · petits lots','hors-ligne':'Hors ligne · actions en file'};
 const reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1253,6 +1253,10 @@ async function pageProjet(id){const z=$('#projets');const p=await api('projets/'
 
 /* ================= PARAMÈTRES ================= */
 let VERSION_LEO=''; // donnée par /api/etat, affichée en bas des Paramètres
+// Corvées sans « Tout accepter » (chaque publication demande son propre oui). La liste vient du serveur
+// (/api/etat → publics = src/moteur.mjs PUBLICS) ; celle-ci n'est qu'un repli identique, au cas où l'API ne la donne pas.
+// Sans elle, LinkedIn afficherait un « Tout accepter » qui ne ferait rien : moteur.cascade saute ces cartes.
+let PUBLICS=['publications','linkedin'];
 // ---------- Journal des problèmes (Paramètres) ----------
 const SOURCES_JOURNAL={serveur:'Léo','module:mails':'Mails',ia:'Intelligence artificielle',routines:'Routines',mission:'Missions',processus:'Plantage',discussion:'Discussion'};
 // Source inconnue : affichée telle quelle (plutôt que « Léo », qui tromperait).
@@ -1622,7 +1626,7 @@ ILLUS['jauge-solde']=d=>{const du=d.duree;if(!du)return ILLUS['solde'];const id=
 </svg>`};
 function el(t,a={},...e){const n=document.createElement(t);for(const[k,v]of Object.entries(a))k.startsWith('on')?n[k]=v:n.setAttribute(k,v);n.append(...e.filter(x=>x!==''&&x!=null));return n}
 async function rafraichir(){
-  const {version,reseau,cartes,economies}=await api('etat');if(version)VERSION_LEO=version;
+  const {version,reseau,cartes,economies,publics}=await api('etat');if(version)VERSION_LEO=version;if(Array.isArray(publics))PUBLICS=publics;
   $('#reseau').textContent=RESEAU[reseau];$('#point').className='point '+reseau;meteo(reseau);
   if(economies.appels){$('#eco').hidden=false;$('#eco').textContent=`≈ ${economies.jetonsEvites.toLocaleString('fr-FR')} jetons évités`}
   const actives=cartes.filter(c=>['attente','plus-tard','file','echec','en-cours','verifier'].includes(c.statut));
@@ -1641,9 +1645,9 @@ async function rafraichir(){
   if(!visibles.length){z.append(el('div',{class:'vide'},'Tout est rangé. Clique sur une corvée en haut pour la rouvrir.'));return actives}
   for(const m of Object.keys(NOMS)){const l=visibles.filter(c=>c.module===m);if(!l.length)continue;
     const n=l.filter(c=>c.statut==='attente').length, ouvert=ouverts.has(m);
-    z.append(el('h2',{},el('button',{class:'replier',title:'Masquer',onclick:()=>{masques.add(m);garderMasques();empreinte='';rafraichir()}},'▾'),NOMS[m],el('span',{class:'compte'},String(l.length)),n>1?el('button',{class:'tout',onclick:()=>tout(m,n)},`Tout accepter (${n})`):el('span',{style:'margin-left:auto'}),boutonEffacer('Effacer',()=>effacer(m))));
+    z.append(el('h2',{},el('button',{class:'replier',title:'Masquer',onclick:()=>{masques.add(m);garderMasques();empreinte='';rafraichir()}},'▾'),NOMS[m],el('span',{class:'compte'},String(l.length)),n>1&&!PUBLICS.includes(m)?el('button',{class:'tout',onclick:()=>tout(m,n)},`Tout accepter (${n})`):el('span',{style:'margin-left:auto'}),boutonEffacer('Effacer',()=>effacer(m))));
     (ouvert?l:l.slice(0,3)).forEach((c,i)=>{const neuve=!dejaVues.has(c.id);dejaVues.add(c.id);
-      const etat={verifier:'Page ouverte : installe-le, puis dis-moi « c’est installé ».',file:'En file · sera fait au retour de la connexion',echec:'Échec : '+(c.erreur||''),'plus-tard':'Mise de côté'}[c.statut];
+      const etat={verifier:'Page ouverte : installe-le, puis dis-moi « c’est installé ».',file:'En file · sera fait au retour de la connexion',echec:(c.resultat?.refuse?'Pas fait : ':'Échec : ')+(c.erreur||''),'plus-tard':'Mise de côté'}[c.statut];
       const k=el('article',{class:'carte'+(neuve?' entree':''),'data-id':c.id,style:neuve?`animation-delay:${i*60}ms`:''},
         el('h3',{},c.titre),el('p',{},c.resume),
         c.details?.length?el('details',{},el('summary',{},'Voir le détail'),...c.details.map(x=>el('div',{},x))):'',
@@ -1656,10 +1660,10 @@ async function rafraichir(){
 }
 async function choisir(id,d,k,choix,confirme){if(d==='oui')humeur('reflechit');k.classList.add(d==='oui'?'envol':d==='non'?'chute':'part');
   const r=await api('decider/'+id,{decision:d,choix,confirme});
-  if(d==='oui'){if(r.statut==='fait')prevenir('Léo a fini',r.resultat?.message||'C’est fait.');r.statut==='fait'?dire(r.resultat?.message||'C’est fait !','joie'):r.statut==='file'?dire('Pas de connexion : je le ferai dès qu’elle revient.','explique'):dire('Oups : '+(r.erreur||'ça n’a pas marché.'),'desole')}
+  if(d==='oui'){if(r.statut==='fait')prevenir('Léo a fini',r.resultat?.message||'C’est fait.');r.statut==='fait'?dire(r.resultat?.message||'C’est fait !','joie'):r.statut==='file'?dire('Pas de connexion : je le ferai dès qu’elle revient.','explique'):r.resultat?.refuse?dire(r.erreur||'Je n’ai rien fait.','explique'):dire('Oups : '+(r.erreur||'ça n’a pas marché.'),'desole')}
   else humeur(d==='non'?'question':'content');
   setTimeout(rafraichir,d==='oui'?850:500);}
-async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');await api('cascade/'+m,{});await rafraichir();dire(`Les ${n} actions sont faites, une après l’autre.`,'joie');}
+async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');const r=await api('cascade/'+m,{});await rafraichir();const k=Array.isArray(r)?r.length:n;dire(k<n?`${k} action(s) faite(s), une après l’autre. Les ${n-k} autres demandent chacune ton propre oui.`:`Les ${k} actions sont faites, une après l’autre.`,k?'joie':'explique');}
 
 /* ================= NOTIFICATIONS ================= */
 const pref=k=>{try{return localStorage.getItem(k)}catch{return null}}, garder=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};

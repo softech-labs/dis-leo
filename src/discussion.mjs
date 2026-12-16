@@ -295,17 +295,55 @@ Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante
   linkedin: async (t) => {
     const L = await import('./modules/linkedin.mjs');
     if (/profil|organis|optimis|range/i.test(t)) { const r = await preparer('linkedin', { profil: true }); return { texte: `Je t’ai préparé ${r.ajoutees.length || 'les'} amélioration(s) de profil. À chaque fois : j’ouvre la bonne page et je copie le texte, tu colles et tu enregistres.`, carte: r.ajoutees[0]?.id, humeur: 'explique' }; }
+    // « Paul Martin m'a répondu » : seul l'utilisateur peut le dire (une IA extérieure ne le peut pas).
+    // On ne coche que si la phrase l'affirme vraiment, pour UN contact reconnu par son nom entier.
+    let prefixe = '';
+    if (/m.a (r[ée]pondu|recontact[ée]|[ée]crit)/i.test(t)) {
+      if (L.listeAbimee()) return { texte: L.MSG_ABIMEE, humeur: 'explique' };
+      const nommes = L.contactsNommes(t);
+      // Le nom retiré, on regarde si la phrase est une question, une condition ou une négation (« N'Diaye » n'est pas « n' »).
+      let reste = L.cleNom(t);
+      for (const p of nommes) reste = reste.split(L.cleNom(p.nom)).join(' ');
+      const question = /\?|est-ce que|est ce que/.test(reste);
+      const condition = /(?<![\p{L}\p{N}])(si|s'il|s'ils|s'elle|s'elles)(?![\p{L}\p{N}])/u.test(reste);
+      const negation = /(?<![\p{L}\p{N}])(non|pas|jamais|ne|toujours rien)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])n'/u.test(reste);
+      const noms = nommes.map(p => p.nom).join(', ');
+      if (nommes.length && (question || condition || negation)) {
+        prefixe = negation && !question && !condition
+          ? `Je n’ai rien noté pour ${noms} : pas de réponse, donc pas de relance.\n`
+          : `Je n’ai rien noté pour ${noms} : je ne vois pas tes messages LinkedIn. Si ce contact t’a vraiment répondu, écris simplement : « ${nommes[0].nom} m’a répondu sur LinkedIn ».\n`;
+        if (!/relanc|prospect/i.test(t)) return { texte: prefixe.trim(), humeur: 'explique' };
+      } else if (nommes.length > 1) {
+        return { texte: `Tu parles de qui : ${nommes.map(p => p.nom).join(' ou ')} ? Je n’ai rien noté. Dis-le pour un seul contact à la fois.`, choix: nommes.slice(0, 5).map(p => `${p.nom} m’a répondu sur LinkedIn`), humeur: 'question' };
+      } else if (nommes.length === 1) {
+        const p = nommes[0];
+        const dans7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('sv-SE');
+        L.majProspect({ nom: p.nom, aRepondu: true, statut: p.statut === 'clos' ? 'actif' : p.statut, ...(p.relancerApres ? {} : { relancerApres: dans7 }), note: 'a répondu (dit par l’utilisateur)' });
+        return { texte: `C’est noté : ${p.nom} t’a répondu (je l’ai coché dans tes contacts suivis). Si la conversation s’arrête, je te proposerai une relance${p.relancerApres ? ` à partir du ${p.relancerApres}` : ' dans 7 jours'}. Je prépare, tu envoies toi-même.`, humeur: 'joie' };
+      } else if (!question && !condition && !negation) {
+        return { texte: 'Je ne trouve pas ce nom dans tes contacts suivis : je n’ai rien noté. Écris son nom complet, comme dans ta liste : « Prénom Nom m’a répondu sur LinkedIn ».', humeur: 'question' };
+      }
+    }
     if (/relanc|prospect|message|r[ée]pon/i.test(t)) {
+      if (L.listeAbimee()) return { texte: L.MSG_ABIMEE, humeur: 'explique' };
       const r = await preparer('linkedin', { seulementRelances: true });
       const l = L.prospects();
-      const jamais = l.filter(p => !p.aRepondu).map(p => p.nom);
-      return { texte: `${l.length} contact(s) suivis. ${r.ajoutees.length ? `${r.ajoutees.length} action(s) aujourd’hui : je te montre.` : 'Personne à relancer aujourd’hui.'}${jamais.length ? `
+      const jamais = L.jamaisRepondu().map(p => p.nom);
+      // Nom entier ou prénom, comme mot à part, y compris en fin de phrase (« relance Awa »).
+      const vises = jamais.filter(n => L.nomDans(t, n) || L.nomDans(t, n.split(' ')[0]));
+      const avant = prefixe + (vises.length ? `Je ne relance pas ${vises.join(', ')}, même à ta demande : pas de réponse à ton premier message. Relancer quelqu’un qui n’a jamais répondu abîme ta réputation. Si on t’a répondu, dis-le moi : « ${vises[0]} m’a répondu sur LinkedIn ».\n` : '');
+      return { texte: `${avant}${l.length} contact(s) suivis. ${r.ajoutees.length ? `${r.ajoutees.length} action(s) aujourd’hui : je te montre. Je prépare, tu envoies toi-même.` : 'Personne à relancer aujourd’hui.'}${jamais.length && !vises.length ? `
 Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, carte: r.ajoutees[0]?.id, humeur: 'explique' };
     }
     const sujet = /sur (.{6,120})$/i.exec(t)?.[1];
     const r = await preparer('linkedin', sujet ? { sujet } : {});
     const n = r.ajoutees.length;
-    return { texte: `Je t’ai préparé un brouillon de post${n > 1 ? ` et ${n - 1} relance(s) ou réponse(s)` : ''}. Tu dis oui, j’ouvre LinkedIn avec le texte copié : tu relis et tu cliques toi-même sur Publier ou Envoyer. Je ne clique jamais à ta place sur LinkedIn : ils bannissent les comptes automatisés.`, carte: r.ajoutees[0]?.id, humeur: 'explique' };
+    const post = r.ajoutees.find(c => c.donnees?.type === 'post');
+    if (!post) {
+      const deja = cartes().find(c => c.module === 'linkedin' && c.statut === 'attente' && c.donnees?.type === 'post');
+      if (deja) return { texte: `Ton brouillon de post t’attend déjà sur le tableau : relis-le et dis oui, j’ouvre LinkedIn avec le texte. Tu cliques toi-même sur Publier.${n ? ` J’ai aussi ${n} relance(s) ou réponse(s) à te montrer.` : ''}`, carte: deja.id, humeur: 'explique' };
+    }
+    return { texte: `Je t’ai préparé un brouillon de post${n > 1 ? ` et ${n - 1} relance(s) ou réponse(s)` : ''}. Tu dis oui, j’ouvre LinkedIn avec le texte copié : tu relis et tu cliques toi-même sur Publier ou Envoyer. Je ne clique jamais à ta place sur LinkedIn : ils bannissent les comptes automatisés.`, carte: (post || r.ajoutees[0])?.id, humeur: 'explique' };
   },
   atelier: async (t, chemin) => {
     const A = await import('./modules/atelier.mjs');
@@ -657,13 +695,16 @@ async function repondreBrut(message) {
       const Pj = await import('./projets.mjs'), S = await import('./sessions.mjs');
       const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.courante()) && Pj.lire(S.projetDe(S.courante())));
       if (!pr) return { texte: 'Quel projet ? Dis « organise le projet » suivi de son nom, ou ouvre d’abord le projet.', humeur: 'question' };
-      const pl = Pj.planOrganiser(pr.id);
-      if (!pl.mouvements.length && !pl.manquent.length) return { texte: `« ${pr.nom} » est déjà bien rangé.`, humeur: 'joie' };
-      const lignes = [...pl.manquent.map(x => `＋ ${x}`), ...pl.mouvements.slice(0, 25).map(x => `→ ${x.nom}  ⟶  ${x.dossier}/`)];
-      return { texte: `Voici ce que je propose pour « ${pr.nom} »${pl.note ? ` (${pl.note})` : ''} :\n${lignes.join('\n')}${pl.mouvements.length > 25 ? `\n… et ${pl.mouvements.length - 25} autre(s)` : ''}\n\nRien n’est supprimé, et tout s’annule avec « remets comme avant ».`, formulaire: { question: 'J’applique ?', choix: [{ label: 'Oui, organise', valeur: `projet ${pr.id} : appliquer l’organisation` }, { label: 'Non, laisse comme ça', valeur: 'D’accord, je ne touche à rien' }], autre: 'Autre chose ? Dis-moi…' }, humeur: 'explique' };
+      try {
+        const { proposer } = await import('./modules/projets.mjs');
+        const c = await proposer(pr.id);
+        if (!c) return { texte: `« ${pr.nom} » est déjà bien rangé.`, humeur: 'joie' };
+        const note = pr.type === 'logiciel' ? ' (projet de code : je ne déplace aucun fichier, ça casserait les imports ; je propose seulement ce qui manque)' : '';
+        return { texte: `Voici ce que je propose pour « ${pr.nom} »${note} :\n${c.details.slice(0, 25).join('\n')}${c.details.length > 25 ? `\n… et ${c.details.length - 25} autre(s)` : ''}\n\nRien ne bouge avant ton oui sur la carte. Rien n’est supprimé, et tout s’annule avec « remets comme avant ».`, carte: c.id, humeur: 'explique' };
+      } catch (e) { return { texte: e.message, humeur: 'desole' }; }
     }
-    const ap = /^projet ([\w-]+) : appliquer l.organisation$/i.exec(t);
-    if (ap) { const Pj = await import('./projets.mjs'); const r = await Pj.appliquerOrganisation(ap[1]); return { texte: `C’est fait : ${r.deplaces} fichier(s) rangé(s)${r.crees.length ? `, ${r.crees.length} élément(s) créé(s)` : ''}. Dis « remets comme avant » pour annuler.`, ouvrirProjet: ap[1], humeur: 'joie' }; }
+    // Ancienne phrase d'action : elle ne déplace plus rien, tout passe par la carte et ton oui.
+    if (/^projet ([\w-]+) : appliquer l.organisation$/i.test(t)) return { texte: 'Pour organiser un projet, je passe maintenant par une carte : dis « organise le projet » suivi de son nom, puis dis oui sur la carte.', humeur: 'explique' };
     if (/^d.accord, je ne touche [àa] rien$/i.test(t)) return { texte: 'Je ne touche à rien.', humeur: 'content' };
   }
   // ---------- Mails : Léo rédige, trouve les pièces jointes, dépose le brouillon (il n'envoie jamais) ----------

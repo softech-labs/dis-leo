@@ -75,7 +75,7 @@ export const INTENTIONS = [
   { id: 'dev', phrase: 'Équiper mon poste de développeur', mots: ['vscode', 'code', 'equipe', 'coder', 'dev', 'developpeur', 'developpement', 'programmer', 'programmation', 'projet', 'projets', 'git', 'github', 'commit', 'commits', 'node_modules', 'npm', 'extension', 'extensions', 'editeur', 'ide', 'spring', 'react', 'expo', 'python', 'java'] },
   { id: 'annuler', phrase: 'Annuler la dernière action', mots: ['annule', 'annuler', 'defaire', 'defais', 'remets', 'remettre', 'revenir', 'restaure', 'restaurer', 'oups'] },
   { id: 'routine', phrase: 'Programmer une routine', mots: ['routine', 'routines', 'matin', 'matinale', 'chaque', 'quotidien', 'programme', 'programmer', 'planifier', 'automatique', 'reveil', 'habitude'] },
-  { id: 'linkedin', phrase: 'Préparer un post LinkedIn', mots: ['linkedin', 'linkdin', 'post', 'poster', 'publication', 'publier', 'reseau', 'personal', 'branding'] },
+  { id: 'linkedin', phrase: 'Préparer un post LinkedIn', mots: ['linkedin', 'linkdin', 'post', 'poster', 'publication', 'publier', 'reseau', 'personal', 'branding', 'relance', 'relancer', 'relances', 'prospect', 'prospects'] },
   { id: 'atelier', phrase: 'Tester un MCP ou une skill', mots: ['skill', 'skills', 'teste', 'tester', 'test', 'verifie', 'verifier', 'audit', 'auditer', 'examine', 'serveur'] },
   { id: 'aide', phrase: 'Savoir ce que Léo sait faire', mots: ['aide', 'aider', 'help', 'comment', 'sais', 'capable', 'peux', 'fonctionne', 'marche', 'expliquer', 'explique'] },
 ];
@@ -99,6 +99,18 @@ function proche(m, i) {
 
 const RANGER = /^(ranger?|rangement|classer?|trier?|tri|organiser?)$/;
 const OBJET_RANGE = /^(fichiers?|telechargements?|dossiers?)$/;
+const RELANCE = /^relance[rsz]?$/;
+// « relance mon pc / chrome / la mise à jour / le wifi… » : redémarrer une machine, un logiciel ou une tâche,
+// pas relancer un contact LinkedIn. « relance » ne compte pour LinkedIn que sans objet de ce genre.
+// (Pas de « jour », « reseau » ni « connexion » ici : « mes relances du jour », « mon réseau » restent LinkedIn.)
+const MACHINE = new RegExp('^(' + [
+  'pc', 'ordi', 'ordinateur', 'serveurs?', 'leo', 'lion', 'appli', 'applis', 'applications?', 'programmes?', 'logiciels?', 'windows', 'mac', 'macos', 'linux',
+  'navigateur', 'ia', 'cerveau', 'ollama', 'tunnel', 'chrome', 'firefox', 'edge', 'opera', 'brave', 'safari',
+  'whatsapp', 'telegram', 'signal', 'zoom', 'teams', 'skype', 'spotify', 'steam', 'discord', 'vscode', 'code', 'word', 'excel', 'powerpoint', 'docker', 'npm', 'node',
+  'mise', 'maj', 'installation', 'install', 'installeur', 'telechargements?', 'copie', 'sauvegarde', 'synchro', 'synchronisation',
+  'telephone', 'portable', 'smartphone', 'mobile', 'tablette', 'box', 'wifi', 'routeur', 'modem', 'machine', 'imprimante', 'ecran', 'camera', 'bluetooth',
+  'jeu', 'jeux', 'console', 'video', 'musique', 'script', 'build', 'compilation',
+].join('|') + ')$');
 
 export function comprendre(texte) {
   const mots = normaliser(texte).filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));
@@ -113,6 +125,12 @@ export function comprendre(texte) {
   if (mots.some(m => RANGER.test(m)) && mots.some(m => OBJET_RANGE.test(m))) {
     const r = scores.find(s => s.id === 'rangement'), pc = scores.find(s => s.id === 'pc');
     r.score = Math.max(r.score + 1, pc.score + 0.5); r.net = 1;
+  }
+  if (mots.some(m => RELANCE.test(m)) && mots.some(m => MACHINE.test(m))) {
+    const l = scores.find(s => s.id === 'linkedin');
+    const i = INTENTIONS.findIndex(x => x.id === 'linkedin');
+    for (const [k, m] of mots.entries()) if (RELANCE.test(m)) { l.score -= grille[k][i]; l.reconnus -= grille[k][i] > 0 ? 1 : 0; }
+    l.net = Math.max(0, ...mots.map((m, k) => RELANCE.test(m) ? 0 : grille[k][i]));
   }
   scores.sort(departager);
   const [premier, second] = scores;

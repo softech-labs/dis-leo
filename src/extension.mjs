@@ -71,6 +71,33 @@ function lireJsonIA(t) {
   try { return JSON.parse(m[0]); } catch { return null; }
 }
 
+// ---------- Garde-fous de « Léo prend la main » (les mêmes que dans extension/agent.js : défense en double) ----------
+// Libellés d'actions irréversibles ou publiques, en français et en anglais.
+export const DANGER = /envoy|send|publi|post(er)?\b|repost|republi|partag|share|pay|achet|buy|commander|order|supprim|delete|effacer|retirer|confirm|valider|submit|soumettre|s.inscri|subscribe|sign ?(up|in)|s.identifier|connexion|log ?in|se connecter|connect|suivre|follow|j.aime|like|comment|message|transf[eé]r|virement|donner|don\b|checkout|r[ée]serv/i;
+// Sites où Léo ne clique ni n'écrit jamais tout seul : il propose, l'utilisateur fait.
+// lnkd.in : les liens raccourcis de LinkedIn (ils mènent n'importe où).
+export const SITES_PROTEGES = ['linkedin.com', 'lnkd.in'];
+export function siteProtege(url) {
+  try { const h = new URL(String(url)).hostname.toLowerCase().replace(/\.$/, ''); return SITES_PROTEGES.some(d => h === d || h.endsWith('.' + d)); }
+  catch { return true; } // adresse illisible : prudence
+}
+const lisible = t => /\p{L}{2,}/u.test(String(t || ''));
+// Ne garde que les actions sans risque. Le libellé est relu ici : on ne se fie pas au seul drapeau « risque » envoyé par la page.
+export function filtrerActions(actions, elements = [], url = '') {
+  const protege = siteProtege(url);
+  const ids = new Set(elements.map(e => e.id));
+  return (Array.isArray(actions) ? actions : []).filter(a => ['lire', 'surligner', 'defiler', 'ecrire', 'cliquer', 'ouvrir'].includes(a?.type) && (a.type === 'defiler' || ids.has(Number(a.id))))
+    .filter(a => {
+      if (['lire', 'surligner', 'defiler'].includes(a.type)) return true;
+      if (protege) return false; // LinkedIn & co : ni clic, ni frappe, ni lien suivi par Léo
+      const e = elements.find(x => x.id === Number(a.id));
+      const risque = e?.risque || DANGER.test(String(e?.texte || ''));
+      if (a.type === 'cliquer') return !risque && lisible(e?.texte);
+      if (a.type === 'ecrire') return !e?.sensible;
+      return !risque && /^lien/.test(e?.role || '') && lisible(e?.texte);
+    }).slice(0, 5);
+}
+
 export async function agent({ objectif, tour = 0, page = {}, historique = [], reponses = [], video = '' }) {
   const elements = (page.elements || []).slice(0, 140);
   const liste = elements.map(e => `${e.id}|${e.role}|${e.texte}${e.risque ? '|⚠ action irréversible' : ''}${e.sensible ? '|🔒 sensible' : ''}`).join('\n');
@@ -91,6 +118,7 @@ Règles strictes :
 - "dire" : en français simple, 3 phrases max. Au premier tour, explique ce qu’est la page et ce que tu y vois d’utile pour lui.
 - Pose une question seulement si tu en as besoin ; mets "attendre": true seulement si tu ne peux rien faire sans la réponse.
 - Jamais "cliquer" sur un élément ⚠ (envoyer, publier, payer, supprimer, valider…) : dis à l’utilisateur de le faire lui-même.
+${siteProtege(page.url) ? '- Ce site est PROTÉGÉ (LinkedIn ou ses liens lnkd.in) : aucune action "cliquer", "ecrire" ni "ouvrir". Tu lis, tu expliques, tu proposes un texte dans "dire" ; l’utilisateur clique et tape lui-même.' : ''}
 - Jamais "ecrire" dans un champ 🔒. N’invente aucune information sur l’utilisateur.
 - Juge la crédibilité comme un expert : offre d’emploi, annonce, document, information, vendeur. Indices d’arnaque : paiement ou « frais » demandés au candidat, contact uniquement par WhatsApp/Telegram, salaire irréaliste, urgence, fautes, adresse e-mail gratuite pour une grande entreprise, site au nom bizarre. Mets "fiabilite" et explique "pourquoi" en une phrase ; si c’est une arnaque, conseille clairement de l’ignorer.
 - "retenir" : 0 à 3 phrases courtes à garder en mémoire pour lui (offre intéressante + date limite, contact, étape apprise). Rien de sensible (santé, argent personnel, papiers).
@@ -103,11 +131,12 @@ Règles strictes :
     p = brut ? { dire: String(brut).slice(0, 600), question: null, attendre: true, actions: [], fini: false }
       : { dire: `Je vois « ${page.titre} »${titres ? ` : ${titres}` : ''}. Sans cerveau branché, je ne peux pas aller plus loin.`, question: 'Branche un cerveau sur mon tableau (« branche un cerveau »), puis relance-moi.', attendre: false, actions: [], fini: true };
   }
-  const ids = new Set(elements.map(e => e.id));
-  p.actions = (Array.isArray(p.actions) ? p.actions : []).filter(a => ['lire', 'surligner', 'defiler', 'ecrire', 'cliquer', 'ouvrir'].includes(a?.type) && (a.type === 'defiler' || ids.has(Number(a.id))))
-    .filter(a => { const e = elements.find(x => x.id === Number(a.id)); return !(a.type === 'cliquer' && e?.risque) && !(a.type === 'ecrire' && e?.sensible) && !(a.type === 'ouvrir' && (e?.risque || !/^lien/.test(e?.role || ''))); }).slice(0, 5);
+  const protege = siteProtege(page.url);
+  const proposees = Array.isArray(p.actions) ? p.actions.length : 0;
+  p.actions = filtrerActions(p.actions, elements, page.url);
+  if (protege && proposees > p.actions.length) p.dire = `${String(p.dire || '').slice(0, 600)}\nSur ce site, je ne clique et je n’écris jamais à ta place : je te montre, tu fais.`.trim();
   if (tour === 0 || p.fini) memoriser(page, p.dire);
   if (Array.isArray(p.retenir) && p.retenir.length) retenir(p.retenir, page);
   const fiabilite = ['fiable', 'douteux', 'arnaque'].includes(p.fiabilite) ? p.fiabilite : null;
-  return { fiabilite, pourquoi: fiabilite ? String(p.pourquoi || '').slice(0, 300) : null, retenu: Array.isArray(p.retenir) ? p.retenir.slice(0, 3).map(String) : [], dire: String(p.dire || '').slice(0, 800), question: p.question ? String(p.question).slice(0, 300) : null, attendre: !!p.attendre, actions: p.actions, fini: !!p.fini };
+  return { protege, fiabilite, pourquoi: fiabilite ? String(p.pourquoi || '').slice(0, 300) : null, retenu: Array.isArray(p.retenir) ? p.retenir.slice(0, 3).map(String) : [], dire: String(p.dire || '').slice(0, 800), question: p.question ? String(p.question).slice(0, 300) : null, attendre: !!p.attendre, actions: p.actions, fini: !!p.fini };
 }
