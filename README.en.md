@@ -24,6 +24,12 @@ The app itself is in French today.
 irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
 ```
 
+TLS or SSL error on an older Windows? Paste this line instead (it turns on TLS 1.2 before downloading):
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+```
+
 **macOS and Linux**: you need Node.js 22 or later (from [nodejs.org](https://nodejs.org)). Open a terminal, then:
 
 ```sh
@@ -32,7 +38,9 @@ curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.s
 
 Then type `leo tableau` to start.
 
-The command downloads the latest version of the code from GitHub. Read the script first if you like: [`install.ps1`](install.ps1) (Windows), [`install.sh`](install.sh) (macOS, Linux). No administrator rights needed. On Windows, Léo downloads Node.js if it is missing, creates the « Dis Léo » icon and starts with Windows. On macOS and Linux, he does not start on his own at login.
+**Good to know**: this command downloads and runs the code of the `main` branch as is, with no checksum: any change published on `main` reaches everyone who installs afterwards. To read it first: download [`install.sh`](install.sh) or [`install.ps1`](install.ps1), read it, then run it (`sh install.sh` on macOS and Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` on Windows).
+
+No administrator rights needed. On Windows, Léo downloads Node.js if it is missing, creates the « Dis Léo » icon and starts with Windows. On macOS and Linux, he does not start on his own at login.
 
 Running the command again updates Léo. To uninstall:
 - **Windows**: Settings > Apps > Dis Léo > Uninstall (or `desinstaller.ps1` in Léo's folder);

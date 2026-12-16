@@ -1,5 +1,10 @@
 # Installer Dis Leo sous Windows en une commande (Windows PowerShell 5.1 ou plus recent) :
 #   irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+# Sur un Windows ancien (erreur TLS / SSL), la meme ligne precedee de l'activation de TLS 1.2 :
+#   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+#
+# Attention : cette commande lance le code de la branche main tel quel, sans empreinte. Pour le lire avant :
+# telecharge install.ps1, lis-le, puis lance : powershell -ExecutionPolicy Bypass -File install.ps1
 #
 # Ce que fait ce script :
 # - telecharge la derniere version du code de Leo (branche main) depuis GitHub, dans un dossier temporaire ;
@@ -14,6 +19,7 @@
 # Variables facultatives, RESERVEES AUX TESTS :
 #   DISLEO_ARCHIVE         chemin d'un zip local du code, utilise au lieu de GitHub
 #   DISLEO_DOSSIER         dossier d'installation (par defaut : %LOCALAPPDATA%\DisLeo)
+#                          (refuse sauf s'il s'appelle DisLeo, s'il est neuf ou vide, ou s'il contient deja Leo)
 #   DISLEO_SANS_LANCEMENT  = 1 : ni raccourcis, ni demarrage automatique, ni lancement, ni fenetre
 & {
   # Le depot GitHub de Dis Leo (une seule constante, a changer ici si le depot change de nom).
@@ -29,6 +35,9 @@
   Write-Host "  Dis $leo - il pr${e}pare, tu d${e}cides, il fait." -ForegroundColor White
 
   $tmp = $null
+  # L'installateur tourne dans la meme console et change son encodage (UTF-8) : on remet celui de l'utilisateur a la fin.
+  $encodage = $null
+  try { $encodage = [Console]::OutputEncoding } catch {}
   try {
     if ($PSVersionTable.PSVersion.Major -lt 5) { throw "Il faut Windows PowerShell 5.1 ou plus r${e}cent." }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('disleo-' + [guid]::NewGuid().ToString('N'))
@@ -45,7 +54,7 @@
       [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
       $url = "https://codeload.github.com/$Depot/zip/refs/heads/main"
       try { Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 600 }
-      catch { throw "Le t${e}l${e}chargement n'a pas march${e}. V${e}rifie ta connexion internet, puis relance la commande." }
+      catch { throw "Le t${e}l${e}chargement n'a pas march${e} ($($_.Exception.Message)). V${e}rifie ta connexion internet, puis relance la commande." }
     }
 
     # 2. On decompresse et on trouve le dossier de Leo (celui qui contient package.json et l'installateur).
@@ -59,7 +68,11 @@
     if ($racines.Count -ne 1) { throw "L'archive t${e}l${e}charg${e}e ne ressemble pas ${ag} $leo. Relance la commande." }
     $source = $racines[0].FullName
 
-    # 3. L'installateur habituel, dans un processus PowerShell a part (sans profil).
+    # 3. L'installateur habituel, dans un processus PowerShell a part (sans profil), dans cette meme console.
+    # Appel direct avec & (et non Start-Process) : & met chaque argument entre guillemets comme il faut
+    # (Start-Process de PowerShell 5.1 colle -ArgumentList avec des espaces, sans guillemets : un nom
+    # d'utilisateur avec un espace, comme "Jean Paul", casserait la commande) ; la sortie reste dans
+    # cette fenetre ; $LASTEXITCODE donne le code de sortie de l'installateur (exit 1 en cas d'echec).
     $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     if (-not (Test-Path -LiteralPath $powershell)) { $powershell = 'powershell.exe' }
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $source 'installateur\installer.ps1'), '-Source', $source)
@@ -74,6 +87,7 @@
     Write-Host ""
     Write-Host "  Oups : $($_.Exception.Message)" -ForegroundColor Red
   } finally {
+    if ($encodage) { try { [Console]::OutputEncoding = $encodage } catch {} }
     if ($tmp -and (Test-Path -LiteralPath $tmp)) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
   }
 }

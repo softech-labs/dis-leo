@@ -22,6 +22,12 @@ Dis Léo est un assistant personnel qui fait les corvées à ta place. Léo pré
 irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
 ```
 
+Erreur TLS ou SSL sur un Windows ancien ? Colle plutôt cette ligne (elle active TLS 1.2 avant de télécharger) :
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+```
+
 **macOS et Linux** : il faut Node.js 22 ou plus (sur [nodejs.org](https://nodejs.org)). Ouvre un terminal, puis :
 
 ```sh
@@ -30,7 +36,9 @@ curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.s
 
 Ensuite, tape `leo tableau` pour démarrer.
 
-La commande télécharge la dernière version du code depuis GitHub. Lis le script avant si tu veux : [`install.ps1`](install.ps1) (Windows), [`install.sh`](install.sh) (macOS, Linux). Pas besoin d'être administrateur. Sous Windows, Léo télécharge Node.js s'il manque, crée l'icône « Dis Léo » et se lance au démarrage. Sous macOS et Linux, il ne se lance pas tout seul au démarrage.
+**À savoir** : cette commande télécharge et lance le code de la branche `main` tel quel, sans empreinte : tout changement publié sur `main` part chez ceux qui installent ensuite. Pour lire avant : télécharge [`install.sh`](install.sh) ou [`install.ps1`](install.ps1), lis-le, puis lance-le (`sh install.sh` sous macOS et Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` sous Windows).
+
+Pas besoin d'être administrateur. Sous Windows, Léo télécharge Node.js s'il manque, crée l'icône « Dis Léo » et se lance au démarrage. Sous macOS et Linux, il ne se lance pas tout seul au démarrage.
 
 Relancer la commande met Léo à jour. Pour le désinstaller :
 - **Windows** : Paramètres > Applications > Dis Léo > Désinstaller (ou `desinstaller.ps1` dans le dossier de Léo) ;

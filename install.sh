@@ -13,34 +13,67 @@
 #
 # Variables facultatives (surtout pour les tests) :
 #   DISLEO_ARCHIVE  chemin d'une archive .tar.gz locale à utiliser au lieu de GitHub
-#   DISLEO_DOSSIER  dossier qui reçoit « disleo/app » (par défaut : ${XDG_DATA_HOME:-~/.local/share})
-#   DISLEO_BIN      dossier de la commande « leo » (par défaut : ~/.local/bin)
+#   DISLEO_DOSSIER  dossier complet (commence par /) qui reçoit « disleo/app » (par défaut : ${XDG_DATA_HOME:-~/.local/share})
+#   DISLEO_BIN      dossier complet de la commande « leo » (par défaut : ~/.local/bin)
+#   DISLEO_ROOT_OK  = 1 : accepte de tourner en root (déconseillé : Léo s'installe pour ton utilisateur, sans sudo)
 set -eu
 
 # Le dépôt GitHub de Dis Léo (une seule constante, à changer ici si le dépôt change de nom).
 DEPOT="ORGANISATION/dis-leo"
 
-MARQUE="disleo-lanceur"   # repère écrit dans la commande « leo » : on ne remplace ou supprime qu'elle
+# 2e ligne exacte de la commande « leo » écrite par ce script : on ne remplace ou supprime que celle-là.
+MARQUE="disleo-lanceur"
+LIGNE_MARQUE="# $MARQUE : commande « leo » de Dis Léo, créée par install.sh (retirée par install.sh --desinstaller)."
+DL=""
+APP=""
 TMP=""
-NOUVEAU=""
+NOUVEAU=""   # dossier provisoire …/disleo/.app-nouveau-XXXXXX (la nouvelle version, avant sa mise en place)
+ANCIEN=""    # dossier provisoire …/disleo/.app-ancien-XXXXXX (l'ancienne version, gardée jusqu'à la fin)
 
 dire() { printf '  %s\n' "$*"; }
 echec() { printf '\n  Oups : %s\n\n' "$*" >&2; exit 1; }
 
-nettoyer() {
-  if [ -n "$TMP" ] && [ -d "$TMP" ]; then rm -rf -- "$TMP"; fi
-  if [ -n "$NOUVEAU" ] && [ -d "$NOUVEAU" ]; then rm -rf -- "$NOUVEAU"; fi
+# Vrai si le chemin est bien « $DL/app », « $DL/.app-nouveau-… » ou « $DL/.app-ancien-… » :
+# chemin complet et propre (sans // ni . ni ..), dans le dossier « …/disleo » de Léo.
+chemin_sur() {
+  case $1 in
+    *//* | */./* | */../* | */. | */..) return 1 ;;
+  esac
+  case ${1%/*} in
+    /*/disleo) ;;
+    *) return 1 ;;
+  esac
+  [ -n "${DL:-}" ] && [ "${1%/*}" = "$DL" ] || return 1
+  case ${1##*/} in
+    app | .app-nouveau-?* | .app-ancien-?*) return 0 ;;
+  esac
+  return 1
 }
 
-# Garde-fou : on ne supprime un dossier que s'il s'appelle bien « …/disleo/app », avec un chemin complet et propre.
+# Garde-fou : on ne supprime ou ne déplace un dossier que si chemin_sur l'accepte.
 garde() {
-  case $1 in
-    /*/disleo/app) ;;
-    *) echec "Chemin inattendu « $1 » : par prudence, je ne supprime rien." ;;
-  esac
-  case $1 in
-    *//* | */./* | */../*) echec "Chemin inattendu « $1 » : par prudence, je ne supprime rien." ;;
-  esac
+  chemin_sur "$1" || echec "Chemin inattendu « $1 » : par prudence, je ne supprime rien."
+}
+
+existe() { [ -e "$1" ] || [ -L "$1" ]; }
+
+nettoyer() {
+  # Coupure (Ctrl-C, erreur) entre la mise de côté de l'ancienne version et la mise en place de la nouvelle :
+  # l'ancienne est remise à sa place. Si c'est impossible, elle est gardée et on dit où.
+  if [ -n "$ANCIEN" ] && chemin_sur "$ANCIEN" && [ -d "$ANCIEN" ] && [ ! -L "$ANCIEN" ]; then
+    if existe "$ANCIEN/app" && ! existe "$APP"; then
+      if mv -- "$ANCIEN/app" "$APP" 2>/dev/null; then
+        printf "  L'installation est coupée : l'ancienne version de Léo est remise en place.\n" >&2
+      fi
+    fi
+    if existe "$ANCIEN/app" && ! existe "$APP"; then
+      printf "  L'ancienne version de Léo est gardée dans %s\n" "$ANCIEN" >&2
+    else
+      rm -rf -- "$ANCIEN"
+    fi
+  fi
+  if [ -n "$NOUVEAU" ] && chemin_sur "$NOUVEAU" && [ -d "$NOUVEAU" ] && [ ! -L "$NOUVEAU" ]; then rm -rf -- "$NOUVEAU"; fi
+  if [ -n "$TMP" ] && [ -d "$TMP" ]; then rm -rf -- "$TMP"; fi
 }
 
 # Met un texte entre apostrophes pour le shell (un chemin avec espaces ou guillemets reste intact).
@@ -48,22 +81,81 @@ entre_apostrophes() {
   printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
 }
 
-# Vrai si le fichier est une commande « leo » créée par ce script (jamais un lien, jamais celle d'un autre).
+# Vrai si le fichier est une commande « leo » créée par ce script : un vrai fichier (jamais un lien)
+# dont la 2e ligne est exactement LIGNE_MARQUE.
 est_notre_lanceur() {
-  [ -f "$1" ] && [ ! -L "$1" ] && grep -q "$MARQUE" "$1" 2>/dev/null
+  [ -f "$1" ] && [ ! -L "$1" ] && [ "$(sed -n 2p "$1" 2>/dev/null)" = "$LIGNE_MARQUE" ]
+}
+
+absolu() { case $1 in /*) return 0 ;; esac; return 1; }
+
+# Retire toutes les barres « / » de fin (« / » seul devient vide).
+sans_barre_finale() {
+  v=$1
+  while :; do
+    case $v in */) v=${v%/} ;; *) break ;; esac
+  done
+  printf '%s' "$v"
+}
+
+verifier_root() {
+  uid=$(id -u 2>/dev/null || echo '')
+  if [ "$uid" = 0 ] && [ "${DISLEO_ROOT_OK:-}" != 1 ]; then
+    echec "Tu lances cette commande en administrateur (root, ou avec sudo). Léo s'installe pour ton utilisateur, sans sudo : relance-la sans sudo, depuis ton compte habituel. (Pour vraiment l'installer pour root : DISLEO_ROOT_OK=1.)"
+  fi
 }
 
 preparer_chemins() {
   [ -n "${HOME:-}" ] || echec "Je ne trouve pas ton dossier personnel (la variable HOME est vide)."
-  BASE="${DISLEO_DOSSIER:-${XDG_DATA_HOME:-$HOME/.local/share}}"
-  BASE="${BASE%/}"
-  [ -n "$BASE" ] || echec "Dossier d'installation vide : par prudence, je ne fais rien."
-  APP="$BASE/disleo/app"
-  BIN="${DISLEO_BIN:-$HOME/.local/bin}"
-  BIN="${BIN%/}"
-  [ -n "$BIN" ] || echec "Dossier de la commande « leo » vide : par prudence, je ne fais rien."
+  if [ -n "${DISLEO_DOSSIER:-}" ]; then
+    BASE=$DISLEO_DOSSIER
+  elif [ -n "${XDG_DATA_HOME:-}" ] && absolu "$XDG_DATA_HOME"; then
+    BASE=$XDG_DATA_HOME
+  else
+    BASE=$HOME/.local/share
+  fi
+  absolu "$BASE" || echec "Le dossier d'installation doit être un chemin complet, qui commence par « / » (reçu : « $BASE »)."
+  BASE=$(sans_barre_finale "$BASE")
+  [ -n "$BASE" ] || echec "Je n'installe pas Léo à la racine du disque (« / ») : choisis un autre dossier, par exemple DISLEO_DOSSIER=\"\$HOME/.local/share\"."
+  DL="$BASE/disleo"
+  APP="$DL/app"
+  BIN=${DISLEO_BIN:-$HOME/.local/bin}
+  absolu "$BIN" || echec "Le dossier de la commande « leo » (DISLEO_BIN) doit être un chemin complet, qui commence par « / » (reçu : « $BIN »)."
+  BIN=$(sans_barre_finale "$BIN")
+  [ -n "$BIN" ] || echec "Je ne mets pas la commande « leo » à la racine du disque (« / ») : choisis un autre dossier pour DISLEO_BIN."
   LANCEUR="$BIN/leo"
   garde "$APP"
+  verifier_dossier_leo
+}
+
+# Le dossier « …/disleo » doit être un vrai dossier (ou absent) : jamais un lien symbolique, qui ferait
+# remplacer ou supprimer des fichiers ailleurs que prévu.
+verifier_dossier_leo() {
+  if [ -L "$DL" ]; then
+    echec "$DL est un lien symbolique : par prudence, je ne touche à rien. Remplace-le par un vrai dossier, ou choisis un autre dossier avec DISLEO_DOSSIER."
+  fi
+  if [ -e "$DL" ] && [ ! -d "$DL" ]; then
+    echec "$DL existe mais ce n'est pas un dossier : par prudence, je ne touche à rien."
+  fi
+}
+
+# Restes d'une installation coupée (.app-nouveau-*, .app-ancien-*) : s'il n'y a plus d'app,
+# l'ancienne version est remise en place ; le reste est supprimé (avec le garde-fou).
+nettoyer_restes() {
+  [ -d "$DL" ] || return 0
+  for reste in "$DL"/.app-ancien-* "$DL"/.app-nouveau-*; do
+    if [ ! -d "$reste" ] || [ -L "$reste" ]; then continue; fi
+    garde "$reste"
+    case ${reste##*/} in
+      .app-ancien-*)
+        if ! existe "$APP" && [ -d "$reste/app" ] && [ ! -L "$reste/app" ]; then
+          mv -- "$reste/app" "$APP" || echec "Je n'ai pas pu remettre en place la version gardée dans $reste."
+          dire "J'ai remis en place la version de Léo d'une installation coupée."
+        fi
+        ;;
+    esac
+    rm -rf -- "$reste"
+  done
 }
 
 verifier_node() {
@@ -87,8 +179,8 @@ telecharger() {
     curl -fsSL --proto '=https' --tlsv1.2 --retry 2 -o "$archive" "$url" ||
       echec "Le téléchargement n'a pas marché. Vérifie ta connexion internet, puis relance cette commande."
   elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$archive" "$url" ||
-      echec "Le téléchargement n'a pas marché. Vérifie ta connexion internet, puis relance cette commande."
+    wget -q --https-only -O "$archive" "$url" ||
+      echec "Le téléchargement n'a pas marché (il faut un wget qui connaît --https-only, ou curl). Vérifie ta connexion internet, puis relance cette commande."
   else
     echec "Il me faut curl ou wget pour télécharger Léo. Installe l'un des deux, puis relance cette commande."
   fi
@@ -107,25 +199,56 @@ trouver_source() {
 }
 
 ecrire_lanceur() {
-  if [ -e "$LANCEUR" ] || [ -L "$LANCEUR" ]; then
+  if existe "$LANCEUR"; then
     if ! est_notre_lanceur "$LANCEUR"; then
       dire "Une autre commande « leo » existe déjà dans $BIN : je n'y touche pas."
       dire "Pour lancer Léo : node $(entre_apostrophes "$APP/bin/leo.mjs") tableau"
       return 1
     fi
   fi
-  provisoire="$BIN/.leo-nouveau-$$"
-  if mkdir -p -- "$BIN" && {
+  provisoire=""
+  # Le fichier provisoire est créé par mktemp (nom unique, jamais un lien existant), puis renommé d'un coup.
+  if mkdir -p -- "$BIN" && provisoire=$(mktemp "$BIN/.leo-nouveau-XXXXXX" 2>/dev/null) && [ -n "$provisoire" ] && {
     printf '#!/bin/sh\n'
-    printf '# %s : commande « leo » de Dis Léo, créée par install.sh (retirée par install.sh --desinstaller).\n' "$MARQUE"
+    printf '%s\n' "$LIGNE_MARQUE"
     printf 'exec node %s "$@"\n' "$(entre_apostrophes "$APP/bin/leo.mjs")"
   } >"$provisoire" && chmod 755 "$provisoire" && mv -f -- "$provisoire" "$LANCEUR"; then
     return 0
   fi
-  rm -f -- "$provisoire" 2>/dev/null || true
+  if [ -n "$provisoire" ]; then rm -f -- "$provisoire" 2>/dev/null || true; fi
   dire "Je n'ai pas pu créer la commande « leo » dans $BIN."
   dire "Pour lancer Léo : node $(entre_apostrophes "$APP/bin/leo.mjs") tableau"
   return 1
+}
+
+# Remplace l'app sans jamais rester sans rien : la nouvelle version est d'abord copiée à côté,
+# l'ancienne est mise de côté, la nouvelle prend sa place, puis seulement l'ancienne est supprimée.
+mettre_en_place() {
+  mkdir -p -- "$DL"
+  verifier_dossier_leo
+  nettoyer_restes
+  NOUVEAU=$(mktemp -d "$DL/.app-nouveau-XXXXXX") || echec "Je n'ai pas pu créer de dossier provisoire dans $DL."
+  garde "$NOUVEAU"
+  cp -R -- "$SOURCE" "$NOUVEAU/app" || echec "Je n'ai pas pu copier Léo dans $DL (place sur le disque ?). Rien n'est changé."
+  if existe "$APP"; then
+    garde "$APP"
+    ANCIEN=$(mktemp -d "$DL/.app-ancien-XXXXXX") || echec "Je n'ai pas pu créer de dossier provisoire dans $DL. Rien n'est changé."
+    garde "$ANCIEN"
+    mv -- "$APP" "$ANCIEN/app" || echec "Je n'ai pas pu mettre l'ancienne version de côté. Rien n'est changé."
+  fi
+  if ! mv -- "$NOUVEAU/app" "$APP"; then
+    if [ -n "$ANCIEN" ] && mv -- "$ANCIEN/app" "$APP"; then
+      echec "Je n'ai pas pu mettre la nouvelle version en place : l'ancienne est remise, Léo marche comme avant."
+    fi
+    echec "Je n'ai pas pu mettre la nouvelle version en place."
+  fi
+  rmdir -- "$NOUVEAU" 2>/dev/null || true
+  NOUVEAU=""
+  if [ -n "$ANCIEN" ]; then
+    garde "$ANCIEN"
+    rm -rf -- "$ANCIEN"
+    ANCIEN=""
+  fi
 }
 
 installer() {
@@ -142,13 +265,7 @@ installer() {
   trouver_source
 
   dire "J'installe Léo dans $APP"
-  mkdir -p -- "$BASE/disleo"
-  NOUVEAU="$BASE/disleo/.app-nouveau-$$"
-  cp -R -- "$SOURCE" "$NOUVEAU"
-  garde "$APP"
-  if [ -e "$APP" ] || [ -L "$APP" ]; then rm -rf -- "$APP"; fi
-  mv -- "$NOUVEAU" "$APP"
-  NOUVEAU=""
+  mettre_en_place
 
   lanceur_ok=1
   ecrire_lanceur || lanceur_ok=0
@@ -181,8 +298,9 @@ installer() {
 }
 
 desinstaller() {
+  nettoyer_restes   # restes d'une installation coupée
   garde "$APP"
-  if [ -e "$APP" ] || [ -L "$APP" ]; then
+  if existe "$APP"; then
     rm -rf -- "$APP"
     dire "Léo est retiré de $APP"
   else
@@ -191,10 +309,10 @@ desinstaller() {
   if est_notre_lanceur "$LANCEUR"; then
     rm -f -- "$LANCEUR"
     dire "Commande « leo » retirée de $BIN"
-  elif [ -e "$LANCEUR" ] || [ -L "$LANCEUR" ]; then
+  elif existe "$LANCEUR"; then
     dire "La commande « leo » de $BIN n'a pas été créée par ce script : je n'y touche pas."
   fi
-  rmdir -- "$BASE/disleo" 2>/dev/null || true   # seulement s'il est vide
+  rmdir -- "$DL" 2>/dev/null || true   # seulement s'il est vide
   dire "Tes réglages et la mémoire de Léo sont gardés dans ~/.disleo (supprime ce dossier toi-même si tu n'en veux plus)."
 }
 
@@ -215,6 +333,7 @@ principal() {
   trap 'exit 1' HUP INT TERM
   printf '\n'
   dire "Dis Léo — il prépare, tu décides, il fait."
+  verifier_root
   preparer_chemins
   "$action"
 }

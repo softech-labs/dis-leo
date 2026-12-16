@@ -60,7 +60,8 @@ try {
         if (process.env.MANDAT_OUVRIR && !process.env.MANDAT_SANS_NAVIGATEUR) { const { ouvrir } = await import('../src/navigateur.mjs'); ouvrir(url); }
       } catch (e) {
         if (e.code !== 'EADDRINUSE') throw e;
-        console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : $env:PORT=4748; leo tableau`);
+        const astuce = process.platform === 'win32' ? '$env:PORT=4748; leo tableau' : 'PORT=4748 leo tableau';
+        console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : ${astuce}`);
         process.exit(1);
       }
     }
