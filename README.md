@@ -19,11 +19,15 @@ Dis Léo est un assistant personnel qui fait les corvées à ta place. Léo pré
 | **Préparer LinkedIn** | Des brouillons de posts, de relances et de messages, des conseils pour ton profil | Il copie le texte et ouvre la page : c'est toi qui cliques sur Publier ou Envoyer |
 
 **La règle d'or : rien n'est publié, envoyé, supprimé ou déplacé sans ton oui.**
-Ce que Léo déplace et ce qu'il archive dans Gmail s'annule : dis « remets comme avant ». Deux choses ne se défont pas : la suppression définitive d'un fichier (jamais proposée par défaut, elle demande deux clics) et une demande de désabonnement déjà envoyée.
+Pour ces trois corvées, ce que Léo déplace et ce qu'il archive dans Gmail s'annule : dis « remets comme avant ». Deux choses ne se défont pas : la suppression définitive d'un fichier (jamais proposée par défaut, elle demande deux clics) et une demande de désabonnement déjà envoyée.
+
+En dehors de ces corvées, d'autres actions acceptées ne s'annulent pas non plus : un fichier écrit ou une commande lancée par une IA via MCP (un fichier remplacé l'est sans copie de sauvegarde), une publication, un brouillon déposé dans ta boîte mail, un projet créé. Lis bien la carte avant de dire oui.
 
 Pour LinkedIn, Léo ne clique jamais à ta place (ni « J'aime », ni invitation) : LinkedIn l'interdit. Et il ne relance jamais quelqu'un qui ne t'a jamais répondu.
 
 ## Installer sous Windows
+
+`DisLeo-Setup.exe` n'est pas encore publié en téléchargement. Quand il le sera, il sera sur la page Releases du dépôt. En attendant, fabrique-le toi-même sous Windows avec `npm run installateur` (voir plus bas).
 
 1. Double-clique sur **`DisLeo-Setup.exe`**.
 2. C'est tout. Léo s'installe dans ton dossier (pas besoin d'être administrateur), télécharge Node.js s'il manque, crée l'icône « Dis Léo » sur le Bureau, se lance au démarrage de Windows et s'ouvre dans ton navigateur.
@@ -66,7 +70,7 @@ Variables d'environnement :
 
 | Variable | Effet |
 | --- | --- |
-| `PORT` | Port du tableau (4747 par défaut) |
+| `PORT` | Port du tableau (4747 par défaut). Attention : l'extension de navigateur et `leo cle-mcp` supposent le port 4747 |
 | `DISLEO_DIR` | Dossier de données (par défaut `~/.disleo` ; l'ancien `MANDAT_DIR` marche encore) |
 | `MANDAT_OUVRIR` | Ouvre le navigateur au lancement du tableau |
 | `MANDAT_SANS_NAVIGATEUR` | N'ouvre jamais le navigateur (utilisé au démarrage de Windows) |
@@ -75,7 +79,9 @@ Fabriquer l'installateur (sous Windows) : `npm run installateur` crée `dist/Dis
 
 ### Tes données
 
-Tout est dans `~/.disleo` (ou dans `DISLEO_DIR`). L'ancien dossier `~/.mandat` est renommé tout seul. Au premier lancement, Léo crée `config.json` :
+Tout est dans `~/.disleo` (ou dans `DISLEO_DIR`). L'ancien dossier `~/.mandat` est renommé tout seul. Tes réglages et tes secrets y sont gardés **en clair**, sur ton PC : `config.json` (réglages, identifiant OAuth Gmail, clé Postiz), `cles.json` (clés des cerveaux en ligne), `courriel.json` (mot de passe d'application IMAP), `gmail.json` (jeton de connexion Gmail), `mcp.json` (clé MCP). Ils ne vont jamais dans le dépôt. Ne synchronise pas ce dossier, ne le partage pas et ne le mets pas dans git.
+
+Au premier lancement, Léo crée `config.json` :
 
 ```json
 {
@@ -98,15 +104,16 @@ Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :
 - **`workers-ai`** : quota gratuit de Cloudflare (il faut `ia.compte` et la variable `CLOUDFLARE_API_TOKEN`).
 - **`aucune`** : mode sans IA, 0 jeton, règles seulement.
 
-Par défaut, le moteur local passe avant les cerveaux en ligne. Une clé ou un mot de passe est masqué avant tout envoi à un cerveau.
+Par défaut, le moteur local passe avant les cerveaux en ligne. Léo masque les clés, mots de passe, cartes et IBAN qu'il reconnaît (fonction `masquer` de [`src/memoire.mjs`](src/memoire.mjs)) ; il ne les reconnaît pas tous, alors ne colle jamais un secret dans une demande.
 
 ### Les connecteurs
 
-- **Gmail (trier)** : crée dans Google Cloud Console un identifiant OAuth de type « Application de bureau » et active l'API Gmail. Ajoute `"mails": { "clientId": "...", "clientSecret": "..." }` dans `config.json`, puis lance `leo connecter-gmail`.
+- **Gmail (trier)** : crée dans Google Cloud Console un identifiant OAuth de type « Application de bureau » et active l'API Gmail. Ajoute `"mails": { "clientId": "...", "clientSecret": "..." }` dans `~/.disleo/config.json` (jamais dans le dépôt), puis lance `leo connecter-gmail`. Le jeton de connexion est gardé dans `~/.disleo/gmail.json`.
 - **Boîte mail par IMAP** (Gmail, Outlook, Yahoo) : avec un « mot de passe d'application », Léo voit tes derniers mails (expéditeur, objet, date) et dépose des brouillons. Il n'envoie jamais : tu cliques sur Envoyer. Voir [`src/courriel.mjs`](src/courriel.mjs).
 - **LinkedIn** : brouillons copiés dans le presse-papiers ; tu publies toi-même.
 - **Postiz** : un compte pour programmer tes posts (TikTok, YouTube, Instagram, Facebook, LinkedIn, X…). Chaque publication demande son oui.
-- **Zapier** (par MCP) et **GitHub** : voir [`src/connecteurs.mjs`](src/connecteurs.mjs).
+- **Zapier** (par MCP) : voir [`src/connecteurs.mjs`](src/connecteurs.mjs).
+- **GitHub** : prévu, pas encore branché (une simple entrée du catalogue, aucun appel à GitHub).
 
 ### L'extension de navigateur
 
@@ -114,7 +121,10 @@ Le dossier [`extension/`](extension/) contient une extension Manifest V3 (Chrome
 
 ### MCP : brancher tes autres IA
 
-Léo parle le MCP. Une IA (Claude Desktop, Qwen Code, Cursor, ChatGPT…) peut lui demander d'agir sur ton PC. Léo expose **32 outils** (liste dans [`src/outils.mjs`](src/outils.mjs)). Ceux qui agissent sur ta machine créent une carte et attendent ton oui sur le tableau : `leo_creer_projet`, `leo_ecrire_fichier`, `leo_executer`, `leo_examiner`, `leo_routine`, et `leo_utiliser_outil` pour une action.
+Léo parle le MCP. Une IA (Claude Desktop, Qwen Code, Cursor, ChatGPT…) peut lui demander d'agir sur ton PC. Léo expose **32 outils** (liste dans [`src/outils.mjs`](src/outils.mjs)). La plupart lisent seulement.
+
+- **Passent par une carte et attendent ton oui** : `leo_creer_projet`, `leo_ecrire_fichier`, `leo_executer`, `leo_examiner`, `leo_routine`, et `leo_utiliser_outil` pour une action. `leo_proposer_outil` montre une recommandation sur une carte : rien n'est installé sans ton accord.
+- **Agissent tout de suite, sans carte** : `leo_ouvrir_dans_editeur` (ouvre un fichier dans VS Code), `leo_mission` (lance des agents en ligne de commande, comme Codex ou Claude Code, dans un dossier temporaire vide), `leo_retenir` (ajoute une leçon au carnet), `leo_prospect_maj` (ajoute ou modifie un contact suivi), `leo_profil_mettre_a_jour` (modifie ton profil ; une carte te permet ensuite d'annuler).
 
 Une IA ne touche qu'aux dossiers que tu déclares dans `config.json` :
 
@@ -128,7 +138,9 @@ IA installée sur le PC (ajoute dans sa configuration MCP) :
 { "mcpServers": { "dis-leo": { "command": "node", "args": ["C:\\chemin\\vers\\dis-leo\\bin\\leo.mjs", "mcp"] } } }
 ```
 
-IA dans le cloud (ChatGPT) : rends le tableau joignable avec un tunnel HTTP (par exemple `cloudflared tunnel --url http://127.0.0.1:4747`), puis donne l'adresse affichée par `leo cle-mcp`. Le tunnel n'ouvre que `/mcp` : le tableau et l'API `/api/*` refusent les demandes venues d'un tunnel. Préfère la clé dans l'en-tête `Authorization: Bearer <clé>` ; la clé dans l'adresse (`/mcp/<clé>`) se refuse avec `"mcp": { "cleDansAdresse": false }`. Ne partage jamais la clé.
+IA dans le cloud (ChatGPT) : rends le tableau joignable avec un tunnel HTTP (par exemple `cloudflared tunnel --url http://127.0.0.1:4747`), puis donne l'adresse affichée par `leo cle-mcp`. Avec un tunnel HTTP (`cloudflared`, `ngrok http`), seul `/mcp` répond : le tableau et l'API `/api/*` reconnaissent les en-têtes de relais et le nom d'hôte du tunnel, et refusent la demande. N'utilise jamais un tunnel TCP brut (`ssh -R`, `ngrok tcp`) : il n'ajoute pas ces en-têtes et ouvrirait tout le tableau.
+
+Préfère la clé dans l'en-tête `Authorization: Bearer <clé>` ; la clé dans l'adresse (`/mcp/<clé>`) se refuse avec `"mcp": { "cleDansAdresse": false }`. La clé MCP donne accès en lecture, sans carte, aux espaces autorisés (et aux outils qui agissent tout de suite, voir plus haut). Ne la partage jamais. Si elle a fuité : supprime `~/.disleo/mcp.json` et relance Léo ; il crée une nouvelle clé et l'ancienne ne marche plus.
 
 ### Tests et éval
 
@@ -151,4 +163,4 @@ Lis [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Dis Léo est sous licence [AGPL-3.0-or-later](LICENSE). Tu peux l'utiliser, le modifier et le partager. Si tu proposes une version modifiée comme service en ligne, tu dois aussi partager ton code. Composants tiers et copyright : [NOTICE](NOTICE).
+Dis Léo est sous licence [AGPL-3.0-or-later](LICENSE). Tu peux l'utiliser, le modifier et le partager. Si tu partages une version modifiée, tu partages aussi son code sous la même licence. Si tu proposes une version modifiée comme service en ligne, tu dois aussi partager ton code. Composants tiers et copyright : [NOTICE](NOTICE).

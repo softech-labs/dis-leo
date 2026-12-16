@@ -26,7 +26,7 @@ La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) doit être 
 
 - **Node.js ESM, zéro dépendance.** Pas de `npm install` pour faire tourner Léo. Tout reste sur le PC de l'utilisateur.
 - **L'utilisateur décide toujours.** Léo ne publie, n'envoie, ne supprime et ne paie rien sans son oui.
-- **Aucun secret.** Aucune clé, aucun mot de passe dans le code, les logs ou les commits. Aucun nom ni réglage personnel écrit en dur (un test le vérifie).
+- **Aucun secret.** Aucune clé, aucun mot de passe dans le code, les logs ou les commits. Aucun nom ni réglage personnel écrit en dur (un test vérifie quelques noms connus, pas tout : relis-toi).
 - **L'interface** est `public/tableau.html` (HTML, CSS, JavaScript sans framework), avec quelques fichiers servis par Léo lui-même depuis `public/`. Elle est servie avec une CSP : aucun script, aucune police, aucune feuille de style venant d'un autre site.
 - **Le style** : blanc, gris clair, vert naturel. Jamais de violet ni de jaune vif.
 - **100 % des tests passent** (`npm test`).

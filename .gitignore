@@ -5,6 +5,7 @@ node_modules/
 *.pem
 *.key
 _corbeille_mandat/
+_corbeille_leo/
 .essai-claude.mjs
 .seed-claude.mjs
 dist/

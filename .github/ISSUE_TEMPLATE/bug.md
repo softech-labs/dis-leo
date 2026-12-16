@@ -23,5 +23,5 @@ labels: bug
 
 - Système (Windows 10, Windows 11, Linux, macOS…) :
 - Version de Node (`node -v`) :
-- Version de Dis Léo (`leo version`) :
+- Version de Dis Léo (`leo version`, ou en bas des Paramètres du tableau) :
 - Installé avec `DisLeo-Setup.exe` ou en mode développeur :

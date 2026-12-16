@@ -19,8 +19,8 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    Copyright 2020 The Archivo Project Authors
    (https://github.com/Omnibus-Type/Archivo)
    Licence : SIL Open Font License (OFL), version 1.1
-   (https://openfontlicense.org). Les métadonnées des fichiers renvoient
-   à l'OFL.
+   (https://openfontlicense.org). Le texte complet de la licence est dans
+   public/OFL.txt. Les métadonnées des fichiers renvoient aussi à l'OFL.
 
 2. Remotion (dans src/studio-modele/)
    src/studio-modele/ est un modèle de projet de montage vidéo. Les paquets
@@ -31,6 +31,15 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    licence libre au sens de l'AGPL : elle peut demander une licence payante
    pour certaines entreprises. Lis ses conditions sur https://www.remotion.dev
    avant de t'en servir. React et React DOM sont sous licence MIT.
+
+   Les fichiers de src/studio-modele/src/ (Montage.jsx, Racine.jsx,
+   Presentation.jsx, index.jsx) importent Remotion. Le statut de ces fichiers
+   est une décision du mainteneur, pas encore prise.
+
+   Pour les sous-titres, src/studio.mjs ajoute aussi à la volée, dans le
+   dossier du montage, deux paquets qui ne sont pas livrés dans ce dépôt :
+   - @remotion/whisper-webgpu (licence déclarée sur npm : MIT) ;
+   - @huggingface/transformers (licence Apache-2.0).
 
 3. Node.js
    L'installateur Windows (installateur/installer.ps1) télécharge Node.js
