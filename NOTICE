@@ -1,0 +1,48 @@
+Dis Léo
+Copyright (C) 2026 Leonel Maken
+
+Ce programme est un logiciel libre, sous licence GNU Affero General Public
+License, version 3 ou (à ton choix) toute version ultérieure
+(SPDX : AGPL-3.0-or-later). Le texte complet est dans le fichier LICENSE.
+
+Il est fourni SANS AUCUNE GARANTIE, dans les limites permises par la loi.
+Voir le fichier LICENSE pour les détails.
+
+-------------------------------------------------------------------------------
+Composants tiers
+-------------------------------------------------------------------------------
+
+Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
+
+1. Police Archivo
+   Fichiers : public/archivo-latin.woff2, public/archivo-latin-ext.woff2
+   Copyright 2020 The Archivo Project Authors
+   (https://github.com/Omnibus-Type/Archivo)
+   Licence : SIL Open Font License (OFL), version 1.1
+   (https://openfontlicense.org). Le texte complet de la licence est dans
+   public/OFL.txt. Les métadonnées des fichiers renvoient aussi à l'OFL.
+
+2. Remotion (dans src/studio-modele/)
+   src/studio-modele/ est un modèle de projet de montage vidéo. Les paquets
+   qu'il déclare (remotion, @remotion/cli, @remotion/captions, react,
+   react-dom) ne sont pas livrés dans ce dépôt : ils sont téléchargés depuis
+   npm seulement quand Léo Studio prépare un montage.
+   Remotion a sa propre licence (« Remotion License »), qui n'est pas une
+   licence libre au sens de l'AGPL : elle peut demander une licence payante
+   pour certaines entreprises. Lis ses conditions sur https://www.remotion.dev
+   avant de t'en servir. React et React DOM sont sous licence MIT.
+
+   Les fichiers de src/studio-modele/src/ (Montage.jsx, Racine.jsx,
+   Presentation.jsx, index.jsx) importent Remotion. Le statut de ces fichiers
+   est une décision du mainteneur, pas encore prise.
+
+   Pour les sous-titres, src/studio.mjs ajoute aussi à la volée, dans le
+   dossier du montage, deux paquets qui ne sont pas livrés dans ce dépôt :
+   - @remotion/whisper-webgpu (licence déclarée sur npm : MIT) ;
+   - @huggingface/transformers (licence Apache-2.0).
+
+3. Node.js
+   L'installateur Windows (installateur/installer.ps1) télécharge Node.js
+   depuis https://nodejs.org quand il n'est pas déjà sur le PC. Node.js n'est
+   pas inclus dans ce dépôt ; il reste sous sa propre licence
+   (https://github.com/nodejs/node/blob/main/LICENSE).
