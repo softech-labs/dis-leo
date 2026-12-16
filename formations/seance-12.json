@@ -1,0 +1,40 @@
+{
+  "seance": 12,
+  "date": "2026-12-16",
+  "sujet": "Installation en une commande (Windows, macOS, Linux) et installateur Windows plus sûr",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Fais d'abord les parties qui ne dépendent pas des choix du mainteneur, et pose-lui les choix en même temps : il ne reste jamais à attendre.",
+        "Un nom encore inconnu (organisation, dépôt) va dans une seule constante, avec un test qui vérifie qu'elle est la même partout.",
+        "Une commande qui télécharge et lance du code doit le dire clairement dans le README, et donner la voie « lis le script avant »."
+      ],
+      "piege": "La vérification d'empreinte de Node était écrite mais jamais exécutée : la CI avait déjà Node, donc ce chemin ne tournait pas.",
+      "exemple": "Séance 12 : une étape CI retire Node du PATH pour forcer le téléchargement et la vérification, et une autre donne un faux zip qui doit être refusé."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Un script d'installation se teste pour de vrai, sans réseau : archive locale, dossier personnel temporaire, installation, réinstallation, désinstallation.",
+        "Coupe le script au pire moment (un faux mv qui échoue, Ctrl-C) : l'ancienne version doit rester utilisable.",
+        "Préfère un test qui lance le script à une regex qui recopie son code : un simple reformatage ne doit pas casser le test."
+      ],
+      "piege": "install.sh effaçait l'ancienne version avant de mettre la nouvelle : un Ctrl-C à ce moment laissait Léo sans aucune version.",
+      "exemple": "Maintenant : la nouvelle version est préparée à côté, échangée, puis l'ancienne est supprimée ; en cas d'échec, l'ancienne est remise."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Toute suppression récursive est bornée : chemin complet, nom attendu, jamais la racine, le profil ou un dossier qui contient les données de Léo.",
+        "Un dossier peut être un lien ou une jonction : retire le lien seul, ne suis jamais sa cible.",
+        "Une empreinte prise sur le même serveur prouve que le fichier n'a pas été abîmé en route, pas qu'il est authentique : ne promets pas plus."
+      ],
+      "piege": "Avec un dossier d'installation égal au profil Windows, la désinstallation aurait effacé tout le profil, données de Léo comprises.",
+      "exemple": "La CI lance l'installateur avec le profil comme dossier : il doit refuser, et rien ne doit bouger."
+    }
+  ]
+}
