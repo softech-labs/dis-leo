@@ -45,7 +45,13 @@ try {
     // Léo tourne déjà (lancé au démarrage, ou dans une autre fenêtre) : on ouvre juste la page.
     if (await leoTourne(port)) {
       console.log(`Léo tourne déjà : http://127.0.0.1:${port} (je l’ouvre dans ton navigateur).`);
-      if (process.platform === 'win32' && !process.env.MANDAT_SANS_NAVIGATEUR) (await import('node:child_process')).execFile('cmd', ['/c', 'start', '', `http://127.0.0.1:${port}`], { windowsHide: true }, () => {});
+      const adresse = `http://127.0.0.1:${port}`;
+      if (process.env.MANDAT_SANS_NAVIGATEUR) { /* on n'ouvre rien */ }
+      else if (process.platform === 'win32') (await import('node:child_process')).execFile('cmd', ['/c', 'start', '', adresse], { windowsHide: true }, () => {});
+      else { // macOS, Linux : le même ouvreur que le reste de Léo (open / xdg-open)
+        const { ouvrir } = await import('../src/navigateur.mjs');
+        if (!(await ouvrir(adresse)).ouvert) console.log('Je n’ai pas pu ouvrir ton navigateur : copie l’adresse ci-dessus.');
+      }
     } else {
       try {
         (await import('../src/journal.mjs')).brancherProcessus(); // les pannes imprévues vont dans le journal
@@ -54,7 +60,8 @@ try {
         if (process.env.MANDAT_OUVRIR && !process.env.MANDAT_SANS_NAVIGATEUR) { const { ouvrir } = await import('../src/navigateur.mjs'); ouvrir(url); }
       } catch (e) {
         if (e.code !== 'EADDRINUSE') throw e;
-        console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : $env:PORT=4748; leo tableau`);
+        const astuce = process.platform === 'win32' ? '$env:PORT=4748; leo tableau' : 'PORT=4748 leo tableau';
+        console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : ${astuce}`);
         process.exit(1);
       }
     }

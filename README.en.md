@@ -12,6 +12,42 @@ Dis Léo is a personal assistant that does your chores for you. Léo prepares th
 
 The app itself is in French today.
 
+## Install
+
+<!-- A RETIRER when the public repository softech-labs/dis-leo is online: -->
+> The public repository is coming soon: these commands will work as soon as it is online.
+<!-- /A RETIRER -->
+
+**Windows**: open PowerShell, paste this line, then press Enter.
+
+```powershell
+irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
+```
+
+TLS or SSL error on an older Windows? Paste this line instead (it turns on TLS 1.2 before downloading):
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
+```
+
+**macOS and Linux**: you need Node.js 22 or later (from [nodejs.org](https://nodejs.org)). Open a terminal, then:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
+```
+
+Then type `leo tableau` to start.
+
+**Good to know**: this command downloads and runs the code of the `main` branch as is, with no checksum: any change published on `main` reaches everyone who installs afterwards. To read it first: download [`install.sh`](install.sh) or [`install.ps1`](install.ps1), read it (it then downloads the rest of the code from `main`, also with no checksum), then run it (`sh install.sh` on macOS and Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` on Windows).
+
+No administrator rights needed. On Windows, Léo downloads Node.js if it is missing, creates the « Dis Léo » icon and starts with Windows. On macOS and Linux, he does not start on his own at login.
+
+Running the command again updates Léo. To uninstall:
+- **Windows**: Settings > Apps > Dis Léo > Uninstall (or `desinstaller.ps1` in Léo's folder);
+- **macOS and Linux**: `curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh -s -- --desinstaller`
+
+Your settings and Léo's memory, in `~/.disleo` (by default), are kept.
+
 ## Three chores Léo does for you
 
 | Chore | What Léo prepares | What he does after your yes |
@@ -27,7 +63,7 @@ Outside these chores, other accepted actions cannot be undone either: a file wri
 
 On LinkedIn, Léo never clicks for you (no likes, no invitations): LinkedIn forbids it. And he never follows up with someone who has never answered you.
 
-## Install on Windows
+## Another way on Windows: `DisLeo-Setup.exe`
 
 `DisLeo-Setup.exe` is not published as a download yet. When it is, it will be on the repository's Releases page. Until then, build it yourself on Windows with `npm run installateur` (see below).
 

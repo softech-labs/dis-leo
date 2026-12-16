@@ -10,6 +10,42 @@ Dis Léo est un assistant personnel qui fait les corvées à ta place. Léo pré
 - **Rien à installer en plus.** Léo n'a besoin que de Node.js. Aucune autre dépendance.
 - **L'IA est une option.** Sans IA, Léo marche avec des règles simples.
 
+## Installer
+
+<!-- A RETIRER quand le dépôt public softech-labs/dis-leo est en ligne : -->
+> Le dépôt public arrive bientôt : ces commandes marcheront dès qu'il sera en ligne.
+<!-- /A RETIRER -->
+
+**Windows** : ouvre PowerShell, colle cette ligne, puis Entrée.
+
+```powershell
+irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
+```
+
+Erreur TLS ou SSL sur un Windows ancien ? Colle plutôt cette ligne (elle active TLS 1.2 avant de télécharger) :
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
+```
+
+**macOS et Linux** : il faut Node.js 22 ou plus (sur [nodejs.org](https://nodejs.org)). Ouvre un terminal, puis :
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
+```
+
+Ensuite, tape `leo tableau` pour démarrer.
+
+**À savoir** : cette commande télécharge et lance le code de la branche `main` tel quel, sans empreinte : tout changement publié sur `main` part chez ceux qui installent ensuite. Pour lire avant : télécharge [`install.sh`](install.sh) ou [`install.ps1`](install.ps1), lis-le (il télécharge ensuite le reste du code de `main`, lui aussi sans empreinte), puis lance-le (`sh install.sh` sous macOS et Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` sous Windows).
+
+Pas besoin d'être administrateur. Sous Windows, Léo télécharge Node.js s'il manque, crée l'icône « Dis Léo » et se lance au démarrage. Sous macOS et Linux, il ne se lance pas tout seul au démarrage.
+
+Relancer la commande met Léo à jour. Pour le désinstaller :
+- **Windows** : Paramètres > Applications > Dis Léo > Désinstaller (ou `desinstaller.ps1` dans le dossier de Léo) ;
+- **macOS et Linux** : `curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh -s -- --desinstaller`
+
+Tes réglages et la mémoire de Léo, dans `~/.disleo` (par défaut), sont gardés.
+
 ## Trois corvées que Léo fait pour toi
 
 | Corvée | Ce que Léo prépare | Ce qu'il fait après ton oui |
@@ -25,7 +61,7 @@ En dehors de ces corvées, d'autres actions acceptées ne s'annulent pas non plu
 
 Pour LinkedIn, Léo ne clique jamais à ta place (ni « J'aime », ni invitation) : LinkedIn l'interdit. Et il ne relance jamais quelqu'un qui ne t'a jamais répondu.
 
-## Installer sous Windows
+## Autre voie sous Windows : `DisLeo-Setup.exe`
 
 `DisLeo-Setup.exe` n'est pas encore publié en téléchargement. Quand il le sera, il sera sur la page Releases du dépôt. En attendant, fabrique-le toi-même sous Windows avec `npm run installateur` (voir plus bas).
 

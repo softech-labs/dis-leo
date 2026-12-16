@@ -1,5 +1,6 @@
 # Tests automatiques : à chaque envoi sur main et à chaque PR, on lance « npm test »
-# sur Linux et sur Windows. Aucun secret, aucune clé : lecture seule.
+# sur Linux et sur Windows, puis on essaie les commandes d'installation (install.ps1 ; install.sh sur macOS)
+# avec une archive locale du code : rien n'est téléchargé. Aucun secret, aucune clé : lecture seule.
 name: Tests
 
 on:
@@ -19,7 +20,7 @@ jobs:
   tests:
     name: ${{ matrix.os }} · Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -33,3 +34,196 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      # Windows seulement : on installe Léo pour de vrai dans un dossier temporaire, puis on le désinstalle.
+      # Sans raccourcis, sans démarrage automatique, sans lancer Léo, sans fenêtre. Le Node du runner (≥ 22) suffit :
+      # rien n'est téléchargé. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
+      # Le script ci-dessous reste sans accents : Windows PowerShell 5.1 peut mal lire l'UTF-8 sans BOM.
+      - name: Installateur Windows (installer puis désinstaller)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'disleo-source'
+          $dossier = Join-Path $env:RUNNER_TEMP 'disleo-installe'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-source.zip'
+          git archive --format=zip -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          Expand-Archive $zip $source -Force
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Installateur en echec (code $LASTEXITCODE)." }
+          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1', 'garde-fous.ps1')) {
+            if (-not (Test-Path (Join-Path $dossier $f))) { throw "Fichier manquant apres installation : $f" }
+          }
+          if (Test-Path (Join-Path $dossier 'node')) { throw 'Node.js telecharge alors que le runner l a deja.' }
+          if (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo' -ErrorAction SilentlyContinue) { throw 'Demarrage automatique cree malgre -SansDemarrage.' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo') { throw 'Entree Applications installees creee malgre -SansRaccourcis.' }
+          if (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) ('Dis L' + [char]0xE9 + 'o.lnk'))) { throw 'Raccourci cree malgre -SansRaccourcis.' }
+          # Temoin : des donnees de Leo qui doivent rester apres la desinstallation silencieuse.
+          $donnees = Join-Path $env:USERPROFILE '.disleo'
+          New-Item -ItemType Directory -Force $donnees | Out-Null
+          $temoin = Join-Path $donnees 'temoin-ci.txt'
+          Set-Content $temoin 'ne pas supprimer'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'desinstaller.ps1') -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
+          if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
+          if (-not (Test-Path $temoin)) { throw 'La desinstallation silencieuse a supprime les donnees de Leo !' }
+          Remove-Item $temoin -Force
+          Write-Host 'Installateur et desinstallateur : OK'
+      # Windows, Node 22 seulement : sans Node dans le PATH (pour cette étape seulement), l'installateur doit
+      # télécharger Node depuis nodejs.org, vérifier son empreinte (SHASUMS256.txt) et le poser dans <Dossier>\node.
+      # D'abord le cas négatif : un faux zip de Node (-ArchiveNode, réservé aux tests) passe la même vérification
+      # et doit être refusé ; seuls index.json et SHASUMS256.txt sont téléchargés pour ce cas.
+      - name: Installateur Windows sans Node (téléchargement de Node vérifié)
+        if: runner.os == 'Windows' && matrix.node == 22
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Node retire du PATH pour cette etape seulement (chaque etape a son propre processus).
+          $env:Path = (($env:Path -split ';') | Where-Object { $_ -and -not [IO.File]::Exists($_.TrimEnd('\') + '\node.exe') }) -join ';'
+          if (Get-Command node -ErrorAction SilentlyContinue) { throw 'node est encore dans le PATH.' }
+          $source = Join-Path $env:RUNNER_TEMP 'disleo-source-sans-node'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-source-sans-node.zip'
+          git archive --format=zip -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          Expand-Archive $zip $source -Force
+          # 1. Cas negatif : un faux zip de Node doit etre refuse (empreinte differente de celle de nodejs.org).
+          $faux = Join-Path $env:RUNNER_TEMP 'faux-node.zip'
+          Set-Content $faux 'ceci n est pas Node.js'
+          $dossierFaux = Join-Path $env:RUNNER_TEMP 'disleo-faux-node'
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossierFaux -SansRaccourcis -SansDemarrage -SansLancer -Silencieux -ArchiveNode $faux
+          if ($LASTEXITCODE -eq 0) { throw 'Un faux zip de Node a ete accepte !' }
+          if (Test-Path (Join-Path $dossierFaux 'node\node.exe')) { throw 'node.exe pose malgre une empreinte fausse.' }
+          if (Test-Path (Join-Path $dossierFaux 'app')) { throw 'L installation a continue apres l echec de la verification.' }
+          if (-not (Test-Path $faux)) { throw 'Le fichier fourni a ete supprime : seule sa copie doit l etre.' }
+          if (@(Get-ChildItem $env:TEMP -Filter 'node-v*-win-*.zip' -ErrorAction SilentlyContinue).Count -gt 0) { throw 'Le zip refuse est reste dans TEMP.' }
+          # 2. Cas normal : Node est telecharge, verifie et pose dans <Dossier>\node.
+          $dossier = Join-Path $env:RUNNER_TEMP 'disleo-sans-node'
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Installateur sans Node en echec (code $LASTEXITCODE)." }
+          $nodePrive = Join-Path $dossier 'node\node.exe'
+          if (-not (Test-Path $nodePrive)) { throw 'node.exe absent apres l installation sans Node.' }
+          if (-not (Get-Content (Join-Path $dossier 'leo.vbs') -Raw).Contains($nodePrive)) { throw 'leo.vbs ne vise pas le Node de Leo.' }
+          $version = (Get-Content (Join-Path $source 'package.json') -Raw | ConvertFrom-Json).version
+          $sortie = (& $nodePrive (Join-Path $dossier 'app\bin\leo.mjs') version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "leo version en echec (code $LASTEXITCODE)." }
+          if ($sortie -notmatch ('^Dis L.+o ' + [regex]::Escape($version) + '$')) { throw "leo version : '$sortie' au lieu de la version $version" }
+          if (@(Get-ChildItem $env:TEMP -Filter 'node-v*-win-*.zip' -ErrorAction SilentlyContinue).Count -gt 0) { throw 'Le zip de Node est reste dans TEMP.' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'desinstaller.ps1') -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
+          if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
+          Write-Host "Installateur sans Node (Node telecharge et verifie, leo version = $version) : OK"
+      # Windows : les garde-fous pour de vrai. L'installateur lance sur le dossier personnel lui-meme doit refuser
+      # (code non nul) sans rien creer ni supprimer dans le profil ; le desinstallateur pose dans un dossier qui
+      # n'est pas une installation de Leo doit refuser (code non nul) sans rien supprimer.
+      - name: Garde-fous Windows (dossier personnel refusé, désinstallation hors installation refusée)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'disleo-source-garde-fous'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-source-garde-fous.zip'
+          git archive --format=zip -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          Expand-Archive $zip $source -Force
+          function Contenu([string]$d) { (@(Get-ChildItem -LiteralPath $d -Force -Name | Sort-Object) -join "`n") }
+          # 1. installer.ps1 -Dossier <profil> : refus, et le profil est identique avant et apres.
+          $profil = $env:USERPROFILE
+          $avant = Contenu $profil
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $profil -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          $code = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($code -eq 0) { throw 'installer.ps1 a accepte le dossier personnel comme dossier d installation !' }
+          $apres = Contenu $profil
+          if ($apres -ne $avant) { throw "Le profil a change malgre le refus.`nAvant :`n$avant`nApres :`n$apres" }
+          foreach ($f in @('leo.vbs', 'app', 'node', 'desinstaller.ps1', 'garde-fous.ps1')) {
+            if (Test-Path -LiteralPath (Join-Path $profil $f)) { throw "Cree dans le profil malgre le refus : $f" }
+          }
+          # 2. desinstaller.ps1 dans un dossier qui n'est pas une installation de Leo : refus, rien n'est supprime.
+          #    a) sans leo.vbs ni app ; b) avec leo.vbs mais sans app\package.json.
+          foreach ($cas in @('sans-rien', 'leo-vbs-seul')) {
+            $faux = Join-Path $env:RUNNER_TEMP "disleo-pas-installe-$cas"
+            New-Item -ItemType Directory -Force $faux | Out-Null
+            Set-Content (Join-Path $faux 'temoin.txt') 'ne pas supprimer'
+            if ($cas -eq 'leo-vbs-seul') { Set-Content (Join-Path $faux 'leo.vbs') 'rem faux' }
+            Copy-Item installateur/desinstaller.ps1, installateur/garde-fous.ps1 $faux
+            $avant = Contenu $faux
+            $ErrorActionPreference = 'Continue'
+            powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $faux 'desinstaller.ps1') -Silencieux
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($code -eq 0) { throw "desinstaller.ps1 a accepte un dossier qui n est pas une installation ($cas) !" }
+            if (-not (Test-Path -LiteralPath $faux)) { throw "Le dossier a ete supprime ($cas) !" }
+            $apres = Contenu $faux
+            if ($apres -ne $avant) { throw "Le dossier a change malgre le refus ($cas).`nAvant :`n$avant`nApres :`n$apres" }
+          }
+          Write-Host 'Garde-fous Windows : OK'
+          # Les deux refus attendus laissent $LASTEXITCODE a 1 : l'etape reussit si on arrive ici.
+          exit 0
+      # Windows : la commande d'installation en une ligne (install.ps1), lancée comme le ferait « irm … | iex »,
+      # avec une archive locale à la place de GitHub. DISLEO_SANS_LANCEMENT=1 (réservé aux tests) :
+      # ni raccourcis, ni démarrage automatique, ni lancement de Léo, ni fenêtre.
+      - name: Commande d'installation Windows (install.ps1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-main.zip'
+          $dossier = Join-Path $env:RUNNER_TEMP 'disleo-commande'
+          git archive --format=zip --prefix=dis-leo-main/ -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          $env:DISLEO_ARCHIVE = $zip
+          $env:DISLEO_DOSSIER = $dossier
+          $env:DISLEO_SANS_LANCEMENT = '1'
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1', 'garde-fous.ps1')) {
+            if (-not (Test-Path (Join-Path $dossier $f))) { throw "Fichier manquant apres install.ps1 : $f" }
+          }
+          if (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo' -ErrorAction SilentlyContinue) { throw 'Demarrage automatique cree malgre DISLEO_SANS_LANCEMENT.' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo') { throw 'Entree Applications installees creee malgre DISLEO_SANS_LANCEMENT.' }
+          $restes = @(Get-ChildItem ([IO.Path]::GetTempPath()) -Directory -Filter 'disleo-*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^disleo-[0-9a-f]{32}$' })
+          if ($restes.Count -gt 0) { throw 'install.ps1 a laisse son dossier temporaire.' }
+          $donnees = Join-Path $env:USERPROFILE '.disleo'
+          New-Item -ItemType Directory -Force $donnees | Out-Null
+          $temoin = Join-Path $donnees 'temoin-ci-commande.txt'
+          Set-Content $temoin 'ne pas supprimer'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'desinstaller.ps1') -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
+          if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
+          if (-not (Test-Path $temoin)) { throw 'La desinstallation a supprime les donnees de Leo !' }
+          Remove-Item $temoin -Force
+          Write-Host 'Commande install.ps1 : OK'
+
+  # macOS : la commande d'installation en une ligne (install.sh), avec une archive locale et un dossier
+  # personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
+  # (Sous Linux, install.sh est déjà essayé pour de vrai par « npm test » : test/install-sh.test.mjs.)
+  commande-unix:
+    name: install.sh · macOS
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Commande d'installation (install.sh)
+        shell: sh
+        run: |
+          set -eu
+          sh -n install.sh
+          tmp=$(mktemp -d)
+          git archive --format=tar.gz --prefix=dis-leo-main/ HEAD > "$tmp/disleo-main.tar.gz"
+          mkdir -p "$tmp/maison/.disleo"
+          echo 'ne pas supprimer' > "$tmp/maison/.disleo/temoin-ci.txt"
+          HOME="$tmp/maison" DISLEO_ARCHIVE="$tmp/disleo-main.tar.gz" DISLEO_DOSSIER="$tmp/share" DISLEO_BIN="$tmp/bin" sh install.sh
+          attendu="Dis Léo $(node -p 'require("./package.json").version')"
+          obtenu=$(HOME="$tmp/maison" "$tmp/bin/leo" version)
+          if [ "$obtenu" != "$attendu" ]; then echo "leo version : « $obtenu » au lieu de « $attendu »"; exit 1; fi
+          HOME="$tmp/maison" DISLEO_DOSSIER="$tmp/share" DISLEO_BIN="$tmp/bin" sh install.sh --desinstaller
+          if [ -e "$tmp/share/disleo/app" ]; then echo 'app est encore là après la désinstallation'; exit 1; fi
+          if [ -e "$tmp/bin/leo" ]; then echo 'la commande leo est encore là après la désinstallation'; exit 1; fi
+          if [ ! -f "$tmp/maison/.disleo/temoin-ci.txt" ]; then echo 'la désinstallation a supprimé les données de Léo !'; exit 1; fi
+          rm -rf "$tmp"
+          echo 'Commande install.sh : OK'

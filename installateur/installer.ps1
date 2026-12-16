@@ -10,7 +10,10 @@ param(
   [switch]$SansRaccourcis,
   [switch]$SansDemarrage,
   [switch]$SansLancer,
-  [switch]$Silencieux
+  [switch]$Silencieux,
+  # Pour les tests : un zip de Node déjà présent, utilisé à la place du téléchargement. Il passe la même
+  # vérification (empreinte SHA-256 publiée par nodejs.org) : un fichier qui ne correspond pas est refusé.
+  [string]$ArchiveNode
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -20,11 +23,35 @@ function Dire($t) { Write-Host "  $t" -ForegroundColor Gray }
 function Etape($n, $t) { Write-Host ""; Write-Host " [$n/5] $t" -ForegroundColor Green }
 function Message($t, $titre = 'Dis Léo', $icone = 'Information') { if (-not $Silencieux) { [void][Windows.Forms.MessageBox]::Show($t, $titre, 'OK', $icone) } }
 
+# Les garde-fous du dossier d'installation (CheminPlein, Test-DossierInterdit, Est-Lien, Supprimer-SansSuivre).
+$gardeFous = Join-Path $PSScriptRoot 'garde-fous.ps1'
+if (-not (Test-Path -LiteralPath $gardeFous -PathType Leaf)) {
+  Write-Host "  Oups : il manque garde-fous.ps1 à côté de l'installateur ($PSScriptRoot). Par prudence, je n'installe rien." -ForegroundColor Red
+  Message "Il manque le fichier garde-fous.ps1 à côté de l'installateur : par prudence, je n'installe rien." 'Dis Léo' 'Warning'
+  exit 1
+}
+. $gardeFous
+
+# On n'installe que dans un dossier nommé « DisLeo », un dossier neuf ou vide, ou un dossier qui contient déjà Léo.
+function Test-DossierAccepte([string]$plein) {
+  if ((Split-Path -Leaf $plein) -eq 'DisLeo') { return $true }
+  if (-not (Test-Path -LiteralPath $plein)) { return $true }
+  if (Test-Path -LiteralPath (Join-Path $plein 'leo.vbs') -PathType Leaf) { return $true }
+  if ((Test-Path -LiteralPath $plein -PathType Container) -and -not (Get-ChildItem -LiteralPath $plein -Force | Select-Object -First 1)) { return $true }
+  return $false
+}
+
 Write-Host ""
 Write-Host "  Dis Léo — il prépare, tu décides, il fait." -ForegroundColor White
 Write-Host "  Installation en cours, ne ferme pas cette fenêtre." -ForegroundColor DarkGray
 
 try {
+  # Le dossier d'installation : vérifié avant tout (la désinstallation supprimera ce dossier en entier).
+  $Dossier = CheminPlein $Dossier
+  $interdit = Test-DossierInterdit $Dossier
+  if ($interdit) { throw "Par prudence, je n'installe pas Léo dans $Dossier : c'est $interdit. Choisis un dossier nommé « DisLeo » ou un dossier vide." }
+  if (-not (Test-DossierAccepte $Dossier)) { throw "Par prudence, je n'installe pas Léo dans $Dossier : ce dossier n'est pas vide et ne contient pas Léo. Choisis un dossier nommé « DisLeo » ou un dossier vide." }
+  if (Est-Lien $Dossier) { throw "Par prudence, je n'installe pas Léo dans $Dossier : c'est un lien (jonction) vers un autre dossier." }
   if (-not (Test-Path (Join-Path $Source 'bin\leo.mjs'))) { throw "Je ne trouve pas les fichiers de Léo à côté de l'installateur ($Source)." }
 
   # 1. Node.js : celui du PC s'il est assez récent, sinon une copie privée pour Léo
@@ -42,8 +69,35 @@ try {
     $choix = $versions | Where-Object { $_.lts -and $_.version -match '^v2[2-9]\.' -and $_.files -contains "win-$arch-zip" } | Select-Object -First 1
     if (-not $choix) { throw "Impossible de trouver Node.js sur nodejs.org. Vérifie ta connexion internet, puis relance l'installateur." }
     $nom = "node-$($choix.version)-win-$arch"
+    $base = "https://nodejs.org/dist/$($choix.version)"
     $zip = Join-Path $env:TEMP "$nom.zip"
-    Invoke-WebRequest "https://nodejs.org/dist/$($choix.version)/$nom.zip" -OutFile $zip -TimeoutSec 900
+    $sommes = Join-Path $env:TEMP "disleo-shasums-$PID.txt"
+    Remove-Item $zip, $sommes -Force -ErrorAction SilentlyContinue
+    if ($ArchiveNode) { Copy-Item -LiteralPath $ArchiveNode -Destination $zip -Force }
+    else { Invoke-WebRequest "$base/$nom.zip" -OutFile $zip -TimeoutSec 900 -UseBasicParsing }
+
+    # On vérifie que le fichier est bien celui publié par nodejs.org (son empreinte SHA-256).
+    Dire 'Je vérifie que le fichier téléchargé est intact…'
+    $attendu = $null
+    try {
+      Invoke-WebRequest "$base/SHASUMS256.txt" -OutFile $sommes -TimeoutSec 60 -UseBasicParsing
+      foreach ($ligne in (Get-Content $sommes)) {
+        $morceaux = @($ligne.Trim() -split '\s+')
+        if ($morceaux.Count -eq 2 -and $morceaux[1] -ceq "$nom.zip" -and $morceaux[0] -match '^[0-9a-fA-F]{64}$') { $attendu = $morceaux[0].ToLower(); break }
+      }
+    } catch { $attendu = $null }
+    Remove-Item $sommes -Force -ErrorAction SilentlyContinue
+    if (-not $attendu) {
+      Remove-Item $zip -Force -ErrorAction SilentlyContinue
+      throw "Je n'ai pas pu vérifier Node.js : son empreinte est introuvable sur nodejs.org. Par prudence, je ne l'installe pas. Vérifie ta connexion internet, puis relance l'installateur."
+    }
+    $obtenu = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+    if ($obtenu -ne $attendu) {
+      Remove-Item $zip -Force -ErrorAction SilentlyContinue
+      throw "Le fichier Node.js téléchargé n'est pas celui publié par nodejs.org (abîmé ou modifié en route). Par prudence, je l'ai supprimé et je ne l'installe pas. Relance l'installateur."
+    }
+    Dire "Fichier vérifié : il correspond à l'empreinte publiée sur nodejs.org (il n'a pas été abîmé en route)."
+
     $tmp = Join-Path $env:TEMP "disleo-node-$PID"
     Expand-Archive $zip $tmp -Force
     New-Item -ItemType Directory -Force (Join-Path $Dossier 'node') | Out-Null
@@ -58,10 +112,13 @@ try {
   $app = Join-Path $Dossier 'app'
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*$app*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   Start-Sleep -Milliseconds 500
-  if (Test-Path $app) { Remove-Item $app -Recurse -Force }
+  if (Test-Path -LiteralPath $app) {
+    Supprimer-SansSuivre $app   # une jonction « app » : seul le lien est retiré
+    if (Test-Path -LiteralPath $app) { throw "Je n'ai pas pu remplacer l'ancienne version de Léo ($app). Ferme Léo, puis relance l'installateur." }
+  }
   New-Item -ItemType Directory -Force $app | Out-Null
   Copy-Item (Join-Path $Source '*') $app -Recurse -Force
-  Copy-Item (Join-Path $PSScriptRoot 'desinstaller.ps1') $Dossier -Force
+  Copy-Item (Join-Path $PSScriptRoot 'desinstaller.ps1'), $gardeFous $Dossier -Force   # garde-fous.ps1 : chargé par desinstaller.ps1
   Dire "Installé dans $Dossier"
 
   # Le lanceur : ouvre Léo sans fenêtre noire. « demarrage » = au démarrage de Windows, sans ouvrir le navigateur.
