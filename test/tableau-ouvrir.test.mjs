@@ -53,3 +53,17 @@ test('Léo tourne déjà + MANDAT_SANS_NAVIGATEUR : rien ne s’ouvre', { skip: 
   assert.match(r.stdout, /Léo tourne déjà/);
   assert.equal(r.ouvert, null);
 });
+
+test('port pris par un autre programme : l’astuce de port est celle du shell du système', { skip: sauter }, async () => {
+  const autre = createServer((req, res) => { res.end('autre programme'); });
+  await new Promise(r => autre.listen(0, '127.0.0.1', r));
+  try {
+    const env = { ...process.env, PORT: String(autre.address().port), DISLEO_DIR: join(TMP, 'etat-port'), MANDAT_RESEAU: 'hors-ligne', MANDAT_SANS_NAVIGATEUR: '1' };
+    delete env.MANDAT_DIR;
+    const err = await executer(process.execPath, [LEO, 'tableau'], { env, timeout: 20000 }).then(() => null, e => e);
+    assert.ok(err, 'leo tableau doit s’arrêter (code 1)');
+    assert.equal(err.code, 1);
+    assert.match(err.stdout, /Lance Léo sur un autre port : PORT=4748 leo tableau/);
+    assert.doesNotMatch(err.stdout, /\$env:/);
+  } finally { autre.close(); }
+});

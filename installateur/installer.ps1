@@ -10,7 +10,10 @@ param(
   [switch]$SansRaccourcis,
   [switch]$SansDemarrage,
   [switch]$SansLancer,
-  [switch]$Silencieux
+  [switch]$Silencieux,
+  # Pour les tests : un zip de Node déjà présent, utilisé à la place du téléchargement. Il passe la même
+  # vérification (empreinte SHA-256 publiée par nodejs.org) : un fichier qui ne correspond pas est refusé.
+  [string]$ArchiveNode
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -20,11 +23,65 @@ function Dire($t) { Write-Host "  $t" -ForegroundColor Gray }
 function Etape($n, $t) { Write-Host ""; Write-Host " [$n/5] $t" -ForegroundColor Green }
 function Message($t, $titre = 'Dis Léo', $icone = 'Information') { if (-not $Silencieux) { [void][Windows.Forms.MessageBox]::Show($t, $titre, 'OK', $icone) } }
 
+# Chemin complet, sans « \ » final (sauf pour la racine d'un disque, « C:\ », gardée telle quelle).
+function CheminPlein([string]$c) {
+  $p = [IO.Path]::GetFullPath($c); $r = [IO.Path]::GetPathRoot($p)
+  if ($p.Length -gt $r.Length) { $p = $p.TrimEnd('\') }
+  return $p
+}
+# Garde-fou : jamais la racine d'un disque, un dossier personnel ou système (ni un dossier qui les contient),
+# ni un dossier qui contient les données de Léo (.disleo, .mandat). Rend la raison du refus, ou rien.
+function Test-DossierInterdit([string]$plein) {
+  if ($plein -eq [IO.Path]::GetPathRoot($plein)) { return "la racine d'un disque" }
+  foreach ($p in @($env:USERPROFILE, $env:LOCALAPPDATA, $env:APPDATA, $env:SystemRoot, $env:windir, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData)) {
+    if (-not $p) { continue }
+    $q = CheminPlein $p
+    if ($plein -eq $q -or $q.StartsWith($plein + '\', [StringComparison]::OrdinalIgnoreCase)) { return "un dossier personnel ou système ($q)" }
+  }
+  foreach ($d in @('.disleo', '.mandat')) { if (Test-Path -LiteralPath (Join-Path $plein $d)) { return "un dossier qui contient $d (les données de Léo)" } }
+  return $null
+}
+# On n'installe que dans un dossier nommé « DisLeo », un dossier neuf ou vide, ou un dossier qui contient déjà Léo.
+function Test-DossierAccepte([string]$plein) {
+  if ((Split-Path -Leaf $plein) -eq 'DisLeo') { return $true }
+  if (-not (Test-Path -LiteralPath $plein)) { return $true }
+  if (Test-Path -LiteralPath (Join-Path $plein 'leo.vbs') -PathType Leaf) { return $true }
+  if ((Test-Path -LiteralPath $plein -PathType Container) -and -not (Get-ChildItem -LiteralPath $plein -Force | Select-Object -First 1)) { return $true }
+  return $false
+}
+function Est-Lien([string]$p) {
+  $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+  return [bool]($i -and ($i.Attributes -band [IO.FileAttributes]::ReparsePoint))
+}
+# Supprime sans jamais suivre une jonction ou un lien : on retire le lien lui-même, jamais ce qu'il vise.
+# (Remove-Item -Recurse de Windows PowerShell 5.1 peut entrer dans une jonction et vider sa cible.)
+function Supprimer-SansSuivre([string]$p) {
+  $i = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+  if (-not $i) { return }
+  try {
+    if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+      if ($i.PSIsContainer) { [IO.Directory]::Delete($i.FullName, $false) } else { [IO.File]::Delete($i.FullName) }
+    } elseif ($i.PSIsContainer) {
+      foreach ($e in @(Get-ChildItem -LiteralPath $i.FullName -Force -ErrorAction SilentlyContinue)) { Supprimer-SansSuivre $e.FullName }
+      [IO.Directory]::Delete($i.FullName, $false)
+    } else {
+      $i.Attributes = 'Normal'
+      [IO.File]::Delete($i.FullName)
+    }
+  } catch {}
+}
+
 Write-Host ""
 Write-Host "  Dis Léo — il prépare, tu décides, il fait." -ForegroundColor White
 Write-Host "  Installation en cours, ne ferme pas cette fenêtre." -ForegroundColor DarkGray
 
 try {
+  # Le dossier d'installation : vérifié avant tout (la désinstallation supprimera ce dossier en entier).
+  $Dossier = CheminPlein $Dossier
+  $interdit = Test-DossierInterdit $Dossier
+  if ($interdit) { throw "Par prudence, je n'installe pas Léo dans $Dossier : c'est $interdit. Choisis un dossier nommé « DisLeo » ou un dossier vide." }
+  if (-not (Test-DossierAccepte $Dossier)) { throw "Par prudence, je n'installe pas Léo dans $Dossier : ce dossier n'est pas vide et ne contient pas Léo. Choisis un dossier nommé « DisLeo » ou un dossier vide." }
+  if (Est-Lien $Dossier) { throw "Par prudence, je n'installe pas Léo dans $Dossier : c'est un lien (jonction) vers un autre dossier." }
   if (-not (Test-Path (Join-Path $Source 'bin\leo.mjs'))) { throw "Je ne trouve pas les fichiers de Léo à côté de l'installateur ($Source)." }
 
   # 1. Node.js : celui du PC s'il est assez récent, sinon une copie privée pour Léo
@@ -46,7 +103,8 @@ try {
     $zip = Join-Path $env:TEMP "$nom.zip"
     $sommes = Join-Path $env:TEMP "disleo-shasums-$PID.txt"
     Remove-Item $zip, $sommes -Force -ErrorAction SilentlyContinue
-    Invoke-WebRequest "$base/$nom.zip" -OutFile $zip -TimeoutSec 900 -UseBasicParsing
+    if ($ArchiveNode) { Copy-Item -LiteralPath $ArchiveNode -Destination $zip -Force }
+    else { Invoke-WebRequest "$base/$nom.zip" -OutFile $zip -TimeoutSec 900 -UseBasicParsing }
 
     # On vérifie que le fichier est bien celui publié par nodejs.org (son empreinte SHA-256).
     Dire 'Je vérifie que le fichier téléchargé est intact…'
@@ -68,7 +126,7 @@ try {
       Remove-Item $zip -Force -ErrorAction SilentlyContinue
       throw "Le fichier Node.js téléchargé n'est pas celui publié par nodejs.org (abîmé ou modifié en route). Par prudence, je l'ai supprimé et je ne l'installe pas. Relance l'installateur."
     }
-    Dire 'Fichier vérifié : il est intact.'
+    Dire "Fichier vérifié : il correspond à l'empreinte publiée sur nodejs.org (il n'a pas été abîmé en route)."
 
     $tmp = Join-Path $env:TEMP "disleo-node-$PID"
     Expand-Archive $zip $tmp -Force
@@ -84,7 +142,10 @@ try {
   $app = Join-Path $Dossier 'app'
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*$app*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   Start-Sleep -Milliseconds 500
-  if (Test-Path $app) { Remove-Item $app -Recurse -Force }
+  if (Test-Path -LiteralPath $app) {
+    Supprimer-SansSuivre $app   # une jonction « app » : seul le lien est retiré
+    if (Test-Path -LiteralPath $app) { throw "Je n'ai pas pu remplacer l'ancienne version de Léo ($app). Ferme Léo, puis relance l'installateur." }
+  }
   New-Item -ItemType Directory -Force $app | Out-Null
   Copy-Item (Join-Path $Source '*') $app -Recurse -Force
   Copy-Item (Join-Path $PSScriptRoot 'desinstaller.ps1') $Dossier -Force
