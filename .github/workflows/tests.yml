@@ -33,3 +33,38 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      # Windows seulement : on installe Léo pour de vrai dans un dossier temporaire, puis on le désinstalle.
+      # Sans raccourcis, sans démarrage automatique, sans lancer Léo, sans fenêtre. Le Node du runner (≥ 22) suffit :
+      # rien n'est téléchargé. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
+      # Le script ci-dessous reste sans accents : Windows PowerShell 5.1 peut mal lire l'UTF-8 sans BOM.
+      - name: Installateur Windows (installer puis désinstaller)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'disleo-source'
+          $dossier = Join-Path $env:RUNNER_TEMP 'disleo-installe'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-source.zip'
+          git archive --format=zip -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          Expand-Archive $zip $source -Force
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Installateur en echec (code $LASTEXITCODE)." }
+          foreach ($f in @('app\bin\leo.mjs', 'leo.vbs', 'desinstaller.ps1')) {
+            if (-not (Test-Path (Join-Path $dossier $f))) { throw "Fichier manquant apres installation : $f" }
+          }
+          if (Test-Path (Join-Path $dossier 'node')) { throw 'Node.js telecharge alors que le runner l a deja.' }
+          if (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo' -ErrorAction SilentlyContinue) { throw 'Demarrage automatique cree malgre -SansDemarrage.' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo') { throw 'Entree Applications installees creee malgre -SansRaccourcis.' }
+          if (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) ('Dis L' + [char]0xE9 + 'o.lnk'))) { throw 'Raccourci cree malgre -SansRaccourcis.' }
+          # Temoin : des donnees de Leo qui doivent rester apres la desinstallation silencieuse.
+          $donnees = Join-Path $env:USERPROFILE '.disleo'
+          New-Item -ItemType Directory -Force $donnees | Out-Null
+          $temoin = Join-Path $donnees 'temoin-ci.txt'
+          Set-Content $temoin 'ne pas supprimer'
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'desinstaller.ps1') -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
+          if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
+          if (-not (Test-Path $temoin)) { throw 'La desinstallation silencieuse a supprime les donnees de Leo !' }
+          Remove-Item $temoin -Force
+          Write-Host 'Installateur et desinstallateur : OK'

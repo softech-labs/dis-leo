@@ -42,8 +42,34 @@ try {
     $choix = $versions | Where-Object { $_.lts -and $_.version -match '^v2[2-9]\.' -and $_.files -contains "win-$arch-zip" } | Select-Object -First 1
     if (-not $choix) { throw "Impossible de trouver Node.js sur nodejs.org. Vérifie ta connexion internet, puis relance l'installateur." }
     $nom = "node-$($choix.version)-win-$arch"
+    $base = "https://nodejs.org/dist/$($choix.version)"
     $zip = Join-Path $env:TEMP "$nom.zip"
-    Invoke-WebRequest "https://nodejs.org/dist/$($choix.version)/$nom.zip" -OutFile $zip -TimeoutSec 900
+    $sommes = Join-Path $env:TEMP "disleo-shasums-$PID.txt"
+    Remove-Item $zip, $sommes -Force -ErrorAction SilentlyContinue
+    Invoke-WebRequest "$base/$nom.zip" -OutFile $zip -TimeoutSec 900 -UseBasicParsing
+
+    # On vérifie que le fichier est bien celui publié par nodejs.org (son empreinte SHA-256).
+    Dire 'Je vérifie que le fichier téléchargé est intact…'
+    $attendu = $null
+    try {
+      Invoke-WebRequest "$base/SHASUMS256.txt" -OutFile $sommes -TimeoutSec 60 -UseBasicParsing
+      foreach ($ligne in (Get-Content $sommes)) {
+        $morceaux = @($ligne.Trim() -split '\s+')
+        if ($morceaux.Count -eq 2 -and $morceaux[1] -ceq "$nom.zip" -and $morceaux[0] -match '^[0-9a-fA-F]{64}$') { $attendu = $morceaux[0].ToLower(); break }
+      }
+    } catch { $attendu = $null }
+    Remove-Item $sommes -Force -ErrorAction SilentlyContinue
+    if (-not $attendu) {
+      Remove-Item $zip -Force -ErrorAction SilentlyContinue
+      throw "Je n'ai pas pu vérifier Node.js : son empreinte est introuvable sur nodejs.org. Par prudence, je ne l'installe pas. Vérifie ta connexion internet, puis relance l'installateur."
+    }
+    $obtenu = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+    if ($obtenu -ne $attendu) {
+      Remove-Item $zip -Force -ErrorAction SilentlyContinue
+      throw "Le fichier Node.js téléchargé n'est pas celui publié par nodejs.org (abîmé ou modifié en route). Par prudence, je l'ai supprimé et je ne l'installe pas. Relance l'installateur."
+    }
+    Dire 'Fichier vérifié : il est intact.'
+
     $tmp = Join-Path $env:TEMP "disleo-node-$PID"
     Expand-Archive $zip $tmp -Force
     New-Item -ItemType Directory -Force (Join-Path $Dossier 'node') | Out-Null
