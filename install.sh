@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installer Dis Léo sur macOS ou Linux, en une commande :
-#   curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
 # Désinstaller (tes réglages et la mémoire de Léo, dans ~/.disleo, sont gardés) :
-#   curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh -s -- --desinstaller
+#   curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh -s -- --desinstaller
 #
 # Ce que fait ce script :
 # - vérifie que Node.js 22 ou plus est là (il ne l'installe pas lui-même) ;
@@ -19,7 +19,7 @@
 set -eu
 
 # Le dépôt GitHub de Dis Léo (une seule constante, à changer ici si le dépôt change de nom).
-DEPOT="ORGANISATION/dis-leo"
+DEPOT="softech-labs/dis-leo"
 
 # 2e ligne exacte de la commande « leo » écrite par ce script : on ne remplace ou supprime que celle-là.
 MARQUE="disleo-lanceur"

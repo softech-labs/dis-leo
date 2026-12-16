@@ -12,26 +12,26 @@ Dis Léo est un assistant personnel qui fait les corvées à ta place. Léo pré
 
 ## Installer
 
-<!-- A RETIRER quand le dépôt public existe (et que ORGANISATION est remplacé partout) : -->
+<!-- A RETIRER quand le dépôt public softech-labs/dis-leo est en ligne : -->
 > Le dépôt public arrive bientôt : ces commandes marcheront dès qu'il sera en ligne.
 <!-- /A RETIRER -->
 
 **Windows** : ouvre PowerShell, colle cette ligne, puis Entrée.
 
 ```powershell
-irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
 ```
 
 Erreur TLS ou SSL sur un Windows ancien ? Colle plutôt cette ligne (elle active TLS 1.2 avant de télécharger) :
 
 ```powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
 ```
 
 **macOS et Linux** : il faut Node.js 22 ou plus (sur [nodejs.org](https://nodejs.org)). Ouvre un terminal, puis :
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
 ```
 
 Ensuite, tape `leo tableau` pour démarrer.
@@ -42,7 +42,7 @@ Pas besoin d'être administrateur. Sous Windows, Léo télécharge Node.js s'il 
 
 Relancer la commande met Léo à jour. Pour le désinstaller :
 - **Windows** : Paramètres > Applications > Dis Léo > Désinstaller (ou `desinstaller.ps1` dans le dossier de Léo) ;
-- **macOS et Linux** : `curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh -s -- --desinstaller`
+- **macOS et Linux** : `curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh -s -- --desinstaller`
 
 Tes réglages et la mémoire de Léo, dans `~/.disleo` (par défaut), sont gardés.
 

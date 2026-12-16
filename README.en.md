@@ -14,26 +14,26 @@ The app itself is in French today.
 
 ## Install
 
-<!-- A RETIRER when the public repository exists (and ORGANISATION is replaced everywhere): -->
+<!-- A RETIRER when the public repository softech-labs/dis-leo is online: -->
 > The public repository is coming soon: these commands will work as soon as it is online.
 <!-- /A RETIRER -->
 
 **Windows**: open PowerShell, paste this line, then press Enter.
 
 ```powershell
-irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
 ```
 
 TLS or SSL error on an older Windows? Paste this line instead (it turns on TLS 1.2 before downloading):
 
 ```powershell
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
 ```
 
 **macOS and Linux**: you need Node.js 22 or later (from [nodejs.org](https://nodejs.org)). Open a terminal, then:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
 ```
 
 Then type `leo tableau` to start.
@@ -44,7 +44,7 @@ No administrator rights needed. On Windows, Léo downloads Node.js if it is miss
 
 Running the command again updates Léo. To uninstall:
 - **Windows**: Settings > Apps > Dis Léo > Uninstall (or `desinstaller.ps1` in Léo's folder);
-- **macOS and Linux**: `curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh -s -- --desinstaller`
+- **macOS and Linux**: `curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh -s -- --desinstaller`
 
 Your settings and Léo's memory, in `~/.disleo` (by default), are kept.
 

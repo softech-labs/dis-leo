@@ -1,7 +1,7 @@
 # Installer Dis Leo sous Windows en une commande (Windows PowerShell 5.1 ou plus recent) :
-#   irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
 # Sur un Windows ancien (erreur TLS / SSL), la meme ligne precedee de l'activation de TLS 1.2 :
-#   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+#   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; irm https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.ps1 | iex
 #
 # Attention : cette commande lance le code de la branche main tel quel, sans empreinte. Pour le lire avant :
 # telecharge install.ps1, lis-le, puis lance : powershell -ExecutionPolicy Bypass -File install.ps1
@@ -23,7 +23,7 @@
 #   DISLEO_SANS_LANCEMENT  = 1 : ni raccourcis, ni demarrage automatique, ni lancement, ni fenetre
 & {
   # Le depot GitHub de Dis Leo (une seule constante, a changer ici si le depot change de nom).
-  $Depot = 'ORGANISATION/dis-leo'
+  $Depot = 'softech-labs/dis-leo'
 
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
