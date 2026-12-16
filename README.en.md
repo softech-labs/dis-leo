@@ -12,6 +12,34 @@ Dis Léo is a personal assistant that does your chores for you. Léo prepares th
 
 The app itself is in French today.
 
+## Install
+
+<!-- A RETIRER when the public repository exists (and ORGANISATION is replaced everywhere): -->
+> The public repository is coming soon: these commands will work as soon as it is online.
+<!-- /A RETIRER -->
+
+**Windows**: open PowerShell, paste this line, then press Enter.
+
+```powershell
+irm https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.ps1 | iex
+```
+
+**macOS and Linux**: you need Node.js 22 or later (from [nodejs.org](https://nodejs.org)). Open a terminal, then:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh
+```
+
+Then type `leo tableau` to start.
+
+The command downloads the latest version of the code from GitHub. Read the script first if you like: [`install.ps1`](install.ps1) (Windows), [`install.sh`](install.sh) (macOS, Linux). No administrator rights needed. On Windows, Léo downloads Node.js if it is missing, creates the « Dis Léo » icon and starts with Windows. On macOS and Linux, he does not start on his own at login.
+
+Running the command again updates Léo. To uninstall:
+- **Windows**: Settings > Apps > Dis Léo > Uninstall (or `desinstaller.ps1` in Léo's folder);
+- **macOS and Linux**: `curl -fsSL https://raw.githubusercontent.com/ORGANISATION/dis-leo/main/install.sh | sh -s -- --desinstaller`
+
+Your settings and Léo's memory, in `~/.disleo`, are kept.
+
 ## Three chores Léo does for you
 
 | Chore | What Léo prepares | What he does after your yes |
@@ -27,7 +55,7 @@ Outside these chores, other accepted actions cannot be undone either: a file wri
 
 On LinkedIn, Léo never clicks for you (no likes, no invitations): LinkedIn forbids it. And he never follows up with someone who has never answered you.
 
-## Install on Windows
+## Another way on Windows: `DisLeo-Setup.exe`
 
 `DisLeo-Setup.exe` is not published as a download yet. When it is, it will be on the repository's Releases page. Until then, build it yourself on Windows with `npm run installateur` (see below).
 
