@@ -10,9 +10,8 @@ const FICHIER = 'annulations.json';
 
 // Déplace sans jamais écraser : si un fichier apparaît à la place entre-temps, on s'arrête (code EEXIST).
 // Fichier : lien dur puis retrait de l'original (le lien échoue si la place est prise, sans course possible).
-// Si le disque ne sait pas faire de lien (autre disque, clé USB FAT…) : copie exclusive puis retrait de l'original.
+// Si le disque ne sait pas faire de lien (clé USB FAT, OneDrive…) : on renomme comme avant ; copie exclusive seulement vers un autre disque.
 // Dossier : on vérifie que la place est libre puis on renomme (un dossier ne peut pas avoir de lien dur).
-const SANS_LIEN = new Set(['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL', 'EMLINK']);
 const occupe = () => Object.assign(new Error('La place est déjà prise.'), { code: 'EEXIST' });
 export async function deplacer(src, dest) {
   await mkdir(dirname(dest), { recursive: true });
@@ -25,12 +24,22 @@ export async function deplacer(src, dest) {
   try { await link(src, dest); }
   catch (e) {
     if (e.code === 'EEXIST') throw occupe();
-    if (!SANS_LIEN.has(e.code)) throw e;
+    if (e.code === 'ENOENT' && !existsSync(src)) throw e;
+    // Pas de lien possible ici (clé USB, partage réseau, OneDrive « en ligne seulement »…) : on renomme comme avant,
+    // après avoir vérifié que la place est libre (rien n'est téléchargé ni recopié).
+    if (existsSync(dest)) throw occupe();
+    try { await rename(src, dest); return; }
+    catch (e3) { if (e3.code !== 'EXDEV') throw e3; } // autre disque : seule la copie marche
     await copyFile(src, dest, constants.COPYFILE_EXCL); // EEXIST si la place est prise : rien n'est écrasé
     try { await utimes(dest, s.atime, s.mtime); } catch {} // garde la date du fichier
   }
   // Si l'original est verrouillé (fichier ouvert), on retire la copie : pas de doublon caché.
-  try { await unlink(src); } catch (e2) { try { await unlink(dest); } catch {} throw e2; }
+  // Seulement si l'original est toujours là : sinon la destination est la seule copie, on la garde.
+  try { await unlink(src); } catch (e2) {
+    if (e2.code === 'ENOENT') return;
+    if (existsSync(src)) { try { await unlink(dest); } catch {} }
+    throw e2;
+  }
 }
 
 // Choisit un nom libre : « photo.jpg » → « photo (2).jpg » si besoin.
@@ -100,6 +109,8 @@ export async function annulerDernier({ cible } = {}) {
   let ok = 0; const rates = [], restants = [];
   for (const m of [...derniere.mouvements].reverse()) {
     const { de, vers } = m;
+    // Journal modifié à la main ? On ne remet jamais rien dans un dossier protégé (système, dossier de Léo…).
+    if (!de || !vers || dossierInterdit(de)) { rates.push({ chemin: de || '?', raison: 'dossier protégé, je n’y touche pas' }); continue; }
     if (!existsSync(vers)) { rates.push({ chemin: de, raison: 'introuvable (déplacé ou supprimé entre-temps)' }); continue; }
     if (existsSync(de)) { rates.push({ chemin: de, raison: 'un autre fichier a pris sa place' }); restants.unshift(m); continue; }
     try { await deplacer(vers, de); ok++; }
@@ -132,10 +143,10 @@ export async function annulerDernier({ cible } = {}) {
     }
   }
   // Ancien format : les dossiers que Léo avait créés et qui sont redevenus vides disparaissent (jamais au-dessus du dossier rangé).
-  else if (derniere.racine) {
+  else if (derniere.racine && !dossierInterdit(resolve(derniere.racine))) {
     const base = resolve(derniere.racine);
     const dossiers = [...new Set(derniere.mouvements.map(m => dirname(m.vers)))].sort((a, b) => b.length - a.length);
-    for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base)) { try { if ((await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
+    for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base) && !dossierInterdit(d)) { try { if (lstatSync(d).isSymbolicLink() || (await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
   }
   // Ce qui n'a pas pu revenir reste noté, avec les dossiers créés encore là (retirés au prochain « annule » s'ils sont vides).
   if (restants.length) { const { crees, ...reste } = derniere; j.splice(k, 0, { ...reste, mouvements: restants, ...(crees ? { crees: crees.filter(c => c.dossier && existsSync(c.chemin)) } : {}) }); }
