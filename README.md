@@ -12,10 +12,6 @@ Dis Léo est un assistant personnel qui fait les corvées à ta place. Léo pré
 
 ## Installer
 
-<!-- A RETIRER quand le dépôt public softech-labs/dis-leo est en ligne : -->
-> Le dépôt public arrive bientôt : ces commandes marcheront dès qu'il sera en ligne.
-<!-- /A RETIRER -->
-
 **Windows** : ouvre PowerShell, colle cette ligne, puis Entrée.
 
 ```powershell

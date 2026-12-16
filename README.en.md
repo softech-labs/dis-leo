@@ -14,10 +14,6 @@ The app itself is in French today.
 
 ## Install
 
-<!-- A RETIRER when the public repository softech-labs/dis-leo is online: -->
-> The public repository is coming soon: these commands will work as soon as it is online.
-<!-- /A RETIRER -->
-
 **Windows**: open PowerShell, paste this line, then press Enter.
 
 ```powershell
