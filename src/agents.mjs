@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { config, lireJson, ecrireJson } from './store.mjs';
 import { noter } from './bureau.mjs';
+import { ABONNEMENTS } from './tarifs.mjs';
 
 // Compétences : le vocabulaire commun entre les missions et les agents.
 export const COMPETENCES = {
@@ -177,9 +178,10 @@ export async function vue() {
     services: SERVICES, patron: PATRON, leo: LEO, moteur: config().agents?.moteur || 'auto',
     besoins: Object.entries(besoins).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ competence: c, nom: COMPETENCES[c], poids: n })),
     missions: e.missions.slice(-12).reverse(),
+    fiches: (e.fiches || []).slice(-10).reverse(),
   };
 }
-export function ajouter(id) { const e = etat(); if (!CATALOGUE.some(a => a.id === id)) throw new Error('Agent inconnu.'); e.equipe = [...new Set([...e.equipe, id])]; e.retires = e.retires.filter(x => x !== id); e.sortis = (e.sortis || []).filter(x => x !== id); sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom, quoi: 'embauche', texte: 'rejoint l’équipe' }); }
+export function ajouter(id) { const e = etat(); if (!CATALOGUE.some(a => a.id === id)) throw new Error('Agent inconnu.'); e.equipe = [...new Set([...e.equipe, id])]; for (const f of e.fiches || []) if (f.statut === 'ouverte' && f.agent?.id === id) f.temporaire = false; /* embauché pour de bon */ e.retires = e.retires.filter(x => x !== id); e.sortis = (e.sortis || []).filter(x => x !== id); sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom, quoi: 'embauche', texte: 'rejoint l’équipe' }); }
 export function enregistrerPerso({ id, nom, instructions, competences, lien }) {
   nom = String(nom || '').trim().slice(0, 50); instructions = String(instructions || '').trim().slice(0, 3000);
   competences = (competences || []).filter(c => COMPETENCES[c]);
@@ -215,11 +217,15 @@ async function planifier(texte, equipe, rediger) {
   try { const j = JSON.parse(String(brut).replace(/^[\s\S]*?\[/, '[').replace(/\][^\]]*$/, ']')); if (Array.isArray(j) && j.length) return j.slice(0, 6).map(x => ({ titre: court(x.titre, 80), competence: /v[ée]rif|valid|reli[st]|relecture|corrig|am[ée]liore/i.test(x.titre || '') ? 'redaction' : COMPETENCES[x.competence] ? x.competence : 'redaction', consigne: court(x.consigne || x.titre, 600) })); } catch {}
   return [{ titre: court(texte, 80), competence: /client|prospect/i.test(texte) ? 'prospection' : /cherche|veille|compare/i.test(texte) ? 'recherche' : 'redaction', consigne: texte }];
 }
-function choisir(competence, equipe, texte = '') {
+const ORDRE_TYPE = { sousagent: -2, perso: -1, interne: 0, cli: 1, cerveau: 2, web: 3, framework: 4 };
+const utilisable = a => a.type !== 'cli' || !!a.pret;
+// prefere : l'agent que l'utilisateur a choisi (embauche par tâche) passe en premier là où il sait faire.
+function choisir(competence, equipe, texte = '', prefere = null) {
   if ((config().agents?.moteur || 'auto') === 'gratuit') equipe = equipe.filter(a => a.id !== 'claude-code'); // mode gratuit : rien de payant
+  if (prefere) { const p = equipe.find(a => a.id === prefere && a.competences.includes(competence) && utilisable(a)); if (p) return p; }
   const nomme = equipe.find(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret) && new RegExp(`\\b${a.nom.split(/[ (]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(texte));
   if (nomme) return nomme;
-  const ordre = { sousagent: -2, perso: -1, interne: 0, cli: 1, cerveau: 2, web: 3, framework: 4 };
+  const ordre = ORDRE_TYPE;
   if (competence === 'tests' || competence === 'securite') { const q = equipe.find(a => a.competences.includes(competence)); if (q) return q; }
   const ok = equipe.filter(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret)).sort((a, b) => (competence === 'redaction' || competence === 'planification' ? (a.type === 'cerveau' ? -1 : 0) - (b.type === 'cerveau' ? -1 : 0) : 0) || ordre[a.type] - ordre[b.type]);
   return ok[0] || null;
@@ -248,10 +254,11 @@ function lancerCli(a, consigne) {
   });
 }
 
-export async function lancerMission(texte) {
+export async function lancerMission(texte, opts = {}) {
   const { rediger } = await import('./ia.mjs');
   const v = await vue();
   const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
+  if (opts.fiche) { m.fiche = opts.fiche; rattacherFiche(opts.fiche, m.id); }
   missions.set(m.id, m);
   noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-debut', mission: m.id, statut: m.statut, texte: m.texte });
   (async () => {
@@ -259,7 +266,7 @@ export async function lancerMission(texte) {
       m.phase = 'Léo découpe la mission…';
       const plan = await planifier(texte, v.equipe, rediger);
       m.etapes = plan.map((p, i) => {
-        const a = choisir(p.competence, v.equipe, texte);
+        const a = choisir(p.competence, v.equipe, texte, opts.agent || null);
         const ext = !a ? [...v.prioritaires, ...v.aEnvisager, ...v.pasUtiles].find(x => x.competences.includes(p.competence)) : null;
         if (ext && !m.manquants.some(x => x.id === ext.id)) m.manquants.push({ id: ext.id, nom: ext.nom, logo: ext.logo, pour: COMPETENCES[p.competence], type: ext.type, lien: ext.lien });
         return { n: i + 1, ...p, agent: a ? { id: a.id, nom: a.nom, logo: a.logo, type: a.type } : null, statut: 'attente', resultat: '' };
@@ -337,6 +344,102 @@ export async function lancerMission(texte) {
     m.fin = new Date().toISOString();
     noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-fin', mission: m.id, statut: m.statut, texte: m.phase });
     const e = etat(); e.missions = [...e.missions.filter(x => x.id !== m.id), { ...m, etapes: m.etapes.map(x => ({ ...x, resultat: court(x.resultat, 600) })) }].slice(-30); sauver(e);
+    // Fin de la mission : la fiche de poste se ferme (l'agent temporaire quitte l'équipe).
+    if (opts.fiche) { try { fermerFiche(opts.fiche, m.statut === 'fait' ? 'faite' : 'echec', m.phase); } catch { /* fiche déjà retirée */ } }
   })();
   return m;
 }
+
+// ---------- Embauche par tâche (séance 15) ----------
+// Tu décris un travail, Léo te propose 2 ou 3 candidats (ce qu'ils savent faire, ce qu'ils coûtent), tu choisis.
+// Une fiche de poste s'ouvre pour la mission et se ferme à la fin. Rien ne se lance sans ton choix.
+// La compétence est devinée sans IA (mots-clés), dans l'ordre : le premier mot reconnu l'emporte.
+const MOTS_TACHE = [
+  ['securite', /s[ée]curit|faille|mot de passe|pirat|vuln[ée]rab|owasp|fuite de donn/i],
+  ['tests', /\btest|\bv[ée]rifi|recette|contr[ôo]le qualit/i],
+  ['comptabilite', /compta|factur|\bdevis|budget|imp[ôo]t|\btva\b|bilan|fcfa/i],
+  ['juridique', /contrat|juridique|avocat|\bdroits?\b|\bcg[vu]\b|mentions l[ée]gales|rgpd|statuts/i],
+  ['video', /vid[ée]o|montage|tiktok|\breels?\b|youtube|\bclip/i],
+  ['voix', /\bvoix|audio|podcast|doublage|narration/i],
+  ['design', /pr[ée]sentation|\bslides?\b|\blogo|design|maquette|affiche|visuel|graphi/i],
+  ['automatisation', /automati|chaque (jour|semaine|matin|mois)|routine|workflow|\bn8n\b/i],
+  ['fichiers', /fichier|dossier|\brange[rz]?\b|classe[rz]?\b|t[ée]l[ée]chargements|retrouve (mon|mes|le|la|les)/i],
+  ['code', /\bcode|programm|\bapplis?\b|application|\bapi\b|\bsite|d[ée]ploie|\bbug|script|fonction|logiciel/i],
+  ['redaction', /[ée]cri[sret]|r[ée]dige|r[ée]daction|\bmail|\bpost\b|lettre|article|r[ée]sum/i],
+  ['prospection', /prospect|clients?\b|\bleads?\b|d[ée]marche[rz]?\b|vendre|commercia/i],
+  ['donnees', /excel|donn[ée]es|tableau|chiffres|statisti|analyse|\bcsv\b/i],
+  ['recherche', /cherche|veille|compare|trouve|renseigne|enqu[êe]te|\bsources?\b/i],
+];
+export function competenceDe(texte) {
+  for (const [c, re] of MOTS_TACHE) if (re.test(texte)) return c;
+  return 'redaction';
+}
+function texteTache(texte) {
+  if (typeof texte !== 'string' || !texte.trim()) throw new Error('Décris le travail.');
+  return texte.trim().slice(0, 400);
+}
+// Le coût, sans réseau : on lit seulement les prix enregistrés dans tarifs.mjs.
+function coutDe(a) {
+  if (a.gratuit === true) return { niveau: 'gratuit', texte: 'Gratuit' };
+  if (a.gratuit === 'partiel') return { niveau: 'partiel', texte: 'Gratuit avec des limites' };
+  const abo = { 'claude-code': 'claude-pro', codex: 'chatgpt-plus' }[a.id], ab = abo && ABONNEMENTS.find(x => x.id === abo);
+  if (ab) return { niveau: 'payant', texte: `Payant : ${ab.nom}, ${ab.montant} $ par mois` };
+  if (a.type === 'cerveau') return { niveau: 'payant', texte: 'Payant à l’usage (solde à recharger)' };
+  return { niveau: 'payant', texte: 'Payant (compte ou abonnement chez l’éditeur)' };
+}
+const rangGratuit = a => a.gratuit === true ? 0 : a.gratuit === 'partiel' ? 1 : 2;
+export async function candidats(texte) {
+  texte = texteTache(texte);
+  const competence = competenceDe(texte), v = await vue(), gratuitSeul = config().agents?.moteur === 'gratuit';
+  const vus = new Set(), pool = [];
+  for (const a of [...v.equipe, ...v.prioritaires, ...v.aEnvisager, ...v.pasUtiles]) {
+    if (vus.has(a.id) || a.id === 'leo-chef') continue; vus.add(a.id);
+    if (!a.competences.includes(competence)) continue;
+    if (gratuitSeul && a.gratuit !== true && a.gratuit !== 'partiel') continue; // mode gratuit : rien de payant
+    pool.push(a);
+  }
+  pool.sort((a, b) => (utilisable(b) - utilisable(a)) || (!!b.dansEquipe - !!a.dansEquipe) || (rangGratuit(a) - rangGratuit(b)) || ((ORDRE_TYPE[a.type] ?? 9) - (ORDRE_TYPE[b.type] ?? 9)));
+  const prets = pool.filter(utilisable);
+  const garde = (prets.length >= 2 ? prets : pool).slice(0, 3);
+  return {
+    competence, competenceNom: COMPETENCES[competence],
+    candidats: garde.map(a => ({ id: a.id, nom: a.nom, logo: a.logo || null, type: a.type, fait: a.fait || '', competences: a.competences.map(c => COMPETENCES[c] || c), dansEquipe: !!a.dansEquipe, pret: utilisable(a), lien: a.lien || null, cout: coutDe(a) })),
+  };
+}
+function rattacherFiche(id, mission) {
+  const e = etat(), f = (e.fiches || []).find(x => x.id === id); if (!f) return;
+  f.mission = mission; sauver(e);
+}
+export async function embaucherPourTache({ texte, agent } = {}) {
+  texte = texteTache(texte);
+  if (typeof agent !== 'string' || !agent) throw new Error('Choisis un des candidats proposés.');
+  const prop = await candidats(texte), a = prop.candidats.find(x => x.id === agent);
+  if (!a) throw new Error('Choisis un des candidats proposés.');
+  if (!a.pret) throw new Error(`Installe d’abord ${a.nom}.`);
+  const e = etat(); e.fiches = e.fiches || [];
+  // Déjà là seulement grâce à une autre fiche temporaire : cette fiche est temporaire elle aussi.
+  const temporaire = !a.dansEquipe || e.fiches.some(f => f.statut === 'ouverte' && f.temporaire && f.agent?.id === a.id);
+  const fiche = { id: randomUUID().slice(0, 8), texte, competence: prop.competence, agent: { id: a.id, nom: a.nom }, temporaire, ouverte: new Date().toISOString(), statut: 'ouverte', mission: null, fermee: null, resultat: null };
+  if (temporaire) e.equipe = [...new Set([...e.equipe, a.id])]; // le temps de la mission seulement
+  e.fiches = [...e.fiches, fiche].slice(-30); sauver(e);
+  noter({ qui: a.id, nom: a.nom, quoi: 'fiche-ouverte', texte: court(texte, 120) });
+  const m = await lancerMission(texte, { agent: a.id, fiche: fiche.id });
+  return { fiche: (etat().fiches || []).find(x => x.id === fiche.id) || { ...fiche, mission: m.id }, mission: m };
+}
+export function fermerFiche(id, statut = 'fermee', resultat = null) {
+  const e = etat(), f = (e.fiches || []).find(x => x.id === id);
+  if (!f) throw new Error('Fiche introuvable.');
+  if (f.statut !== 'ouverte') return f; // déjà fermée : rien ne change
+  f.statut = ['faite', 'echec', 'fermee'].includes(statut) ? statut : 'fermee';
+  f.fermee = new Date().toISOString();
+  if (resultat) f.resultat = court(resultat, 200);
+  const ailleurs = e.fiches.some(x => x.id !== f.id && x.statut === 'ouverte' && x.agent?.id === f.agent.id);
+  if (f.temporaire && !ailleurs) { // il repart, sans être noté « sorti » : il reste embauchable plus tard
+    e.equipe = e.equipe.filter(x => x !== f.agent.id);
+    if (e.responsables) e.responsables = Object.fromEntries(Object.entries(e.responsables).filter(([, v]) => v !== f.agent.id));
+  }
+  sauver(e);
+  noter({ qui: f.agent.id, nom: f.agent.nom, quoi: 'fiche-fermee', statut: f.statut, texte: court(f.texte, 120) });
+  return f;
+}
+export function fiches() { return [...(etat().fiches || [])].reverse(); }
