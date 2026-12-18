@@ -94,3 +94,16 @@ test('route : POST /api/agents/responsable est branchée et renvoie une erreur l
   assert.ok(src.includes('choisirResponsable'));
   assert.ok(B.QUOI.includes('responsable'));
 });
+
+test('un responsable retiré de l’équipe est oublié (il ne revient pas en silence s’il est réembauché)', async () => {
+  await Ag.choisirResponsable('dev', 'sa-dev-moteur');
+  Ag.retirer('sa-dev-moteur');
+  const e = JSON.parse(readFileSync(join(process.env.MANDAT_DIR, 'agents.json'), 'utf8'));
+  assert.ok(!Object.values(e.responsables || {}).includes('sa-dev-moteur'));
+  assert.equal((await Ag.vue()).organigramme.find(s => s.id === 'dev').responsable, 'sa-architecte');
+});
+
+test('page Claude : « Avec l’équipe de Léo » ne liste que l’équipe de Léo, pas les renforts', () => {
+  const cb = readFileSync(fileURLToPath(new URL('../public/claude-bureau.js', import.meta.url)), 'utf8');
+  assert.ok(cb.includes("a.famille==='leo'"));
+});

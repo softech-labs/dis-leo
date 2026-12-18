@@ -76,7 +76,7 @@ export async function router(req, u, json, corps) {
       if (!id && m === 'GET') return json(200, await Ag.vue());
       if (id === 'mission' && m === 'POST') { const { texte } = await corps(req); if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte)); }
       if (id === 'mission' && action && m === 'GET') return json(200, Ag.lireMission(action) || { erreur: 'Mission introuvable' });
-      if (id === 'responsable' && m === 'POST') { const b = await corps(req); try { return json(200, await Ag.choisirResponsable(String(b.service || ''), b.id ? String(b.id) : '')); } catch (x) { return json(400, { erreur: x.message }); } }
+      if (id === 'responsable' && m === 'POST') { try { const b = (await corps(req)) || {}; if (b.id != null && typeof b.id !== 'string') throw new Error('Cet agent ne fait pas partie de ce service.'); return json(200, await Ag.choisirResponsable(String(b.service || ''), b.id || '')); } catch (x) { return json(400, { erreur: ['Service inconnu.', 'Cet agent ne fait pas partie de ce service.'].includes(x.message) ? x.message : 'Demande illisible.' }); } }
       if (id === 'perso' && m === 'POST') return json(200, Ag.enregistrerPerso(await corps(req)));
       if (id === 'perso' && action && m === 'DELETE') { Ag.supprimerPerso(action); return json(200, { ok: true }); }
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }

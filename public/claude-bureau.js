@@ -63,7 +63,7 @@ function bureauClaude(dep,agentsLeo,ag={}){
   const par=Object.fromEntries(dep.equipe.map(a=>[a.nom,a]));
   const orga=ag.organigramme||[],equipe=ag.equipe||[],nomDe=id=>equipe.find(a=>a.id===id)?.nom||'';
   const grouper=orga.length?orga.map(s=>[s.id,s.nom,dep.equipe.filter(a=>(a.service||'dev')===s.id).map(a=>a.nom),s]):CL_SERVICES;
-  const services=el('div',{class:'cl-services'},...grouper.map(([k,t,ids,s])=>{const pr=ids.filter(i=>par[i]);const leo=s?equipe.filter(a=>a.service===k&&a.famille!=='claude'&&a.id!=='leo-chef'):[];if(!pr.length&&!leo.length)return'';
+  const services=el('div',{class:'cl-services'},...grouper.map(([k,t,ids,s])=>{const pr=ids.filter(i=>par[i]);const leo=s?equipe.filter(a=>a.service===k&&a.famille==='leo'&&a.id!=='leo-chef'):[];if(!pr.length&&!leo.length)return'';
       return el('div',{class:'service cl-serv'},el('div',{class:'titre-service'},el('b',{},t),s?el('small',{class:'resp-nom'+(s.responsable?'':' vide')},s.responsable?'Responsable : '+nomDe(s.responsable):'Responsable : à nommer'):''),
         el('div',{class:'cl-rang'},...pr.map(i=>{const p=posteCl(i,par[i]);if(s&&s.responsable==='sa-'+i){p.classList.add('responsable');p.prepend(el('span',{class:'resp'},'Responsable'))}return p})),
         leo.length?el('small',{class:'cl-collegues'},'Avec l’équipe de Léo : '+leo.map(a=>a.nom).join(', ')):'')}),

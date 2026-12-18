@@ -202,7 +202,7 @@ export async function choisirResponsable(service, id) {
   return organigramme(v.equipe, choix).find(x => x.id === service);
 }
 export function supprimerPerso(id) { const e = etat(); e.perso = e.perso.filter(x => x.id !== id); sauver(e); }
-export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => x !== id); e.sortis = [...new Set([...(e.sortis || []), id])]; sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom || e.perso?.find(a => a.id === id)?.nom, quoi: 'depart', texte: 'quitte l’équipe' }); }
+export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => x !== id); if (e.responsables) e.responsables = Object.fromEntries(Object.entries(e.responsables).filter(([, v]) => v !== id)); e.sortis = [...new Set([...(e.sortis || []), id])]; sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom || e.perso?.find(a => a.id === id)?.nom, quoi: 'depart', texte: 'quitte l’équipe' }); }
 
 // ---------- Missions ----------
 const missions = new Map();
