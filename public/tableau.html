@@ -1442,7 +1442,7 @@ async function ficheDePoste(zone,texte,choisi){const t=String(texte||'').trim();
 // Liste « Fiches de poste » : une ligne par fiche, bouton Fermer sur celles qui sont ouvertes.
 function lignesFiches(zone,fiches){zone.replaceChildren();if(!Array.isArray(fiches)||!fiches.length)return;
   zone.append(el('div',{class:'pp-bloc ag-fiches'},el('h2',{},`Fiches de poste (${fiches.length})`),el('p',{class:'aide'},'Chaque tâche confiée à un agent que tu as choisi. Ferme une fiche quand tu n’en as plus besoin.'),
-    ...fiches.map(f=>{const st=f.statut||(f.ouverte?'ouverte':'fermee'),nom=String(f.agent?.nom||'Agent'),d=[f.quand,f.creee,f.fermee].find(x=>typeof x==='string'&&!isNaN(Date.parse(x)));
+    ...fiches.map(f=>{const st=f.statut||'ouverte',nom=String(f.agent?.nom||'Agent'),d=[f.fermee,f.ouverte].find(x=>typeof x==='string'&&!isNaN(Date.parse(x)));
       return el('div',{class:'pp-ligne'},logoAgent({id:f.agent?.id||'',nom},30),el('div',{class:'txt'},el('b',{},nom+(f.temporaire?' · pour cette tâche':'')),el('small',{},[String(f.texte||'').slice(0,90),d?quandLisible(d):''].filter(Boolean).join(' · '))),
         el('span',{class:'etat-fiche '+st},ETAT_FICHE[st]||String(st)),
         st==='ouverte'?el('button',{class:'btn discret',type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const r=await api('agents/fiche/'+encodeURIComponent(f.id)+'/fermer',{}).catch(()=>({erreur:'La fiche n’a pas pu être fermée. Réessaie.'}));if(r?.erreur){dire(r.erreur,'desole');b.disabled=false;return}pageAgents()}},'Fermer'):'')})))}
