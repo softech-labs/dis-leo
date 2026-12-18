@@ -1,0 +1,40 @@
+{
+  "seance": 13,
+  "date": "2026-12-18",
+  "sujet": "Bureau Softech : journal du bureau (bureau.jsonl, ajout seul) et suivi en direct dans le tableau",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Avant de lancer deux développeurs en parallèle, écris noir sur blanc le contrat entre eux (route, format exact des messages, champs) : chacun code contre ce contrat sans attendre l'autre.",
+        "Après la fusion des deux moitiés, fais toujours un essai réel de bout en bout : les tests de chaque moitié peuvent être verts alors que l'ensemble bloque.",
+        "Quand deux chemins peuvent jouer la même animation (le flux et la relance), choisis-en un seul et dis-le dans un commentaire."
+      ],
+      "piege": "Le flux en direct n'envoyait ses en-têtes qu'au premier message : avec un journal vide, le tableau attendait 20 s le premier signal de vie. Les tests passaient parce qu'ils écrivaient toujours une ligne avant d'ouvrir le flux.",
+      "exemple": "Séance 13 : un essai réel avec fetch() sur un journal vide a montré le blocage ; un commentaire « : bonjour » envoyé à l'ouverture l'a réglé, avec un test qui échoue sans lui."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Pour un fichier en ajout seul, teste une dernière ligne coupée (arrêt brutal du PC) puis un nouvel ajout : la ligne suivante doit se relire.",
+        "Coupe toujours un texte par caractères entiers (Array.from), et teste avec des emoji : slice() peut laisser un demi-caractère.",
+        "Pour un flux, teste un flux vide, un client qui coupe brutalement, la limite de places puis la libération, et un message coupé en plusieurs morceaux."
+      ],
+      "piege": "Une ligne coupée en fin de fichier collait la ligne suivante à elle : l'événement était perdu et son numéro redonné au redémarrage.",
+      "exemple": "Séance 13 : avant d'ajouter, on vérifie le dernier octet du fichier ; s'il n'est pas un retour à la ligne, on en écrit un d'abord."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Un flux en direct passe le jeton dans l'en-tête (fetch + lecture du corps), jamais dans l'adresse, et garde les mêmes contrôles d'hôte que le reste de l'API.",
+        "Borne chaque flux : nombre de places, mémoire en attente (un client qui ne lit plus est coupé), et place rendue quand le client ferme à moitié la connexion.",
+        "Ce qui reste sur le PC peut garder du texte nettoyé ; ce qui part un jour vers un site public ne prend que des champs fermés (n, t, qui, quoi, statut)."
+      ],
+      "piege": "Un client qui ne lisait plus son flux faisait grossir la mémoire du serveur sans limite, et une connexion à moitié fermée gardait sa place pour toujours.",
+      "exemple": "Séance 13 : au-delà de 64 Ko en attente, le flux est coupé ; la fin de la connexion côté client libère aussi la place."
+    }
+  ]
+}

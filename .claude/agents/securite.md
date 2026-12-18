@@ -2,7 +2,7 @@
 name: securite
 description: Audite la sécurité (secrets, injections, chemins, permissions, données personnelles, actions irréversibles). Utiliser avant chaque fusion qui touche aux fichiers, au réseau, aux clés ou aux commandes.
 tools: Read, Grep, Glob
-model: sonnet
+model: opus
 poste: Responsable sécurité
 service: qualite
 ---
