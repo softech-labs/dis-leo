@@ -429,6 +429,13 @@ form.ecrire .micro.ecoute{background:#d64545;border-color:#d64545;color:#fff;ani
 .bulle-b::after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--encre)}
 .bulle-b.droite{background:var(--vert);color:var(--sur-vert)}.bulle-b.droite::after{border-top-color:var(--vert)}
 .bulle-b.part{opacity:0;transition:opacity .4s}
+/* Témoin du journal du bureau en direct (séance 13) */
+.temoin-direct{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--pale);background:var(--surface);border:1px solid var(--ligne-forte);border-radius:999px;padding:4px 11px;margin:0 0 12px}
+.temoin-direct i{width:8px;height:8px;border-radius:50%;background:var(--pale);flex:none}
+.temoin-direct.oui{color:var(--vert);border-color:var(--vert);background:var(--vert-pale)}
+.temoin-direct.oui i{background:var(--vert);animation:pouls-direct 2.4s ease-in-out infinite}
+@keyframes pouls-direct{0%,100%{box-shadow:0 0 0 0 rgba(47,125,79,.35)}50%{box-shadow:0 0 0 5px rgba(47,125,79,0)}}
+@media (prefers-reduced-motion:reduce){.temoin-direct.oui i{animation:none!important}}
 .pers.arrive{animation:embauche 1.2s var(--ressort) forwards}
 @keyframes embauche{0%{transform:translateX(-60px) scale(.8);opacity:0}60%{transform:translateX(6px) scale(1.04);opacity:1}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.pers .visage>img:first-child{animation:none!important}}
@@ -1052,7 +1059,7 @@ $('#lPlus').onclick=()=>{const l=document.querySelector('.lanceurs');const r=l.c
 $('#toutEffacer').onclick=(()=>{const b=$('#toutEffacer');return()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer : tout effacer';setTimeout(()=>{delete b.dataset.arme;b.textContent='Tout effacer'},4000);return}delete b.dataset.arme;b.textContent='Tout effacer';effacer()}})();
 $('#fPc').onsubmit=e=>{e.preventDefault();const d=$('#dossier').value.trim();if(!d){dire('Colle-moi le chemin du dossier d’abord.','question');return}envoyer('Nettoie '+d)};
 function mode(m,detail){const discuter=m==='discuter',equip=m==='equip',proj=m==='projets',par=m==='parametres',ag=m==='agents',cl=m==='claude',page=equip||proj||par||ag||cl;document.body.classList.toggle('discuter',discuter);
-  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;$('#mClaude').setAttribute('aria-pressed',cl);$('#claude').hidden=!cl;if(!cl&&typeof suiviClaude!=='undefined')clearTimeout(suiviClaude);if(!ag)clearTimeout(suiviMission);
+  $('#mDiscuter').setAttribute('aria-pressed',discuter);$('#mDecider').setAttribute('aria-pressed',m==='decider');$('#mEquip').setAttribute('aria-pressed',equip);$('#mProjets').setAttribute('aria-pressed',proj);$('#mParam').setAttribute('aria-pressed',par);$('#mAgents').setAttribute('aria-pressed',ag);$('#agents').hidden=!ag;$('#mClaude').setAttribute('aria-pressed',cl);$('#claude').hidden=!cl;if(!cl&&typeof suiviClaude!=='undefined')clearTimeout(suiviClaude);if(!ag)clearTimeout(suiviMission);Direct.verifier();
   $('#equip').hidden=!equip;$('#projets').hidden=!proj;$('#parametres').hidden=!par;$('#barre').style.display=page?'none':'';$('#cartes').hidden=page;document.querySelector('.lanceurs').hidden=page;$('#fPc').hidden=true;
   if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(ag)pageAgents(detail);if(cl)pageClaude();if(page)scrollTo({top:0});setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
 $('#mDiscuter').onclick=()=>mode('discuter');$('#mDecider').onclick=()=>mode('decider');$('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mAgents').onclick=()=>mode('agents');$('#mClaude').onclick=()=>mode('claude');$('#mParam').onclick=()=>mode('parametres');
@@ -1355,7 +1362,7 @@ async function suivreTravail(t,fin){if(t.erreur){dire(t.erreur,'desole');return}
 
 /* ================= AGENTS : Léo chef d'équipe ================= */
 const TYPE_AG={perso:['Agent créé par toi','ok'],interne:['Léo','ok'],cerveau:['Cerveau branché','ok'],cli:['Sur ton PC',''],web:['En ligne',''],framework:['Open source à installer','']};
-let MISSION=null,suiviMission=null;
+let MISSION=null,suiviMission=null,SUIVI=null;
 function logoAgent(a,taille=40){const d=el('div',{class:'ag-logo',style:`width:${taille}px;height:${taille}px`});
   if(a.type==='interne'||a.id==='leo-chef'){d.classList.add('leo');d.textContent='L'}
   else if(a.logo){const i=el('img',{src:a.logo,alt:'',loading:'lazy'});i.onerror=()=>{i.remove();d.textContent=a.nom.slice(0,2)};d.append(i)}
@@ -1401,12 +1408,12 @@ function vueMission(zone,equipe,m){zone.replaceChildren();
   const manq=m.manquants?.length?el('div',{class:'ag-manque'},el('b',{},'Pour aller plus loin, ajoute à l’équipe :'),...m.manquants.map(a=>el('div',{class:'pp-ligne'},logoAgent(a,30),el('div',{class:'txt'},el('b',{},a.nom),el('small',{},'pour : '+a.pour)),el('button',{class:'vert',onclick:async()=>{await api('agents/'+a.id+'/ajouter',{});pageAgents()}},'Ajouter')))):'';
   zone.append(el('div',{class:'ag-mission'},el('div',{class:'ag-phase'},el('span',{class:'orbite'+(m.statut==='en-cours'?'':' stop')}),el('b',{},m.phase||'')),el('p',{class:'aide'},'Mission : '+m.texte),schema(equipe,m),el('div',{class:'legende'},'Léo au centre donne les tâches · la boule verte = une tâche qui part, la claire = le résultat qui revient · ✓ terminé · ✋ à toi de lancer · + agent à ajouter'),etapes,besoins,manq,
     m.artefact?el('div',{class:'choix-mini'},el('button',{class:'btn vert',onclick:()=>ouvrirArtefact(m.artefact.id)},'Ouvrir le livrable : '+m.artefact.titre)):''))}
-async function suivreMission(id,zone,equipe){clearTimeout(suiviMission);const m=await api('agents/mission/'+id);if(m.erreur)return;MISSION=m;vueMission(zone,equipe,m);travailBureau(m);
-  if(m.statut==='en-cours')suiviMission=setTimeout(()=>suivreMission(id,zone,equipe),1300);else{humeur(m.statut==='fait'?'joie':'desole');prevenir('Mission terminée',m.phase)}}
+async function suivreMission(id,zone,equipe){clearTimeout(suiviMission);SUIVI={id,zone,equipe};const m=await api('agents/mission/'+id);if(m.erreur)return;MISSION=m;vueMission(zone,equipe,m);travailBureau(m);
+  if(m.statut==='en-cours')suiviMission=setTimeout(()=>suivreMission(id,zone,equipe),Direct.branche()?5000:1300);else{humeur(m.statut==='fait'?'joie':'desole');prevenir('Mission terminée',m.phase)}}
 async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo réunit son équipe…'));const v=await api('agents');z.replaceChildren();
   const zoneMission=el('div',{});const q=el('input',{placeholder:'Confie une mission à l’équipe : « trouve 20 prospects PME à Douala et écris le message d’approche »'});
   const lancer=async t=>{if(!t.trim())return;const m=await api('agents/mission',{texte:t});if(m.erreur){dire(m.erreur,'desole');return}q.value='';humeur('reflechit');suivreMission(m.id,zoneMission,v.equipe)};
-  const w=el('div',{class:'pp'},el('h1',{},'Mon entreprise'),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
+  const w=el('div',{class:'pp'},el('h1',{},'Mon entreprise'),Direct.temoin(),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
     el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer')),
     el('div',{class:'choix-mini',style:'margin:-2px 0 14px'},...['Trouve des clients pour mon activité dans ma ville','Prépare une semaine de posts TikTok sur mon activité','Fais une veille des offres d’emploi remote en React'].map(t=>el('button',{type:'button',onclick:()=>lancer(t)},t))),
     el('div',{class:'choix-mini',style:'margin:0 0 10px'},'Qui fait travailler l’équipe :',...[['auto','Auto (Claude Code si connecté, sinon gratuit)'],['gratuit','Gratuit (mes cerveaux branchés)'],['claude','Avec Claude Code (plus fort, payant à l’usage)']].map(([k,t])=>el('button',{type:'button','aria-pressed':String((v.moteur||'auto')===k),onclick:async()=>{await api('reglages',{moteurAgents:k});pageAgents()}},t))),
@@ -1506,10 +1513,72 @@ function travailBureau(m){if(!m)return;const actifs=new Set();
 const CAUSERIES=[['leo-testeur','Léo, je relis tout ce qui sort avant que ça parte chez le patron.'],['leo-securite','Rappel à tous : aucune clé ni mot de passe dans vos réponses.'],['leo-comptable','Les devis sont en FCFA, au franc près.'],['leo-web','Je garde mes sources sous la main, au cas où.'],['leo-studio','Le studio est prêt pour la prochaine vidéo.'],['leo-chef','Tout le monde est à son poste. On attend la prochaine mission du patron.']];
 let causerie=null;function lancerCauseries(){clearInterval(causerie);let k=0;causerie=setInterval(()=>{if(document.hidden||!$('#agents')||$('#agents').hidden||MISSION?.statut==='en-cours')return;const[c,t]=CAUSERIES[k++%CAUSERIES.length];bulleBureau(c,t,4200,c==='leo-chef'?'':'droite')},9000)}
 // Une embauche : le nouveau se présente, Léo l'accueille.
-function accueillir(a){if(!a)return;setTimeout(()=>{const p=document.querySelector(`.bureau .pers[data-id="${CSS.escape(a.id)}"]`);if(!p)return;p.classList.add('arrive');p.scrollIntoView({behavior:'smooth',block:'center'});
+const ACCUEILLIS={};
+function accueillir(a){if(!a||Date.now()-(ACCUEILLIS[a.id]||0)<15000)return;ACCUEILLIS[a.id]=Date.now();setTimeout(()=>{const p=document.querySelector(`.bureau .pers[data-id="${CSS.escape(a.id)}"]`);if(!p)return;p.classList.add('arrive');p.scrollIntoView({behavior:'smooth',block:'center'});
   bulleBureau(a.id,`Merci de m’avoir embauché ! Je suis ${a.nom}, ${a.poste.toLowerCase()}. ${a.fait.split('.')[0]}.`,6500,'droite');
   setTimeout(()=>bulleBureau('leo-chef',`Bienvenue ${a.nom.split(' ')[0]} ! Je te confierai tout ce qui touche à : ${a.competences.map(c=>({redaction:'l’écriture',recherche:'la recherche',code:'le code',prospection:'la prospection',juridique:'le juridique',video:'la vidéo',voix:'la voix',design:'le design',donnees:'les données',automatisation:'l’automatisation',tests:'les tests',securite:'la sécurité',comptabilite:'la comptabilité'})[c]||c).join(', ')}.`,6000),2600);
   dire(`${a.nom} rejoint l’équipe comme ${a.poste.toLowerCase()}. Je lui confierai les tâches qui lui correspondent.`,'joie')},500)}
+
+/* ================= LE BUREAU EN DIRECT (séance 13) =================
+   Le tableau écoute le « journal du bureau » au lieu de redemander l'état sans arrêt.
+   Le jeton part dans l'en-tête x-mandat, jamais dans l'adresse. Sans flux, tout marche comme avant. */
+// <analyseur-flux>
+// Découpe le texte reçu en messages (format text/event-stream). Fonction pure : rend les messages complets et le reste à garder.
+function decouperFlux(tampon){const msgs=[];let t=String(tampon).replace(/\r/g,''),i;
+  while((i=t.indexOf('\n\n'))>=0){const bloc=t.slice(0,i);t=t.slice(i+2);let id=null,event='message';const data=[];
+    for(const l of bloc.split('\n')){if(!l||l[0]===':')continue;const p=l.indexOf(':'),k=p<0?l:l.slice(0,p);let v=p<0?'':l.slice(p+1);if(v[0]===' ')v=v.slice(1);
+      if(k==='data')data.push(v);else if(k==='id')id=v;else if(k==='event')event=v}
+    if(!data.length)continue;let ligne=null;try{ligne=JSON.parse(data.join('\n'))}catch{ligne=null}
+    msgs.push({id,event,ligne:ligne&&typeof ligne==='object'?ligne:null})}
+  return{msgs,reste:t}}
+// </analyseur-flux>
+const PHRASES_DIRECT={'mission-debut':'Nouvelle mission ! Je répartis le travail.','etape-debut':'Je m’y mets.','etape-fait':'C’est fait !','etape-echec':'Ça n’a pas marché.','manque':'Il me manque quelque chose pour continuer.','revue':'Je relis le travail.','correction':'Je corrige.','mission-fin':'Mission terminée.','embauche':'Bonjour à tous !','depart':'Au revoir l’équipe !','claude-debut':'Je réunis l’équipe.','claude-agent-debut':'Je m’y mets.','claude-agent-fin':'J’ai fini ma part.','claude-fin':'Travail terminé.'};
+const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=null,relance=null;
+  const voulu=()=>!document.hidden&&(!$('#agents').hidden||!$('#claude').hidden);
+  function majTemoin(){document.querySelectorAll('.temoin-direct').forEach(t=>{t.classList.toggle('oui',branche);t.lastChild.textContent=branche?'En direct':'Hors direct';t.title=branche?'Le bureau s’affiche au moment où il travaille.':'Le bureau se met à jour toutes les quelques secondes.'})}
+  function temoin(){const t=el('span',{class:'temoin-direct',role:'status'},el('i',{'aria-hidden':'true'}),el('span',{},''));setTimeout(majTemoin);return t}
+  // Redemande tout de suite l'état suivi (mission de Léo, missions de Claude), en regroupant les lignes rapprochées.
+  function rafraichirVite(){clearTimeout(relance);relance=setTimeout(()=>{
+    if(SUIVI&&!$('#agents').hidden&&SUIVI.zone.isConnected)suivreMission(SUIVI.id,SUIVI.zone,SUIVI.equipe);
+    if(!$('#claude').hidden&&typeof majClaude==='function')majClaude()},250)}
+  function changer(b){if(branche===b)return;branche=b;majTemoin();if(!b)rafraichirVite()} // flux tombé : on reprend tout de suite le rythme d'avant
+  function recevoir(l){if(!l||typeof l.qui!=='string')return;
+    const recente=Date.now()-Date.parse(l.t)<15000; // les lignes d'historique renvoyées au branchement ne rejouent pas d'animation
+    const base=PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
+    const detail=String(l.texte||'').replace(/\s+/g,' ').trim().slice(0,90),phrase=detail?base+' '+detail:base;
+    if(l.qui==='claude'||l.qui.startsWith('claude:')){
+      if($('#claude').hidden)return;const sa=l.qui==='claude'?'claude':l.qui.slice(7);
+      if(typeof bulleCl==='function')bulleCl(sa,phrase,4200,sa!=='claude'?1:0);
+      if(l.quoi==='claude-fin'&&typeof sourireCl==='function'){sourireCl('claude');sourireCl('patron')}
+      rafraichirVite();return}
+    if($('#agents').hidden)return;
+    // Mission suivie : on redemande son état tout de suite, et travailBureau joue la scène (pas de bulle en double).
+    if(l.mission&&MISSION&&String(l.mission)===String(MISSION.id)){rafraichirVite();return}
+    if(l.quoi==='embauche'){embauche(l.qui);return}
+    bulleBureau(l.qui,phrase,4200,l.qui==='leo-chef'?'':'droite');
+    if(SUIVI&&MISSION?.statut==='en-cours')rafraichirVite()}
+  async function embauche(id){const v=await api('agents').catch(()=>null);const a=v?.equipe?.find(x=>x.id===id);if(!a)return;
+    const present=document.querySelector(`.bureau .pers[data-id="${CSS.escape(id)}"]:not(.vacant)`);
+    const saisie=document.activeElement&&$('#agents').contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if(!present&&!saisie)await pageAgents(); // on ne redessine pas la page pendant que tu écris
+    accueillir(a)}
+  async function brancher(){clearTimeout(minuteur);if(ctrl||!voulu())return;const moi=new AbortController();ctrl=moi;let trop=false;
+    try{const r=await fetch('/api/bureau/flux'+(dernier?'?depuis='+encodeURIComponent(dernier):''),{headers:{'x-mandat':JETON,'Accept':'text/event-stream'},signal:moi.signal,cache:'no-store'});
+      if(r.status===429)trop=true; // 3 flux au plus par PC : on laisse la place et on réessaie dans 30 s
+      else if(r.ok&&r.body&&/event-stream/.test(r.headers.get('content-type')||'')){
+        changer(true);attente=2000;const lecteur=r.body.getReader(),dec=new TextDecoder();let tampon='';
+        for(;;){const{value,done}=await lecteur.read();if(done)break;tampon+=dec.decode(value,{stream:true});
+          const{msgs,reste}=decouperFlux(tampon);tampon=reste.length>200000?'':reste;
+          for(const m of msgs){const n=Number(m.id);if(m.id!==null&&Number.isFinite(n))dernier=n;if(m.event==='bureau'&&m.ligne)try{recevoir(m.ligne)}catch{}}}}
+    }catch{}
+    if(ctrl!==moi)return;ctrl=null;changer(false);
+    if(moi.signal.aborted||!voulu())return;
+    const pause=trop?30000:attente;attente=Math.min(attente*2,30000); // attente croissante : 2 s, 4 s, 8 s… jamais plus de 30 s
+    minuteur=setTimeout(brancher,pause)}
+  function couper(){clearTimeout(minuteur);if(ctrl){const c=ctrl;ctrl=null;c.abort();changer(false)}}
+  function verifier(){if(voulu())brancher();else couper()}
+  document.addEventListener('visibilitychange',verifier); // onglet caché : on rend sa place (3 flux au plus par PC)
+  return{branche:()=>branche,verifier,temoin,couper}})();
 
 function afficherFichiers(l){const z=el('div',{class:'fichiers'},...l.map(carteFichier));fil.appendChild(z);fil.scrollTop=1e9}
 
