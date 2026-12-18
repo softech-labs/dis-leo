@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { lireJson, ecrireJson, config } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { noterErreur } from './journal.mjs';
+import { noter } from './bureau.mjs';
 import { prenomUtilisateur, avecDe } from './profil.mjs';
 
 const RACINE = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -118,10 +119,11 @@ function lireFlux(m, texte) {
       if (b.type === 'tool_use' && ['Task', 'Agent'].includes(b.name)) {
         const qui = b.input?.subagent_type || 'general'; m.actifs[b.id] = { qui, quoi: b.input?.description || 'travaille', debut: Date.now() };
         m.evenements.push({ de: 'claude', a: qui, texte: b.input?.description || 'nouvelle tâche' });
+        noter({ qui: `claude:${qui}`, nom: qui, quoi: 'claude-agent-debut', mission: m.id, texte: b.input?.description || 'nouvelle tâche' });
       } else if (b.type === 'tool_use' && parent && m.actifs[parent]) m.actifs[parent].quoi = (b.name === 'Read' ? 'lit ' : b.name === 'Grep' ? 'cherche ' : b.name === 'Edit' || b.name === 'Write' ? 'écrit ' : b.name === 'Bash' ? 'lance ' : b.name + ' ') + String(b.input?.file_path || b.input?.pattern || b.input?.command || '').split(/[\\/]/).pop().slice(0, 40);
       else if (b.type === 'text' && !parent && b.text.trim() && !b.text.trim().startsWith('{')) m.evenements.push({ de: 'claude', texte: b.text.trim().slice(0, 220) });
     }
-    if (o.type === 'user') for (const b of blocs) if (b.type === 'tool_result' && m.actifs[b.tool_use_id]) { const a = m.actifs[b.tool_use_id]; m.evenements.push({ de: a.qui, a: 'claude', texte: 'J’ai fini : ' + a.quoi, fini: true }); delete m.actifs[b.tool_use_id]; }
+    if (o.type === 'user') for (const b of blocs) if (b.type === 'tool_result' && m.actifs[b.tool_use_id]) { const a = m.actifs[b.tool_use_id]; m.evenements.push({ de: a.qui, a: 'claude', texte: 'J’ai fini : ' + a.quoi, fini: true }); noter({ qui: `claude:${a.qui}`, nom: a.qui, quoi: 'claude-agent-fin', mission: m.id, texte: 'J’ai fini : ' + a.quoi }); delete m.actifs[b.tool_use_id]; }
     if (o.type === 'result') { m.journal = o.result || ''; m.cout = o.total_cost_usd; m.erreurClaude = o.is_error; }
   }
   if (m.evenements.length > 80) m.evenements = m.evenements.slice(-80);
@@ -154,6 +156,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
   // Jamais de secret dans claude-missions.json : le texte gardé est masqué.
   const m = { id, texte: masquer(titre || texte), onFin, depot: d.id, depotNom: d.nom, mode, statut: 'en-cours', debut: Date.now(), journal: '', etape: 'Préparation' };
   missions.set(id, m); garder();
+  noter({ qui: 'claude', nom: 'Claude Code', quoi: 'claude-debut', mission: id, statut: m.statut, texte: m.texte });
   (async () => {
     let cwd = d.dossier;
     if (mode === 'travail') {
@@ -161,7 +164,7 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
       m.base = base; m.branche = `agent/claude/${slug}-${id}`; m.worktree = join(dirname(d.dossier), basename(d.dossier) + '-travaux', `claude-${slug}-${id}`);
       m.etape = 'Création du worktree';
       const w = await git(d.dossier, 'worktree', 'add', m.worktree, '-b', m.branche, base);
-      if (!w.ok) { m.statut = 'echec'; m.journal = w.sortie; noterErreur('mission', new Error('Le worktree de la mission n’a pas pu être créé.'), { details: { mode } }); garder(); return; }
+      if (!w.ok) { m.statut = 'echec'; m.journal = w.sortie; noterErreur('mission', new Error('Le worktree de la mission n’a pas pu être créé.'), { details: { mode } }); garder(); noter({ qui: 'claude', nom: 'Claude Code', quoi: 'claude-fin', mission: id, statut: m.statut, texte: 'Le worktree n’a pas pu être créé.' }); return; }
       cwd = m.worktree;
     }
     m.etape = 'Claude dirige l’équipe';
@@ -182,7 +185,8 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
     delete m.onFin; m.statut = r.ok && !m.erreurClaude ? (mode === 'travail' && !m.vide ? 'a-valider' : 'fini') : 'echec'; m.etape = '';
     if (m.statut === 'echec') noterErreur('mission', new Error(m.erreurClaude ? 'Claude a signalé une erreur pendant la mission.' : 'La mission Claude s’est arrêtée en échec.'), { details: { mode } });
     garder();
-  })().catch(err => { m.statut = 'echec'; m.journal += '\n' + err.message; noterErreur('mission', err, { details: { mode } }); garder(); });
+    noter({ qui: 'claude', nom: 'Claude Code', quoi: 'claude-fin', mission: id, statut: m.statut });
+  })().catch(err => { m.statut = 'echec'; m.journal += '\n' + err.message; noterErreur('mission', err, { details: { mode } }); garder(); noter({ qui: 'claude', nom: 'Claude Code', quoi: 'claude-fin', mission: id, statut: m.statut, texte: err.message }); });
   return resume(m);
 }
 
