@@ -79,6 +79,12 @@ export async function router(req, u, json, corps) {
       if (id === 'responsable' && m === 'POST') { try { const b = (await corps(req)) || {}; if (b.id != null && typeof b.id !== 'string') throw new Error('Cet agent ne fait pas partie de ce service.'); return json(200, await Ag.choisirResponsable(String(b.service || ''), b.id || '')); } catch (x) { return json(400, { erreur: ['Service inconnu.', 'Cet agent ne fait pas partie de ce service.'].includes(x.message) ? x.message : 'Demande illisible.' }); } }
       if (id === 'perso' && m === 'POST') return json(200, Ag.enregistrerPerso(await corps(req)));
       if (id === 'perso' && action && m === 'DELETE') { Ag.supprimerPerso(action); return json(200, { ok: true }); }
+      // Embauche par tâche : candidats → ton choix → fiche de poste (fermée à la fin de la mission).
+      const erreurEmbauche = x => json(400, { erreur: ['Décris le travail.', 'Choisis un des candidats proposés.', 'Fiche introuvable.'].includes(x?.message) || String(x?.message || '').startsWith('Installe d’abord ') ? x.message : 'Demande illisible.' });
+      if (id === 'candidats' && !action && m === 'POST') { try { const b = (await corps(req)) || {}; return json(200, await Ag.candidats(b.texte)); } catch (x) { return erreurEmbauche(x); } }
+      if (id === 'embaucher' && !action && m === 'POST') { try { const b = (await corps(req)) || {}; return json(200, await Ag.embaucherPourTache({ texte: b.texte, agent: b.agent })); } catch (x) { return erreurEmbauche(x); } }
+      if (id === 'fiches' && !action && m === 'GET') return json(200, Ag.fiches());
+      if (id === 'fiche' && action && morceaux[3] === 'fermer' && m === 'POST') { try { return json(200, Ag.fermerFiche(decodeURIComponent(action), 'fermee')); } catch (x) { return erreurEmbauche(x); } }
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }
       if (id && action === 'retirer') { Ag.retirer(id); return json(200, { ok: true }); }
     }

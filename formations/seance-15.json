@@ -1,0 +1,41 @@
+{
+  "seance": 15,
+  "date": "2026-12-18",
+  "sujet": "Bureau Softech : embauche par tâche (2 ou 3 candidats avec leur coût, l'utilisateur choisit, une fiche de poste par mission)",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Pour une tâche, propose 2 ou 3 candidats qui savent la faire, avec ce qu'ils savent faire et ce qu'ils coûtent ; jamais plus de 3.",
+        "C'est l'utilisateur qui choisit : ne lance jamais la mission sans son choix, et ne remplace pas en silence l'agent qu'il a choisi.",
+        "L'agent choisi doit faire au moins une étape de la mission, celle de sa compétence.",
+        "Ferme toujours la fiche à la fin de la mission, même si elle échoue : un agent temporaire repart alors de l'équipe."
+      ],
+      "piege": "Le plan de secours ne connaissait pas la compétence de la tâche : pour « teste mon appli », l'étape partait en rédaction et l'agent choisi ne travaillait pas.",
+      "exemple": "Séance 15 : la compétence de la fiche est passée à la mission ; si aucune étape ne l'a, la première étape la prend."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Vérifie que l'agent choisi apparaît vraiment dans les étapes de la mission, pas seulement sur la fiche.",
+        "Lance deux embauches du même agent en même temps (Promise.all) : les deux fiches doivent être temporaires et l'agent doit repartir après la dernière.",
+        "Cherche les fiches qui restent ouvertes pour toujours : mission qui plante au départ, Léo fermé pendant la mission, plus de 30 fiches."
+      ],
+      "piege": "Couper la liste aux 30 dernières fiches faisait perdre une fiche encore ouverte : son agent temporaire restait dans l'équipe sans fiche pour le faire partir.",
+      "exemple": "Séance 15 : trois petits scripts (cas, course, trente fiches) ont trouvé ces cas avant la fusion."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "En mode gratuit, rien de payant ne doit tourner, même par un détour : ni dans la liste des candidats, ni dans le choix des agents, ni par un sous-agent qui appellerait Codex.",
+        "N'accepte qu'un id d'agent connu, cherché dans la liste des agents qui savent faire la tâche ; tout autre id reçoit un refus clair.",
+        "Le texte d'une fiche reste sur le PC : il ne va jamais sur la vitrine publique."
+      ],
+      "piege": "Le mode gratuit n'écartait que Claude Code : Codex, payant lui aussi, pouvait encore être lancé par le sous-agent d'avis extérieur.",
+      "exemple": "Séance 15 : choisir() écarte tout agent qui n'est pas gratuit, et l'avis extérieur passe par Gemini CLI en mode gratuit."
+    }
+  ]
+}
