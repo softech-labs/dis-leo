@@ -128,7 +128,11 @@ export function sousAgents() {
 }
 const PROFIL_COMPETENCES = { dev: ['code', 'automatisation', 'donnees', 'prospection'], video: ['video', 'voix', 'design'], graphisme: ['design'], bureau: ['redaction', 'donnees', 'design'], etudes: ['recherche', 'redaction'], reseaux: ['redaction', 'video', 'prospection'] };
 
-const etat = () => ({ perso: [], ...lireJson('agents.json', { equipe: [], retires: [], missions: [] }) });
+const etat = () => {
+  const e = { perso: [], ...lireJson('agents.json', { equipe: [], retires: [], missions: [] }) };
+  if (!Array.isArray(e.fiches)) e.fiches = []; // fichier abîmé ou ancien : pas de fiches plutôt qu'une erreur
+  return e;
+};
 const sauver = e => ecrireJson('agents.json', e);
 let installesCache = null, installesQuand = 0;
 async function installes() {
@@ -156,6 +160,7 @@ function besoinsDetectes() {
   return compte;
 }
 export async function vue() {
+  if (!menageFait) { menageFait = true; try { menageFiches(); } catch { /* le ménage ne bloque jamais la page */ } }
   const e = etat(), inst = await installes(), cv = await cerveaux(), besoins = besoinsDetectes();
   const perso = (e.perso || []).map(p => ({ ...p, type: p.lien ? 'web' : 'perso', perso: true, editeur: 'Créé par toi', domaine: p.lien ? (() => { try { return new URL(p.lien).hostname; } catch { return ''; } })() : '', fait: p.instructions.slice(0, 160), ouvert: false, gratuit: true }));
   const sa = sousAgents();
@@ -178,10 +183,16 @@ export async function vue() {
     services: SERVICES, patron: PATRON, leo: LEO, moteur: config().agents?.moteur || 'auto',
     besoins: Object.entries(besoins).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ competence: c, nom: COMPETENCES[c], poids: n })),
     missions: e.missions.slice(-12).reverse(),
-    fiches: (e.fiches || []).slice(-10).reverse(),
+    fiches: e.fiches.slice(-10).reverse().map(avecEnCours),
   };
 }
-export function ajouter(id) { const e = etat(); if (!CATALOGUE.some(a => a.id === id)) throw new Error('Agent inconnu.'); e.equipe = [...new Set([...e.equipe, id])]; for (const f of e.fiches || []) if (f.statut === 'ouverte' && f.agent?.id === id) f.temporaire = false; /* embauché pour de bon */ e.retires = e.retires.filter(x => x !== id); e.sortis = (e.sortis || []).filter(x => x !== id); sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom, quoi: 'embauche', texte: 'rejoint l’équipe' }); }
+export function ajouter(id) {
+  const e = etat(); if (!CATALOGUE.some(a => a.id === id)) throw new Error('Agent inconnu.');
+  e.equipe = [...new Set([...e.equipe, id])];
+  for (const f of e.fiches) if (f.statut === 'ouverte' && f.agent?.id === id) f.temporaire = false; // embauché pour de bon
+  e.retires = e.retires.filter(x => x !== id); e.sortis = (e.sortis || []).filter(x => x !== id);
+  sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom, quoi: 'embauche', texte: 'rejoint l’équipe' });
+}
 export function enregistrerPerso({ id, nom, instructions, competences, lien }) {
   nom = String(nom || '').trim().slice(0, 50); instructions = String(instructions || '').trim().slice(0, 3000);
   competences = (competences || []).filter(c => COMPETENCES[c]);
@@ -208,26 +219,26 @@ export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => 
 
 // ---------- Missions ----------
 const missions = new Map();
+const DEMARRAGE = Date.now(); // une fiche ouverte avant ce moment appartient à une session de Léo qui est fermée
 export const lireMission = id => missions.get(id) || etat().missions.find(m => m.id === id);
 const court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
-async function planifier(texte, equipe, rediger) {
+async function planifier(texte, equipe, rediger, competence = null) {
   const liste = Object.keys(COMPETENCES).join(', ');
   const brut = await rediger(`Tu es Léo, chef d'une équipe d'agents IA. Découpe cette mission en 2 à 6 étapes concrètes, dans l'ordre. Si la mission produit du code, un site ou un document à publier, termine par une étape de test (tests) ; si des données, des accès ou de l'argent sont en jeu, ajoute une étape de sécurité (securite). Pour chaque étape, choisis UNE compétence parmi : ${liste}.\nRéponds UNIQUEMENT en JSON : [{"titre":"…","competence":"…","consigne":"ce que l'agent doit produire, précis"}]\n\nMission : ${texte}`, { repli: null, critique: false, memoire: false, tache: 'planification' });
   try { const j = JSON.parse(String(brut).replace(/^[\s\S]*?\[/, '[').replace(/\][^\]]*$/, ']')); if (Array.isArray(j) && j.length) return j.slice(0, 6).map(x => ({ titre: court(x.titre, 80), competence: /v[ée]rif|valid|reli[st]|relecture|corrig|am[ée]liore/i.test(x.titre || '') ? 'redaction' : COMPETENCES[x.competence] ? x.competence : 'redaction', consigne: court(x.consigne || x.titre, 600) })); } catch {}
-  return [{ titre: court(texte, 80), competence: /client|prospect/i.test(texte) ? 'prospection' : /cherche|veille|compare/i.test(texte) ? 'recherche' : 'redaction', consigne: texte }];
+  return [{ titre: court(texte, 80), competence: COMPETENCES[competence] ? competence : /client|prospect/i.test(texte) ? 'prospection' : /cherche|veille|compare/i.test(texte) ? 'recherche' : 'redaction', consigne: texte }];
 }
 const ORDRE_TYPE = { sousagent: -2, perso: -1, interne: 0, cli: 1, cerveau: 2, web: 3, framework: 4 };
 const utilisable = a => a.type !== 'cli' || !!a.pret;
 // prefere : l'agent que l'utilisateur a choisi (embauche par tâche) passe en premier là où il sait faire.
 function choisir(competence, equipe, texte = '', prefere = null) {
-  if ((config().agents?.moteur || 'auto') === 'gratuit') equipe = equipe.filter(a => a.id !== 'claude-code'); // mode gratuit : rien de payant
+  if ((config().agents?.moteur || 'auto') === 'gratuit') equipe = equipe.filter(a => a.gratuit === true || a.gratuit === 'partiel'); // mode gratuit : rien de payant
   if (prefere) { const p = equipe.find(a => a.id === prefere && a.competences.includes(competence) && utilisable(a)); if (p) return p; }
-  const nomme = equipe.find(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret) && new RegExp(`\\b${a.nom.split(/[ (]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(texte));
+  const nomme = equipe.find(a => a.competences.includes(competence) && utilisable(a) && new RegExp(`\\b${a.nom.split(/[ (]/)[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(texte));
   if (nomme) return nomme;
-  const ordre = ORDRE_TYPE;
   if (competence === 'tests' || competence === 'securite') { const q = equipe.find(a => a.competences.includes(competence)); if (q) return q; }
-  const ok = equipe.filter(a => a.competences.includes(competence) && (a.type !== 'cli' || a.pret)).sort((a, b) => (competence === 'redaction' || competence === 'planification' ? (a.type === 'cerveau' ? -1 : 0) - (b.type === 'cerveau' ? -1 : 0) : 0) || ordre[a.type] - ordre[b.type]);
+  const ok = equipe.filter(a => a.competences.includes(competence) && utilisable(a)).sort((a, b) => (competence === 'redaction' || competence === 'planification' ? (a.type === 'cerveau' ? -1 : 0) - (b.type === 'cerveau' ? -1 : 0) : 0) || ORDRE_TYPE[a.type] - ORDRE_TYPE[b.type]);
   return ok[0] || null;
 }
 // Qui relit ? Le code et les calculs passent par la testeuse ; le reste par un autre cerveau que l'auteur.
@@ -260,17 +271,28 @@ export async function lancerMission(texte, opts = {}) {
   const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
   if (opts.fiche) { m.fiche = opts.fiche; rattacherFiche(opts.fiche, m.id); }
   missions.set(m.id, m);
+  // Un agent temporaire ne travaille que pour la mission de sa fiche : on écarte ceux des AUTRES fiches ouvertes.
+  const autresTemp = new Set(etat().fiches.filter(f => f.statut === 'ouverte' && f.temporaire && f.id !== opts.fiche && f.agent?.id && f.agent.id !== opts.agent).map(f => f.agent.id));
+  const equipe = v.equipe.filter(a => !autresTemp.has(a.id));
   noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-debut', mission: m.id, statut: m.statut, texte: m.texte });
   (async () => {
     try {
       m.phase = 'Léo découpe la mission…';
-      const plan = await planifier(texte, v.equipe, rediger);
+      const plan = await planifier(texte, equipe, rediger, opts.competence || null);
+      // Embauche par tâche : le plan contient toujours la compétence demandée (sinon la 1re étape la prend).
+      if (opts.competence && COMPETENCES[opts.competence] && !plan.some(p => p.competence === opts.competence)) plan[0].competence = opts.competence;
       m.etapes = plan.map((p, i) => {
-        const a = choisir(p.competence, v.equipe, texte, opts.agent || null);
+        const a = choisir(p.competence, equipe, texte, opts.agent || null);
         const ext = !a ? [...v.prioritaires, ...v.aEnvisager, ...v.pasUtiles].find(x => x.competences.includes(p.competence)) : null;
         if (ext && !m.manquants.some(x => x.id === ext.id)) m.manquants.push({ id: ext.id, nom: ext.nom, logo: ext.logo, pour: COMPETENCES[p.competence], type: ext.type, lien: ext.lien });
         return { n: i + 1, ...p, agent: a ? { id: a.id, nom: a.nom, logo: a.logo, type: a.type } : null, statut: 'attente', resultat: '' };
       });
+      // L'agent choisi par l'utilisateur prend au moins une étape (celle de sa compétence, sinon la première).
+      const choisi = opts.agent ? equipe.find(a => a.id === opts.agent && utilisable(a)) : null;
+      if (choisi && !m.etapes.some(e => e.agent?.id === choisi.id)) {
+        const e = m.etapes.find(x => choisi.competences.includes(x.competence)) || m.etapes[0];
+        e.agent = { id: choisi.id, nom: choisi.nom, logo: choisi.logo, type: choisi.type };
+      }
       let fil = '';
       for (const e of m.etapes) {
         e.statut = 'en-cours'; m.phase = `${e.agent?.nom || 'Léo'} : ${e.titre}`;
@@ -290,8 +312,9 @@ export async function lancerMission(texte, opts = {}) {
           const def = v.equipe.find(x => x.id === e.agent.id), mode = config().agents?.moteur || 'auto';
           const consigneSA = `Tu es le sous-agent « ${def.sousAgent} » (${def.poste}) de l'équipe de Léo.\n${def.consignes}\n\nTâche :\n${consigne}`;
           // Un sous-agent « moteur: codex » passe d'abord par un AUTRE modèle (GPT) : c'est tout l'intérêt de l'avis extérieur.
-          if (def.moteur === 'codex') { for (const id of ['codex', 'gemini-cli']) { if (r != null || !v.equipe.some(x => x.id === id && x.pret)) continue; const c = await lancerCli({ id }, consigneSA); if (c?.texte) { r = c.texte; e.via = id === 'codex' ? 'GPT (Codex)' : 'Gemini'; } } }
-          if (r == null && mode !== 'gratuit' && v.equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
+          // Mode gratuit : pas de Codex (payant), seulement Gemini CLI puis les cerveaux gratuits.
+          if (def.moteur === 'codex') { for (const id of mode === 'gratuit' ? ['gemini-cli'] : ['codex', 'gemini-cli']) { if (r != null || !equipe.some(x => x.id === id && x.pret)) continue; const c = await lancerCli({ id }, consigneSA); if (c?.texte) { r = c.texte; e.via = id === 'codex' ? 'GPT (Codex)' : 'Gemini'; } } }
+          if (r == null && mode !== 'gratuit' && equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
           if (r == null) { r = await rediger(consigneSA + `\nTermine par une ligne « MANQUE : … » (ou « MANQUE : rien »).`, { repli: null, tache: e.competence }); e.via = e.via || 'cerveau gratuit'; }
         }
         else if (e.agent.id === 'leo-testeur') r = await rediger(`Tu es la testeuse qualité de l'équipe. Teste le travail déjà produit : relis-le ligne à ligne, cherche les bugs, les cas limites oubliés, les incohérences. Donne : ✅ ce qui est bon, ❌ chaque problème avec sa correction exacte, et un verdict final (prêt / à corriger).\n\n${consigne}`, { repli: null, tache: 'code' });
@@ -309,7 +332,7 @@ export async function lancerMission(texte, opts = {}) {
         if (r && e.statut === 'en-cours' && !['leo-web', 'leo-fichiers', 'leo-testeur', 'leo-securite', 'sa-testeur', 'sa-securite', 'sa-relecteur'].includes(e.agent.id) && e.agent.type !== 'web') {
           e.revues = [];
           for (let tour = 1; tour <= 2; tour++) {
-            const rel = relecteur(e, v.equipe); if (!rel) break;
+            const rel = relecteur(e, equipe); if (!rel) break;
             e.statut = 'revue'; e.relecteur = { id: rel.id, nom: rel.nom }; m.phase = `${rel.nom} vérifie le travail de ${e.agent.nom}`;
             noter({ qui: rel.id, nom: rel.nom, quoi: 'revue', mission: m.id, etape: e.n, statut: e.statut, texte: `vérifie le travail de ${e.agent.nom}` });
             const avis = await rediger(`Tu es ${rel.nom}, collègue de ${e.agent.nom} dans l'équipe de Léo. Vérifie son travail avec exigence : exactitude, complétude par rapport à la demande, qualité, erreurs (code qui ne marche pas, calcul faux, info inventée).\nRéponds UNIQUEMENT en JSON : {"ok": true/false, "problemes": ["…"], "question": "une question utile à ton collègue, ou vide"}\n\nDemande : ${e.consigne}\n\nSon travail :\n${court(r, 6000)}`, { repli: null, critique: false, memoire: false, tache: e.competence, fournisseur: rel.fournisseur || null });
@@ -341,12 +364,15 @@ export async function lancerMission(texte, opts = {}) {
       m.statut = m.etapes.some(e => e.statut === 'fait') ? 'fait' : 'echec';
       m.phase = m.statut === 'fait' ? `Mission terminée : ${m.etapes.filter(e => e.statut === 'fait').length}/${m.etapes.length} étapes faites par l’équipe.` : 'La mission n’a pas abouti.';
     } catch (err) { m.statut = 'echec'; m.phase = err.message; }
-    m.fin = new Date().toISOString();
-    noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-fin', mission: m.id, statut: m.statut, texte: m.phase });
-    const e = etat(); e.missions = [...e.missions.filter(x => x.id !== m.id), { ...m, etapes: m.etapes.map(x => ({ ...x, resultat: court(x.resultat, 600) })) }].slice(-30); sauver(e);
-    // Fin de la mission : la fiche de poste se ferme (l'agent temporaire quitte l'équipe).
-    if (opts.fiche) { try { fermerFiche(opts.fiche, m.statut === 'fait' ? 'faite' : 'echec', m.phase); } catch { /* fiche déjà retirée */ } }
-  })();
+    try {
+      m.fin = new Date().toISOString();
+      noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-fin', mission: m.id, statut: m.statut, texte: m.phase });
+      const e = etat(); e.missions = [...e.missions.filter(x => x.id !== m.id), { ...m, etapes: m.etapes.map(x => ({ ...x, resultat: court(x.resultat, 600) })) }].slice(-30); sauver(e);
+    } finally {
+      // Fin de la mission, quoi qu'il arrive : la fiche de poste se ferme (l'agent temporaire quitte l'équipe).
+      if (opts.fiche) { try { fermerFiche(opts.fiche, m.statut === 'fait' ? 'faite' : 'echec', m.phase); } catch { /* fiche déjà retirée */ } }
+    }
+  })().catch(() => { /* rien ne doit faire tomber le serveur */ });
   return m;
 }
 
@@ -364,11 +390,13 @@ const MOTS_TACHE = [
   ['design', /pr[ée]sentation|\bslides?\b|\blogo|design|maquette|affiche|visuel|graphi/i],
   ['automatisation', /automati|chaque (jour|semaine|matin|mois)|routine|workflow|\bn8n\b/i],
   ['fichiers', /fichier|dossier|\brange[rz]?\b|classe[rz]?\b|t[ée]l[ée]chargements|retrouve (mon|mes|le|la|les)/i],
-  ['code', /\bcode|programm|\bapplis?\b|application|\bapi\b|\bsite|d[ée]ploie|\bbug|script|fonction|logiciel/i],
+  ['code', /\bcode|programm|\bapplis?\b|application|\bapi\b|d[ée]ploie|\bbug|script|fonction|logiciel/i],
   ['redaction', /[ée]cri[sret]|r[ée]dige|r[ée]daction|\bmail|\bpost\b|lettre|article|r[ée]sum/i],
   ['prospection', /prospect|clients?\b|\bleads?\b|d[ée]marche[rz]?\b|vendre|commercia/i],
   ['donnees', /excel|donn[ée]es|tableau|chiffres|statisti|analyse|\bcsv\b/i],
   ['recherche', /cherche|veille|compare|trouve|renseigne|enqu[êe]te|\bsources?\b/i],
+  // « site » seul veut dire du code, mais « écris un article pour mon site » reste de la rédaction.
+  ['code', /\bsites?\b/i],
 ];
 export function competenceDe(texte) {
   for (const [c, re] of MOTS_TACHE) if (re.test(texte)) return c;
@@ -379,7 +407,8 @@ function texteTache(texte) {
   return texte.trim().slice(0, 400);
 }
 // Le coût, sans réseau : on lit seulement les prix enregistrés dans tarifs.mjs.
-function coutDe(a) {
+export function coutDe(a, mode = 'auto') {
+  if (a.type === 'sousagent') return mode === 'gratuit' ? { niveau: 'gratuit', texte: 'Gratuit (tes cerveaux branchés)' } : { niveau: 'partiel', texte: 'Gratuit, ou payant via Claude Code / Codex s’ils sont connectés' };
   if (a.gratuit === true) return { niveau: 'gratuit', texte: 'Gratuit' };
   if (a.gratuit === 'partiel') return { niveau: 'partiel', texte: 'Gratuit avec des limites' };
   const abo = { 'claude-code': 'claude-pro', codex: 'chatgpt-plus' }[a.id], ab = abo && ABONNEMENTS.find(x => x.id === abo);
@@ -388,43 +417,65 @@ function coutDe(a) {
   return { niveau: 'payant', texte: 'Payant (compte ou abonnement chez l’éditeur)' };
 }
 const rangGratuit = a => a.gratuit === true ? 0 : a.gratuit === 'partiel' ? 1 : 2;
-export async function candidats(texte) {
-  texte = texteTache(texte);
-  const competence = competenceDe(texte), v = await vue(), gratuitSeul = config().agents?.moteur === 'gratuit';
+// Le vivier : tous les agents qui savent faire la tâche et que le mode autorise (pas seulement les 3 montrés).
+async function vivier(texte) {
+  const competence = competenceDe(texte), v = await vue(), mode = config().agents?.moteur || 'auto', gratuitSeul = mode === 'gratuit';
   const vus = new Set(), pool = [];
   for (const a of [...v.equipe, ...v.prioritaires, ...v.aEnvisager, ...v.pasUtiles]) {
     if (vus.has(a.id) || a.id === 'leo-chef') continue; vus.add(a.id);
     if (!a.competences.includes(competence)) continue;
     if (gratuitSeul && a.gratuit !== true && a.gratuit !== 'partiel') continue; // mode gratuit : rien de payant
+    // L'avis extérieur passe par un autre modèle : en mode gratuit, seulement si Gemini CLI est prêt.
+    if (gratuitSeul && a.type === 'sousagent' && a.moteur === 'codex' && !v.equipe.some(x => x.id === 'gemini-cli' && x.pret)) continue;
     pool.push(a);
   }
+  return { competence, pool, mode };
+}
+export async function candidats(texte) {
+  texte = texteTache(texte);
+  const { competence, pool, mode } = await vivier(texte);
   pool.sort((a, b) => (utilisable(b) - utilisable(a)) || (!!b.dansEquipe - !!a.dansEquipe) || (rangGratuit(a) - rangGratuit(b)) || ((ORDRE_TYPE[a.type] ?? 9) - (ORDRE_TYPE[b.type] ?? 9)));
   const prets = pool.filter(utilisable);
   const garde = (prets.length >= 2 ? prets : pool).slice(0, 3);
   return {
     competence, competenceNom: COMPETENCES[competence],
-    candidats: garde.map(a => ({ id: a.id, nom: a.nom, logo: a.logo || null, type: a.type, fait: a.fait || '', competences: a.competences.map(c => COMPETENCES[c] || c), dansEquipe: !!a.dansEquipe, pret: utilisable(a), lien: a.lien || null, cout: coutDe(a) })),
+    candidats: garde.map(a => ({ id: a.id, nom: a.nom, logo: a.logo || null, type: a.type, fait: a.fait || '', competences: a.competences.map(c => COMPETENCES[c] || c), dansEquipe: !!a.dansEquipe, pret: utilisable(a), lien: a.lien || null, cout: coutDe(a, mode) })),
   };
 }
 function rattacherFiche(id, mission) {
   const e = etat(), f = (e.fiches || []).find(x => x.id === id); if (!f) return;
   f.mission = mission; sauver(e);
 }
-export async function embaucherPourTache({ texte, agent } = {}) {
+// Dans l'équipe sans être inscrit dans equipe[] (même règle que vue()) : sous-agents, Léo, cerveaux, agents perso, CLI installés.
+function deBase(a, e) {
+  const sorti = (e.sortis || []).includes(a.id);
+  return ['interne', 'cerveau'].includes(a.type) || String(a.id).startsWith('perso-') || (a.type === 'sousagent' && !sorti) || (a.type === 'cli' && utilisable(a) && !sorti);
+}
+const MAX_FERMEES = 30;
+// On garde toutes les fiches ouvertes ; seules les fermées les plus anciennes partent (30 fermées au plus).
+function couperFiches(liste) {
+  const fermees = liste.filter(f => f.statut !== 'ouverte'), garder = new Set(fermees.slice(-MAX_FERMEES));
+  return liste.filter(f => f.statut === 'ouverte' || garder.has(f));
+}
+// lancer : remplaçable dans les tests (pour simuler une mission qui plante au départ).
+export async function embaucherPourTache({ texte, agent } = {}, { lancer = lancerMission } = {}) {
   texte = texteTache(texte);
   if (typeof agent !== 'string' || !agent) throw new Error('Choisis un des candidats proposés.');
-  const prop = await candidats(texte), a = prop.candidats.find(x => x.id === agent);
+  const { competence, pool } = await vivier(texte), a = pool.find(x => x.id === agent);
   if (!a) throw new Error('Choisis un des candidats proposés.');
-  if (!a.pret) throw new Error(`Installe d’abord ${a.nom}.`);
-  const e = etat(); e.fiches = e.fiches || [];
+  if (!utilisable(a)) throw new Error(`Installe d’abord ${a.nom}.`);
+  // État relu juste avant d'écrire : deux embauches coup sur coup voient chacune la fiche de l'autre.
+  const e = etat();
   // Déjà là seulement grâce à une autre fiche temporaire : cette fiche est temporaire elle aussi.
-  const temporaire = !a.dansEquipe || e.fiches.some(f => f.statut === 'ouverte' && f.temporaire && f.agent?.id === a.id);
-  const fiche = { id: randomUUID().slice(0, 8), texte, competence: prop.competence, agent: { id: a.id, nom: a.nom }, temporaire, ouverte: new Date().toISOString(), statut: 'ouverte', mission: null, fermee: null, resultat: null };
+  const temporaire = (!deBase(a, e) && !e.equipe.includes(a.id)) || e.fiches.some(f => f.statut === 'ouverte' && f.temporaire && f.agent?.id === a.id);
+  const fiche = { id: randomUUID().slice(0, 8), texte, competence, agent: { id: a.id, nom: a.nom }, temporaire, ouverte: new Date().toISOString(), statut: 'ouverte', mission: null, fermee: null, resultat: null };
   if (temporaire) e.equipe = [...new Set([...e.equipe, a.id])]; // le temps de la mission seulement
-  e.fiches = [...e.fiches, fiche].slice(-30); sauver(e);
-  noter({ qui: a.id, nom: a.nom, quoi: 'fiche-ouverte', texte: court(texte, 120) });
-  const m = await lancerMission(texte, { agent: a.id, fiche: fiche.id });
-  return { fiche: (etat().fiches || []).find(x => x.id === fiche.id) || { ...fiche, mission: m.id }, mission: m };
+  e.fiches = couperFiches([...e.fiches, fiche]); sauver(e);
+  let m;
+  try { m = await lancer(texte, { agent: a.id, fiche: fiche.id, competence }); }
+  catch (err) { try { fermerFiche(fiche.id, 'echec', err.message); } catch { /* déjà fermée */ } throw err; }
+  noter({ qui: a.id, nom: a.nom, quoi: 'fiche-ouverte', mission: m.id, texte: court(texte, 120) });
+  return { fiche: avecEnCours(etat().fiches.find(x => x.id === fiche.id) || { ...fiche, mission: m.id }), mission: m };
 }
 export function fermerFiche(id, statut = 'fermee', resultat = null) {
   const e = etat(), f = (e.fiches || []).find(x => x.id === id);
@@ -433,13 +484,24 @@ export function fermerFiche(id, statut = 'fermee', resultat = null) {
   f.statut = ['faite', 'echec', 'fermee'].includes(statut) ? statut : 'fermee';
   f.fermee = new Date().toISOString();
   if (resultat) f.resultat = court(resultat, 200);
-  const ailleurs = e.fiches.some(x => x.id !== f.id && x.statut === 'ouverte' && x.agent?.id === f.agent.id);
-  if (f.temporaire && !ailleurs) { // il repart, sans être noté « sorti » : il reste embauchable plus tard
-    e.equipe = e.equipe.filter(x => x !== f.agent.id);
-    if (e.responsables) e.responsables = Object.fromEntries(Object.entries(e.responsables).filter(([, v]) => v !== f.agent.id));
+  const qui = f.agent?.id;
+  const ailleurs = !!qui && e.fiches.some(x => x.id !== f.id && x.statut === 'ouverte' && x.agent?.id === qui);
+  if (qui && f.temporaire && !ailleurs) { // il repart, sans être noté « sorti » : il reste embauchable plus tard
+    e.equipe = e.equipe.filter(x => x !== qui);
+    if (e.responsables) e.responsables = Object.fromEntries(Object.entries(e.responsables).filter(([, v]) => v !== qui));
   }
   sauver(e);
-  noter({ qui: f.agent.id, nom: f.agent.nom, quoi: 'fiche-fermee', statut: f.statut, texte: court(f.texte, 120) });
+  noter({ qui: qui || 'leo-chef', nom: f.agent?.nom || 'Léo', quoi: 'fiche-fermee', mission: f.mission || undefined, statut: f.statut, texte: court(f.texte, 120) });
   return f;
 }
-export function fiches() { return [...(etat().fiches || [])].reverse(); }
+// enCours : la mission de la fiche tourne encore (la page cache alors le bouton « Fermer »).
+function avecEnCours(f) { return { ...f, enCours: f.statut === 'ouverte' && !!f.mission && missions.get(f.mission)?.statut === 'en-cours' }; }
+export function fiches() { return [...etat().fiches].reverse().map(avecEnCours); }
+// Ménage au démarrage : une fiche restée ouverte dont la mission n'existe plus en mémoire (Léo a été fermé
+// pendant la mission) se ferme en « pas abouti », et son agent temporaire repart.
+let menageFait = false;
+export function menageFiches() {
+  const perdues = etat().fiches.filter(f => f.statut === 'ouverte' && !(f.mission && missions.has(f.mission)) && !(Date.parse(f.ouverte) >= DEMARRAGE));
+  for (const f of perdues) { try { fermerFiche(f.id, 'echec', 'Mission interrompue (Léo a été fermé).'); } catch { /* déjà partie */ } }
+  return perdues.length;
+}

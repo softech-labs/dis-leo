@@ -52,3 +52,22 @@ test('la page reste du JavaScript valide', () => {
   writeFileSync(f, html.slice(i + '<script>'.length, j));
   execFileSync(process.execPath, ['--check', f]);
 });
+
+test('page : les agents de l’équipe Claude ont un libellé', () => {
+  assert.ok(html.includes("sousagent:['Agent de l’équipe Claude','ok']"));
+});
+
+test('page : après « Choisir », la page est redessinée sur la mission (l’agent temporaire apparaît)', () => {
+  const i = html.indexOf("const embaucher=async(c,t)=>"), bout = html.slice(i, html.indexOf('\n', html.indexOf('\n', i) + 1));
+  assert.ok(i > 0 && bout.includes('pageAgents(r.mission.id)'));
+  assert.ok(!bout.includes('suivreMission('), 'plus de suivi avec l’ancienne équipe');
+});
+
+test('page : en fin de mission, la liste des fiches se rafraîchit', () => {
+  const i = html.indexOf('async function suivreMission('), bout = html.slice(i, html.indexOf('/* ---- Séance 15', i));
+  assert.ok(/prevenir\('Mission terminée',m\.phase\);majFiches\(\)/.test(bout));
+});
+
+test('page : « Fermer » seulement quand la mission de la fiche est finie', () => {
+  assert.ok(html.includes("st==='ouverte'&&f.enCours?el('small',{class:'fp-encours'},'mission en cours')"));
+});
