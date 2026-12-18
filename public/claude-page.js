@@ -34,4 +34,4 @@ function rendreClaude(v){const e=v.etat,ms=v.missions.filter(m=>m.depot===CL_DEP
   if(CL_PREMIER){ms.forEach(m=>(m.evenements||[]).forEach((x,i)=>CL_VUS.add(m.id+':'+i)));CL_PREMIER=false}
   animerBureau(ms);
   if(ms.some(m=>m.statut==='en-cours'&&/Formation/.test(m.texte))===false&&ms[0]?.formes&&!document.querySelector('.cl-eleve.forme-ok'))document.querySelectorAll('.cl-eleve').forEach(x=>{const f=ms[0].formes.find(y=>y.agent===x.dataset.leo);if(f){x.classList.add('forme-ok');x.querySelector('i').textContent='✓ formé par '+f.de}});
-  clearTimeout(suiviClaude);if(ms.some(m=>m.statut==='en-cours'))suiviClaude=setTimeout(majClaude,3500)}
+  clearTimeout(suiviClaude);if(ms.some(m=>m.statut==='en-cours'))suiviClaude=setTimeout(majClaude,typeof Direct==='object'&&Direct.branche()?8000:3500)} // journal en direct : on relance moins souvent
