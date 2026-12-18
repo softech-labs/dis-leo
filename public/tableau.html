@@ -448,6 +448,11 @@ body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .ag p{margin:0;font-size:13px;color:var(--doux);line-height:1.4}.ag .raison{font-size:12px;color:var(--vert);font-weight:600}
 .ag-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}.ag-act .btn{font-size:12px;padding:6px 10px}
 .ag-logo{border-radius:12px;background:var(--surface2);border:1px solid var(--ligne);display:grid;place-items:center;overflow:hidden;flex:none;font-weight:800;font-size:13px;color:var(--doux);text-transform:uppercase}
+.fiche-poste{border:1px solid var(--ligne);border-radius:16px;padding:14px;margin:0 0 14px;background:var(--surface2)}
+.fiche-poste .fp-tete{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.fiche-poste .fp-tete p{margin:0;font-size:13.5px}
+.fiche-poste .fp-tete b{color:var(--vert)}.ag .fp-place{font-size:12px;color:var(--doux)}.ag .fp-place.dedans{color:var(--vert);font-weight:600}
+.badge.cher{background:var(--doux);border-color:transparent;color:var(--surface)}.badge.mini{font-size:11px;padding:1px 7px}
+.ag-fiches .pp-ligne small{color:var(--doux)}.ag-fiches .etat-fiche{font-size:12px;font-weight:600;color:var(--doux)}.ag-fiches .etat-fiche.ouverte{color:var(--vert)}
 .ag-logo img{width:70%;height:70%;object-fit:contain}.ag-logo.leo{background:#fbf3e6;color:#b07a2a;border-color:#f3e3c3}
 .ag-schema{width:100%;height:auto;display:block;margin:4px 0 6px;overflow:visible}
 .ag-schema .arete{fill:none;stroke:var(--ligne-forte);stroke-width:2;transition:stroke .4s}
@@ -1414,18 +1419,52 @@ function vueMission(zone,equipe,m){zone.replaceChildren();
     m.artefact?el('div',{class:'choix-mini'},el('button',{class:'btn vert',onclick:()=>ouvrirArtefact(m.artefact.id)},'Ouvrir le livrable : '+m.artefact.titre)):''))}
 async function suivreMission(id,zone,equipe){clearTimeout(suiviMission);SUIVI={id,zone,equipe};const m=await api('agents/mission/'+id);if(m.erreur)return;MISSION=m;vueMission(zone,equipe,m);travailBureau(m);
   if(m.statut==='en-cours')suiviMission=setTimeout(()=>suivreMission(id,zone,equipe),Direct.branche()?5000:1300);else{humeur(m.statut==='fait'?'joie':'desole');prevenir('Mission terminée',m.phase)}}
+/* ---- Séance 15 : embauche par tâche (fiche de poste) ---- */
+const COUT_BADGE={gratuit:'ok',partiel:'',payant:'cher'};
+const ETAT_FICHE={ouverte:'ouverte',faite:'terminée',echec:'pas abouti',fermee:'fermée'};
+const lienSur=u=>typeof u==='string'&&/^https?:\/\//i.test(u)?u:'';
+function carteCandidat(c,choisir){const cout=c.cout||{},act=el('div',{class:'ag-act'}),lien=lienSur(c.lien);
+  if(c.pret===false)act.append(lien?el('a',{class:'btn',href:lien,target:'_blank',rel:'noopener noreferrer'},'À installer d’abord'):el('span',{class:'badge'},'À installer d’abord'));
+  else act.append(el('button',{class:'btn vert',type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;if(!await choisir(c))b.disabled=false}},'Choisir'));
+  return el('div',{class:'ag'},el('div',{class:'ag-haut'},logoAgent({...c,nom:String(c.nom||'?')}),el('div',{},el('b',{},String(c.nom||'')),el('small',{},(TYPE_AG[c.type]||[''])[0]))),
+    el('p',{},String(c.fait||'')),
+    el('div',{},...(Array.isArray(c.competences)?c.competences:[]).slice(0,6).map(x=>el('span',{class:'badge mini'},String(x))),cout.texte||cout.niveau?el('span',{class:'badge '+(COUT_BADGE[cout.niveau]??'')},String(cout.texte||cout.niveau)):''),
+    el('small',{class:'fp-place'+(c.dansEquipe?' dedans':'')},c.dansEquipe?'Déjà dans ton équipe':'Rejoint l’équipe pour cette tâche seulement'),act)}
+// « Choisir qui le fait » : Léo montre 2 ou 3 candidats pour la tâche, tu choisis.
+async function ficheDePoste(zone,texte,choisi){const t=String(texte||'').trim();if(!t){dire('Écris d’abord le travail à faire.','question');return}
+  zone.replaceChildren(el('p',{class:'aide'},'Léo cherche qui sait faire ça…'));
+  const r=await api('agents/candidats',{texte:t}).catch(()=>({erreur:'Léo n’a pas pu chercher. Réessaie.'}));
+  if(r.erreur){zone.replaceChildren();dire(r.erreur,'desole');return}
+  const l=(Array.isArray(r.candidats)?r.candidats:[]).slice(0,3);
+  zone.replaceChildren(el('div',{class:'fiche-poste',role:'region','aria-label':'Fiche de poste'},
+    el('div',{class:'fp-tete'},el('div',{},el('h2',{},'Fiche de poste'),el('p',{},'Travail : '+t.slice(0,160)+' · Il faut savoir : ',el('b',{},String(r.competenceNom||r.competence||'…')))),el('button',{class:'btn discret',type:'button',onclick:()=>zone.replaceChildren()},'Annuler')),
+    l.length?el('div',{class:'ag-grille'},...l.map(c=>carteCandidat(c,x=>choisi(x,t)))):el('p',{class:'vide'},'Aucun agent ne sait faire ça pour l’instant.')))}
+// Liste « Fiches de poste » : une ligne par fiche, bouton Fermer sur celles qui sont ouvertes.
+function lignesFiches(zone,fiches){zone.replaceChildren();if(!Array.isArray(fiches)||!fiches.length)return;
+  zone.append(el('div',{class:'pp-bloc ag-fiches'},el('h2',{},`Fiches de poste (${fiches.length})`),el('p',{class:'aide'},'Chaque tâche confiée à un agent que tu as choisi. Ferme une fiche quand tu n’en as plus besoin.'),
+    ...fiches.map(f=>{const st=f.statut||(f.ouverte?'ouverte':'fermee'),nom=String(f.agent?.nom||'Agent'),d=[f.quand,f.creee,f.fermee].find(x=>typeof x==='string'&&!isNaN(Date.parse(x)));
+      return el('div',{class:'pp-ligne'},logoAgent({id:f.agent?.id||'',nom},30),el('div',{class:'txt'},el('b',{},nom+(f.temporaire?' · pour cette tâche':'')),el('small',{},[String(f.texte||'').slice(0,90),d?quandLisible(d):''].filter(Boolean).join(' · '))),
+        el('span',{class:'etat-fiche '+st},ETAT_FICHE[st]||String(st)),
+        st==='ouverte'?el('button',{class:'btn discret',type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const r=await api('agents/fiche/'+encodeURIComponent(f.id)+'/fermer',{}).catch(()=>({erreur:'La fiche n’a pas pu être fermée. Réessaie.'}));if(r?.erreur){dire(r.erreur,'desole');b.disabled=false;return}pageAgents()}},'Fermer'):'')})))}
+let minuteurFiches=null;
+function majFiches(){clearTimeout(minuteurFiches);minuteurFiches=setTimeout(async()=>{const z=document.querySelector('#agents .ag-fiches-zone');if(!z||$('#agents').hidden)return;
+  const l=await api('agents/fiches').catch(()=>null);const f=Array.isArray(l)?l:l?.fiches;if(Array.isArray(f)&&z.isConnected)lignesFiches(z,f.slice(0,10))},300)}
 async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo réunit son équipe…'));const v=await api('agents');z.replaceChildren();
   const zoneMission=el('div',{});const q=el('input',{placeholder:'Confie une mission à l’équipe : « trouve 20 prospects PME à Douala et écris le message d’approche »'});
   const lancer=async t=>{if(!t.trim())return;const m=await api('agents/mission',{texte:t});if(m.erreur){dire(m.erreur,'desole');return}q.value='';humeur('reflechit');suivreMission(m.id,zoneMission,v.equipe)};
+  const zoneFiche=el('div',{}),zoneFiches=el('div',{class:'ag-fiches-zone'});lignesFiches(zoneFiches,v.fiches);
+  const embaucher=async(c,t)=>{const r=await api('agents/embaucher',{texte:t,agent:c.id}).catch(()=>({erreur:'L’embauche n’a pas marché. Réessaie.'}));if(r.erreur){dire(r.erreur,'desole');return false}
+    q.value='';zoneFiche.replaceChildren();humeur('reflechit');if(r.mission?.id)suivreMission(r.mission.id,zoneMission,v.equipe);majFiches();return true};
   const w=el('div',{class:'pp'},el('h1',{},'Mon entreprise'),Direct.temoin(),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
-    el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer')),
+    el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer'),el('button',{class:'btn',type:'button',title:'Léo te montre 2 ou 3 agents qui savent faire ce travail, tu choisis',onclick:()=>ficheDePoste(zoneFiche,q.value,embaucher)},'Choisir qui le fait')),
+    zoneFiche,
     el('div',{class:'choix-mini',style:'margin:-2px 0 14px'},...['Trouve des clients pour mon activité dans ma ville','Prépare une semaine de posts TikTok sur mon activité','Fais une veille des offres d’emploi remote en React'].map(t=>el('button',{type:'button',onclick:()=>lancer(t)},t))),
     el('div',{class:'choix-mini',style:'margin:0 0 10px'},'Qui fait travailler l’équipe :',...[['auto','Auto (Claude Code si connecté, sinon gratuit)'],['gratuit','Gratuit (mes cerveaux branchés)'],['claude','Avec Claude Code (plus fort, payant à l’usage)']].map(([k,t])=>el('button',{type:'button','aria-pressed':String((v.moteur||'auto')===k),onclick:async()=>{await api('reglages',{moteurAgents:k});pageAgents()}},t))),
     el('div',{class:'choix-mini ag-ajout',style:'margin:0 0 14px'},el('button',{class:'btn vert',type:'button',onclick:()=>formAgentPerso(w)},'+ Créer un agent'),el('button',{class:'btn',type:'button',onclick:()=>{const u=prompt('Adresse ou commande du serveur MCP de l’agent (ex. https://…/mcp ou npx -y @editeur/agent-mcp) :');if(u){mode('discuter');envoyer('Teste le MCP '+u)}}},'Brancher un agent MCP')),
     el('div',{class:'pp-bloc'},el('h2',{},`Ton équipe (${v.equipe.length})`),el('p',{class:'aide'},'Ceux que Léo fait travailler. Les traits montrent qui reçoit des tâches.'),zoneMission));
   if(missionId||MISSION?.statut==='en-cours')suivreMission(missionId||MISSION.id,zoneMission,v.equipe);else zoneMission.append(schema(v.equipe,null),el('div',{class:'legende'},'Au repos : les petites boules montrent que l’équipe est prête. Lance une mission pour la voir travailler.'));
   const section=(titre,aide,l,ctx)=>l.length?el('div',{class:'pp-bloc'},el('h2',{},`${titre} (${l.length})`),el('p',{class:'aide'},aide),el('div',{class:'ag-grille'},...l.map(a=>carteAgent(a,ctx)))):'';
-  w.append(el('div',{class:'pp-bloc'},el('h2',{},`Le bureau (${v.equipe.length} personnes)`),el('p',{class:'aide'},'Ton équipe comme un vrai bureau : chacun à son poste, sous la direction de Léo. Clique sur quelqu’un pour voir ce qu’il fait. Les postes vacants sont les agents à recruter.'),bureau(v)),
+  w.append(zoneFiches,el('div',{class:'pp-bloc'},el('h2',{},`Le bureau (${v.equipe.length} personnes)`),el('p',{class:'aide'},'Ton équipe comme un vrai bureau : chacun à son poste, sous la direction de Léo. Clique sur quelqu’un pour voir ce qu’il fait. Les postes vacants sont les agents à recruter.'),bureau(v)),
     v.besoins.length?el('div',{class:'pp-bloc'},el('h2',{},'Ce dont tu as besoin'),el('p',{class:'aide'},'Léo le déduit de ton métier et de ce dont vous parlez. C’est ce qui classe les agents.'),el('div',{class:'choix-mini'},...v.besoins.slice(0,8).map(b=>el('span',{class:'badge'+(b.poids>=4?' choix':'')},b.nom)))):'',
     section('Prioritaires pour toi','Les plus utiles pour ton travail actuel.',v.prioritaires,'reco'),
     section('Pourraient le devenir','Utiles si ton activité évolue dans cette direction.',v.aEnvisager,'reco'),
@@ -1550,6 +1589,7 @@ const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=n
     if(!$('#claude').hidden&&typeof majClaude==='function')majClaude()},250)}
   function changer(b){if(branche===b)return;branche=b;majTemoin();if(!b)rafraichirVite()} // flux tombé : on reprend tout de suite le rythme d'avant
   function recevoir(l){if(!l||typeof l.qui!=='string')return;
+    if(l.quoi==='fiche-ouverte'||l.quoi==='fiche-fermee'){if(!$('#agents').hidden)majFiches();return} // fiche de poste ouverte ou fermée : on rafraîchit la liste, sans redessiner la page
     const recente=Date.now()-Date.parse(l.t)<15000; // les lignes d'historique renvoyées au branchement ne rejouent pas d'animation
     const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
     const detail=String(l.texte||'').replace(/\s+/g,' ').trim().slice(0,90),phrase=detail?base+' '+detail:base;
