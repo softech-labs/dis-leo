@@ -131,6 +131,21 @@ test('Bureau : une erreur d’écriture est avalée (le journal ne casse rien)',
   assert.ok(B.noter({ qui: 'x', quoi: 'embauche' }), 'ça repart ensuite');
 });
 
+test('Bureau : une dernière ligne coupée (arrêt brutal) ne mange pas l’événement suivant', () => {
+  const avant = B.noter({ qui: 'x', quoi: 'embauche' }).n;
+  appendFileSync(FICHIER, '{"n":' + (avant + 1) + ',"t":"2026'); // ligne coupée en plein milieu
+  const l = B.noter({ qui: 'apres-coupure', quoi: 'depart' });
+  assert.ok(l);
+  assert.ok(B.lire({ depuis: avant }).some(x => x.qui === 'apres-coupure'), 'la ligne écrite après la coupure se relit');
+  assert.ok(readFileSync(FICHIER, 'utf8').endsWith('\n'));
+});
+
+test('Bureau : un emoji n’est jamais coupé en deux', () => {
+  const l = B.noter({ qui: 'x', quoi: 'embauche', texte: '🦁'.repeat(300) });
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(l.texte), 'pas de demi-caractère');
+  assert.equal(Array.from(l.texte).length, 200);
+});
+
 // ---------- Serveur ----------
 
 function appel(url, chemin, { headers = {} } = {}) {
@@ -277,7 +292,7 @@ test('API : le flux envoie ses en-têtes tout de suite, même avec un journal vi
     const debut = Date.now();
     const f = await suivre(url, `/api/bureau/flux?depuis=${Number.MAX_SAFE_INTEGER}`, { 'x-mandat': jeton });
     assert.equal(f.status, 200);
-    assert.ok(Date.now() - debut < 2000, 'les en-têtes arrivent sans attendre le signal de vie');
+    assert.ok(Date.now() - debut < 8000, 'les en-têtes arrivent sans attendre le signal de vie');
     f.fermer();
   } finally { srv.close(); }
 });

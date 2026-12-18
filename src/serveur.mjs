@@ -87,13 +87,15 @@ function ouvrirFlux(req, res, u, flux) {
   }
   const depuis = Number(req.headers['last-event-id'] || u.searchParams.get('depuis')) || 0;
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });
-  const ecrire = t => { try { if (!res.writableEnded && !res.destroyed) res.write(t); } catch { /* client parti */ } };
+  let suivi = null;
+  // Un client qui ne lit plus laisse s'empiler les messages : au-delà de 64 Ko en attente, on le coupe.
+  const ecrire = t => { try { if (res.writableEnded || res.destroyed) return; res.write(t); if (res.writableLength > 64 * 1024) suivi?.arreter(); } catch { /* client parti */ } };
   ecrire(': bonjour\n\n'); // envoie les en-têtes tout de suite : sans ça, un journal vide laisse le tableau attendre 20 s
   for (const l of bureau.lire({ depuis, n: 20 })) ecrire(messageBureau(l));
   const desabonner = bureau.abonner(l => ecrire(messageBureau(l)));
   const vie = setInterval(() => ecrire(': vie\n\n'), VIE_MS);
   vie.unref?.();
-  const suivi = {
+  suivi = {
     fermer() { // appelé une seule fois : client parti ou serveur arrêté
       if (!flux.has(suivi)) return;
       flux.delete(suivi); desabonner(); clearInterval(vie);
@@ -102,6 +104,7 @@ function ouvrirFlux(req, res, u, flux) {
   flux.add(suivi);
   // « close » de la réponse : la connexion est finie (onglet fermé, fetch annulé…).
   res.on('close', () => suivi.fermer());
+  req.socket.once('end', () => suivi.arreter()); // client qui ferme à moitié la connexion : il ne garde pas sa place
   suivi.arreter = () => { suivi.fermer(); try { res.destroy(); } catch { /* déjà fermé */ } };
 }
 

@@ -65,6 +65,16 @@ function dernierNumero(d) {
   return 0;
 }
 
+// Le dernier octet du fichier n'est pas un retour à la ligne : la dernière ligne a été coupée.
+function finSansRetour(chemin, taille) {
+  let fd;
+  try { fd = openSync(chemin, 'r'); const b = Buffer.alloc(1); readSync(fd, b, 0, 1, taille - 1); return b[0] !== 0x0a; }
+  catch { return false; }
+  finally { if (fd !== undefined) try { closeSync(fd); } catch { /* déjà fermé */ } }
+}
+
+// Limite connue : deux Léo qui écrivent au même instant dans le même dossier peuvent donner deux fois
+// le même numéro (pas de verrou de fichier). Un seul Léo tourne par PC, ce cas ne se présente pas en pratique.
 function prepare() {
   const d = dossier();
   if (d !== etat.dossier) Object.assign(etat, { dossier: d, n: 0, taille: -1 });
@@ -76,7 +86,8 @@ const borne = (v, max) => {
   if (v === undefined || v === null || v === '') return undefined;
   const t = nettoyer(String(v)).replace(/[\r\n]+/g, ' ').trim();
   if (!t) return undefined;
-  return t.length > max ? t.slice(0, max - 1) + '…' : t;
+  const c = Array.from(t); // par caractères entiers : un emoji n'est jamais coupé en deux
+  return c.length > max ? c.slice(0, max - 1).join('') + '…' : t;
 };
 
 // Ajoute un événement. Renvoie la ligne écrite, ou null (événement refusé ou écriture impossible).
@@ -92,7 +103,9 @@ export function noter({ qui, nom, quoi, mission, etape, statut, texte } = {}) {
     const ligne = { n: etat.n + 1, t: new Date().toISOString(), qui: borne(qui, 80), nom: borne(nom, 80), quoi,
       mission: borne(mission, 80), etape: Number.isInteger(etape) ? etape : borne(etape, 120), statut: borne(statut, 40), texte: borne(texte, MAX_TEXTE) };
     for (const k of Object.keys(ligne)) if (ligne[k] === undefined) delete ligne[k];
-    const texteLigne = JSON.stringify(ligne) + '\n';
+    // Fin de fichier abîmée (ligne coupée par un arrêt brutal) : on repart sur une ligne neuve.
+    const coupee = taille > 0 && finSansRetour(chemin, taille);
+    const texteLigne = (coupee ? '\n' : '') + JSON.stringify(ligne) + '\n';
     appendFileSync(chemin, texteLigne);
     etat.n = ligne.n; // le numéro n'avance que si la ligne est bien écrite
     etat.taille = taille + Buffer.byteLength(texteLigne);
@@ -111,8 +124,8 @@ export function lire({ depuis = 0, n = 50 } = {}) {
     const apres = Number(depuis) || 0;
     let l = lignesDe(join(d, FICHIER)).filter(x => x.n > apres);
     // Juste après une rotation, le fichier neuf est court : on complète avec la fin de l'ancien.
-    if (l.length < max) {
-      const premier = l.length ? l[0].n : Infinity;
+    const premier = l.length ? l[0].n : Infinity;
+    if (l.length < max && premier > apres + 1) {
       const avant = lignesDe(join(d, ANCIEN)).filter(x => x.n > apres && x.n < premier);
       l = [...avant, ...l];
     }

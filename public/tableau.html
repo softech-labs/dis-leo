@@ -1544,19 +1544,16 @@ const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=n
   function changer(b){if(branche===b)return;branche=b;majTemoin();if(!b)rafraichirVite()} // flux tombé : on reprend tout de suite le rythme d'avant
   function recevoir(l){if(!l||typeof l.qui!=='string')return;
     const recente=Date.now()-Date.parse(l.t)<15000; // les lignes d'historique renvoyées au branchement ne rejouent pas d'animation
-    const base=PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
+    const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
     const detail=String(l.texte||'').replace(/\s+/g,' ').trim().slice(0,90),phrase=detail?base+' '+detail:base;
     if(l.qui==='claude'||l.qui.startsWith('claude:')){
-      if($('#claude').hidden)return;const sa=l.qui==='claude'?'claude':l.qui.slice(7);
-      if(typeof bulleCl==='function')bulleCl(sa,phrase,4200,sa!=='claude'?1:0);
-      if(l.quoi==='claude-fin'&&typeof sourireCl==='function'){sourireCl('claude');sourireCl('patron')}
-      rafraichirVite();return}
+      // Page Claude : on redemande l'état tout de suite, et animerBureau joue la scène (pas de bulle en double).
+      if(!$('#claude').hidden)rafraichirVite();return}
     if($('#agents').hidden)return;
     // Mission suivie : on redemande son état tout de suite, et travailBureau joue la scène (pas de bulle en double).
     if(l.mission&&MISSION&&String(l.mission)===String(MISSION.id)){rafraichirVite();return}
     if(l.quoi==='embauche'){embauche(l.qui);return}
-    bulleBureau(l.qui,phrase,4200,l.qui==='leo-chef'?'':'droite');
-    if(SUIVI&&MISSION?.statut==='en-cours')rafraichirVite()}
+    bulleBureau(l.qui,phrase,4200,l.qui==='leo-chef'?'':'droite')}
   async function embauche(id){const v=await api('agents').catch(()=>null);const a=v?.equipe?.find(x=>x.id===id);if(!a)return;
     const present=document.querySelector(`.bureau .pers[data-id="${CSS.escape(id)}"]:not(.vacant)`);
     const saisie=document.activeElement&&$('#agents').contains(document.activeElement)&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
