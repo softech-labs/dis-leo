@@ -269,3 +269,15 @@ test('Claude : le début et la fin d’un sous-agent sont notés depuis le flux'
   for (const q of ['claude-debut', 'claude-agent-debut', 'claude-agent-fin', 'claude-fin']) assert.match(src, new RegExp(`quoi: '${q}'`), q);
   assert.match(src, /qui: `claude:\$\{qui\}`/);
 });
+
+test('API : le flux envoie ses en-têtes tout de suite, même avec un journal vide', async () => {
+  const { demarrer } = await import('../src/serveur.mjs');
+  const { srv, jeton, url } = await demarrer({ port: 0, routines: false });
+  try {
+    const debut = Date.now();
+    const f = await suivre(url, `/api/bureau/flux?depuis=${Number.MAX_SAFE_INTEGER}`, { 'x-mandat': jeton });
+    assert.equal(f.status, 200);
+    assert.ok(Date.now() - debut < 2000, 'les en-têtes arrivent sans attendre le signal de vie');
+    f.fermer();
+  } finally { srv.close(); }
+});

@@ -88,6 +88,7 @@ function ouvrirFlux(req, res, u, flux) {
   const depuis = Number(req.headers['last-event-id'] || u.searchParams.get('depuis')) || 0;
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });
   const ecrire = t => { try { if (!res.writableEnded && !res.destroyed) res.write(t); } catch { /* client parti */ } };
+  ecrire(': bonjour\n\n'); // envoie les en-têtes tout de suite : sans ça, un journal vide laisse le tableau attendre 20 s
   for (const l of bureau.lire({ depuis, n: 20 })) ecrire(messageBureau(l));
   const desabonner = bureau.abonner(l => ecrire(messageBureau(l)));
   const vie = setInterval(() => ecrire(': vie\n\n'), VIE_MS);
