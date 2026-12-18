@@ -16,6 +16,7 @@ import { lireJson, ecrireJson, dossier } from './store.mjs';
 import * as ext from './extension.mjs';
 import { VERSION } from './version.mjs';
 import { noterErreur, estPanne } from './journal.mjs';
+import * as bureau from './bureau.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
@@ -73,11 +74,42 @@ export function cleDansAdresseAutorisee() {
   return (lu?.mcp?.cleDansAdresse ?? true) === true;
 }
 
+// Suivi en direct du bureau (Server-Sent Events). Le tableau lit ce flux avec fetch() et l'en-tête x-mandat :
+// le jeton ne passe jamais dans l'adresse. 3 suivis ouverts au plus ; un signal de vie toutes les 20 s.
+export const MAX_FLUX = 3;
+export const VIE_MS = 20_000;
+const messageBureau = l => `id: ${l.n}\nevent: bureau\ndata: ${JSON.stringify(l)}\n\n`;
+
+function ouvrirFlux(req, res, u, flux) {
+  if (flux.size >= MAX_FLUX) {
+    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ erreur: 'Trop de suivis ouverts' }));
+  }
+  const depuis = Number(req.headers['last-event-id'] || u.searchParams.get('depuis')) || 0;
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });
+  const ecrire = t => { try { if (!res.writableEnded && !res.destroyed) res.write(t); } catch { /* client parti */ } };
+  for (const l of bureau.lire({ depuis, n: 20 })) ecrire(messageBureau(l));
+  const desabonner = bureau.abonner(l => ecrire(messageBureau(l)));
+  const vie = setInterval(() => ecrire(': vie\n\n'), VIE_MS);
+  vie.unref?.();
+  const suivi = {
+    fermer() { // appelé une seule fois : client parti ou serveur arrêté
+      if (!flux.has(suivi)) return;
+      flux.delete(suivi); desabonner(); clearInterval(vie);
+    },
+  };
+  flux.add(suivi);
+  // « close » de la réponse : la connexion est finie (onglet fermé, fetch annulé…).
+  res.on('close', () => suivi.fermer());
+  suivi.arreter = () => { suivi.fermer(); try { res.destroy(); } catch { /* déjà fermé */ } };
+}
+
 export function demarrer({ port = 4747, routines = true } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
   const jeton = randomBytes(24).toString('hex');
   const cle = cleMcp();
   const sessionMcp = creerSession();
+  const flux = new Set(); // suivis du bureau ouverts sur ce serveur
   const srv = createServer(async (req, res) => {
     const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
     try {
@@ -149,6 +181,9 @@ export function demarrer({ port = 4747, routines = true } = {}) {
         return createReadStream(p).pipe(res);
       }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+      // Journal du bureau : les dernières lignes, et le suivi en direct.
+      if (req.method === 'GET' && u.pathname === '/api/bureau/journal') return json(200, { lignes: bureau.lire({ depuis: Number(u.searchParams.get('depuis')) || 0, n: Number(u.searchParams.get('n')) || 50 }) });
+      if (req.method === 'GET' && u.pathname === '/api/bureau/flux') return ouvrirFlux(req, res, u, flux);
       if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
@@ -209,6 +244,9 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       return json(400, { erreur: String(e.message || e) });
     }
   });
+  // Un suivi en direct ne se termine jamais tout seul : à l'arrêt du serveur, on les ferme pour que srv.close() aboutisse.
+  const fermerServeur = srv.close.bind(srv);
+  srv.close = cb => { for (const f of [...flux]) f.arreter(); return fermerServeur(cb); };
   import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
   return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
 }

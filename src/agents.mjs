@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { config, lireJson, ecrireJson } from './store.mjs';
+import { noter } from './bureau.mjs';
 
 // Compétences : le vocabulaire commun entre les missions et les agents.
 export const COMPETENCES = {
@@ -162,7 +163,7 @@ export async function vue() {
     missions: e.missions.slice(-12).reverse(),
   };
 }
-export function ajouter(id) { const e = etat(); if (!CATALOGUE.some(a => a.id === id)) throw new Error('Agent inconnu.'); e.equipe = [...new Set([...e.equipe, id])]; e.retires = e.retires.filter(x => x !== id); e.sortis = (e.sortis || []).filter(x => x !== id); sauver(e); }
+export function ajouter(id) { const e = etat(); if (!CATALOGUE.some(a => a.id === id)) throw new Error('Agent inconnu.'); e.equipe = [...new Set([...e.equipe, id])]; e.retires = e.retires.filter(x => x !== id); e.sortis = (e.sortis || []).filter(x => x !== id); sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom, quoi: 'embauche', texte: 'rejoint l’équipe' }); }
 export function enregistrerPerso({ id, nom, instructions, competences, lien }) {
   nom = String(nom || '').trim().slice(0, 50); instructions = String(instructions || '').trim().slice(0, 3000);
   competences = (competences || []).filter(c => COMPETENCES[c]);
@@ -172,7 +173,7 @@ export function enregistrerPerso({ id, nom, instructions, competences, lien }) {
   e.perso = [...e.perso.filter(x => x.id !== a.id), a]; sauver(e); return a;
 }
 export function supprimerPerso(id) { const e = etat(); e.perso = e.perso.filter(x => x.id !== id); sauver(e); }
-export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => x !== id); e.sortis = [...new Set([...(e.sortis || []), id])]; sauver(e); }
+export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => x !== id); e.sortis = [...new Set([...(e.sortis || []), id])]; sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom || e.perso?.find(a => a.id === id)?.nom, quoi: 'depart', texte: 'quitte l’équipe' }); }
 
 // ---------- Missions ----------
 const missions = new Map();
@@ -223,6 +224,7 @@ export async function lancerMission(texte) {
   const v = await vue();
   const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
   missions.set(m.id, m);
+  noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-debut', mission: m.id, statut: m.statut, texte: m.texte });
   (async () => {
     try {
       m.phase = 'Léo découpe la mission…';
@@ -236,10 +238,11 @@ export async function lancerMission(texte) {
       let fil = '';
       for (const e of m.etapes) {
         e.statut = 'en-cours'; m.phase = `${e.agent?.nom || 'Léo'} : ${e.titre}`;
+        noter({ qui: e.agent?.id || 'leo-chef', nom: e.agent?.nom || 'Léo', quoi: 'etape-debut', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre });
         const F = await import('./claude-equipe.mjs'), formation = e.agent ? F.formationPour(e.agent.id) + F.formationMetier(e.competence, e.agent.id, v.equipe) : '';
         const consigne = `${formation}${e.consigne}\n${fil ? `\nCe que l'équipe a déjà produit :\n${court(fil, 2500)}` : ''}\n\nMission globale : ${texte}`;
         let r = null;
-        if (!e.agent) { e.statut = 'manque'; e.resultat = 'Aucun agent de ton équipe ne sait faire ça : voir « Agents à ajouter ».'; continue; }
+        if (!e.agent) { e.statut = 'manque'; e.resultat = 'Aucun agent de ton équipe ne sait faire ça : voir « Agents à ajouter ».'; noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'manque', mission: m.id, etape: e.n, statut: e.statut, texte: `Personne ne sait faire : ${COMPETENCES[e.competence] || e.competence}` }); continue; }
         if (e.agent.type === 'cli') {
           const c = await lancerCli(e.agent, consigne);
           if (c?.texte) r = c.texte;
@@ -260,7 +263,7 @@ export async function lancerMission(texte) {
         else if (e.agent.id === 'leo-terminal') { r = await rediger(`Tu es le technicien informatique de l'équipe. Donne les commandes exactes (Windows PowerShell) pour cette tâche, chacune avec une phrase simple qui explique ce qu'elle fait et si elle est sans risque. Ne les exécute pas : l'utilisateur les lancera ou demandera à Léo de les lancer.\n\n${consigne}`, { repli: null, tache: 'code' }); if (r) e.statut = 'a-toi'; }
         else if (e.agent.id === 'leo-comptable') { let sk = ''; try { sk = (await import('./modules/atelier.mjs')).lireSkillInstallee('budget-et-devis').slice(0, 3000); } catch {} r = await rediger(`Tu es la comptable de l'équipe. ${sk}\nTous les calculs doivent être exacts et vérifiés ligne par ligne ; montre le détail.\n\n${consigne}`, { repli: null, tache: 'donnees' }); }
         else if (e.agent.type === 'web') { r = `Brief prêt pour ${e.agent.nom} (à coller dans l’outil) :\n${e.consigne}`; e.statut = 'a-toi'; }
-        if (e.agent.id === 'leo-web' && /rien trouv|pas de connexion/i.test(r || '')) { e.statut = 'echec'; e.resultat = r; fil += `\n## ${e.titre}\n(Recherche sans résultat fiable : ne rien inventer.)\n`; continue; }
+        if (e.agent.id === 'leo-web' && /rien trouv|pas de connexion/i.test(r || '')) { e.statut = 'echec'; e.resultat = r; fil += `\n## ${e.titre}\n(Recherche sans résultat fiable : ne rien inventer.)\n`; noter({ qui: e.agent.id, nom: e.agent.nom, quoi: 'etape-echec', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre }); continue; }
         const agentDef = v.equipe.find(x => x.id === e.agent.id);
         if (r == null && agentDef?.perso && agentDef.lien) { r = `Brief prêt pour ${e.agent.nom} (${agentDef.lien}) :\n${e.consigne}`; e.statut = 'a-toi'; }
         if (r == null) r = await rediger(`Tu es l'agent « ${e.agent.nom} » de l'équipe de Léo.${agentDef?.perso ? `\nTon rôle, défini par l'utilisateur : ${agentDef.instructions}` : ''} Réalise cette tâche et rends un résultat concret et de qualité, en français, sans phrase d'introduction. Vérifie-toi avant de rendre. Termine par une ligne « MANQUE : … » si un outil, une information ou un collègue t'aurait permis de mieux faire (sinon « MANQUE : rien »).\nRÈGLE ABSOLUE : n'invente jamais de noms d'entreprises, de personnes, de contacts, de chiffres ou de sources. Si une information réelle manque, écris « [à trouver] » et indique où et comment la trouver.\n\n${consigne}`, { repli: null, tache: e.competence, fournisseur: agentDef?.fournisseur || null });
@@ -272,12 +275,14 @@ export async function lancerMission(texte) {
           for (let tour = 1; tour <= 2; tour++) {
             const rel = relecteur(e, v.equipe); if (!rel) break;
             e.statut = 'revue'; e.relecteur = { id: rel.id, nom: rel.nom }; m.phase = `${rel.nom} vérifie le travail de ${e.agent.nom}`;
+            noter({ qui: rel.id, nom: rel.nom, quoi: 'revue', mission: m.id, etape: e.n, statut: e.statut, texte: `vérifie le travail de ${e.agent.nom}` });
             const avis = await rediger(`Tu es ${rel.nom}, collègue de ${e.agent.nom} dans l'équipe de Léo. Vérifie son travail avec exigence : exactitude, complétude par rapport à la demande, qualité, erreurs (code qui ne marche pas, calcul faux, info inventée).\nRéponds UNIQUEMENT en JSON : {"ok": true/false, "problemes": ["…"], "question": "une question utile à ton collègue, ou vide"}\n\nDemande : ${e.consigne}\n\nSon travail :\n${court(r, 6000)}`, { repli: null, critique: false, memoire: false, tache: e.competence, fournisseur: rel.fournisseur || null });
             let j = null; try { j = JSON.parse(String(avis).slice(String(avis).indexOf('{'), String(avis).lastIndexOf('}') + 1)); } catch {}
             if (!j) break;
             e.revues.push({ par: rel.nom, id: rel.id, ok: !!j.ok, problemes: (j.problemes || []).slice(0, 5).map(x => court(x, 200)), question: court(j.question || '', 200) });
             if (j.ok || !(j.problemes || []).length) break;
             e.statut = 'correction'; m.phase = `${e.agent.nom} corrige après la relecture de ${rel.nom}`;
+            noter({ qui: e.agent.id, nom: e.agent.nom, quoi: 'correction', mission: m.id, etape: e.n, statut: e.statut, texte: `corrige après la relecture de ${rel.nom}` });
             const v2 = await rediger(`Tu es « ${e.agent.nom} ». Ton collègue ${rel.nom} a relu ton travail et signale :\n- ${j.problemes.join('\n- ')}${j.question ? `\nSa question : ${j.question}` : ''}\nCorrige et renvoie le travail COMPLET corrigé, sans commentaire.\n\nDemande : ${e.consigne}\n\nTon travail :\n${court(r, 6000)}`, { repli: null, tache: e.competence, fournisseur: agentDef?.fournisseur || null });
             if (v2) r = v2.replace(/\n?\s*MANQUE\s*:.*$/i, '').trim(); else break;
           }
@@ -285,6 +290,7 @@ export async function lancerMission(texte) {
         }
         e.resultat = court((e.note ? `(${e.note})\n` : '') + (r || 'Pas de réponse de cet agent.'), 4000);
         if (e.statut === 'en-cours') e.statut = r ? 'fait' : 'echec';
+        noter({ qui: e.agent.id, nom: e.agent.nom, quoi: e.statut === 'echec' ? 'etape-echec' : 'etape-fait', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre });
         fil += `\n## ${e.titre}\n${e.resultat}\n`;
       }
       // Ce qui manque à l'équipe → agents à recruter.
@@ -300,6 +306,7 @@ export async function lancerMission(texte) {
       m.phase = m.statut === 'fait' ? `Mission terminée : ${m.etapes.filter(e => e.statut === 'fait').length}/${m.etapes.length} étapes faites par l’équipe.` : 'La mission n’a pas abouti.';
     } catch (err) { m.statut = 'echec'; m.phase = err.message; }
     m.fin = new Date().toISOString();
+    noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'mission-fin', mission: m.id, statut: m.statut, texte: m.phase });
     const e = etat(); e.missions = [...e.missions.filter(x => x.id !== m.id), { ...m, etapes: m.etapes.map(x => ({ ...x, resultat: court(x.resultat, 600) })) }].slice(-30); sauver(e);
   })();
   return m;
