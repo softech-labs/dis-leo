@@ -413,6 +413,7 @@ form.ecrire .micro.ecoute{background:#d64545;border-color:#d64545;color:#fff;ani
 .conseil,.service{border:1px solid var(--ligne);border-radius:16px;padding:10px 10px 12px;background:color-mix(in srgb,var(--surface2) 60%,transparent)}
 .titre-service{text-align:center;margin-bottom:8px}.titre-service b{display:block;font-size:13.5px}.titre-service small{font-size:11.5px;color:var(--doux)}
 .rang-pers{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.pers .resp{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:var(--vert);color:var(--sur-vert);font-size:10px;font-weight:700;padding:2px 7px;border-radius:9px;white-space:nowrap;z-index:2}.cl-poste.responsable{position:relative}.cl-poste .resp{position:absolute;top:-7px;left:50%;transform:translateX(-50%);background:var(--vert);color:var(--sur-vert);font-size:10px;font-weight:700;padding:2px 7px;border-radius:9px;white-space:nowrap;z-index:2}.cl-collegues{display:block;font-size:11px;opacity:.7;margin-top:8px;text-align:center}.pers .fam{display:block;font-size:10px;opacity:.65;margin-top:1px}.titre-service .resp-nom{display:block;font-size:11px;color:var(--vert);margin-top:2px}.titre-service .resp-nom.vide{color:inherit;opacity:.6}
 .services{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:100%;margin-top:4px}
 .service{opacity:0;animation:arrive .5s var(--ressort) forwards}
 .service .membres{display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -1371,6 +1372,9 @@ function carteAgent(a,ctx){const t=TYPE_AG[a.type]||['',''];
   const act=el('div',{class:'ag-act'});
   if(a.perso){act.append(el('button',{class:'btn',onclick:()=>formAgentPerso(document.querySelector('#agents .pp'),a)},'Modifier'),el('button',{class:'btn discret',onclick:async e=>{const b=e.currentTarget;if(!b.dataset.arme){b.dataset.arme=1;b.textContent='Supprimer ?';return}await fetch('/api/agents/perso/'+a.id,{method:'DELETE',headers:{'x-mandat':JETON}});pageAgents()}},'Supprimer'))}
   else if(ctx==='equipe'&&!['interne','cerveau'].includes(a.type))act.append(el('button',{class:'btn discret',onclick:async()=>{await api('agents/'+a.id+'/retirer',{});pageAgents()}},'Retirer'));
+  const sv=ctx==='equipe'&&a.id!=='leo-chef'?ORGA.find(s=>s.id===a.service):null;
+  if(sv&&sv.responsable!==a.id)act.append(el('button',{class:'btn',onclick:async()=>{const r=await api('agents/responsable',{service:sv.id,id:a.id});if(r.erreur){dire(r.erreur,'desole');return}humeur('joie');pageAgents()}},'Nommer responsable'));
+  else if(sv&&sv.nomme)act.append(el('button',{class:'btn discret',onclick:async()=>{const r=await api('agents/responsable',{service:sv.id,id:''});if(r.erreur){dire(r.erreur,'desole');return}pageAgents()}},'Revenir au responsable par défaut'));
   if(ctx!=='equipe'){act.append(el('button',{class:'btn vert',onclick:async()=>{await api('agents/'+a.id+'/ajouter',{});humeur('joie');await pageAgents();accueillir(a)}},'Embaucher'));}
   if(a.type==='cli'&&!a.pret&&a.installer)act.append(el('button',{class:'btn',onclick:async e=>{try{await navigator.clipboard.writeText(a.installer);e.target.textContent='Commande copiée ✓'}catch{e.target.textContent=a.installer}}},'Copier l’installation'));
   if(a.lien)act.append(el('button',{class:'btn',onclick:()=>window.open(a.lien,'_blank','noopener')},'Site ↗'));
@@ -1467,7 +1471,8 @@ function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne 
 function personne(a,o={}){const etat=o.vacant?['Poste à pourvoir','vac']:a.type==='web'||a.type==='framework'?['Brief à la main','main']:a.type==='cli'&&!a.pret?['À installer','main']:['Disponible','dispo'];
   const c=el('button',{type:'button',class:'pers'+(o.vacant?' vacant':'')+(o.chef?' chef':''),'data-id':a.id||'',style:`animation-delay:${(o.i||0)*45}ms`},
     el('div',{class:'visage',style:`--d:${(5+Math.random()*4).toFixed(1)}s;--r:${(-Math.random()*6).toFixed(1)}s`},a.id==='leo-chef'?lionBureau():a.visage?el('img',{src:a.visage,alt:'',loading:'lazy'}):el('span',{},'?'),o.chef?'':el('span',{class:'pc'},el('i',{class:'ecran'},el('b'),el('b'),el('b'))),a.logo&&!o.chef?el('img',{class:'outil-logo',src:a.logo,alt:'',loading:'lazy'}):''),
-    el('b',{},o.vacant?'Poste vacant':a.poste),el('small',{},o.vacant?(a.nom?`Candidat : ${a.nom}`:''):a.nom),o.chef?'':el('span',{class:'statut '+etat[1]},etat[0]));
+    el('b',{},o.vacant?'Poste vacant':a.poste),el('small',{},o.vacant?(a.nom?`Candidat : ${a.nom}`:''):a.nom),o.famille&&!o.vacant?el('span',{class:'fam'},o.famille):'',o.chef?'':el('span',{class:'statut '+etat[1]},etat[0]));
+  if(o.responsable){c.classList.add('responsable');c.prepend(el('span',{class:'resp'},'Responsable'))}
   return c}
 
 function lionBureau(){const src=document.querySelector('#lion svg');const d=el('div',{class:'lion-mini'});if(src){const c=src.cloneNode(true);c.removeAttribute('id');d.append(c)}else d.append(el('img',{src:'/icone-192.png',alt:''}));return d}
@@ -1476,7 +1481,8 @@ function passerDossier(de,vers,symbole='📄'){const a=document.querySelector(`.
   const ra=a.getBoundingClientRect(),rb=b.getBoundingClientRect();const d=el('div',{class:'dossier-vol'},symbole);document.body.append(d);
   const x0=ra.left+ra.width/2,y0=ra.top+20,x1=rb.left+rb.width/2,y1=rb.top+20;
   d.animate([{transform:`translate(${x0}px,${y0}px) scale(.6) rotate(-10deg)`,opacity:0},{transform:`translate(${(x0+x1)/2}px,${Math.min(y0,y1)-60}px) scale(1.1) rotate(8deg)`,opacity:1,offset:.5},{transform:`translate(${x1}px,${y1}px) scale(.7) rotate(0)`,opacity:.9}],{duration:1100,easing:'cubic-bezier(.3,.7,.3,1)'}).onfinish=()=>d.remove()}
-function bureau(v){const z=el('div',{class:'bureau'}),fiche=el('div',{class:'fiche-agent'});
+let ORGA=[];
+function bureau(v){ORGA=v.organigramme||[];const z=el('div',{class:'bureau'}),fiche=el('div',{class:'fiche-agent'});
   const montrer=a=>{fiche.replaceChildren(carteAgent(a,a.dansEquipe?'equipe':'reco'));fiche.scrollIntoView({behavior:'smooth',block:'nearest'})};
   const patron=personne({...v.patron},{chef:true}),leo=personne({...v.leo,id:'leo-chef'},{chef:true});leo.classList.add('leo');
   patron.onclick=()=>mode('parametres','memoire');leo.onclick=()=>montrer(v.equipe.find(a=>a.id==='leo-chef'));
@@ -1485,9 +1491,10 @@ function bureau(v){const z=el('div',{class:'bureau'}),fiche=el('div',{class:'fic
   z.append(el('div',{class:'niv'},patron),el('div',{class:'trait'}),el('div',{class:'niv'},leo,el('div',{class:'role-leo'},'Répartit le travail, vérifie tout et te rend compte')),el('div',{class:'trait'}),
     conseil.length?el('div',{class:'conseil'},el('div',{class:'titre-service'},el('b',{},'Conseillers IA'),el('small',{},'les cerveaux qui réfléchissent et écrivent')),el('div',{class:'rang-pers'},...conseil.map((a,i)=>{const p=personne(a,{i});p.onclick=()=>montrer(a);return p}))):'',
     el('div',{class:'trait court'}),
-    el('div',{class:'services'},...v.services.map((s,k)=>{const membres=v.equipe.filter(a=>a.service===s.id&&a.id!=='leo-chef');const cand=autres.filter(a=>a.service===s.id).slice(0,membres.length?1:2);
-      return el('div',{class:'service',style:`animation-delay:${k*70}ms`},el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission)),
-        el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i});p.onclick=()=>montrer(a);return p}),
+    el('div',{class:'services'},...(v.organigramme||v.services).map((s,k)=>{const resp=s.responsable;const membres=v.equipe.filter(a=>a.service===s.id&&a.id!=='leo-chef').sort((a,b)=>(b.id===resp)-(a.id===resp));const cand=autres.filter(a=>a.service===s.id).slice(0,membres.length?1:2);
+      const chef=membres.find(a=>a.id===resp);
+      return el('div',{class:'service',style:`animation-delay:${k*70}ms`},el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),
+        el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return p}),
           ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),fiche);
   return z}
 
@@ -1757,7 +1764,7 @@ placerLion();
 setInterval(rafraichir,3000);
 setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000)return;dire(r.texte,r.humeur);},60000);
 </script>
-<script src="/claude-bureau.js?v=4"></script>
-<script src="/claude-page.js?v=4"></script>
+<script src="/claude-bureau.js?v=5"></script>
+<script src="/claude-page.js?v=5"></script>
 </body>
 </html>

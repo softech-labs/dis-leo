@@ -82,6 +82,21 @@ const POSTES = {
   'leo-testeur': ['Testeuse qualité', 'qualite', AV('Woman scientist', 'Medium-Dark')], 'leo-securite': ['Responsable sécurité', 'qualite', AV('Man health worker', 'Dark')], 'webapp-testing': ['Testeur web', 'qualite', AV('Man scientist', 'Dark')],
 };
 const CONSEIL = [AV('Woman teacher', 'Medium-Dark'), AV('Man teacher', 'Dark'), AV('Woman scientist', 'Dark'), AV('Man scientist', 'Medium')];
+// ---------- Organigramme unique : l'équipe de Léo et celle de Claude dans les mêmes 8 services ----------
+// Chaque service a un responsable. Par défaut : celui-ci (s'il est dans l'équipe), sinon le premier membre
+// de l'équipe de Léo ou de Claude, sinon un renfort. Le patron peut en nommer un autre (choisirResponsable).
+export const RESPONSABLES_DEFAUT = Object.freeze({ direction: 'sa-chef-de-projet', commercial: null, dev: 'sa-architecte', recherche: 'leo-web', com: 'leo-studio', admin: 'leo-comptable', qualite: 'sa-testeur', juridique: null });
+export const FAMILLES = Object.freeze({ leo: 'Équipe de Léo', claude: 'Équipe de Claude', renfort: 'Renfort' });
+export const familleDe = a => a.type === 'sousagent' ? 'claude' : ['interne', 'cerveau', 'perso'].includes(a.type) || a.perso ? 'leo' : 'renfort';
+export function organigramme(equipe = [], choix = {}) {
+  return SERVICES.map(s => {
+    const membres = equipe.filter(a => a.service === s.id && a.id !== 'leo-chef');
+    const est = id => !!id && membres.some(a => a.id === id);
+    const proche = membres.find(a => familleDe(a) !== 'renfort') || membres[0];
+    const responsable = est(choix[s.id]) ? choix[s.id] : est(RESPONSABLES_DEFAUT[s.id]) ? RESPONSABLES_DEFAUT[s.id] : proche?.id || null;
+    return { ...s, responsable, nomme: est(choix[s.id]), membres: membres.map(a => a.id), equipes: { leo: membres.filter(a => familleDe(a) === 'leo').length, claude: membres.filter(a => familleDe(a) === 'claude').length, renfort: membres.filter(a => familleDe(a) === 'renfort').length } };
+  });
+}
 export const PATRON = { nom: 'Toi', poste: 'Directeur', visage: AV('Man in tuxedo', 'Dark') };
 export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: '/icone-512.png' };
 // ---------- Sous-agents partagés avec Claude Code (.claude/agents/*.md) ----------
@@ -155,8 +170,9 @@ export async function vue() {
     // Un sous-agent partagé remplace le poste interne équivalent (pas de doublon dans le bureau).
     .filter(a => !(a.id === 'leo-testeur' && sa.some(x => x.sousAgent === 'testeur')) && !(a.id === 'leo-securite' && sa.some(x => x.sousAgent === 'securite')));
   const hors = tous.filter(a => !a.dansEquipe).sort((a, b) => b.score - a.score);
+  const equipe = tous.filter(a => a.dansEquipe).map(a => ({ ...a, famille: familleDe(a) }));
   return {
-    equipe: tous.filter(a => a.dansEquipe),
+    equipe, organigramme: organigramme(equipe, e.responsables || {}), familles: FAMILLES,
     prioritaires: hors.filter(a => a.score >= 4), aEnvisager: hors.filter(a => a.score >= 1.5 && a.score < 4), pasUtiles: hors.filter(a => a.score < 1.5),
     services: SERVICES, patron: PATRON, leo: LEO, moteur: config().agents?.moteur || 'auto',
     besoins: Object.entries(besoins).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ competence: c, nom: COMPETENCES[c], poids: n })),
@@ -172,8 +188,21 @@ export function enregistrerPerso({ id, nom, instructions, competences, lien }) {
   const e = etat(); const a = { id: id && e.perso.some(x => x.id === id) ? id : 'perso-' + randomUUID().slice(0, 8), nom, instructions, competences, lien: lien || null };
   e.perso = [...e.perso.filter(x => x.id !== a.id), a]; sauver(e); return a;
 }
+// Le patron nomme le responsable d'un service, parmi les membres de ce service (ou revient au choix par défaut avec id vide).
+export async function choisirResponsable(service, id) {
+  const s = SERVICES.find(x => x.id === service); if (!s) throw new Error('Service inconnu.');
+  const v = await vue(), e = etat(), choix = { ...(e.responsables || {}) };
+  if (!id) delete choix[service];
+  else {
+    const a = v.equipe.find(x => x.id === id && x.service === service && x.id !== 'leo-chef');
+    if (!a) throw new Error('Cet agent ne fait pas partie de ce service.');
+    choix[service] = id; noter({ qui: id, nom: a.nom, quoi: 'responsable', texte: `devient responsable : ${s.nom}` });
+  }
+  e.responsables = choix; sauver(e);
+  return organigramme(v.equipe, choix).find(x => x.id === service);
+}
 export function supprimerPerso(id) { const e = etat(); e.perso = e.perso.filter(x => x.id !== id); sauver(e); }
-export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => x !== id); e.sortis = [...new Set([...(e.sortis || []), id])]; sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom || e.perso?.find(a => a.id === id)?.nom, quoi: 'depart', texte: 'quitte l’équipe' }); }
+export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => x !== id); if (e.responsables) e.responsables = Object.fromEntries(Object.entries(e.responsables).filter(([, v]) => v !== id)); e.sortis = [...new Set([...(e.sortis || []), id])]; sauver(e); noter({ qui: id, nom: CATALOGUE.find(a => a.id === id)?.nom || e.perso?.find(a => a.id === id)?.nom, quoi: 'depart', texte: 'quitte l’équipe' }); }
 
 // ---------- Missions ----------
 const missions = new Map();

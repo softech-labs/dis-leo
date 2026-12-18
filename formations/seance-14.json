@@ -1,0 +1,38 @@
+{
+  "seance": 14,
+  "date": "2026-12-18",
+  "sujet": "Bureau Softech : organigramme unique (équipe de Léo + équipe de Claude dans les 8 services, un responsable par service)",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Avant de confier une étape, regarde le service de l'étape et passe d'abord par son responsable : c'est lui qui connaît le travail en cours de son service.",
+        "Un responsable se choisit parmi les membres du service ; si personne n'est dans le service, dis « responsable à nommer » au patron au lieu d'en inventer un.",
+        "Le patron a toujours le dernier mot : un responsable nommé par lui reste en place tant qu'il est dans l'équipe."
+      ],
+      "piege": "Une liste « Avec l'équipe de Léo » montrait aussi les renforts (agents installés ou en ligne) parce que le filtre disait « tout sauf Claude » au lieu de « seulement Léo ».",
+      "exemple": "Séance 14 : le relecteur et le testeur ont vu le même défaut chacun de leur côté ; le filtre est devenu famille === 'leo'."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Pour une route qui reçoit un choix, essaie un corps vide, null, un id qui n'est pas du texte (0, [], {}) et un nom réservé comme __proto__ : chacun doit donner un refus clair en français.",
+        "Teste ce qui se passe quand l'élément choisi disparaît (agent retiré) : le choix doit s'effacer, pas revenir en silence plus tard."
+      ],
+      "piege": "Un id 0 ou [] remettait en silence le responsable par défaut, et un corps null donnait un message technique en anglais.",
+      "exemple": "Séance 14 : 16 appels réels à POST /api/agents/responsable sur un serveur jetable ont trouvé ces deux cas."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "relecteur",
+      "regles": [
+        "Quand l'utilisateur écrit une clé dans un fichier (ici le service), compare-la à une liste fermée avant d'écrire : jamais d'objet indexé directement par ce qui arrive du réseau.",
+        "Dans le journal du bureau, n'écris que des noms connus (service, agent), jamais le texte brut reçu."
+      ],
+      "piege": "Aucun cette séance : la liste fermée des 8 services bloquait déjà __proto__ et les services inventés.",
+      "exemple": "Séance 14 : choisirResponsable refuse tout service hors des 8 et tout agent qui n'est pas membre du service."
+    }
+  ]
+}

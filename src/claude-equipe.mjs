@@ -94,7 +94,7 @@ export function equipeDe(dossier) {
   return readdirSync(d).filter(f => f.endsWith('.md')).map(f => {
     const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(join(d, f), 'utf8')); if (!fm) return null;
     const m = Object.fromEntries(fm[1].split(/\r?\n/).map(l => /^(\w[\w-]*)\s*:\s*(.*)$/.exec(l)).filter(Boolean).map(x => [x[1], x[2].trim()]));
-    return m.name ? { nom: m.name, poste: m.poste || m.name, modele: m.moteur === 'codex' ? 'GPT / Gemini' : (m.model || 'sonnet'), role: m.description || '' } : null;
+    return m.name ? { nom: m.name, poste: m.poste || m.name, service: m.service || '', modele: m.moteur === 'codex' ? 'GPT / Gemini' : (m.model || 'sonnet'), role: m.description || '' } : null;
   }).filter(Boolean);
 }
 

@@ -127,6 +127,10 @@ Au premier lancement, Léo crée `config.json` :
 
 Le code des corvées est dans [`src/modules/`](src/modules/) (17 modules) : `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`. Chaque module prépare des cartes ; l'action ne part qu'après ton oui.
 
+### Le bureau (Bureau Softech)
+
+L'équipe de Léo et celle de Claude (les sous-agents de [`.claude/agents/`](.claude/agents/)) travaillent dans les mêmes 8 services. Chaque service a un responsable : un choix par défaut, que tu changes avec « Nommer responsable » sur la fiche d'un agent (route `POST /api/agents/responsable`). Chaque action des agents est notée dans `bureau.jsonl` et s'affiche en direct dans le tableau.
+
 ### L'IA
 
 Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :
