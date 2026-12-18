@@ -57,11 +57,17 @@ function posteCl(id,info){const o=CL_LOOK[id]||{peau:'#8a5a40',cheveux:'court',c
   d.title=info?.role||'';return d}
 function bulleCl(id,texte,duree=4500,vert){const p=document.querySelector(`#claude .cl-poste[data-sa="${CSS.escape(id)}"]`);if(!p)return;p.querySelector('.bulle-b')?.remove();const b=el('div',{class:'bulle-b'+(vert?' droite':'')},texte);p.append(b);setTimeout(()=>{b.classList.add('part');setTimeout(()=>b.remove(),450)},duree)}
 function sourireCl(id,ms=2600){const p=document.querySelector(`#claude .cl-poste[data-sa="${CSS.escape(id)}"]`);if(!p)return;p.classList.add('sourit');setTimeout(()=>p.classList.remove('sourit'),ms)}
-function bureauClaude(dep,agentsLeo){
+// Organigramme unique : les 8 services de Léo. Chaque service montre mes sous-agents, ses collègues de l'équipe de Léo et son responsable.
+function bureauClaude(dep,agentsLeo,ag={}){
   const top=el('div',{class:'cl-rang'},posteCl('patron'),posteCl('claude'));
   const par=Object.fromEntries(dep.equipe.map(a=>[a.nom,a]));
-  const services=el('div',{class:'cl-services'},...CL_SERVICES.map(([k,t,ids])=>{const pr=ids.filter(i=>par[i]);return pr.length?el('div',{class:'service cl-serv'},el('div',{class:'titre-service'},el('b',{},t)),el('div',{class:'cl-rang'},...pr.map(i=>posteCl(i,par[i])))):''}),
-    ...dep.equipe.filter(a=>!CL_SERVICES.some(s=>s[2].includes(a.nom))).map(a=>el('div',{class:'service cl-serv'},el('div',{class:'cl-rang'},posteCl(a.nom,a)))));
+  const orga=ag.organigramme||[],equipe=ag.equipe||[],nomDe=id=>equipe.find(a=>a.id===id)?.nom||'';
+  const grouper=orga.length?orga.map(s=>[s.id,s.nom,dep.equipe.filter(a=>(a.service||'dev')===s.id).map(a=>a.nom),s]):CL_SERVICES;
+  const services=el('div',{class:'cl-services'},...grouper.map(([k,t,ids,s])=>{const pr=ids.filter(i=>par[i]);const leo=s?equipe.filter(a=>a.service===k&&a.famille!=='claude'&&a.id!=='leo-chef'):[];if(!pr.length&&!leo.length)return'';
+      return el('div',{class:'service cl-serv'},el('div',{class:'titre-service'},el('b',{},t),s?el('small',{class:'resp-nom'+(s.responsable?'':' vide')},s.responsable?'Responsable : '+nomDe(s.responsable):'Responsable : à nommer'):''),
+        el('div',{class:'cl-rang'},...pr.map(i=>{const p=posteCl(i,par[i]);if(s&&s.responsable==='sa-'+i){p.classList.add('responsable');p.prepend(el('span',{class:'resp'},'Responsable'))}return p})),
+        leo.length?el('small',{class:'cl-collegues'},'Avec l’équipe de Léo : '+leo.map(a=>a.nom).join(', ')):'')}),
+    ...dep.equipe.filter(a=>!grouper.some(s=>s[2].includes(a.nom))).map(a=>el('div',{class:'service cl-serv'},el('div',{class:'cl-rang'},posteCl(a.nom,a)))));
   const salle=el('div',{class:'cl-salle'},el('div',{class:'titre-service'},el('b',{},'Salle de formation'),el('small',{},'Mon équipe forme les agents de Léo. Leurs fiches sont ajoutées à chacune de leurs tâches.')),
     el('div',{class:'cl-eleves'},...agentsLeo.map(a=>el('div',{class:'cl-eleve','data-leo':a.id,title:a.formation?('Formé par '+a.formation.de+' :\n• '+a.formation.regles.join('\n• ')):'Pas encore formé'},a.visage?el('img',{src:a.visage,alt:''}):'',el('span',{},a.nom),el('i',{},a.formation?'✓ formé par '+a.formation.de:'à former')))),
     el('button',{class:'btn vert',id:'clFormer',onclick:async ev=>{const b=ev.currentTarget;b.disabled=true;b.textContent='Formation en cours…';const r=await api('claude/former',{});if(r.erreur){dire(r.erreur,'desole');b.disabled=false;b.textContent='Former l’équipe de Léo';return}bulleCl('claude','Équipe, on forme les agents de Léo. Relecteur, testeur : à vous !',5000,1);majClaude()}},'Former l’équipe de Léo'));

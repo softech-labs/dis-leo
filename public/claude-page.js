@@ -13,7 +13,7 @@ async function pageClaude(){const z=$('#claude');CL_PREMIER=true;CL_VUS=new Set(
     el('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},el('button',{class:'btn cl-go',onclick:()=>go('plan')},'Préparer un plan (ne touche à rien)'),el('button',{class:'btn vert cl-go',onclick:()=>go('travail')},'Faire le travail (copie isolée)')),
     el('small',{style:'opacity:.7'},'« Faire le travail » crée une copie séparée du projet (worktree). Claude et ses sous-agents y codent et testent. Rien n’arrive dans ton projet sans ton clic « Fusionner », et rien n’est poussé sur GitHub.'));
   z.append(el('div',{class:'pp'},el('h1',{},'Claude'),el('p',{class:'sous'},'Mon équipe Claude Code. Je dirige mes sous-agents : un modèle par tâche, un avis extérieur d’un autre modèle, et je forme les agents de Léo. Toi, tu es le patron : tu décides de ce qui entre dans ton projet.'),
-    etat,bureauClaude(dep,agentsLeo),form,el('h2',{},'Missions'),el('div',{id:'clMissions'})));
+    etat,bureauClaude(dep,agentsLeo,dep.id==='mandat'?ag:{}),form,el('h2',{},'Missions'),el('div',{id:'clMissions'})));
   setTimeout(()=>bulleCl('claude',(prenom?'Bonjour '+prenom+'.':'Bonjour.')+' L’équipe est au complet.',4200,1),600);
   rendreClaude(v)}
 async function majClaude(){if($('#claude').hidden)return;const v=await api('claude');rendreClaude(v)}
