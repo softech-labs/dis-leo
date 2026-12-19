@@ -173,29 +173,51 @@ export function questionsDesAgents(tour = []) {
 }
 
 // ---------- Tour de table rédigé par l'IA ----------
-// Les nombres d'une phrase rédigée doivent tous venir des faits : sinon l'IA a inventé, on garde les faits.
+// Une phrase rédigée par l'IA n'est gardée que si elle ne s'éloigne pas des faits de CET agent :
+//  - mêmes nombres exactement (aucun ajouté, aucun perdu) ;
+//  - aucun lien, adresse, e-mail ou signe de mise en forme (< > [ ] `) absent des faits ;
+//  - au plus 2 mots nouveaux de 5 lettres ou plus (comparés sur leurs 5 premières lettres, sans accents).
+// Sinon la ligne tirée des faits reste. Un titre d'étape piégé ne peut donc pas faire dire n'importe quoi à un agent.
 const nombres = t => String(t).match(/\d+(?:[.,]\d+)?/g) || [];
-const sansInvention = (redige, faits) => nombres(redige).every(n => faits.includes(n));
+const SIGNES = /https?:|www\.|@|[<>\[\]`]/i;
+const racines = t => new Set((String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z]{5,}/g) || []).map(w => w.slice(0, 5)));
+export function sansInvention(redige, faits) {
+  const a = nombres(faits), b = nombres(redige);
+  if (b.some(n => !a.includes(n)) || a.some(n => !b.includes(n))) return false;
+  if (SIGNES.test(redige) && !SIGNES.test(faits)) return false;
+  const connues = racines(faits);
+  return [...racines(redige)].filter(r => !connues.has(r)).length <= 2;
+}
+const ATTENTE_IA = 20000; // la réunion n'attend pas l'IA plus de 20 s : après, la version tirée des faits reste
 
-// deps : { rediger, detecter } (les vrais par défaut). Renvoie { tour, redaction: 'ia' | 'faits' }.
+// deps : { rediger, detecter, surPC, attente } (les vrais par défaut). surPC : une mission récente devait rester
+// sur le PC (« tout garder sur mon PC » ou données personnelles) → seulement une IA sur le PC.
+// Renvoie { tour, redaction: 'ia' | 'faits' }.
 export async function redigerTour(tour = [], deps = {}) {
   const t0 = liste(tour);
   if (!t0.length) return { tour: t0, redaction: 'faits' };
   try {
     const rediger = deps.rediger || (await import('./ia.mjs')).rediger;
-    const detecter = deps.detecter || (await import('./donnees-perso.mjs')).detecter;
+    let detecter = deps.detecter;
+    if (!detecter) { const P = await import('./donnees-perso.mjs'); try { await P.preparer(); } catch { /* sans les dossiers connus */ } detecter = P.detecter; }
     // La question n'est pas envoyée à réécrire : elle reste mot pour mot, la même que sur sa carte Oui / Non.
     const faits = t0.map((t, i) => ({ i, agent: t.agent?.nom, fait: t.fait, bloque: t.bloque }));
     const texte = JSON.stringify(faits);
-    // Garde-fou de la séance 16 : une donnée personnelle dans les faits → seulement une IA sur le PC.
-    const perso = liste(detecter(texte)).length > 0;
+    // Garde-fou de la séance 16 : une donnée personnelle dans les faits, ou une mission gardée sur le PC
+    // → seulement une IA sur le PC (rediger enLigne:false). Sinon les faits peuvent partir à un cerveau en ligne.
+    const surPC = !!deps.surPC || liste(detecter(texte)).length > 0;
     const consigne = `Tu es le secrétaire d'une réunion d'équipe. Pour chaque agent ci-dessous, réécris ses lignes « fait » et « bloque » comme s'il parlait lui-même, à la première personne, en français simple, une phrase courte par ligne.
 RÈGLE ABSOLUE : n'ajoute AUCUNE information (pas de nom, de chiffre, d'outil, de date ou de détail absent des faits).
 Réponds UNIQUEMENT en JSON : [{"i":0,"fait":"…","bloque":"…"}]
 
 Faits :
 ${texte}`;
-    const rep = await rediger(consigne, { repli: null, tache: 'redaction', memoire: false, critique: false, enLigne: !perso });
+    const attente = Number.isFinite(deps.attente) ? deps.attente : ATTENTE_IA;
+    let minuteur;
+    const rep = await Promise.race([
+      rediger(consigne, { repli: null, tache: 'redaction', memoire: false, critique: false, enLigne: !surPC }),
+      new Promise(ok => { minuteur = setTimeout(ok, attente, null); }),
+    ]).finally(() => clearTimeout(minuteur));
     if (typeof rep !== 'string') return { tour: t0, redaction: 'faits' };
     let j = null;
     try { j = JSON.parse(rep.slice(rep.indexOf('['), rep.lastIndexOf(']') + 1)); } catch { /* illisible */ }
@@ -290,7 +312,8 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
   const candidates = [...questionsPourToi(missions, equipe, deja), ...questionsDesAgents(faits).filter(q => !clesDeja.has(cle(q)))].slice(0, LIMITES.questions);
 
   // Le tour de table rédigé par l'IA (les cartes ci-dessus viennent des faits, pas de ce texte).
-  const { tour, redaction } = await redigerTour(faits, { rediger: deps.rediger, detecter: deps.detecter });
+  const surPC = missions.some(m => m?.envoi === 'local' || m?.attentePerso || m?.statut === 'attente-oui');
+  const { tour, redaction } = await redigerTour(faits, { rediger: deps.rediger, detecter: deps.detecter, surPC, attente: deps.attente });
 
   // c) Le journal du bureau : début, tour de table.
   noter({ qui: LEO.id, nom: LEO.nom, quoi: 'reunion-debut', texte: ordre.sujet });

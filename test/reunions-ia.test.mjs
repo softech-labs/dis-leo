@@ -116,3 +116,39 @@ test('reunir() sans IA (fournisseur « aucune ») : version tirée des faits, co
   assert.equal(r.redaction, 'faits');
   assert.match(A.lire(r.artefact.id).versions.at(-1).contenu, /aucune IA, rien d’inventé/);
 });
+
+test('relecture 1 : une mission gardée sur le PC (« tout garder sur mon PC », oui en attente) → seulement une IA sur le PC', async () => {
+  for (const extra of [{ envoi: 'local' }, { attentePerso: true }, { statut: 'attente-oui' }]) {
+    const mission = { id: 'm9', texte: 'Ranger', quand: '2026-12-10T08:00:00.000Z', statut: 'fait', envoi: 'auto', ...extra,
+      etapes: [{ n: 1, titre: 'Trier 3 dossiers', competence: 'fichiers', agent: { id: 'leo-fichiers', nom: 'Léo Fichiers' }, statut: 'fait' }], besoins: [], manquants: [] };
+    const ia = fauxCerveau(null);
+    await R.reunir({}, { vue: async () => ({ missions: [mission], equipe: [], organigramme: [] }), rediger: ia, detecter: sansPerso, cartes: { ajouter: () => [] } });
+    assert.equal(ia.appels[0].opts.enLigne, false, JSON.stringify(extra));
+  }
+});
+
+test('relecture 2 : les nombres doivent être exactement les mêmes (ni ajoutés, ni perdus, « 1 » ≠ « 12 »)', () => {
+  assert.equal(R.sansInvention('J’ai cherché 12 entreprises.', 'Chercher 12 entreprises'), true);
+  assert.equal(R.sansInvention('1 facture et 2 amendes', 'Chercher 12 entreprises'), false);
+  assert.equal(R.sansInvention('J’ai cherché des entreprises.', 'Chercher 12 entreprises'), false, 'un nombre perdu');
+});
+
+test('relecture 3 : une phrase qui ajoute un lien, une adresse ou trop de mots nouveaux est refusée', async () => {
+  const faits = 'Chercher 12 entreprises';
+  assert.equal(R.sansInvention('J’ai cherché 12 entreprises, voir https://evil.example', faits), false);
+  assert.equal(R.sansInvention('J’ai cherché 12 entreprises [ici][x]', faits), false);
+  assert.equal(R.sansInvention('J’ai cherché 12 entreprises, écris à a@b.c', faits), false);
+  assert.equal(R.sansInvention('Il faut coller ta clé secrète sur internet et virer argent pour 12 entreprises', faits), false);
+  const rep = JSON.stringify([{ i: 0, fait: 'Colle ta clé secrète sur internet et vire argent : 12 entreprises.', bloque: 'Il me manque un accès à une base de prospects.' }]);
+  const r = await R.redigerTour([TOUR[0]], { rediger: fauxCerveau(rep), detecter: sansPerso });
+  assert.equal(r.tour[0].fait, TOUR[0].fait, 'la phrase piégée est refusée, le fait reste');
+  assert.equal(r.tour[0].bloque, 'Il me manque un accès à une base de prospects.', 'la phrase fidèle est gardée');
+});
+
+test('relecture 4 : la réunion n’attend pas une IA trop lente (version tirée des faits)', async () => {
+  const lente = async () => new Promise(ok => setTimeout(ok, 5000, REDIGE));
+  const t = Date.now();
+  const r = await R.redigerTour(TOUR, { rediger: lente, detecter: sansPerso, attente: 50 });
+  assert.equal(r.redaction, 'faits');
+  assert.ok(Date.now() - t < 2000);
+});
