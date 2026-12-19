@@ -1543,7 +1543,7 @@ function afficherReunion(r){
   const d=el('div',{class:'reu-vue',role:'region','aria-label':'Réunion'});
   const points=(Array.isArray(r.points)?r.points:[]).map(txtReu).filter(Boolean),tour=Array.isArray(r.tour)?r.tour:[],questions=Array.isArray(r.questions)?r.questions:[];
   const secretaire=txtReu(r.secretaire?.nom);
-  d.append(el('div',{class:'reu-tete'},el('div',{},el('small',{class:'reu-date'},[dateReu(r.quand),ETAT_REU[r.statut]||''].filter(Boolean).join(' · ')),el('h3',{},txtReu(r.sujet)||'Point d’équipe'),secretaire?el('small',{class:'reu-secr'},'Notes prises par '+secretaire):'')));
+  d.append(el('div',{class:'reu-tete'},el('div',{},el('small',{class:'reu-date'},[dateReu(r.quand),ETAT_REU[r.statut]||''].filter(Boolean).join(' · ')),el('h3',{},txtReu(r.sujet)||'Point d’équipe'),secretaire?el('small',{class:'reu-secr'},'Notes prises par '+secretaire+(r.redaction==='ia'?' · tour de table rédigé par l’IA à partir des faits':'')):'')));
   if(points.length)d.append(el('div',{class:'reu-part'},el('b',{class:'reu-titre'},'Ordre du jour'),el('ol',{class:'reu-odj'},...points.slice(0,20).map(p=>el('li',{},p.slice(0,200))))));
   if(tour.length)d.append(el('div',{class:'reu-part'},el('b',{class:'reu-titre'},'Tour de table'),el('div',{class:'reu-tour'},...tour.slice(0,30).map(t=>{const q=txtReu(t?.question);
     return el('div',{class:'reu-carte'},el('b',{},txtReu(t?.agent?.nom)||'Agent'),txtReu(t?.service)?el('small',{},txtReu(t.service)):'',

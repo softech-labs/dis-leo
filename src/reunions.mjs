@@ -2,8 +2,11 @@
 // Une réunion = un ordre du jour, un tour de table (chaque agent dit ce qu'il a fait, ce qui le bloque,
 // et sa question), les questions pour toi (Oui / Non sur le tableau) et un compte rendu écrit par le secrétaire.
 // Règles :
-//  - tout est construit À PARTIR DES FAITS (missions, étapes, besoins, relectures) : aucun appel à une IA,
-//    donc c'est gratuit, instantané, rien ne sort du PC et rien n'est inventé ;
+//  - tout est construit À PARTIR DES FAITS (missions, étapes, besoins, relectures) ;
+//  - puis l'IA rédige le tour de table (choix de l'utilisateur, séance 17) : elle reformule ces faits, une phrase
+//    par agent, sans rien ajouter. Si les faits contiennent une donnée personnelle, seule une IA sur le PC peut
+//    les lire (garde-fou de la séance 16). Pas d'IA, ou réponse illisible : la version tirée des faits reste ;
+//  - les cartes Oui / Non viennent toujours des faits, jamais du texte de l'IA ;
 //  - chaque texte passe par nettoyer() (clés, mots de passe et chemins masqués) ;
 //  - une question devient une carte : rien ne change dans l'équipe sans ton oui ;
 //  - on garde les 20 dernières réunions dans reunions.json.
@@ -169,6 +172,71 @@ export function questionsDesAgents(tour = []) {
   return out;
 }
 
+// ---------- Tour de table rédigé par l'IA ----------
+// Une phrase rédigée par l'IA n'est gardée que si elle ne s'éloigne pas des faits de CET agent :
+//  - mêmes nombres exactement (aucun ajouté, aucun perdu) ;
+//  - aucun lien, adresse, e-mail ou signe de mise en forme (< > [ ] `) absent des faits ;
+//  - au plus 2 mots nouveaux de 5 lettres ou plus (comparés sur leurs 5 premières lettres, sans accents).
+// Sinon la ligne tirée des faits reste. Un titre d'étape piégé ne peut donc pas faire dire n'importe quoi à un agent.
+const nombres = t => String(t).match(/\d+(?:[.,]\d+)?/g) || [];
+const SIGNES = /https?:|www\.|@|[<>\[\]`]/i;
+const racines = t => new Set((String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z]{5,}/g) || []).map(w => w.slice(0, 5)));
+export function sansInvention(redige, faits) {
+  const a = nombres(faits), b = nombres(redige);
+  if (b.some(n => !a.includes(n)) || a.some(n => !b.includes(n))) return false;
+  if (SIGNES.test(redige) && !SIGNES.test(faits)) return false;
+  const connues = racines(faits);
+  return [...racines(redige)].filter(r => !connues.has(r)).length <= 2;
+}
+const ATTENTE_IA = 20000; // la réunion n'attend pas l'IA plus de 20 s : après, la version tirée des faits reste
+
+// deps : { rediger, detecter, surPC, attente } (les vrais par défaut). surPC : une mission récente devait rester
+// sur le PC (« tout garder sur mon PC » ou données personnelles) → seulement une IA sur le PC.
+// Renvoie { tour, redaction: 'ia' | 'faits' }.
+export async function redigerTour(tour = [], deps = {}) {
+  const t0 = liste(tour);
+  if (!t0.length) return { tour: t0, redaction: 'faits' };
+  try {
+    const rediger = deps.rediger || (await import('./ia.mjs')).rediger;
+    let detecter = deps.detecter;
+    if (!detecter) { const P = await import('./donnees-perso.mjs'); try { await P.preparer(); } catch { /* sans les dossiers connus */ } detecter = P.detecter; }
+    // La question n'est pas envoyée à réécrire : elle reste mot pour mot, la même que sur sa carte Oui / Non.
+    const faits = t0.map((t, i) => ({ i, agent: t.agent?.nom, fait: t.fait, bloque: t.bloque }));
+    const texte = JSON.stringify(faits);
+    // Garde-fou de la séance 16 : une donnée personnelle dans les faits, ou une mission gardée sur le PC
+    // → seulement une IA sur le PC (rediger enLigne:false). Sinon les faits peuvent partir à un cerveau en ligne.
+    const surPC = !!deps.surPC || liste(detecter(texte)).length > 0;
+    const consigne = `Tu es le secrétaire d'une réunion d'équipe. Pour chaque agent ci-dessous, réécris ses lignes « fait » et « bloque » comme s'il parlait lui-même, à la première personne, en français simple, une phrase courte par ligne.
+RÈGLE ABSOLUE : n'ajoute AUCUNE information (pas de nom, de chiffre, d'outil, de date ou de détail absent des faits).
+Réponds UNIQUEMENT en JSON : [{"i":0,"fait":"…","bloque":"…"}]
+
+Faits :
+${texte}`;
+    const attente = Number.isFinite(deps.attente) ? deps.attente : ATTENTE_IA;
+    let minuteur;
+    const rep = await Promise.race([
+      rediger(consigne, { repli: null, tache: 'redaction', memoire: false, critique: false, enLigne: !surPC }),
+      new Promise(ok => { minuteur = setTimeout(ok, attente, null); }),
+    ]).finally(() => clearTimeout(minuteur));
+    if (typeof rep !== 'string') return { tour: t0, redaction: 'faits' };
+    let j = null;
+    try { j = JSON.parse(rep.slice(rep.indexOf('['), rep.lastIndexOf(']') + 1)); } catch { /* illisible */ }
+    if (!Array.isArray(j)) return { tour: t0, redaction: 'faits' };
+    let change = false;
+    const nouveau = t0.map((t, i) => {
+      const x = j.find(y => y && y.i === i);
+      if (!x) return t;
+      const ligne = (cle, origine) => {
+        const v = propre(x[cle], 160);
+        if (!v || !origine || !sansInvention(v, origine)) return origine; // vide, ou un nombre inventé : les faits restent
+        change = true; return v;
+      };
+      return { ...t, fait: ligne('fait', t.fait), bloque: ligne('bloque', t.bloque) }; // question : mot pour mot
+    });
+    return change ? { tour: nouveau, redaction: 'ia' } : { tour: t0, redaction: 'faits' };
+  } catch { return { tour: t0, redaction: 'faits' }; } // l'IA ne bloque jamais la réunion
+}
+
 // ---------- Compte rendu ----------
 const deux = n => String(n).padStart(2, '0');
 const dateFr = d => { const x = new Date(d); return Number.isNaN(x.getTime()) ? '' : `${deux(x.getDate())}/${deux(x.getMonth() + 1)}/${x.getFullYear()}`; };
@@ -196,7 +264,7 @@ export function compteRendu(r) {
     }
     if (attente) l.push(repondues.length ? `En attente de tes réponses (${attente} question${attente > 1 ? 's' : ''}).` : 'En attente de tes réponses.');
   }
-  l.push('', '## Notes du secrétaire', `Notes prises par ${md(r.secretaire?.nom || 'Léo')}, à partir des missions récentes (aucune IA, rien d’inventé).`);
+  l.push('', '## Notes du secrétaire', `Notes prises par ${md(r.secretaire?.nom || 'Léo')}, à partir des missions récentes (${r.redaction === 'ia' ? 'tour de table rédigé par l’IA, sans rien ajouter aux faits' : 'aucune IA, rien d’inventé'}).`);
   return l.join('\n') + '\n';
 }
 
@@ -205,7 +273,7 @@ export function compteRendu(r) {
 const lire = () => liste(lireJson(FICHIER, [])).filter(r => r && typeof r === 'object' && typeof r.id === 'string');
 const garder = l => ecrireJson(FICHIER, l.slice(-LIMITES.garder));
 
-// deps : { vue, cartes: { ajouter, lister }, artefacts, maintenant } (les vrais par défaut ; les tests les remplacent).
+// deps : { vue, cartes: { ajouter, lister }, artefacts, maintenant, rediger, detecter } (les vrais par défaut ; les tests les remplacent).
 export async function reunir({ sujet, points } = {}, deps = {}) {
   const vue = deps.vue || (await import('./agents.mjs')).vue;
   const store = await import('./store.mjs');
@@ -228,7 +296,7 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
 
   // b) Ordre du jour, tour de table, questions (sans reproposer ce qui attend déjà ou a été refusé).
   const ordre = ordreDuJour({ sujet, points }, missions);
-  const tour = tourDeTable(missions, equipe, Array.isArray(v.organigramme) ? v.organigramme : null);
+  const faits = tourDeTable(missions, equipe, Array.isArray(v.organigramme) ? v.organigramme : null);
   const cle = q => q.type === 'question-agent' ? `reunion:question-agent:${empreinte(q.question)}` : `reunion:ajouter-agent:${q.agent.id}`;
   const deja = new Set(), clesDeja = new Set();
   try {
@@ -241,7 +309,11 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
     }
   } catch { /* pas de cartes lisibles */ }
   // Les questions « ajouter un agent » d'abord, puis celles des agents ; 3 cartes au plus pour une réunion.
-  const candidates = [...questionsPourToi(missions, equipe, deja), ...questionsDesAgents(tour).filter(q => !clesDeja.has(cle(q)))].slice(0, LIMITES.questions);
+  const candidates = [...questionsPourToi(missions, equipe, deja), ...questionsDesAgents(faits).filter(q => !clesDeja.has(cle(q)))].slice(0, LIMITES.questions);
+
+  // Le tour de table rédigé par l'IA (les cartes ci-dessus viennent des faits, pas de ce texte).
+  const surPC = missions.some(m => m?.envoi === 'local' || m?.attentePerso || m?.statut === 'attente-oui');
+  const { tour, redaction } = await redigerTour(faits, { rediger: deps.rediger, detecter: deps.detecter, surPC, attente: deps.attente });
 
   // c) Le journal du bureau : début, tour de table.
   noter({ qui: LEO.id, nom: LEO.nom, quoi: 'reunion-debut', texte: ordre.sujet });
@@ -261,7 +333,7 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
   noter({ qui: secretaire.id, nom: secretaire.nom, quoi: 'reunion-fin', texte: `${tour.length} participant${tour.length > 1 ? 's' : ''}, ${questions.length} question${questions.length > 1 ? 's' : ''} pour toi` });
 
   // e) Le compte rendu du secrétaire, rangé comme artefact.
-  const r = { id, quand, sujet: ordre.sujet, points: ordre.points, secretaire, tour, questions, artefact: null, statut: questions.length ? 'ouverte' : 'close' };
+  const r = { id, quand, sujet: ordre.sujet, points: ordre.points, secretaire, tour, redaction, questions, artefact: null, statut: questions.length ? 'ouverte' : 'close' };
   try { const a = artefacts.creer({ contenu: compteRendu(r), consigne: 'Réunion d’équipe', meta: { reunion: id } }); r.artefact = a ? { id: a.id, titre: a.titre } : null; }
   catch { r.artefact = null; } // le compte rendu ne bloque jamais la réunion
 
