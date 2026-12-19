@@ -156,6 +156,25 @@ test('mémoire : jointe seulement aux appels forcés sur le PC', async () => {
   } finally { await allumerLocal(false); }
 });
 
+test('mémoire : une donnée perso apparue en cours de mission ne fait pas fuir la mémoire par le travail produit', async () => {
+  writeFileSync(ici('config.json'), JSON.stringify({ ...CONFIG, ia: { ...CONFIG.ia, priorite: 'en-ligne' } }));
+  await allumerLocal(true);
+  try {
+    plan = [{ titre: 'Répondre', competence: 'redaction', consigne: 'réponds à jean.dupont@gmail.com' }, { titre: 'Résumer', competence: 'redaction', consigne: 'résume le travail' }];
+    appels = [];
+    await finDe((await Ag.lancerMission('écris un post LinkedIn sur mon appli')).id);
+    assert.ok(local().length > 0, 'l’étape avec l’e-mail a tourné sur le PC');
+    assert.ok(enLigne().every(x => !x.corps.includes('LECONSECRETE')), 'la mémoire ne repart jamais en ligne');
+    assert.ok(local().every(x => !x.corps.includes('LECONSECRETE')), 'hors mission « local », la mémoire n’est pas jointe');
+  } finally { plan = null; writeFileSync(ici('config.json'), JSON.stringify(CONFIG)); await allumerLocal(false); }
+});
+
+test('détection : un long numéro près de « compte » ou « RIB » est un numéro bancaire', () => {
+  assert.deepEqual(ids('mon RIB : 10005 00001 12345678901 23'), ['argent']);
+  assert.deepEqual(ids('compte 12345678901234567'), ['argent']);
+  assert.deepEqual(ids('commande 12345678901234567'), []);
+});
+
 test('agents CLI : aucun n’est lancé quand l’étape reste sur le PC (Aider, et Claude Code pour un sous-agent)', async () => {
   plan = [{ titre: 'Corriger le code', competence: 'code', consigne: 'corrige le code' }];
   try {

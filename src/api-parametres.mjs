@@ -80,7 +80,7 @@ export async function router(req, u, json, corps) {
       // Relancer une mission qui attend ton oui : corps { envoi: 'oui' | 'local' }. Le texte complet reste côté serveur.
       if (id === 'mission' && action && morceaux[3] === 'relancer' && m === 'POST') {
         try { const b = (await corps(req)) || {}; return json(200, await Ag.relancerMission(decodeURIComponent(action), b.envoi)); }
-        catch (x) { const msg = String(x?.message || ''); return json(400, { erreur: ['Relance impossible : décris à nouveau la mission.', 'Choisis : autoriser l’envoi ou tout garder sur ton PC.', 'Décris le travail.', 'Choisis un des candidats proposés.'].includes(msg) || msg.startsWith('Installe d’abord ') ? msg : 'Demande illisible.' }); }
+        catch (x) { const msg = String(x?.message || ''); return json(400, { erreur: ['Relance impossible : décris à nouveau la mission.', 'Cette mission travaille encore : attends qu’elle finisse.', 'Choisis : autoriser l’envoi ou tout garder sur ton PC.', 'Décris le travail.', 'Choisis un des candidats proposés.'].includes(msg) || msg.startsWith('Installe d’abord ') ? msg : 'Demande illisible.' }); }
       }
       if (id === 'responsable' && m === 'POST') { try { const b = (await corps(req)) || {}; if (b.id != null && typeof b.id !== 'string') throw new Error('Cet agent ne fait pas partie de ce service.'); return json(200, await Ag.choisirResponsable(String(b.service || ''), b.id || '')); } catch (x) { return json(400, { erreur: ['Service inconnu.', 'Cet agent ne fait pas partie de ce service.'].includes(x.message) ? x.message : 'Demande illisible.' }); } }
       if (id === 'perso' && m === 'POST') return json(200, Ag.enregistrerPerso(await corps(req)));

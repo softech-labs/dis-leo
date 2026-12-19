@@ -100,6 +100,9 @@ const DIAGNOSTIC_TECHNIQUE = /diagnostics? (?:\S{1,40} ){0,3}?(?:site|pc|ordinat
 const ARGENT = [mot('(?:mon|ma|mes|notre|nos) (?:salaires?|revenus?|dettes?|prets?|credits?|comptes? bancaires?|comptes? en banque)'),
   mot('soldes? (?:de|du) (?:mon |ma |ton |ta |notre )?compte'), mot('releves? (?:bancaires?|de compte)'), /\[(?:iban masque|carte masquee)\]/];
 
+// Un long numéro (plus de 13 chiffres) près de « compte », « RIB », « IBAN » ou « carte » : c'est un numéro bancaire.
+const NUMERO_BANCAIRE = /(?:compte|rib|iban|carte)\D{0,30}\d(?:[ .-]?\d){13,33}(?!\d)/;
+
 const CONFIDENTIEL = [mot('confidentiel(?:le)?s?'), mot('ne pas diffuser|ne pas partager'), mot('strictement prive(?:e|s|es)?'), mot('top secret')];
 
 // Les dossiers personnels réels : ton dossier personnel (os.homedir()) et les dossiers que Léo range (fichiers.racines()).
@@ -166,7 +169,7 @@ function chercher(brut, trouve, nom, dossiers) {
   else if (dossiers.length && contientDossier(normChemin(t), dossiers)) trouve.add('chemin');
   if (IDENTITE.some(re => re.test(p)) || NE_AVEC_ACCENT.test(t) || dateDeNaissance(p)) trouve.add('identite');
   if (SANTE.some(re => re.test(p)) || (DIAGNOSTIC.test(p) && !DIAGNOSTIC_TECHNIQUE.test(p))) trouve.add('sante');
-  if (ARGENT.some(re => re.test(p))) trouve.add('argent');
+  if (ARGENT.some(re => re.test(p)) || NUMERO_BANCAIRE.test(p)) trouve.add('argent');
   if (nom.length && nom.some(re => re.test(p))) trouve.add('nom');
   if (CONFIDENTIEL.some(re => re.test(p))) trouve.add('confidentiel');
 }

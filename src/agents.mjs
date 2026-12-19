@@ -339,7 +339,9 @@ function gardeFou(m, rediger) {
   };
   const envoyer = async (consigne, options = {}, { verifier = consigne, etape = null } = {}) => {
     const surPC = gardeSurPC(verifier);
-    const o = { ...options, memoire: surPC && options.memoire !== false ? 'local' : false };
+    // La mémoire ne part qu'avec une mission entièrement gardée sur le PC : sinon ce que le moteur local
+    // en tirerait pourrait repartir en ligne à l'étape suivante, à la relecture ou dans le livrable.
+    const o = { ...options, memoire: m.envoi === 'local' && options.memoire !== false ? 'local' : false };
     if (surPC) o.enLigne = false;
     const r = await rediger(consigne, o);
     if (r == null && surPC && etape) bloquer(etape, verifier);
@@ -353,6 +355,7 @@ function gardeFou(m, rediger) {
 export async function relancerMission(id, envoi, { lancer = lancerMission, embaucher = embaucherPourTache } = {}) {
   const r = relances.get(String(id || ''));
   if (!r) throw new Error('Relance impossible : décris à nouveau la mission.');
+  if (missions.get(String(id))?.statut === 'en-cours') throw new Error('Cette mission travaille encore : attends qu’elle finisse.');
   envoi = envoiValide(envoi);
   if (!envoi) throw new Error('Choisis : autoriser l’envoi ou tout garder sur ton PC.');
   if (r.embauche && r.agent) { const x = await embaucher({ texte: r.texte, agent: r.agent, envoi }); return x?.mission || x; }

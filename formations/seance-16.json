@@ -1,0 +1,41 @@
+{
+  "seance": 16,
+  "date": "2026-12-19",
+  "sujet": "Bureau Softech : postes pour agents gratuits en ligne et agents web, avec le garde-fou sur les données personnelles (rien de personnel ne part en ligne sans le oui de l'utilisateur)",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Les postes en ligne ne reçoivent que des tâches neutres : une étape qui contient un e-mail, un téléphone, une adresse, un chemin de fichier, une information de santé, d'argent ou d'identité reste sur le PC.",
+        "Si aucune IA ne tourne sur le PC, l'étape attend le oui de l'utilisateur : ne la confie pas en douce à un autre service en ligne.",
+        "La carte de oui doit nommer tous les vrais destinataires : cerveaux branchés, agents installés (Claude Code, Codex, Aider…), recherche sur internet, moteur distant.",
+        "Une relance garde le texte complet et le même agent : ne relance jamais une mission encore en cours."
+      ],
+      "piege": "Le premier garde-fou ne bloquait que Claude Code, Codex et Gemini : Aider, installé sur le PC, recevait quand même la consigne avec des données personnelles et l'envoyait à son service en ligne.",
+      "exemple": "Séance 16 : tout agent installé compte comme « en ligne » tant qu'on n'a pas prouvé qu'il travaille sur le PC."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Branche un faux cerveau en ligne et un faux moteur local, puis note chaque adresse appelée et chaque texte envoyé : c'est la seule preuve que rien ne fuit.",
+        "Glisse une donnée personnelle au milieu de la mission (consigne d'étape, fiche de formation, résultat d'un agent), pas seulement dans la demande.",
+        "Mesure le temps de la détection sur 200 Ko de textes piégés (espaces répétés, « a@ » répétés, chiffres) : moins de 200 ms chacun."
+      ],
+      "piege": "La mémoire jointe à une étape gardée sur le PC repartait en ligne à l'étape suivante, à la relecture et dans le livrable, cachée dans le travail produit.",
+      "exemple": "Séance 16 : un repère « LECONSECRETE » dans la mémoire a montré la fuite ; la mémoire n'est plus jointe qu'aux missions entièrement gardées sur le PC."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Liste tous les chemins par lesquels un texte quitte le PC : cerveaux en ligne, Workers AI, recherche web, agents installés, moteur « local » qui pointe en fait vers un serveur distant.",
+        "Une expression régulière qui lit un texte venu de l'utilisateur doit être bornée : sinon un long texte fige tout le serveur (ReDoS).",
+        "La réponse « oui-attendu » et le journal du bureau donnent seulement le type de donnée trouvé, jamais le texte lui-même."
+      ],
+      "piege": "La détection des adresses et des e-mails mettait 8 secondes sur 60 Ko : un seul message pouvait bloquer Léo.",
+      "exemple": "Séance 16 : le texte est découpé en morceaux d'environ 5 000 caractères et chaque motif a une longueur maximale."
+    }
+  ]
+}
