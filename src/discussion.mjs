@@ -662,6 +662,8 @@ async function repondreBrut(message) {
     if (mi) {
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour diriger une équipe d’agents, il me faut au moins un cerveau branché (gratuit : NVIDIA ou Groq).', humeur: 'explique' };
       const Ag = await import('./agents.mjs'); const m = await Ag.lancerMission(mi[1]);
+      // Garde-fou (séance 16) : la demande contient des données personnelles, rien n'est parti.
+      if (m.statut === 'oui-attendu') return { texte: `Ta demande contient ${(await import('./donnees-perso.mjs')).resume(m.perso)}. Je n’envoie rien de personnel en ligne (${m.services.join(', ')}) sans ton oui : relance la mission depuis l’onglet Agents en choisissant d’autoriser l’envoi ou de tout garder sur ton PC.`, ouvrirAgents: true, humeur: 'explique' };
       return { texte: 'Je réunis l’équipe. Regarde le schéma : je découpe la mission, je donne chaque tâche à l’agent le plus adapté, puis j’assemble.', mission: m.id, humeur: 'reflechit' };
     }
     if (/^(quels? agents?|mes agents|montre(-moi)? (les |mes |ton |ta )?(agents|[ée]quipe)|ton [ée]quipe|g[èe]re (les |mes )?agents)\b/i.test(t)) return { texte: 'Voici mon équipe et les agents que je te conseille, classés selon ton travail.', ouvrirAgents: true, humeur: 'explique' };
