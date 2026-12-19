@@ -133,6 +133,8 @@ L'équipe de Léo et celle de Claude (les sous-agents de [`.claude/agents/`](.cl
 
 Embauche par tâche : écris le travail, puis « Choisir qui le fait ». Léo te montre 2 ou 3 agents qui savent le faire, avec ce qu'ils coûtent. Tu choisis : une fiche de poste s'ouvre pour cette mission. Un agent hors de ton équipe n'y reste que le temps de la fiche, qui se ferme à la fin de la mission (ou avec « Fermer »).
 
+Postes gratuits : le bureau garde des sièges pour les cerveaux en ligne gratuits, les IA qui tournent sur ton PC et les agents web gratuits. Garde-fou : Léo repère sans IA les données personnelles (e-mail, téléphone, adresse, chemin de ton PC, santé, argent…) et, avant qu'elles partent vers un service en ligne, te demande « Oui, envoyer » ou « Non, garder sur mon PC ». Pour les outils, le champ `envoi: 'oui' | 'local'` de `POST /api/agents/mission` et `POST /api/agents/embaucher` donne ce choix, et `POST /api/agents/mission/<id>/relancer` relance une mission qui attend ton oui.
+
 ### L'IA
 
 Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :

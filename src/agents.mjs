@@ -13,7 +13,7 @@ import { config, lireJson, ecrireJson } from './store.mjs';
 import { noter } from './bureau.mjs';
 import { ABONNEMENTS } from './tarifs.mjs';
 import { EN_LIGNE, MOTEURS } from './ia.mjs';
-import { detecter, resume } from './donnees-perso.mjs';
+import { detecter, resume, preparer as preparerDonneesPerso } from './donnees-perso.mjs';
 
 // Compétences : le vocabulaire commun entre les missions et les agents.
 export const COMPETENCES = {
@@ -185,7 +185,7 @@ function besoinsDetectes() {
 export async function vue() {
   if (!menageFait) { menageFait = true; try { menageFiches(); } catch { /* le ménage ne bloque jamais la page */ } }
   const e = etat(), inst = await installes(), cv = await cerveaux(), besoins = besoinsDetectes();
-  let local = null; try { local = await (await import('./ia.mjs')).moteurLocal(); } catch { /* pas d'IA locale */ }
+  let local = null; try { local = await (await import('./ia.mjs')).moteurLocal(); if (local?.enLigne) local = null; } catch { /* pas d'IA locale */ }
   const perso = (e.perso || []).map(p => ({ ...p, type: p.lien ? 'web' : 'perso', perso: true, editeur: 'Créé par toi', domaine: p.lien ? (() => { try { return new URL(p.lien).hostname; } catch { return ''; } })() : '', fait: p.instructions.slice(0, 160), ouvert: false, gratuit: true }));
   const sa = sousAgents();
   const tous = [...CATALOGUE, ...cv, ...perso, ...sa].map(a => {
@@ -243,6 +243,10 @@ export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => 
 
 // ---------- Missions ----------
 const missions = new Map();
+// Ce qu'il faut pour relancer une mission (texte complet, agent et compétence d'une embauche) : en mémoire vive
+// SEULEMENT, jamais dans agents.json. Léo redémarré : la relance demande de décrire à nouveau la mission.
+const relances = new Map();
+const MAX_RELANCES = 30;
 const DEMARRAGE = Date.now(); // une fiche ouverte avant ce moment appartient à une session de Léo qui est fermée
 export const lireMission = id => missions.get(id) || etat().missions.find(m => m.id === id);
 const court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -292,29 +296,33 @@ function lancerCli(a, consigne) {
 // ---------- Garde-fou des données personnelles (séance 16) ----------
 // envoi : 'oui' (tu autorises l'envoi en ligne) · 'local' (tout reste sur ton PC) · absent (Léo demande ton oui si besoin).
 export const envoiValide = x => x === 'oui' || x === 'local' ? x : null;
-// Les cerveaux qui tournent dans un programme en ligne (le texte part chez leur éditeur).
-const CLI_EN_LIGNE = new Set(['claude-code', 'codex', 'gemini-cli']);
+// Les agents CLI qui travaillent VRAIMENT sur ton PC sans rien envoyer : aucun pour l'instant (liste blanche vide).
+// Tous les autres (Claude Code, Codex, Gemini CLI, Aider, OpenCode, Open Interpreter…) sont « en ligne ».
+const CLI_LOCAUX = new Set();
+export const cliEnLigne = a => a?.type === 'cli' && !CLI_LOCAUX.has(a.id);
 // Contrôle d'entrée : une demande qui contient des données personnelles ne part pas sans ton oui.
-// Renvoie null (on peut démarrer) ou la réponse « oui-attendu ». Le journal ne garde AUCUNE donnée de la demande.
-export async function controleEnvoi(texte, envoi) {
+// equipe : pour compter aussi les agents CLI prêts et la recherche sur internet parmi les destinataires.
+// Renvoie null (on peut démarrer) ou la réponse « oui-attendu ». Ni le journal ni la réponse ne gardent la demande.
+export async function controleEnvoi(texte, envoi, equipe = null) {
   if (envoiValide(envoi)) return null;
+  await preparerDonneesPerso(); // tes vrais dossiers personnels, chargés une fois
   const perso = detecter(texte);
   if (!perso.length) return null;
   const { destinationsEnLigne } = await import('./ia.mjs');
-  const services = await destinationsEnLigne();
-  if (!services.length) return null; // aucun service en ligne branché : rien ne peut partir
+  const services = await destinationsEnLigne({ equipe: Array.isArray(equipe) ? equipe : (await vue()).equipe });
+  if (!services.length) return null; // aucun service en ligne : rien ne peut partir
   noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'garde-fou', statut: 'oui-attendu', texte: 'attend ton oui avant d’envoyer des données personnelles en ligne' });
-  return { statut: 'oui-attendu', perso, services, texte };
+  return { statut: 'oui-attendu', perso, services };
 }
 
-export async function lancerMission(texte, opts = {}) {
-  const { rediger } = await import('./ia.mjs');
-  const envoi = envoiValide(opts.envoi);
-  const garde = await controleEnvoi(texte, envoi);
-  if (garde) return garde; // rien ne démarre : pas d'id, pas de mission, pas de fiche
-  const v = await vue();
-  const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', envoi: envoi || 'auto', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
-  // Peut-on envoyer ce texte en ligne ? (verifier : la partie de la consigne qui vient de toi ou du travail de l'équipe)
+// Le garde-fou d'UNE mission. Tous les appels aux cerveaux passent par envoyer() :
+// - une consigne avec des données personnelles (sans ton oui), ou une mission « local », reste sur le PC (moteur local seulement) ;
+// - la mémoire n'est jointe QUE pour un tel appel forcé sur le PC : ailleurs, la réponse d'un moteur local nourri de
+//   la mémoire pourrait ensuite partir en ligne avec le travail de l'équipe.
+// verifier : ce qu'on vérifie (la partie de la consigne qui vient de toi ou du travail de l'équipe, pas nos règles fixes).
+const SANS_IA_LOCALE = 'Aucune IA ne tourne sur ton PC : installe Ollama ou LM Studio, ou relance en autorisant l’envoi.';
+export const LIVRABLE_BLOQUE = 'Livrable non assemblé : il attend ton oui pour partir en ligne.';
+function gardeFou(m, rediger) {
   const persoDans = t => m.envoi === 'oui' ? [] : detecter(t);
   const gardeSurPC = t => m.envoi === 'local' || persoDans(t).length > 0;
   // Une étape qui ne peut pas partir en ligne et qu'aucune IA locale ne peut faire : elle attend ton oui.
@@ -324,21 +332,45 @@ export async function lancerMission(texte, opts = {}) {
     e.resultat = web
       ? `Cette étape doit chercher sur internet${perso.length ? ` et contient des données personnelles (${resume(perso)})` : ', mais tu as demandé de tout garder sur ton PC'}. Relance la mission en autorisant l’envoi.`
       : perso.length ? `Cette étape contient des données personnelles (${resume(perso)}). Elle reste sur ton PC, mais aucune IA ne tourne sur ton PC. Relance la mission en autorisant l’envoi, ou installe une IA locale (Ollama).`
-        : 'Tu as demandé de garder cette mission sur ton PC, mais aucune IA ne tourne sur ton PC. Relance la mission en autorisant l’envoi, ou installe une IA locale (Ollama).';
+        : SANS_IA_LOCALE;
     m.attenteOui = true;
-    noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'garde-fou', mission: m.id, etape: e.n, statut: e.statut, texte: 'étape gardée sur ton PC : attend ton oui avant d’envoyer des données personnelles en ligne' });
+    if (perso.length) m.attentePerso = true;
+    noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'garde-fou', mission: m.id, etape: e.n, statut: e.statut, texte: perso.length ? 'étape gardée sur ton PC : attend ton oui avant d’envoyer des données personnelles en ligne' : 'étape gardée sur ton PC : aucune IA ne tourne sur ton PC' });
   };
-  // Tous les appels aux cerveaux passent par ici : la mémoire ne va qu'au moteur local ; une consigne avec des
-  // données personnelles reste sur le PC (moteur local seulement) tant que tu n'as pas dit oui.
   const envoyer = async (consigne, options = {}, { verifier = consigne, etape = null } = {}) => {
-    const o = { ...options, memoire: options.memoire === false ? false : 'local' };
-    if (gardeSurPC(verifier)) o.enLigne = false;
+    const surPC = gardeSurPC(verifier);
+    const o = { ...options, memoire: surPC && options.memoire !== false ? 'local' : false };
+    if (surPC) o.enLigne = false;
     const r = await rediger(consigne, o);
-    if (r == null && o.enLigne === false && etape) bloquer(etape, verifier);
+    if (r == null && surPC && etape) bloquer(etape, verifier);
     return r;
   };
+  return { persoDans, gardeSurPC, bloquer, envoyer };
+}
+
+// Relancer une mission qui attend ton oui, avec ton choix (envoi : 'oui' ou 'local').
+// Une embauche repart en embauche (même agent, même travail) ; sinon, la même mission repart en entier.
+export async function relancerMission(id, envoi, { lancer = lancerMission, embaucher = embaucherPourTache } = {}) {
+  const r = relances.get(String(id || ''));
+  if (!r) throw new Error('Relance impossible : décris à nouveau la mission.');
+  envoi = envoiValide(envoi);
+  if (!envoi) throw new Error('Choisis : autoriser l’envoi ou tout garder sur ton PC.');
+  if (r.embauche && r.agent) { const x = await embaucher({ texte: r.texte, agent: r.agent, envoi }); return x?.mission || x; }
+  return lancer(r.texte, { envoi });
+}
+
+export async function lancerMission(texte, opts = {}) {
+  const { rediger } = await import('./ia.mjs');
+  const envoi = envoiValide(opts.envoi);
+  const v = await vue();
+  const garde = await controleEnvoi(texte, envoi, v.equipe);
+  if (garde) return garde; // rien ne démarre : pas d'id, pas de mission, pas de fiche
+  const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', envoi: envoi || 'auto', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
+  const { gardeSurPC, bloquer, envoyer } = gardeFou(m, rediger);
   if (opts.fiche) { m.fiche = opts.fiche; rattacherFiche(opts.fiche, m.id); }
   missions.set(m.id, m);
+  relances.set(m.id, { texte: String(texte), agent: opts.agent || null, competence: opts.competence || null, embauche: !!opts.fiche });
+  while (relances.size > MAX_RELANCES) relances.delete(relances.keys().next().value);
   // Un agent temporaire ne travaille que pour la mission de sa fiche : on écarte ceux des AUTRES fiches ouvertes.
   const autresTemp = new Set(etat().fiches.filter(f => f.statut === 'ouverte' && f.temporaire && f.id !== opts.fiche && f.agent?.id && f.agent.id !== opts.agent).map(f => f.agent.id));
   const equipe = v.equipe.filter(a => !autresTemp.has(a.id));
@@ -368,19 +400,20 @@ export async function lancerMission(texte, opts = {}) {
         noter({ qui: e.agent?.id || 'leo-chef', nom: e.agent?.nom || 'Léo', quoi: 'etape-debut', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre });
         const F = await import('./claude-equipe.mjs'), formation = e.agent ? F.formationPour(e.agent.id) + F.formationMetier(e.competence, e.agent.id, v.equipe) : '';
         const consigne = `${formation}${e.consigne}\n${fil ? `\nCe que l'équipe a déjà produit :\n${court(fil, 2500)}` : ''}\n\nMission globale : ${texte}`;
-        // Ce qu'on vérifie : la consigne de l'étape, le travail déjà produit et la mission (pas nos propres règles fixes).
-        const verifier = `${e.consigne}\n${court(fil, 2500)}\n${texte}`, surPC = gardeSurPC(verifier);
+        // Ce qu'on vérifie : les fiches de formation, la consigne de l'étape, le travail déjà produit et la mission (pas nos règles fixes).
+        const verifier = `${formation}\n${e.consigne}\n${court(fil, 2500)}\n${texte}`, surPC = gardeSurPC(verifier);
         const ctx = { verifier, etape: e };
         let r = null;
         if (!e.agent) { e.statut = 'manque'; e.resultat = 'Aucun agent de ton équipe ne sait faire ça : voir « Agents à ajouter ».'; noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'manque', mission: m.id, etape: e.n, statut: e.statut, texte: `Personne ne sait faire : ${COMPETENCES[e.competence] || e.competence}` }); continue; }
-        if (e.agent.type === 'cli' && surPC && CLI_EN_LIGNE.has(e.agent.id)) { e.note = `${e.agent.nom} travaille en ligne : l’étape reste sur ton PC`; }
+        // Un agent CLI travaille chez son éditeur : une étape gardée sur le PC ne le lance pas (envoyer() prend le relais en local).
+        if (cliEnLigne(e.agent) && surPC) { e.note = `${e.agent.nom} travaille en ligne : l’étape reste sur ton PC`; }
         else if (e.agent.type === 'cli') {
           const c = await lancerCli(e.agent, consigne);
           if (c?.texte) r = c.texte;
           else if (c?.echec) { e.note = c.echec + ' : un cerveau branché a pris le relais.'; e.agent = { ...e.agent, nom: `${e.agent.nom} → relais` }; }
         }
         else if (e.agent.id === 'leo-web' && gardeSurPC(`${e.consigne}\n${texte}`)) bloquer(e, `${e.consigne}\n${texte}`, true); // la recherche part sur internet
-        else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = await R.synthese(e.consigne, res); }
+        else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = await R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o) }); }
         else if (e.agent.id === 'leo-fichiers') { const F = await import('./fichiers.mjs'); const t = await F.chercher(e.consigne, F.racines(), { max: 6 }); r = t.resultats.length ? 'Fichiers trouvés :\n' + t.resultats.map(x => `- ${x.nom} (${x.dossier})`).join('\n') : 'Aucun fichier correspondant.'; }
         else if (e.agent.type === 'sousagent') {
           const def = v.equipe.find(x => x.id === e.agent.id), mode = config().agents?.moteur || 'auto';
@@ -437,12 +470,15 @@ export async function lancerMission(texte, opts = {}) {
       const fini = m.etapes.filter(e => e.statut === 'fait' || e.statut === 'a-toi');
       if (fini.length) {
         const rapport = await envoyer(`Assemble le travail de l'équipe en un livrable final clair et utilisable (Markdown, titre # en première ligne). Garde le concret, supprime les répétitions. N'ajoute aucun nom, contact ou chiffre qui ne vient pas du travail de l'équipe ; garde les « [à trouver] ».${m.besoins.length ? ` Ajoute une section « Ce qui a manqué à l'équipe » : ${m.besoins.map(b => `${b.agent} : ${b.manque}`).join(' ; ')}.` : ''} Termine par « Prochaines actions »${m.manquants.length ? ` (dont : ajouter ${m.manquants.map(x => x.nom).join(', ')} pour ${m.manquants.map(x => x.pour.toLowerCase()).join(', ')})` : ''}.\n\nMission : ${texte}\n\nTravail de l'équipe :${court(fil, 9000)}`, { repli: null, tache: 'redaction' }, { verifier: `${texte}\n${court(fil, 9000)}\n${m.besoins.map(b => b.manque).join('\n')}` });
+        if (rapport == null && gardeSurPC(`${texte}\n${court(fil, 9000)}\n${m.besoins.map(b => b.manque).join('\n')}`)) { m.livrableBloque = true; m.attenteOui = true; }
         if (rapport) { const A = await import('./artefacts.mjs'); const S = await import('./sessions.mjs'); const s = S.courante(); m.artefact = A.creer({ contenu: rapport, session: s, projet: s ? S.projetDe(s) : null, consigne: texte }); }
       }
       const faites = m.etapes.filter(e => e.statut === 'fait').length, attente = m.etapes.filter(e => e.statut === 'oui-attendu').length;
       m.statut = faites ? 'fait' : m.attenteOui ? 'attente-oui' : 'echec';
-      m.phase = m.statut === 'fait' ? `Mission terminée : ${faites}/${m.etapes.length} étapes faites par l’équipe.${attente ? ` ${attente === 1 ? 'Une étape attend' : `${attente} étapes attendent`} ton oui pour envoyer des données personnelles en ligne.` : ''}`
-        : m.statut === 'attente-oui' ? 'Des étapes attendent ton oui pour envoyer des données personnelles en ligne.' : 'La mission n’a pas abouti.';
+      const pourquoi = m.attentePerso ? 'ton oui pour envoyer des données personnelles en ligne.' : 'ton oui pour partir en ligne. ' + SANS_IA_LOCALE;
+      m.phase = m.statut === 'fait' ? `Mission terminée : ${faites}/${m.etapes.length} étapes faites par l’équipe.${attente ? ` ${attente === 1 ? 'Une étape attend' : `${attente} étapes attendent`} ${pourquoi}` : ''}`
+        : m.statut === 'attente-oui' ? (m.attentePerso ? 'Des étapes attendent ton oui pour envoyer des données personnelles en ligne.' : SANS_IA_LOCALE) : 'La mission n’a pas abouti.';
+      if (m.livrableBloque) m.phase += ` ${LIVRABLE_BLOQUE}`;
     } catch (err) { m.statut = 'echec'; m.phase = err.message; }
     try {
       m.fin = new Date().toISOString();
@@ -509,7 +545,7 @@ async function vivier(texte) {
     if (gratuitSeul && a.type === 'sousagent' && a.moteur === 'codex' && !v.equipe.some(x => x.id === 'gemini-cli' && x.pret)) continue;
     pool.push(a);
   }
-  return { competence, pool, mode };
+  return { competence, pool, mode, equipe: v.equipe };
 }
 export async function candidats(texte) {
   texte = texteTache(texte);
@@ -541,12 +577,12 @@ function couperFiches(liste) {
 export async function embaucherPourTache({ texte, agent, envoi } = {}, { lancer = lancerMission } = {}) {
   texte = texteTache(texte);
   if (typeof agent !== 'string' || !agent) throw new Error('Choisis un des candidats proposés.');
-  const { competence, pool } = await vivier(texte), a = pool.find(x => x.id === agent);
+  const { competence, pool, equipe } = await vivier(texte), a = pool.find(x => x.id === agent);
   if (!a) throw new Error('Choisis un des candidats proposés.');
   if (!utilisable(a)) throw new Error(`Installe d’abord ${a.nom}.`);
   // Garde-fou : des données personnelles dans la demande ? On attend ton oui AVANT d'ouvrir la fiche.
   envoi = envoiValide(envoi);
-  const garde = await controleEnvoi(texte, envoi);
+  const garde = await controleEnvoi(texte, envoi, equipe);
   if (garde) return garde;
   // État relu juste avant d'écrire : deux embauches coup sur coup voient chacune la fiche de l'autre.
   const e = etat();
