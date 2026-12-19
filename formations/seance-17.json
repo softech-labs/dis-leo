@@ -1,0 +1,42 @@
+{
+  "seance": 17,
+  "date": "2026-12-19",
+  "sujet": "Bureau Softech : réunions entre agents (ordre du jour, tour de table construit à partir des faits, secrétaire, questions en cartes Oui / Non, compte rendu rangé comme document)",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Le tour de table se construit à partir des faits (étapes finies, étapes bloquées, besoins, questions de relecture) : on n'invente jamais ce qu'un agent aurait fait.",
+        "Une réunion ne parle à aucune IA et n'envoie rien hors du PC : elle relit seulement les missions déjà faites.",
+        "Seules les questions courtes (une ligne, finie par « ? ») deviennent des cartes Oui / Non, trois au plus par réunion ; le reste va dans le compte rendu.",
+        "Une question déjà posée, refusée ou remise à plus tard n'est pas reposée à la réunion suivante."
+      ],
+      "piege": "Le titre de la carte venait du nom écrit dans la mission, alors que le oui ajoutait l'agent par son identifiant : un nom trafiqué pouvait faire ajouter un autre agent que celui affiché.",
+      "exemple": "Séance 17 : le nom affiché sur la carte vient maintenant du catalogue, le même endroit que l'agent ajouté ; un identifiant inconnu ne crée aucune carte."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Abîme les fichiers de données avant de tester : une ligne null, un nombre, un objet à la place d'une liste, un JSON cassé. Rien ne doit planter ni renvoyer un message brut de Node.",
+        "Teste la carte jusqu'au bout : réponse Oui, réponse Non, « plus tard », double clic, réunion ou document supprimé avant la réponse.",
+        "Vérifie que « Tout accepter » ne répond jamais à une question de réunion (cascade vide)."
+      ],
+      "piege": "Une seule ligne null dans reunions.json cassait la liste des réunions passées, et chaque nouvelle réunion réécrivait cette ligne : la panne ne partait jamais seule.",
+      "exemple": "Séance 17 : la lecture ignore maintenant toute ligne qui n'est pas une réunion avec un identifiant texte."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Ce qu'on montre et ce qu'on fait doivent venir de la même source : jamais un titre pris d'un côté et une action prise de l'autre.",
+        "Un texte écrit par une IA (titre d'étape, question) ne doit pas devenir un lien cliquable dans un document : casse la forme « ](lien) ».",
+        "Borne la taille des entrées avant tout traitement ligne par ligne (sujet 500 caractères, 50 points au plus).",
+        "Lis, modifie et réécris un fichier sans attente au milieu : sinon une écriture faite entre-temps est perdue."
+      ],
+      "piege": "Les réunions gardent du texte libre (missions, questions) : il est masqué mais reste personnel.",
+      "exemple": "Séance 17 : à retenir pour la séance 20 (vitrine publique) : ne jamais publier le texte des réunions, seulement le type d'événement, des nombres et des phrases fixes."
+    }
+  ]
+}
