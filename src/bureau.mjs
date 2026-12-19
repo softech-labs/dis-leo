@@ -16,7 +16,8 @@ const ANCIEN = 'bureau-ancien.jsonl';
 
 // Les seuls événements acceptés.
 export const QUOI = Object.freeze(['mission-debut', 'etape-debut', 'etape-fait', 'etape-echec', 'manque', 'revue', 'correction',
-  'mission-fin', 'embauche', 'depart', 'responsable', 'claude-debut', 'claude-agent-debut', 'claude-agent-fin', 'claude-fin', 'fiche-ouverte', 'fiche-fermee', 'garde-fou']);
+  'mission-fin', 'embauche', 'depart', 'responsable', 'claude-debut', 'claude-agent-debut', 'claude-agent-fin', 'claude-fin', 'fiche-ouverte', 'fiche-fermee', 'garde-fou',
+  'reunion-debut', 'tour-de-table', 'question', 'reunion-reponse', 'reunion-fin']);
 const QUOI_OK = new Set(QUOI);
 
 // Réglages (modifiables par les tests) : au-delà de maxOctets, le fichier part en bureau-ancien.jsonl.
