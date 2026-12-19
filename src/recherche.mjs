@@ -129,7 +129,9 @@ export async function rechercheWeb(question, { pages = 2 } = {}) {
 }
 
 // Synthèse : par l'IA locale si elle est là (gratuit), sinon les meilleurs extraits.
-export async function synthese(question, res) {
+// redigerAvec : remplaçable (une mission y passe son garde-fou). La synthèse ne s'appuie que sur les sources :
+// la mémoire n'y est jamais jointe (elle ne part donc pas vers un cerveau en ligne).
+export async function synthese(question, res, { redigerAvec = rediger } = {}) {
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);
     return `Pas de connexion pour chercher sur le web. ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}`;
@@ -137,7 +139,7 @@ export async function synthese(question, res) {
   if (!res.resultats.length) return 'Je n’ai rien trouvé de fiable. Essaie avec d’autres mots, ou plus précis.';
   const sources = res.resultats.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${[r.extrait, ...(r.phrases || [])].join(' ')}`).join('\n\n');
   if (await moteurLocal()) {
-    const t = await rediger(`Réponds en français, en 4 phrases simples maximum, à : « ${question} ». Appuie-toi UNIQUEMENT sur ces sources et cite-les avec [n]. Si elles ne suffisent pas, dis-le.\n\n${sources}`, { repli: null });
+    const t = await redigerAvec(`Réponds en français, en 4 phrases simples maximum, à : « ${question} ». Appuie-toi UNIQUEMENT sur ces sources et cite-les avec [n]. Si elles ne suffisent pas, dis-le.\n\n${sources}`, { repli: null, memoire: false });
     if (t) return `${t}\n\nSources :\n${res.resultats.slice(0, 4).map((r, i) => `[${i + 1}] ${r.url}`).join('\n')}`;
   }
   return `Voici ce que j’ai trouvé de plus pertinent :\n${res.resultats.slice(0, 4).map((r, i) => `[${i + 1}] ${r.titre}\n${(r.phrases?.[0] || r.extrait).slice(0, 220)}\n${r.url}`).join('\n\n')}`;

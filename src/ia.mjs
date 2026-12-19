@@ -223,18 +223,30 @@ export async function cerveau(tache) {
 // Ce que Léo sait utiliser en ligne, et ce qui doit rester sur ta machine.
 export async function etatCerveaux() {
   const c = cles();
-  return { local: await moteurLocal(), enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
+  const l = await moteurLocal();
+  return { local: l && !l.enLigne ? l : null, enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
 }
 
-// Les services EN LIGNE qui pourraient recevoir un texte de Léo (pour demander ton oui avant d'envoyer
-// des données personnelles). Vide si l'IA est coupée.
-export async function destinationsEnLigne() {
+// Une adresse « sur ton PC » : 127.0.0.1, localhost ou [::1]. Toute autre adresse est un service en ligne.
+export function estLocale(url) {
+  try { const h = new URL(url).hostname.toLowerCase(); return h === '127.0.0.1' || h === 'localhost' || h === '[::1]' || h === '::1'; } catch { return false; }
+}
+
+// Tous les services EN LIGNE qui pourraient recevoir un texte de Léo (pour demander ton oui avant d'envoyer
+// des données personnelles) : les cerveaux branchés, Cloudflare, un moteur configuré qui n'est pas sur ton PC,
+// et, si l'équipe est donnée, ses agents CLI prêts (ils travaillent chez leur éditeur) et la recherche sur internet.
+export async function destinationsEnLigne({ equipe = [] } = {}) {
   const { ia } = config();
-  if (ia.fournisseur === 'aucune') return [];
-  const c = cles();
-  const noms = EN_LIGNE.filter(f => c[f.id]?.cle).map(f => f.nom);
-  if (ia.fournisseur === 'workers-ai') noms.push('Cloudflare Workers AI');
-  return noms;
+  const noms = [];
+  if (ia.fournisseur !== 'aucune') {
+    const c = cles();
+    noms.push(...EN_LIGNE.filter(f => c[f.id]?.cle).map(f => f.nom));
+    if (ia.fournisseur === 'workers-ai') noms.push('Cloudflare Workers AI');
+    if (ia.url && !estLocale(ia.url)) { let h = ''; try { h = new URL(ia.url).hostname; } catch { /* adresse illisible */ } noms.push(ia.nom || h || 'moteur configuré en ligne'); }
+  }
+  for (const a of Array.isArray(equipe) ? equipe : []) if (a?.type === 'cli' && a.pret && a.nom) noms.push(a.nom);
+  if ((Array.isArray(equipe) ? equipe : []).some(a => a?.id === 'leo-web')) noms.push('recherche sur internet');
+  return [...new Set(noms)];
 }
 
 export const MOTEURS = [
@@ -257,7 +269,8 @@ export async function moteurLocal({ force = false } = {}) {
       const modeles = ((await r.json()).data || []).map(x => x.id);
       if (!modeles.length) continue;
       const prefere = ia.modele && modeles.find(x => x.includes(ia.modele));
-      m = { ...c, modeles, modele: prefere || modeles.find(x => /qwen/i.test(x)) || modeles[0] };
+      // Un moteur configuré hors de ton PC (autre adresse que 127.0.0.1 / localhost / ::1) est « en ligne ».
+      m = { ...c, modeles, modele: prefere || modeles.find(x => /qwen/i.test(x)) || modeles[0], ...(estLocale(c.url) ? {} : { enLigne: true }) };
       break;
     } catch { /* pas lancé : suivant */ }
   }
@@ -283,7 +296,8 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   const pour = m => m?.enLigne ? consigneEnLigne : consigneLocale;
   try {
     if (ia.fournisseur !== 'workers-ai' || !enLigne) {
-      const local = await moteurLocal();
+      let local = await moteurLocal();
+      if (!enLigne && local?.enLigne) local = null; // enLigne:false : un moteur configuré hors du PC ne compte pas
       const ligne = enLigne ? cerveauxEnLigne(tache) : []; // enLigne:false : aucun cerveau en ligne
       let chaine = ia.priorite === 'en-ligne' ? [...ligne, local] : [local, ...ligne];
       // Un agent précis de l'équipe : son cerveau passe en premier (les autres restent en secours).
@@ -301,7 +315,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
             // Auto-critique : le même cerveau relit et corrige avant l'envoi.
             const { relire } = await import('./critique.mjs');
             const { lecons } = await import('./memoire.mjs');
-            return await relire(t, consigneM, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: memoire === 'local' && m.enLigne ? [] : lecons() }); // mémoire « locale » : les leçons ne partent pas en ligne
+            return await relire(t, consigneM, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: memoire === true || (memoire === 'local' && !m.enLigne) ? lecons() : [] }); // pas de mémoire (ou mémoire « locale » vers un cerveau en ligne) : pas de leçons
           }
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
         } catch (e) { noterErreur('ia', pourJournal(e), { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */ }

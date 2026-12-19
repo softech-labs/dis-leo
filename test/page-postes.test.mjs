@@ -42,10 +42,15 @@ test('carte de oui : rien ne part sans un clic', () => {
 test('suivi : l’étape « oui-attendu » et la relance avec autorisation', () => {
   assert.ok(html.includes("'oui-attendu':'attend ton oui (données personnelles)'"));
   assert.ok(html.includes('.ag-etapes li.oui-attendu{'), 'classe CSS sobre');
-  assert.ok(html.includes("api('agents/mission',{texte:m.texte,envoi:'oui'})"));
+  assert.ok(html.includes("api('agents/mission/'+encodeURIComponent(m.id)+'/relancer',{envoi:'oui'})"), 'la relance passe par le serveur (texte complet, agent de l’embauche)');
+  assert.ok(!html.includes("texte:m.texte,envoi"), 'plus de texte coupé renvoyé par la page');
   assert.ok(html.includes('Relancer en autorisant l’envoi'));
   assert.ok(html.includes("m.envoi==='local'") && html.includes('Gardé sur ton PC'));
   assert.ok(html.includes("m.statut==='attente-oui'"), 'une mission qui attend ton oui n’est pas « terminée »');
+});
+
+test('postes : « partiel » se dit « gratuit avec des limites »', () => {
+  assert.ok(bloc.includes("g==='partiel'?'gratuit avec des limites'"));
 });
 
 test('bureau vivant : une bulle quand Léo attend ton oui', () => {

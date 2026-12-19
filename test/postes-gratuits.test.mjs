@@ -38,6 +38,9 @@ async function finDe(id, max = 15000) {
   return Ag.lireMission(id);
 }
 const ids = t => D.detecter(t).map(x => x.id);
+// Les agents CLI installés sur la machine de test changent d'un PC à l'autre : on les met de côté dans les comparaisons.
+const NOMS_CLI = new Set(Ag.CATALOGUE.filter(a => a.type === 'cli').map(a => a.nom));
+const sansCli = l => l.filter(x => !NOMS_CLI.has(x));
 
 test('détection sans IA : chaque type de donnée personnelle est repéré', () => {
   assert.deepEqual(ids('écris à jean.dupont@gmail.com'), ['email']);
@@ -145,8 +148,8 @@ test('mission avec un e-mail : rien ne démarre, Léo attend le oui ; le journal
   assert.equal(r.statut, 'oui-attendu');
   assert.equal(r.id, undefined, 'pas d’id : pas de mission');
   assert.deepEqual(r.perso, [{ id: 'email', nom: 'un e-mail' }]);
-  assert.deepEqual(r.services, ['Groq', 'Qwen officiel (Alibaba)']);
-  assert.equal(r.texte, PERSO);
+  assert.deepEqual(sansCli(r.services), ['Groq', 'Qwen officiel (Alibaba)', 'recherche sur internet'], 'la recherche web de l’équipe compte aussi');
+  assert.equal(r.texte, undefined, 'la réponse ne renvoie pas la demande');
   assert.equal(enLigne.length, 0, 'rien n’est parti');
   assert.equal((await Ag.vue()).missions.length, avant);
   const lignes = B.lire({ n: 200 });
@@ -233,6 +236,9 @@ test('sans IA (fournisseur aucune) : aucune destination en ligne, donc pas de qu
   writeFileSync(ici('config.json'), JSON.stringify({ ...c, ia: { fournisseur: 'aucune' } }));
   try {
     assert.deepEqual(await ia.destinationsEnLigne(), []);
-    assert.equal(await Ag.controleEnvoi(PERSO), null);
+    assert.equal(await Ag.controleEnvoi(PERSO, undefined, []), null, 'équipe sans service en ligne : pas de question');
+    // La recherche sur internet de l'équipe reste un destinataire en ligne, même sans cerveau : la carte apparaît.
+    const r = await Ag.controleEnvoi(PERSO);
+    assert.equal(r.statut, 'oui-attendu'); assert.deepEqual(sansCli(r.services), ['recherche sur internet']);
   } finally { writeFileSync(ici('config.json'), JSON.stringify(c)); }
 });
