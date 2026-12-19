@@ -12,6 +12,8 @@ import { randomUUID } from 'node:crypto';
 import { config, lireJson, ecrireJson } from './store.mjs';
 import { noter } from './bureau.mjs';
 import { ABONNEMENTS } from './tarifs.mjs';
+import { EN_LIGNE, MOTEURS } from './ia.mjs';
+import { detecter, resume, preparer as preparerDonneesPerso } from './donnees-perso.mjs';
 
 // Compétences : le vocabulaire commun entre les missions et les agents.
 export const COMPETENCES = {
@@ -147,7 +149,28 @@ async function cerveaux() {
   const { etatCerveaux } = await import('./ia.mjs');
   const e = await etatCerveaux();
   return [...(e.local ? [{ id: 'cerveau-local', nom: `${e.local.nom} (sur ton PC)`, type: 'cerveau', domaine: '', competences: ['redaction', 'recherche', 'planification', 'donnees'], fait: 'IA locale : gratuite et privée.', ouvert: true, gratuit: true }] : []),
-    ...e.enLigne.filter(x => x.branche).map(x => ({ id: 'cerveau-' + x.id, nom: x.nom.replace(/\s*\(.*\)/, ''), type: 'cerveau', fournisseur: x.id, modele: x.modele, domaine: new URL(x.pageCle).hostname.replace(/^(www|build|platform|console)\./, ''), competences: ['redaction', 'recherche', 'planification', 'donnees', 'code'], fait: `Cerveau branché (${x.modele || 'modèle par défaut'}).`, ouvert: false, gratuit: /gratuit/i.test(x.prix || '') }))];
+    ...e.enLigne.filter(x => x.branche).map(x => ({ id: 'cerveau-' + x.id, nom: x.nom.replace(/\s*\(.*\)/, ''), type: 'cerveau', fournisseur: x.id, modele: x.modele, domaine: new URL(x.pageCle).hostname.replace(/^(www|build|platform|console)\./, ''), competences: ['redaction', 'recherche', 'planification', 'donnees', 'code'], fait: `Cerveau branché (${x.modele || 'modèle par défaut'}).`, ouvert: false, gratuit: x.tarif === 'gratuit' ? true : x.tarif === 'essai' ? 'partiel' : false }))];
+}
+
+// ---------- Postes pour agents gratuits (séance 16) ----------
+// Des sièges dans le bureau pour les cerveaux en ligne gratuits (ou en essai), les IA locales et les agents web gratuits.
+// Ces postes reçoivent des tâches neutres : rien de personnel ne part vers un service en ligne sans ton oui.
+export const REGLE_POSTES = 'Ces postes ne reçoivent que des tâches neutres : rien de personnel ne part sans ton oui.';
+export function postes(equipe = [], local = null) {
+  const dans = id => equipe.some(a => a.id === id);
+  const nomLocal = typeof local === 'string' ? local : local?.nom || null;
+  return {
+    regle: REGLE_POSTES,
+    // Un siège par service en ligne gratuit ou en essai ; occupé quand le cerveau est branché ET dans l'équipe.
+    enLigne: EN_LIGNE.filter(f => ['gratuit', 'essai'].includes(f.tarif?.mode)).map(f => {
+      const occupe = dans('cerveau-' + f.id);
+      return { id: f.id, nom: f.nom, gratuit: f.tarif.mode === 'gratuit' ? true : 'essai', occupe, agent: occupe ? 'cerveau-' + f.id : null, quota: f.quota, limites: f.limites, pageCle: f.pageCle };
+    }),
+    // Les IA qui tournent sur ton PC : occupé si c'est celle que Léo a trouvée.
+    local: MOTEURS.map(x => ({ nom: x.nom, occupe: !!nomLocal && nomLocal === x.nom })),
+    // Les agents web gratuits (ou gratuits avec des limites) : Léo leur prépare un brief, tu les lances.
+    web: CATALOGUE.filter(a => a.type === 'web' && (a.gratuit === true || a.gratuit === 'partiel')).map(a => ({ id: a.id, nom: a.nom, lien: a.lien || null, gratuit: a.gratuit, dansEquipe: dans(a.id) })),
+  };
 }
 
 // Score de priorité : ton métier, ce dont tu parles souvent, ce qui est déjà prêt.
@@ -162,6 +185,7 @@ function besoinsDetectes() {
 export async function vue() {
   if (!menageFait) { menageFait = true; try { menageFiches(); } catch { /* le ménage ne bloque jamais la page */ } }
   const e = etat(), inst = await installes(), cv = await cerveaux(), besoins = besoinsDetectes();
+  let local = null; try { local = await (await import('./ia.mjs')).moteurLocal(); if (local?.enLigne) local = null; } catch { /* pas d'IA locale */ }
   const perso = (e.perso || []).map(p => ({ ...p, type: p.lien ? 'web' : 'perso', perso: true, editeur: 'Créé par toi', domaine: p.lien ? (() => { try { return new URL(p.lien).hostname; } catch { return ''; } })() : '', fait: p.instructions.slice(0, 160), ouvert: false, gratuit: true }));
   const sa = sousAgents();
   const tous = [...CATALOGUE, ...cv, ...perso, ...sa].map(a => {
@@ -178,7 +202,7 @@ export async function vue() {
   const hors = tous.filter(a => !a.dansEquipe).sort((a, b) => b.score - a.score);
   const equipe = tous.filter(a => a.dansEquipe).map(a => ({ ...a, famille: familleDe(a) }));
   return {
-    equipe, organigramme: organigramme(equipe, e.responsables || {}), familles: FAMILLES,
+    equipe, organigramme: organigramme(equipe, e.responsables || {}), familles: FAMILLES, postes: postes(equipe, local),
     prioritaires: hors.filter(a => a.score >= 4), aEnvisager: hors.filter(a => a.score >= 1.5 && a.score < 4), pasUtiles: hors.filter(a => a.score < 1.5),
     services: SERVICES, patron: PATRON, leo: LEO, moteur: config().agents?.moteur || 'auto',
     besoins: Object.entries(besoins).sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ competence: c, nom: COMPETENCES[c], poids: n })),
@@ -219,6 +243,10 @@ export function retirer(id) { const e = etat(); e.equipe = e.equipe.filter(x => 
 
 // ---------- Missions ----------
 const missions = new Map();
+// Ce qu'il faut pour relancer une mission (texte complet, agent et compétence d'une embauche) : en mémoire vive
+// SEULEMENT, jamais dans agents.json. Léo redémarré : la relance demande de décrire à nouveau la mission.
+const relances = new Map();
+const MAX_RELANCES = 30;
 const DEMARRAGE = Date.now(); // une fiche ouverte avant ce moment appartient à une session de Léo qui est fermée
 export const lireMission = id => missions.get(id) || etat().missions.find(m => m.id === id);
 const court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -265,12 +293,87 @@ function lancerCli(a, consigne) {
   });
 }
 
+// ---------- Garde-fou des données personnelles (séance 16) ----------
+// envoi : 'oui' (tu autorises l'envoi en ligne) · 'local' (tout reste sur ton PC) · absent (Léo demande ton oui si besoin).
+export const envoiValide = x => x === 'oui' || x === 'local' ? x : null;
+// Les agents CLI qui travaillent VRAIMENT sur ton PC sans rien envoyer : aucun pour l'instant (liste blanche vide).
+// Tous les autres (Claude Code, Codex, Gemini CLI, Aider, OpenCode, Open Interpreter…) sont « en ligne ».
+const CLI_LOCAUX = new Set();
+export const cliEnLigne = a => a?.type === 'cli' && !CLI_LOCAUX.has(a.id);
+// Contrôle d'entrée : une demande qui contient des données personnelles ne part pas sans ton oui.
+// equipe : pour compter aussi les agents CLI prêts et la recherche sur internet parmi les destinataires.
+// Renvoie null (on peut démarrer) ou la réponse « oui-attendu ». Ni le journal ni la réponse ne gardent la demande.
+export async function controleEnvoi(texte, envoi, equipe = null) {
+  if (envoiValide(envoi)) return null;
+  await preparerDonneesPerso(); // tes vrais dossiers personnels, chargés une fois
+  const perso = detecter(texte);
+  if (!perso.length) return null;
+  const { destinationsEnLigne } = await import('./ia.mjs');
+  const services = await destinationsEnLigne({ equipe: Array.isArray(equipe) ? equipe : (await vue()).equipe });
+  if (!services.length) return null; // aucun service en ligne : rien ne peut partir
+  noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'garde-fou', statut: 'oui-attendu', texte: 'attend ton oui avant d’envoyer des données personnelles en ligne' });
+  return { statut: 'oui-attendu', perso, services };
+}
+
+// Le garde-fou d'UNE mission. Tous les appels aux cerveaux passent par envoyer() :
+// - une consigne avec des données personnelles (sans ton oui), ou une mission « local », reste sur le PC (moteur local seulement) ;
+// - la mémoire n'est jointe QUE pour un tel appel forcé sur le PC : ailleurs, la réponse d'un moteur local nourri de
+//   la mémoire pourrait ensuite partir en ligne avec le travail de l'équipe.
+// verifier : ce qu'on vérifie (la partie de la consigne qui vient de toi ou du travail de l'équipe, pas nos règles fixes).
+const SANS_IA_LOCALE = 'Aucune IA ne tourne sur ton PC : installe Ollama ou LM Studio, ou relance en autorisant l’envoi.';
+export const LIVRABLE_BLOQUE = 'Livrable non assemblé : il attend ton oui pour partir en ligne.';
+function gardeFou(m, rediger) {
+  const persoDans = t => m.envoi === 'oui' ? [] : detecter(t);
+  const gardeSurPC = t => m.envoi === 'local' || persoDans(t).length > 0;
+  // Une étape qui ne peut pas partir en ligne et qu'aucune IA locale ne peut faire : elle attend ton oui.
+  const bloquer = (e, verifier, web = false) => {
+    const perso = persoDans(verifier).map(({ id, nom }) => ({ id, nom }));
+    e.statut = 'oui-attendu'; e.perso = perso;
+    e.resultat = web
+      ? `Cette étape doit chercher sur internet${perso.length ? ` et contient des données personnelles (${resume(perso)})` : ', mais tu as demandé de tout garder sur ton PC'}. Relance la mission en autorisant l’envoi.`
+      : perso.length ? `Cette étape contient des données personnelles (${resume(perso)}). Elle reste sur ton PC, mais aucune IA ne tourne sur ton PC. Relance la mission en autorisant l’envoi, ou installe une IA locale (Ollama).`
+        : SANS_IA_LOCALE;
+    m.attenteOui = true;
+    if (perso.length) m.attentePerso = true;
+    noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'garde-fou', mission: m.id, etape: e.n, statut: e.statut, texte: perso.length ? 'étape gardée sur ton PC : attend ton oui avant d’envoyer des données personnelles en ligne' : 'étape gardée sur ton PC : aucune IA ne tourne sur ton PC' });
+  };
+  const envoyer = async (consigne, options = {}, { verifier = consigne, etape = null } = {}) => {
+    const surPC = gardeSurPC(verifier);
+    // La mémoire ne part qu'avec une mission entièrement gardée sur le PC : sinon ce que le moteur local
+    // en tirerait pourrait repartir en ligne à l'étape suivante, à la relecture ou dans le livrable.
+    const o = { ...options, memoire: m.envoi === 'local' && options.memoire !== false ? 'local' : false };
+    if (surPC) o.enLigne = false;
+    const r = await rediger(consigne, o);
+    if (r == null && surPC && etape) bloquer(etape, verifier);
+    return r;
+  };
+  return { persoDans, gardeSurPC, bloquer, envoyer };
+}
+
+// Relancer une mission qui attend ton oui, avec ton choix (envoi : 'oui' ou 'local').
+// Une embauche repart en embauche (même agent, même travail) ; sinon, la même mission repart en entier.
+export async function relancerMission(id, envoi, { lancer = lancerMission, embaucher = embaucherPourTache } = {}) {
+  const r = relances.get(String(id || ''));
+  if (!r) throw new Error('Relance impossible : décris à nouveau la mission.');
+  if (missions.get(String(id))?.statut === 'en-cours') throw new Error('Cette mission travaille encore : attends qu’elle finisse.');
+  envoi = envoiValide(envoi);
+  if (!envoi) throw new Error('Choisis : autoriser l’envoi ou tout garder sur ton PC.');
+  if (r.embauche && r.agent) { const x = await embaucher({ texte: r.texte, agent: r.agent, envoi }); return x?.mission || x; }
+  return lancer(r.texte, { envoi });
+}
+
 export async function lancerMission(texte, opts = {}) {
   const { rediger } = await import('./ia.mjs');
+  const envoi = envoiValide(opts.envoi);
   const v = await vue();
-  const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
+  const garde = await controleEnvoi(texte, envoi, v.equipe);
+  if (garde) return garde; // rien ne démarre : pas d'id, pas de mission, pas de fiche
+  const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', envoi: envoi || 'auto', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
+  const { gardeSurPC, bloquer, envoyer } = gardeFou(m, rediger);
   if (opts.fiche) { m.fiche = opts.fiche; rattacherFiche(opts.fiche, m.id); }
   missions.set(m.id, m);
+  relances.set(m.id, { texte: String(texte), agent: opts.agent || null, competence: opts.competence || null, embauche: !!opts.fiche });
+  while (relances.size > MAX_RELANCES) relances.delete(relances.keys().next().value);
   // Un agent temporaire ne travaille que pour la mission de sa fiche : on écarte ceux des AUTRES fiches ouvertes.
   const autresTemp = new Set(etat().fiches.filter(f => f.statut === 'ouverte' && f.temporaire && f.id !== opts.fiche && f.agent?.id && f.agent.id !== opts.agent).map(f => f.agent.id));
   const equipe = v.equipe.filter(a => !autresTemp.has(a.id));
@@ -278,7 +381,8 @@ export async function lancerMission(texte, opts = {}) {
   (async () => {
     try {
       m.phase = 'Léo découpe la mission…';
-      const plan = await planifier(texte, equipe, rediger, opts.competence || null);
+      // Planification bloquée (données personnelles, pas d'IA locale) : plan de secours en une étape.
+      const plan = await planifier(texte, equipe, (c, o) => envoyer(c, o, { verifier: texte }), opts.competence || null);
       // Embauche par tâche : le plan contient toujours la compétence demandée (sinon la 1re étape la prend).
       if (opts.competence && COMPETENCES[opts.competence] && !plan.some(p => p.competence === opts.competence)) plan[0].competence = opts.competence;
       m.etapes = plan.map((p, i) => {
@@ -299,33 +403,43 @@ export async function lancerMission(texte, opts = {}) {
         noter({ qui: e.agent?.id || 'leo-chef', nom: e.agent?.nom || 'Léo', quoi: 'etape-debut', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre });
         const F = await import('./claude-equipe.mjs'), formation = e.agent ? F.formationPour(e.agent.id) + F.formationMetier(e.competence, e.agent.id, v.equipe) : '';
         const consigne = `${formation}${e.consigne}\n${fil ? `\nCe que l'équipe a déjà produit :\n${court(fil, 2500)}` : ''}\n\nMission globale : ${texte}`;
+        // Ce qu'on vérifie : les fiches de formation, la consigne de l'étape, le travail déjà produit et la mission (pas nos règles fixes).
+        const verifier = `${formation}\n${e.consigne}\n${court(fil, 2500)}\n${texte}`, surPC = gardeSurPC(verifier);
+        const ctx = { verifier, etape: e };
         let r = null;
         if (!e.agent) { e.statut = 'manque'; e.resultat = 'Aucun agent de ton équipe ne sait faire ça : voir « Agents à ajouter ».'; noter({ qui: 'leo-chef', nom: 'Léo', quoi: 'manque', mission: m.id, etape: e.n, statut: e.statut, texte: `Personne ne sait faire : ${COMPETENCES[e.competence] || e.competence}` }); continue; }
-        if (e.agent.type === 'cli') {
+        // Un agent CLI travaille chez son éditeur : une étape gardée sur le PC ne le lance pas (envoyer() prend le relais en local).
+        if (cliEnLigne(e.agent) && surPC) { e.note = `${e.agent.nom} travaille en ligne : l’étape reste sur ton PC`; }
+        else if (e.agent.type === 'cli') {
           const c = await lancerCli(e.agent, consigne);
           if (c?.texte) r = c.texte;
           else if (c?.echec) { e.note = c.echec + ' : un cerveau branché a pris le relais.'; e.agent = { ...e.agent, nom: `${e.agent.nom} → relais` }; }
         }
-        else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = await R.synthese(e.consigne, res); }
+        else if (e.agent.id === 'leo-web' && gardeSurPC(`${e.consigne}\n${texte}`)) bloquer(e, `${e.consigne}\n${texte}`, true); // la recherche part sur internet
+        else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = await R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o) }); }
         else if (e.agent.id === 'leo-fichiers') { const F = await import('./fichiers.mjs'); const t = await F.chercher(e.consigne, F.racines(), { max: 6 }); r = t.resultats.length ? 'Fichiers trouvés :\n' + t.resultats.map(x => `- ${x.nom} (${x.dossier})`).join('\n') : 'Aucun fichier correspondant.'; }
         else if (e.agent.type === 'sousagent') {
           const def = v.equipe.find(x => x.id === e.agent.id), mode = config().agents?.moteur || 'auto';
           const consigneSA = `Tu es le sous-agent « ${def.sousAgent} » (${def.poste}) de l'équipe de Léo.\n${def.consignes}\n\nTâche :\n${consigne}`;
           // Un sous-agent « moteur: codex » passe d'abord par un AUTRE modèle (GPT) : c'est tout l'intérêt de l'avis extérieur.
           // Mode gratuit : pas de Codex (payant), seulement Gemini CLI puis les cerveaux gratuits.
-          if (def.moteur === 'codex') { for (const id of mode === 'gratuit' ? ['gemini-cli'] : ['codex', 'gemini-cli']) { if (r != null || !equipe.some(x => x.id === id && x.pret)) continue; const c = await lancerCli({ id }, consigneSA); if (c?.texte) { r = c.texte; e.via = id === 'codex' ? 'GPT (Codex)' : 'Gemini'; } } }
-          if (r == null && mode !== 'gratuit' && equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
-          if (r == null) { r = await rediger(consigneSA + `\nTermine par une ligne « MANQUE : … » (ou « MANQUE : rien »).`, { repli: null, tache: e.competence }); e.via = e.via || 'cerveau gratuit'; }
+          if (def.moteur === 'codex' && !surPC) { for (const id of mode === 'gratuit' ? ['gemini-cli'] : ['codex', 'gemini-cli']) { if (r != null || !equipe.some(x => x.id === id && x.pret)) continue; const c = await lancerCli({ id }, consigneSA); if (c?.texte) { r = c.texte; e.via = id === 'codex' ? 'GPT (Codex)' : 'Gemini'; } } }
+          if (r == null && !surPC && mode !== 'gratuit' && equipe.some(x => x.id === 'claude-code' && x.pret)) { const c = await lancerCli({ id: 'claude-code' }, consigneSA); if (c?.texte) { r = c.texte; e.via = 'Claude Code'; } else e.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un cerveau gratuit a pris le relais.'; }
+          if (r == null) { r = await envoyer(consigneSA + `\nTermine par une ligne « MANQUE : … » (ou « MANQUE : rien »).`, { repli: null, tache: e.competence }, ctx); e.via = e.via || (surPC ? 'IA de ton PC' : 'cerveau gratuit'); }
         }
-        else if (e.agent.id === 'leo-testeur') r = await rediger(`Tu es la testeuse qualité de l'équipe. Teste le travail déjà produit : relis-le ligne à ligne, cherche les bugs, les cas limites oubliés, les incohérences. Donne : ✅ ce qui est bon, ❌ chaque problème avec sa correction exacte, et un verdict final (prêt / à corriger).\n\n${consigne}`, { repli: null, tache: 'code' });
-        else if (e.agent.id === 'leo-securite') r = await rediger(`Tu es le responsable sécurité de l'équipe. Vérifie le travail produit : secrets exposés (clés, mots de passe), failles (injection, XSS, permissions), données personnelles, actions irréversibles sans accord. Pour chaque risque : gravité (élevée/moyenne/faible), où, comment corriger. Si rien de grave, dis-le clairement.\n\n${consigne}`, { repli: null, tache: 'code' });
-        else if (e.agent.id === 'leo-terminal') { r = await rediger(`Tu es le technicien informatique de l'équipe. Donne les commandes exactes (Windows PowerShell) pour cette tâche, chacune avec une phrase simple qui explique ce qu'elle fait et si elle est sans risque. Ne les exécute pas : l'utilisateur les lancera ou demandera à Léo de les lancer.\n\n${consigne}`, { repli: null, tache: 'code' }); if (r) e.statut = 'a-toi'; }
-        else if (e.agent.id === 'leo-comptable') { let sk = ''; try { sk = (await import('./modules/atelier.mjs')).lireSkillInstallee('budget-et-devis').slice(0, 3000); } catch {} r = await rediger(`Tu es la comptable de l'équipe. ${sk}\nTous les calculs doivent être exacts et vérifiés ligne par ligne ; montre le détail.\n\n${consigne}`, { repli: null, tache: 'donnees' }); }
+        else if (e.agent.id === 'leo-testeur') r = await envoyer(`Tu es la testeuse qualité de l'équipe. Teste le travail déjà produit : relis-le ligne à ligne, cherche les bugs, les cas limites oubliés, les incohérences. Donne : ✅ ce qui est bon, ❌ chaque problème avec sa correction exacte, et un verdict final (prêt / à corriger).\n\n${consigne}`, { repli: null, tache: 'code' }, ctx);
+        else if (e.agent.id === 'leo-securite') r = await envoyer(`Tu es le responsable sécurité de l'équipe. Vérifie le travail produit : secrets exposés (clés, mots de passe), failles (injection, XSS, permissions), données personnelles, actions irréversibles sans accord. Pour chaque risque : gravité (élevée/moyenne/faible), où, comment corriger. Si rien de grave, dis-le clairement.\n\n${consigne}`, { repli: null, tache: 'code' }, ctx);
+        else if (e.agent.id === 'leo-terminal') { r = await envoyer(`Tu es le technicien informatique de l'équipe. Donne les commandes exactes (Windows PowerShell) pour cette tâche, chacune avec une phrase simple qui explique ce qu'elle fait et si elle est sans risque. Ne les exécute pas : l'utilisateur les lancera ou demandera à Léo de les lancer.\n\n${consigne}`, { repli: null, tache: 'code' }, ctx); if (r) e.statut = 'a-toi'; }
+        else if (e.agent.id === 'leo-comptable') { let sk = ''; try { sk = (await import('./modules/atelier.mjs')).lireSkillInstallee('budget-et-devis').slice(0, 3000); } catch {} r = await envoyer(`Tu es la comptable de l'équipe. ${sk}\nTous les calculs doivent être exacts et vérifiés ligne par ligne ; montre le détail.\n\n${consigne}`, { repli: null, tache: 'donnees' }, ctx); }
         else if (e.agent.type === 'web') { r = `Brief prêt pour ${e.agent.nom} (à coller dans l’outil) :\n${e.consigne}`; e.statut = 'a-toi'; }
+        // Étape gardée sur ton PC faute d'IA locale : elle attend ton oui, on passe aux suivantes.
+        const enAttente = () => { if (e.statut !== 'oui-attendu') return false; fil += `\n## ${e.titre}\n(Étape gardée sur ton PC : en attente de ton oui.)\n`; return true; };
+        if (enAttente()) continue;
         if (e.agent.id === 'leo-web' && /rien trouv|pas de connexion/i.test(r || '')) { e.statut = 'echec'; e.resultat = r; fil += `\n## ${e.titre}\n(Recherche sans résultat fiable : ne rien inventer.)\n`; noter({ qui: e.agent.id, nom: e.agent.nom, quoi: 'etape-echec', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre }); continue; }
         const agentDef = v.equipe.find(x => x.id === e.agent.id);
         if (r == null && agentDef?.perso && agentDef.lien) { r = `Brief prêt pour ${e.agent.nom} (${agentDef.lien}) :\n${e.consigne}`; e.statut = 'a-toi'; }
-        if (r == null) r = await rediger(`Tu es l'agent « ${e.agent.nom} » de l'équipe de Léo.${agentDef?.perso ? `\nTon rôle, défini par l'utilisateur : ${agentDef.instructions}` : ''} Réalise cette tâche et rends un résultat concret et de qualité, en français, sans phrase d'introduction. Vérifie-toi avant de rendre. Termine par une ligne « MANQUE : … » si un outil, une information ou un collègue t'aurait permis de mieux faire (sinon « MANQUE : rien »).\nRÈGLE ABSOLUE : n'invente jamais de noms d'entreprises, de personnes, de contacts, de chiffres ou de sources. Si une information réelle manque, écris « [à trouver] » et indique où et comment la trouver.\n\n${consigne}`, { repli: null, tache: e.competence, fournisseur: agentDef?.fournisseur || null });
+        if (r == null) r = await envoyer(`Tu es l'agent « ${e.agent.nom} » de l'équipe de Léo.${agentDef?.perso ? `\nTon rôle, défini par l'utilisateur : ${agentDef.instructions}` : ''} Réalise cette tâche et rends un résultat concret et de qualité, en français, sans phrase d'introduction. Vérifie-toi avant de rendre. Termine par une ligne « MANQUE : … » si un outil, une information ou un collègue t'aurait permis de mieux faire (sinon « MANQUE : rien »).\nRÈGLE ABSOLUE : n'invente jamais de noms d'entreprises, de personnes, de contacts, de chiffres ou de sources. Si une information réelle manque, écris « [à trouver] » et indique où et comment la trouver.\n\n${consigne}`, { repli: null, tache: e.competence, fournisseur: agentDef?.fournisseur || null }, { verifier: `${verifier}\n${agentDef?.perso ? agentDef.instructions : ''}`, etape: e });
+        if (enAttente()) continue;
         // Ce qui manque à l'agent (outil, info, collègue) : il le dit, Léo le note.
         if (r) { const mq = /\n?\s*MANQUE\s*:\s*(.+)\s*$/i.exec(r); if (mq) { r = r.slice(0, mq.index).trim(); if (!/^(rien|aucun|non|-)\b/i.test(mq[1])) m.besoins.push({ agent: e.agent.nom, manque: court(mq[1], 200) }); } }
         // Relecture croisée : un collègue vérifie, l'auteur corrige (jusqu'à 2 tours). Pas pour la recherche web ni les briefs.
@@ -335,14 +449,14 @@ export async function lancerMission(texte, opts = {}) {
             const rel = relecteur(e, equipe); if (!rel) break;
             e.statut = 'revue'; e.relecteur = { id: rel.id, nom: rel.nom }; m.phase = `${rel.nom} vérifie le travail de ${e.agent.nom}`;
             noter({ qui: rel.id, nom: rel.nom, quoi: 'revue', mission: m.id, etape: e.n, statut: e.statut, texte: `vérifie le travail de ${e.agent.nom}` });
-            const avis = await rediger(`Tu es ${rel.nom}, collègue de ${e.agent.nom} dans l'équipe de Léo. Vérifie son travail avec exigence : exactitude, complétude par rapport à la demande, qualité, erreurs (code qui ne marche pas, calcul faux, info inventée).\nRéponds UNIQUEMENT en JSON : {"ok": true/false, "problemes": ["…"], "question": "une question utile à ton collègue, ou vide"}\n\nDemande : ${e.consigne}\n\nSon travail :\n${court(r, 6000)}`, { repli: null, critique: false, memoire: false, tache: e.competence, fournisseur: rel.fournisseur || null });
+            const avis = await envoyer(`Tu es ${rel.nom}, collègue de ${e.agent.nom} dans l'équipe de Léo. Vérifie son travail avec exigence : exactitude, complétude par rapport à la demande, qualité, erreurs (code qui ne marche pas, calcul faux, info inventée).\nRéponds UNIQUEMENT en JSON : {"ok": true/false, "problemes": ["…"], "question": "une question utile à ton collègue, ou vide"}\n\nDemande : ${e.consigne}\n\nSon travail :\n${court(r, 6000)}`, { repli: null, critique: false, memoire: false, tache: e.competence, fournisseur: rel.fournisseur || null }, { verifier: `${e.consigne}\n${court(r, 6000)}\n${texte}` });
             let j = null; try { j = JSON.parse(String(avis).slice(String(avis).indexOf('{'), String(avis).lastIndexOf('}') + 1)); } catch {}
             if (!j) break;
             e.revues.push({ par: rel.nom, id: rel.id, ok: !!j.ok, problemes: (j.problemes || []).slice(0, 5).map(x => court(x, 200)), question: court(j.question || '', 200) });
             if (j.ok || !(j.problemes || []).length) break;
             e.statut = 'correction'; m.phase = `${e.agent.nom} corrige après la relecture de ${rel.nom}`;
             noter({ qui: e.agent.id, nom: e.agent.nom, quoi: 'correction', mission: m.id, etape: e.n, statut: e.statut, texte: `corrige après la relecture de ${rel.nom}` });
-            const v2 = await rediger(`Tu es « ${e.agent.nom} ». Ton collègue ${rel.nom} a relu ton travail et signale :\n- ${j.problemes.join('\n- ')}${j.question ? `\nSa question : ${j.question}` : ''}\nCorrige et renvoie le travail COMPLET corrigé, sans commentaire.\n\nDemande : ${e.consigne}\n\nTon travail :\n${court(r, 6000)}`, { repli: null, tache: e.competence, fournisseur: agentDef?.fournisseur || null });
+            const v2 = await envoyer(`Tu es « ${e.agent.nom} ». Ton collègue ${rel.nom} a relu ton travail et signale :\n- ${j.problemes.join('\n- ')}${j.question ? `\nSa question : ${j.question}` : ''}\nCorrige et renvoie le travail COMPLET corrigé, sans commentaire.\n\nDemande : ${e.consigne}\n\nTon travail :\n${court(r, 6000)}`, { repli: null, tache: e.competence, fournisseur: agentDef?.fournisseur || null }, { verifier: `${e.consigne}\n${court(r, 6000)}\n${j.problemes.join('\n')}\n${j.question || ''}\n${texte}` });
             if (v2) r = v2.replace(/\n?\s*MANQUE\s*:.*$/i, '').trim(); else break;
           }
           e.statut = 'en-cours';
@@ -358,11 +472,16 @@ export async function lancerMission(texte, opts = {}) {
       m.phase = 'Léo vérifie et assemble…';
       const fini = m.etapes.filter(e => e.statut === 'fait' || e.statut === 'a-toi');
       if (fini.length) {
-        const rapport = await rediger(`Assemble le travail de l'équipe en un livrable final clair et utilisable (Markdown, titre # en première ligne). Garde le concret, supprime les répétitions. N'ajoute aucun nom, contact ou chiffre qui ne vient pas du travail de l'équipe ; garde les « [à trouver] ».${m.besoins.length ? ` Ajoute une section « Ce qui a manqué à l'équipe » : ${m.besoins.map(b => `${b.agent} : ${b.manque}`).join(' ; ')}.` : ''} Termine par « Prochaines actions »${m.manquants.length ? ` (dont : ajouter ${m.manquants.map(x => x.nom).join(', ')} pour ${m.manquants.map(x => x.pour.toLowerCase()).join(', ')})` : ''}.\n\nMission : ${texte}\n\nTravail de l'équipe :${court(fil, 9000)}`, { repli: null, tache: 'redaction' });
+        const rapport = await envoyer(`Assemble le travail de l'équipe en un livrable final clair et utilisable (Markdown, titre # en première ligne). Garde le concret, supprime les répétitions. N'ajoute aucun nom, contact ou chiffre qui ne vient pas du travail de l'équipe ; garde les « [à trouver] ».${m.besoins.length ? ` Ajoute une section « Ce qui a manqué à l'équipe » : ${m.besoins.map(b => `${b.agent} : ${b.manque}`).join(' ; ')}.` : ''} Termine par « Prochaines actions »${m.manquants.length ? ` (dont : ajouter ${m.manquants.map(x => x.nom).join(', ')} pour ${m.manquants.map(x => x.pour.toLowerCase()).join(', ')})` : ''}.\n\nMission : ${texte}\n\nTravail de l'équipe :${court(fil, 9000)}`, { repli: null, tache: 'redaction' }, { verifier: `${texte}\n${court(fil, 9000)}\n${m.besoins.map(b => b.manque).join('\n')}` });
+        if (rapport == null && gardeSurPC(`${texte}\n${court(fil, 9000)}\n${m.besoins.map(b => b.manque).join('\n')}`)) { m.livrableBloque = true; m.attenteOui = true; }
         if (rapport) { const A = await import('./artefacts.mjs'); const S = await import('./sessions.mjs'); const s = S.courante(); m.artefact = A.creer({ contenu: rapport, session: s, projet: s ? S.projetDe(s) : null, consigne: texte }); }
       }
-      m.statut = m.etapes.some(e => e.statut === 'fait') ? 'fait' : 'echec';
-      m.phase = m.statut === 'fait' ? `Mission terminée : ${m.etapes.filter(e => e.statut === 'fait').length}/${m.etapes.length} étapes faites par l’équipe.` : 'La mission n’a pas abouti.';
+      const faites = m.etapes.filter(e => e.statut === 'fait').length, attente = m.etapes.filter(e => e.statut === 'oui-attendu').length;
+      m.statut = faites ? 'fait' : m.attenteOui ? 'attente-oui' : 'echec';
+      const pourquoi = m.attentePerso ? 'ton oui pour envoyer des données personnelles en ligne.' : 'ton oui pour partir en ligne. ' + SANS_IA_LOCALE;
+      m.phase = m.statut === 'fait' ? `Mission terminée : ${faites}/${m.etapes.length} étapes faites par l’équipe.${attente ? ` ${attente === 1 ? 'Une étape attend' : `${attente} étapes attendent`} ${pourquoi}` : ''}`
+        : m.statut === 'attente-oui' ? (m.attentePerso ? 'Des étapes attendent ton oui pour envoyer des données personnelles en ligne.' : SANS_IA_LOCALE) : 'La mission n’a pas abouti.';
+      if (m.livrableBloque) m.phase += ` ${LIVRABLE_BLOQUE}`;
     } catch (err) { m.statut = 'echec'; m.phase = err.message; }
     try {
       m.fin = new Date().toISOString();
@@ -429,7 +548,7 @@ async function vivier(texte) {
     if (gratuitSeul && a.type === 'sousagent' && a.moteur === 'codex' && !v.equipe.some(x => x.id === 'gemini-cli' && x.pret)) continue;
     pool.push(a);
   }
-  return { competence, pool, mode };
+  return { competence, pool, mode, equipe: v.equipe };
 }
 export async function candidats(texte) {
   texte = texteTache(texte);
@@ -458,12 +577,16 @@ function couperFiches(liste) {
   return liste.filter(f => f.statut === 'ouverte' || garder.has(f));
 }
 // lancer : remplaçable dans les tests (pour simuler une mission qui plante au départ).
-export async function embaucherPourTache({ texte, agent } = {}, { lancer = lancerMission } = {}) {
+export async function embaucherPourTache({ texte, agent, envoi } = {}, { lancer = lancerMission } = {}) {
   texte = texteTache(texte);
   if (typeof agent !== 'string' || !agent) throw new Error('Choisis un des candidats proposés.');
-  const { competence, pool } = await vivier(texte), a = pool.find(x => x.id === agent);
+  const { competence, pool, equipe } = await vivier(texte), a = pool.find(x => x.id === agent);
   if (!a) throw new Error('Choisis un des candidats proposés.');
   if (!utilisable(a)) throw new Error(`Installe d’abord ${a.nom}.`);
+  // Garde-fou : des données personnelles dans la demande ? On attend ton oui AVANT d'ouvrir la fiche.
+  envoi = envoiValide(envoi);
+  const garde = await controleEnvoi(texte, envoi, equipe);
+  if (garde) return garde;
   // État relu juste avant d'écrire : deux embauches coup sur coup voient chacune la fiche de l'autre.
   const e = etat();
   // Déjà là seulement grâce à une autre fiche temporaire : cette fiche est temporaire elle aussi.
@@ -472,7 +595,7 @@ export async function embaucherPourTache({ texte, agent } = {}, { lancer = lance
   if (temporaire) e.equipe = [...new Set([...e.equipe, a.id])]; // le temps de la mission seulement
   e.fiches = couperFiches([...e.fiches, fiche]); sauver(e);
   let m;
-  try { m = await lancer(texte, { agent: a.id, fiche: fiche.id, competence }); }
+  try { m = await lancer(texte, { agent: a.id, fiche: fiche.id, competence, ...(envoi ? { envoi } : {}) }); }
   catch (err) { try { fermerFiche(fiche.id, 'echec', err.message); } catch { /* déjà fermée */ } throw err; }
   noter({ qui: a.id, nom: a.nom, quoi: 'fiche-ouverte', mission: m.id, texte: court(texte, 120) });
   return { fiche: avecEnCours(etat().fiches.find(x => x.id === fiche.id) || { ...fiche, mission: m.id }), mission: m };

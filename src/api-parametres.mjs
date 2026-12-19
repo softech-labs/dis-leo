@@ -74,15 +74,21 @@ export async function router(req, u, json, corps) {
     if (zone === 'agents') {
       const Ag = await import('./agents.mjs');
       if (!id && m === 'GET') return json(200, await Ag.vue());
-      if (id === 'mission' && m === 'POST') { const { texte } = await corps(req); if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte)); }
+      // envoi : 'oui' (envoi en ligne autorisé) ou 'local' (tout reste sur le PC) ; toute autre valeur = absent (Léo demande ton oui si besoin).
+      if (id === 'mission' && !action && m === 'POST') { const b = (await corps(req)) || {}; const texte = b.texte; if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte, Ag.envoiValide(b.envoi) ? { envoi: b.envoi } : {})); }
       if (id === 'mission' && action && m === 'GET') return json(200, Ag.lireMission(action) || { erreur: 'Mission introuvable' });
+      // Relancer une mission qui attend ton oui : corps { envoi: 'oui' | 'local' }. Le texte complet reste côté serveur.
+      if (id === 'mission' && action && morceaux[3] === 'relancer' && m === 'POST') {
+        try { const b = (await corps(req)) || {}; return json(200, await Ag.relancerMission(decodeURIComponent(action), b.envoi)); }
+        catch (x) { const msg = String(x?.message || ''); return json(400, { erreur: ['Relance impossible : décris à nouveau la mission.', 'Cette mission travaille encore : attends qu’elle finisse.', 'Choisis : autoriser l’envoi ou tout garder sur ton PC.', 'Décris le travail.', 'Choisis un des candidats proposés.'].includes(msg) || msg.startsWith('Installe d’abord ') ? msg : 'Demande illisible.' }); }
+      }
       if (id === 'responsable' && m === 'POST') { try { const b = (await corps(req)) || {}; if (b.id != null && typeof b.id !== 'string') throw new Error('Cet agent ne fait pas partie de ce service.'); return json(200, await Ag.choisirResponsable(String(b.service || ''), b.id || '')); } catch (x) { return json(400, { erreur: ['Service inconnu.', 'Cet agent ne fait pas partie de ce service.'].includes(x.message) ? x.message : 'Demande illisible.' }); } }
       if (id === 'perso' && m === 'POST') return json(200, Ag.enregistrerPerso(await corps(req)));
       if (id === 'perso' && action && m === 'DELETE') { Ag.supprimerPerso(action); return json(200, { ok: true }); }
       // Embauche par tâche : candidats → ton choix → fiche de poste (fermée à la fin de la mission).
       const erreurEmbauche = x => json(400, { erreur: ['Décris le travail.', 'Choisis un des candidats proposés.', 'Fiche introuvable.'].includes(x?.message) || String(x?.message || '').startsWith('Installe d’abord ') ? x.message : 'Demande illisible.' });
       if (id === 'candidats' && !action && m === 'POST') { try { const b = (await corps(req)) || {}; return json(200, await Ag.candidats(b.texte)); } catch (x) { return erreurEmbauche(x); } }
-      if (id === 'embaucher' && !action && m === 'POST') { try { const b = (await corps(req)) || {}; return json(200, await Ag.embaucherPourTache({ texte: b.texte, agent: b.agent })); } catch (x) { return erreurEmbauche(x); } }
+      if (id === 'embaucher' && !action && m === 'POST') { try { const b = (await corps(req)) || {}; return json(200, await Ag.embaucherPourTache({ texte: b.texte, agent: b.agent, envoi: Ag.envoiValide(b.envoi) || undefined })); } catch (x) { return erreurEmbauche(x); } }
       if (id === 'fiches' && !action && m === 'GET') return json(200, Ag.fiches());
       if (id === 'fiche' && action && morceaux[3] === 'fermer' && m === 'POST') { try { return json(200, Ag.fermerFiche(decodeURIComponent(action), 'fermee')); } catch (x) { return erreurEmbauche(x); } }
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }

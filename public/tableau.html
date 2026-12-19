@@ -481,6 +481,17 @@ body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .ag-etapes details{margin-top:8px}.ag-etapes summary{cursor:pointer;font-size:12.5px;color:var(--vert);font-weight:600}.ag-etapes .md{font-size:13.5px;max-height:320px;overflow:auto;padding-top:6px}
 .ag-etapes .revues{display:flex;flex-direction:column;gap:3px;margin-top:6px;padding-left:32px}.ag-etapes .revues small{color:var(--doux);font-size:12px}
 .ag-manque{margin-top:12px;padding:12px;border-radius:12px;background:var(--surface2)}
+/* Séance 16 : postes gratuits et carte de oui (blanc, gris clair, vert) */
+.ag-etapes li.oui-attendu{border-style:dashed;border-color:var(--vert);background:var(--surface2)}.ag-etapes .oui-perso{display:block;margin:6px 0 0 32px}
+.carte-oui{border:1px solid var(--vert);border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--vert-pale)}.carte-oui b{display:block;margin-bottom:4px}.carte-oui p{margin:4px 0}
+.garde-pc{margin:4px 0 8px;font-size:13px;color:var(--doux)}
+.postes{border:1px solid var(--ligne);border-radius:16px;padding:12px 14px;margin:10px auto 4px;background:var(--surface);max-width:820px}
+.postes-regle{margin:4px 0 10px;padding:8px 12px;border-radius:10px;background:var(--vert-pale);color:var(--vert2);font-weight:600;font-size:13.5px;text-align:center}
+.postes-rang{margin-top:8px}.postes-titre{display:block;font-size:11.5px;font-weight:700;color:var(--doux);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+.postes-sieges{display:flex;flex-wrap:wrap;gap:8px}
+.poste-g{display:flex;flex-direction:column;gap:3px;min-width:150px;max-width:230px;padding:9px 11px;border-radius:12px;border:1px solid var(--ligne);background:var(--surface2);font-size:13px}
+.poste-g small{color:var(--doux);font-size:11.5px}.poste-g .badge{align-self:flex-start}.poste-g .btn{align-self:flex-start;margin-top:4px;font-size:12px;padding:4px 10px}
+.poste-g.occupe{border-color:var(--vert)}.poste-g.libre{border-style:dashed;background:var(--surface)}
 /* ---------- chantier : Léo travaille, étape par étape ---------- */
 .chantier{margin:6px 0 14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--ligne);box-shadow:var(--ombre);animation:surgit .45s var(--ressort) both}
 .chantier b{display:block;font-size:14.5px;margin-bottom:10px}
@@ -1410,15 +1421,18 @@ function schema(equipe,m){const W=760,H=455,cx=W/2,cy=66;const NS='http://www.w3
   const gl=svg.querySelector('.noeud-leo');if(gl){gl.querySelector('g[filter]')?.remove();const fo=document.createElementNS(NS,'foreignObject');fo.setAttribute('x','-34');fo.setAttribute('y','-34');fo.setAttribute('width','68');fo.setAttribute('height','68');const l=lionBureau();l.style.width=l.style.height='68px';fo.append(l);gl.insertBefore(fo,gl.querySelector('text'))}
   return svg}
 function vueMission(zone,equipe,m){zone.replaceChildren();
-  const etapes=el('ol',{class:'ag-etapes'},...(m.etapes||[]).map(e=>{const li=el('li',{class:e.statut},el('div',{class:'tete'},el('span',{class:'num'},String(e.n)),e.agent?logoAgent(e.agent,26):el('span',{class:'ag-logo',style:'width:26px;height:26px'},'?'),el('div',{},el('b',{},e.titre),el('small',{},`${e.agent?.nom||'Aucun agent'} · ${({attente:'en attente','en-cours':'travaille…',revue:`relu par ${e.relecteur?.nom||'un collègue'}…`,correction:'corrige après relecture…',fait:e.revues?.length?`terminé · relu ${e.revues.length} fois${e.revues.at(-1).ok?' ✓ validé':''}`:'terminé','a-toi':'brief prêt : à toi de le lancer',manque:'agent manquant',echec:'échec'})[e.statut]||e.statut}`))));
+  const etapes=el('ol',{class:'ag-etapes'},...(m.etapes||[]).map(e=>{const li=el('li',{class:e.statut},el('div',{class:'tete'},el('span',{class:'num'},String(e.n)),e.agent?logoAgent(e.agent,26):el('span',{class:'ag-logo',style:'width:26px;height:26px'},'?'),el('div',{},el('b',{},e.titre),el('small',{},`${e.agent?.nom||'Aucun agent'} · ${({attente:'en attente','en-cours':'travaille…',revue:`relu par ${e.relecteur?.nom||'un collègue'}…`,correction:'corrige après relecture…',fait:e.revues?.length?`terminé · relu ${e.revues.length} fois${e.revues.at(-1).ok?' ✓ validé':''}`:'terminé','a-toi':'brief prêt : à toi de le lancer','oui-attendu':'attend ton oui (données personnelles)',manque:'agent manquant',echec:'échec'})[e.statut]||e.statut}`))));
+    if(e.statut==='oui-attendu'&&Array.isArray(e.perso)&&e.perso.length)li.append(el('small',{class:'oui-perso'},'Données personnelles : '+etListe(e.perso.map(x=>x?.nom||x?.id||'?'))));
     if(e.resultat){const d=el('details',{},el('summary',{},'Voir le résultat'),el('div',{class:'md'}));d.lastChild.innerHTML=markdown(e.resultat);li.append(d)}
     if(e.revues?.length)li.append(el('div',{class:'revues'},...e.revues.map((rv,k)=>el('small',{},`🔍 Relecture ${k+1} par ${rv.par} : ${rv.ok?'validé ✓':rv.problemes.join(' · ')}${rv.question?` — question : ${rv.question}`:''}`))));return li}));
   const besoins=m.besoins?.length?el('div',{class:'ag-manque'},el('b',{},'Ce que l’équipe dit qu’il lui manque :'),el('ul',{},...m.besoins.map(b=>el('li',{},`${b.agent} : ${b.manque}`)))):'';
   const manq=m.manquants?.length?el('div',{class:'ag-manque'},el('b',{},'Pour aller plus loin, ajoute à l’équipe :'),...m.manquants.map(a=>el('div',{class:'pp-ligne'},logoAgent(a,30),el('div',{class:'txt'},el('b',{},a.nom),el('small',{},'pour : '+a.pour)),el('button',{class:'vert',onclick:async()=>{await api('agents/'+a.id+'/ajouter',{});pageAgents()}},'Ajouter')))):'';
-  zone.append(el('div',{class:'ag-mission'},el('div',{class:'ag-phase'},el('span',{class:'orbite'+(m.statut==='en-cours'?'':' stop')}),el('b',{},m.phase||'')),el('p',{class:'aide'},'Mission : '+m.texte),schema(equipe,m),el('div',{class:'legende'},'Léo au centre donne les tâches · la boule verte = une tâche qui part, la claire = le résultat qui revient · ✓ terminé · ✋ à toi de lancer · + agent à ajouter'),etapes,besoins,manq,
+  zone.append(el('div',{class:'ag-mission'},el('div',{class:'ag-phase'},el('span',{class:'orbite'+(m.statut==='en-cours'?'':' stop')}),el('b',{},m.phase||'')),el('p',{class:'aide'},'Mission : '+m.texte),m.envoi==='local'?el('p',{class:'garde-pc'},el('span',{class:'badge ok'},'Gardé sur ton PC'),' rien de personnel n’est parti en ligne.'):'',
+    m.attenteOui?el('div',{class:'carte-oui'},el('p',{},m.attentePerso?'Une étape attend ton oui : elle enverrait des données personnelles à un service en ligne.':'Léo attend ton oui pour envoyer ce travail à un service en ligne.'),el('div',{class:'choix-mini'},el('button',{class:'btn vert',type:'button',onclick:async e=>{const b=e.currentTarget;b.disabled=true;const r=await api('agents/mission/'+encodeURIComponent(m.id)+'/relancer',{envoi:'oui'}).catch(()=>({erreur:'La mission n’a pas pu repartir. Réessaie.'}));if(r.erreur||!r.id){dire(r.erreur||'Léo attend encore ton oui. Réessaie.','desole');b.disabled=false;return}humeur('reflechit');suivreMission(r.id,zone,equipe)}},'Relancer en autorisant l’envoi'))):'',
+    schema(equipe,m),el('div',{class:'legende'},'Léo au centre donne les tâches · la boule verte = une tâche qui part, la claire = le résultat qui revient · ✓ terminé · ✋ à toi de lancer · + agent à ajouter'),etapes,besoins,manq,
     m.artefact?el('div',{class:'choix-mini'},el('button',{class:'btn vert',onclick:()=>ouvrirArtefact(m.artefact.id)},'Ouvrir le livrable : '+m.artefact.titre)):''))}
 async function suivreMission(id,zone,equipe){clearTimeout(suiviMission);SUIVI={id,zone,equipe};const m=await api('agents/mission/'+id);if(m.erreur)return;MISSION=m;vueMission(zone,equipe,m);travailBureau(m);
-  if(m.statut==='en-cours')suiviMission=setTimeout(()=>suivreMission(id,zone,equipe),Direct.branche()?5000:1300);else{humeur(m.statut==='fait'?'joie':'desole');prevenir('Mission terminée',m.phase);majFiches()}}
+  if(m.statut==='en-cours')suiviMission=setTimeout(()=>suivreMission(id,zone,equipe),Direct.branche()?5000:1300);else if(m.statut==='attente-oui'){humeur('question');prevenir('Léo attend ton oui',m.phase||'Ta mission contient des données personnelles.');majFiches()}else{humeur(m.statut==='fait'?'joie':'desole');prevenir('Mission terminée',m.phase);majFiches()}}
 /* ---- Séance 15 : embauche par tâche (fiche de poste) ---- */
 const COUT_BADGE={gratuit:'ok',partiel:'',payant:'cher'};
 const ETAT_FICHE={ouverte:'ouverte',faite:'terminée',echec:'pas abouti',fermee:'fermée'};
@@ -1449,11 +1463,43 @@ function lignesFiches(zone,fiches){zone.replaceChildren();if(!Array.isArray(fich
 let minuteurFiches=null;
 function majFiches(){clearTimeout(minuteurFiches);minuteurFiches=setTimeout(async()=>{const z=document.querySelector('#agents .ag-fiches-zone');if(!z||$('#agents').hidden)return;
   const l=await api('agents/fiches').catch(()=>null);const f=Array.isArray(l)?l:l?.fiches;if(Array.isArray(f)&&z.isConnected)lignesFiches(z,f.slice(0,10))},300)}
+/* ---- Séance 16 : postes gratuits (en ligne, sur ton PC, sur le web) et oui avant d'envoyer du personnel ---- */
+const lienHttps=u=>typeof u==='string'&&/^https:\/\//i.test(u)?u:'';
+const etListe=l=>{const t=(Array.isArray(l)?l:[]).map(x=>String(x));return t.length<2?t.join(''):t.slice(0,-1).join(', ')+' et '+t.at(-1)};
+const ENVOI=Symbol('envoi'); // ton choix (oui / garder sur ton PC) voyage avec le candidat choisi ; le serveur ne peut pas le fabriquer
+const motGratuit=g=>g==='essai'?'essai gratuit':g==='partiel'?'gratuit avec des limites':g===true?'gratuit':'';
+// Les sièges que Léo peut donner à des agents gratuits. Absent (ancien moteur) : rien n'est affiché.
+function postesGratuits(p){if(!p||typeof p!=='object')return '';
+  const enLigne=Array.isArray(p.enLigne)?p.enLigne:[],local=Array.isArray(p.local)?p.local:[],web=Array.isArray(p.web)?p.web:[];
+  if(!enLigne.length&&!local.length&&!web.length)return '';
+  const detail=(...l)=>l.filter(x=>typeof x==='string'&&x.trim()).map(x=>el('small',{},x.slice(0,120)));
+  const siege=s=>{const nom=String(s?.nom||s?.id||'?'),g=motGratuit(s?.gratuit);
+    if(s?.occupe)return el('div',{class:'poste-g occupe'},el('b',{},nom),el('span',{class:'badge ok mini'},'branché'),...detail(g,s.quota,s.limites));
+    const lien=lienHttps(s?.pageCle);
+    return el('div',{class:'poste-g libre'},el('b',{},'Poste libre : '+nom),...detail(g,s?.quota,s?.limites),lien?el('a',{class:'btn',href:lien,target:'_blank',rel:'noopener noreferrer'},'Brancher'):'')};
+  const surPC=s=>{const nom=String(s?.nom||'?');return s?.occupe?el('div',{class:'poste-g occupe'},el('b',{},nom),el('span',{class:'badge ok mini'},'sur ton PC')):el('div',{class:'poste-g libre'},el('b',{},'Poste libre : '+nom),el('small',{},'à installer sur ton PC'))};
+  const surWeb=s=>{const lien=lienHttps(s?.lien),g=motGratuit(s?.gratuit);
+    return el('div',{class:'poste-g web'},el('b',{},String(s?.nom||s?.id||'?')),s?.dansEquipe?el('span',{class:'badge ok mini'},'dans ton équipe'):'',...detail(g),el('small',{},'brief à coller : Léo ne se connecte jamais à ta place'),lien?el('a',{class:'btn',href:lien,target:'_blank',rel:'noopener noreferrer'},'Ouvrir'):'')};
+  const rang=(titre,l,f)=>l.length?el('div',{class:'postes-rang'},el('small',{class:'postes-titre'},titre),el('div',{class:'postes-sieges'},...l.slice(0,12).map(f))):'';
+  return el('div',{class:'postes',role:'region','aria-label':'Postes gratuits'},el('div',{class:'titre-service'},el('b',{},'Postes gratuits'),el('small',{},'des agents gratuits peuvent s’asseoir ici')),
+    typeof p.regle==='string'&&p.regle.trim()?el('p',{class:'postes-regle'},p.regle):'',
+    rang('En ligne',enLigne,siege),rang('Sur ton PC',local,surPC),rang('Agents web',web,surWeb))}
+// Carte de oui : la demande contient des données personnelles, rien ne part sans un clic.
+function carteOui(zone,r,refaire){clearTimeout(suiviMission);SUIVI=null;
+  const perso=etListe((Array.isArray(r.perso)?r.perso:[]).map(x=>x?.nom||x?.id||'?'))||'des données personnelles',services=etListe(Array.isArray(r.services)?r.services:[])||'un service en ligne';
+  const boutons=[];const clic=envoi=>async()=>{boutons.forEach(b=>b.disabled=true);if(!await refaire(envoi))boutons.forEach(b=>b.disabled=false)};
+  boutons.push(el('button',{class:'btn vert',type:'button',onclick:clic('oui')},'Oui, envoyer'),el('button',{class:'btn',type:'button',onclick:clic('local')},'Non, garder sur mon PC'));
+  const c=el('div',{class:'carte-oui',role:'alertdialog','aria-label':'Ton oui avant d’envoyer'},el('b',{},'Léo attend ton oui'),
+    el('p',{},`Ta demande contient : ${perso}. Ces services en ligne pourraient la recevoir : ${services}.`),
+    el('p',{class:'aide'},'Rien n’est parti. Si tu refuses, Léo fait le travail avec les IA de ton PC.'),el('div',{class:'choix-mini'},...boutons));
+  zone.replaceChildren(c);humeur('question');c.scrollIntoView({behavior:'smooth',block:'nearest'});boutons[0].focus({preventScroll:true})}
 async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCount)z.append(el('p',{class:'vide'},'Léo réunit son équipe…'));const v=await api('agents');z.replaceChildren();
   const zoneMission=el('div',{});const q=el('input',{placeholder:'Confie une mission à l’équipe : « trouve 20 prospects PME à Douala et écris le message d’approche »'});
-  const lancer=async t=>{if(!t.trim())return;const m=await api('agents/mission',{texte:t});if(m.erreur){dire(m.erreur,'desole');return}q.value='';humeur('reflechit');suivreMission(m.id,zoneMission,v.equipe)};
+  const lancer=async(t,envoi)=>{if(!t.trim())return false;const m=await api('agents/mission',envoi?{texte:t,envoi}:{texte:t}).catch(()=>({erreur:'La mission n’a pas pu partir. Réessaie.'}));if(m.erreur){dire(m.erreur,'desole');return false}
+    if(m.statut==='oui-attendu'&&!m.id){if(envoi){dire('Léo attend encore ton oui. Réessaie.','desole');return false}carteOui(zoneMission,m,e=>lancer(t,e));return true} // rien n'a démarré : on attend « Oui, envoyer » (envoi:'oui') ou « Non, garder sur mon PC » (envoi:'local')
+    if(!m.id)return false;q.value='';humeur('reflechit');suivreMission(m.id,zoneMission,v.equipe);return true};
   const zoneFiche=el('div',{}),zoneFiches=el('div',{class:'ag-fiches-zone'});lignesFiches(zoneFiches,v.fiches);
-  const embaucher=async(c,t)=>{const r=await api('agents/embaucher',{texte:t,agent:c.id}).catch(()=>({erreur:'L’embauche n’a pas marché. Réessaie.'}));if(r.erreur){dire(r.erreur,'desole');return false}
+  const embaucher=async(c,t)=>{const envoi=c[ENVOI],r=await api('agents/embaucher',envoi?{texte:t,agent:c.id,envoi}:{texte:t,agent:c.id}).catch(()=>({erreur:'L’embauche n’a pas marché. Réessaie.'}));if(r.erreur){dire(r.erreur,'desole');return false}if(r.statut==='oui-attendu'&&!r.mission?.id){if(envoi){dire('Léo attend encore ton oui. Réessaie.','desole');return false}zoneFiche.replaceChildren();carteOui(zoneMission,r,e=>embaucher({...c,[ENVOI]:e},t));return true}
     q.value='';zoneFiche.replaceChildren();humeur('reflechit');if(r.mission?.id)await pageAgents(r.mission.id);else majFiches();return true}; // la page redessinée montre l'agent temporaire
   const w=el('div',{class:'pp'},el('h1',{},'Mon entreprise'),Direct.temoin(),el('p',{class:'sous'},'Léo est le chef d’équipe : il découpe ta mission, donne chaque tâche à l’agent le plus adapté, suit le travail et assemble le résultat. Il te dit quel agent ajouter quand il en manque un.'),
     el('form',{class:'champ',onsubmit:e=>{e.preventDefault();lancer(q.value)}},q,el('button',{class:'btn vert'},'Lancer'),el('button',{class:'btn',type:'button',title:'Léo te montre 2 ou 3 agents qui savent faire ce travail, tu choisis',onclick:()=>ficheDePoste(zoneFiche,q.value,embaucher)},'Choisir qui le fait')),
@@ -1529,6 +1575,7 @@ function bureau(v){ORGA=v.organigramme||[];const z=el('div',{class:'bureau'}),fi
   const autres=[...v.prioritaires,...v.aEnvisager,...v.pasUtiles];
   z.append(el('div',{class:'niv'},patron),el('div',{class:'trait'}),el('div',{class:'niv'},leo,el('div',{class:'role-leo'},'Répartit le travail, vérifie tout et te rend compte')),el('div',{class:'trait'}),
     conseil.length?el('div',{class:'conseil'},el('div',{class:'titre-service'},el('b',{},'Conseillers IA'),el('small',{},'les cerveaux qui réfléchissent et écrivent')),el('div',{class:'rang-pers'},...conseil.map((a,i)=>{const p=personne(a,{i});p.onclick=()=>montrer(a);return p}))):'',
+    postesGratuits(v.postes),
     el('div',{class:'trait court'}),
     el('div',{class:'services'},...(v.organigramme||v.services).map((s,k)=>{const resp=s.responsable;const membres=v.equipe.filter(a=>a.service===s.id&&a.id!=='leo-chef').sort((a,b)=>(b.id===resp)-(a.id===resp));const cand=autres.filter(a=>a.service===s.id).slice(0,membres.length?1:2);
       const chef=membres.find(a=>a.id===resp);
@@ -1542,7 +1589,8 @@ const PENSEES=['réfléchit…','analyse…','tape au clavier…','vérifie…',
 function bulleBureau(id,texte,duree=4200,cote=''){const p=document.querySelector(`.bureau .pers[data-id="${CSS.escape(id)}"]`);if(!p)return;p.querySelector('.bulle-b')?.remove();
   const b=el('div',{class:'bulle-b '+cote},texte);p.append(b);p.classList.add('parle');setTimeout(()=>p.classList.remove('parle'),Math.min(duree,3200));setTimeout(()=>{b.classList.add('part');setTimeout(()=>b.remove(),400)},duree)}
 function travailBureau(m){if(!m)return;const actifs=new Set();
-  for(const e of m.etapes||[]){if(!e.agent)continue;const id=e.agent.id;if(e.statut==='en-cours')actifs.add(id);
+  for(const e of m.etapes||[]){const id=e.agent?.id||(e.statut==='oui-attendu'?'leo-chef':null);if(!id)continue; // sans agent, c'est Léo qui demande ton oui
+    if(e.statut==='en-cours')actifs.add(id);
     const p=document.querySelector(`.bureau .pers[data-id="${CSS.escape(id)}"]`);if(!p)continue;
     const cle=e.n+':'+e.statut;if(p.dataset.vu===cle)continue;p.dataset.vu=cle;
     if(e.statut==='revue'&&e.relecteur){passerDossier(id,e.relecteur.id,'🔍');bulleBureau(id,`${e.relecteur.nom.split(' ')[0]}, tu peux vérifier mon travail ?`,3200,'droite');setTimeout(()=>bulleBureau(e.relecteur.id,'Je relis tout et je teste.',3000,'droite'),1100);continue}
@@ -1550,6 +1598,7 @@ function travailBureau(m){if(!m)return;const actifs=new Set();
     if(e.statut==='en-cours'){passerDossier('leo-chef',id,'📄');bulleBureau('leo-chef',`${e.agent.nom.split(' →')[0]}, tu peux t’occuper de : ${e.titre} ?`,3600);setTimeout(()=>bulleBureau(id,'D’accord Léo, je m’en occupe.',3000,'droite'),1200)}
     else if(e.statut==='fait'){passerDossier(id,'leo-chef','✅');bulleBureau(id,`C’est fait : « ${e.titre} ». Tu vérifies ?`,3800,'droite');setTimeout(()=>bulleBureau('leo-chef','Merci, je relis et je passe à la suite.',3000),1400)}
     else if(e.statut==='a-toi')bulleBureau(id,'J’ai préparé le brief : c’est au patron de le lancer.',4200,'droite');
+    else if(e.statut==='oui-attendu')bulleBureau(id,'J’attends ton oui avant d’envoyer des données personnelles en ligne.',4800,'droite');
     else if(e.statut==='echec'||e.statut==='manque')bulleBureau('leo-chef',`Personne ne sait faire « ${e.titre} » : il faut recruter.`,4500)}
   document.querySelectorAll('.bureau .pers').forEach(p=>{const t=actifs.has(p.dataset.id);p.classList.toggle('travaille',t);
     if(t&&!p.querySelector('.pense')){const s=el('div',{class:'pense'},el('span',{},PENSEES[0]));p.append(s);let k=0;s._t=setInterval(()=>{k=(k+1)%PENSEES.length;s.firstChild.textContent=PENSEES[k]},1800)}
@@ -1591,7 +1640,7 @@ const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=n
   function recevoir(l){if(!l||typeof l.qui!=='string')return;
     if(l.quoi==='fiche-ouverte'||l.quoi==='fiche-fermee'){if(!$('#agents').hidden)majFiches();return} // fiche de poste ouverte ou fermée : on rafraîchit la liste, sans redessiner la page
     const recente=Date.now()-Date.parse(l.t)<15000; // les lignes d'historique renvoyées au branchement ne rejouent pas d'animation
-    const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
+    const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':l.statut==='oui-attendu'?'J’attends ton oui avant d’envoyer des données personnelles en ligne.':PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
     const detail=String(l.texte||'').replace(/\s+/g,' ').trim().slice(0,90),phrase=detail?base+' '+detail:base;
     if(l.qui==='claude'||l.qui.startsWith('claude:')){
       // Page Claude : on redemande l'état tout de suite, et animerBureau joue la scène (pas de bulle en double).
