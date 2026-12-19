@@ -223,7 +223,18 @@ export async function cerveau(tache) {
 // Ce que Léo sait utiliser en ligne, et ce qui doit rester sur ta machine.
 export async function etatCerveaux() {
   const c = cles();
-  return { local: await moteurLocal(), enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
+  return { local: await moteurLocal(), enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
+}
+
+// Les services EN LIGNE qui pourraient recevoir un texte de Léo (pour demander ton oui avant d'envoyer
+// des données personnelles). Vide si l'IA est coupée.
+export async function destinationsEnLigne() {
+  const { ia } = config();
+  if (ia.fournisseur === 'aucune') return [];
+  const c = cles();
+  const noms = EN_LIGNE.filter(f => c[f.id]?.cle).map(f => f.nom);
+  if (ia.fournisseur === 'workers-ai') noms.push('Cloudflare Workers AI');
+  return noms;
 }
 
 export const MOTEURS = [
@@ -254,7 +265,9 @@ export async function moteurLocal({ force = false } = {}) {
   return m;
 }
 
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null } = {}) {
+// enLigne : false = seulement le moteur local (aucun cerveau en ligne, pas de Cloudflare) : rien ne quitte le PC.
+// memoire : true = le contexte mémoire va à tous ; 'local' = seulement au moteur local (un cerveau en ligne ne le reçoit pas) ; false = jamais.
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true } = {}) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
   // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
@@ -264,18 +277,23 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   const reflexion = ia.reflexion || 'equilibree';
   if (reflexion === 'rapide') critique = false;
   if (reflexion === 'approfondie' && critique) consigne = `Prends le temps de réfléchir : décompose le problème, envisage au moins deux approches, vérifie chaque fait et chaque calcul, puis donne SEULEMENT la réponse finale, claire et complète.\n\n${consigne}`;
-  if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) consigne = `${c}\n---\n${consigne}`; } catch { /* mémoire illisible : on continue sans */ } }
+  // consigneLocale : ce que reçoit le moteur local ; consigneEnLigne : ce que reçoit un cerveau en ligne.
+  let consigneLocale = consigne, consigneEnLigne = consigne;
+  if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) { consigneLocale = `${c}\n---\n${consigne}`; if (memoire !== 'local') consigneEnLigne = consigneLocale; } } catch { /* mémoire illisible : on continue sans */ } }
+  const pour = m => m?.enLigne ? consigneEnLigne : consigneLocale;
   try {
-    if (ia.fournisseur !== 'workers-ai') {
+    if (ia.fournisseur !== 'workers-ai' || !enLigne) {
       const local = await moteurLocal();
-      let chaine = ia.priorite === 'en-ligne' ? [...cerveauxEnLigne(tache), local] : [local, ...cerveauxEnLigne(tache)];
+      const ligne = enLigne ? cerveauxEnLigne(tache) : []; // enLigne:false : aucun cerveau en ligne
+      let chaine = ia.priorite === 'en-ligne' ? [...ligne, local] : [local, ...ligne];
       // Un agent précis de l'équipe : son cerveau passe en premier (les autres restent en secours).
       if (fournisseur) chaine = [...chaine.filter(m => m?.id === fournisseur), ...chaine.filter(m => m?.id !== fournisseur)];
       // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
       const essais = chaine.filter(Boolean).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
         try {
-          const r = await appeler(m, consigne);
+          const consigneM = pour(m);
+          const r = await appeler(m, consigneM);
           if (r.ok) {
             const t = (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
             if (!t) continue;
@@ -283,17 +301,17 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
             // Auto-critique : le même cerveau relit et corrige avant l'envoi.
             const { relire } = await import('./critique.mjs');
             const { lecons } = await import('./memoire.mjs');
-            return await relire(t, consigne, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: lecons() });
+            return await relire(t, consigneM, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: memoire === 'local' && m.enLigne ? [] : lecons() }); // mémoire « locale » : les leçons ne partent pas en ligne
           }
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
         } catch (e) { noterErreur('ia', pourJournal(e), { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */ }
       }
     }
-    if (ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
+    if (enLigne && ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
       const modele = ia.modele || '@cf/qwen/qwen3-30b-a3b-fp8';
       const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ia.compte}/ai/run/${modele}`, {
         method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-        body: JSON.stringify({ messages: [{ role: 'user', content: consigne }] }),
+        body: JSON.stringify({ messages: [{ role: 'user', content: consigneEnLigne }] }),
       });
       if (r.ok) return (await r.json()).result?.response?.trim() || repli;
     }
