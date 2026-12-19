@@ -155,3 +155,10 @@ test('afficherReunion construit la réunion avec un faux DOM minimal', async () 
   assert.ok(JSON.stringify(afficherReunion({ erreur: 'Pas assez d’agents.' })).includes('Pas assez d’agents.'));
   assert.ok(afficherReunion(null));
 });
+
+test('page : dit quand le tour de table a été rédigé par l’IA', () => {
+  const html = readFileSync(new URL('../public/tableau.html', import.meta.url), 'utf8');
+  const debut = html.indexOf('/* ---- Séance 17'), fin = html.indexOf('/* ---- fin Séance 17 ---- */');
+  const bloc = html.slice(debut, fin);
+  assert.match(bloc, /r\.redaction==='ia'\?' · tour de table rédigé par l’IA à partir des faits'/);
+});
