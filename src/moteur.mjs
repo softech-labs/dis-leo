@@ -20,8 +20,9 @@ import * as atelier from './modules/atelier.mjs';
 import * as messages from './modules/messages.mjs';
 import * as publications from './modules/publications.mjs';
 import * as projets from './modules/projets.mjs';
+import * as reunion from './modules/reunion.mjs';
 
-export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages, publications, projets };
+export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages, publications, projets, reunion };
 
 export async function preparer(nom, options = {}) {
   const mod = MODULES[nom];
@@ -72,10 +73,11 @@ export async function decider(id, decision, options = {}) {
 
 // Cartes que « Tout accepter » ne touche jamais : chacune demande son propre clic
 // (désabonnement, carte dont tous les choix demandent une confirmation, et toute publication
-// publique : posts Postiz et cartes LinkedIn demandent chacune leur propre oui).
+// publique : posts Postiz et cartes LinkedIn demandent chacune leur propre oui ; et les questions d'une
+// réunion d'équipe : c'est TA décision, Léo ne répond jamais à ta place).
 // « Organiser un projet » n'en fait pas partie : rien n'est supprimé ni écrasé, le plan est figé sur la carte,
 // et tout s'annule avec « remets comme avant » (comme le rangement).
-export const PUBLICS = ['publications', 'linkedin'];
+export const PUBLICS = ['publications', 'linkedin', 'reunion'];
 export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || (c.options?.length > 0 && c.options.every(o => o.attention));
 
 // "Tout accepter" d'un module : exécution en cascade, une carte après l'autre (choix par défaut, le plus sûr).
