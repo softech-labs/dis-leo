@@ -91,6 +91,16 @@ export async function router(req, u, json, corps) {
       if (id === 'embaucher' && !action && m === 'POST') { try { const b = (await corps(req)) || {}; return json(200, await Ag.embaucherPourTache({ texte: b.texte, agent: b.agent, envoi: Ag.envoiValide(b.envoi) || undefined })); } catch (x) { return erreurEmbauche(x); } }
       if (id === 'fiches' && !action && m === 'GET') return json(200, Ag.fiches());
       if (id === 'fiche' && action && morceaux[3] === 'fermer' && m === 'POST') { try { return json(200, Ag.fermerFiche(decodeURIComponent(action), 'fermee')); } catch (x) { return erreurEmbauche(x); } }
+      // Réunions d'équipe (séance 17) : construites à partir des faits, sans IA, rien ne sort du PC.
+      if (id === 'reunions' && !action && m === 'GET') { const R = await import('./reunions.mjs'); return json(200, R.reunions()); }
+      if (id === 'reunion' && !action && m === 'POST') {
+        try { const R = await import('./reunions.mjs'); const b = (await corps(req)) || {}; return json(200, await R.reunir({ sujet: b.sujet, points: b.points })); }
+        catch { return json(400, { erreur: 'Demande illisible.' }); }
+      }
+      if (id === 'reunion' && action && m === 'GET') {
+        try { const R = await import('./reunions.mjs'); return json(200, R.lireReunion(decodeURIComponent(action))); }
+        catch (x) { return json(400, { erreur: x?.message === 'Réunion introuvable.' ? x.message : 'Demande illisible.' }); }
+      }
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }
       if (id && action === 'retirer') { Ag.retirer(id); return json(200, { ok: true }); }
     }
