@@ -1552,14 +1552,16 @@ function afficherReunion(r){
     const nom=txtReu(q?.agent?.nom)||'un agent',titre=txtReu(q?.titre)||(q?.type==='ajouter-agent'?'Ajouter '+nom+' à l’équipe ?':'Une question de l’équipe'),pour=txtReu(q?.pour);
     const ligne=el('div',{class:'reu-choix'}),msg=el('small',{class:'reu-erreur',role:'status'});
     if(q?.reponse==='oui'||q?.reponse==='non')ligne.append(el('small',{class:'reu-rep'},q.reponse==='oui'?'Tu as dit oui.':'Tu as dit non.'));
+    // filet de sécurité : le moteur ne garde que les questions qui ont une carte, mais une ancienne réunion peut en avoir sans.
     else if(q?.carte==null)ligne.append(el('small',{class:'reu-rep'},'Déjà posée : réponds sur le tableau.'));
     else{const boutons=[];const repondre=decision=>async()=>{boutons.forEach(b=>b.disabled=true);msg.textContent='';
         const res=await api('decider/'+encodeURIComponent(String(q.carte)),{decision}).catch(()=>({erreur:'Ta réponse n’est pas partie. Réessaie.'}));
-        if(!res||res.erreur){msg.textContent=txtReu(res?.erreur)||'Ta réponse n’est pas partie. Réessaie.';boutons.forEach(b=>b.disabled=false);return}
+        // Échec : erreur, carte en « echec », ou carte sans statut connu (effacée, introuvable…). Les boutons reviennent.
+        if(!res||res.erreur||res.statut==='echec'||!['fait','oui','non'].includes(res.statut)){msg.textContent=txtReu(res?.erreur)||'Cette question n’est plus sur le tableau.';boutons.forEach(b=>b.disabled=false);return}
         const r2=r.id?await api('agents/reunion/'+encodeURIComponent(String(r.id))).catch(()=>null):null;
         if(r2&&!r2.erreur&&d.isConnected)d.replaceWith(afficherReunion(r2));else ligne.replaceChildren(el('small',{class:'reu-rep'},decision==='oui'?'Tu as dit oui.':'Tu as dit non.'))};
       boutons.push(el('button',{class:'btn vert',type:'button',onclick:repondre('oui')},'Oui'),el('button',{class:'btn',type:'button',onclick:repondre('non')},'Non'));ligne.append(...boutons)}
-    return el('div',{class:'reu-question'},el('b',{},titre.slice(0,160)),pour?el('small',{},'Pour : '+pour.slice(0,160)):'',ligne,msg)})));
+    return el('div',{class:'reu-question'},el('b',{},titre.slice(0,240)),pour?el('small',{},'Pour : '+pour.slice(0,160)):'',ligne,msg)})));
   if(!tour.length&&!questions.length)d.append(el('p',{class:'aide'},'Personne n’a encore pris la parole.'));
   if(r.artefact?.id)d.append(el('div',{class:'choix-mini'},el('button',{class:'btn vert',type:'button',onclick:()=>ouvrirArtefact(r.artefact.id)},'Voir le compte rendu')));
   return d}
@@ -1567,7 +1569,7 @@ function afficherReunion(r){
 function salleDeReunion(){
   const zone=el('div',{class:'reu-zone'}),passees=el('div',{class:'reu-passees'});
   const sujet=el('input',{maxlength:'120',placeholder:'Point d’équipe','aria-label':'Sujet de la réunion'});
-  const odj=el('textarea',{rows:'3',placeholder:'Un point par ligne','aria-label':'Ordre du jour'});
+  const odj=el('textarea',{rows:'3',placeholder:'Un point par ligne (6 au plus)','aria-label':'Ordre du jour'});
   const bouton=el('button',{class:'btn vert'},'Réunir l’équipe');
   const montrer=r=>{zone.replaceChildren(afficherReunion(r))};
   const ouvrir=async id=>{zone.replaceChildren(el('p',{class:'aide'},'Léo ressort les notes…'));const r=await api('agents/reunion/'+encodeURIComponent(String(id))).catch(()=>({erreur:'Cette réunion n’a pas pu s’ouvrir. Réessaie.'}));montrer(r);zone.scrollIntoView?.({behavior:reduit?'auto':'smooth',block:'nearest'})};
@@ -1576,7 +1578,7 @@ function salleDeReunion(){
     passees.replaceChildren(...(liste.length?[el('b',{class:'reu-titre'},'Réunions passées'),...liste.map(x=>{const n=Array.isArray(x.participants)?x.participants.length:Number(x.participants)||0,qs=Array.isArray(x.questions)?x.questions.length:Number(x.questions)||0;
       return el('button',{type:'button',class:'reu-ligne',onclick:()=>ouvrir(x.id)},el('b',{},txtReu(x.sujet)||'Point d’équipe'),el('small',{},[dateReu(x.quand),ETAT_REU[x.statut]||'',n?n+' participant'+(n>1?'s':''):'',qs?qs+' question'+(qs>1?'s':''):'',x.artefact?'compte rendu':''].filter(Boolean).join(' · ')))})]:[]))};
   const f=el('form',{class:'reu-form',onsubmit:async e=>{e.preventDefault();if(bouton.disabled)return;bouton.disabled=true;bouton.setAttribute('aria-busy','true');
-    const points=odj.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,12).map(s=>s.slice(0,200));
+    const points=odj.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6).map(s=>s.slice(0,120));
     zone.replaceChildren(el('p',{class:'aide'},'Léo réunit l’équipe…'));
     const r=await api('agents/reunion',{sujet:sujet.value.trim().slice(0,120)||'Point d’équipe',points}).catch(()=>({erreur:'La réunion n’a pas pu commencer. Réessaie.'}));
     bouton.disabled=false;bouton.removeAttribute('aria-busy');montrer(r);if(r&&!r.erreur){odj.value='';chargerPassees()}}},

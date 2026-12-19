@@ -43,6 +43,18 @@ test('réunions : textes et boutons attendus', () => {
   assert.ok(bloc.includes("el('ol',{class:'reu-odj'}"), 'ordre du jour numéroté');
 });
 
+test('réunions : l’écran envoie 6 points au plus, coupés à 120', () => {
+  assert.ok(bloc.includes('.slice(0,6).map(s=>s.slice(0,120))'));
+  assert.ok(bloc.includes("placeholder:'Un point par ligne (6 au plus)'"));
+  assert.ok(bloc.includes('filet de sécurité'), 'la branche « Déjà posée » est expliquée');
+});
+
+test('réunions : une carte en échec ou sans statut connu = échec, les boutons reviennent', () => {
+  assert.ok(bloc.includes("res.statut==='echec'"));
+  assert.ok(bloc.includes("!['fait','oui','non'].includes(res.statut)"));
+  assert.ok(bloc.includes('Cette question n’est plus sur le tableau.'));
+});
+
 test('réunions : Oui / Non seulement si pas de réponse et une carte ; erreurs rattrapées', () => {
   assert.ok(bloc.includes("q?.reponse==='oui'||q?.reponse==='non'"));
   assert.ok(bloc.includes('q?.carte==null'));
@@ -86,6 +98,7 @@ test('le JavaScript du bloc se lit sans erreur', () => {
 test('afficherReunion construit la réunion avec un faux DOM minimal', async () => {
   class N {
     constructor(t) { this.tag = t; this.attrs = {}; this.kids = []; this.isConnected = false; }
+    replaceWith(x) { this.remplacePar = x; }
     setAttribute(k, v) { this.attrs[k] = String(v); }
     append(...k) { this.kids.push(...k.map(x => typeof x === 'string' ? { texte: x } : x)); }
     replaceChildren(...k) { this.kids = []; this.append(...k); }
@@ -95,13 +108,15 @@ test('afficherReunion construit la réunion avec un faux DOM minimal', async () 
   const document = { createElement: t => new N(t) };
   const el = (t, a = {}, ...e) => { const n = document.createElement(t); for (const [k, v] of Object.entries(a)) k.startsWith('on') ? n[k] = v : n.setAttribute(k, v); n.append(...e.filter(x => x !== '' && x != null)); return n; };
   const appels = [];
-  const api = async (c, b) => { appels.push([c, b]); return {}; };
+  let reponseDecider = { statut: 'fait' }, rechargee = null;
+  const api = async (c, b) => { appels.push([c, b]); return c.startsWith('decider/') ? reponseDecider : c.startsWith('agents/reunion/') ? rechargee : {}; };
   const ouverts = [];
   const f = new Function('el', 'api', 'ouvrirArtefact', 'reduit', bloc + '\nreturn {afficherReunion};');
   const { afficherReunion } = f(el, api, id => ouverts.push(id), true);
   const r = { id: 'r1', quand: '2026-12-19T09:00:00Z', sujet: '<img onerror=x>', points: ['Point A', 'Point B'], secretaire: { id: 'doc', nom: 'Documentaliste' },
     tour: [{ agent: { id: 'a', nom: 'Testeur' }, service: 'Qualité', fait: 'Les tests', bloque: '', question: '' }],
     questions: [{ type: 'ajouter-agent', agent: { id: 'b', nom: 'Juriste' }, pour: 'les contrats', titre: '', carte: 'c9', reponse: null },
+      { type: 'question-agent', agent: { id: 'a', nom: 'Testeur' }, question: 'On garde le format court ?', titre: 'Testeur demande : On garde le format court ?', carte: 'c7', reponse: null },
       { type: 'ajouter-agent', agent: { id: 'c', nom: 'Vidéaste' }, pour: '', titre: '', carte: null, reponse: null },
       { type: 'ajouter-agent', agent: { id: 'd', nom: 'Compta' }, pour: '', titre: '', carte: 'c1', reponse: 'non' }],
     artefact: { id: 'art1', titre: 'Compte rendu' }, statut: 'close' };
@@ -110,10 +125,31 @@ test('afficherReunion construit la réunion avec un faux DOM minimal', async () 
   for (const t of ['<img onerror=x>', 'Notes prises par Documentaliste', 'Point A', 'Testeur', 'Fait : Les tests', 'Bloque : rien', 'Ajouter Juriste à l’équipe ?', 'Déjà posée : réponds sur le tableau.', 'Tu as dit non.', 'Voir le compte rendu'])
     assert.ok(tout.includes(JSON.stringify(t).slice(1, -1)), `manque : ${t}`);
   assert.ok(!tout.includes('Question : '), 'pas de ligne « Question » vide');
-  // Le bouton Oui part vers decider/c9.
+  assert.ok(tout.includes('Testeur demande : On garde le format court ?'), 'la question d’un agent s’affiche avec ses boutons');
   const trouver = (n, txt) => n?.kids ? (n.tag === 'button' && n.textContent === txt ? n : n.kids.map(k => trouver(k, txt)).find(Boolean)) : null;
-  await trouver(d, 'Oui').onclick();
-  assert.deepEqual(appels[0], ['decider/c9', { decision: 'oui' }]);
+  const tous = (n, txt, out = []) => { if (n?.kids) { if (n.tag === 'button' && n.textContent === txt) out.push(n); n.kids.forEach(k => tous(k, txt, out)); } return out; };
+  assert.equal(tous(d, 'Oui').length, 2, 'Oui pour la question « ajouter » et pour la question de l’agent');
+  // Échec : carte « echec » → message, boutons réactivés, pas de rechargement.
+  reponseDecider = { statut: 'echec', erreur: 'Je n’ai rien fait.' };
+  const oui = trouver(d, 'Oui');
+  await oui.onclick();
+  assert.deepEqual(appels.at(-1), ['decider/c9', { decision: 'oui' }]);
+  assert.equal(oui.disabled, false);
+  assert.ok(JSON.stringify(d, (k, v) => typeof v === 'function' ? undefined : v).includes('Je n’ai rien fait.'));
+  reponseDecider = { id: 'c9' }; // pas de statut connu
+  await oui.onclick();
+  assert.equal(oui.disabled, false);
+  assert.ok(JSON.stringify(d, (k, v) => typeof v === 'function' ? undefined : v).includes('Cette question n’est plus sur le tableau.'));
+  // Le bouton Oui part vers decider/c9 ; la réunion est rechargée et affiche « Tu as dit oui. ».
+  reponseDecider = { statut: 'fait' };
+  rechargee = { ...r, questions: [{ ...r.questions[0], reponse: 'oui' }] };
+  d.isConnected = true;
+  const n = appels.length;
+  await oui.onclick();
+  assert.deepEqual(appels[n], ['decider/c9', { decision: 'oui' }]);
+  assert.deepEqual(appels[n + 1], ['agents/reunion/r1', undefined]);
+  assert.ok(d.remplacePar, 'la réunion rechargée remplace l’ancienne');
+  assert.ok(JSON.stringify(d.remplacePar, (k, v) => typeof v === 'function' ? undefined : v).includes('Tu as dit oui.'));
   trouver(d, 'Voir le compte rendu').onclick();
   assert.deepEqual(ouverts, ['art1']);
   assert.ok(JSON.stringify(afficherReunion({ erreur: 'Pas assez d’agents.' })).includes('Pas assez d’agents.'));

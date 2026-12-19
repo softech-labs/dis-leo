@@ -2,7 +2,7 @@
 // construits à partir des faits (missions, étapes, besoins, relectures), sans aucune IA.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 const TMP = mkdtempSync(join(tmpdir(), 'leo-reunions-'));
@@ -194,9 +194,10 @@ test('reunir() : cartes « reunion » créées, journal, compte rendu, statut ou
 
 test('2e réunion : aucune question déjà posée n’est reproposée (pas de doublon de carte)', async () => {
   const r = await R.reunir({}, { vue: fausseVue() });
-  assert.deepEqual(r.questions.map(q => q.agent.id), ['gamma']); // seule question nouvelle
+  // seule question « ajouter » nouvelle : Gamma ; puis la question courte de la Testeuse (place libre).
+  assert.deepEqual(r.questions.map(q => [q.type, q.agent.id]), [['ajouter-agent', 'gamma'], ['question-agent', 'sa-testeur']]);
   const cartes = S.cartes().filter(c => c.module === 'reunion');
-  assert.equal(cartes.length, 4);
+  assert.equal(cartes.length, 5);
   assert.equal(cartes.filter(c => c.donnees.agent === 'clay').length, 1);
   const r3 = await R.reunir({}, { vue: fausseVue() });
   assert.equal(r3.questions.length, 0);
@@ -305,4 +306,133 @@ test('routes : liste, lecture, création et erreurs lisibles', async () => {
   assert.deepEqual(n.data.points, ['Point A']);
   assert.ok(Array.isArray(n.data.tour) && n.data.tour.length >= 1);
   assert.ok(['sa-documentaliste', 'leo-chef'].includes(n.data.secretaire.id));
+});
+
+// ---------- Corrections après relecture (testeur, sécurité, relecteur) ----------
+test('correction 1 : lignes abîmées dans reunions.json (null, nombre, sans id texte) → ignorées, jamais réécrites', async () => {
+  const propres = JSON.parse(readFileSync(ici('reunions.json'), 'utf8'));
+  writeFileSync(ici('reunions.json'), JSON.stringify([null, 3, 'texte', { sujet: 'sans id' }, { id: 42 }, ...propres]));
+  const appel = async (method, chemin) => { let sortie = null; await router({ method }, new URL('http://x/api/' + chemin), (code, data) => { sortie = { code, data }; return true; }, async () => ({})); return sortie; };
+  const l = await appel('GET', 'agents/reunions');
+  assert.equal(l.code, 200, JSON.stringify(l.data));
+  assert.equal(l.data.length, propres.length);
+  assert.ok(l.data.every(x => typeof x.id === 'string'));
+  await R.reunir({}, { vue: async () => ({ missions: [], equipe: [] }), artefacts: { creer: () => null }, cartes: { ajouter: () => [] } });
+  const apres = JSON.parse(readFileSync(ici('reunions.json'), 'utf8'));
+  assert.ok(apres.every(r => r && typeof r === 'object' && typeof r.id === 'string'), 'plus aucune ligne abîmée');
+  assert.ok(apres.length <= 20);
+});
+
+test('correction 2 : perso abîmé dans agents.json ne casse rien ; agent déjà dans l’équipe → pas de 2e embauche', async () => {
+  const mod = M.MODULES.reunion;
+  const sauvegarde = readFileSync(ici('agents.json'), 'utf8');
+  try {
+    writeFileSync(ici('agents.json'), JSON.stringify({ ...JSON.parse(sauvegarde), perso: 'abîmé' }));
+    assert.deepEqual(await mod.agir({ donnees: { type: 'ajouter-agent', agent: 'inconnu-x' } }), { refuse: true, message: 'Je n’ai rien fait.' });
+    assert.ok(lireAgents().equipe.includes('clay'));
+    const avant = B.lire({ n: 200 }).at(-1)?.n || 0;
+    const res = await mod.agir({ id: 'zz', donnees: { type: 'ajouter-agent', agent: 'clay', reunion: 'nexistepas1' } });
+    assert.deepEqual(res, { message: 'Clay fait déjà partie de l’équipe.' });
+    assert.ok(!B.lire({ depuis: avant, n: 200 }).some(x => x.quoi === 'embauche'), 'pas de 2e « embauche » au journal');
+  } finally { writeFileSync(ici('agents.json'), sauvegarde); }
+});
+
+test('correction 3 : un id inconnu ne crée aucune question ; le nom vient du catalogue, pas de la mission', () => {
+  const ms = [{ id: 'q', quand: '2026-12-15T00:00:00Z', manquants: [{ id: 'faux-agent', nom: 'Faux' }, { id: 'apollo', nom: 'Nom trompeur', pour: 'Trouver des clients' }] }];
+  const q = R.questionsPourToi(ms, [], new Set());
+  assert.deepEqual(q.map(x => x.agent), [{ id: 'apollo', nom: 'Apollo.io' }]);
+  assert.equal(q[0].titre, 'Ajouter Apollo.io à l’équipe pour trouver des clients ?');
+  // Un agent créé par toi est connu aussi (avec son nom à lui).
+  const connus = new Map([['mon-agent', 'Mon agent']]);
+  assert.deepEqual(R.questionsPourToi([{ id: 'p', quand: '2026-12-15', manquants: [{ id: 'mon-agent', nom: 'Autre nom' }, { id: 'apollo' }] }], [], new Set(), connus).map(x => x.agent), [{ id: 'mon-agent', nom: 'Mon agent' }]);
+  assert.ok(R.agentsConnus().has('clay'));
+});
+
+test('correction 4 : le compte rendu ne crée aucun lien cliquable venu des missions ; < et > restent du texte', () => {
+  const md = R.compteRendu({ quand: '2026-12-19T09:00:00Z', sujet: '[Clique](https://piege.example)', points: ['Voir [ici](https://x.example)'],
+    secretaire: { nom: 'Doc](https://a.example)' },
+    tour: [{ agent: { id: 'a', nom: '[A](https://b.example)' }, service: 'S', fait: '<b>gras</b> [x](https://c.example)', bloque: 'rien', question: '[q](https://d.example) ?' }],
+    questions: [{ type: 'question-agent', agent: { id: 'a', nom: 'A' }, question: 'Ok [lien](https://e.example) ?', titre: 'A demande : Ok [lien](https://e.example) ?', reponse: 'oui' }] });
+  assert.ok(!md.includes(']('), md);
+  assert.ok(md.includes('[Clique] (https://piege.example)'));
+  assert.ok(md.includes('<b>gras</b>'), 'le texte reste tel quel : la page l’échappe à l’affichage');
+  assert.ok(md.includes('- Oui : Ok [lien] (https://e.example) ?'));
+});
+
+test('correction 5 : repondre() ne perd jamais une réunion créée pendant l’attente', async () => {
+  const faux = { creer: () => ({ id: 'artX00001', titre: 'CR' }) };
+  const r = await R.reunir({}, { vue: async () => ({ missions: [{ id: 'z', quand: '2026-12-18', manquants: [{ id: 'apollo' }] }], equipe: [] }), artefacts: faux,
+    cartes: { ajouter: l => l.map((c, i) => ({ ...c, id: 'cr5-' + i })) } });
+  assert.equal(r.questions.length, 1);
+  const p = R.repondre({ id: r.questions[0].carte, donnees: { reunion: r.id, type: 'ajouter-agent', agent: 'apollo' } }, 'non'); // pas de deps : vrai artefacts.mjs (attente)
+  const pendant = { id: 'pendant001', quand: new Date().toISOString(), sujet: 'Créée pendant l’attente', points: [], tour: [], questions: [], statut: 'close', artefact: null };
+  S.ecrireJson('reunions.json', [...JSON.parse(readFileSync(ici('reunions.json'), 'utf8')), pendant]);
+  assert.ok(await p);
+  const l = JSON.parse(readFileSync(ici('reunions.json'), 'utf8'));
+  assert.ok(l.some(x => x.id === 'pendant001'), 'la réunion créée pendant l’attente est gardée');
+  assert.equal(l.find(x => x.id === r.id).questions[0].reponse, 'non');
+});
+
+test('correction 7 : ordreDuJour(null) ne plante pas', () => {
+  assert.deepEqual(R.ordreDuJour(null).points, ['Ce que chacun a fait', 'Ce qui bloque', 'Les questions pour toi']);
+  assert.equal(R.ordreDuJour(null, []).sujet, 'Point d’équipe');
+});
+
+test('correction 8 : questions des agents en cartes (courtes, avec « ? »), « ajouter » d’abord, 3 au plus', async () => {
+  const revues = (id, par, question) => ({ n: 1, titre: 'T', agent: { id: 'leo-web', nom: 'Léo Recherche' }, statut: 'fait', revues: [{ id, par, question }] });
+  const mission = { id: 'qa', quand: '2026-12-18T10:00:00Z', etapes: [revues('sa-testeur', 'Testeuse', 'On garde le format court ?'), revues('sa-relecteur', 'Relecteur', 'Je propose ceci.'),
+    revues('sa-securite', 'Sécurité', 'z'.repeat(125) + ' ?'), revues('leo-studio', 'Léo Studio', 'Je relance demain ?')], manquants: [{ id: 'apollo' }, { id: 'lindy' }] };
+  const r = await R.reunir({}, { vue: async () => ({ missions: [mission], equipe: [] }), artefacts: { creer: () => null }, cartes: { ajouter: l => l.map((c, i) => ({ ...c, id: 'k' + i })) } });
+  assert.deepEqual(r.questions.map(q => [q.type, q.agent.id]), [['ajouter-agent', 'apollo'], ['ajouter-agent', 'lindy'], ['question-agent', 'sa-testeur']]);
+  const q = R.questionsDesAgents(R.tourDeTable([mission], []));
+  assert.deepEqual(q.map(x => x.question), ['On garde le format court ?', 'Je relance demain ?'], 'sans « ? » ou trop longue : pas de carte');
+  assert.equal(q[0].titre, 'Testeuse demande : On garde le format court ?');
+});
+
+test('correction 8 : Oui / Non sur une question d’agent = réponse seulement notée (journal + compte rendu)', async () => {
+  const revue = (id, par, question) => ({ n: 1, titre: 'T', agent: { id: 'leo-web', nom: 'Léo Recherche' }, statut: 'fait', revues: [{ id, par, question }] });
+  const mission = { id: 'qb', quand: '2026-12-18T11:00:00Z', etapes: [revue('sa-testeur', 'Testeuse', 'On garde le format court ?'), revue('leo-studio', 'Léo Studio', 'Je relance demain ?')], manquants: [] };
+  const equipeAvant = [...lireAgents().equipe];
+  const avant = B.lire({ n: 200 }).at(-1)?.n || 0;
+  const r = await R.reunir({}, { vue: async () => ({ missions: [mission], equipe: [] }) });
+  assert.equal(r.questions.length, 2);
+  const cartes = S.cartes().filter(c => c.module === 'reunion' && c.donnees.reunion === r.id);
+  const court = cartes.find(c => c.donnees.agent === 'sa-testeur');
+  assert.equal(court.cle, 'reunion:question-agent:' + R.empreinte('On garde le format court ?'));
+  assert.match(court.cle, /^reunion:question-agent:[0-9a-f]{12}$/);
+  assert.deepEqual(court.donnees, { reunion: r.id, type: 'question-agent', agent: 'sa-testeur' });
+  assert.equal(court.titre, 'Testeuse demande : On garde le format court ?');
+  assert.equal(M.aPart(court), true, '« Tout accepter » ne la touche jamais');
+  const c1 = await M.decider(court.id, 'oui');
+  assert.equal(c1.statut, 'fait');
+  assert.deepEqual(c1.resultat, { message: 'Réponse notée : oui.' });
+  await M.decider(cartes.find(c => c.donnees.agent === 'leo-studio').id, 'non');
+  assert.deepEqual(lireAgents().equipe, equipeAvant, 'rien ne change dans l’équipe');
+  const lu = R.lireReunion(r.id);
+  assert.equal(lu.statut, 'close');
+  const md = A.lire(r.artefact.id).versions.at(-1).contenu;
+  assert.ok(md.includes('- Oui : On garde le format court ?'), md);
+  assert.ok(md.includes('- Non : Je relance demain ?'));
+  assert.equal(B.lire({ depuis: avant, n: 200 }).filter(x => x.quoi === 'reunion-reponse').length, 2);
+  // Réunion suivante : les mêmes questions ne reviennent pas.
+  const r2 = await R.reunir({}, { vue: async () => ({ missions: [mission], equipe: [] }) });
+  assert.equal(r2.questions.length, 0);
+});
+
+test('correction 6 : entrées bornées avant reunir(), erreurs séparées (400 illisible / 500 panne)', async () => {
+  const appel = async (corps) => { let sortie = null; await router({ method: 'POST' }, new URL('http://x/api/agents/reunion'), (code, data) => { sortie = { code, data }; return true; }, corps); return sortie; };
+  const DEFAUT = ['Ce que chacun a fait', 'Ce qui bloque', 'Les questions pour toi'];
+  // Un point au-delà de 50 éléments, ou au-delà de 4000 caractères, n'est jamais lu ; un sujet après 500 caractères non plus.
+  const liste = await appel(async () => ({ sujet: ' '.repeat(600) + 'Loin', points: [...Array(50).fill(''), 'Point loin'] }));
+  assert.equal(liste.code, 200, JSON.stringify(liste.data));
+  assert.equal(liste.data.sujet, 'Point d’équipe');
+  assert.deepEqual(liste.data.points.slice(0, 3), DEFAUT);
+  assert.ok(!liste.data.points.includes('Point loin'));
+  const texte = await appel(async () => ({ points: '\n'.repeat(4000) + 'Point loin' }));
+  assert.ok(!texte.data.points.includes('Point loin'));
+  assert.deepEqual((await appel(async () => ({ sujet: { piege: 1 }, points: 'Un\nDeux' }))).data.points, ['Un', 'Deux']);
+  assert.deepEqual(await appel(async () => { throw new SyntaxError('Unexpected token'); }), { code: 400, data: { erreur: 'Demande illisible.' } });
+  mkdirSync(ici('reunions.json.tmp')); // l'écriture de reunions.json échoue : panne pendant la réunion
+  try { assert.deepEqual(await appel(async () => ({})), { code: 500, data: { erreur: 'La réunion n’a pas pu se tenir.' } }); }
+  finally { rmSync(ici('reunions.json.tmp'), { recursive: true, force: true }); }
 });
