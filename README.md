@@ -135,6 +135,8 @@ Embauche par tâche : écris le travail, puis « Choisir qui le fait ». Léo te
 
 Postes gratuits : le bureau garde des sièges pour les cerveaux en ligne gratuits, les IA qui tournent sur ton PC et les agents web gratuits. Garde-fou : Léo repère sans IA les données personnelles (e-mail, téléphone, adresse, chemin de ton PC, santé, argent…) et, avant qu'elles partent vers un service en ligne, te demande « Oui, envoyer » ou « Non, garder sur mon PC ». Pour les outils, le champ `envoi: 'oui' | 'local'` de `POST /api/agents/mission` et `POST /api/agents/embaucher` donne ce choix, et `POST /api/agents/mission/<id>/relancer` relance une mission qui attend ton oui.
 
+Réunions : sur la page « Mon entreprise », le bouton « Réunir l’équipe » lance une réunion. Tu donnes l'ordre du jour (6 points au plus), sinon Léo prépare le sien. Le tour de table est construit à partir des missions, sans IA, et rien ne sort de ton PC : chaque agent dit ce qu'il a fait, ce qui le bloque et sa question. Les questions pour toi (ajouter un agent, ou la question courte d'un agent) deviennent des cartes Oui / Non que « Tout accepter » ne touche jamais. Le secrétaire (la documentaliste, sinon Léo) range le compte rendu comme document, mis à jour à chaque réponse. Les 20 dernières réunions sont gardées dans `reunions.json`. Routes : `GET /api/agents/reunions`, `POST /api/agents/reunion` `{ sujet, points }`, `GET /api/agents/reunion/<id>`.
+
 ### L'IA
 
 Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :

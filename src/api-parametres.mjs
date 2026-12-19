@@ -94,8 +94,13 @@ export async function router(req, u, json, corps) {
       // Réunions d'équipe (séance 17) : construites à partir des faits, sans IA, rien ne sort du PC.
       if (id === 'reunions' && !action && m === 'GET') { const R = await import('./reunions.mjs'); return json(200, R.reunions()); }
       if (id === 'reunion' && !action && m === 'POST') {
-        try { const R = await import('./reunions.mjs'); const b = (await corps(req)) || {}; return json(200, await R.reunir({ sujet: b.sujet, points: b.points })); }
-        catch { return json(400, { erreur: 'Demande illisible.' }); }
+        let b;
+        try { b = (await corps(req)) || {}; } catch { return json(400, { erreur: 'Demande illisible.' }); }
+        // Entrées bornées avant reunir() : un sujet et des points démesurés ne passent pas.
+        const sujet = typeof b.sujet === 'string' ? b.sujet.slice(0, 500) : '';
+        const points = typeof b.points === 'string' ? b.points.slice(0, 4000) : Array.isArray(b.points) ? b.points.slice(0, 50) : [];
+        try { const R = await import('./reunions.mjs'); return json(200, await R.reunir({ sujet, points })); }
+        catch { return json(500, { erreur: 'La réunion n’a pas pu se tenir.' }); }
       }
       if (id === 'reunion' && action && m === 'GET') {
         try { const R = await import('./reunions.mjs'); return json(200, R.lireReunion(decodeURIComponent(action))); }

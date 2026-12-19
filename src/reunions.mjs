@@ -7,11 +7,11 @@
 //  - chaque texte passe par nettoyer() (clés, mots de passe et chemins masqués) ;
 //  - une question devient une carte : rien ne change dans l'équipe sans ton oui ;
 //  - on garde les 20 dernières réunions dans reunions.json.
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { lireJson, ecrireJson } from './store.mjs';
 import { nettoyer } from './journal.mjs';
 import { noter } from './bureau.mjs';
-import { organigramme } from './agents.mjs';
+import { organigramme, CATALOGUE } from './agents.mjs';
 
 export const LIMITES = Object.freeze({ points: 6, texte: 120, participants: 8, questions: 3, garder: 20, missions: 6 });
 const FICHIER = 'reunions.json';
@@ -36,7 +36,8 @@ function recentes(missions) {
 
 // ---------- Ordre du jour ----------
 // Points donnés par toi (liste ou texte avec retours à la ligne), sinon les points par défaut.
-export function ordreDuJour({ sujet, points } = {}, missions = []) {
+export function ordreDuJour(o = {}, missions = []) {
+  const { sujet, points } = o || {}; // ordreDuJour(null) ne plante pas
   const s = propre(sujet) || 'Point d’équipe';
   const bruts = typeof points === 'string' ? points.split(/\r?\n/) : liste(points);
   const vus = new Set(), choisis = [];
@@ -102,6 +103,7 @@ export function tourDeTable(missions = [], equipe = [], services = null) {
   for (const m of ms) for (const b of liste(m.besoins)) {
     const manque = propre(b?.manque, 100);
     if (!manque) continue;
+    // besoins sans id : on compare le nom
     const p = [...parId.values()].find(x => x.agent.nom === propre(b?.agent, 80));
     if (p) p.bloque.push(`il me manque : ${manque}`);
   }
@@ -121,17 +123,28 @@ function organigrammeDe(equipe) {
 }
 
 // ---------- Questions pour toi ----------
+// Les agents qu'on peut vraiment ajouter : ceux du catalogue et ceux que tu as créés (id → nom).
+export function agentsConnus() {
+  const connus = new Map(CATALOGUE.map(a => [a.id, a.nom]));
+  for (const a of liste(lireJson('agents.json', {})?.perso)) if (a && typeof a.id === 'string' && !connus.has(a.id)) connus.set(a.id, a.nom || a.id);
+  return connus;
+}
+
 // Les agents qui ont manqué à l'équipe (m.manquants) : « Ajouter X à l'équipe ? » (Oui / Non), 3 au plus.
 // deja : ids à ne pas reproposer (déjà demandés ou refusés).
-export function questionsPourToi(missions = [], equipe = [], deja = new Set()) {
+// connus : id → nom des agents qu'on peut ajouter. Un id inconnu ne crée aucune question (sinon ton oui ne
+// pourrait rien faire et la réunion resterait ouverte pour toujours) ; le nom vient du catalogue, jamais de la mission,
+// pour que le titre de la carte corresponde exactement à l'agent ajouté.
+export function questionsPourToi(missions = [], equipe = [], deja = new Set(), connus = agentsConnus()) {
   const dans = new Set(liste(equipe).map(a => a?.id).filter(Boolean));
   const vus = new Set(), out = [];
   for (const m of [...recentes(missions)].reverse()) { // la mission la plus récente d'abord
     for (const x of liste(m.manquants)) {
-      const a = qui(x);
-      if (!/^[\w.-]{2,60}$/.test(a.id)) continue; // id étrange : ignoré
-      if (vus.has(a.id) || dans.has(a.id) || deja.has?.(a.id)) continue;
-      vus.add(a.id);
+      const id = typeof x?.id === 'string' ? x.id : '';
+      if (!/^[\w.-]{2,60}$/.test(id) || !connus.has?.(id)) continue; // id étrange ou inconnu : ignoré
+      if (vus.has(id) || dans.has(id) || deja.has?.(id)) continue;
+      vus.add(id);
+      const a = { id, nom: propre(connus.get(id) || id, 80) };
       const pour = propre(x.pour, 80).toLowerCase();
       out.push({ type: 'ajouter-agent', agent: a, pour, titre: propre(pour ? `Ajouter ${a.nom} à l’équipe pour ${pour} ?` : `Ajouter ${a.nom} à l’équipe ?`) });
       if (out.length >= LIMITES.questions) return out;
@@ -140,31 +153,56 @@ export function questionsPourToi(missions = [], equipe = [], deja = new Set()) {
   return out;
 }
 
+// Les questions des agents au tour de table deviennent aussi des cartes Oui / Non, si elles sont courtes
+// (120 caractères au plus) et se terminent par « ? ». Ton oui ou ton non est seulement noté.
+export const empreinte = t => createHash('sha256').update(String(t)).digest('hex').slice(0, 12);
+export function questionsDesAgents(tour = []) {
+  const vues = new Set(), out = [];
+  for (const t of liste(tour)) {
+    const question = propre(t?.question, 200), id = propre(t?.agent?.id, 80);
+    if (!id || !question || Array.from(question).length > LIMITES.texte || !question.endsWith('?')) continue;
+    if (vues.has(question)) continue;
+    vues.add(question);
+    const nom = propre(t.agent.nom || id, 80);
+    out.push({ type: 'question-agent', agent: { id, nom }, question, titre: `${nom} demande : ${question}` });
+  }
+  return out;
+}
+
 // ---------- Compte rendu ----------
 const deux = n => String(n).padStart(2, '0');
 const dateFr = d => { const x = new Date(d); return Number.isNaN(x.getTime()) ? '' : `${deux(x.getDate())}/${deux(x.getMonth() + 1)}/${x.getFullYear()}`; };
 
+// Un texte venu des missions ou des agents ne doit jamais devenir un lien cliquable dans le compte rendu :
+// « ](» devient « ] (». Les < et > restent du texte (la page les échappe à l'affichage).
+const md = t => String(t ?? '').replace(/\]\(/g, '] (');
+
 // Le compte rendu Markdown (même texte à la création et après tes réponses).
 export function compteRendu(r) {
   const q = liste(r.questions);
-  const l = [`# Réunion du ${dateFr(r.quand)} : ${r.sujet}`, '', '## Ordre du jour', ...liste(r.points).map((p, i) => `${i + 1}. ${p}`), '', '## Tour de table'];
-  for (const t of liste(r.tour)) l.push(`- **${t.agent.nom}** (${t.service}) · Fait : ${t.fait} · Bloque : ${t.bloque} · Question : ${t.question || 'aucune'}`);
+  const l = [`# Réunion du ${dateFr(r.quand)} : ${md(r.sujet)}`, '', '## Ordre du jour', ...liste(r.points).map((p, i) => `${i + 1}. ${md(p)}`), '', '## Tour de table'];
+  for (const t of liste(r.tour)) l.push(`- **${md(t.agent?.nom)}** (${md(t.service)}) · Fait : ${md(t.fait)} · Bloque : ${md(t.bloque)} · Question : ${md(t.question) || 'aucune'}`);
   l.push('', '## Questions pour toi');
-  if (q.length) for (const x of q) l.push(`- ${x.titre}${x.reponse ? ` → ${x.reponse === 'oui' ? 'Oui' : 'Non'}` : ''}`);
+  if (q.length) for (const x of q) l.push(`- ${md(x.titre)}${x.reponse ? ` → ${x.reponse === 'oui' ? 'Oui' : 'Non'}` : ''}`);
   else l.push('Aucune question pour toi.');
   l.push('', '## Décisions');
   const repondues = q.filter(x => x.reponse), attente = q.length - repondues.length;
   if (!q.length) l.push('Rien à décider.');
   else {
-    for (const x of repondues) l.push(x.reponse === 'oui' ? `- Oui : ${x.agent.nom} rejoint l’équipe.` : `- Non : ${x.agent.nom} n’est pas ajouté.`);
+    for (const x of repondues) {
+      const oui = x.reponse === 'oui';
+      if (x.type === 'question-agent') l.push(`- ${oui ? 'Oui' : 'Non'} : ${md(x.question)}`); // la réponse est seulement notée
+      else l.push(oui ? `- Oui : ${md(x.agent?.nom)} rejoint l’équipe.` : `- Non : ${md(x.agent?.nom)} n’est pas ajouté.`);
+    }
     if (attente) l.push(repondues.length ? `En attente de tes réponses (${attente} question${attente > 1 ? 's' : ''}).` : 'En attente de tes réponses.');
   }
-  l.push('', '## Notes du secrétaire', `Notes prises par ${r.secretaire?.nom || 'Léo'}, à partir des missions récentes (aucune IA, rien d’inventé).`);
+  l.push('', '## Notes du secrétaire', `Notes prises par ${md(r.secretaire?.nom || 'Léo')}, à partir des missions récentes (aucune IA, rien d’inventé).`);
   return l.join('\n') + '\n';
 }
 
 // ---------- La réunion ----------
-const lire = () => liste(lireJson(FICHIER, []));
+// Une ligne abîmée (null, nombre, réunion sans id texte) est ignorée : elle ne casse ni la liste ni l'écriture.
+const lire = () => liste(lireJson(FICHIER, [])).filter(r => r && typeof r === 'object' && typeof r.id === 'string');
 const garder = l => ecrireJson(FICHIER, l.slice(-LIMITES.garder));
 
 // deps : { vue, cartes: { ajouter, lister }, artefacts, maintenant } (les vrais par défaut ; les tests les remplacent).
@@ -172,7 +210,11 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
   const vue = deps.vue || (await import('./agents.mjs')).vue;
   const store = await import('./store.mjs');
   const ajouter = deps.cartes?.ajouter || store.ajouterCartes;
-  const lister = deps.cartes?.lister || (deps.cartes?.ajouter ? () => [] : store.cartes);
+  // Les cartes déjà sur le tableau (pour ne rien reproposer). Si un test remplace seulement ajouter(),
+  // on ne lit pas le vrai tableau : la liste est vide.
+  let lister = store.cartes;
+  if (deps.cartes?.lister) lister = deps.cartes.lister;
+  else if (deps.cartes?.ajouter) lister = () => [];
   const artefacts = deps.artefacts || await import('./artefacts.mjs');
   const maintenant = typeof deps.maintenant === 'function' ? deps.maintenant : () => new Date();
 
@@ -187,10 +229,19 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
   // b) Ordre du jour, tour de table, questions (sans reproposer ce qui attend déjà ou a été refusé).
   const ordre = ordreDuJour({ sujet, points }, missions);
   const tour = tourDeTable(missions, equipe, Array.isArray(v.organigramme) ? v.organigramme : null);
-  const cle = agentId => `reunion:ajouter-agent:${agentId}`;
-  const deja = new Set();
-  try { for (const c of liste(lister())) if (c?.module === 'reunion' && ['attente', 'plus-tard', 'non', 'verifier', 'efface'].includes(c.statut)) deja.add(c.donnees?.agent); } catch { /* pas de cartes lisibles */ }
-  const candidates = questionsPourToi(missions, equipe, deja);
+  const cle = q => q.type === 'question-agent' ? `reunion:question-agent:${empreinte(q.question)}` : `reunion:ajouter-agent:${q.agent.id}`;
+  const deja = new Set(), clesDeja = new Set();
+  try {
+    for (const c of liste(lister())) if (c?.module === 'reunion') {
+      const type = c.donnees?.type ?? 'ajouter-agent';
+      // En attente ou refusée : jamais reproposée. La question d'un agent à laquelle tu as dit oui non plus.
+      if (!['attente', 'plus-tard', 'non', 'verifier', 'efface'].includes(c.statut) && !(type === 'question-agent' && ['oui', 'fait'].includes(c.statut))) continue;
+      if (typeof c.cle === 'string') clesDeja.add(c.cle);
+      if (type === 'ajouter-agent') deja.add(c.donnees?.agent);
+    }
+  } catch { /* pas de cartes lisibles */ }
+  // Les questions « ajouter un agent » d'abord, puis celles des agents ; 3 cartes au plus pour une réunion.
+  const candidates = [...questionsPourToi(missions, equipe, deja), ...questionsDesAgents(tour).filter(q => !clesDeja.has(cle(q)))].slice(0, LIMITES.questions);
 
   // c) Le journal du bureau : début, tour de table.
   noter({ qui: LEO.id, nom: LEO.nom, quoi: 'reunion-debut', texte: ordre.sujet });
@@ -198,11 +249,11 @@ export async function reunir({ sujet, points } = {}, deps = {}) {
 
   // d) Une carte par question (l'anti-doublon du tableau empêche de reproposer).
   const date = dateFr(quand);
-  const ajoutees = liste(ajouter(candidates.map(q => ({ module: 'reunion', cle: cle(q.agent.id), titre: q.titre, resume: `Question de la réunion du ${date}`,
+  const ajoutees = liste(ajouter(candidates.map(q => ({ module: 'reunion', cle: cle(q), titre: q.titre, resume: `Question de la réunion du ${date}`,
     besoinReseau: false, donnees: { reunion: id, type: q.type, agent: q.agent.id } }))));
   const questions = [];
   for (const q of candidates) {
-    const c = ajoutees.find(x => x?.cle === cle(q.agent.id));
+    const c = ajoutees.find(x => x?.cle === cle(q));
     if (!c) continue; // déjà posée : pas de doublon
     questions.push({ ...q, carte: c.id, reponse: null });
     noter({ qui: LEO.id, nom: LEO.nom, quoi: 'question', texte: q.titre });
@@ -239,15 +290,21 @@ export async function repondre(carte, reponse, deps = {}) {
     if (reponse !== 'oui' && reponse !== 'non') return null;
     const rid = carte?.donnees?.reunion;
     if (typeof rid !== 'string' || !ID_OK.test(rid)) return null;
-    const toutes = lire(), r = toutes.find(x => x?.id === rid);
+    // artefacts.mjs est chargé AVANT de lire reunions.json : entre la lecture et l'écriture il n'y a plus
+    // aucune attente, donc une réunion créée pendant ce temps n'est jamais perdue.
+    let A = deps.artefacts || null;
+    if (!A) try { A = await import('./artefacts.mjs'); } catch { A = null; }
+    const toutes = lire(), r = toutes.find(x => x.id === rid);
     if (!r) return null;
-    const q = liste(r.questions).find(x => x.carte === carte.id) || liste(r.questions).find(x => x.agent?.id === carte.donnees.agent);
+    const type = carte.donnees.type || 'ajouter-agent';
+    const q = liste(r.questions).find(x => x?.carte === carte.id)
+      || liste(r.questions).find(x => x?.agent?.id === carte.donnees.agent && (x.type || 'ajouter-agent') === type);
     if (!q) return null;
     q.reponse = reponse;
-    if (r.questions.every(x => x.reponse)) r.statut = 'close';
+    if (r.questions.every(x => x?.reponse)) r.statut = 'close';
     noter({ qui: 'toi', nom: 'Toi', quoi: 'reunion-reponse', statut: reponse, texte: `${reponse === 'oui' ? 'Oui' : 'Non'} : ${q.titre}` });
-    if (r.artefact?.id) {
-      try { const A = deps.artefacts || await import('./artefacts.mjs'); A.nouvelleVersion(r.artefact.id, compteRendu(r), 'Décision de la réunion'); }
+    if (r.artefact?.id && A) {
+      try { A.nouvelleVersion(r.artefact.id, compteRendu(r), 'Décision de la réunion'); }
       catch { /* compte rendu disparu : la réponse est quand même gardée */ }
     }
     garder(toutes);
