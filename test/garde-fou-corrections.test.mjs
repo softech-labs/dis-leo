@@ -83,7 +83,8 @@ test('détection : e-mails déguisés, quartier, « Rue 1750 », date près de �
   assert.deepEqual(ids('réunion le 02/11/2026'), [], 'une date seule ne suffit pas');
   assert.deepEqual(ids('ouvre D:\\projets\\site\\index.html'), ['chemin']);
   assert.deepEqual(ids(`lis ${join(MAISON, 'notes.txt')}`), ['chemin'], 'le vrai dossier personnel');
-  assert.deepEqual(ids(`${MAISON}x/a`), [], 'un autre dossier qui commence pareil ne compte pas');
+  // Sous Windows, tout chemin « X:\… » compte déjà comme chemin : ce cas ne se vérifie qu'ailleurs.
+  if (process.platform !== 'win32') assert.deepEqual(ids(`${MAISON}x/a`), [], 'un autre dossier qui commence pareil ne compte pas');
   const racines = await D.preparer();
   assert.ok(Array.isArray(racines) && racines.some(r => r.endsWith('Documents')), 'les dossiers de fichiers.racines() sont connus');
 });
