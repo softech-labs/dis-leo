@@ -492,6 +492,21 @@ body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .poste-g{display:flex;flex-direction:column;gap:3px;min-width:150px;max-width:230px;padding:9px 11px;border-radius:12px;border:1px solid var(--ligne);background:var(--surface2);font-size:13px}
 .poste-g small{color:var(--doux);font-size:11.5px}.poste-g .badge{align-self:flex-start}.poste-g .btn{align-self:flex-start;margin-top:4px;font-size:12px;padding:4px 10px}
 .poste-g.occupe{border-color:var(--vert)}.poste-g.libre{border-style:dashed;background:var(--surface)}
+/* Séance 17 : salle de réunion (blanc, gris clair, vert) */
+.reunion .reu-form{margin:0 0 10px}.reunion .reu-form textarea{display:block;width:100%;resize:vertical;min-height:64px}.reunion .reu-aide{display:block;color:var(--doux);font-size:12px;margin-top:4px}
+.reunion .reu-vue{border:1px solid var(--ligne);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--surface2);display:flex;flex-direction:column;gap:12px}
+.reunion .reu-tete h3{margin:2px 0;font-size:16px}.reunion .reu-date,.reunion .reu-secr{color:var(--doux);font-size:12px}
+.reunion .reu-titre{display:block;font-size:11.5px;font-weight:700;color:var(--doux);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+.reunion .reu-odj{margin:0;padding-left:22px;font-size:13.5px}
+.reunion .reu-tour{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.reunion .reu-carte{border:1px solid var(--ligne);border-radius:12px;padding:9px 11px;background:var(--surface);font-size:13px}.reunion .reu-carte b{display:block}.reunion .reu-carte small{color:var(--doux);font-size:11.5px}
+.reunion .reu-carte p{margin:4px 0 0;color:var(--encre);line-height:1.4}.reunion .reu-carte .reu-q{color:var(--vert2);font-weight:600}
+.reunion .reu-question{border:1px solid var(--vert);border-radius:12px;padding:9px 11px;background:var(--vert-pale);margin-bottom:6px;display:flex;flex-direction:column;gap:4px}.reunion .reu-question small{color:var(--doux);font-size:12px}
+.reunion .reu-choix{display:flex;gap:6px;flex-wrap:wrap}.reunion .reu-choix .btn{font-size:12px;padding:5px 14px}.reunion .reu-rep{color:var(--vert2)!important;font-weight:600}
+.reunion .reu-erreur{color:var(--rouge);font-size:13px;margin:4px 0}.reunion small.reu-erreur:empty{display:none}
+.reunion .reu-passees{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.reunion .reu-ligne{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--ligne);border-radius:12px;padding:8px 12px;background:var(--surface);font:inherit;color:inherit;cursor:pointer}
+.reunion .reu-ligne:hover,.reunion .reu-ligne:focus-visible{border-color:var(--vert)}.reunion .reu-ligne small{color:var(--doux);font-size:12px}
 /* ---------- chantier : Léo travaille, étape par étape ---------- */
 .chantier{margin:6px 0 14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--ligne);box-shadow:var(--ombre);animation:surgit .45s var(--ressort) both}
 .chantier b{display:block;font-size:14.5px;margin-bottom:10px}
@@ -1510,13 +1525,65 @@ async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCoun
     el('div',{class:'pp-bloc'},el('h2',{},`Ton équipe (${v.equipe.length})`),el('p',{class:'aide'},'Ceux que Léo fait travailler. Les traits montrent qui reçoit des tâches.'),zoneMission));
   if(missionId||MISSION?.statut==='en-cours')suivreMission(missionId||MISSION.id,zoneMission,v.equipe);else zoneMission.append(schema(v.equipe,null),el('div',{class:'legende'},'Au repos : les petites boules montrent que l’équipe est prête. Lance une mission pour la voir travailler.'));
   const section=(titre,aide,l,ctx)=>l.length?el('div',{class:'pp-bloc'},el('h2',{},`${titre} (${l.length})`),el('p',{class:'aide'},aide),el('div',{class:'ag-grille'},...l.map(a=>carteAgent(a,ctx)))):'';
-  w.append(zoneFiches,el('div',{class:'pp-bloc'},el('h2',{},`Le bureau (${v.equipe.length} personnes)`),el('p',{class:'aide'},'Ton équipe comme un vrai bureau : chacun à son poste, sous la direction de Léo. Clique sur quelqu’un pour voir ce qu’il fait. Les postes vacants sont les agents à recruter.'),bureau(v)),
+  w.append(zoneFiches,el('div',{class:'pp-bloc'},el('h2',{},`Le bureau (${v.equipe.length} personnes)`),el('p',{class:'aide'},'Ton équipe comme un vrai bureau : chacun à son poste, sous la direction de Léo. Clique sur quelqu’un pour voir ce qu’il fait. Les postes vacants sont les agents à recruter.'),bureau(v)),salleDeReunion(),
     v.besoins.length?el('div',{class:'pp-bloc'},el('h2',{},'Ce dont tu as besoin'),el('p',{class:'aide'},'Léo le déduit de ton métier et de ce dont vous parlez. C’est ce qui classe les agents.'),el('div',{class:'choix-mini'},...v.besoins.slice(0,8).map(b=>el('span',{class:'badge'+(b.poids>=4?' choix':'')},b.nom)))):'',
     section('Prioritaires pour toi','Les plus utiles pour ton travail actuel.',v.prioritaires,'reco'),
     section('Pourraient le devenir','Utiles si ton activité évolue dans cette direction.',v.aEnvisager,'reco'),
     section('Pas utiles pour l’instant','Léo te les proposera si ton travail change.',v.pasUtiles,'reco'),
     v.missions.length?el('div',{class:'pp-bloc'},el('h2',{},'Missions passées'),...v.missions.map(m=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},m.texte.slice(0,90)),el('small',{},`${quandLisible(m.quand)} · ${m.etapes.length} étape(s) · ${m.statut==='fait'?'terminée':'inachevée'}`)),el('button',{onclick:()=>{MISSION=m;vueMission(zoneMission,v.equipe,m);zoneMission.scrollIntoView({behavior:'smooth'})}},'Revoir')))):'');
   z.append(w);lancerCauseries();if(MISSION?.statut==="en-cours")travailBureau(MISSION)}
+/* ---- Séance 17 : réunions entre agents (ordre du jour, tour de table, questions Oui / Non, compte rendu) ---- */
+const txtReu=x=>typeof x==='string'?x.trim():x==null?'':String(x).trim();
+const dateReu=d=>{const t=Date.parse(d);return isNaN(t)?'':new Date(t).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})};
+const ETAT_REU={ouverte:'en cours',close:'terminée'};
+// Une réunion : ordre du jour, tour de table, questions pour toi, compte rendu. Tout passe par el() (jamais de HTML venu des données).
+function afficherReunion(r){
+  if(!r||typeof r!=='object')return el('p',{class:'reu-erreur',role:'alert'},'Cette réunion est introuvable.');
+  if(r.erreur)return el('p',{class:'reu-erreur',role:'alert'},txtReu(r.erreur)||'La réunion n’a pas pu se tenir.');
+  const d=el('div',{class:'reu-vue',role:'region','aria-label':'Réunion'});
+  const points=(Array.isArray(r.points)?r.points:[]).map(txtReu).filter(Boolean),tour=Array.isArray(r.tour)?r.tour:[],questions=Array.isArray(r.questions)?r.questions:[];
+  const secretaire=txtReu(r.secretaire?.nom);
+  d.append(el('div',{class:'reu-tete'},el('div',{},el('small',{class:'reu-date'},[dateReu(r.quand),ETAT_REU[r.statut]||''].filter(Boolean).join(' · ')),el('h3',{},txtReu(r.sujet)||'Point d’équipe'),secretaire?el('small',{class:'reu-secr'},'Notes prises par '+secretaire):'')));
+  if(points.length)d.append(el('div',{class:'reu-part'},el('b',{class:'reu-titre'},'Ordre du jour'),el('ol',{class:'reu-odj'},...points.slice(0,20).map(p=>el('li',{},p.slice(0,200))))));
+  if(tour.length)d.append(el('div',{class:'reu-part'},el('b',{class:'reu-titre'},'Tour de table'),el('div',{class:'reu-tour'},...tour.slice(0,30).map(t=>{const q=txtReu(t?.question);
+    return el('div',{class:'reu-carte'},el('b',{},txtReu(t?.agent?.nom)||'Agent'),txtReu(t?.service)?el('small',{},txtReu(t.service)):'',
+      el('p',{},'Fait : '+(txtReu(t?.fait)||'rien pour l’instant')),el('p',{},'Bloque : '+(txtReu(t?.bloque)||'rien')),q?el('p',{class:'reu-q'},'Question : '+q):'')}))));
+  if(questions.length)d.append(el('div',{class:'reu-part'},el('b',{class:'reu-titre'},'Questions pour toi'),...questions.slice(0,10).map(q=>{
+    const nom=txtReu(q?.agent?.nom)||'un agent',titre=txtReu(q?.titre)||(q?.type==='ajouter-agent'?'Ajouter '+nom+' à l’équipe ?':'Une question de l’équipe'),pour=txtReu(q?.pour);
+    const ligne=el('div',{class:'reu-choix'}),msg=el('small',{class:'reu-erreur',role:'status'});
+    if(q?.reponse==='oui'||q?.reponse==='non')ligne.append(el('small',{class:'reu-rep'},q.reponse==='oui'?'Tu as dit oui.':'Tu as dit non.'));
+    else if(q?.carte==null)ligne.append(el('small',{class:'reu-rep'},'Déjà posée : réponds sur le tableau.'));
+    else{const boutons=[];const repondre=decision=>async()=>{boutons.forEach(b=>b.disabled=true);msg.textContent='';
+        const res=await api('decider/'+encodeURIComponent(String(q.carte)),{decision}).catch(()=>({erreur:'Ta réponse n’est pas partie. Réessaie.'}));
+        if(!res||res.erreur){msg.textContent=txtReu(res?.erreur)||'Ta réponse n’est pas partie. Réessaie.';boutons.forEach(b=>b.disabled=false);return}
+        const r2=r.id?await api('agents/reunion/'+encodeURIComponent(String(r.id))).catch(()=>null):null;
+        if(r2&&!r2.erreur&&d.isConnected)d.replaceWith(afficherReunion(r2));else ligne.replaceChildren(el('small',{class:'reu-rep'},decision==='oui'?'Tu as dit oui.':'Tu as dit non.'))};
+      boutons.push(el('button',{class:'btn vert',type:'button',onclick:repondre('oui')},'Oui'),el('button',{class:'btn',type:'button',onclick:repondre('non')},'Non'));ligne.append(...boutons)}
+    return el('div',{class:'reu-question'},el('b',{},titre.slice(0,160)),pour?el('small',{},'Pour : '+pour.slice(0,160)):'',ligne,msg)})));
+  if(!tour.length&&!questions.length)d.append(el('p',{class:'aide'},'Personne n’a encore pris la parole.'));
+  if(r.artefact?.id)d.append(el('div',{class:'choix-mini'},el('button',{class:'btn vert',type:'button',onclick:()=>ouvrirArtefact(r.artefact.id)},'Voir le compte rendu')));
+  return d}
+// La salle : un petit formulaire, la réunion affichée, et les 5 dernières réunions.
+function salleDeReunion(){
+  const zone=el('div',{class:'reu-zone'}),passees=el('div',{class:'reu-passees'});
+  const sujet=el('input',{maxlength:'120',placeholder:'Point d’équipe','aria-label':'Sujet de la réunion'});
+  const odj=el('textarea',{rows:'3',placeholder:'Un point par ligne','aria-label':'Ordre du jour'});
+  const bouton=el('button',{class:'btn vert'},'Réunir l’équipe');
+  const montrer=r=>{zone.replaceChildren(afficherReunion(r))};
+  const ouvrir=async id=>{zone.replaceChildren(el('p',{class:'aide'},'Léo ressort les notes…'));const r=await api('agents/reunion/'+encodeURIComponent(String(id))).catch(()=>({erreur:'Cette réunion n’a pas pu s’ouvrir. Réessaie.'}));montrer(r);zone.scrollIntoView?.({behavior:reduit?'auto':'smooth',block:'nearest'})};
+  const chargerPassees=async()=>{const l=await api('agents/reunions').catch(()=>null);if(!Array.isArray(l))return;
+    const liste=(Array.isArray(l)?l:[]).filter(x=>x&&x.id!=null).slice(0,5);
+    passees.replaceChildren(...(liste.length?[el('b',{class:'reu-titre'},'Réunions passées'),...liste.map(x=>{const n=Array.isArray(x.participants)?x.participants.length:Number(x.participants)||0,qs=Array.isArray(x.questions)?x.questions.length:Number(x.questions)||0;
+      return el('button',{type:'button',class:'reu-ligne',onclick:()=>ouvrir(x.id)},el('b',{},txtReu(x.sujet)||'Point d’équipe'),el('small',{},[dateReu(x.quand),ETAT_REU[x.statut]||'',n?n+' participant'+(n>1?'s':''):'',qs?qs+' question'+(qs>1?'s':''):'',x.artefact?'compte rendu':''].filter(Boolean).join(' · ')))})]:[]))};
+  const f=el('form',{class:'reu-form',onsubmit:async e=>{e.preventDefault();if(bouton.disabled)return;bouton.disabled=true;bouton.setAttribute('aria-busy','true');
+    const points=odj.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,12).map(s=>s.slice(0,200));
+    zone.replaceChildren(el('p',{class:'aide'},'Léo réunit l’équipe…'));
+    const r=await api('agents/reunion',{sujet:sujet.value.trim().slice(0,120)||'Point d’équipe',points}).catch(()=>({erreur:'La réunion n’a pas pu commencer. Réessaie.'}));
+    bouton.disabled=false;bouton.removeAttribute('aria-busy');montrer(r);if(r&&!r.erreur){odj.value='';chargerPassees()}}},
+    el('div',{class:'champ'},sujet,bouton),odj,el('small',{class:'reu-aide'},'Laisse vide : Léo prépare l’ordre du jour.'));
+  chargerPassees();
+  return el('section',{class:'pp-bloc reunion','aria-label':'Salle de réunion'},el('h2',{},'Salle de réunion'),el('p',{class:'aide'},'Léo réunit l’équipe : chacun dit ce qu’il a fait, ce qui le bloque et sa question. Rien ne sort de ton PC.'),f,zone,passees)}
+/* ---- fin Séance 17 ---- */
 
 
 /* ================= BOÎTE MAIL (mot de passe d'application) ================= */
@@ -1627,7 +1694,7 @@ function decouperFlux(tampon){const msgs=[];let t=String(tampon).replace(/\r/g,'
     msgs.push({id,event,ligne:ligne&&typeof ligne==='object'?ligne:null})}
   return{msgs,reste:t}}
 // </analyseur-flux>
-const PHRASES_DIRECT={'mission-debut':'Nouvelle mission ! Je répartis le travail.','etape-debut':'Je m’y mets.','etape-fait':'C’est fait !','etape-echec':'Ça n’a pas marché.','manque':'Il me manque quelque chose pour continuer.','revue':'Je relis le travail.','correction':'Je corrige.','mission-fin':'Mission terminée.','embauche':'Bonjour à tous !','depart':'Au revoir l’équipe !','claude-debut':'Je réunis l’équipe.','claude-agent-debut':'Je m’y mets.','claude-agent-fin':'J’ai fini ma part.','claude-fin':'Travail terminé.'};
+const PHRASES_DIRECT={'mission-debut':'Nouvelle mission ! Je répartis le travail.','etape-debut':'Je m’y mets.','etape-fait':'C’est fait !','etape-echec':'Ça n’a pas marché.','manque':'Il me manque quelque chose pour continuer.','revue':'Je relis le travail.','correction':'Je corrige.','mission-fin':'Mission terminée.','embauche':'Bonjour à tous !','depart':'Au revoir l’équipe !','claude-debut':'Je réunis l’équipe.','claude-agent-debut':'Je m’y mets.','claude-agent-fin':'J’ai fini ma part.','claude-fin':'Travail terminé.','reunion-debut':'Réunion ! Chacun son tour.','tour-de-table':'Voici où j’en suis.','question':'J’ai une question pour toi.','reunion-reponse':'Merci pour ta réponse.','reunion-fin':'Fin de la réunion, le compte rendu est prêt.'};
 const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=null,relance=null;
   const voulu=()=>!document.hidden&&(!$('#agents').hidden||!$('#claude').hidden);
   function majTemoin(){document.querySelectorAll('.temoin-direct').forEach(t=>{t.classList.toggle('oui',branche);t.lastChild.textContent=branche?'En direct':'Hors direct';t.title=branche?'Le bureau s’affiche au moment où il travaille.':'Le bureau se met à jour toutes les quelques secondes.'})}
