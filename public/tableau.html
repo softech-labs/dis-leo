@@ -440,6 +440,72 @@ form.ecrire .micro.ecoute{background:#d64545;border-color:#d64545;color:#fff;ani
 .pers.arrive{animation:embauche 1.2s var(--ressort) forwards}
 @keyframes embauche{0%{transform:translateX(-60px) scale(.8);opacity:0}60%{transform:translateX(6px) scale(1.04);opacity:1}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.pers .visage>img:first-child{animation:none!important}}
+/* Séance 18 : pièces du bureau */
+.service.piece{position:relative;isolation:isolate;padding-top:42px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,var(--vert-pale)) 0,var(--surface2) 100%);transition:border-color .5s,box-shadow .5s}
+.piece>.titre-service,.piece>.voyant,.piece>.membres{position:relative;z-index:1}
+.piece>.decor{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
+.piece .decor::before{content:"";position:absolute;inset:0;background:rgba(40,52,46,.06);opacity:1;transition:opacity .6s}
+.piece .decor::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0,rgba(127,224,166,.30),transparent 72%);opacity:0;transition:opacity .6s}
+.piece.occupe{border-color:color-mix(in srgb,var(--vert) 45%,var(--ligne));box-shadow:0 0 0 3px var(--vert-pale)}
+.piece.occupe .decor::before{opacity:0}
+.piece.occupe .decor::after{opacity:1;animation:b18-lueur 5s ease-in-out infinite}
+@keyframes b18-lueur{0%,100%{opacity:.75}50%{opacity:1}}
+.piece .lampe{position:absolute;top:0;left:50%;width:24px;height:5px;margin-left:-12px;border-radius:0 0 8px 8px;background:#d5dbd7;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+.piece.occupe .lampe{background:#bfe8cf;box-shadow:0 0 12px 3px rgba(127,224,166,.65)}
+.piece .sol{position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(#eceeea,#e3e6e2);border-top:2px solid #d8ddd9}
+.piece .fenetre{position:absolute;top:8px;right:10px;width:38px;height:26px;border:2px solid #d3d9d5;border-radius:4px;background:linear-gradient(180deg,#bcdcf0 0,#e4f1f9 100%);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.piece .fenetre::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#d3d9d5}
+.piece .fenetre::after{content:"";position:absolute;top:7px;left:4px;width:14px;height:5px;border-radius:5px;background:rgba(255,255,255,.92);box-shadow:5px -2px 0 -1px rgba(255,255,255,.92);animation:b18-nuage 14s ease-in-out infinite alternate}
+@keyframes b18-nuage{from{transform:translateX(0)}to{transform:translateX(14px)}}
+.piece.calme .fenetre{opacity:.8}
+/* l'objet propre à chaque service (par défaut : une plante) */
+.piece .objet{position:absolute;top:12px;left:12px;width:22px;height:24px}
+.piece .objet::before{content:"";position:absolute;left:5px;bottom:0;width:12px;height:9px;border-radius:2px 2px 4px 4px;background:linear-gradient(#e7e2da,#cfc8bd)}
+.piece .objet::after{content:"";position:absolute;left:6px;bottom:8px;width:10px;height:14px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 40% 35%,#8cc79e,#4f9a6a 70%);box-shadow:-6px 4px 0 -2px #5fa978,6px 3px 0 -2px #4f9a6a;transform-origin:50% 100%;animation:b18-feuille 7s ease-in-out infinite}
+@keyframes b18-feuille{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+/* étagère de livres : recherche, juridique */
+.piece:is([data-service=recherche],[data-service=juridique]) .objet{width:34px;height:22px;top:12px;border-bottom:2px solid #c9cfcb;background:linear-gradient(transparent 10px,#c9cfcb 10px 12px,transparent 12px)}
+.piece:is([data-service=recherche],[data-service=juridique]) .objet::before{left:2px;bottom:0;width:28px;height:9px;border-radius:1px;background:linear-gradient(90deg,#8fb59c 0 4px,transparent 4px 6px,#c7d0ca 6px 10px,transparent 10px 12px,#6e9c80 12px 15px,transparent 15px 17px,#dfe4e1 17px 22px,transparent 22px 24px,#a9c3b2 24px 28px)}
+.piece:is([data-service=recherche],[data-service=juridique]) .objet::after{left:3px;bottom:12px;width:24px;height:9px;border-radius:1px;box-shadow:none;animation:none;background:linear-gradient(90deg,#d5dbd7 0 5px,transparent 5px 7px,#7fa98d 7px 10px,transparent 10px 12px,#b9c8be 12px 17px,transparent 17px 19px,#93b8a0 19px 24px)}
+.piece[data-service=juridique] .objet::before{background:linear-gradient(90deg,#b8c2bc 0 6px,transparent 6px 7px,#9fb0a5 7px 13px,transparent 13px 14px,#d0d6d2 14px 20px,transparent 20px 21px,#8aa595 21px 28px)}
+/* tableau blanc : direction (courbe), commercial (barres), com (affiche), qualite (coches) */
+.piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet{width:34px;height:24px;top:9px;border:2px solid #d3d9d5;border-radius:3px;background:#fbfcfb}
+.piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet::before{left:4px;right:4px;bottom:4px;width:auto;height:12px;border-radius:0;background:linear-gradient(90deg,#9fcfb0 0 4px,transparent 4px 7px,#7fbf95 7px 11px,transparent 11px 14px,#5fae7e 14px 18px,transparent 18px 21px,#2f7d4f 21px 26px);clip-path:polygon(0 75%,22% 75%,22% 50%,45% 50%,45% 30%,70% 30%,70% 0,100% 0,100% 100%,0 100%)}
+.piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet::after{left:auto;right:3px;top:2px;bottom:auto;width:5px;height:5px;border-radius:50%;box-shadow:none;background:#5fae7e;animation:none}
+.piece[data-service=direction] .objet::before{height:2px;bottom:9px;background:#2f7d4f;clip-path:none;transform:rotate(-14deg);border-radius:2px}
+.piece[data-service=com] .objet::before{left:4px;right:auto;bottom:4px;width:13px;height:13px;border-radius:2px;clip-path:none;background:linear-gradient(135deg,#bcdcf0,#9fcfb0)}
+.piece[data-service=com] .objet::after{top:5px;right:4px;width:9px;height:2px;border-radius:1px;background:#c9cfcb;box-shadow:0 4px 0 #c9cfcb,0 8px 0 #c9cfcb}
+.piece[data-service=qualite] .objet::before{left:4px;right:auto;bottom:auto;top:4px;width:5px;height:3px;clip-path:none;background:transparent;border-left:2px solid #2f7d4f;border-bottom:2px solid #2f7d4f;transform:rotate(-45deg)}
+.piece[data-service=qualite] .objet::after{right:auto;left:12px;top:4px;width:14px;height:2px;border-radius:1px;background:#c9cfcb;box-shadow:0 5px 0 #c9cfcb,0 10px 0 #c9cfcb}
+/* classeur : admin ; deuxième écran : dev */
+.piece[data-service=admin] .objet{width:20px;height:26px;top:10px;border-radius:2px;background:linear-gradient(#e3e7e4,#d4dad6);box-shadow:inset 0 -1px 0 #c3cac5}
+.piece[data-service=admin] .objet::before{left:3px;bottom:auto;top:3px;width:14px;height:9px;border-radius:1px;background:#eef1ef;box-shadow:0 11px 0 #eef1ef}
+.piece[data-service=admin] .objet::after{left:8px;bottom:auto;top:6px;width:4px;height:2px;border-radius:1px;box-shadow:0 11px 0 #9aa49e;background:#9aa49e;animation:none}
+.piece[data-service=dev] .objet{width:30px;height:24px;top:9px}
+.piece[data-service=dev] .objet::before{left:0;bottom:6px;width:30px;height:17px;border-radius:2px;background:linear-gradient(#5b6470,#3b424c)}
+.piece[data-service=dev] .objet::after{left:3px;bottom:9px;width:24px;height:11px;border-radius:1px;box-shadow:0 8px 0 -4px #9aa49e;background:repeating-linear-gradient(180deg,#7fe0a6 0 1.5px,#173826 1.5px 4px);opacity:.55;transform:none;animation:b18-veille 4.5s ease-in-out infinite}
+/* le petit voyant : texte + point, pas seulement de la couleur */
+.piece .voyant{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;margin:-2px auto 9px;font-size:10.5px;font-weight:700;line-height:1.5;padding:1px 8px;border-radius:99px;background:var(--surface);border:1px solid var(--ligne-forte);color:var(--doux)}
+.piece .voyant i{width:6px;height:6px;border-radius:50%;background:var(--pale);flex:none}
+.piece.occupe .voyant{color:var(--vert);border-color:var(--vert);background:var(--vert-pale)}
+.piece.occupe .voyant i{background:var(--vert);animation:b18-voyant 1.8s ease-in-out infinite}
+@keyframes b18-voyant{0%,100%{opacity:1}50%{opacity:.35}}
+/* au repos : une tasse qui fume doucement, l'écran en veille */
+.pers .tasse{position:absolute;bottom:-7px;right:calc(50% + 23px);width:8px;height:7px;border:1px solid #b5beb8;border-top-width:2px;border-radius:1px 1px 3px 3px;background:#fff;z-index:3;pointer-events:none}
+.pers .tasse::after{content:"";position:absolute;right:-4px;top:1px;width:3px;height:3px;border:1px solid #b5beb8;border-left:0;border-radius:0 3px 3px 0}
+.pers .tasse i{position:absolute;bottom:8px;left:1px;width:2px;height:7px;border-radius:2px;background:linear-gradient(rgba(150,162,155,0),rgba(150,162,155,.6));opacity:0;transform-origin:50% 100%;animation:b18-vapeur 3s ease-in-out infinite}
+.pers .tasse i+i{left:4px;animation-delay:-1.5s}
+@keyframes b18-vapeur{0%{opacity:0;transform:translateY(2px) scaleY(.6)}35%{opacity:.85}100%{opacity:0;transform:translateY(-7px) scaleY(1.15) translateX(1px)}}
+.pers.travaille .tasse i{animation:none;opacity:0}
+.piece .pers:not(.travaille):not(.vacant) .ecran{background:#20372b;animation:b18-veille 4.5s ease-in-out infinite}
+.piece .pers:not(.travaille):not(.vacant) .ecran b{opacity:.35}
+@keyframes b18-veille{0%,100%{opacity:.55}50%{opacity:1}}
+html[data-theme=sombre] .piece .fenetre{background:linear-gradient(180deg,#0c1530,#1c2a44);border-color:#3a4440}
+html[data-theme=sombre] .piece .fenetre::after{background:rgba(220,228,240,.35);box-shadow:5px -2px 0 -1px rgba(220,228,240,.35)}
+html[data-theme=sombre] .piece .sol{background:linear-gradient(#1f2624,#1a201e);border-top-color:#2b3330}
+html[data-theme=sombre] .piece .lampe{background:#3a4440}
+@media (max-width:420px){.service.piece{padding-top:40px}.piece .fenetre{width:32px;right:8px}.piece .objet{left:9px}}
+@media (prefers-reduced-motion:reduce){.piece .decor *,.piece .decor *::before,.piece .decor *::after,.piece .decor::after,.piece .voyant i,.pers .tasse i,.piece .pers .ecran{animation:none!important;transition:none!important}.pers .tasse i{opacity:.45}}
 /* ---------- agents ---------- */
 body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .ag-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -1531,7 +1597,7 @@ async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCoun
     section('Pourraient le devenir','Utiles si ton activité évolue dans cette direction.',v.aEnvisager,'reco'),
     section('Pas utiles pour l’instant','Léo te les proposera si ton travail change.',v.pasUtiles,'reco'),
     v.missions.length?el('div',{class:'pp-bloc'},el('h2',{},'Missions passées'),...v.missions.map(m=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},m.texte.slice(0,90)),el('small',{},`${quandLisible(m.quand)} · ${m.etapes.length} étape(s) · ${m.statut==='fait'?'terminée':'inachevée'}`)),el('button',{onclick:()=>{MISSION=m;vueMission(zoneMission,v.equipe,m);zoneMission.scrollIntoView({behavior:'smooth'})}},'Revoir')))):'');
-  z.append(w);lancerCauseries();if(MISSION?.statut==="en-cours")travailBureau(MISSION)}
+  z.append(w);majPieces();lancerCauseries();if(MISSION?.statut==="en-cours")travailBureau(MISSION)}
 /* ---- Séance 17 : réunions entre agents (ordre du jour, tour de table, questions Oui / Non, compte rendu) ---- */
 const txtReu=x=>typeof x==='string'?x.trim():x==null?'':String(x).trim();
 const dateReu=d=>{const t=Date.parse(d);return isNaN(t)?'':new Date(t).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})};
@@ -1648,8 +1714,8 @@ function bureau(v){ORGA=v.organigramme||[];const z=el('div',{class:'bureau'}),fi
     el('div',{class:'trait court'}),
     el('div',{class:'services'},...(v.organigramme||v.services).map((s,k)=>{const resp=s.responsable;const membres=v.equipe.filter(a=>a.service===s.id&&a.id!=='leo-chef').sort((a,b)=>(b.id===resp)-(a.id===resp));const cand=autres.filter(a=>a.service===s.id).slice(0,membres.length?1:2);
       const chef=membres.find(a=>a.id===resp);
-      return el('div',{class:'service',style:`animation-delay:${k*70}ms`},el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),
-        el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return p}),
+      return el('div',{class:'service piece calme','data-service':s.id,style:`animation-delay:${k*70}ms`},decorPiece(),el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),voyantPiece(),
+        el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return tassePers(p)}),
           ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),fiche);
   return z}
 
@@ -1672,7 +1738,7 @@ function travailBureau(m){if(!m)return;const actifs=new Set();
   document.querySelectorAll('.bureau .pers').forEach(p=>{const t=actifs.has(p.dataset.id);p.classList.toggle('travaille',t);
     if(t&&!p.querySelector('.pense')){const s=el('div',{class:'pense'},el('span',{},PENSEES[0]));p.append(s);let k=0;s._t=setInterval(()=>{k=(k+1)%PENSEES.length;s.firstChild.textContent=PENSEES[k]},1800)}
     if(!t){const s=p.querySelector('.pense');if(s){clearInterval(s._t);s.remove()}}});
-  document.querySelector('.bureau .pers.leo')?.classList.toggle('travaille',m.statut==='en-cours')}
+  document.querySelector('.bureau .pers.leo')?.classList.toggle('travaille',m.statut==='en-cours');majPieces()}
 // Au repos, ils échangent de temps en temps (comme dans un vrai bureau).
 const CAUSERIES=[['leo-testeur','Léo, je relis tout ce qui sort avant que ça parte chez le patron.'],['leo-securite','Rappel à tous : aucune clé ni mot de passe dans vos réponses.'],['leo-comptable','Les devis sont en FCFA, au franc près.'],['leo-web','Je garde mes sources sous la main, au cas où.'],['leo-studio','Le studio est prêt pour la prochaine vidéo.'],['leo-chef','Tout le monde est à son poste. On attend la prochaine mission du patron.']];
 let causerie=null;function lancerCauseries(){clearInterval(causerie);let k=0;causerie=setInterval(()=>{if(document.hidden||!$('#agents')||$('#agents').hidden||MISSION?.statut==='en-cours')return;const[c,t]=CAUSERIES[k++%CAUSERIES.length];bulleBureau(c,t,4200,c==='leo-chef'?'':'droite')},9000)}
@@ -1682,6 +1748,22 @@ function accueillir(a){if(!a||Date.now()-(ACCUEILLIS[a.id]||0)<15000)return;ACCU
   bulleBureau(a.id,`Merci de m’avoir embauché ! Je suis ${a.nom}, ${a.poste.toLowerCase()}. ${a.fait.split('.')[0]}.`,6500,'droite');
   setTimeout(()=>bulleBureau('leo-chef',`Bienvenue ${a.nom.split(' ')[0]} ! Je te confierai tout ce qui touche à : ${a.competences.map(c=>({redaction:'l’écriture',recherche:'la recherche',code:'le code',prospection:'la prospection',juridique:'le juridique',video:'la vidéo',voix:'la voix',design:'le design',donnees:'les données',automatisation:'l’automatisation',tests:'les tests',securite:'la sécurité',comptabilite:'la comptabilité'})[c]||c).join(', ')}.`,6000),2600);
   dire(`${a.nom} rejoint l’équipe comme ${a.poste.toLowerCase()}. Je lui confierai les tâches qui lui correspondent.`,'joie')},500)}
+
+/* ---- Séance 18 : pièces du bureau ---- */
+// Chaque service est une petite pièce : fenêtre, objet du service, sol. Lumière allumée quand quelqu'un travaille.
+// Le décor est muet pour les lecteurs d'écran et ne bloque jamais le clic sur les personnes.
+const PIECE_TEXTES={occupe:'Au travail',calme:'Au repos'};
+function decorPiece(){return el('div',{class:'decor','aria-hidden':'true'},el('i',{class:'lampe'}),el('i',{class:'fenetre'}),el('i',{class:'objet'}),el('i',{class:'sol'}))}
+function voyantPiece(){return el('span',{class:'voyant'},el('i',{'aria-hidden':'true'}),el('span',{class:'voyant-txt'},PIECE_TEXTES.calme))}
+// Au repos, une tasse fume à côté de l'ordinateur (cachée pour l'accessibilité).
+function tassePers(p){const v=p?.querySelector?.('.visage');if(v&&!v.querySelector('.tasse'))v.append(el('span',{class:'tasse','aria-hidden':'true'},el('i'),el('i')));return p}
+// Recalcule l'état de chaque pièce : « occupe » si au moins une personne travaille, sinon « calme ».
+function majPieces(racine){const d=racine||(typeof document!=='undefined'?document:null);if(!d?.querySelectorAll)return 0;let n=0;
+  d.querySelectorAll('.bureau .service.piece').forEach(s=>{const occupe=!!s.querySelector('.pers.travaille');
+    s.classList.toggle('occupe',occupe);s.classList.toggle('calme',!occupe);
+    const t=s.querySelector('.voyant-txt'),txt=occupe?PIECE_TEXTES.occupe:PIECE_TEXTES.calme;if(t&&t.textContent!==txt)t.textContent=txt;n++});
+  return n}
+/* ---- fin Séance 18 pièces ---- */
 
 /* ================= LE BUREAU EN DIRECT (séance 13) =================
    Le tableau écoute le « journal du bureau » au lieu de redemander l'état sans arrêt.
