@@ -440,6 +440,74 @@ form.ecrire .micro.ecoute{background:#d64545;border-color:#d64545;color:#fff;ani
 .pers.arrive{animation:embauche 1.2s var(--ressort) forwards}
 @keyframes embauche{0%{transform:translateX(-60px) scale(.8);opacity:0}60%{transform:translateX(6px) scale(1.04);opacity:1}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.pers .visage>img:first-child{animation:none!important}}
+/* Séance 18 : pièces du bureau */
+.service.piece{position:relative;isolation:isolate;padding-top:42px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,var(--vert-pale)) 0,var(--surface2) 100%);transition:border-color .5s,box-shadow .5s}
+.piece>.titre-service,.piece>.voyant,.piece>.membres{position:relative;z-index:1}
+.piece>.decor{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
+.piece .decor::before{content:"";position:absolute;inset:0;background:rgba(40,52,46,.06);opacity:1;transition:opacity .6s}
+.piece .decor::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 0,rgba(127,224,166,.30),transparent 72%);opacity:0;transition:opacity .6s}
+.piece.occupe{border-color:color-mix(in srgb,var(--vert) 45%,var(--ligne));box-shadow:0 0 0 3px var(--vert-pale)}
+.piece.occupe .decor::before{opacity:0}
+.piece.occupe .decor::after{opacity:1;animation:b18-lueur 5s ease-in-out infinite}
+@keyframes b18-lueur{0%,100%{opacity:.75}50%{opacity:1}}
+.piece .lampe{position:absolute;top:0;left:50%;width:24px;height:5px;margin-left:-12px;border-radius:0 0 8px 8px;background:#d5dbd7;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+.piece.occupe .lampe{background:#bfe8cf;box-shadow:0 0 12px 3px rgba(127,224,166,.65)}
+.piece .sol{position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(#eceeea,#e3e6e2);border-top:2px solid #d8ddd9}
+.piece .fenetre{position:absolute;top:8px;right:10px;width:38px;height:26px;border:2px solid #d3d9d5;border-radius:4px;background:linear-gradient(180deg,#bcdcf0 0,#e4f1f9 100%);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7)}
+.piece .fenetre::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#d3d9d5}
+.piece .fenetre::after{content:"";position:absolute;top:7px;left:4px;width:14px;height:5px;border-radius:5px;background:rgba(255,255,255,.92);box-shadow:5px -2px 0 -1px rgba(255,255,255,.92);animation:b18-nuage 14s ease-in-out infinite alternate}
+@keyframes b18-nuage{from{transform:translateX(0)}to{transform:translateX(14px)}}
+.piece.calme .fenetre{opacity:.8}
+/* l'objet propre à chaque service (par défaut : une plante) */
+.piece .objet{position:absolute;top:12px;left:12px;width:22px;height:24px}
+.piece .objet::before{content:"";position:absolute;left:5px;bottom:0;width:12px;height:9px;border-radius:2px 2px 4px 4px;background:linear-gradient(#e7e2da,#cfc8bd)}
+.piece .objet::after{content:"";position:absolute;left:6px;bottom:8px;width:10px;height:14px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 40% 35%,#8cc79e,#4f9a6a 70%);box-shadow:-6px 4px 0 -2px #5fa978,6px 3px 0 -2px #4f9a6a;transform-origin:50% 100%;animation:b18-feuille 7s ease-in-out infinite}
+@keyframes b18-feuille{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+/* étagère de livres : recherche, juridique */
+.piece:is([data-service=recherche],[data-service=juridique]) .objet{width:34px;height:22px;top:12px;border-bottom:2px solid #c9cfcb;background:linear-gradient(transparent 10px,#c9cfcb 10px 12px,transparent 12px)}
+.piece:is([data-service=recherche],[data-service=juridique]) .objet::before{left:2px;bottom:0;width:28px;height:9px;border-radius:1px;background:linear-gradient(90deg,#8fb59c 0 4px,transparent 4px 6px,#c7d0ca 6px 10px,transparent 10px 12px,#6e9c80 12px 15px,transparent 15px 17px,#dfe4e1 17px 22px,transparent 22px 24px,#a9c3b2 24px 28px)}
+.piece:is([data-service=recherche],[data-service=juridique]) .objet::after{left:3px;bottom:12px;width:24px;height:9px;border-radius:1px;box-shadow:none;animation:none;background:linear-gradient(90deg,#d5dbd7 0 5px,transparent 5px 7px,#7fa98d 7px 10px,transparent 10px 12px,#b9c8be 12px 17px,transparent 17px 19px,#93b8a0 19px 24px)}
+.piece[data-service=juridique] .objet::before{background:linear-gradient(90deg,#b8c2bc 0 6px,transparent 6px 7px,#9fb0a5 7px 13px,transparent 13px 14px,#d0d6d2 14px 20px,transparent 20px 21px,#8aa595 21px 28px)}
+/* tableau blanc : direction (courbe), commercial (barres), com (affiche), qualite (coches) */
+.piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet{width:34px;height:24px;top:9px;border:2px solid #d3d9d5;border-radius:3px;background:#fbfcfb}
+.piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet::before{left:4px;right:4px;bottom:4px;width:auto;height:12px;border-radius:0;background:linear-gradient(90deg,#9fcfb0 0 4px,transparent 4px 7px,#7fbf95 7px 11px,transparent 11px 14px,#5fae7e 14px 18px,transparent 18px 21px,#2f7d4f 21px 26px);clip-path:polygon(0 75%,22% 75%,22% 50%,45% 50%,45% 30%,70% 30%,70% 0,100% 0,100% 100%,0 100%)}
+.piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet::after{left:auto;right:3px;top:2px;bottom:auto;width:5px;height:5px;border-radius:50%;box-shadow:none;background:#5fae7e;animation:none}
+.piece[data-service=direction] .objet::before{height:2px;bottom:9px;background:#2f7d4f;clip-path:none;transform:rotate(-14deg);border-radius:2px}
+.piece[data-service=com] .objet::before{left:4px;right:auto;bottom:4px;width:13px;height:13px;border-radius:2px;clip-path:none;background:linear-gradient(135deg,#bcdcf0,#9fcfb0)}
+.piece[data-service=com] .objet::after{top:5px;right:4px;width:9px;height:2px;border-radius:1px;background:#c9cfcb;box-shadow:0 4px 0 #c9cfcb,0 8px 0 #c9cfcb}
+.piece[data-service=qualite] .objet::before{left:4px;right:auto;bottom:auto;top:4px;width:5px;height:3px;clip-path:none;background:transparent;border-left:2px solid #2f7d4f;border-bottom:2px solid #2f7d4f;transform:rotate(-45deg)}
+.piece[data-service=qualite] .objet::after{right:auto;left:12px;top:4px;width:14px;height:2px;border-radius:1px;background:#c9cfcb;box-shadow:0 5px 0 #c9cfcb,0 10px 0 #c9cfcb}
+/* classeur : admin ; deuxième écran : dev */
+.piece[data-service=admin] .objet{width:20px;height:26px;top:10px;border-radius:2px;background:linear-gradient(#e3e7e4,#d4dad6);box-shadow:inset 0 -1px 0 #c3cac5}
+.piece[data-service=admin] .objet::before{left:3px;bottom:auto;top:3px;width:14px;height:9px;border-radius:1px;background:#eef1ef;box-shadow:0 11px 0 #eef1ef}
+.piece[data-service=admin] .objet::after{left:8px;bottom:auto;top:6px;width:4px;height:2px;border-radius:1px;box-shadow:0 11px 0 #9aa49e;background:#9aa49e;animation:none}
+.piece[data-service=dev] .objet{width:30px;height:24px;top:9px}
+.piece[data-service=dev] .objet::before{left:0;bottom:6px;width:30px;height:17px;border-radius:2px;background:linear-gradient(#5b6470,#3b424c)}
+.piece[data-service=dev] .objet::after{left:3px;bottom:9px;width:24px;height:11px;border-radius:1px;box-shadow:0 8px 0 -4px #9aa49e;background:repeating-linear-gradient(180deg,#7fe0a6 0 1.5px,#173826 1.5px 4px);opacity:.55;transform:none;animation:b18-veille 4.5s ease-in-out infinite}
+/* le petit voyant : texte + point, pas seulement de la couleur */
+.piece .voyant{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;margin:-2px auto 9px;font-size:11px;font-weight:700;line-height:1.5;padding:1px 8px;border-radius:99px;background:var(--surface);border:1px solid var(--ligne-forte);color:var(--doux)}
+.piece .voyant i{width:6px;height:6px;border-radius:50%;background:var(--pale);flex:none}
+.piece.occupe .voyant{color:var(--vert);border-color:var(--vert);background:var(--vert-pale)}
+.piece.occupe .voyant i{background:var(--vert);animation:b18-voyant 1.8s ease-in-out infinite}
+@keyframes b18-voyant{0%,100%{opacity:1}50%{opacity:.35}}
+/* au repos : une tasse qui fume doucement, l'écran en veille */
+.pers .tasse{position:absolute;bottom:-7px;right:calc(50% + 23px);width:8px;height:7px;border:1px solid #b5beb8;border-top-width:2px;border-radius:1px 1px 3px 3px;background:#fff;z-index:3;pointer-events:none}
+.pers .tasse::after{content:"";position:absolute;right:-4px;top:1px;width:3px;height:3px;border:1px solid #b5beb8;border-left:0;border-radius:0 3px 3px 0}
+.pers .tasse i{position:absolute;bottom:8px;left:1px;width:2px;height:7px;border-radius:2px;background:linear-gradient(rgba(150,162,155,0),rgba(150,162,155,.6));opacity:0;transform-origin:50% 100%;animation:b18-vapeur 3s ease-in-out infinite}
+.pers .tasse i+i{left:4px;animation-delay:-1.5s}
+@keyframes b18-vapeur{0%{opacity:0;transform:translateY(2px) scaleY(.6)}35%{opacity:.85}100%{opacity:0;transform:translateY(-7px) scaleY(1.15) translateX(1px)}}
+.pers.travaille .tasse i{animation:none;opacity:0}
+.piece .pers:not(.travaille):not(.vacant) .ecran{background:#20372b;animation:b18-veille 4.5s ease-in-out infinite}
+.piece .pers:not(.travaille):not(.vacant) .ecran b{opacity:.35}
+@keyframes b18-veille{0%,100%{opacity:.55}50%{opacity:1}}
+html[data-theme=sombre] .piece .fenetre{background:linear-gradient(180deg,#0c1530,#1c2a44);border-color:#3a4440}
+html[data-theme=sombre] .piece .fenetre::after{background:rgba(220,228,240,.35);box-shadow:5px -2px 0 -1px rgba(220,228,240,.35)}
+html[data-theme=sombre] .piece .sol{background:linear-gradient(#1f2624,#1a201e);border-top-color:#2b3330}
+html[data-theme=sombre] .pers .tasse{background:var(--surface2);border-color:var(--ligne-forte)}
+html[data-theme=sombre] .piece:is([data-service=direction],[data-service=commercial],[data-service=com],[data-service=qualite]) .objet{background:var(--surface2);border-color:var(--ligne-forte)}
+html[data-theme=sombre] .piece .lampe{background:#3a4440}
+@media (max-width:420px){.service.piece{padding-top:40px}.piece .fenetre{width:32px;right:8px}.piece .objet{left:9px}}
+@media (prefers-reduced-motion:reduce){.piece .decor *,.piece .decor *::before,.piece .decor *::after,.piece .decor::after,.piece .voyant i,.pers .tasse i,.piece .pers .ecran{animation:none!important;transition:none!important}.pers .tasse i{opacity:.45}}
 /* ---------- agents ---------- */
 body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .ag-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -507,6 +575,37 @@ body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .reunion .reu-passees{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .reunion .reu-ligne{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--ligne);border-radius:12px;padding:8px 12px;background:var(--surface);font:inherit;color:inherit;cursor:pointer}
 .reunion .reu-ligne:hover,.reunion .reu-ligne:focus-visible{border-color:var(--vert)}.reunion .reu-ligne small{color:var(--doux);font-size:12px}
+/* Séance 18 : salle de réunion animée */
+.reunion .reu-anim{border:1px solid var(--ligne);border-radius:16px;background:var(--surface2);padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+.reunion .reu-anim-barre{display:flex;align-items:center;justify-content:space-between;gap:8px}.reunion .reu-anim-barre .reu-etat{margin:0;color:var(--doux);font-size:13px}.reunion .reu-anim-barre .btn{font-size:12px;padding:5px 14px;flex:none}
+.reunion .reu-scene{display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
+.reunion .reu-salle{position:relative;flex:3 1 300px;min-height:236px;border-radius:14px;border:1px solid var(--ligne);background:radial-gradient(120% 90% at 50% 0%,var(--surface),var(--surface2));overflow:hidden}
+.reunion .reu-table{position:absolute;left:17%;right:5%;top:31%;bottom:31%;border-radius:999px;background:linear-gradient(180deg,var(--surface),var(--surface2));border:1px solid var(--ligne-forte);box-shadow:inset 0 2px 0 color-mix(in srgb,var(--surface) 55%,transparent),0 10px 18px -8px rgba(24,36,30,.22)}
+.reunion .reu-table::after{content:'';position:absolute;inset:22% 12%;border-radius:999px;background:var(--vert-pale);border:1px solid var(--ligne)}
+.reunion .reu-table i{position:absolute;z-index:1;width:22px;height:15px;border-radius:2px;background:var(--surface);border:1px solid var(--ligne-forte);box-shadow:0 1px 2px rgba(24,36,30,.12)}
+.reunion .reu-table i:nth-child(1){left:24%;top:30%;transform:rotate(-8deg)}.reunion .reu-table i:nth-child(2){left:48%;top:44%;transform:rotate(5deg)}.reunion .reu-table i:nth-child(3){left:70%;top:28%;transform:rotate(-3deg)}
+.reunion .reu-table b{position:absolute;z-index:1;width:11px;height:11px;border-radius:50%;background:var(--surface);border:2px solid var(--pale)}.reunion .reu-table b:nth-of-type(1){left:36%;top:58%}.reunion .reu-table b:nth-of-type(2){left:62%;top:60%}
+.reunion .reu-siege{position:absolute;z-index:2;left:var(--x,50%);top:var(--y,50%);width:58px;height:68px;margin:-34px 0 0 -29px}
+.reunion .reu-siege::before{content:'';position:absolute;left:9px;right:9px;top:14px;height:40px;border-radius:12px 12px 8px 8px;background:linear-gradient(180deg,var(--ligne-forte),var(--ligne));opacity:.9}
+.reunion .reu-perso{position:relative;display:flex;flex-direction:column;align-items:center}
+.reunion .reu-siege.occupe .reu-perso{animation:b18r-assoit .55s cubic-bezier(.2,.8,.3,1.15) both}
+.reunion .reu-tete{position:relative;z-index:1;width:38px;height:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--vert-pale);color:var(--vert2);font-weight:700;font-size:15px;border:2px solid var(--surface);box-shadow:0 2px 6px rgba(24,36,30,.2)}
+.reunion .reu-tete img,.reunion .reu-tete .lion-mini,.reunion .reu-tete svg{width:100%;height:100%;object-fit:cover;display:block}
+.reunion .reu-siege.occupe .reu-tete{animation:b18r-respire 3.4s ease-in-out infinite}.reunion .reu-siege.occupe.pair .reu-tete{animation-delay:-1.3s}
+.reunion .reu-buste{width:46px;height:22px;margin-top:-6px;border-radius:22px 22px 8px 8px;background:linear-gradient(180deg,var(--vert),var(--vert2));opacity:.88}.reunion .reu-siege.pair .reu-buste{background:linear-gradient(180deg,#8a948e,#5d6862)}
+.reunion .reu-nom{max-width:72px;margin-top:1px;font-size:11px;line-height:1.2;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reunion .reu-siege.parle{z-index:4}.reunion .reu-siege.parle .reu-tete,.reunion .reu-secr-zone.parle .reu-tete{box-shadow:0 0 0 3px var(--vert),0 4px 10px rgba(24,36,30,.22);animation:b18r-parle .6s ease-in-out infinite alternate}
+.reunion .reu-bulle{position:absolute;z-index:5;width:max-content;max-width:150px;padding:5px 9px;border-radius:12px;border:1px solid var(--vert);background:var(--surface);color:var(--encre);font-size:11.5px;line-height:1.3;box-shadow:var(--ombre);animation:b18r-bulle .25s ease-out both}
+.reunion .vers-bas .reu-bulle{top:calc(100% + 2px);left:50%;transform:translateX(-50%)}.reunion .vers-haut .reu-bulle{bottom:calc(100% + 2px);left:50%;transform:translateX(-50%)}.reunion .vers-droite .reu-bulle{left:calc(100% + 4px);top:4px}
+.reunion .gauche .reu-bulle{left:0;transform:none}.reunion .droite .reu-bulle{left:auto;right:0;transform:none}
+.reunion .reu-bulle.centre{left:50%;top:50%;transform:translate(-50%,-50%)}.reunion .reu-plus{position:absolute;right:8px;bottom:6px;font-size:11px;color:var(--doux)}.reunion .reu-plus:empty{display:none}
+.reunion .reu-secr-zone{position:relative;flex:1 1 190px;max-width:280px;display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px dashed var(--ligne-forte);border-radius:14px;background:var(--surface)}
+.reunion .reu-secr-qui{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;flex:none;width:64px}.reunion .reu-secr-nom{font-size:11px;color:var(--doux);text-align:center;line-height:1.2}
+.reunion .reu-secr-zone .reu-bulle{left:0;top:calc(100% + 2px)}
+.reunion .reu-carnet{position:relative;flex:1;min-width:0;min-height:128px;padding:7px 10px 8px 18px;border-radius:5px 10px 10px 5px;border:1px solid var(--ligne-forte);background:repeating-linear-gradient(180deg,transparent 0 17px,var(--ligne) 17px 18px),var(--surface);box-shadow:3px 3px 0 -1px var(--surface2),3px 3px 0 0 var(--ligne)}
+.reunion .reu-carnet::before{content:'';position:absolute;left:11px;top:0;bottom:0;width:1px;background:var(--vert);opacity:.45}
+.reunion .reu-notes{list-style:none;margin:0;padding:0;font-size:11px;line-height:18px;font-style:italic;color:var(--encre)}.reunion .reu-notes li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:b18r-trace .9s steps(18,end) both}
+.reunion .reu-stylo{position:absolute;right:12px;bottom:10px;width:5px;height:34px;border-radius:2px 2px 1px 1px;background:linear-gradient(180deg,var(--vert2) 0 68%,#c9cfcb 68% 86%,var(--encre) 86%);transform:rotate(28deg);transform-origin:50% 100%}.reunion .reu-carnet.ecrit .reu-stylo{animation:b18r-stylo .32s ease-in-out infinite alternate}@keyframes b18r-assoit{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}@keyframes b18r-respire{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}@keyframes b18r-parle{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-3px) rotate(2deg) scale(1.04)}}@keyframes b18r-bulle{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}@keyframes b18r-trace{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}@keyframes b18r-stylo{from{transform:translateX(-6px) rotate(24deg)}to{transform:translateX(2px) rotate(33deg)}}@media (max-width:560px){.reunion .reu-secr-zone{max-width:none}.reunion .reu-siege{width:48px;height:60px;margin:-30px 0 0 -24px}.reunion .reu-tete{width:30px;height:30px;font-size:13px}.reunion .reu-buste{width:38px;height:18px}.reunion .reu-nom{max-width:56px;font-size:10px}.reunion .reu-bulle{max-width:130px;font-size:11px}}@media (prefers-reduced-motion:reduce){.reunion .reu-anim *,.reunion .reu-anim *::before,.reunion .reu-anim *::after{animation:none!important;transition:none!important}}
 /* ---------- chantier : Léo travaille, étape par étape ---------- */
 .chantier{margin:6px 0 14px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--ligne);box-shadow:var(--ombre);animation:surgit .45s var(--ressort) both}
 .chantier b{display:block;font-size:14.5px;margin-bottom:10px}
@@ -1531,7 +1630,7 @@ async function pageAgents(missionId){const z=$('#agents');if(!z.childElementCoun
     section('Pourraient le devenir','Utiles si ton activité évolue dans cette direction.',v.aEnvisager,'reco'),
     section('Pas utiles pour l’instant','Léo te les proposera si ton travail change.',v.pasUtiles,'reco'),
     v.missions.length?el('div',{class:'pp-bloc'},el('h2',{},'Missions passées'),...v.missions.map(m=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},m.texte.slice(0,90)),el('small',{},`${quandLisible(m.quand)} · ${m.etapes.length} étape(s) · ${m.statut==='fait'?'terminée':'inachevée'}`)),el('button',{onclick:()=>{MISSION=m;vueMission(zoneMission,v.equipe,m);zoneMission.scrollIntoView({behavior:'smooth'})}},'Revoir')))):'');
-  z.append(w);lancerCauseries();if(MISSION?.statut==="en-cours")travailBureau(MISSION)}
+  z.append(w);majPieces();lancerCauseries();if(MISSION?.statut==="en-cours")travailBureau(MISSION)}
 /* ---- Séance 17 : réunions entre agents (ordre du jour, tour de table, questions Oui / Non, compte rendu) ---- */
 const txtReu=x=>typeof x==='string'?x.trim():x==null?'':String(x).trim();
 const dateReu=d=>{const t=Date.parse(d);return isNaN(t)?'':new Date(t).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})};
@@ -1571,21 +1670,109 @@ function salleDeReunion(){
   const sujet=el('input',{maxlength:'120',placeholder:'Point d’équipe','aria-label':'Sujet de la réunion'});
   const odj=el('textarea',{rows:'3',placeholder:'Un point par ligne (6 au plus)','aria-label':'Ordre du jour'});
   const bouton=el('button',{class:'btn vert'},'Réunir l’équipe');
-  const montrer=r=>{zone.replaceChildren(afficherReunion(r))};
-  const ouvrir=async id=>{zone.replaceChildren(el('p',{class:'aide'},'Léo ressort les notes…'));const r=await api('agents/reunion/'+encodeURIComponent(String(id))).catch(()=>({erreur:'Cette réunion n’a pas pu s’ouvrir. Réessaie.'}));montrer(r);zone.scrollIntoView?.({behavior:reduit?'auto':'smooth',block:'nearest'})};
+  let anim=null;const stopAnim=()=>{anim?.arreter();anim=null}; // séance 18 : la salle animée pendant la réunion
+  const montrer=r=>{stopAnim();zone.replaceChildren(afficherReunion(r))};
+  const ouvrir=async id=>{stopAnim();zone.replaceChildren(el('p',{class:'aide'},'Léo ressort les notes…'));const r=await api('agents/reunion/'+encodeURIComponent(String(id))).catch(()=>({erreur:'Cette réunion n’a pas pu s’ouvrir. Réessaie.'}));montrer(r);zone.scrollIntoView?.({behavior:reduit?'auto':'smooth',block:'nearest'})};
   const chargerPassees=async()=>{const l=await api('agents/reunions').catch(()=>null);if(!Array.isArray(l))return;
     const liste=(Array.isArray(l)?l:[]).filter(x=>x&&x.id!=null).slice(0,5);
     passees.replaceChildren(...(liste.length?[el('b',{class:'reu-titre'},'Réunions passées'),...liste.map(x=>{const n=Array.isArray(x.participants)?x.participants.length:Number(x.participants)||0,qs=Array.isArray(x.questions)?x.questions.length:Number(x.questions)||0;
       return el('button',{type:'button',class:'reu-ligne',onclick:()=>ouvrir(x.id)},el('b',{},txtReu(x.sujet)||'Point d’équipe'),el('small',{},[dateReu(x.quand),ETAT_REU[x.statut]||'',n?n+' participant'+(n>1?'s':''):'',qs?qs+' question'+(qs>1?'s':''):'',x.artefact?'compte rendu':''].filter(Boolean).join(' · ')))})]:[]))};
   const f=el('form',{class:'reu-form',onsubmit:async e=>{e.preventDefault();if(bouton.disabled)return;bouton.disabled=true;bouton.setAttribute('aria-busy','true');
     const points=odj.value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6).map(s=>s.slice(0,120));
-    zone.replaceChildren(el('p',{class:'aide'},'Léo réunit l’équipe…'));
+    stopAnim();anim=typeof salleAnimee==='function'?salleAnimee(zone):null;if(!anim)zone.replaceChildren(el('p',{class:'aide'},'Léo réunit l’équipe…'));
     const r=await api('agents/reunion',{sujet:sujet.value.trim().slice(0,120)||'Point d’équipe',points}).catch(()=>({erreur:'La réunion n’a pas pu commencer. Réessaie.'}));
-    bouton.disabled=false;bouton.removeAttribute('aria-busy');montrer(r);if(r&&!r.erreur){odj.value='';chargerPassees()}}},
+    bouton.disabled=false;bouton.removeAttribute('aria-busy');
+    if(anim&&!anim.arrete){const a=anim;a.jouer(r,x=>{if(anim===a)anim=null;zone.replaceChildren(afficherReunion(x))})}else montrer(r);if(r&&!r.erreur){odj.value='';chargerPassees()}}},
     el('div',{class:'champ'},sujet,bouton),odj,el('small',{class:'reu-aide'},'Laisse vide : Léo prépare l’ordre du jour.'));
   chargerPassees();
   return el('section',{class:'pp-bloc reunion','aria-label':'Salle de réunion'},el('h2',{},'Salle de réunion'),el('p',{class:'aide'},'Léo réunit l’équipe : chacun dit ce qu’il a fait, ce qui le bloque et sa question. Rien ne sort de ton PC.'),f,zone,passees)}
 /* ---- fin Séance 17 ---- */
+/* ---- Séance 18 : salle de réunion animée ---- */
+// Une table, des sièges, celui qui parle, et le secrétaire qui prend des notes. Tout en DOM via el() + CSS (jamais de HTML venu des données).
+// Chaque minuteur passe par la scène : arreter() les coupe tous, et ils se coupent seuls si la scène quitte la page.
+const DUREE_PAROLE=1200,MAX_SIEGES=10,LEO_REU={id:'leo-chef',nom:'Léo'};
+let SALLE=null; // la scène visible (une seule à la fois)
+const courtReu=(x,n)=>{const s=String(x??'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s};
+const visageReu=v=>typeof v==='string'&&/^(\/(?![\/\\])|data:image\/)/.test(v)?v:'';
+function persoReu(a){const nom=courtReu(a?.nom,40),tete=el('span',{class:'reu-tete'});
+  let lion=null;if(a?.id==='leo-chef'&&typeof lionBureau==='function')try{lion=lionBureau()}catch{lion=null}
+  if(lion)tete.append(lion);else if(visageReu(a?.visage))tete.append(el('img',{src:visageReu(a.visage),alt:'',loading:'lazy'}));else tete.append((nom[0]||'?').toUpperCase());
+  return el('span',{class:'reu-perso'},tete,el('span',{class:'reu-buste'}),el('span',{class:'reu-nom'},courtReu(nom,18)||'Agent'))}
+function sceneReunion(){
+  const minuteurs=new Set(),sieges=new Map(),visages=new Map(),noms=new Map(),surplus=new Set(),vus=new Map(),file=[],lignes=[];
+  let arrete=false,passe=false,occupe=false,final=false,terminer=null,secr={...LEO_REU},bulleSecr=null,bulleSalle=null;
+  const table=el('div',{class:'reu-table'},el('i'),el('i'),el('i'),el('b'),el('b'));
+  const plus=el('span',{class:'reu-plus'}),salle=el('div',{class:'reu-salle'},table,plus);
+  const notes=el('ol',{class:'reu-notes'}),carnet=el('div',{class:'reu-carnet'},notes,el('span',{class:'reu-stylo'}));
+  const secrPerso=el('div',{class:'reu-secr-perso'}),secrNom=el('small',{class:'reu-secr-nom'}),secrQui=el('div',{class:'reu-secr-qui'},secrPerso,secrNom);
+  const secrZone=el('div',{class:'reu-secr-zone'},secrQui,carnet);
+  const etat=el('p',{class:'reu-etat',role:'status'},'Léo réunit l’équipe…');
+  const passer=el('button',{class:'btn',type:'button','aria-label':'Passer l’animation et voir le compte rendu'},'Passer');
+  const noeud=el('div',{class:'reu-anim'},el('div',{class:'reu-anim-barre'},etat,passer),el('div',{class:'reu-scene','aria-hidden':'true'},salle,secrZone));
+  // Un minuteur de la scène : rien si mouvement réduit, passé ou arrêté ; coupé si la scène n'est plus dans la page.
+  const attendre=(f,ms)=>{if(reduit||arrete||passe)return;const t=setTimeout(()=>{minuteurs.delete(t);if(arrete)return;if(!noeud.isConnected){arreter();return}f()},ms);minuteurs.add(t)};
+  const couper=()=>{minuteurs.forEach(t=>clearTimeout(t));minuteurs.clear();file.length=0;occupe=false};
+  function arreter(){arrete=true;couper();if(SALLE===moi)SALLE=null}
+  // Les places : Léo en bout de table, les autres en alternance en haut et en bas.
+  function poser(s,x,y,sens){s.n.setAttribute('style',`--x:${x.toFixed(1)}%;--y:${y}%`);s.n.classList.remove('vers-bas','vers-haut','vers-droite','gauche','droite');s.n.classList.add(sens);if(sens!=='vers-droite'&&x<38)s.n.classList.add('gauche');if(sens!=='vers-droite'&&x>72)s.n.classList.add('droite')}
+  function placer(){const autres=[...sieges.values()].filter(s=>s.id!=='leo-chef'),haut=autres.filter((_,i)=>i%2===0),bas=autres.filter((_,i)=>i%2===1);
+    autres.forEach((s,i)=>i%4>1?s.n.classList.add('pair'):s.n.classList.remove('pair'));const rang=(l,y,sens)=>l.forEach((s,i)=>poser(s,l.length<2?57:24+i*(66/(l.length-1)),y,sens));rang(haut,15,'vers-bas');rang(bas,85,'vers-haut');
+    const leo=sieges.get('leo-chef');if(leo)poser(leo,8,50,'vers-droite');plus.textContent=surplus.size?'+'+surplus.size:''}
+  function connaitre(equipe){for(const a of Array.isArray(equipe)?equipe:[])if(a&&a.id!=null){const id=String(a.id);if(visageReu(a.visage))visages.set(id,a.visage);if(a.nom)noms.set(id,String(a.nom))}}
+  function ajouter(a){const id=String(a?.id??'');if(!id||sieges.has(id)||(id===secr.id&&id!=='leo-chef'))return;
+    if(id!=='leo-chef'&&sieges.size-(sieges.has('leo-chef')?1:0)>=MAX_SIEGES){surplus.add(id);placer();return}
+    const nom=courtReu(a.nom,40)||noms.get(id)||'Agent';if(!noms.has(id))noms.set(id,nom);
+    const n=el('div',{class:'reu-siege occupe','data-id':id},persoReu({id,nom,visage:a.visage||visages.get(id)}));
+    salle.append(n);sieges.set(id,{id,n,bulle:null});placer()}
+  function retirer(id){const s=sieges.get(id);if(!s||id==='leo-chef')return;s.n.remove();sieges.delete(id);placer()}
+  // Asseoir : pendant l'attente, les sièges se remplissent un par un ; à la réponse (fin=true), exactement les participants.
+  function asseoir(liste,fin){const l=(Array.isArray(liste)?liste:[]).filter(a=>a&&a.id!=null&&String(a.id)!=='leo-chef');
+    if(fin){final=true;const garder=new Set(l.map(a=>String(a.id)));for(const id of [...sieges.keys()])if(!garder.has(id))retirer(id);surplus.clear();l.forEach(ajouter);placer();return}
+    if(final)return;if(reduit||passe){l.forEach(ajouter);return}
+    l.forEach((a,i)=>attendre(()=>{if(!final)ajouter(a)},300+i*320))}
+  function secretaire(a){const id=String(a?.id??'leo-chef'),nom=courtReu(a?.nom,40)||noms.get(id)||'Léo';secr={id,nom};
+    if(id!=='leo-chef')retirer(id);
+    secrPerso.replaceChildren(id==='leo-chef'?'':persoReu({id,nom,visage:visages.get(id)}));secrNom.textContent=id==='leo-chef'?'Léo prend les notes':'Secrétaire : '+nom}
+  function taire(){for(const s of sieges.values()){s.n.classList.remove('parle');s.bulle?.remove();s.bulle=null}
+    secrZone.classList.remove('parle');bulleSecr?.remove();bulleSecr=null;bulleSalle?.remove();bulleSalle=null;carnet.classList.remove('ecrit')}
+  function parler(id,texte){taire();const b=el('span',{class:'reu-bulle'},courtReu(texte,70)),s=sieges.get(String(id));
+    if(s){s.n.classList.add('parle');s.n.append(b);s.bulle=b}
+    else if(String(id)===secr.id){secrZone.classList.add('parle');secrQui.append(b);bulleSecr=b}
+    else{b.classList.add('centre');salle.append(b);bulleSalle=b}}
+  function noter(texte){const li=el('li',{},courtReu(texte,48));notes.append(li);lignes.push(li);while(lignes.length>6)lignes.shift().remove();carnet.classList.add('ecrit')}
+  // La file des étapes : une parole toutes les 1,2 s, qu'elle vienne du flux en direct ou de la réponse.
+  function pousser(f,duree){if(reduit||arrete||passe)return;file.push([f,duree]);if(!occupe)suivant()}
+  function suivant(){if(arrete||passe)return;const e=file.shift();if(!e){occupe=false;return}occupe=true;e[0]();if(!arrete)attendre(suivant,e[1])}
+  const faitDe=x=>courtReu(String(x??'').replace(/^\s*fait\s*:\s*/i,''),200)||'rien pour l’instant';
+  function intervention(id,nom,fait){const f=faitDe(fait);pousser(()=>{if(etat.textContent!=='Tour de table : chacun son tour.')etat.textContent='Tour de table : chacun son tour.';parler(id,'Fait : '+f);noter((courtReu(nom,20)||noms.get(id)||'Agent')+' : '+f)},DUREE_PAROLE)}
+  // Le flux en direct (pendant que la réunion se tient) : la scène joue la ligne au lieu d'une bulle du bureau.
+  function direct(l){if(reduit||passe||arrete||terminer)return;const id=String(l.qui);
+    if(l.quoi==='reunion-debut')pousser(()=>{etat.textContent='Réunion : chacun son tour.';parler('leo-chef','Réunion ! Chacun son tour.')},DUREE_PAROLE);
+    else if(l.quoi==='tour-de-table'){if(id!=='leo-chef'&&id!==secr.id)ajouter({id,nom:l.nom});vus.set(id,(vus.get(id)||0)+1);intervention(id,l.nom,l.texte)}
+    else if(l.quoi==='reunion-fin')pousser(()=>{taire();noter('Fin : compte rendu prêt.')},700)}
+  // La réponse est là : on rejoue le tour de table (ce que le flux n'a pas déjà joué), puis on montre le compte rendu.
+  function jouer(r,montrer){terminer=()=>{terminer=null;arreter();montrer(r)};
+    if(passe||reduit||arrete||!r||typeof r!=='object'||r.erreur){terminer();return}
+    const tour=(Array.isArray(r.tour)?r.tour:[]).filter(t=>t&&t.agent&&t.agent.id!=null).slice(0,30);
+    if(!tour.length){terminer();return}
+    if(r.secretaire&&r.secretaire.id!=null)secretaire(r.secretaire);
+    asseoir(tour.map(t=>({id:String(t.agent.id),nom:t.agent.nom})),true);
+    for(const t of tour){const id=String(t.agent.id),deja=vus.get(id)||0;if(deja>0){vus.set(id,deja-1);continue}intervention(id,t.agent.nom,t.fait)}
+    pousser(()=>{taire();etat.textContent='Le secrétaire range ses notes.'},700);
+    pousser(()=>{if(terminer)terminer()},0)}
+  passer.onclick=()=>{passe=true;passer.disabled=true;couper();taire();if(terminer){terminer();return}etat.textContent='Léo prépare le compte rendu…'};
+  const moi={noeud,connaitre,asseoir,secretaire,parler,noter,direct,jouer,arreter,get arrete(){return arrete},get passe(){return passe},get sieges(){return sieges}};
+  ajouter(LEO_REU);secretaire(LEO_REU);
+  return moi}
+// Pendant la requête : la scène s'affiche dans la zone, Léo en bout de table, l'équipe s'assoit.
+function salleAnimee(zone){SALLE?.arreter();const s=sceneReunion();SALLE=s;zone.replaceChildren(s.noeud);
+  api('agents').then(v=>{if(s.arrete)return;const eq=(Array.isArray(v?.equipe)?v.equipe:[]).filter(a=>a&&a.id!=null);s.connaitre(eq);
+    const doc=eq.find(a=>a.id==='sa-documentaliste');if(doc)s.secretaire(doc);
+    s.asseoir(eq.filter(a=>a.id!=='leo-chef'&&a.id!=='sa-documentaliste').slice(0,MAX_SIEGES),false)}).catch(()=>{});
+  return s}
+// Appelée par Direct.recevoir : vrai si une salle visible a pris la ligne (début, tour de table, fin).
+function salleRecoit(l){const s=SALLE;if(!s||s.arrete||s.passe||!s.noeud.isConnected||!l||!['reunion-debut','tour-de-table','reunion-fin'].includes(l.quoi))return false;s.direct(l);return true}
+/* ---- fin Séance 18 salle ---- */
 
 
 /* ================= BOÎTE MAIL (mot de passe d'application) ================= */
@@ -1648,8 +1835,8 @@ function bureau(v){ORGA=v.organigramme||[];const z=el('div',{class:'bureau'}),fi
     el('div',{class:'trait court'}),
     el('div',{class:'services'},...(v.organigramme||v.services).map((s,k)=>{const resp=s.responsable;const membres=v.equipe.filter(a=>a.service===s.id&&a.id!=='leo-chef').sort((a,b)=>(b.id===resp)-(a.id===resp));const cand=autres.filter(a=>a.service===s.id).slice(0,membres.length?1:2);
       const chef=membres.find(a=>a.id===resp);
-      return el('div',{class:'service',style:`animation-delay:${k*70}ms`},el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),
-        el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return p}),
+      return el('div',{class:'service piece calme','data-service':s.id,style:`animation-delay:${k*70}ms`},decorPiece(),el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),voyantPiece(),
+        el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return tassePers(p)}),
           ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),fiche);
   return z}
 
@@ -1672,7 +1859,7 @@ function travailBureau(m){if(!m)return;const actifs=new Set();
   document.querySelectorAll('.bureau .pers').forEach(p=>{const t=actifs.has(p.dataset.id);p.classList.toggle('travaille',t);
     if(t&&!p.querySelector('.pense')){const s=el('div',{class:'pense'},el('span',{},PENSEES[0]));p.append(s);let k=0;s._t=setInterval(()=>{k=(k+1)%PENSEES.length;s.firstChild.textContent=PENSEES[k]},1800)}
     if(!t){const s=p.querySelector('.pense');if(s){clearInterval(s._t);s.remove()}}});
-  document.querySelector('.bureau .pers.leo')?.classList.toggle('travaille',m.statut==='en-cours')}
+  document.querySelector('.bureau .pers.leo')?.classList.toggle('travaille',m.statut==='en-cours');majPieces()}
 // Au repos, ils échangent de temps en temps (comme dans un vrai bureau).
 const CAUSERIES=[['leo-testeur','Léo, je relis tout ce qui sort avant que ça parte chez le patron.'],['leo-securite','Rappel à tous : aucune clé ni mot de passe dans vos réponses.'],['leo-comptable','Les devis sont en FCFA, au franc près.'],['leo-web','Je garde mes sources sous la main, au cas où.'],['leo-studio','Le studio est prêt pour la prochaine vidéo.'],['leo-chef','Tout le monde est à son poste. On attend la prochaine mission du patron.']];
 let causerie=null;function lancerCauseries(){clearInterval(causerie);let k=0;causerie=setInterval(()=>{if(document.hidden||!$('#agents')||$('#agents').hidden||MISSION?.statut==='en-cours')return;const[c,t]=CAUSERIES[k++%CAUSERIES.length];bulleBureau(c,t,4200,c==='leo-chef'?'':'droite')},9000)}
@@ -1682,6 +1869,22 @@ function accueillir(a){if(!a||Date.now()-(ACCUEILLIS[a.id]||0)<15000)return;ACCU
   bulleBureau(a.id,`Merci de m’avoir embauché ! Je suis ${a.nom}, ${a.poste.toLowerCase()}. ${a.fait.split('.')[0]}.`,6500,'droite');
   setTimeout(()=>bulleBureau('leo-chef',`Bienvenue ${a.nom.split(' ')[0]} ! Je te confierai tout ce qui touche à : ${a.competences.map(c=>({redaction:'l’écriture',recherche:'la recherche',code:'le code',prospection:'la prospection',juridique:'le juridique',video:'la vidéo',voix:'la voix',design:'le design',donnees:'les données',automatisation:'l’automatisation',tests:'les tests',securite:'la sécurité',comptabilite:'la comptabilité'})[c]||c).join(', ')}.`,6000),2600);
   dire(`${a.nom} rejoint l’équipe comme ${a.poste.toLowerCase()}. Je lui confierai les tâches qui lui correspondent.`,'joie')},500)}
+
+/* ---- Séance 18 : pièces du bureau ---- */
+// Chaque service est une petite pièce : fenêtre, objet du service, sol. Lumière allumée quand quelqu'un travaille.
+// Le décor est muet pour les lecteurs d'écran et ne bloque jamais le clic sur les personnes.
+const PIECE_TEXTES={occupe:'Au travail',calme:'Au repos'};
+function decorPiece(){return el('div',{class:'decor','aria-hidden':'true'},el('i',{class:'lampe'}),el('i',{class:'fenetre'}),el('i',{class:'objet'}),el('i',{class:'sol'}))}
+function voyantPiece(){return el('span',{class:'voyant'},el('i',{'aria-hidden':'true'}),el('span',{class:'voyant-txt'},PIECE_TEXTES.calme))}
+// Au repos, une tasse fume à côté de l'ordinateur (cachée pour l'accessibilité).
+function tassePers(p){const v=p?.querySelector?.('.visage');if(v&&!v.querySelector('.tasse'))v.append(el('span',{class:'tasse','aria-hidden':'true'},el('i'),el('i')));return p}
+// Recalcule l'état de chaque pièce : « occupe » si au moins une personne travaille, sinon « calme ».
+function majPieces(racine){const d=racine||(typeof document!=='undefined'?document:null);if(!d?.querySelectorAll)return 0;let n=0;
+  d.querySelectorAll('.bureau .service.piece').forEach(s=>{const occupe=!!s.querySelector('.pers.travaille');
+    s.classList.toggle('occupe',occupe);s.classList.toggle('calme',!occupe);
+    const t=s.querySelector('.voyant-txt'),txt=occupe?PIECE_TEXTES.occupe:PIECE_TEXTES.calme;if(t&&t.textContent!==txt)t.textContent=txt;n++});
+  return n}
+/* ---- fin Séance 18 pièces ---- */
 
 /* ================= LE BUREAU EN DIRECT (séance 13) =================
    Le tableau écoute le « journal du bureau » au lieu de redemander l'état sans arrêt.
@@ -1718,6 +1921,7 @@ const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=n
     // Mission suivie : on redemande son état tout de suite, et travailBureau joue la scène (pas de bulle en double).
     if(l.mission&&MISSION&&String(l.mission)===String(MISSION.id)){rafraichirVite();return}
     if(l.quoi==='embauche'){embauche(l.qui);return}
+    if(typeof salleRecoit==='function'&&salleRecoit(l))return; // séance 18 : la salle de réunion visible joue la ligne (reunion-debut, tour-de-table, reunion-fin)
     bulleBureau(l.qui,phrase,4200,l.qui==='leo-chef'?'':'droite')}
   async function embauche(id){const v=await api('agents').catch(()=>null);const a=v?.equipe?.find(x=>x.id===id);if(!a)return;
     const present=document.querySelector(`.bureau .pers[data-id="${CSS.escape(id)}"]:not(.vacant)`);

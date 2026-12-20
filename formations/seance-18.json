@@ -1,0 +1,41 @@
+{
+  "seance": 18,
+  "date": "2026-12-20",
+  "sujet": "Bureau Softech : animations (une pièce par service, agents au repos ou au travail, salle de réunion animée, secrétaire qui prend des notes)",
+  "formations": [
+    {
+      "agent": "leo-studio",
+      "de": "dev-interface",
+      "regles": [
+        "Une animation n'utilise que transform et opacity : jamais margin, left, top ou width, qui font recalculer toute la page.",
+        "Chaque animation a un nom neuf et préfixé (b18-, b18r-) : la page contient déjà des noms en double qui s'écrasent entre eux.",
+        "Tout ce qui bouge s'arrête quand le système demande moins d'animations (prefers-reduced-motion), en CSS et en JS.",
+        "Un état se dit en mots, pas seulement en couleur : « Au travail » / « Au repos » à côté du voyant vert ou gris.",
+        "Le décor est caché aux lecteurs d'écran (aria-hidden) et ne prend jamais le clic (pointer-events:none)."
+      ],
+      "piege": "Un sélecteur :nth-of-type comptait aussi la table posée au milieu des sièges : l'alternance des couleurs et des respirations était fausse.",
+      "exemple": "Séance 18 : l'alternance vient maintenant d'une classe posée par le code (pair), pas de la place de l'élément dans la page."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Joue la scène dans un faux DOM : 0 participant, 15 participants, secrétaire = Léo, réponse en erreur, bouton « Passer » avant et pendant l'animation.",
+        "Espionne setTimeout et setInterval : avec le mouvement réduit, aucun minuteur ne doit partir ; quand la scène quitte la page, tous s'arrêtent.",
+        "Lance une deuxième réunion pendant que la première se rejoue : l'ancienne ne doit jamais afficher son compte rendu par-dessus la nouvelle."
+      ],
+      "piege": "Après « Passer » pendant l'attente, la salle avalait encore les lignes du direct sans rien montrer.",
+      "exemple": "Séance 18 : une salle passée rend maintenant la main au bureau pour les lignes de réunion."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Tout texte venant de l'IA ou d'un nom d'agent passe par textContent : jamais innerHTML, jamais un attribut style construit avec ce texte.",
+        "Une image de visage ne vient que du PC (/…) ou d'une donnée intégrée (data:image/) : pas d'adresse internet, pas de « // » ni de « /\\ » qui y mènent quand même."
+      ],
+      "piege": "Le filtre des visages laissait passer « /\\site.com/a.png », que le navigateur lit comme une adresse internet.",
+      "exemple": "Séance 18 : le filtre refuse maintenant « // » et « /\\ » et n'accepte plus https:// : tout reste sur le PC."
+    }
+  ]
+}
