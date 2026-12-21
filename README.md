@@ -68,6 +68,10 @@ Relancer `DisLeo-Setup.exe` met Léo à jour. Pour le retirer : Paramètres > Ap
 
 L'installateur n'est pas encore signé. Windows peut afficher « Windows a protégé votre ordinateur » : clique sur « Informations complémentaires », puis « Exécuter quand même ».
 
+## Parler avec ta voix (VoiceStudio, optionnel)
+
+Léo peut lire ses réponses avec ta voix, grâce à VoiceStudio, une appli gratuite qui tourne sur ton PC (Windows 10/11). Tu l'installes toi-même (Microsoft Store ou `.exe` officiel), tu crées ta voix, puis dans Léo : Réglages → « Ma voix » → Activer. Tout reste sur ton PC. Attention : le modèle de voix par défaut n'est pas permis pour un usage commercial. Pas à pas : [docs/VOIX.md](docs/VOIX.md).
+
 ---
 
 ## Pour les développeurs
@@ -200,6 +204,8 @@ npm run eval      # note Léo sur 30 demandes types, sans réseau ni IA
 ```
 
 La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) lance `npm test` sous Ubuntu et Windows, avec Node 22 et 24, à chaque envoi sur `main` et à chaque pull request.
+
+Option pour ceux qui codent avec Claude Code ou Codex : [gstack](docs/GSTACK.md) (gratuit, MIT) ajoute `/qa`, `/review` et `/careful` au circuit qualité. Sans gstack, rien ne change.
 
 `npm run eval` travaille dans un dossier temporaire et écrit `eval/resultats/derniere.json` ; `npm run eval -- --garder <nom>` garde aussi la note. C'est une note, pas un test : certains cas peuvent échouer. On ne modifie jamais un cas pour le faire passer.
 

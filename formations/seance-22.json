@@ -1,0 +1,53 @@
+{
+  "seance": 22,
+  "date": "2026-12-21",
+  "sujet": "Ajouts optionnels : gstack pour l'équipe qui code le dépôt, et « Ma voix » (Léo parle avec la voix de l'utilisateur grâce à VoiceStudio, sur le PC)",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Un outil tiers se propose sur une carte : au oui, Léo ouvre seulement la page officielle, et c'est l'utilisateur qui installe.",
+        "gstack est optionnel : sans lui, le circuit qualité marche comme avant. On ne bloque jamais une tâche parce qu'il manque.",
+        "Un avis extérieur dit toujours quel modèle a jugé. Si c'est encore Claude, ce n'est pas un vrai regard extérieur : on le dit."
+      ],
+      "piege": "Croire qu'un second avis venu de gstack vient forcément d'un autre modèle : il peut repasser par Claude Code.",
+      "exemple": "Séance 22 : gstack ajoute /qa et /review au circuit, en option, et l'avis-exterieur nomme le modèle qui a jugé."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "La voix reste sur le PC : l'adresse de VoiceStudio est 127.0.0.1, écrite en dur. Un réglage ne peut pas l'envoyer ailleurs.",
+        "Léo n'accepte jamais un chemin de fichier venu du serveur de voix : il reçoit les octets du son et les range lui-même.",
+        "Les octets audio sont vérifiés avant d'être gardés ou lus : ce doit bien être un son.",
+        "Ne jamais recommander de coller dans PowerShell le script d'un outil tiers (irm … | iex) : on donne le Microsoft Store ou le .exe officiel.",
+        "Cloner une voix seulement avec l'accord de la personne. Léo ne touche jamais aux enregistrements de la voix."
+      ],
+      "piege": "La page de VoiceStudio montre une commande irm … | iex : la recopier dans la doc aurait poussé l'utilisateur à lancer un script en ligne.",
+      "exemple": "Séance 22 : docs/VOIX.md donne le Store ou le .exe, et dit de ne pas utiliser la commande PowerShell."
+    },
+    {
+      "agent": "leo-studio",
+      "de": "documentaliste",
+      "regles": [
+        "VoiceStudio est sous AGPL-3.0, mais chaque modèle, voix ou son a sa propre licence : la vérifier avant un usage payé.",
+        "Le modèle par défaut (OmniVoice) est en CC-BY-NC : pas d'usage commercial. Le dire avant une pub ou un travail pour un client.",
+        "Si VoiceStudio est fermé, Léo reprend la voix du navigateur au lieu de s'arrêter."
+      ],
+      "piege": "Penser qu'une appli libre rend la voix générée libre aussi : ce n'est pas vrai pour le modèle par défaut.",
+      "exemple": "Séance 22 : NOTICE et docs/VOIX.md signalent la licence non commerciale du modèle par défaut."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Si gstack est installé, lancer /qa après npm test ; sinon continuer comme avant.",
+        "Vérifier qu'aucun son n'entre dans le dépôt : *.wav, *.ogg et *.opus sont dans .gitignore.",
+        "Tester « Ma voix » avec VoiceStudio fermé : Léo doit reprendre la voix du navigateur sans erreur."
+      ],
+      "piege": "Un enregistrement de voix laissé dans le dossier du dépôt pouvait partir dans un commit.",
+      "exemple": "Séance 22 : .gitignore refuse les sons, et git ls-files ne montre aucun fichier son."
+    }
+  ]
+}
