@@ -675,6 +675,7 @@ html[data-theme=sombre] .pers .idee-outil .ampoule::after{background:#76817b}
 .vitrine .vi-form input{font:inherit;font-size:13.5px;font-weight:400;padding:8px 10px;border-radius:10px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);min-width:0}
 .vitrine .vi-form input:focus{outline:none;border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale)}
 .vitrine .vi-aide{color:var(--doux);font-size:12px}
+.vitrine .vi-attention{margin:0;color:var(--encre);font-size:12.5px;font-weight:600}
 .vitrine .vi-actions{display:flex;flex-wrap:wrap;gap:6px}
 .vitrine .vi-actions .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none}
 .vitrine .vi-actions .btn:hover{background:var(--surface2)}
@@ -2044,11 +2045,12 @@ function dessinerVitrine(p){if(!p?.viCorps)return p;const v=VITRINE;
     lignes.length?el('ul',{class:'vi-lignes'},...lignes.map(l=>texteVitrine('li','',l))):texteVitrine('p','vi-discret','Rien pour l’instant.'),
     v.apercu?texte:'',el('p',{class:'vi-regle'},'Jamais de nom, de texte de mission, de fichier ni de clé.')));
   if(!v.active){
-    const adresse=el('input',{type:'url',name:'adresse',placeholder:'https://exemple.com/bureau',autocomplete:'off',spellcheck:'false'});
-    const jeton=el('input',{type:'password',name:'jeton',autocomplete:'off',spellcheck:'false'});if(typeof v.url==='string')adresse.value=v.url;
+    const adresse=el('input',{type:'url',name:'adresse',placeholder:'https://ton-domaine.example/bureau',autocomplete:'off',spellcheck:'false'});
+    const jeton=el('input',{type:'password',name:'jeton',autocomplete:'new-password',spellcheck:'false'});if(typeof v.url==='string')adresse.value=v.url;
     const allumer=el('button',{class:'btn vert',type:'submit'},'Allumer la vitrine');allumer.disabled=vitrineOccupe;
     const f=el('form',{class:'vi-form'},el('label',{},el('span',{},'Adresse de la vitrine'),adresse),el('label',{},el('span',{},'Jeton'),jeton),
-      el('small',{class:'vi-aide'},'Le jeton se crée avec la commande : leo vitrine jeton'),el('div',{class:'vi-actions'},allumer));
+      el('small',{class:'vi-aide'},'Le jeton se crée avec la commande : leo vitrine jeton'),
+      el('p',{class:'vi-attention'},'Attention : tout le monde verra quand ton PC est allumé et quand tes agents travaillent.'),el('div',{class:'vi-actions'},allumer));
     f.onsubmit=e=>{e?.preventDefault?.();const url=String(adresse.value||'').trim(),j=String(jeton.value||'');jeton.value=''; // le jeton ne reste jamais dans la page
       if(!url||!j){vitrineErreur='Il faut l’adresse de la vitrine et le jeton.';redessinerVitrine();return null}
       return actionVitrine({action:'activer',url,jeton:j},[allumer])};
@@ -2075,7 +2077,7 @@ function suivreVitrine(){if(vitrineOccupe||Date.now()-vitrineLu<30000||![...VITR
 async function actionVitrine(corps,boutons){if(vitrineOccupe)return null;vitrineOccupe=true;vitrineErreur='';boutons.forEach(b=>b.disabled=true);
   const r=await api('vitrine',corps).catch(()=>({erreur:'La demande n’est pas partie. Réessaie.'}));
   vitrineOccupe=false;vitrineLu=Date.now();boutons.forEach(b=>b.disabled=false);
-  if(vitrineValide(r)){VITRINE=r;if(r.erreur&&corps.action==='activer'&&!r.active)vitrineErreur=String(r.erreur).slice(0,200)}
+  if(vitrineValide(r))VITRINE=r;
   else vitrineErreur=String(r?.erreur||'La demande n’est pas partie. Réessaie.').slice(0,200);
   redessinerVitrine();return r}
 /* ---- fin Séance 20 ---- */

@@ -178,8 +178,22 @@ test('Vitrine : tous les postes fixes de Dis Léo sont dans la liste publique', 
   for (const a of tous) assert.ok(S.POSTES_PUBLICS.includes(a.poste), `poste absent : ${a.id} → ${a.poste}`);
 });
 
+test('Vitrine : seuls les sous-agents du dépôt Dis Léo gardent leur poste (liste figée = .claude/agents/*.md)', () => {
+  const fichiers = readdirSync(join(RACINE, '.claude', 'agents')).filter(f => f.endsWith('.md')).map(f => 'sa-' + f.slice(0, -3)).sort();
+  assert.deepEqual([...V.SOUS_AGENTS_DISLEO].sort(), fichiers, 'la liste figée correspond exactement aux fichiers du dépôt');
+  assert.ok(Object.isFrozen(V.SOUS_AGENTS_DISLEO));
+  const equipe = [
+    { id: 'sa-juriste', type: 'sousagent', poste: 'Juriste', service: 'juridique' },           // sous-agent d'un projet à toi
+    { id: 'sa-relecteur', type: 'sousagent', poste: 'Relecteur de code', service: 'qualite' }, // sous-agent du dépôt Dis Léo
+    { id: 'leo-juriste', type: 'interne', poste: 'Juriste', service: 'juridique' },            // agent interne : poste gardé
+  ];
+  const r = V.instantane({ equipe, lignes: [], maintenant: MAINTENANT });
+  assert.deepEqual(r.services.find(s => s.id === 'juridique').postes.map(p => p.poste), ['Agent sur mesure', 'Juriste']);
+  assert.deepEqual(r.services.find(s => s.id === 'qualite').postes.map(p => p.poste), ['Relecteur de code']);
+});
+
 // ---------- Réglages ----------
-const URL_OK = 'https://monsite.example/bureau';
+const URL_OK = 'https://ton-domaine.example/bureau';
 const JETON = 'A'.repeat(20) + '_b-' + 'c'.repeat(20);
 const sansEquipe = { lireEquipe: async () => EQUIPE, lireLignes: () => [] };
 
@@ -188,9 +202,9 @@ test('Vitrine : désactivée par défaut ; activer vérifie l’adresse et le je
   assert.equal(e.active, false); assert.equal(e.url, null); assert.equal(e.jetonPresent, false); assert.equal(e.dernierEtat, 'jamais');
   assert.ok(S.valider(e.apercu).ok, 'l’aperçu est le résumé exact qui partirait');
   const refus = [
-    ['http://monsite.example/bureau', JETON], ['https://moi:mdp@monsite.example/bureau', JETON], ['https://moi@monsite.example/bureau', JETON],
-    ['https://monsite.example/bureau?x=1', JETON], ['https://monsite.example/bureau?', JETON], ['https://monsite.example/bureau#a', JETON],
-    ['ftp://monsite.example', JETON], ['pas une adresse', JETON], ['', JETON], [undefined, JETON],
+    ['http://ton-domaine.example/bureau', JETON], ['https://moi:mdp@ton-domaine.example/bureau', JETON], ['https://moi@ton-domaine.example/bureau', JETON],
+    ['https://ton-domaine.example/bureau?x=1', JETON], ['https://ton-domaine.example/bureau?', JETON], ['https://ton-domaine.example/bureau#a', JETON],
+    ['ftp://ton-domaine.example', JETON], ['pas une adresse', JETON], ['', JETON], [undefined, JETON],
     [URL_OK, 'court'], [URL_OK, 'a'.repeat(31)], [URL_OK, 'a'.repeat(201)], [URL_OK, 'a'.repeat(31) + '!'], [URL_OK, 'a'.repeat(32) + ' b'], [URL_OK, undefined],
   ];
   for (const [url, jeton] of refus) {
@@ -254,6 +268,7 @@ test('Vitrine : l’envoi (POST JSON, jeton en en-tête, pas de redirection, dé
 test('Vitrine : messages d’erreur fixes, jamais le jeton ni la réponse du serveur', async () => {
   V.activer({ url: URL_OK, jeton: JETON });
   const cas = [[401, 'Jeton refusé par la vitrine'], [403, 'Jeton refusé par la vitrine'], [400, 'Résumé refusé par la vitrine'], [429, 'Envoi trop rapproché'],
+    [413, 'Résumé refusé par la vitrine'], [415, 'Résumé refusé par la vitrine'],
     [500, 'Vitrine injoignable'], [302, 'Vitrine injoignable'], [new TypeError(`fetch failed ${JETON} ${URL_OK}/etat`), 'Vitrine injoignable']];
   for (const [statut, message] of cas) {
     const r = await V.envoyer({ fetchFn: fauxFetch(statut), ...sansEquipe });
@@ -262,6 +277,23 @@ test('Vitrine : messages d’erreur fixes, jamais le jeton ni la réponse du ser
     assert.equal(e.dernierEtat, 'erreur'); assert.equal(e.erreur, message);
     assert.ok(!JSON.stringify(e).includes(JETON));
   }
+});
+
+test('Vitrine : journal illisible → tout le monde au repos, l’envoi part quand même', async () => {
+  V.activer({ url: URL_OK, jeton: JETON });
+  const casse = { lireEquipe: async () => EQUIPE, lireLignes: () => { throw new Error('journal abîmé /chemin/secret'); } };
+  const a = await V.apercu({ ...casse, maintenant: MAINTENANT });
+  assert.ok(S.valider(a).ok);
+  assert.equal(a.leo, 'repos');
+  assert.ok(a.services.length > 0, 'l’équipe est bien là');
+  for (const s of a.services) for (const p of s.postes) assert.equal(p.etat, 'repos');
+  const f = fauxFetch(200);
+  assert.deepEqual(await V.envoyer({ fetchFn: f, ...casse }), { ok: true });
+  assert.equal(f.appels.length, 1);
+  assert.ok(!f.appels[0].opts.body.includes('chemin'));
+  // Même chose si la lecture rate en asynchrone.
+  const a2 = await V.apercu({ lireEquipe: async () => EQUIPE, lireLignes: async () => { throw new Error('x'); }, maintenant: MAINTENANT });
+  assert.equal(a2.leo, 'repos');
 });
 
 // ---------- Boucle ----------
@@ -344,7 +376,7 @@ test('Vitrine : commande « leo vitrine » (le jeton se lit sur l’entrée, jam
   const j = await leo(['vitrine', 'jeton']);
   assert.equal(j.code, 0);
   assert.match(j.sortie.split('\n')[0], /^[A-Za-z0-9_-]{43}$/);
-  const refus = await leo(['vitrine', 'activer', 'http://monsite.example/bureau'], JETON + '\n');
+  const refus = await leo(['vitrine', 'activer', 'http://ton-domaine.example/bureau'], JETON + '\n');
   assert.notEqual(refus.code, 0); assert.ok(!refus.sortie.includes(JETON));
   const a = await leo(['vitrine', 'activer', URL_OK], JETON + '\n');
   assert.equal(a.code, 0, a.sortie); assert.ok(!a.sortie.includes(JETON));

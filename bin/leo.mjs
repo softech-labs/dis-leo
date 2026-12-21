@@ -106,7 +106,7 @@ try {
       console.log(V.nouveauJeton());
       console.log('Colle ce jeton chez Cloudflare (secret de ta vitrine), puis : leo vitrine activer <adresse>. Rien n’est enregistré ici.');
     } else if (action === 'activer') {
-      if (!url) throw new Error('Donne l’adresse de ta page vitrine : leo vitrine activer https://monsite.com/bureau');
+      if (!url) throw new Error('Donne l’adresse de ta page vitrine : leo vitrine activer https://ton-domaine.example/bureau');
       V.verifierUrl(url); // on refuse une mauvaise adresse avant de demander le jeton
       if (process.stdin.isTTY) process.stdout.write('Colle le jeton de ta vitrine puis appuie sur Entrée : ');
       const { createInterface } = await import('node:readline');

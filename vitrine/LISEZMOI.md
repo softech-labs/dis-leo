@@ -7,7 +7,7 @@ Comment ça marche, en très simple :
 
 1. Sur le PC, Léo fabrique un petit résumé du bureau (qui travaille, qui est en réunion, qui se repose).
 2. Toutes les 30 s à 2 min, il l'envoie au service Cloudflare, avec un jeton secret.
-3. Le service garde le dernier résumé et le montre sur la page `/bureau` (par exemple `https://ton-domaine.com/bureau`).
+3. Le service garde le dernier résumé et le montre sur la page `/bureau` (par exemple `https://ton-domaine.example/bureau`).
 4. Si le PC ne donne plus de nouvelles depuis 5 min, la page affiche « Bureau fermé » et l'heure de la dernière activité.
 
 ## Les fichiers
@@ -77,14 +77,26 @@ Toutes les commandes se tapent dans le dossier `vitrine`.
    Wrangler affiche l'adresse du service, du genre `https://bureau-softech.<ton-compte>.workers.dev`.
 7. **Tester sur l'adresse workers.dev**
    Ouvre cette adresse suivie de `/bureau`. Tu dois voir « Bureau fermé » (normal : le PC n'a encore rien envoyé).
-8. **Seulement quand tout va bien : brancher ton domaine (ex. `ton-domaine.com/bureau`)**
-   Dans `wrangler.toml`, enlève les `#` devant le bloc `routes`, remplace `ton-domaine.com` par ton domaine
-   (route `ton-domaine.com/bureau*`), puis relance `npx wrangler deploy`. Le domaine doit être géré par Cloudflare.
+8. **Seulement quand tout va bien : brancher ton domaine (ex. `ton-domaine.example/bureau`)**
+   Dans `wrangler.toml`, enlève les `#` devant le bloc `routes`, remplace `ton-domaine.example` par ton domaine
+   (route `ton-domaine.example/bureau*`), puis relance `npx wrangler deploy`. Le domaine doit être géré par Cloudflare.
 9. **Activer l'envoi sur le PC**
    ```
-   leo vitrine activer https://ton-domaine.com/bureau
+   leo vitrine activer https://ton-domaine.example/bureau
    ```
    (ou l'adresse workers.dev suivie de `/bureau` si tu n'as pas fait l'étape 8).
+   Léo te demande alors le jeton : colle **le même jeton qu'à l'étape 5** puis appuie sur Entrée.
+   Plus simple : dans le tableau de Léo, panneau « Vitrine en ligne », remplis l'adresse et le jeton,
+   puis clique sur « Allumer la vitrine ».
+
+## À savoir avant d'allumer
+
+- La page montre presque en direct quand ton PC est allumé et quand tes agents travaillent.
+  Un inconnu peut donc deviner quand tu n'es pas là. Allume-la seulement si ça te va.
+- Le cache de Cloudflare ne marche pas sur l'adresse `*.workers.dev` : chaque visite relit la base.
+  Pour une page publique, utilise ton propre domaine (étape 8).
+- Contre les abus, tu peux ajouter chez Cloudflare une règle de limitation de débit (« Rate limiting », gratuite)
+  sur `ton-domaine.example/bureau*`.
 
 ## Combien ça coûte : 0 €
 
@@ -106,7 +118,7 @@ toutes les 10 s (sinon réponse 429).
 
 1. Crée un nouveau jeton sur le PC : `leo vitrine jeton`.
 2. `npx wrangler secret put JETON_VITRINE` et colle le nouveau jeton.
-3. Sur le PC, redonne-le à Léo : `leo vitrine activer https://ton-domaine.com/bureau` puis colle le nouveau jeton.
+3. Sur le PC, redonne-le à Léo : `leo vitrine activer https://ton-domaine.example/bureau` puis colle le nouveau jeton.
 
 L'ancien jeton ne marche plus dès que le nouveau secret est posé.
 
@@ -125,6 +137,6 @@ L'ancien jeton ne marche plus dès que le nouveau secret est posé.
 
 - Le dépôt d'un résumé (`POST /bureau/etat`) exige `Authorization: Bearer <jeton>` ; la comparaison ne laisse
   pas deviner le jeton par le temps de réponse.
-- Corps limité à 8 Ko, JSON seulement, forme vérifiée champ par champ, aucun écho du contenu reçu.
+- Corps limité à 20 Ko, JSON seulement, forme vérifiée champ par champ, aucun écho du contenu reçu.
 - La page a une politique de sécurité stricte (CSP avec nonce, aucune ressource externe, aucune fenêtre intégrée).
 - Pas de CORS sur le dépôt : un autre site ne peut pas envoyer à ta place depuis un navigateur.

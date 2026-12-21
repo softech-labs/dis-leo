@@ -3,7 +3,7 @@
 // Le script ne fait que LIRE etat.json et dessine avec textContent / createElement.
 // Toute valeur inconnue reçue est ignorée (mêmes listes fermées que schema.mjs).
 
-import { SERVICES_PUBLICS, ETATS, POSTES_PUBLICS } from './schema.mjs';
+import { SERVICES_PUBLICS, ETATS, POSTES_PUBLICS, VERSION, MAX_POSTES_PAR_SERVICE, DUREE_CACHE_S } from './schema.mjs';
 
 // Les noms affichés des pièces (fixes, dans l'ordre de SERVICES_PUBLICS).
 export const NOMS_SERVICES = Object.freeze({
@@ -15,11 +15,15 @@ export const NOMS_SERVICES = Object.freeze({
   admin: 'Administration et finances',
   qualite: 'Qualité et sécurité',
   juridique: 'Juridique',
-  conseil: 'Conseil IA',
+  conseil: 'Conseillers IA',
 });
 
 // Rend un texte sûr pour du HTML (uniquement pour nos propres textes fixes).
 const echapper = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Après combien de lectures ratées de suite le bandeau dit « Vitrine injoignable pour le moment ».
+export const ECHECS_AVANT_ALERTE = 3;
+export const TEXTE_INJOIGNABLE = 'Vitrine injoignable pour le moment';
+
 // Données fixes injectées dans le script : « < » neutralisé pour ne jamais fermer la balise.
 const pourScript = v => JSON.stringify(v).replace(/</g, '\\u003c');
 
@@ -71,7 +75,12 @@ function script() {
   var ETATS = ${pourScript(ETATS)};
   var POSTES = ${pourScript(POSTES_PUBLICS)};
   var TEXTE_ETAT = { repos: 'au repos', travail: 'au travail', reunion: 'en réunion' };
-  var DELAI = 20000;
+  var VERSION = ${pourScript(VERSION)};
+  var MAX_POSTES = ${pourScript(MAX_POSTES_PAR_SERVICE)};
+  var DELAI = ${pourScript(DUREE_CACHE_S * 1000)};
+  var ECHECS_MAX = ${pourScript(ECHECS_AVANT_ALERTE)};
+  var INJOIGNABLE = ${pourScript(TEXTE_INJOIGNABLE)};
+  var echecs = 0;
   var adresse = location.pathname.replace(/\\/+$/, '') + '/etat.json';
   var minuteur = null;
   var bandeau = document.getElementById('bandeau');
@@ -114,8 +123,9 @@ function script() {
     if (!enfants.length) { var vide = el('li', 'vide', 'Personne pour l’instant'); enfants.push(vide); }
     liste.replaceChildren.apply(liste, enfants);
   }
+  // Renvoie false si la réponse n'a pas la bonne forme (comptée comme une lecture ratée).
   function dessiner(d) {
-    if (!d || typeof d !== 'object' || d.v !== 1 || typeof d.ouvert !== 'boolean' || !Array.isArray(d.services)) return;
+    if (!d || typeof d !== 'object' || d.v !== VERSION || typeof d.ouvert !== 'boolean' || !Array.isArray(d.services)) return false;
     var quand = null;
     if (typeof d.derniereActivite === 'string') {
       var t = new Date(d.derniereActivite);
@@ -134,18 +144,21 @@ function script() {
       if (!s || typeof s !== 'object' || !connu(ORDRE, s.id) || parService[s.id] || !Array.isArray(s.postes)) return;
       parService[s.id] = s.postes.filter(function (p) {
         return p && typeof p === 'object' && connu(POSTES, p.poste) && connu(ETATS, p.etat);
-      }).slice(0, 30).map(function (p) { return { poste: p.poste, etat: d.ouvert ? p.etat : 'repos' }; });
+      }).slice(0, MAX_POSTES).map(function (p) { return { poste: p.poste, etat: d.ouvert ? p.etat : 'repos' }; });
     });
     ORDRE.forEach(function (id) { dessinerPiece(id, parService[id] || []); });
+    return true;
   }
   function charger() {
     clearTimeout(minuteur);
     minuteur = null;
     fetch(adresse, { cache: 'no-store', credentials: 'omit' })
       .then(function (r) { if (!r.ok) throw new Error('statut'); return r.json(); })
-      .then(dessiner)
+      .then(function (d) { if (!dessiner(d)) throw new Error('forme'); echecs = 0; })
       .catch(function () {
-        if (bandeau.className.indexOf('ouvert') === -1) bandeau.textContent = 'Bureau injoignable pour le moment';
+        // Une lecture ratée ne change rien ; au bout de 3 de suite, on prévient (le premier succès efface l'alerte).
+        echecs++;
+        if (echecs >= ECHECS_MAX) { bandeau.textContent = INJOIGNABLE; bandeau.className = 'bandeau ferme'; }
       })
       .then(function () { if (!document.hidden) minuteur = setTimeout(charger, DELAI); });
   }
