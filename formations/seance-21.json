@@ -1,0 +1,42 @@
+{
+  "seance": 21,
+  "date": "2026-12-21",
+  "sujet": "Nouveau design du tableau : menu vert à gauche, accueil avec le bureau vivant (vrais agents, vrai état), cartes et discussion restylées",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Le design se choisit sur des maquettes que le patron voit et compare : on ne code qu'après son choix.",
+        "Une maquette trop simple fait perdre une séance : montrer tout de suite de la lumière, de la profondeur et des personnages qui bougent.",
+        "Les vrais personnages 3D viennent de l'atelier 3D : le design leur garde une place, il ne les invente pas."
+      ],
+      "piege": "Les premières maquettes de la séance 21 étaient plates : le patron les a refusées (« trop basique »).",
+      "exemple": "Séance 21 : trois maquettes, puis une version « C enrichie » validée avant d'écrire une ligne de code."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "L'état « au travail / au repos » de l'accueil et celui de la vitrine doivent donner la même réponse sur le même journal : un test les compare.",
+        "Vérifier chaque largeur d'écran : grand PC, écran moyen (menu en icônes), mode Discuter, téléphone.",
+        "Un message affiché par défaut ne doit pas mentir : « … » tant que le journal n'a pas répondu, « Rien de neuf » seulement s'il a répondu vide.",
+        "Quand deux devs touchent le même fichier, relire la page réunie : largeurs, chevauchements, visionneuse, z-index.",
+        "Texte blanc sur une scène claire : vérifier le contraste à l'endroit le plus clair du voile."
+      ],
+      "piege": "L'accueil disait « au repos » dès qu'un agent écrivait une ligne de tour de table, alors qu'il travaillait encore.",
+      "exemple": "Séance 21 : etatsAgents reprend les listes travail/repos et la fenêtre de 30 min de vitrine.instantane."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Ce que tape l'utilisateur pour lancer une mission ne s'affiche jamais sur l'écran d'accueil (visible en partage d'écran).",
+        "Les textes du journal passent par textContent, sont masqués (clés, jetons) et coupés par caractère entier.",
+        "Une image d'avatar n'est acceptée qu'en https ou en chemin local simple (/x, jamais //hote ni /\\hote)."
+      ],
+      "piege": "Le début de la demande de mission apparaissait dans « Ce qui vient de se passer ».",
+      "exemple": "Séance 21 : mission-debut et claude-debut s'affichent sans texte (« lance une mission »)."
+    }
+  ]
+}
