@@ -113,7 +113,7 @@ Build the installer (on Windows): `npm run installateur` creates `dist/DisLeo-Se
 
 ### Your data
 
-Everything is in `~/.disleo` (or in `DISLEO_DIR`). The old `~/.mandat` folder is renamed automatically. Your settings and secrets are kept there **in plain text**, on your PC: `config.json` (settings, Gmail OAuth client, Postiz key), `cles.json` (online brain keys), `courriel.json` (IMAP app password), `gmail.json` (Gmail sign-in token), `mcp.json` (MCP key). They never go into the repository. Do not sync this folder, do not share it and do not put it in git.
+Everything is in `~/.disleo` (or in `DISLEO_DIR`). The old `~/.mandat` folder is renamed automatically. Your settings and secrets are kept there **in plain text**, on your PC: `config.json` (settings, Gmail OAuth client, Postiz key), `cles.json` (online brain keys), `courriel.json` (IMAP app password), `gmail.json` (Gmail sign-in token), `mcp.json` (MCP key). They never go into the repository. Do not sync this folder, do not share it and do not put it in git. If you turn on the public showcase (`leo vitrine`, off by default), only its small summary leaves your PC (who is working, department by department, never a name, text, file or key), to your own Cloudflare service; the token stays in `vitrine.json`. Setup: [`vitrine/LISEZMOI.md`](vitrine/LISEZMOI.md) (in French).
 
 On first launch, Léo creates `config.json`:
 
