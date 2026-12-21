@@ -1,0 +1,44 @@
+{
+  "seance": 19,
+  "date": "2026-12-21",
+  "sujet": "Bureau Softech : les agents proposent des outils gratuits vérifiés (licence et source officielle), en cartes que l'utilisateur valide",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Un agent ne propose qu'un outil de la liste vérifiée : jamais un outil inventé, jamais un lien trouvé au hasard.",
+        "Au plus 2 propositions d'outils par mission : trop de cartes fatiguent l'utilisateur.",
+        "Un outil refusé (« Non merci ») n'est plus jamais reproposé.",
+        "La proposition dit pourquoi l'outil aide, en une phrase simple, sans lien ni chemin de fichier.",
+        "Rien ne s'installe sans le oui de l'utilisateur sur la carte de cet outil : « Tout accepter » ne compte pas."
+      ],
+      "piege": "L'ancienne boutique écrivait l'outil conseillé par une IA dans le catalogue avant le oui : il devenait installable par un autre bouton.",
+      "exemple": "Séance 19 : la fiche attend sur la carte et n'est écrite qu'après le oui, seulement si l'outil n'est pas déjà au catalogue."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Un nom d'outil se compare après avoir remplacé 0→o, 1→l, 3→e, 5→s, enlevé les accents et changé les lettres cyrilliques ou grecques qui ressemblent aux latines.",
+        "On installe toujours la fiche du catalogue de base : jamais la commande, le lien ou l'identifiant winget fournis par celui qui propose.",
+        "Le lien d'un outil et sa source officielle doivent être sur le même domaine.",
+        "Pour un outil MCP conseillé de l'extérieur : npx ou uvx avec un seul paquet, jamais python -m, docker --privileged ou un dossier monté.",
+        "Le texte d'une proposition perd ses caractères invisibles, ses liens et ses chemins avant d'être montré."
+      ],
+      "piege": "« Оllama » avec un O cyrillique s'affiche comme Ollama mais n'est pas Ollama.",
+      "exemple": "Séance 19 : ce nom est écarté et le journal note « Le nom ressemble à un vrai outil, mais ce n'en est pas un. »"
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Essaie les noms piégés : homoglyphes, espaces invisibles, texte de droite à gauche, 100 000 caractères, __proto__.",
+        "Vérifie que « Tout accepter » saute les cartes d'outils proposés et les conseils d'une IA extérieure.",
+        "Un faux installeur passé en paramètre remplace la vraie installation : aucun test ne lance winget, npx ou ollama."
+      ],
+      "piege": "Une fiche modifiée sur la carte faisait une exception : Léo l'apprenait comme une panne.",
+      "exemple": "Séance 19 : elle donne maintenant un refus calme, « Fiche de l'outil incohérente : je n'installe rien. »"
+    }
+  ]
+}
