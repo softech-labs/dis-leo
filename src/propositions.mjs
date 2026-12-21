@@ -21,7 +21,7 @@ import { nettoyer } from './journal.mjs';
 // id du catalogue → licence (identifiant SPDX, ou « Propriétaire (gratuit) »), source officielle (https)
 // où la licence a été lue, domaines où le lien du catalogue a le droit d'être, et la commande
 // d'installation telle qu'elle a été vérifiée (si le catalogue change, l'outil n'est plus proposable
-// tant que quelqu'un n'a pas revérifié). Vérifié le 21 déc. 2026, sur la page citée dans « source ».
+// tant que quelqu'un n'a pas revérifié). Vérifié le 21 déc. 2026, sur la page citée dans « source » (VoiceStudio ajouté en séance 22, le même jour).
 // Pas dans le registre (licence non confirmée sur une source officielle, ou pas entièrement gratuit) :
 // jan, inkscape, kdenlive, qwen35-4b, qwen35-9b, office-mcp (licence FSL + Microsoft 365 payant), et tous les freemium.
 export const REGISTRE = Object.freeze({
@@ -36,6 +36,7 @@ export const REGISTRE = Object.freeze({
   krita: { licence: 'GPL-3.0', source: 'https://krita.org/en/about/license/', installation: 'winget install --id KDE.Krita' },
   gimp: { licence: 'GPL-3.0-or-later', source: 'https://www.gimp.org/docs/userfaq.html', installation: null },
   comfyui: { licence: 'GPL-3.0', source: 'https://github.com/Comfy-Org/ComfyUI', installation: null },
+  voicestudio: { licence: 'AGPL-3.0', source: 'https://github.com/debpalash/VoiceStudio', installation: null },
   ffmpeg: { licence: 'LGPL-2.1-or-later (GPL-2.0-or-later avec les options GPL)', source: 'https://www.ffmpeg.org/legal.html', installation: 'winget install --id Gyan.FFmpeg' },
   obs: { licence: 'GPL-2.0-or-later', source: 'https://github.com/obsproject/obs-studio', domaines: ['obsproject.com'], installation: 'winget install --id OBSProject.OBSStudio' },
   vscode: { licence: 'Propriétaire (gratuit)', source: 'https://code.visualstudio.com/license', installation: 'winget install --id Microsoft.VisualStudioCode' },
@@ -201,6 +202,8 @@ export function proposerOutil({ agent, outil, pourquoi } = {}, deps = {}) {
 // ---------- Depuis les « MANQUE : … » d'une mission ----------
 // Mots-clés simples → un outil du registre. Le premier mot reconnu l'emporte.
 export const MOTS_OUTILS = Object.freeze([
+  // « Ma voix » seulement quand on veut LIRE ou PARLER avec sa voix clonée (pas « voix off », pas « à voix haute »).
+  [/(lire|parler|lise|parle)\b.{0,20}ma voix|voix clon|clon\w* (de )?ma voix/i, 'voicestudio'],
   [/navigat|site web|sites web|page web|pages web|formulaire|naviguer/i, 'playwright-mcp'],
   [/\b3d\b|blender|mod[ée]lisation/i, 'blender'],
   [/enregistr\w* (l'|l’)?[ée]cran|capture vid[ée]o|\bstream|en direct/i, 'obs'],

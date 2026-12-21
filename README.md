@@ -68,6 +68,10 @@ Relancer `DisLeo-Setup.exe` met Léo à jour. Pour le retirer : Paramètres > Ap
 
 L'installateur n'est pas encore signé. Windows peut afficher « Windows a protégé votre ordinateur » : clique sur « Informations complémentaires », puis « Exécuter quand même ».
 
+## Parler avec ta voix (VoiceStudio, optionnel)
+
+Léo peut lire ses réponses avec ta voix, grâce à VoiceStudio, une appli gratuite qui tourne sur ton PC (Windows 10/11). Tu l'installes toi-même (Microsoft Store ou `.exe` officiel), tu crées ta voix, puis dans Léo : Paramètres → « Ma voix » → coche « Activer ma voix », choisis ta voix, Essayer ; puis allume le haut-parleur « Lire les réponses à voix haute » à côté de la zone de saisie. Tout reste sur ton PC. Attention : le modèle de voix par défaut n'est pas permis pour un usage commercial. Pas à pas : [docs/VOIX.md](docs/VOIX.md).
+
 ---
 
 ## Pour les développeurs
@@ -141,7 +145,7 @@ Réunions : sur la page « Mon entreprise », le bouton « Réunir l’équipe �
 
 Animations : chaque service est une petite pièce (fenêtre, objet du métier, lampe). La lampe s'allume et le voyant dit « Au travail » quand quelqu'un y travaille ; au repos, l'écran se met en veille, une tasse fume et le voyant dit « Au repos ». Pendant une réunion, l'équipe s'assoit autour d'une table, celui qui parle a sa bulle et le secrétaire écrit dans son carnet ; « Passer » montre tout de suite le compte rendu. Si ton système demande moins d'animations, tout reste immobile.
 
-Outils proposés : quand un agent écrit qu'un outil lui a manqué (sa ligne « MANQUE »), il peut te proposer un outil gratuit, au plus 2 par mission. Il ne choisit que dans une liste vérifiée de 17 outils, chacun avec sa licence et sa source officielle écrites dans [`src/propositions.mjs`](src/propositions.mjs). Un nom qui ressemble à un vrai outil sans en être un (0llama, lettre cyrillique…) est écarté et noté au journal. La carte montre qui propose, pourquoi, la licence en mots simples et la source officielle ; « Oui, installer » lance l'installation, « Non merci » ne fait rien et l'outil n'est plus reproposé. « Tout accepter » ne touche jamais ces cartes. Routes : `GET /api/agents/outils`, `POST /api/agents/outils/proposer` `{ agent, outil, pourquoi }`.
+Outils proposés : quand un agent écrit qu'un outil lui a manqué (sa ligne « MANQUE »), il peut te proposer un outil gratuit, au plus 2 par mission. Il ne choisit que dans une liste vérifiée de 18 outils, chacun avec sa licence et sa source officielle écrites dans [`src/propositions.mjs`](src/propositions.mjs). Un nom qui ressemble à un vrai outil sans en être un (0llama, lettre cyrillique…) est écarté et noté au journal. La carte montre qui propose, pourquoi, la licence en mots simples et la source officielle ; « Oui, installer » installe l'outil (winget, npx ou uvx) ; pour un outil sans installation automatique (GIMP, ComfyUI, VoiceStudio), Léo ouvre seulement sa page officielle et c'est toi qui installes. « Non merci » ne fait rien et l'outil n'est plus reproposé. « Tout accepter » ne touche jamais ces cartes. Routes : `GET /api/agents/outils`, `POST /api/agents/outils/proposer` `{ agent, outil, pourquoi }`.
 
 Vitrine : une page publique (par exemple `https://ton-domaine.example/bureau`) montre ton bureau en direct : pour chaque service, quels postes travaillent, se reposent ou sont en réunion. Elle est éteinte par défaut ; avant de l'allumer, le panneau « Vitrine » du tableau te prévient que tout le monde verra quand ton PC est allumé et quand tes agents travaillent. C'est le PC qui envoie, le site ne commande rien : un petit résumé toutes les 30 s s'il a changé, sinon un signal toutes les 2 min (au plus un envoi toutes les 10 s). Sans nouvelles depuis 5 min, la page affiche « Bureau fermé ». Le résumé ne prend que des mots d'une liste fermée ([`vitrine/schema.mjs`](vitrine/schema.mjs)) : aucun nom, aucun texte de mission, aucun fichier, aucune clé ; un agent que tu as créé ou le sous-agent d'un de tes projets s'affiche « Agent sur mesure ». Commandes : `leo vitrine` (état et aperçu de ce qui partirait), `leo vitrine jeton` (nouveau jeton secret), `leo vitrine activer <adresse>` (puis colle le jeton), `leo vitrine couper`. Mise en ligne chez Cloudflare (gratuit) pas à pas : [`vitrine/LISEZMOI.md`](vitrine/LISEZMOI.md).
 
@@ -200,6 +204,8 @@ npm run eval      # note Léo sur 30 demandes types, sans réseau ni IA
 ```
 
 La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) lance `npm test` sous Ubuntu et Windows, avec Node 22 et 24, à chaque envoi sur `main` et à chaque pull request.
+
+Option pour ceux qui codent avec Claude Code ou Codex : [gstack](docs/GSTACK.md) (gratuit, MIT) ajoute `/qa`, `/review` et `/careful` au circuit qualité. Sans gstack, rien ne change.
 
 `npm run eval` travaille dans un dossier temporaire et écrit `eval/resultats/derniere.json` ; `npm run eval -- --garder <nom>` garde aussi la note. C'est une note, pas un test : certains cas peuvent échouer. On ne modifie jamais un cas pour le faire passer.
 

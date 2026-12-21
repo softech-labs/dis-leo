@@ -900,6 +900,18 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 .ravi{display:none}
 #lion.joie .ravi{display:inline}#lion.joie .yeux{display:none}
 #lion.pointe .tete{animation:none;transform:rotate(12deg)}
+/* Séance 22 : ma voix (blanc, gris clair, vert) */
+.ma-voix .mv-ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.ma-voix .mv-inter{display:inline-flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.ma-voix .mv-inter input{width:18px;height:18px;accent-color:var(--vert);cursor:pointer}
+.ma-voix .mv-etat{margin:0 0 4px;font-size:13.5px;color:var(--encre)}
+.ma-voix .mv-etat.pret{color:var(--vert)}
+.ma-voix .mv-aide{margin:0 0 10px;font-size:13px;color:var(--doux)}
+.ma-voix select{font:inherit;font-size:13.5px;padding:7px 9px;border-radius:10px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);max-width:280px}
+.ma-voix .mv-essai{border:1px solid var(--vert);background:var(--surface);color:var(--vert);border-radius:99px;padding:6px 14px;font-size:13px;cursor:pointer}
+.ma-voix .mv-essai:hover{background:var(--vert-pale)}
+.ma-voix [disabled]{opacity:.55;cursor:not-allowed}
+/* fin Séance 22 : ma voix */
 /* Séance 21 : accueil vivant */
 /* La grande scène du bureau en haut de l'accueil : décor fixe, vrais agents, vrai état (journal du bureau). */
 .accueil{--b21-m1:#f4f1ea;--b21-m2:#e6e1d6;--b21-c1:#bfe3f1;--b21-c2:#f6e8cf;--b21-c3:#f9d8b8;--b21-ville:#9fb9bf;--b21-cadre:#d9d2c4;--b21-s1:#cfa77c;--b21-s2:#9c7148;--b21-l1:rgba(255,247,230,.9);--b21-pot:#e8e3d9;--b21-jour:1;--b21-nuit:0;--b21-bois:#d2a674;--b21-bois2:#9c7248;--b21-ecran-off:#2c3a33;--b21-moniteur:#d8dde0;--b21-etiquette:rgba(255,255,255,.95);--b21-etiquette-txt:#15201a;margin:0 0 22px}
@@ -1179,7 +1191,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
-const api=(c,b)=>fetch('/api/'+c,{method:b?'POST':'GET',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+const api=(c,b,o)=>fetch('/api/'+c,{method:b?'POST':'GET',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined,signal:o?.signal}).then(r=>r.json());
 const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils conseillés par les IA',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills',projets:'Projets',reunion:'Réunions','outils-proposes':'Outils proposés par l’équipe'};
 const RESEAU={'bonne':'Bonne connexion','lente':'Connexion lente · petits lots','hors-ligne':'Hors ligne · actions en file'};
 const reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1373,7 +1385,7 @@ async function montrer(id){
 /* ================= DISCUSSION ================= */
 const fil=$('#fil');
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
-async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);lireAVoixHaute(texte||'');await parler(bulle('lion'),texte||'…');
+async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);parlerLeo(texte||'');await parler(bulle('lion'),texte||'…');
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
     {const d=illus(guide.illustration,guide.donnees);if(d)g.append(d)}
@@ -1727,7 +1739,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   const bloc=(id,titre,aide,...c)=>el('section',{class:'pp-bloc',id:'p-'+id},el('h2',{},titre),aide?el('p',{class:'aide'},aide):'',...c);
   const h3=(t,m='16px 0 6px')=>el('h3',{style:`font-size:14px;margin:${m}`},t);
   const w=el('div',{class:'pp'},el('h1',{},'Paramètres'),el('p',{class:'sous'},'Tout ce qui fait Léo : sa mémoire, sa façon de réfléchir, ses cerveaux, ses skills et tes comptes connectés.'),
-    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
+    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['voix','Ma voix'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
   // Mémoire
   const lecons=el('div',{},...(d.memoire.lecons.length?d.memoire.lecons.map(l=>el('div',{class:'lecon'},el('span',{},l.texte,el('small',{},`${l.source==='correction'?'Correction':'Dicté'} · ${quandLisible(l.quand)}${l.fois>1?` · rappelé ${l.fois} fois`:''}${l.relue?` · relu ${l.relue} fois`:''}`)),el('button',{title:'Oublier','aria-label':'Oublier',onclick:async e=>{await fetch('/api/memoire/lecon/'+l.id,{method:'DELETE',headers:{'x-mandat':JETON}});e.target.closest('.lecon').remove()}},'×'))):[el('small',{},'Léo n’a encore rien retenu. Dis-lui « retiens que… ».')]));
   const ap=el('input',{placeholder:'Apprends quelque chose à Léo : « je facture toujours en FCFA »'});
@@ -1768,6 +1780,8 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   w.append(bloc('connecteurs','Connecteurs','Branche tes comptes : Léo prépare, programme et gère en pro. Rien n’est publié ni envoyé sans ton oui, carte par carte.',
     ...fam.flatMap(f=>[h3(f,'12px 0 8px'),el('div',{class:'co-grille'},...d.connecteurs.filter(c=>c.famille===f).map(c=>{const co=el('div',{class:'co'},el('b',{},c.nom,' ',c.branche?el('span',{class:'badge ok'},c.compte?'Branché : '+c.compte:'Branché via '+c.via):el('span',{class:'badge'},'À brancher')),el('p',{},c.fait),
       el('div',{class:'voies'},...c.voiesDetail.map(v=>el('button',{class:'btn'+(v.pret||v.id==='partage'?'':' vert'),type:'button',onclick:()=>brancherVoie(v,co,c)},v.id==='partage'?'Comment ça marche':v.id==='direct'?'Connexion directe':(v.pret?'✓ ':'Via ')+v.nom))));return co}))])));
+  // Ma voix (séance 22)
+  w.append(blocMaVoix());
   // Sécurité
   w.append(bloc('securite','Sécurité et confidentialité','',el('div',{class:'md'},el('ul',{},...['Tout reste sur ton PC (dossier .disleo) : discussions, mémoire, skills, projets.','Aucune clé ni aucun mot de passe n’est envoyé à une IA ni gardé en clair dans la mémoire.','Léo ne publie, n’envoie, ne supprime et ne paie jamais rien sans ton oui.','Chaque rangement s’annule avec « remets comme avant ».','Chaque skill et chaque connecteur passe le banc d’essai avant d’être installé.'].map(t=>el('li',{},t))))));
   // Journal : les problèmes notés par Léo (rien ne quitte le PC)
@@ -2100,7 +2114,80 @@ function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne 
   reco.onerror=e=>{if(e.error==='not-allowed')dire('Autorise le micro pour Léo (icône dans la barre d’adresse), puis réessaie.','desole');else if(e.error!=='no-speech'&&e.error!=='aborted')dire('Le micro a eu un souci : '+e.error,'desole')};
   reco.onend=()=>{ecoute=false;b.classList.remove('ecoute');$('#saisie').placeholder='Parle à Léo…';const t=$('#saisie').value.trim();if(final.trim()&&t){voixLeo=voixLeo||false;envoyer(t)}};
   reco.start()}
-{const v=$('#bVoix');const maj=()=>{v.classList.toggle('actif',voixLeo);v.title=voixLeo?'Léo lit ses réponses (cliquer pour couper)':'Lire les réponses à voix haute'};maj();v.onclick=()=>{voixLeo=!voixLeo;try{localStorage.setItem('leo-voix',voixLeo?'oui':'non')}catch{};if(!voixLeo)speechSynthesis?.cancel();maj();if(voixLeo)lireAVoixHaute('D’accord, je te lis mes réponses.')}}
+{const v=$('#bVoix');const maj=()=>{v.classList.toggle('actif',voixLeo);v.title=voixLeo?'Léo lit ses réponses (cliquer pour couper)':'Lire les réponses à voix haute'};maj();v.onclick=()=>{voixLeo=!voixLeo;try{localStorage.setItem('leo-voix',voixLeo?'oui':'non')}catch{};if(!voixLeo){speechSynthesis?.cancel();arreterMaVoix()}maj();if(voixLeo)parlerLeo('D’accord, je te lis mes réponses.')}}
+/* ---- Séance 22 : ma voix ---- */
+// Léo lit ses messages avec la voix de l'utilisateur, créée dans VoiceStudio sur son PC.
+// La page ne parle qu'au serveur de Léo (/api/voix…), jamais directement à VoiceStudio.
+// Si VoiceStudio ne répond pas, Léo reprend la voix du navigateur, sans message bloquant.
+const MA_VOIX={active:(()=>{try{return localStorage.getItem('leo-ma-voix')==='oui'}catch{return false}})(),audio:null,enCours:'',tour:0,arret:null};
+function garderMaVoix(oui){MA_VOIX.active=!!oui;try{localStorage.setItem('leo-ma-voix',oui?'oui':'non')}catch{}}
+// Au-delà de 2000 caractères : on coupe à la dernière fin de phrase (. ! ? ou retour à la ligne), sinon au dernier espace.
+function texteAVoix(t){let s=String(t||'').replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').replace(/[^\S\n]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
+  if(s.length>2000){let fin=0;for(const m of s.slice(0,2001).matchAll(/[.!?](?=\s)|\n/g))fin=m[0]==='\n'?m.index:m.index+1;
+    if(fin>0)s=s.slice(0,fin);else{const e=s.lastIndexOf(' ',2000);s=s.slice(0,e>0?e:2000)}}
+  return s.replace(/\s+/g,' ').trim()}
+function arreterMaVoix(){MA_VOIX.tour++;MA_VOIX.enCours='';const c=MA_VOIX.arret;MA_VOIX.arret=null;if(c)try{c.abort()}catch{};const a=MA_VOIX.audio;if(a){a.onerror=null;a.onended=null;try{a.pause();a.currentTime=0}catch{}}}
+// Demande le fichier au serveur puis le joue avec un seul élément <audio> réutilisé.
+async function lireAvecMaVoix(t){const texte=texteAVoix(t);if(!texte)return{ok:false,message:'Rien à lire.'};
+  if(MA_VOIX.enCours===texte)return{ok:true,deja:true};
+  arreterMaVoix();if('speechSynthesis'in window)speechSynthesis.cancel();
+  const tour=MA_VOIX.tour;MA_VOIX.enCours=texte;
+  const arret='AbortController'in window?new AbortController():null;MA_VOIX.arret=arret;
+  const r=await api('voix/lire',{texte},arret?{signal:arret.signal}:undefined).catch(()=>null);
+  if(tour!==MA_VOIX.tour)return{ok:true,deja:true};
+  MA_VOIX.enCours='';MA_VOIX.arret=null;
+  if(!r||r.ok!==true||typeof r.chemin!=='string'||!r.chemin)return{ok:false,message:r&&typeof r.message==='string'?r.message:''};
+  const a=MA_VOIX.audio||(MA_VOIX.audio=document.createElement('audio'));a.preload='auto';
+  return new Promise(fin=>{a.onerror=()=>{a.onerror=null;fin({ok:false,message:''})};
+    a.src=lienFichier(r.chemin);a.play().then(()=>fin({ok:true}),()=>{a.onerror=null;fin({ok:false,message:''})})})}
+// Point d'entrée de dire() : sans « Ma voix », rien ne change (voix du navigateur).
+function parlerLeo(t){if(!voixLeo||!MA_VOIX.active){lireAVoixHaute(t);return}
+  lireAvecMaVoix(t).then(r=>{if(!r.ok)lireAVoixHaute(t)},()=>lireAVoixHaute(t))}
+// Réglages : section « Ma voix ». L'état n'est chargé que quand la section s'affiche.
+function blocMaVoix(){
+  const coche=el('input',{type:'checkbox',disabled:''});coche.checked=MA_VOIX.active;
+  const inter=el('label',{class:'mv-inter'},coche,'Activer ma voix');
+  const etat=el('p',{class:'mv-etat',role:'status','aria-live':'polite'});etat.textContent='Je regarde si VoiceStudio est ouvert…';
+  const aide=el('p',{class:'mv-aide',hidden:''});
+  const choix=el('select',{'aria-label':'Choisir ma voix',disabled:''});
+  const defaut=el('option',{value:''});defaut.textContent='Voix par défaut';choix.append(defaut);
+  const essai=el('button',{type:'button',class:'mv-essai',disabled:''});essai.textContent='Essayer';
+  const s=el('section',{class:'pp-bloc ma-voix',id:'p-voix'},el('h2',{},'Ma voix'),
+    el('p',{class:'aide'},'Léo peut lire ses messages avec ta propre voix, créée dans VoiceStudio sur ton PC. Rien ne part sur internet.'),
+    el('div',{class:'mv-ligne'},inter),etat,aide,el('div',{class:'mv-ligne'},choix,essai));
+  // conseil « Installe VoiceStudio » : seulement quand VoiceStudio n'est pas disponible.
+  const montrerEtat=(texte,pret,conseil)=>{etat.textContent=String(texte||'');etat.classList.toggle('pret',!!pret);aide.textContent=conseil?'Installe VoiceStudio puis ouvre-le.':'';aide.hidden=!conseil};
+  let dispo=false,profilGarde='';
+  // « Essayer » reste gris tant que VoiceStudio n'est pas prêt ou que « Activer ma voix » n'est pas cochée.
+  const majEssai=()=>{essai.disabled=!(dispo&&coche.checked)};
+  // Chaque réglage part seul : la case n'envoie que {active}, le menu que {profil} (le profil n'est jamais effacé par la case).
+  const enregistrer=async quoi=>{const avant=MA_VOIX.active,voulu=coche.checked,profil=choix.value;coche.disabled=choix.disabled=true;
+    const r=await api('reglages',{voix:quoi==='profil'?{profil}:{active:voulu}}).catch(()=>null);coche.disabled=choix.disabled=false;
+    if(!r||r.erreur){if(quoi==='profil')choix.value=profilGarde;else coche.checked=avant;majEssai();
+      montrerEtat(r&&typeof r.erreur==='string'?r.erreur:'Je n’ai pas pu garder ce réglage. Réessaie.',false,false);return}
+    if(quoi==='profil'){profilGarde=profil;return}
+    garderMaVoix(voulu);if(!voulu)arreterMaVoix();majEssai()};
+  coche.onchange=()=>enregistrer('active');choix.onchange=()=>enregistrer('profil');
+  essai.onclick=async()=>{if(!coche.checked)return;essai.disabled=true;essai.textContent='J’écoute…';
+    const r=await lireAvecMaVoix('Bonjour, c’est Léo avec ta voix.');essai.textContent='Essayer';
+    if(r.ok){majEssai();return}
+    // Échec : on redemande si VoiceStudio est toujours là avant de conseiller de l'installer.
+    const v=await api('voix').catch(()=>null);dispo=!!(v&&v.disponible===true);majEssai();
+    montrerEtat(r.message||'Je n’ai pas pu lire avec ta voix.',false,!dispo)};
+  let charge=false;
+  const charger=async()=>{if(charge)return;charge=true;
+    const v=await api('voix').catch(()=>null);
+    if(!v||typeof v!=='object'){montrerEtat('Je n’arrive pas à savoir si VoiceStudio est ouvert.',false,true);return}
+    coche.checked=v.active===true;garderMaVoix(v.active===true);coche.disabled=false;
+    const voix=Array.isArray(v.voix)?v.voix:[];
+    choix.replaceChildren(defaut,...voix.filter(x=>x&&x.id!=null).map(x=>{const o=el('option',{value:String(x.id)});o.textContent=String(x.nom||x.id);return o}));
+    choix.value=voix.some(x=>x&&String(x.id)===String(v.profil||''))?String(v.profil):'';profilGarde=choix.value;choix.disabled=false;
+    dispo=v.disponible===true;majEssai();
+    if(dispo)montrerEtat('VoiceStudio est prêt.',true,false);
+    else montrerEtat(typeof v.message==='string'&&v.message?v.message:'VoiceStudio n’est pas ouvert.',false,true)};
+  if('IntersectionObserver'in window){const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();charger()}});io.observe(s)}else charger();
+  return s}
+/* ---- fin Séance 22 voix ---- */
 
 
 /* ================= LE BUREAU : l'équipe de Léo comme un vrai bureau ================= */
@@ -2193,10 +2280,13 @@ function infoOutil(c,cle,prefixe){const v=c?.donnees?.[cle];if(typeof v==='strin
 const nomOutil=c=>infoOutil(c,'nom','Outil :')||String(c?.titre||'cet outil');
 function outilsDe(cartes){return(Array.isArray(cartes)?cartes:[]).filter(c=>c&&typeof c==='object'&&c.module==='outils-proposes'&&c.statut!=='efface')}
 function etatOutil(c){if(c.statut==='en-cours')return'installation en cours';if(c.statut==='verifier')return'à vérifier : installe-le, puis dis-le à Léo';
-  if(c.statut==='echec')return'pas installé : '+String(c.erreur||'ça n’a pas marché').slice(0,160);if(c.statut==='fait')return'installé';
+  if(c.statut==='echec')return'pas installé : '+String(c.erreur||'ça n’a pas marché').slice(0,160);
+  if(c.statut==='fait')return estLienOutil(c)?'page officielle ouverte : installe-le toi-même':'installé';
   if(c.statut==='non')return'tu as dit non';if(c.statut==='oui')return'tu as dit oui';return''}
-function ligneOutil(c){const nom=nomOutil(c),attend=OUTILS_EN_COURS.has(c.id);
-  const oui=el('button',{class:'btn vert',type:'button','aria-label':'Oui, installer '+nom},'Oui, installer'),non=el('button',{class:'btn',type:'button','aria-label':'Non merci, ne pas installer '+nom},'Non merci');
+// Un outil « lien » (GIMP, ComfyUI, VoiceStudio…) ne s'installe pas tout seul : Léo ouvre seulement sa page officielle.
+const estLienOutil=c=>c?.donnees?.type==='lien';
+function ligneOutil(c){const nom=nomOutil(c),attend=OUTILS_EN_COURS.has(c.id),texteOui=estLienOutil(c)?'Oui, ouvrir la page':'Oui, installer';
+  const oui=el('button',{class:'btn vert',type:'button','aria-label':texteOui+' '+nom},texteOui),non=el('button',{class:'btn',type:'button','aria-label':'Non merci, ne pas installer '+nom},'Non merci');
   const boutons=[oui,non];boutons.forEach(b=>b.disabled=attend);
   const ligne=el('article',{class:'op-ligne','data-id':String(c.id)});
   oui.onclick=()=>deciderOutil(c,'oui',boutons);non.onclick=()=>deciderOutil(c,'non',boutons);
