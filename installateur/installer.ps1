@@ -143,7 +143,7 @@ sh.Run Chr(34) & "$node" & Chr(34) & " " & Chr(34) & "$app\bin\leo.mjs" & Chr(34
   $cmdLeo = "@echo off`r`nsetlocal`r`nset `"LEO_NODE=%~dp0..\node\node.exe`"`r`nif not exist `"%LEO_NODE%`" for %%I in (node.exe) do set `"LEO_NODE=%%~`$PATH:I`"`r`nif not defined LEO_NODE (echo Node.js introuvable : relance l'installateur de Dis Leo. & exit /b 1)`r`n`"%LEO_NODE%`" `"%~dp0..\app\bin\leo.mjs`" %*`r`nexit /b %ERRORLEVEL%`r`n"
   [IO.File]::WriteAllText((Join-Path $binLeo 'leo.cmd'), $cmdLeo, [Text.Encoding]::ASCII)
   try {
-    if (Ajouter-CheminUtilisateur $binLeo) { Dire 'Commande « leo » ajoutée : ouvre une NOUVELLE fenêtre PowerShell pour l’utiliser.' }
+    if (Ajouter-CheminUtilisateur $binLeo) { Dire "Commande « leo » ajoutée : ouvre une NOUVELLE fenêtre PowerShell pour t'en servir." }
     else { Dire 'Commande « leo » prête dans tout nouveau terminal.' }
   } catch {
     Dire "Je n'ai pas pu ajouter la commande « leo » à ton PATH (réglage bloqué sur ce PC). Tu peux la lancer ainsi : & `"$binLeo\leo.cmd`""

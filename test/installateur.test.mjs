@@ -305,3 +305,7 @@ test('PATH : seulement celui de l’utilisateur (HKCU), en gardant le type Expan
   }
   assert.match(code(DESINSTALLER), /Retirer-CheminUtilisateur \(Join-Path \$Dossier 'bin'\)/);
 });
+
+test('scripts PowerShell : aucune apostrophe typographique (’ ‘) — PowerShell les prend pour des guillemets', () => {
+  for (const f of SCRIPTS.filter(f => f.endsWith('.ps1'))) assert.doesNotMatch(lire(f), /[\u2018\u2019\u201A\u201B]/, `${f} : apostrophe typographique`);
+});
