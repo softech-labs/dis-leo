@@ -70,6 +70,10 @@ Running `DisLeo-Setup.exe` again updates Léo. To remove it: Settings > Apps > D
 
 The installer is not signed yet. Windows may show "Windows protected your PC": click "More info", then "Run anyway".
 
+## Talk with your own voice (VoiceStudio, optional)
+
+Léo can read his answers in your voice, thanks to VoiceStudio, a free app that runs on your PC (Windows 10/11). You install it yourself (Microsoft Store or the official `.exe`), you create your voice, then in Léo: Réglages → « Ma voix » → Activer. Everything stays on your PC. Note: the default voice model does not allow commercial use. Step by step (in French): [docs/VOIX.md](docs/VOIX.md).
+
 ---
 
 ## For developers
@@ -184,6 +188,8 @@ npm run eval      # scores Léo on 30 typical requests, no network, no AI
 ```
 
 CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs `npm test` on Ubuntu and Windows, with Node 22 and 24, on every push to `main` and every pull request.
+
+Option for those who code with Claude Code or Codex: [gstack](docs/GSTACK.md) (free, MIT) adds `/qa`, `/review` and `/careful` to the quality loop. Without gstack, nothing changes.
 
 `npm run eval` works in a temporary folder and writes `eval/resultats/derniere.json`; `npm run eval -- --garder <name>` also keeps the score. It is a score, not a test: some cases may fail. Never change a case to make it pass.
 
