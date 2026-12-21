@@ -620,6 +620,37 @@ body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 @keyframes indef{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 .chantier small{display:block;color:var(--doux);font-size:12px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chantier.echec{border-color:var(--rouge)}
+/* Séance 19 : outils proposés (blanc, gris clair, vert) */
+.outils-prop{border:1px solid var(--ligne);border-radius:16px;padding:12px 14px;margin:14px auto 4px;background:var(--surface);max-width:820px;text-align:left}
+.outils-prop .op-liste{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.outils-prop .op-ligne{border:1px solid var(--ligne);border-radius:12px;padding:10px 12px;background:var(--surface2);display:flex;flex-direction:column;gap:5px}
+.outils-prop .op-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.outils-prop .op-nom{font-size:14.5px;color:var(--encre)}
+.outils-prop .op-par{color:var(--doux);font-size:12.5px}
+.outils-prop .op-pourquoi{margin:0;font-size:13.5px;color:var(--encre)}
+.outils-prop .op-infos{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:12.5px}
+.outils-prop .op-infos dt{color:var(--doux);font-weight:600}
+.outils-prop .op-infos dd{margin:0;color:var(--encre);overflow-wrap:anywhere}
+.outils-prop .op-source{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}
+.outils-prop .op-cote{color:var(--doux);font-size:12px}
+.outils-prop .op-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.outils-prop .op-actions .btn{font-size:12.5px;padding:6px 14px}
+.outils-prop .op-actions .btn:disabled{opacity:.6;cursor:wait}
+.outils-prop .op-erreur{margin:0;color:var(--rouge);font-size:12.5px}
+.outils-prop .op-etats{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--doux)}
+.outils-prop .op-etats .fait{color:var(--vert2)}
+.outils-prop .op-etats .echec{color:var(--rouge)}
+.outils-prop .op-regle{margin:10px 0 0;padding:7px 12px;border-radius:10px;background:var(--vert-pale);color:var(--vert2);font-weight:600;font-size:13px;text-align:center}
+.pers .idee-outil{position:absolute;top:-10px;right:-8px;display:flex;align-items:center;gap:4px;padding:1px 7px 1px 4px;border-radius:99px;background:var(--surface);border:1px solid var(--vert);color:var(--vert2);font-size:10.5px;font-weight:700;line-height:1.5;white-space:nowrap;box-shadow:var(--ombre);z-index:4;pointer-events:none;animation:b19-idee 2.8s ease-in-out infinite}
+.pers .idee-outil .ampoule{position:relative;display:block;width:9px;height:12px;flex:none}
+.pers .idee-outil .ampoule::before{content:"";position:absolute;left:0;top:0;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffffff,#d9efe1 55%,#8fcfa8);box-shadow:0 0 6px 1px rgba(79,178,122,.5)}
+.pers .idee-outil .ampoule::after{content:"";position:absolute;left:3px;bottom:0;width:3px;height:3px;border-radius:0 0 1px 1px;background:#9aa49e}
+@keyframes b19-idee{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+html[data-theme=sombre] .pers .idee-outil .ampoule::before{background:radial-gradient(circle at 40% 35%,#e8f5ec,#9fd8b4 60%,#4fb27a);box-shadow:0 0 7px 1px rgba(99,197,140,.55)}
+html[data-theme=sombre] .pers .idee-outil .ampoule::after{background:#76817b}
+@media (max-width:420px){.outils-prop .op-infos{grid-template-columns:1fr}.outils-prop .op-infos dd{margin-bottom:3px}.outils-prop .op-actions .btn{flex:1}.pers .idee-outil .op-mot{display:none}}
+@media (prefers-reduced-motion:reduce){.pers .idee-outil{animation:none!important}}
+/* fin Séance 19 : outils proposés */
 /* ---------- Léo travaille : une bulle vivante pendant qu'il agit ---------- */
 .travail{display:flex;align-items:center;gap:10px;max-width:88%;padding:10px 14px;margin:8px 0;border-radius:16px;border-bottom-left-radius:5px;background:var(--surface2);border:1px solid var(--ligne);font-size:14px;color:var(--doux);animation:apparait .3s var(--ressort) both}
 .travail .orbite{width:18px;height:18px;border-radius:50%;border:2px solid var(--vert-pale);border-top-color:var(--vert);animation:tourne .8s linear infinite;flex:none}
@@ -885,7 +916,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
 const api=(c,b)=>fetch('/api/'+c,{method:b?'POST':'GET',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
-const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills',projets:'Projets',reunion:'Réunions'};
+const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills',projets:'Projets',reunion:'Réunions','outils-proposes':'Outils proposés par l’équipe'};
 const RESEAU={'bonne':'Bonne connexion','lente':'Connexion lente · petits lots','hors-ligne':'Hors ligne · actions en file'};
 const reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1837,7 +1868,7 @@ function bureau(v){ORGA=v.organigramme||[];const z=el('div',{class:'bureau'}),fi
       const chef=membres.find(a=>a.id===resp);
       return el('div',{class:'service piece calme','data-service':s.id,style:`animation-delay:${k*70}ms`},decorPiece(),el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),voyantPiece(),
         el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return tassePers(p)}),
-          ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),fiche);
+          ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),panneauOutils(),fiche);
   return z}
 
 /* ---- Le bureau vivant : chacun à son poste, ils réfléchissent, tapent, se parlent ---- */
@@ -1885,6 +1916,69 @@ function majPieces(racine){const d=racine||(typeof document!=='undefined'?docume
     const t=s.querySelector('.voyant-txt'),txt=occupe?PIECE_TEXTES.occupe:PIECE_TEXTES.calme;if(t&&t.textContent!==txt)t.textContent=txt;n++});
   return n}
 /* ---- fin Séance 18 pièces ---- */
+/* ---- Séance 19 : outils proposés ---- */
+// Les agents du bureau proposent des outils gratuits qui les aideraient. Chaque proposition est une carte :
+// tu dis « Oui, installer » ou « Non merci ». Rien ne s'installe sans ton oui.
+// Tous les textes venus du serveur passent par textContent (jamais de HTML), la source officielle reste du texte (pas de lien).
+const OUTILS_ATTENTE=['attente','plus-tard'],OUTILS_SUIVIS=['en-cours','verifier','echec'];
+let OUTILS_CARTES=[],outilsEmpreinte='';const OUTILS_EN_COURS=new Set(),OUTILS_DECIDES=new Set(),OUTILS_ERREURS=new Map(),OUTILS_PANNEAUX=new Set();
+const texteOutil=(tag,classe,valeur,attrs={})=>{const n=el(tag,{class:classe,...attrs});n.textContent=String(valeur??'').slice(0,300);return n};
+// Une info de la carte : d'abord donnees, sinon la ligne « Licence : … » des détails.
+function infoOutil(c,cle,prefixe){const v=c?.donnees?.[cle];if(typeof v==='string'&&v.trim())return v.trim();
+  const d=(Array.isArray(c?.details)?c.details:[]).find(x=>typeof x==='string'&&x.startsWith(prefixe));return d?d.slice(prefixe.length).trim():''}
+const nomOutil=c=>infoOutil(c,'nom','Outil :')||String(c?.titre||'cet outil');
+function outilsDe(cartes){return(Array.isArray(cartes)?cartes:[]).filter(c=>c&&typeof c==='object'&&c.module==='outils-proposes'&&c.statut!=='efface')}
+function etatOutil(c){if(c.statut==='en-cours')return'installation en cours';if(c.statut==='verifier')return'à vérifier : installe-le, puis dis-le à Léo';
+  if(c.statut==='echec')return'pas installé : '+String(c.erreur||'ça n’a pas marché').slice(0,160);if(c.statut==='fait')return'installé';
+  if(c.statut==='non')return'tu as dit non';if(c.statut==='oui')return'tu as dit oui';return''}
+function ligneOutil(c){const nom=nomOutil(c),attend=OUTILS_EN_COURS.has(c.id);
+  const oui=el('button',{class:'btn vert',type:'button','aria-label':'Oui, installer '+nom},'Oui, installer'),non=el('button',{class:'btn',type:'button','aria-label':'Non merci, ne pas installer '+nom},'Non merci');
+  const boutons=[oui,non];boutons.forEach(b=>b.disabled=attend);
+  const ligne=el('article',{class:'op-ligne','data-id':String(c.id)});
+  oui.onclick=()=>deciderOutil(c,'oui',boutons,ligne);non.onclick=()=>deciderOutil(c,'non',boutons,ligne);
+  const infos=el('dl',{class:'op-infos'});
+  const ajouter=(titre,valeur,classe)=>{if(valeur)infos.append(texteOutil('dt','',titre),texteOutil('dd',classe||'',valeur))};
+  ajouter('Licence',infoOutil(c,'licence','Licence :')||'à vérifier');ajouter('Source officielle',infoOutil(c,'source','Source officielle :'),'op-source');
+  ajouter('Prix',infoOutil(c,'prix','Prix :')||'gratuit');ajouter('Commande',infoOutil(c,'commande','Commande :'),'op-source');
+  const agent=String(c?.donnees?.agentNom||c?.donnees?.agent||'l’équipe'),erreur=OUTILS_ERREURS.get(c.id);
+  ligne.append(el('div',{class:'op-tete'},texteOutil('b','op-nom',nom),texteOutil('small','op-par','conseillé par '+agent)),
+    texteOutil('p','op-pourquoi',c.resume||''),infos,c.statut==='plus-tard'?texteOutil('small','op-cote','Mis de côté : tu peux encore répondre.'):'',
+    erreur?texteOutil('p','op-erreur',erreur,{role:'alert'}):'',el('div',{class:'op-actions'},...boutons));
+  return ligne}
+function ligneEtatOutil(c){return texteOutil('li',c.statut,nomOutil(c)+' — '+etatOutil(c))}
+function dessinerOutils(p){if(!p?.opListe)return p;
+  const attente=OUTILS_CARTES.filter(c=>OUTILS_ATTENTE.includes(c.statut));
+  const suivies=OUTILS_CARTES.filter(c=>OUTILS_SUIVIS.includes(c.statut)||(OUTILS_DECIDES.has(c.id)&&['fait','oui','non'].includes(c.statut))).slice(-5);
+  p.hidden=!attente.length&&!suivies.length; // aucune proposition : le panneau reste caché
+  p.opListe.replaceChildren(...attente.slice(0,8).map(ligneOutil));p.opEtats.replaceChildren(...suivies.map(ligneEtatOutil));return p}
+// Le panneau du bureau. Il se remplit tout seul (route agents/outils, puis chaque rafraîchissement du tableau).
+function panneauOutils(){const liste=el('div',{class:'op-liste'}),etats=el('ul',{class:'op-etats'});
+  const p=el('section',{class:'outils-prop',role:'region','aria-label':'Outils proposés par l’équipe'},
+    el('div',{class:'titre-service'},el('b',{},'Outils proposés par l’équipe'),el('small',{},'des outils gratuits qui les aideraient à mieux travailler')),
+    liste,etats,el('p',{class:'op-regle'},'Rien ne s’installe sans ton oui.'));
+  p.opListe=liste;p.opEtats=etats;for(const x of[...OUTILS_PANNEAUX])if(!x.isConnected)OUTILS_PANNEAUX.delete(x);OUTILS_PANNEAUX.add(p);
+  dessinerOutils(p);setTimeout(()=>marquerIdees(),0);chargerOutils();return p}
+// Un ancien Léo n'a pas la route : on se contente des cartes de /api/etat, sans casser la page.
+async function chargerOutils(){const r=await api('agents/outils').catch(()=>null);if(r&&Array.isArray(r.cartes))outilsRecoit(r.cartes);return r}
+function outilsRecoit(cartes){const l=outilsDe(cartes),e=JSON.stringify(l.map(c=>[c.id,c.statut,c.erreur||'']));if(e===outilsEmpreinte)return false;
+  outilsEmpreinte=e;OUTILS_CARTES=l;OUTILS_PANNEAUX.forEach(dessinerOutils);marquerIdees();return true}
+function redessinerOutils(){outilsEmpreinte='';OUTILS_PANNEAUX.forEach(dessinerOutils);marquerIdees()}
+// Ta réponse part par la route des cartes. Seuls les boutons de CETTE proposition sont désactivés pendant la requête.
+async function deciderOutil(c,decision,boutons,ligne){if(!c?.id||OUTILS_EN_COURS.has(c.id))return null;OUTILS_EN_COURS.add(c.id);OUTILS_ERREURS.delete(c.id);
+  boutons.forEach(b=>b.disabled=true);
+  const r=await api('decider/'+encodeURIComponent(String(c.id)),{decision}).catch(()=>({erreur:'Ta réponse n’est pas partie. Réessaie.'}));
+  OUTILS_EN_COURS.delete(c.id);boutons.forEach(b=>b.disabled=false);
+  if(!r||(r.erreur&&!r.statut)){OUTILS_ERREURS.set(c.id,r?.erreur||'Ta réponse n’est pas partie. Réessaie.');redessinerOutils();return r}
+  OUTILS_DECIDES.add(c.id);if(r.statut)OUTILS_CARTES=OUTILS_CARTES.map(x=>x.id===c.id?{...x,statut:r.statut,erreur:r.erreur}:x);
+  redessinerOutils();await chargerOutils();if(typeof rafraichir==='function')Promise.resolve().then(rafraichir).catch(()=>{});return r}
+// Dans la pièce de l'agent qui propose : une petite ampoule « Idée d'outil » tant qu'une de ses propositions attend.
+function marquerIdees(racine){const d=racine||(typeof document!=='undefined'?document:null);if(!d?.querySelectorAll)return 0;
+  const qui=new Set(OUTILS_CARTES.filter(c=>OUTILS_ATTENTE.includes(c.statut)).map(c=>String(c?.donnees?.agent||'')).filter(Boolean));let n=0;
+  d.querySelectorAll('.bureau .pers[data-id]').forEach(p=>{const oui=qui.has(p.dataset.id),s=p.querySelector('.idee-outil');p.classList.toggle('a-une-idee',oui);
+    if(oui&&!s)p.append(el('span',{class:'idee-outil','aria-hidden':'true'},el('i',{class:'ampoule'}),el('span',{class:'op-mot'},'Idée d’outil')));
+    if(!oui&&s)s.remove();if(oui)n++});
+  return n}
+/* ---- fin Séance 19 ---- */
 
 /* ================= LE BUREAU EN DIRECT (séance 13) =================
    Le tableau écoute le « journal du bureau » au lieu de redemander l'état sans arrêt.
@@ -1899,7 +1993,7 @@ function decouperFlux(tampon){const msgs=[];let t=String(tampon).replace(/\r/g,'
     msgs.push({id,event,ligne:ligne&&typeof ligne==='object'?ligne:null})}
   return{msgs,reste:t}}
 // </analyseur-flux>
-const PHRASES_DIRECT={'mission-debut':'Nouvelle mission ! Je répartis le travail.','etape-debut':'Je m’y mets.','etape-fait':'C’est fait !','etape-echec':'Ça n’a pas marché.','manque':'Il me manque quelque chose pour continuer.','revue':'Je relis le travail.','correction':'Je corrige.','mission-fin':'Mission terminée.','embauche':'Bonjour à tous !','depart':'Au revoir l’équipe !','claude-debut':'Je réunis l’équipe.','claude-agent-debut':'Je m’y mets.','claude-agent-fin':'J’ai fini ma part.','claude-fin':'Travail terminé.','reunion-debut':'Réunion ! Chacun son tour.','tour-de-table':'Voici où j’en suis.','question':'J’ai une question pour toi.','reunion-reponse':'Merci pour ta réponse.','reunion-fin':'Fin de la réunion, le compte rendu est prêt.'};
+const PHRASES_DIRECT={'mission-debut':'Nouvelle mission ! Je répartis le travail.','etape-debut':'Je m’y mets.','etape-fait':'C’est fait !','etape-echec':'Ça n’a pas marché.','manque':'Il me manque quelque chose pour continuer.','revue':'Je relis le travail.','correction':'Je corrige.','mission-fin':'Mission terminée.','embauche':'Bonjour à tous !','depart':'Au revoir l’équipe !','claude-debut':'Je réunis l’équipe.','claude-agent-debut':'Je m’y mets.','claude-agent-fin':'J’ai fini ma part.','claude-fin':'Travail terminé.','reunion-debut':'Réunion ! Chacun son tour.','tour-de-table':'Voici où j’en suis.','question':'J’ai une question pour toi.','reunion-reponse':'Merci pour ta réponse.','reunion-fin':'Fin de la réunion, le compte rendu est prêt.','outil-propose':'J’ai trouvé un outil gratuit qui m’aiderait :','outil-ecarte':'J’ai écarté un outil :','outil-reponse':'Merci pour ta réponse.','outil-reponse-oui':'Merci pour ton oui ! Je m’occupe de :','outil-reponse-non':'D’accord, on s’en passe :'};
 const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=null,relance=null;
   const voulu=()=>!document.hidden&&(!$('#agents').hidden||!$('#claude').hidden);
   function majTemoin(){document.querySelectorAll('.temoin-direct').forEach(t=>{t.classList.toggle('oui',branche);t.lastChild.textContent=branche?'En direct':'Hors direct';t.title=branche?'Le bureau s’affiche au moment où il travaille.':'Le bureau se met à jour toutes les quelques secondes.'})}
@@ -1912,7 +2006,8 @@ const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=n
   function recevoir(l){if(!l||typeof l.qui!=='string')return;
     if(l.quoi==='fiche-ouverte'||l.quoi==='fiche-fermee'){if(!$('#agents').hidden)majFiches();return} // fiche de poste ouverte ou fermée : on rafraîchit la liste, sans redessiner la page
     const recente=Date.now()-Date.parse(l.t)<15000; // les lignes d'historique renvoyées au branchement ne rejouent pas d'animation
-    const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':l.statut==='oui-attendu'?'J’attends ton oui avant d’envoyer des données personnelles en ligne.':PHRASES_DIRECT[l.quoi];if(!base||!recente)return;
+    const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':l.statut==='oui-attendu'?'J’attends ton oui avant d’envoyer des données personnelles en ligne.':PHRASES_DIRECT[l.quoi==='outil-reponse'&&(l.statut==='oui'||l.statut==='non')?'outil-reponse-'+l.statut:l.quoi];if(!base||!recente)return;
+    if(/^outil-/.test(l.quoi)&&typeof chargerOutils==='function')chargerOutils(); // séance 19 : une proposition d'outil arrive ou change, le panneau se met à jour
     const detail=String(l.texte||'').replace(/\s+/g,' ').trim().slice(0,90),phrase=detail?base+' '+detail:base;
     if(l.qui==='claude'||l.qui.startsWith('claude:')){
       // Page Claude : on redemande l'état tout de suite, et animerBureau joue la scène (pas de bulle en double).
@@ -2065,7 +2160,7 @@ async function rafraichir(){
   $('#reseau').textContent=RESEAU[reseau];$('#point').className='point '+reseau;meteo(reseau);
   if(economies.appels){$('#eco').hidden=false;$('#eco').textContent=`≈ ${economies.jetonsEvites.toLocaleString('fr-FR')} jetons évités`}
   const actives=cartes.filter(c=>['attente','plus-tard','file','echec','en-cours','verifier'].includes(c.statut));
-  lesCartes=actives;
+  lesCartes=actives;try{outilsRecoit(cartes)}catch{} // séance 19 : le panneau « Outils proposés » du bureau suit les cartes
   for(const c of actives)if(c.statut==='en-cours'&&c.resultat?.travail&&!travauxSuivis.has(c.resultat.travail)){travauxSuivis.set(c.resultat.travail,{id:c.resultat.travail,statut:'en-cours',etape:'…',journal:[],carte:c.id});suivre();}
   const ia=actives.filter(c=>c.module==='ia'&&c.statut==='attente');
   if(iaConnues){for(const c of ia)if(!iaConnues.has(c.id)){prevenir('Léo a besoin de ton accord',c.titre);humeur('question',4000)}}
