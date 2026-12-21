@@ -72,7 +72,7 @@ The installer is not signed yet. Windows may show "Windows protected your PC": c
 
 ## Talk with your own voice (VoiceStudio, optional)
 
-Léo can read his answers in your voice, thanks to VoiceStudio, a free app that runs on your PC (Windows 10/11). You install it yourself (Microsoft Store or the official `.exe`), you create your voice, then in Léo: Réglages → « Ma voix » → Activer. Everything stays on your PC. Note: the default voice model does not allow commercial use. Step by step (in French): [docs/VOIX.md](docs/VOIX.md).
+Léo can read his answers in your voice, thanks to VoiceStudio, a free app that runs on your PC (Windows 10/11). You install it yourself (Microsoft Store or the official `.exe`), you create your voice, then in Léo: Paramètres → « Ma voix » → tick « Activer ma voix », pick your voice, Essayer; then turn on the speaker button « Lire les réponses à voix haute » next to the text box. Everything stays on your PC. Note: the default voice model does not allow commercial use. Step by step (in French): [docs/VOIX.md](docs/VOIX.md).
 
 ---
 
