@@ -104,14 +104,14 @@ toutes les 10 s (sinon réponse 429).
 
 À faire si tu penses que le jeton a fuité :
 
-1. Crée un nouveau jeton sur le PC (commande `leo vitrine`, voir son aide).
+1. Crée un nouveau jeton sur le PC : `leo vitrine jeton`.
 2. `npx wrangler secret put JETON_VITRINE` et colle le nouveau jeton.
 
 L'ancien jeton ne marche plus dès que le nouveau secret est posé.
 
 ## Tout couper
 
-- **Arrêter l'envoi depuis le PC** : désactive la vitrine dans Léo (commande `leo vitrine`, voir son aide).
+- **Arrêter l'envoi depuis le PC** : désactive la vitrine dans Léo : `leo vitrine couper` (ou le bouton « Éteindre la vitrine » du tableau).
   La page passera d'elle-même à « Bureau fermé » au bout de 5 min.
 - **Retirer la page de ton domaine** : remets les `#` devant le bloc `routes` et relance `npx wrangler deploy`.
 - **Tout supprimer chez Cloudflare** :
