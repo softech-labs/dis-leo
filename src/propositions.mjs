@@ -202,8 +202,8 @@ export function proposerOutil({ agent, outil, pourquoi } = {}, deps = {}) {
 // ---------- Depuis les « MANQUE : … » d'une mission ----------
 // Mots-clés simples → un outil du registre. Le premier mot reconnu l'emporte.
 export const MOTS_OUTILS = Object.freeze([
-  // « Ma voix » en premier : sinon « lire à voix haute une page web » partirait vers le navigateur.
-  [/ma voix|avec ma voix|voix clon|lire [àa] voix haute|parler avec ma voix/i, 'voicestudio'],
+  // « Ma voix » seulement quand on veut LIRE ou PARLER avec sa voix clonée (pas « voix off », pas « à voix haute »).
+  [/(lire|parler|lise|parle)\b.{0,20}ma voix|voix clon|clon\w* (de )?ma voix/i, 'voicestudio'],
   [/navigat|site web|sites web|page web|pages web|formulaire|naviguer/i, 'playwright-mcp'],
   [/\b3d\b|blender|mod[ée]lisation/i, 'blender'],
   [/enregistr\w* (l'|l’)?[ée]cran|capture vid[ée]o|\bstream|en direct/i, 'obs'],
