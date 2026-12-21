@@ -1,9 +1,16 @@
 // La conversation autour des cartes : Léo montre une décision, tu réponds « oui », « non », « plus tard »,
 // « la suivante »… comme à quelqu'un. Sans IA, 0 jeton, hors ligne.
-// Règle de sécurité : Léo n'applique une décision que sur la carte qu'il vient de te montrer
-// dans cette discussion. Sinon il te la montre d'abord et te demande.
+// Règles de sécurité :
+// - Léo n'applique un « oui », un « non » ou un rang (« oui pour la 3 ») que sur la carte qu'il vient de te
+//   PRÉSENTER en clair dans cette discussion, il y a moins de 10 minutes. Une carte simplement affichée par un
+//   autre parcours (« je te montre ») ne compte pas.
+// - Un rang qui vise une autre carte que celle présentée (ou une carte trop ancienne) : Léo la présente d'abord,
+//   sans rien appliquer.
+// - « Tout accepter » demande toujours une confirmation, valable 5 minutes, et seulement en réponse directe.
+// - Les actions qu'on ne peut pas défaire (désinstallation, commande d'une IA, effacement) ne se valident
+//   jamais dans le chat : seulement par ton clic sur la carte.
 import { cartes } from './store.mjs';
-import { decider, cascade, aPart } from './moteur.mjs';
+import { decider, aPart } from './moteur.mjs';
 import { conversation, majConversation, lireSession } from './sessions.mjs';
 import { distance } from './comprendre.mjs';
 import * as guides from './guides.mjs';
@@ -18,6 +25,8 @@ export const libelle = m => LIBELLES[m] || m;
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
+// Durées de validité : la carte présentée, puis la question « Tout accepter ».
+export const VALIDE_MS = 10 * 60e3, CONFIRMER_MS = 5 * 60e3;
 
 // ---------- Lire une réponse courte ----------
 
@@ -25,13 +34,13 @@ const enAttente = () => cartes().filter(c => c.statut === 'attente');
 const ORDINAUX = { premiere: 1, premier: 1, deuxieme: 2, seconde: 2, second: 2, troisieme: 3, quatrieme: 4, cinquieme: 5, sixieme: 6, septieme: 7, huitieme: 8, neuvieme: 9, dixieme: 10 };
 const rangDe = m => {
   if (ORDINAUX[m]) return ORDINAUX[m];
-  const n = /^(10|[1-9])(e|eme|er|ere|re)?$/.exec(m);
+  const n = /^(50|[1-4]\d|[1-9])(e|eme|er|ere|re)?$/.exec(m); // jusqu'à la 50e
   return n ? Number(n[1]) : null;
 };
 
 // Les seuls mots permis dans une réponse courte. Un autre mot = une autre demande : Léo laisse la suite du chat répondre.
-const PERMIS = new Set(('oui ouais ouai yes ok okay oki dac dacc daccord accord vas va y go valide valider valides validee accepte accepter accepte j '
-  + 'fais fait le la les l je dis pour sur decision decisions carte cartes celle celle-ci celle-la ci la-bas ca cela c est bon '
+const PERMIS = new Set(('oui ouais ouai yes ok okay oki dac dacc daccord accord vas va y go valide valider valides validee accepte accepter j '
+  + 'fais fait le la les l je dis pour sur decision decisions carte cartes celle ci ca cela c est bon '
   + 'non nan nope refuse refuser merci pas plus tard apres maintenant attends attend jamais '
   + 'suivante suivant prochaine precedente precedent avant d '
   + 'montre montres montrer moi affiche voir voyons revoir '
@@ -39,7 +48,10 @@ const PERMIS = new Set(('oui ouais ouai yes ok okay oki dac dacc daccord accord 
 // Une petite faute de frappe reste reconnue (« suivnate », « prÉcedente »).
 const FIXES = ['suivante', 'precedente', 'valide', 'accepte', 'accepter', 'daccord', 'maintenant', 'premiere', 'deuxieme', 'troisieme', 'decision', 'refuse', 'montre'];
 function corriger(m) {
+  m = m.replace(/([a-z])\1{2,}/g, '$1'); // lettres répétées : « ouiii » → oui, « nooon » → non, « ouaiiis » → ouais
   if (PERMIS.has(m) || rangDe(m)) return m;
+  const simple = m.replace(/([a-z])\1+/g, '$1'); // « ouii » → oui, « okk » → ok
+  if (PERMIS.has(simple)) return simple;
   if (m.length >= 5) for (const k of FIXES) if (distance(m, k) <= 1) return k;
   return null;
 }
@@ -56,7 +68,9 @@ export function lireReponse(texte) {
 
   const oui = a(/ (oui|ouais|ouai|yes|ok|okay|oki|dac|dacc|daccord|go|valide|valider|validee|accepte|accepter) | d accord | vas y | fais (le|la) | c est bon /);
   const non = a(/ (non|nan|nope|refuse|refuser|jamais) | pas (celle|celle ci|celle la|ca) /);
-  const tard = a(/ plus tard | apres | pas maintenant | (attends|attend) /);
+  const tard = a(/ plus tard | apres | pas maintenant /);
+  // « attends », « attends une seconde » : tu réfléchis, ce n'est pas une décision.
+  if (a(/ (attends|attend) /) && !tard) return null;
   const tout = a(/ (tout|toutes|tous) /);
   // « attends une seconde » : un temps, pas la carte n° 2.
   const rangs = mots.map((m, k) => (m === 'seconde' || m === 'second') && mots[k - 1] === 'une' ? null : rangDe(m)).filter(Boolean);
@@ -68,8 +82,11 @@ export function lireReponse(texte) {
   if (tout) return null;
   const decision = tard ? 'plus-tard' : (non && !oui) ? 'non' : (oui && !non) ? 'oui' : null;
   if (oui && non && !tard) return null; // « oui… non » : ambigu, on laisse le chat demander
-  // « ok merci » : un remerciement, pas un oui.
-  if (decision === 'oui' && a(/ merci /)) return null;
+  // « ok merci » : un remerciement, pas un oui. « oui merci » reste un oui.
+  if (decision === 'oui' && a(/ merci /) && !a(/ (oui|ouais|ouai|yes) /)) return null;
+  // « oui, la suivante » : tu veux voir la suivante, pas valider celle-ci.
+  if (decision === 'oui' && !rang && a(/ (suivante|suivant|prochaine) /)) return { type: 'naviguer', vers: 'suivante' };
+  if (decision === 'oui' && !rang && a(/ (precedente|precedent) | d avant /)) return { type: 'naviguer', vers: 'precedente' };
   if (decision) return rang ? { type: 'decision', decision, rang } : { type: 'decision', decision };
   if (a(/ (suivante|suivant|prochaine) /)) return { type: 'naviguer', vers: 'suivante' };
   if (a(/ (precedente|precedent) | d avant /)) return { type: 'naviguer', vers: 'precedente' };
@@ -80,29 +97,42 @@ export function lireReponse(texte) {
 
 // ---------- Présenter une carte ----------
 
+// Les actions qu'on ne peut pas défaire : jamais validées dans le chat, seulement par ton clic sur la carte.
+// (Le bouton « Tout accepter » du tableau suit ses propres règles : moteur.aPart.)
+export const irreversible = c => c.module === 'applis' // désinstallation par winget
+  || (c.module === 'sante' && c.donnees?.type === 'desinstaller')
+  || (c.module === 'ia' && ['commande', 'outil', 'ecrire'].includes(c.donnees?.type))
+  || (c.module === 'dev' && c.donnees?.type === 'node_modules'); // effacement d'un dossier
+export const aCliquer = c => aPart(c) || irreversible(c);
+
 // Pourquoi une carte demande ton propre clic, en mots simples.
 function raisonAPart(c) {
+  if (c.module === 'applis' || c.donnees?.type === 'desinstaller') return 'c’est une désinstallation';
+  if (c.module === 'ia' && c.donnees?.type === 'commande') return 'c’est une commande demandée par une IA';
+  if (irreversible(c) && c.module === 'ia') return 'c’est une action demandée par une IA';
+  if (c.module === 'dev' && c.donnees?.type === 'node_modules') return 'c’est un effacement de fichiers';
   if (c.module === 'publications' || c.module === 'linkedin') return 'c’est une publication';
   if (c.module === 'reunion') return 'c’est une question de réunion : c’est ta décision, je ne réponds pas à ta place';
   if (c.donnees?.type === 'desabo') return 'c’est un désabonnement';
   if (c.module === 'outils-proposes' || c.module === 'boutique' || c.donnees?.horsCatalogue) return 'c’est un outil proposé par une IA';
   return 'c’est un choix à confirmer';
 }
-const acceptables = (module, l = enAttente()) => l.filter(c => c.module === module && !aPart(c));
+const acceptables = (module, l = enAttente()) => l.filter(c => c.module === module && !aCliquer(c));
 
 export function presenter(carte, rang, total) {
   const desc = court(carte.resume || carte.description || (Array.isArray(carte.details) ? carte.details.join(' · ') : carte.details), 220);
   const tete = rang ? `Décision ${rang} sur ${total} (${libelle(carte.module)})` : `Décision mise de côté (${libelle(carte.module)})`;
   const derniere = !rang || rang >= total;
-  if (aPart(carte)) {
+  // presentee : la carte a été montrée en clair, elle devient « la carte dont on parle » (voir discussion.repondre).
+  if (aCliquer(carte)) {
     return { texte: `${tete} : ${carte.titre}\n${desc ? desc + '\n' : ''}Celle-ci, tu la valides toi-même sur la carte (${raisonAPart(carte)}).`,
-      choix: derniere ? ['Plus tard'] : ['La suivante', 'Plus tard'], carte: carte.id };
+      choix: derniere ? ['Plus tard'] : ['La suivante', 'Plus tard'], carte: carte.id, presentee: true };
   }
   const choix = ['Oui', 'Non', 'Plus tard'];
   if (!derniere) choix.push('La suivante');
   const n = acceptables(carte.module).length;
   if (n >= 2) choix.push(`Tout accepter (${n})`);
-  return { texte: `${tete} : ${carte.titre}\n${desc ? desc + '\n' : ''}Oui, non ou plus tard ?`, choix, carte: carte.id };
+  return { texte: `${tete} : ${carte.titre}\n${desc ? desc + '\n' : ''}Oui, non ou plus tard ?`, choix, carte: carte.id, presentee: true };
 }
 // Présente une carte avec son rang dans la liste d'attente.
 function montrer(carte, avant = '') {
@@ -115,10 +145,10 @@ function montrer(carte, avant = '') {
 
 const RIEN = () => ({ texte: 'Rien ne t’attend pour l’instant. Tu veux que je trie tes mails, que je cherche des offres ou que je fasse de la place sur ton PC ?', humeur: 'content' });
 
-// Le dernier message de Léo dans cette discussion parlait-il de cette carte ?
-function dernierSurCarte(id, carteId) {
-  try { const m = [...lireSession(id).messages].reverse().find(x => x.qui === 'lion'); return { parle: !!m, carte: m?.carte === carteId }; }
-  catch { return { parle: false, carte: false }; }
+// Le dernier message de Léo dans cette discussion (carte : présentée en clair ; carteVue : seulement affichée).
+function dernierMessage(id) {
+  try { return [...lireSession(id).messages].reverse().find(x => x.qui === 'lion') || null; }
+  catch { return null; }
 }
 
 // Ce que Léo dit après ton oui, selon ce qui s'est vraiment passé. Jamais « c'est fait » si ce n'est pas fait.
@@ -146,9 +176,9 @@ function suite(id, texte, indexAvant) {
 
 async function appliquer(id, carte, decision) {
   const indexAvant = Math.max(0, enAttente().findIndex(c => c.id === carte.id));
-  if (decision !== 'plus-tard' && aPart(carte)) {
+  if (decision !== 'plus-tard' && aCliquer(carte)) {
     return { texte: `« ${carte.titre} » se valide par ton propre clic sur la carte : ${raisonAPart(carte)}. Je ne le fais pas à ta place.`,
-      carte: carte.id, choix: enAttente().length > 1 ? ['La suivante'] : ['Plus tard'], humeur: 'explique' };
+      carte: carte.id, presentee: true, choix: enAttente().length > 1 ? ['La suivante'] : ['Plus tard'], humeur: 'explique' };
   }
   let r;
   try { r = await decider(carte.id, decision); }
@@ -165,16 +195,18 @@ async function appliquer(id, carte, decision) {
 // « Tout accepter » : toujours une confirmation avant, puis un bilan honnête.
 function demanderTout(id, module) {
   const l = enAttente();
-  const ok = acceptables(module, l).length, exclues = l.filter(c => c.module === module && aPart(c)).length;
+  const ok = acceptables(module, l).length, exclues = l.filter(c => c.module === module && aCliquer(c)).length;
   if (!ok) return { texte: `Rien à valider d’un coup pour « ${libelle(module)} » : chaque carte demande ton propre clic.`, humeur: 'explique' };
-  majConversation(id, { confirmerTout: module });
-  return { texte: `Je valide les ${ok} carte(s) « ${libelle(module)} » restantes${exclues ? ` (sauf ${exclues} qui demandent ton clic)` : ''} ?`, choix: ['Oui, tout accepter', 'Non'], humeur: 'question' };
+  majConversation(id, { confirmerTout: module, confirmerQuand: Date.now() });
+  // confirmerTout : marque posée sur ce message de Léo ; seul un oui juste après lui déclenche le tout accepter.
+  return { texte: `Je valide les ${ok} carte(s) « ${libelle(module)} » restantes${exclues ? ` (sauf ${exclues} qui demandent ton clic)` : ''} ?`, choix: ['Oui, tout accepter', 'Non'], humeur: 'question', confirmerTout: module };
 }
 async function toutAccepter(id, module) {
-  majConversation(id, { confirmerTout: null });
-  let res;
-  try { res = await cascade(module); }
-  catch (e) { return { texte: `Je n’ai pas pu tout valider : ${court(e.message, 160)}.`, humeur: 'desole' }; }
+  majConversation(id, { confirmerTout: null, confirmerQuand: null });
+  // Une par une, et jamais les cartes qui demandent ton clic (ni les actions qu'on ne peut pas défaire).
+  const res = [];
+  try { for (const c of acceptables(module)) res.push(await decider(c.id, 'oui')); }
+  catch (e) { return { texte: `Je n’ai pas pu tout valider : ${court(e.message, 160)}.${res.length ? ` ${res.length} carte(s) déjà traitée(s).` : ''}`, humeur: 'desole' }; }
   const n = st => res.filter(c => c?.statut === st).length;
   const parts = [[n('fait'), 'faite(s)'], [n('en-cours'), 'lancée(s)'], [n('verifier'), 'à vérifier'], [n('file'), 'en attente de connexion'], [n('echec'), 'en échec']]
     .filter(([k]) => k).map(([k, mot]) => `${k} ${mot}`);
@@ -187,58 +219,69 @@ export async function traiter(message, id) {
   try { if (guides.enCours()) return null; } catch {} // un guide en cours garde ses « oui » et « suivant »
   const lu = lireReponse(message);
   const etat = conversation(id);
+  const dernier = dernierMessage(id);
 
-  // Une confirmation « Tout accepter » attend : seul un oui la déclenche, tout autre message l'efface.
+  // Une confirmation « Tout accepter » attend : valable 5 minutes, et seulement si le dernier message de Léo
+  // est bien cette question. Seul un oui la déclenche, tout autre message l'efface.
   if (etat.confirmerTout) {
     const module = etat.confirmerTout;
-    if (lu?.type === 'tout' || (lu?.type === 'decision' && lu.decision === 'oui' && !lu.rang)) return toutAccepter(id, module);
-    majConversation(id, { confirmerTout: null });
-    if (lu?.type === 'decision' && !lu.rang) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
+    const frais = Date.now() - (etat.confirmerQuand || 0) <= CONFIRMER_MS && dernier?.confirmerTout === module;
+    if (frais && (lu?.type === 'tout' || (lu?.type === 'decision' && lu.decision === 'oui' && !lu.rang))) return toutAccepter(id, module);
+    majConversation(id, { confirmerTout: null, confirmerQuand: null });
+    if (frais && lu?.type === 'decision' && !lu.rang) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
   }
   if (!lu) return null;
 
   const l = enAttente();
-  const montree = etat.carte ? cartes().find(c => c.id === etat.carte && (c.statut === 'attente' || c.statut === 'plus-tard')) : null;
+  // La carte dont on parle (présentée en clair) ; elle ne sert à décider que pendant 10 minutes.
+  const trouvee = etat.carte ? cartes().find(c => c.id === etat.carte && (c.statut === 'attente' || c.statut === 'plus-tard')) : null;
+  const montree = trouvee && Date.now() - (etat.quand || 0) <= VALIDE_MS ? trouvee : null;
+  const AVANT = 'Avant de décider, voici la carte dont on parle.';
 
   if (lu.type === 'decision') {
     if (!lu.rang) {
-      const d = dernierSurCarte(id, montree?.id);
-      // Oui/non répond à la carte que Léo vient de montrer : on applique.
-      if (montree && d.carte) return appliquer(id, montree, lu.decision);
+      // Oui/non répond à la carte que Léo vient de présenter : on applique.
+      if (montree && dernier?.carte === montree.id) return appliquer(id, montree, lu.decision);
+      // Présentée il y a trop longtemps : Léo la remontre, rien n'est appliqué.
+      if (trouvee && dernier?.carte === trouvee.id) return montrer(trouvee, AVANT);
+      // Une carte affichée par un autre parcours, jamais présentée : Léo la présente d'abord.
+      const vue = dernier?.carteVue ? l.find(c => c.id === dernier.carteVue) : null;
+      if (vue) return montrer(vue, AVANT);
       // Le dernier message de Léo parlait d'autre chose : ce oui/non lui répond, pas à une carte.
-      if (d.parle) return null;
+      if (dernier) return null;
       if (!l.length) return RIEN();
-      return montrer(montree || l[0], 'Avant de décider, voici la carte dont on parle.');
+      return montrer(trouvee || l[0], AVANT);
     }
     if (!l.length) return RIEN();
     const visee = l[lu.rang - 1];
     if (!visee) return montrer(l[l.length - 1], `Il n’y a que ${l.length} décision(s). Voici la dernière.`);
-    // Un rang ne suffit que si Léo t'a déjà montré une carte dans cette discussion.
-    if (etat.carte) return appliquer(id, visee, lu.decision);
+    // Un rang n'applique que la carte présentée (et encore valable) ; une autre est d'abord présentée.
+    if (montree && visee.id === montree.id) return appliquer(id, visee, lu.decision);
     return montrer(visee, 'Voici d’abord cette décision.');
   }
 
   if (lu.type === 'tout') {
     if (!l.length) return RIEN();
-    return demanderTout(id, (montree && montree.statut === 'attente' ? montree : l[0]).module);
+    return demanderTout(id, (trouvee && trouvee.statut === 'attente' ? trouvee : l[0]).module);
   }
 
   if (!l.length) return RIEN();
-  const base = montree ? l.findIndex(c => c.id === montree.id) : -1;
+  const base = trouvee ? l.findIndex(c => c.id === trouvee.id) : -1;
   if (lu.rang) {
     const visee = l[lu.rang - 1];
     return visee ? montrer(visee) : montrer(l[l.length - 1], `Il n’y a que ${l.length} décision(s). Voici la dernière.`);
   }
-  if (lu.type === 'montrer') return montrer(montree || l[0]);
+  if (lu.type === 'montrer') return montrer(trouvee || l[0]);
   if (lu.vers === 'suivante') {
     if (base < 0) return montrer(l[0]);
     if (base + 1 < l.length) return montrer(l[base + 1]);
-    return { texte: 'C’était la dernière décision. Oui, non ou plus tard ?', carte: montree.id, choix: l.length > 1 ? ['La première'] : [], humeur: 'explique' };
+    const r = montrer(trouvee, 'C’était la dernière décision.');
+    return l.length > 1 ? { ...r, choix: [...r.choix, 'La première'] } : r;
   }
   if (lu.vers === 'precedente') {
     if (base < 0) return montrer(l[0]);
     if (base > 0) return montrer(l[base - 1]);
-    return { texte: 'C’est déjà la première décision.', carte: (montree || l[0]).id, choix: l.length > 1 ? ['La suivante'] : [], humeur: 'explique' };
+    return montrer(trouvee || l[0], 'C’est déjà la première décision.');
   }
   return null;
 }
