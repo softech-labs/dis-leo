@@ -236,6 +236,35 @@ export async function preparer({ env } = {}) {
 
 // --- Une autre IA (ChatGPT, Claude, Qwen…) recommande un outil à Léo ---
 export const MCP_COMMANDES = ['npx', 'uvx', 'node', 'python', 'docker'];
+// Arguments d'un serveur MCP proposé par une IA extérieure : seulement des formes simples et sans danger.
+// (Les fiches du catalogue de base ne passent jamais par ici : elles sont écrites et relues à la main.)
+//  - npx / uvx : « [-y] paquet[@version] », un seul paquet, rien d'autre ;
+//  - node : un seul fichier .js ou .mjs, sans « .. » ;
+//  - python / docker : jamais de code en ligne (-c), de module lancé (-m), de dossier partagé (-v, --volume, --mount)
+//    ni d'accès à la machine (--privileged, --network=host, --pid=host).
+const PAQUET = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(?:@[\w.-]+)?$/i;
+const INTERDITS_PY_DOCKER = new Set(['-m', '-c', '--privileged', '-v', '--volume', '--mount', '--network=host', '--net=host', '--pid=host']);
+export function argumentsMcpRefuses(commande, args) {
+  const refus = 'Arguments MCP refusés : forme non autorisée pour une IA extérieure.';
+  if (commande === 'npx' || commande === 'uvx') {
+    const reste = args[0] === '-y' ? args.slice(1) : args;
+    return reste.length === 1 && PAQUET.test(reste[0]) ? null : refus;
+  }
+  if (commande === 'node') return args.length === 1 && /\.m?js$/i.test(args[0]) && !args[0].includes('..') && !args[0].startsWith('-') ? null : refus;
+  if (commande === 'python' || commande === 'docker') {
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i].toLowerCase();
+      if (INTERDITS_PY_DOCKER.has(a)) return refus;
+      if (/^--(volume|mount|privileged)(=|$)/.test(a) || /^--(network|net|pid)=host$/.test(a)) return refus;
+      if (['--network', '--net', '--pid'].includes(a) && String(args[i + 1] || '').toLowerCase() === 'host') return refus;
+      if (commande === 'python' && /^-[a-z]*[mc]/i.test(args[i])) return refus; // -m / -c collés à d'autres options (-Im, -cprint…)
+      if (commande === 'docker' && /^-v./.test(args[i])) return refus; // -v/dossier:/dans
+    }
+    return null;
+  }
+  return refus;
+}
+
 export function validerProposition(p) {
   const types = ['logiciel', 'modele', 'mcp', 'depot', 'lien'];
   if (!p?.nom || String(p.nom).length > 80) throw new Error('Il faut un nom (80 caractères max).');
@@ -250,8 +279,10 @@ export function validerProposition(p) {
   if (p.type === 'mcp') {
     const s = p.serveur || {};
     if (!MCP_COMMANDES.includes(s.command)) throw new Error(`Commande MCP refusée. Autorisées : ${MCP_COMMANDES.join(', ')}.`);
-    if (!Array.isArray(s.args) || s.args.some(a => !/^[\w@./:=+-]{1,120}$/.test(a))) throw new Error('Arguments MCP invalides.');
-    o.serveur = { command: s.command, args: s.args };
+    if (!Array.isArray(s.args) || s.args.some(a => typeof a !== 'string' || !/^[\w@./:=+-]{1,120}$/.test(a))) throw new Error('Arguments MCP invalides.');
+    const refus = argumentsMcpRefuses(s.command, s.args);
+    if (refus) throw new Error(refus);
+    o.serveur = { command: s.command, args: [...s.args] };
   }
   if (p.type === 'depot') {
     if (!/^https:\/\/(github\.com|gitlab\.com|codeberg\.org)\/[\w.-]+\/[\w.-]+?(\.git)?$/.test(p.depot || '')) throw new Error('Dépôt : lien GitHub, GitLab ou Codeberg en https.');
@@ -260,45 +291,82 @@ export function validerProposition(p) {
   return o;
 }
 
+// ---------- Anti-sosie : UNE seule règle pour tout Dis Léo ----------
+// Un nom « presque pareil » à un outil du catalogue de base (0llama, Ollama2, Оllama avec un O cyrillique,
+// O l l a m a…) peut être un faux outil. On simplifie le texte : minuscules, accents retirés, lettres
+// « sosies » (cyrillique, grec) ramenées à leur lettre latine, 0→o, 1→l, 3→e, 5→s, espaces et signes retirés.
+const SOSIES = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l', 'ɡ': 'g',
+  'α': 'a', 'β': 'b', 'ε': 'e', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x', 'ı': 'i', 'ℓ': 'l' };
+export const simplifierNom = s => Array.from(String(s ?? '').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, ''))
+  .map(c => SOSIES[c] || c).join('').replace(/[^a-z0-9]/g, '')
+  .replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/5/g, 's');
+// Distance d'édition (petite, pour repérer « olama », « Ollama2 »).
+function distance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// L'outil du catalogue de base auquel ce texte ressemble (ou null). Ne dit PAS si c'est exact :
+// c'est à l'appelant de vérifier d'abord l'égalité exacte (id ou nom).
+export function approchant(texte) {
+  const s = simplifierNom(texte);
+  if (!s) return null;
+  return CATALOGUE_TOUT().find(o => [o.id, o.nom].some(x => {
+    const k = simplifierNom(x);
+    return k && (k === s || (s.length >= 4 && distance(s, k) <= 2) || (k.length >= 4 && (s.includes(k) || k.includes(s))));
+  })) || null;
+}
+
+// Le nom donné par le client MCP (clientInfo.name, choisi par lui) : sans caractères invisibles ni de contrôle, 40 caractères au plus.
+const INVISIBLES = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const sansInvisibles = s => String(s ?? '').replace(INVISIBLES, '').replace(/\s+/g, ' ').trim();
+export const nomClient = s => Array.from(sansInvisibles(s)).slice(0, 40).join('').trim() || 'sans nom';
+
 // Une IA extérieure conseille un outil (outil MCP leo_proposer_outil). Rien n'est écrit dans catalogue-perso.json
 // avant ton oui : la fiche attend sur la carte (donnees.outil) et agir() l'enregistre puis l'installe.
 //  - outil du catalogue (même id, ou même nom) : on reprend SA fiche, jamais un mélange avec celle de l'IA ;
-//  - outil hors catalogue : carte marquée horsCatalogue (jamais en « Tout accepter »), licence et source non vérifiées.
-const NOM_SIMPLE = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '').replace(/0/g, 'o').replace(/1/g, 'l');
+//  - outil hors catalogue : carte marquée horsCatalogue, licence et source non vérifiées ;
+//  - dans les deux cas, la carte n'entre jamais dans « Tout accepter » (voir aPart dans moteur.mjs).
 export function proposer(p, parQui = 'une IA') {
+  const qui = nomClient(parQui);
   const v = validerProposition(p);
   const nom = String(p?.nom || '').trim().toLowerCase();
   const connu = CATALOGUE_TOUT().find(x => x.id === v.id) || CATALOGUE_TOUT().find(x => x.nom.toLowerCase() === nom);
-  const o = connu ? { ...connu, proposePar: parQui } : { ...v, proposePar: parQui };
-  // Hors catalogue mais avec un nom qui ressemble à un outil connu : on prévient (faux outil possible).
-  const sosie = !connu ? CATALOGUE_TOUT().find(x => NOM_SIMPLE(x.nom) === NOM_SIMPLE(o.nom) || NOM_SIMPLE(x.id) === NOM_SIMPLE(o.id)) : null;
+  const o = connu ? { ...connu, proposePar: qui } : { ...v, proposePar: qui };
+  // Hors catalogue mais avec un nom qui ressemble à un outil connu (ou des lettres non latines) : on prévient.
+  const sosie = connu ? null : approchant(o.nom) || approchant(o.id);
+  const bizarre = !connu && !sosie && /[^\x20-\x7e]/.test(o.nom);
   const [carte] = ajouterCartes([{
     module: 'boutique', cle: 'outil:' + o.id,
-    titre: `${parQui} te conseille ${o.nom}`,
+    titre: `IA extérieure (${qui}) te conseille ${sansInvisibles(o.nom)}`,
     resume: `${o.pourquoi} ${etiquette[o.prix]}.`,
     details: [o.lien, commandeVisible(o) ? 'Commande : ' + commandeVisible(o) : null,
       ...(connu ? [] : ['Licence : non vérifiée (proposé hors catalogue)', 'Source : non vérifiée']),
-      sosie ? `Attention : le nom ressemble à ${sosie.nom}, mais ce n’est pas l’outil du catalogue.` : null].filter(Boolean),
+      sosie ? `Attention : ce nom ressemble à ${sosie.nom}, mais ce n’est pas lui.` : null,
+      bizarre ? 'Attention : ce nom contient des lettres inhabituelles. Vérifie que c’est le bon outil.' : null].filter(Boolean),
     prix: o.prix, besoinReseau: o.type !== 'lien',
-    donnees: connu ? { id: o.id, proposePar: parQui } : { id: o.id, outil: o, horsCatalogue: true },
+    donnees: connu ? { id: o.id, proposePar: qui } : { id: o.id, outil: o, horsCatalogue: true },
   }]);
   return { outil: o, carte };
 }
 
-// Sur ton oui : la fiche d'une carte de proposition entre dans catalogue-perso.json (pas avant).
-// Une fiche hors catalogue est revalidée (la carte vit dans un fichier) ; un id du catalogue reprend la fiche du catalogue.
+// Sur ton oui : seule une fiche HORS catalogue entre dans catalogue-perso.json (pas avant le oui).
+// Un outil du catalogue de base n'est jamais recopié (pas de copie figée qui vieillirait) : on renvoie sa fiche de base.
+// La fiche hors catalogue est revalidée (la carte vit dans un fichier qu'on a pu modifier).
 function enregistrerProposition(d) {
-  let o;
   const connu = CATALOGUE_TOUT().find(x => x.id === d.id);
-  if (connu) o = { ...connu, proposePar: String(d.proposePar || d.outil?.proposePar || 'une IA').slice(0, 80) };
-  else if (d.outil) {
-    const v = validerProposition(d.outil);
-    if (v.id !== d.id || CATALOGUE_TOUT().some(x => x.id === v.id)) throw new Error('Fiche de l’outil incohérente : je n’installe rien.');
-    o = { ...v, proposePar: String(d.outil.proposePar || 'une IA').slice(0, 80) };
-  } else return; // ancienne carte : la fiche est déjà dans catalogue-perso.json
+  if (connu) return connu;
+  if (!d.outil) return null; // ancienne carte : la fiche est déjà dans catalogue-perso.json
+  const v = validerProposition(d.outil);
+  if (v.id !== d.id || CATALOGUE_TOUT().some(x => x.id === v.id)) throw new Error('Fiche de l’outil incohérente.');
+  const o = { ...v, proposePar: nomClient(d.outil.proposePar || 'une IA') };
   const perso = lireJson('catalogue-perso.json', []).filter(x => x.id !== o.id);
   perso.push(o);
   ecrireJson('catalogue-perso.json', perso);
+  return o;
 }
 
 // catalogueComplet : les outils conseillés par une IA remplacent leur version de base (ils gardent « conseillé par »).
@@ -399,10 +467,9 @@ export function lancerInstallation(id, { carteId, env, installeur = installer, f
   return t;
 }
 
-// Pour les tests : un faux installeur et un faux environnement (aucune vraie commande).
-export const essai = { installeur: null, env: null };
-
-export async function agir(carte) {
+// ctx : ce que le moteur passe ({ reseau, reglages }). Les tests y ajoutent ctx.installeur et ctx.env
+// (un faux installeur et un faux environnement : aucune vraie commande).
+export async function agir(carte, ctx = {}) {
   const d = carte.donnees;
   if (d.pause) {
     modifierConfigClaude(j => {
@@ -411,8 +478,13 @@ export async function agir(carte) {
     });
     return { message: `${d.pause.join(', ')} mis en pause. Redémarre Claude Desktop. C’est réversible.` };
   }
-  if (d.outil || d.proposePar) enregistrerProposition(d);
-  const t = lancerInstallation(d.id, { carteId: carte.id, ...(essai.installeur ? { installeur: essai.installeur } : {}), ...(essai.env ? { env: essai.env } : {}) });
+  let fiche = null;
+  if (d.outil || d.proposePar) {
+    // Une fiche incohérente n'est pas une panne : on refuse calmement, sans leçon d'échec.
+    try { fiche = enregistrerProposition(d); } catch { return { refuse: true, message: 'Fiche de l’outil incohérente : je n’installe rien.' }; }
+  }
+  const t = lancerInstallation(d.id, { carteId: carte.id, ...(fiche ? { fiche } : {}),
+    ...(typeof ctx.installeur === 'function' ? { installeur: ctx.installeur } : {}), ...(ctx.env ? { env: ctx.env } : {}) });
   return { enCours: true, travail: t.id, message: `${t.titre} : c’est parti, regarde la progression.` };
 }
 

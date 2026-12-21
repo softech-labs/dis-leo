@@ -35,7 +35,7 @@ test('Inventaire : Léo sait ce qu’il a et ce qui lui manque', () => {
 test('Une IA propose un outil : carte avec commande visible, sans rien installer', () => {
   const { outil, carte } = boutique.proposer({ nom: 'Context7', type: 'mcp', lien: 'https://github.com/upstash/context7', pourquoi: 'Docs de code à jour pour tes IA.', serveur: { command: 'npx', args: ['-y', '@upstash/context7-mcp'] } }, 'Claude');
   assert.equal(outil.proposePar, 'Claude');
-  assert.match(carte.titre, /Claude te conseille Context7/);
+  assert.equal(carte.titre, 'IA extérieure (Claude) te conseille Context7');
   assert.ok(carte.details.some(d => /npx -y @upstash\/context7-mcp/.test(d)));
   assert.ok(boutique.inventaire(ENV).outils.some(o => o.id === 'context7'));
 });

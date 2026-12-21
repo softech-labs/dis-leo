@@ -80,7 +80,11 @@ export async function decider(id, decision, options = {}) {
 // « Organiser un projet » n'en fait pas partie : rien n'est supprimé ni écrasé, le plan est figé sur la carte,
 // et tout s'annule avec « remets comme avant » (comme le rangement).
 export const PUBLICS = ['publications', 'linkedin', 'reunion', 'outils-proposes'];
-export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || c.donnees?.horsCatalogue === true || (c.options?.length > 0 && c.options.every(o => o.attention));
+// Tout conseil d'une IA extérieure (carte boutique avec proposePar ou horsCatalogue) demande aussi son propre oui ;
+// les cartes boutique ordinaires, suggérées par Léo lui-même, restent en « Tout accepter ».
+export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || c.donnees?.horsCatalogue === true
+  || (c.module === 'boutique' && !!(c.donnees?.proposePar || c.donnees?.horsCatalogue))
+  || (c.options?.length > 0 && c.options.every(o => o.attention));
 
 // "Tout accepter" d'un module : exécution en cascade, une carte après l'autre (choix par défaut, le plus sûr).
 export async function cascade(nom) {

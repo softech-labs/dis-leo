@@ -58,18 +58,19 @@ test('outils : textes, boutons et accessibilité', () => {
 test('sécurité : textContent seulement, jamais de HTML ni de lien pour la source', () => {
   for (const x of ['innerHTML', 'insertAdjacentHTML', 'outerHTML', 'href', "el('a'"]) assert.ok(!bloc.includes(x), `interdit : ${x}`);
   assert.ok(bloc.includes('n.textContent=String(valeur'), 'les textes passent par textContent');
-  assert.ok(bloc.includes("infoOutil(c,'licence','Licence :')") && bloc.includes("infoOutil(c,'source','Source officielle :')"));
+  assert.ok(bloc.includes("infoOutil(c,'licenceTexte','Licence :')") && bloc.includes("infoOutil(c,'source','Source officielle :')"), 'la licence en mots simples, comme sur la carte');
   assert.ok(bloc.includes("texteOutil('p','op-pourquoi',c.resume"), 'le pourquoi par textContent');
 });
 
 test('NOMS et journal en direct : le module et les 3 événements', () => {
   const n = html.slice(html.indexOf('const NOMS='), html.indexOf('};', html.indexOf('const NOMS=')));
   assert.ok(n.includes("'outils-proposes':'Outils proposés par l’équipe'"));
+  assert.ok(n.includes("boutique:'Outils conseillés par les IA'"), 'deux noms bien distincts');
   const i = html.indexOf('const PHRASES_DIRECT='), p = html.slice(i, html.indexOf('};', i));
   for (const k of ["'outil-propose':", "'outil-ecarte':", "'outil-reponse':", "'outil-reponse-oui':", "'outil-reponse-non':"]) assert.ok(p.includes(k), `manque : ${k}`);
   const rec = html.slice(html.indexOf('function recevoir(l){'), html.indexOf('async function embauche('));
   assert.ok(rec.includes("l.quoi==='outil-reponse'&&(l.statut==='oui'||l.statut==='non')?'outil-reponse-'+l.statut:l.quoi"), 'phrase selon oui / non');
-  assert.ok(rec.includes("/^outil-/.test(l.quoi)&&typeof chargerOutils==='function')chargerOutils()"), 'le panneau se met à jour');
+  assert.ok(rec.includes("/^outil-/.test(l.quoi)&&l.quoi!=='outil-ecarte'&&typeof chargerOutils==='function')chargerOutils()"), 'le panneau se met à jour, sauf pour un outil écarté');
 });
 
 test('couleurs : blanc, gris clair, vert ; mouvement réduit respecté ; thème sombre', () => {
@@ -111,11 +112,11 @@ test('panneau : propositions, réponse Oui, échec réseau, panneau caché', asy
   assert.equal(p.hidden, true, 'ancien Léo sans route et aucune proposition : panneau caché, pas d’erreur');
   const carte = (id, statut, nom, extra = {}) => ({ id, module: 'outils-proposes', statut, titre: `Rédac te propose ${nom}`, resume: '<b>pour</b> prendre des notes',
     details: ['Licence : MIT', 'Source officielle : https://exemple.org/<script>', 'Prix : gratuit', 'Commande : winget install X'],
-    donnees: { id: 'o-' + id, nom, agent: 'leo-redac', agentNom: 'Rédac', licence: 'MIT', source: 'https://exemple.org/<script>', type: 'appli' }, ...extra });
+    donnees: { id: 'o-' + id, nom, agent: 'leo-redac', agentNom: 'Rédac', licence: 'MIT', licenceTexte: 'Libre et gratuit (MIT)', source: 'https://exemple.org/<script>', type: 'appli' }, ...extra });
   outilsRecoit([carte('c1', 'attente', 'Obsidian'), carte('c2', 'plus-tard', 'Zotero'), { id: 'x', module: 'mails', statut: 'attente' }, carte('c3', 'efface', 'Vieux')]);
   assert.equal(p.hidden, false);
   const tout = () => JSON.stringify(p, (k, v) => typeof v === 'function' ? undefined : v);
-  for (const t of ['Obsidian', 'conseillé par Rédac', '<b>pour</b> prendre des notes', 'MIT', 'https://exemple.org/<script>', 'gratuit', 'Zotero', 'Mis de côté', 'Rien ne s’installe sans ton oui.'])
+  for (const t of ['Obsidian', 'conseillé par Rédac', '<b>pour</b> prendre des notes', 'Libre et gratuit (MIT)', 'https://exemple.org/<script>', 'gratuit', 'Zotero', 'Mis de côté', 'Rien ne s’installe sans ton oui.'])
     assert.ok(tout().includes(JSON.stringify(t).slice(1, -1)), `manque : ${t}`);
   assert.ok(!tout().includes('Vieux'), 'carte effacée ignorée');
   const boutons = (n, out = []) => { if (n?.kids) { if (n.tag === 'button') out.push(n); n.kids.forEach(k => boutons(k, out)); } return out; };
@@ -128,7 +129,9 @@ test('panneau : propositions, réponse Oui, échec réseau, panneau caché', asy
   assert.notEqual(bs[2].disabled, true, 'l’autre proposition reste cliquable');
   assert.deepEqual(appels.at(-1), ['decider/c1', { decision: 'oui' }]);
   routeOutils = { registre: [], cartes: [carte('c1', 'fait', 'Obsidian'), carte('c2', 'plus-tard', 'Zotero')] };
+  const avantLecture = appels.filter(a => a[0] === 'agents/outils').length;
   liberer(); await enCours;
+  assert.equal(appels.filter(a => a[0] === 'agents/outils').length - avantLecture, 1, 'le panneau n’est relu qu’une fois après un clic');
   assert.ok(tout().includes('Obsidian — installé'), 'état final affiché en petit');
   bs = boutons(p);
   assert.equal(bs.length, 2, 'plus de boutons pour Obsidian');
@@ -137,6 +140,10 @@ test('panneau : propositions, réponse Oui, échec réseau, panneau caché', asy
   const essai = bs[1].onclick(); liberer(); await essai;
   assert.ok(tout().includes('Ta réponse n’est pas partie. Réessaie.'));
   assert.ok(boutons(p).every(b => !b.disabled), 'boutons réactivés');
+  // Ancien Léo sans route : la réponse s'affiche quand même (état local).
+  routeOutils = null; reponse = { statut: 'non' };
+  const sansRoute = boutons(p)[1].onclick(); liberer(); await sansRoute;
+  assert.ok(tout().includes('Zotero — tu as dit non'), 'état local affiché sans la route');
   // Plus aucune proposition ni suivi : caché.
   outilsRecoit([]);
   assert.equal(p.hidden, true);
