@@ -41,3 +41,26 @@ function Supprimer-SansSuivre([string]$p) {
     }
   } catch {}
 }
+
+# La commande « leo » dans un terminal : le dossier <Dossier>\bin dans le PATH de l'utilisateur (jamais celui du système).
+# On lit et réécrit la valeur brute du registre (type ExpandString) pour garder intactes les entrées comme %USERPROFILE%.
+function Lire-CheminUtilisateur { [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames') }
+function Ecrire-CheminUtilisateur([string[]]$entrees) {
+  $valeur = (@($entrees) | Where-Object { $_ }) -join ';'
+  if ($valeur) { Set-ItemProperty 'HKCU:\Environment' -Name Path -Value $valeur -Type ExpandString }
+  else { Remove-ItemProperty 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue }
+  # Prévient Windows que le PATH a changé (les nouvelles fenêtres de terminal le verront).
+  [Environment]::SetEnvironmentVariable('DISLEO_CHEMIN_MAJ', '1', 'User'); [Environment]::SetEnvironmentVariable('DISLEO_CHEMIN_MAJ', $null, 'User')
+}
+function Meme-Entree([string]$a, [string]$b) { return ($a.Trim().TrimEnd('\') -ieq $b.Trim().TrimEnd('\')) }
+function Ajouter-CheminUtilisateur([string]$d) {
+  $entrees = @((Lire-CheminUtilisateur) -split ';' | Where-Object { $_ })
+  if ($entrees | Where-Object { Meme-Entree $_ $d }) { return $false }
+  Ecrire-CheminUtilisateur (@($entrees) + $d); return $true
+}
+function Retirer-CheminUtilisateur([string]$d) {
+  $entrees = @((Lire-CheminUtilisateur) -split ';' | Where-Object { $_ })
+  $reste = @($entrees | Where-Object { -not (Meme-Entree $_ $d) })
+  if ($reste.Count -eq $entrees.Count) { return $false }
+  Ecrire-CheminUtilisateur $reste; return $true
+}

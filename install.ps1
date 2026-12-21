@@ -83,6 +83,10 @@
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($code -ne 0) { throw "L'installation ne s'est pas termin${e}e (code $code). Relance la commande." }
+    # La commande leo marche tout de suite dans CETTE fenetre (l'installateur a tourne dans un autre processus).
+    $dossierLeo = if ($env:DISLEO_DOSSIER) { $env:DISLEO_DOSSIER } else { Join-Path $env:LOCALAPPDATA 'DisLeo' }
+    $binLeo = Join-Path $dossierLeo 'bin'
+    if ((Test-Path -LiteralPath (Join-Path $binLeo 'leo.cmd')) -and -not (@($env:Path -split ';') | Where-Object { $_.TrimEnd('\') -ieq $binLeo.TrimEnd('\') })) { $env:Path = $env:Path.TrimEnd(';') + ';' + $binLeo }
   } catch {
     Write-Host ""
     Write-Host "  Oups : $($_.Exception.Message)" -ForegroundColor Red

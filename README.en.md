@@ -32,7 +32,7 @@ TLS or SSL error on an older Windows? Paste this line instead (it turns on TLS 1
 curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
 ```
 
-Then type `leo tableau` to start.
+Then type `leo tableau` to start. On Windows, open a **new** PowerShell window first: the `leo` command only exists in windows opened after the install.
 
 **Good to know**: this command downloads and runs the code of the `main` branch as is, with no checksum: any change published on `main` reaches everyone who installs afterwards. To read it first: download [`install.sh`](install.sh) or [`install.ps1`](install.ps1), read it (it then downloads the rest of the code from `main`, also with no checksum), then run it (`sh install.sh` on macOS and Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` on Windows).
 

@@ -58,6 +58,20 @@ jobs:
           if (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'DisLeo' -ErrorAction SilentlyContinue) { throw 'Demarrage automatique cree malgre -SansDemarrage.' }
           if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo') { throw 'Entree Applications installees creee malgre -SansRaccourcis.' }
           if (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) ('Dis L' + [char]0xE9 + 'o.lnk'))) { throw 'Raccourci cree malgre -SansRaccourcis.' }
+          # La commande leo : leo.cmd marche et son dossier est dans le PATH de l utilisateur (une seule fois).
+          $binLeo = Join-Path $dossier 'bin'
+          $version = (Get-Content (Join-Path $source 'package.json') -Raw | ConvertFrom-Json).version
+          $sortie = (& (Join-Path $binLeo 'leo.cmd') version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "leo.cmd version en echec (code $LASTEXITCODE)." }
+          if ($sortie -notmatch ('^Dis L.+o ' + [regex]::Escape($version) + '$')) { throw "leo.cmd version : '$sortie' au lieu de la version $version" }
+          $cheminUtilisateur = [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+          if (@($cheminUtilisateur -split ';' | Where-Object { $_.TrimEnd('\') -ieq $binLeo }).Count -ne 1) { throw 'Le dossier bin de Leo n est pas dans le PATH utilisateur (une fois).' }
+          if ((Get-Item 'HKCU:\Environment').GetValueKind('Path') -ne 'ExpandString') { throw 'Le PATH utilisateur n est plus de type ExpandString.' }
+          # Une reinstallation n ajoute pas une deuxieme fois le dossier au PATH.
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Reinstallation en echec (code $LASTEXITCODE)." }
+          $cheminUtilisateur = [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+          if (@($cheminUtilisateur -split ';' | Where-Object { $_.TrimEnd('\') -ieq $binLeo }).Count -ne 1) { throw 'Reinstallation : le dossier bin de Leo est en double dans le PATH.' }
           # Temoin : des donnees de Leo qui doivent rester apres la desinstallation silencieuse.
           $donnees = Join-Path $env:USERPROFILE '.disleo'
           New-Item -ItemType Directory -Force $donnees | Out-Null
@@ -67,6 +81,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
           if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
           if (-not (Test-Path $temoin)) { throw 'La desinstallation silencieuse a supprime les donnees de Leo !' }
+          $cheminUtilisateur = [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+          if (@($cheminUtilisateur -split ';' | Where-Object { $_.TrimEnd('\') -ieq $binLeo }).Count -ne 0) { throw 'La desinstallation a laisse le dossier bin de Leo dans le PATH.' }
           Remove-Item $temoin -Force
           Write-Host 'Installateur et desinstallateur : OK'
       # Windows, Node 22 seulement : sans Node dans le PATH (pour cette étape seulement), l'installateur doit
@@ -107,6 +123,10 @@ jobs:
           $sortie = (& $nodePrive (Join-Path $dossier 'app\bin\leo.mjs') version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) { throw "leo version en echec (code $LASTEXITCODE)." }
           if ($sortie -notmatch ('^Dis L.+o ' + [regex]::Escape($version) + '$')) { throw "leo version : '$sortie' au lieu de la version $version" }
+          # leo.cmd prend le Node de Leo quand Node n est pas dans le PATH.
+          $sortie = (& (Join-Path $dossier 'bin\leo.cmd') version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw "leo.cmd version (Node de Leo) en echec (code $LASTEXITCODE)." }
+          if ($sortie -notmatch ('^Dis L.+o ' + [regex]::Escape($version) + '$')) { throw "leo.cmd version (Node de Leo) : '$sortie'" }
           if (@(Get-ChildItem $env:TEMP -Filter 'node-v*-win-*.zip' -ErrorAction SilentlyContinue).Count -gt 0) { throw 'Le zip de Node est reste dans TEMP.' }
           powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'desinstaller.ps1') -Silencieux
           if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }

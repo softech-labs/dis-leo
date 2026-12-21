@@ -30,11 +30,11 @@ Erreur TLS ou SSL sur un Windows ancien ? Colle plutôt cette ligne (elle active
 curl -fsSL https://raw.githubusercontent.com/softech-labs/dis-leo/main/install.sh | sh
 ```
 
-Ensuite, tape `leo tableau` pour démarrer.
+Ensuite, tape `leo tableau` pour démarrer. Sous Windows, ouvre d'abord une **nouvelle** fenêtre PowerShell : la commande `leo` n'existe que dans les fenêtres ouvertes après l'installation.
 
 **À savoir** : cette commande télécharge et lance le code de la branche `main` tel quel, sans empreinte : tout changement publié sur `main` part chez ceux qui installent ensuite. Pour lire avant : télécharge [`install.sh`](install.sh) ou [`install.ps1`](install.ps1), lis-le (il télécharge ensuite le reste du code de `main`, lui aussi sans empreinte), puis lance-le (`sh install.sh` sous macOS et Linux, `powershell -ExecutionPolicy Bypass -File install.ps1` sous Windows).
 
-Pas besoin d'être administrateur. Sous Windows, Léo télécharge Node.js s'il manque, crée l'icône « Dis Léo » et se lance au démarrage. Sous macOS et Linux, il ne se lance pas tout seul au démarrage.
+Pas besoin d'être administrateur. Sous Windows, Léo télécharge Node.js s'il manque, crée l'icône « Dis Léo », ajoute la commande `leo` (le dossier `bin` de Léo dans ton PATH d'utilisateur, retiré à la désinstallation) et se lance au démarrage. Sous macOS et Linux, il ne se lance pas tout seul au démarrage.
 
 Relancer la commande met Léo à jour. Pour le désinstaller :
 - **Windows** : Paramètres > Applications > Dis Léo > Désinstaller (ou `desinstaller.ps1` dans le dossier de Léo) ;
