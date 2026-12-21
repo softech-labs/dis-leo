@@ -892,7 +892,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const r = await ACTIONS.pc(message, chemin);
     return { ...r, texte: `Je regarde ce dossier. ${r.texte}` };
   }
-  if (c.certitude !== 'faible') {
+  // Une vraie phrase (pas une demande courte) comprise seulement « à peu près » : avec un cerveau branché,
+  // Léo réfléchit à la phrase entière au lieu de répondre par un modèle de phrase.
+  const phraseLongue = c.certitude === 'probable' && t.split(/\s+/).length > 6 && config().ia.fournisseur !== 'aucune';
+  if (c.certitude !== 'faible' && !phraseLongue) {
     const r = await ACTIONS[c.meilleure.id](message, chemin);
     // Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
     if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) {
@@ -915,20 +918,28 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
         if (sources.length) web = 'Résultats web (récents, à citer) :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}\n${(r.phrases || []).join(' ').slice(0, 600) || r.extrait || ''}`).join('\n') + '\n\n';
       } catch {}
     }
-    const l = enAttente().slice(0, 5).map(x => '- ' + x.titre).join('\n');
-    const texte = await rediger(`Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Réponds en français naturel, comme un humain qui le connaît bien.
-- Comprends les expressions familières et locales (« on dit quoi », « c’est comment », « je suis dans la sauce », « ça me dépasse », « tchatcher », « gérer »…) et réponds au même niveau de langage.
-- Longueur adaptée : une question simple → 1 à 3 phrases ; une vraie question → une réponse complète et structurée.
-- HONNÊTETÉ : tu ne peux ici qu’écrire une réponse. N’affirme JAMAIS avoir fait, créé, monté, envoyé, enregistré ou programmé quoi que ce soit. Si une action est nécessaire, dis ce que tu proposes et la phrase exacte que l’utilisateur peut te dire pour que tu le fasses.
-- N’invente aucun fait, chiffre ou nom. ${web ? 'Appuie-toi sur les résultats web et cite-les avec [1], [2].' : 'Si l’info dépend de l’actualité et que tu ne l’as pas, dis-le.'}
-${moi ? `Ce que tu sais de l’utilisateur :\n${moi}\n` : ''}${l ? `Décisions en attente chez lui :\n${l}\n` : ''}
-${guide}${web}Message de l’utilisateur : ${(await import('./memoire.mjs')).masquer(message)}`, { repli: null, tache: 'general' });
-    if (texte) return { texte: texte + (sources.length && /\[\d\]/.test(texte) ? '\n\nSources :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}`).join('\n') : ''), humeur: 'explique' };
+    // Léo réfléchit avec l'échange en cours, la décision montrée et la liste numérotée (voir reflexion.mjs).
+    const decisions = enAttente();
+    let enCours = null;
+    try { const S = await import('./sessions.mjs'); const k = decisions.findIndex(x => x.id === S.conversation(S.courante()).carte); if (k >= 0) enCours = k + 1; } catch {}
+    const { reflechir } = await import('./reflexion.mjs');
+    const M = await import('./memoire.mjs');
+    const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours: enCours, moi, guide, web, sources }, {
+      rediger: c => rediger(c, { repli: null, tache: 'general' }),
+      chercher: async q => { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(q, { pages: 2 }); return (res.resultats || []).map(x => ({ titre: x.titre, url: x.url, extrait: (x.phrases || []).join(' ') || x.extrait || '' })); },
+    }).catch(e => { noterErreur('discussion', e, { details: { etape: 'réfléchir avec l’IA' } }); return null; });
+    if (r?.texte) {
+      const montree = r.montrer && decisions[r.montrer - 1];
+      // Une décision montrée par l'IA est toujours présentée en clair : tu sais à quoi tu dirais oui.
+      if (montree) { const p = (await import('./conversation.mjs')).presenter(montree, r.montrer, decisions.length); return { texte: `${r.texte}\n\n${p.texte}`, humeur: 'explique', choix: p.choix, carte: montree.id }; }
+      return { texte: r.texte, humeur: 'explique', ...(r.choix.length ? { choix: r.choix } : {}) };
+    }
   }
   // Il hésite : il ne dit pas "je n'ai pas compris", il propose les pistes les plus proches.
   const pistes = [c.meilleure, ...c.autres].filter(x => x.score > 0).map(x => x.phrase);
   const choix = [...new Set([...pistes, 'Voir ce qui m’attend', 'Trier mes mails', 'Faire de la place sur mon ordinateur'])].slice(0, 3);
-  return { texte: 'Je veux être sûr de bien t’aider. Tu penses plutôt à l’une de ces choses ? Choisis, ou redis-le avec d’autres mots.', humeur: 'question', choix };
+  // Ici, aucun cerveau n'a répondu (pas branché, épuisé ou hors ligne) : il le dit honnêtement.
+  return { texte: 'Je veux être sûr de bien t’aider. Sans cerveau branché qui me répond en ce moment, je ne comprends que les demandes simples. Tu penses plutôt à l’une de ces choses ? Ou branche un cerveau gratuit pour qu’on discute vraiment.', humeur: 'question', choix: [...choix.slice(0, 2), 'Brancher un cerveau en ligne'] };
 }
 
 // Le lion relance : il pose une question utile selon ce qui s'est passé (ou pas).
