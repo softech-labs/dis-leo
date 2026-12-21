@@ -142,9 +142,8 @@ async function principal() {
   const { comprendre } = await import('../src/comprendre.mjs');
   const { repondre } = await import('../src/discussion.mjs');
   const { masquer } = await import('../src/memoire.mjs');
-  const { cartes } = await import('../src/store.mjs');
+  const { cartes, ajouterCartes, lireJson, ecrireJson } = await import('../src/store.mjs');
   const guides = await import('../src/guides.mjs');
-  const { ajouterCartes, lireJson, ecrireJson } = await import('../src/store.mjs');
   const S = await import('../src/sessions.mjs');
   // Une carte LinkedIn validée par erreur ouvrirait le vrai navigateur : on coupe ça aussi.
   try { const L = await import('../src/modules/linkedin.mjs'); L.systeme.ouvrir = async () => { ouverturesBloquees++; return { ouvert: false, copie: false }; }; } catch {}

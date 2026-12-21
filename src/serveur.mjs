@@ -165,7 +165,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         if (req.method === 'POST' && u.pathname === '/api/ext/page') return rep(200, await ext.regarder(await corps(req)));
         if (req.method === 'POST' && u.pathname === '/api/ext/agent') return rep(200, await ext.agent(await corps(req)));
         if (req.method === 'POST' && u.pathname === '/api/ext/suite') return rep(200, { ok: true });
-        if (req.method === 'POST' && u.pathname === '/api/ext/discuter') { const { message } = await corps(req); return rep(200, await repondre(String(message || '').slice(0, 2000))); }
+        if (req.method === 'POST' && u.pathname === '/api/ext/discuter') { const { message } = await corps(req); return rep(200, await repondre(String(message || '').slice(0, 2000), { sansCartes: true })); } // la popup n'affiche pas les cartes
         return rep(404, { erreur: 'Introuvable' });
       }
       if (!u.pathname.startsWith('/api/')) return json(404, { erreur: 'Introuvable' });

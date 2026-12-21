@@ -37,7 +37,7 @@ function resumeAttente() {
   const noms = { ia: 'demande(s) d’une IA', boutique: 'outil(s) proposé(s)', applis: 'appli(s) à revoir', pc: 'carte(s) PC', emploi: 'offre(s)', mails: 'groupe(s) de mails' };
   const liste = Object.entries(parMod).map(([m, n]) => `${n} ${noms[m] || libelle(m)}`).join(', ');
   const p = presenter(l[0], 1, l.length);
-  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Voici la première :\n${p.texte}`, choix: p.choix, carte: l[0].id, humeur: 'explique' };
+  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Voici la première :\n${p.texte}`, choix: p.choix, carte: l[0].id, presentee: true, humeur: 'explique' };
 }
 
 const profilUtilisateur = () => { try { return config().profil || {}; } catch { return {}; } };
@@ -411,7 +411,9 @@ let DERNIERE_RECHERCHE = [];
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
-export async function repondre(message, { session, pieces: idsPieces, nouvelle = false } = {}) {
+// sansCartes : pour l'extension du navigateur, qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
+// et aucune carte n'y devient « la carte dont on parle ».
+export async function repondre(message, { session, pieces: idsPieces, nouvelle = false, sansCartes = false } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   let id = session; try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
@@ -422,20 +424,27 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
   message = propre;
-  let r = await repondreDansSession(message, jointes, M, S, id);
+  let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes });
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) id = r.session;
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
-    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact, carte: r?.carte });
-    if (r?.carte) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
+    // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
+    // affichée par un autre parcours est notée à part (carteVue) : un « oui » qui suit la présente d'abord.
+    const presentee = !sansCartes && r?.carte && r.presentee;
+    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
+      carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined });
+    if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
+    // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
+    if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
     r = { ...r, session: id, titre: s.titre };
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   return r;
 }
-async function repondreDansSession(message, jointes, M, S, id) {
+async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false } = {}) {
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
@@ -448,7 +457,7 @@ async function repondreDansSession(message, jointes, M, S, id) {
   if (jointes.length) return repondrePieces(message, jointes);
   // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
   let rc = null;
-  try { rc = await (await import('./conversation.mjs')).traiter(message, id); } catch (e) { noterErreur('conversation', e); }
+  if (!sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id); } catch (e) { noterErreur('conversation', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
   const d = rc ? null : M.detecterLecon(message);
   let r;

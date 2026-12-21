@@ -15,8 +15,12 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
     await chrome.scripting.executeScript({ target: { tabId }, args: [s.objectif, s.historique], func: (o, h) => window.__leoAgent?.continuer(o, h) });
   } catch { /* pas d'autorisation pour ce site : l'utilisateur relance Léo d'un clic */ }
 });
+// Les scripts de page (agent.js) n'ont droit qu'à ces chemins : une page piégée ne peut pas discuter avec Léo
+// ni répondre « oui » à une carte. (La popup parle à Léo directement, sans passer par ici.)
+const CHEMINS_PERMIS = ['/api/ext/agent', '/api/ext/suite'];
 chrome.runtime.onMessage.addListener((msg, envoyeur, repondre) => {
   if (msg?.leo !== true) return;
+  if (!CHEMINS_PERMIS.includes(msg.chemin)) { repondre({ erreur: 'Chemin refusé.' }); return; }
   (async () => {
     const { jeton } = await chrome.storage.local.get('jeton');
     if (!jeton) return { erreur: 'Extension pas encore connectée à Léo.' };
