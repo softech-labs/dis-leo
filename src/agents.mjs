@@ -471,7 +471,7 @@ export async function lancerMission(texte, opts = {}) {
       for (const b of m.besoins) for (const [re, c] of MOTS_BESOIN) if (re.test(b.manque)) { const ext = [...v.prioritaires, ...v.aEnvisager, ...v.pasUtiles].find(x => x.competences.includes(c)); if (ext && !m.manquants.some(x => x.id === ext.id)) m.manquants.push({ id: ext.id, nom: ext.nom, logo: ext.logo, pour: COMPETENCES[c], type: ext.type, lien: ext.lien }); }
       // Séance 19 : ce qui manque peut aussi être un OUTIL gratuit du registre vérifié → carte « outils-proposes »
       // (jamais installé sans ton oui). Une proposition ne casse jamais la mission.
-      try { const P = await import('./propositions.mjs'); m.outilsProposes = P.depuisBesoins(m).filter(r => r.ok).map(r => r.outil.id); } catch { /* rien à proposer */ }
+      try { const P = await import('./propositions.mjs'); P.depuisBesoins(m); } catch { /* rien à proposer */ }
       m.phase = 'Léo vérifie et assemble…';
       const fini = m.etapes.filter(e => e.statut === 'fait' || e.statut === 'a-toi');
       if (fini.length) {

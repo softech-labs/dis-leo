@@ -916,7 +916,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
 const api=(c,b)=>fetch('/api/'+c,{method:b?'POST':'GET',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
-const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils proposés',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills',projets:'Projets',reunion:'Réunions','outils-proposes':'Outils proposés par l’équipe'};
+const NOMS={reglages:'Réglages',sante:'Santé de la machine',ia:'Demandes des IA',boutique:'Outils conseillés par les IA',applis:'Applications',mails:'Mails',emploi:'Emploi',pc:'Doublons et gros fichiers',rangement:'Rangement',dev:'Poste de développeur',routines:'Routines',linkedin:'LinkedIn',messages:'Messages programmés',atelier:'Atelier MCP et skills',projets:'Projets',reunion:'Réunions','outils-proposes':'Outils proposés par l’équipe'};
 const RESEAU={'bonne':'Bonne connexion','lente':'Connexion lente · petits lots','hors-ligne':'Hors ligne · actions en file'};
 const reduit=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1935,10 +1935,10 @@ function ligneOutil(c){const nom=nomOutil(c),attend=OUTILS_EN_COURS.has(c.id);
   const oui=el('button',{class:'btn vert',type:'button','aria-label':'Oui, installer '+nom},'Oui, installer'),non=el('button',{class:'btn',type:'button','aria-label':'Non merci, ne pas installer '+nom},'Non merci');
   const boutons=[oui,non];boutons.forEach(b=>b.disabled=attend);
   const ligne=el('article',{class:'op-ligne','data-id':String(c.id)});
-  oui.onclick=()=>deciderOutil(c,'oui',boutons,ligne);non.onclick=()=>deciderOutil(c,'non',boutons,ligne);
+  oui.onclick=()=>deciderOutil(c,'oui',boutons);non.onclick=()=>deciderOutil(c,'non',boutons);
   const infos=el('dl',{class:'op-infos'});
   const ajouter=(titre,valeur,classe)=>{if(valeur)infos.append(texteOutil('dt','',titre),texteOutil('dd',classe||'',valeur))};
-  ajouter('Licence',infoOutil(c,'licence','Licence :')||'à vérifier');ajouter('Source officielle',infoOutil(c,'source','Source officielle :'),'op-source');
+  ajouter('Licence',infoOutil(c,'licenceTexte','Licence :')||'à vérifier');ajouter('Source officielle',infoOutil(c,'source','Source officielle :'),'op-source');
   ajouter('Prix',infoOutil(c,'prix','Prix :')||'gratuit');ajouter('Commande',infoOutil(c,'commande','Commande :'),'op-source');
   const agent=String(c?.donnees?.agentNom||c?.donnees?.agent||'l’équipe'),erreur=OUTILS_ERREURS.get(c.id);
   ligne.append(el('div',{class:'op-tete'},texteOutil('b','op-nom',nom),texteOutil('small','op-par','conseillé par '+agent)),
@@ -1964,13 +1964,14 @@ function outilsRecoit(cartes){const l=outilsDe(cartes),e=JSON.stringify(l.map(c=
   outilsEmpreinte=e;OUTILS_CARTES=l;OUTILS_PANNEAUX.forEach(dessinerOutils);marquerIdees();return true}
 function redessinerOutils(){outilsEmpreinte='';OUTILS_PANNEAUX.forEach(dessinerOutils);marquerIdees()}
 // Ta réponse part par la route des cartes. Seuls les boutons de CETTE proposition sont désactivés pendant la requête.
-async function deciderOutil(c,decision,boutons,ligne){if(!c?.id||OUTILS_EN_COURS.has(c.id))return null;OUTILS_EN_COURS.add(c.id);OUTILS_ERREURS.delete(c.id);
+async function deciderOutil(c,decision,boutons){if(!c?.id||OUTILS_EN_COURS.has(c.id))return null;OUTILS_EN_COURS.add(c.id);OUTILS_ERREURS.delete(c.id);
   boutons.forEach(b=>b.disabled=true);
   const r=await api('decider/'+encodeURIComponent(String(c.id)),{decision}).catch(()=>({erreur:'Ta réponse n’est pas partie. Réessaie.'}));
   OUTILS_EN_COURS.delete(c.id);boutons.forEach(b=>b.disabled=false);
   if(!r||(r.erreur&&!r.statut)){OUTILS_ERREURS.set(c.id,r?.erreur||'Ta réponse n’est pas partie. Réessaie.');redessinerOutils();return r}
   OUTILS_DECIDES.add(c.id);if(r.statut)OUTILS_CARTES=OUTILS_CARTES.map(x=>x.id===c.id?{...x,statut:r.statut,erreur:r.erreur}:x);
-  redessinerOutils();await chargerOutils();if(typeof rafraichir==='function')Promise.resolve().then(rafraichir).catch(()=>{});return r}
+  outilsEmpreinte='';const lu=await chargerOutils();if(!Array.isArray(lu?.cartes))redessinerOutils(); // un seul dessin : celui de la réponse du serveur, sinon l'état local
+  if(typeof rafraichir==='function')Promise.resolve().then(rafraichir).catch(()=>{});return r}
 // Dans la pièce de l'agent qui propose : une petite ampoule « Idée d'outil » tant qu'une de ses propositions attend.
 function marquerIdees(racine){const d=racine||(typeof document!=='undefined'?document:null);if(!d?.querySelectorAll)return 0;
   const qui=new Set(OUTILS_CARTES.filter(c=>OUTILS_ATTENTE.includes(c.statut)).map(c=>String(c?.donnees?.agent||'')).filter(Boolean));let n=0;
@@ -2007,7 +2008,7 @@ const Direct=(()=>{let ctrl=null,branche=false,dernier=0,attente=2000,minuteur=n
     if(l.quoi==='fiche-ouverte'||l.quoi==='fiche-fermee'){if(!$('#agents').hidden)majFiches();return} // fiche de poste ouverte ou fermée : on rafraîchit la liste, sans redessiner la page
     const recente=Date.now()-Date.parse(l.t)<15000; // les lignes d'historique renvoyées au branchement ne rejouent pas d'animation
     const base=l.statut==='a-toi'?'C’est à toi de lancer cette étape.':l.statut==='oui-attendu'?'J’attends ton oui avant d’envoyer des données personnelles en ligne.':PHRASES_DIRECT[l.quoi==='outil-reponse'&&(l.statut==='oui'||l.statut==='non')?'outil-reponse-'+l.statut:l.quoi];if(!base||!recente)return;
-    if(/^outil-/.test(l.quoi)&&typeof chargerOutils==='function')chargerOutils(); // séance 19 : une proposition d'outil arrive ou change, le panneau se met à jour
+    if(/^outil-/.test(l.quoi)&&l.quoi!=='outil-ecarte'&&typeof chargerOutils==='function')chargerOutils(); // séance 19 : une proposition d'outil arrive ou change, le panneau se met à jour (un outil écarté ne change rien au panneau)
     const detail=String(l.texte||'').replace(/\s+/g,' ').trim().slice(0,90),phrase=detail?base+' '+detail:base;
     if(l.qui==='claude'||l.qui.startsWith('claude:')){
       // Page Claude : on redemande l'état tout de suite, et animerBureau joue la scène (pas de bulle en double).

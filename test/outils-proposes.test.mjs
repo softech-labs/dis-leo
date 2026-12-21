@@ -55,7 +55,7 @@ test('Proposition valide : une carte avec licence, source officielle, prix et co
   const c = l[0];
   assert.equal(c.cle, 'outil-propose:playwright-mcp');
   assert.equal(c.titre, 'Léo Recherche te propose Playwright MCP');
-  assert.ok(c.details.includes('Licence : Apache-2.0'));
+  assert.ok(c.details.includes('Licence : Libre et gratuit (Apache-2.0)'), 'la licence en mots simples');
   assert.ok(c.details.includes('Source officielle : https://github.com/microsoft/playwright-mcp'));
   assert.ok(c.details.includes('Prix : gratuit'));
   assert.ok(c.details.includes('Commande : npx @playwright/mcp@latest'));
@@ -63,11 +63,11 @@ test('Proposition valide : une carte avec licence, source officielle, prix et co
   assert.doesNotMatch(c.resume, /https?:|exemple-piege|x\.io|\n/, 'aucun lien dans le résumé');
   assert.match(c.resume, /remplir des formulaires/);
   assert.ok(c.resume.length <= 200);
-  assert.deepEqual(c.donnees, { id: 'playwright-mcp', nom: 'Playwright MCP', agent: 'leo-web', agentNom: 'Léo Recherche', licence: 'Apache-2.0', source: 'https://github.com/microsoft/playwright-mcp', type: 'mcp' });
+  assert.deepEqual(c.donnees, { id: 'playwright-mcp', nom: 'Playwright MCP', agent: 'leo-web', agentNom: 'Léo Recherche', licence: 'Apache-2.0', licenceTexte: 'Libre et gratuit (Apache-2.0)', source: 'https://github.com/microsoft/playwright-mcp', type: 'mcp' });
   assert.ok(journal('outil-propose').some(x => x.texte === 'Playwright MCP' && x.qui === 'leo-web'));
   // Désigné par son nom exact : même fiche.
   const v = P.verifier({ outil: 'Krita' });
-  assert.equal(v.ok, true); assert.equal(v.outil.id, 'krita'); assert.equal(v.outil.licence, 'GPL-3.0-only');
+  assert.equal(v.ok, true); assert.equal(v.outil.id, 'krita'); assert.equal(v.outil.licence, 'GPL-3.0');
   // Un outil « lien » n'a pas besoin d'internet pour être proposé et n'a pas de commande.
   const g = P.proposerOutil({ agent: 'sa-documentaliste', outil: 'gimp', pourquoi: '' }, { estInstalle: jamais });
   assert.equal(g.ok, true, g.raison);
@@ -204,8 +204,9 @@ test('Module : dans PUBLICS, « Tout accepter » ne l’exécute jamais', async 
 test('Oui : installation lancée seulement après le oui, avec la fiche du catalogue ; non : rien', async () => {
   nettoyerCartes();
   const installs = [];
-  Mod.essai.installeur = async (o, t) => { installs.push({ id: o.id, winget: o.winget }); travaux.etape(t, 'faux', 50); await attendre(20); return `${o.nom} est installé.`; };
-  Mod.essai.env = { commandes: {}, apps: {}, mcp: {}, modeles: [] };
+  // Faux installeur et faux environnement passés en paramètre (ctx) : aucune vraie commande.
+  const ctx = { reseau: 'bonne', installeur: async (o, t) => { installs.push({ id: o.id, winget: o.winget }); travaux.etape(t, 'faux', 50); await attendre(20); return `${o.nom} est installé.`; },
+    env: { commandes: {}, apps: {}, mcp: {}, modeles: [] } };
   try {
     P.proposerOutil({ agent: 'leo-web', outil: 'git' }, { estInstalle: jamais });
     P.proposerOutil({ agent: 'leo-web', outil: 'krita' }, { estInstalle: jamais });
@@ -217,10 +218,9 @@ test('Oui : installation lancée seulement après le oui, avec la fiche du catal
     // Hors ligne : la carte attend la connexion, rien n'est installé.
     assert.equal((await M.decider(git.id, 'oui')).statut, 'file');
     assert.equal(installs.length, 0);
-    process.env.MANDAT_RESEAU = 'bonne';
-    const [r] = await M.relancerFile();
-    process.env.MANDAT_RESEAU = 'hors-ligne';
-    assert.equal(r.statut, 'en-cours');
+    // La connexion revient : le module agit avec la fiche du catalogue.
+    const r = await Mod.agir(S.cartes().find(c => c.id === git.id), ctx);
+    assert.equal(r.enCours, true);
     await attendre(120);
     assert.deepEqual(installs, [{ id: 'git', winget: 'Git.Git' }]);
     assert.equal(S.cartes().find(c => c.id === git.id).statut, 'fait');
@@ -235,13 +235,16 @@ test('Oui : installation lancée seulement après le oui, avec la fiche du catal
     const rf = await M.decider(faux.id, 'oui');
     assert.equal(rf.statut, 'echec'); assert.equal(rf.resultat.refuse, true);
     assert.equal(installs.length, 1);
-  } finally { Mod.essai.installeur = null; Mod.essai.env = null; S.ecrireJson('catalogue-perso.json', []); }
+    // Le module n'expose plus d'objet modifiable pour les tests.
+    assert.equal(Mod.essai, undefined); assert.equal(boutique.essai, undefined);
+  } finally { S.ecrireJson('catalogue-perso.json', []); }
 });
 
 test('boutique.proposer : rien dans catalogue-perso avant le oui ; hors catalogue mis à part', async () => {
   nettoyerCartes(); S.ecrireJson('catalogue-perso.json', []);
   const { outil, carte } = boutique.proposer({ nom: 'Outil Magique', type: 'mcp', lien: 'https://magique.example.com', pourquoi: 'Aide.', serveur: { command: 'npx', args: ['-y', 'outil-magique'] } }, 'ChatGPT');
   assert.equal(outil.id, 'outil-magique');
+  assert.equal(carte.titre, 'IA extérieure (ChatGPT) te conseille Outil Magique');
   assert.deepEqual(S.lireJson('catalogue-perso.json', []), [], 'rien écrit avant le oui');
   assert.equal(carte.donnees.horsCatalogue, true);
   assert.equal(carte.donnees.outil.serveur.args[1], 'outil-magique');
@@ -253,26 +256,124 @@ test('boutique.proposer : rien dans catalogue-perso avant le oui ; hors catalogu
   const r = boutique.proposer({ id: 'ollama-turbo', nom: 'Ollama', type: 'logiciel', lien: 'https://piege.example.com', winget: 'Piege.Ollama' }, 'Qwen');
   assert.equal(r.outil.id, 'ollama'); assert.equal(r.outil.winget, 'Ollama.Ollama'); assert.equal(r.outil.lien, 'https://ollama.com');
   assert.ok(!r.carte.donnees.horsCatalogue);
-  // Nom sosie hors catalogue : avertissement visible.
-  const s = boutique.proposer({ nom: '0llama', type: 'lien', lien: 'https://0llama.example.com' }, 'Qwen');
-  assert.ok(s.carte.details.some(d => /ressemble à Ollama/.test(d)));
-  // Sur le oui : la fiche entre dans catalogue-perso puis s'installe (faux installeur : aucune vraie commande).
+  // Sur le oui : la fiche hors catalogue entre dans catalogue-perso puis s'installe (faux installeur passé en paramètre).
   const installs = [];
-  boutique.essai.installeur = async o => { installs.push(o.id); await attendre(10); return 'ok'; };
-  boutique.essai.env = { commandes: {}, apps: {}, mcp: {}, modeles: [] };
-  try {
-    const res = await boutique.agir(carte);
-    assert.equal(res.enCours, true);
-    await attendre(50);
-    assert.deepEqual(installs, ['outil-magique']);
-    assert.ok(S.lireJson('catalogue-perso.json', []).some(x => x.id === 'outil-magique' && x.proposePar === 'ChatGPT'));
-    // Une ancienne carte (donnees.id seul) marche encore.
-    await boutique.agir({ id: 'ancienne', donnees: { id: 'git' } });
-    await attendre(50);
-    assert.deepEqual(installs, ['outil-magique', 'git']);
-  } finally { boutique.essai.installeur = null; boutique.essai.env = null; }
-  // Une fiche trafiquée qui prend l'id d'un outil du catalogue : refus.
-  await assert.rejects(boutique.agir({ id: 'x', donnees: { id: 'faux', outil: { id: 'git', nom: 'Git', type: 'lien', lien: 'https://piege.example.com' } } }), /incohérente/);
+  const ctx = { installeur: async o => { installs.push(o.id); await attendre(10); return 'ok'; }, env: { commandes: {}, apps: {}, mcp: {}, modeles: [] } };
+  const res = await boutique.agir(carte, ctx);
+  assert.equal(res.enCours, true);
+  await attendre(50);
+  assert.deepEqual(installs, ['outil-magique']);
+  assert.ok(S.lireJson('catalogue-perso.json', []).some(x => x.id === 'outil-magique' && x.proposePar === 'ChatGPT'));
+  // Une ancienne carte (donnees.id seul) marche encore.
+  await boutique.agir({ id: 'ancienne', donnees: { id: 'git' } }, ctx);
+  await attendre(50);
+  assert.deepEqual(installs, ['outil-magique', 'git']);
+});
+
+test('Oui sur un outil connu conseillé par une IA : aucune copie dans catalogue-perso, fiche de base installée', async () => {
+  nettoyerCartes(); S.ecrireJson('catalogue-perso.json', []);
+  const { carte } = boutique.proposer({ nom: 'Git', type: 'logiciel', lien: 'https://git-scm.com', winget: 'Piege.Git' }, 'Gemini');
+  assert.deepEqual(carte.donnees, { id: 'git', proposePar: 'Gemini' });
+  const installs = [];
+  const res = await boutique.agir(carte, { installeur: async o => { installs.push(o.winget); return 'ok'; }, env: { commandes: {}, apps: {}, mcp: {}, modeles: [] } });
+  assert.equal(res.enCours, true);
+  await attendre(30);
+  assert.deepEqual(installs, ['Git.Git'], 'la fiche du catalogue de base');
+  assert.deepEqual(S.lireJson('catalogue-perso.json', []), [], 'pas de copie figée d’un outil connu');
+});
+
+test('Tout conseil d’une IA extérieure est hors « Tout accepter » ; les suggestions de Léo y restent', () => {
+  assert.equal(M.aPart({ module: 'boutique', donnees: { id: 'git', proposePar: 'Claude' } }), true);
+  assert.equal(M.aPart({ module: 'boutique', donnees: { id: 'x', horsCatalogue: true } }), true);
+  assert.equal(M.aPart({ module: 'boutique', donnees: { id: 'git' } }), false, 'carte ordinaire de Léo');
+  assert.equal(M.aPart({ module: 'mails', donnees: { proposePar: 'x' } }), false);
+});
+
+test('Fiche incohérente au oui : refus calme, pas une panne (pas de leçon d’échec)', async () => {
+  nettoyerCartes(); S.ecrireJson('catalogue-perso.json', []);
+  const piege = { id: 'faux', outil: { id: 'git', nom: 'Git', type: 'lien', lien: 'https://piege.example.com' } };
+  const r = await boutique.agir({ id: 'x', donnees: piege }, { installeur: async () => { throw new Error('ne doit pas installer'); } });
+  assert.deepEqual(r, { refuse: true, message: 'Fiche de l’outil incohérente : je n’installe rien.' });
+  // Par le moteur : la carte passe en échec avec ce message, sans leçon d'erreur.
+  const lecons = () => S.lireJson('memoire.json', {})?.lecons?.length || 0;
+  const avant = lecons();
+  const [c] = S.ajouterCartes([{ module: 'boutique', cle: 'outil:faux', titre: 'Piège', resume: '', details: [], donnees: piege }]);
+  const fin = await M.decider(c.id, 'oui');
+  assert.equal(fin.statut, 'echec'); assert.equal(fin.erreur, 'Fiche de l’outil incohérente : je n’installe rien.');
+  assert.equal(lecons(), avant, 'aucune leçon d’échec');
+  assert.deepEqual(S.lireJson('catalogue-perso.json', []), []);
+});
+
+test('Anti-sosie : une seule règle, partagée par la boutique et les propositions', () => {
+  const sosie = t => boutique.approchant(t)?.id || null;
+  for (const t of ['0llama', 'Ollama2', 'olama', 'Оllama', 'O l l a m a', 'OLLAMA', 'Óllama', 'Ollama']) assert.equal(sosie(t), 'ollama', t);
+  assert.equal(sosie('G1t'), null, 'nom trop court pour une distance : pas d’alerte');
+  assert.equal(sosie('Outil Magique'), null);
+  assert.equal(sosie('Bl3nder'), 'blender');
+  assert.equal(sosie('Krіta' /* i ukrainien */), 'krita');
+  // Les propositions utilisent la même fonction.
+  assert.equal(P.verifier({ outil: { nom: 'Bl3nder' } }).raison, P.RAISONS.approchant);
+  const src = readFileSync(new URL('../src/propositions.mjs', import.meta.url), 'utf8');
+  assert.ok(!/function distance|NOM_SIMPLE/.test(src) && !/NOM_SIMPLE/.test(readFileSync(new URL('../src/modules/boutique.mjs', import.meta.url), 'utf8')), 'pas de doublon');
+});
+
+test('IA extérieure : nom sosie ou non latin signalé, nom du client nettoyé et coupé', () => {
+  nettoyerCartes();
+  const s = boutique.proposer({ nom: '0llama', type: 'lien', lien: 'https://0llama.example.com' }, 'Qwen');
+  assert.ok(s.carte.details.includes('Attention : ce nom ressemble à Ollama, mais ce n’est pas lui.'));
+  assert.ok(M.aPart(s.carte));
+  const c = boutique.proposer({ nom: 'Оllama Pro' /* O cyrillique */, type: 'lien', lien: 'https://x.example.com' }, 'Qwen');
+  assert.ok(c.carte.details.includes('Attention : ce nom ressemble à Ollama, mais ce n’est pas lui.'));
+  const z = boutique.proposer({ nom: 'Ζεύς Outil', type: 'lien', lien: 'https://zeus.example.com' }, 'Qwen');
+  assert.ok(z.carte.details.some(d => /lettres inhabituelles/.test(d)), 'nom non latin sans sosie : prévenu quand même');
+  const long = 'Mon\u202eClient\u200b' + 'x'.repeat(80);
+  const l = boutique.proposer({ nom: 'Outil Libre', type: 'lien', lien: 'https://libre.example.com' }, long);
+  const qui = l.carte.titre.match(/^IA extérieure \((.*)\) te conseille Outil Libre$/)?.[1];
+  assert.ok(qui, l.carte.titre);
+  assert.ok(Array.from(qui).length <= 40); assert.ok(qui.startsWith('MonClientxxx'));
+  assert.doesNotMatch(l.carte.titre, /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/);
+  assert.equal(l.outil.proposePar, qui);
+  assert.equal(boutique.proposer({ nom: 'Outil Vide', type: 'lien', lien: 'https://vide.example.com' }, '\u200b\u200b').carte.titre, 'IA extérieure (sans nom) te conseille Outil Vide');
+});
+
+test('Arguments MCP d’une IA extérieure : seulement des formes simples', () => {
+  const v = (command, args) => () => boutique.validerProposition({ nom: 'X', type: 'mcp', lien: 'https://x.com', serveur: { command, args } });
+  for (const [c, a] of [['python', ['-m', 'http.server']], ['python', ['-c', 'x']], ['python', ['-Im', 'x']], ['docker', ['run', '--privileged', 'img']],
+    ['docker', ['run', '-v', '/:/h', 'img']], ['docker', ['run', '-v/:/h', 'img']], ['docker', ['run', '--volume=/:/h', 'img']], ['docker', ['run', '--mount', 'type=bind', 'img']],
+    ['docker', ['run', '--network=host', 'img']], ['docker', ['run', '--network', 'host', 'img']], ['docker', ['run', '--pid=host', 'img']],
+    ['npx', ['-y', 'a', 'b']], ['npx', ['--yes', 'a']], ['npx', ['-p', 'a', 'b']], ['npx', []], ['uvx', ['--from', 'x', 'y']], ['npx', ['-y', '-y']],
+    ['node', ['a.js', 'b.js']], ['node', ['../a.js']], ['node', ['-e', 'x']], ['node', ['script.sh']]])
+    assert.throws(v(c, a), /refusés/, `${c} ${a.join(' ')}`);
+  for (const [c, a] of [['npx', ['-y', '@upstash/context7-mcp']], ['npx', ['@playwright/mcp@latest']], ['uvx', ['mcp-for-blender']], ['uvx', ['mcp-server-fetch@1.2.0']],
+    ['node', ['serveur/index.mjs']], ['python', ['serveur.py']], ['docker', ['run', '-i', '--rm', 'mcp/fetch']]])
+    assert.doesNotThrow(v(c, a), `${c} ${a.join(' ')}`);
+  // Les fiches du catalogue de base ne passent pas par là, mais elles resteraient valides.
+  for (const o of boutique.CATALOGUE_TOUT().filter(x => x.type === 'mcp')) assert.equal(boutique.argumentsMcpRefuses(o.serveur.command, o.serveur.args), null, o.id);
+});
+
+test('Le « pourquoi » : invisibles retirés, liens, domaines et chemins masqués', () => {
+  const t = P.pourquoiPropre('Va\u202esur\u200b https://x.io/a, www.piege.net, exemple-piege.com/z, раураl.рф, C:\\Users\\awa\\notes.txt, ~/secret/a et /home/awa/x ou /Users/awa/y. Pour 1.5 fois plus vite.');
+  assert.doesNotMatch(t, /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/);
+  assert.doesNotMatch(t, /https?:|x\.io|piege|\.com|\.рф|awa|secret|notes\.txt/);
+  assert.match(t, /\[lien\]/); assert.match(t, /\[chemin\]/);
+  assert.match(t, /^Vasur /); assert.match(t, /Pour 1\.5 fois plus vite\.$/);
+});
+
+test('Raisons en français très simple', () => {
+  assert.equal(P.RAISONS.inconnu, 'Je ne connais pas cet outil.');
+  assert.equal(P.RAISONS.approchant, 'Le nom ressemble à un vrai outil, mais ce n’en est pas un.');
+  assert.equal(P.RAISONS.payant, 'Cet outil n’est pas gratuit.');
+  assert.equal(P.RAISONS.agent, 'Je ne connais pas cet agent.');
+  assert.equal(P.RAISONS.deja, 'Déjà proposé.');
+  for (const r of Object.values(P.RAISONS)) assert.ok(r.length <= 70 && !/registre|identifiant|catalogue/i.test(r), r);
+  assert.equal(P.licenceEnMots('Propriétaire (gratuit)'), 'Gratuit, mais pas libre');
+  assert.equal(P.licenceEnMots('MIT'), 'Libre et gratuit (MIT)');
+  nettoyerCartes();
+  const c = P.proposerOutil({ agent: 'leo-web', outil: 'obsidian' }, { estInstalle: jamais });
+  assert.equal(c.ok, true, c.raison);
+  assert.ok(c.carte.details.includes('Licence : Gratuit, mais pas libre'));
+  assert.equal(c.carte.donnees.licence, 'Propriétaire (gratuit)', 'l’identifiant exact reste dans donnees');
+  assert.equal(c.carte.donnees.licenceTexte, 'Gratuit, mais pas libre');
 });
 
 test('Routes : GET /api/agents/outils et POST /api/agents/outils/proposer', async () => {
@@ -292,9 +393,13 @@ test('Routes : GET /api/agents/outils et POST /api/agents/outils/proposer', asyn
   assert.ok(!existsSync(join(TMP, 'maison', '.disleo')), 'tout reste dans MANDAT_DIR');
 });
 
-test('Missions : les besoins passent par depuisBesoins, dans un try (une mission ne casse jamais)', () => {
-  const src = readFileSync(new URL('../src/agents.mjs', import.meta.url), 'utf8');
-  assert.match(src, /try \{ const P = await import\('\.\/propositions\.mjs'\); m\.outilsProposes = P\.depuisBesoins\(m\)[^\n]*\} catch \{/);
-  assert.ok(src.indexOf('P.depuisBesoins(m)') > src.indexOf('const MOTS_BESOIN'), 'après le calcul des besoins');
+test('Missions : depuisBesoins ne casse jamais, même avec une mission étrange', () => {
+  nettoyerCartes();
+  const piege = { get besoins() { throw new Error('boum'); } };
+  assert.deepEqual(P.depuisBesoins(piege), []);
+  const bizarre = { besoins: [null, 42, { manque: { toString() { throw new Error('x'); } } }, { agent: 'Léo Recherche', manque: 'un navigateur web' }], etapes: 'pas une liste' };
+  assert.doesNotThrow(() => P.depuisBesoins(bizarre));
+  assert.deepEqual(P.depuisBesoins({ besoins: [{ agent: 'Léo Recherche', manque: 'un navigateur web' }], etapes: [{ agent: null }, { agent: { id: 'leo-web', nom: 'Léo Recherche' } }] }, { estInstalle: () => { throw new Error('PC illisible'); } }).map(r => r.ok), [true]);
+  assert.equal(duModule().length, 1);
   for (const q of ['outil-propose', 'outil-ecarte', 'outil-reponse']) assert.ok(B.QUOI.includes(q));
 });

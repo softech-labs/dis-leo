@@ -4,11 +4,12 @@
 //    (src/modules/boutique.mjs CATALOGUE ou src/metiers.mjs OUTILS_METIERS), gratuit, avec licence
 //    et source officielle vérifiées à la main ;
 //  - on reprend TOUJOURS la fiche du catalogue : jamais un lien, un winget ou un serveur donnés par l'appelant ;
-//  - un nom « presque pareil » (0llama, Ollama2…) est refusé : c'est peut-être un faux outil ;
+//  - un nom « presque pareil » (0llama, Ollama2…) est refusé : c'est peut-être un faux outil
+//    (une seule règle anti-sosie pour tout Léo : approchant() dans src/modules/boutique.mjs) ;
 //  - la proposition devient une carte « outils-proposes » : rien n'est installé sans ton oui,
 //    et « Tout accepter » ne la touche jamais (voir PUBLICS dans moteur.mjs) ;
 //  - tout ce qui est écarté est noté au journal du bureau, jamais transformé en carte.
-import { CATALOGUE_TOUT, commandeVisible, estInstalle as installeSelon, cheminConfigClaude } from './modules/boutique.mjs';
+import { CATALOGUE_TOUT, commandeVisible, estInstalle as installeSelon, cheminConfigClaude, approchant } from './modules/boutique.mjs';
 import { serveursConnus } from './client-mcp.mjs';
 import { CATALOGUE as AGENTS, sousAgents } from './agents.mjs';
 import { EN_LIGNE } from './ia.mjs';
@@ -32,11 +33,11 @@ export const REGISTRE = Object.freeze({
   'blender-mcp': { licence: 'GPL-3.0-or-later', source: 'https://github.com/ahujasid/blender-mcp', installation: 'uvx mcp-for-blender' },
   'playwright-mcp': { licence: 'Apache-2.0', source: 'https://github.com/microsoft/playwright-mcp', installation: 'npx @playwright/mcp@latest' },
   context7: { licence: 'MIT', source: 'https://github.com/upstash/context7', installation: 'npx -y @upstash/context7-mcp' },
-  krita: { licence: 'GPL-3.0-only', source: 'https://krita.org/de/about/license', installation: 'winget install --id KDE.Krita' },
+  krita: { licence: 'GPL-3.0', source: 'https://krita.org/en/about/license/', installation: 'winget install --id KDE.Krita' },
   gimp: { licence: 'GPL-3.0-or-later', source: 'https://www.gimp.org/docs/userfaq.html', installation: null },
-  comfyui: { licence: 'GPL-3.0', source: 'https://github.com/comfyanonymous/ComfyUI', installation: null },
+  comfyui: { licence: 'GPL-3.0', source: 'https://github.com/Comfy-Org/ComfyUI', installation: null },
   ffmpeg: { licence: 'LGPL-2.1-or-later (GPL-2.0-or-later avec les options GPL)', source: 'https://www.ffmpeg.org/legal.html', installation: 'winget install --id Gyan.FFmpeg' },
-  obs: { licence: 'GPL-2.0', source: 'https://obsproject.com/help', installation: 'winget install --id OBSProject.OBSStudio' },
+  obs: { licence: 'GPL-2.0-or-later', source: 'https://github.com/obsproject/obs-studio', domaines: ['obsproject.com'], installation: 'winget install --id OBSProject.OBSStudio' },
   vscode: { licence: 'Propriétaire (gratuit)', source: 'https://code.visualstudio.com/license', installation: 'winget install --id Microsoft.VisualStudioCode' },
   libreoffice: { licence: 'MPL-2.0', source: 'https://www.libreoffice.org/licenses/', installation: 'winget install --id TheDocumentFoundation.LibreOffice' },
   obsidian: { licence: 'Propriétaire (gratuit)', source: 'https://obsidian.md/license', installation: 'winget install --id Obsidian.Obsidian' },
@@ -48,41 +49,33 @@ const CLE = id => `outil-propose:${id}`;
 const MAX_POURQUOI = 200;
 const MAX_PAR_MISSION = 2;
 
-// Les raisons de refus : des phrases fixes (jamais le texte libre de l'appelant dans le journal).
+// Les raisons de refus : des phrases fixes et très simples (elles s'affichent dans la bulle « J'ai écarté un outil »).
+// Jamais le texte libre de l'appelant dans le journal.
 export const RAISONS = Object.freeze({
-  sansOutil: 'Outil non désigné.',
-  inconnu: 'Outil absent du registre vérifié.',
-  approchant: 'Nom ou identifiant proche d’un outil connu, mais pas exact : refusé (faux outil possible).',
-  melange: 'L’identifiant et le nom désignent deux outils différents.',
-  payant: 'Seuls les outils gratuits peuvent être proposés.',
-  lien: 'Le lien du catalogue ne correspond pas à la source officielle vérifiée.',
-  installation: 'La commande d’installation a changé depuis la vérification.',
-  agent: 'Agent inconnu.',
-  deja: 'Déjà proposé, refusé ou en cours.',
+  sansOutil: 'Je ne sais pas de quel outil il parle.',
+  inconnu: 'Je ne connais pas cet outil.',
+  approchant: 'Le nom ressemble à un vrai outil, mais ce n’en est pas un.',
+  melange: 'Le nom et le code de l’outil ne vont pas ensemble.',
+  payant: 'Cet outil n’est pas gratuit.',
+  lien: 'Le lien de cet outil n’est pas le bon.',
+  installation: 'La façon d’installer cet outil a changé : il faut revérifier.',
+  agent: 'Je ne connais pas cet agent.',
+  deja: 'Déjà proposé.',
   installe: 'Déjà installé.',
 });
+
+// La licence en mots simples, à côté de son code exact (la carte garde aussi le code dans donnees.licence).
+export function licenceEnMots(licence) {
+  const l = String(licence || '');
+  if (!l) return 'à vérifier';
+  if (/^propri[ée]taire/i.test(l)) return 'Gratuit, mais pas libre';
+  return `Libre et gratuit (${l})`;
+}
 
 // Le catalogue de BASE seulement (jamais catalogue-perso.json, que d'autres IA peuvent remplir).
 const base = () => CATALOGUE_TOUT();
 const hote = u => { try { const h = new URL(u); return h.protocol === 'https:' ? h.hostname.toLowerCase().replace(/^www\./, '') : null; } catch { return null; } };
 const dansDomaine = (h, d) => h === d || h.endsWith('.' + d);
-const simple = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-
-// Distance d'édition (petite, pour repérer « 0llama », « olama », « Ollama2 »).
-function distance(a, b) {
-  if (Math.abs(a.length - b.length) > 2) return 3;
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
-}
-// Le texte ressemble à un outil connu sans être exact (homoglyphes, chiffres à la place de lettres, accents…).
-function approchant(texte) {
-  const s = simple(texte).replace(/0/g, 'o').replace(/1/g, 'l').replace(/3/g, 'e').replace(/5/g, 's');
-  if (!s) return false;
-  return base().some(o => [o.id, o.nom].some(x => { const k = simple(x); return k && (k === s || (s.length >= 4 && distance(s, k) <= 2) || (k.length >= 4 && (s.includes(k) || k.includes(s)))); }));
-}
 
 // ---------- Les agents connus ----------
 // Catalogue d'agents, sous-agents partagés (.claude/agents), agents créés par toi, cerveaux branchés.
@@ -141,12 +134,20 @@ function installeParDefaut(fiche) {
   catch { return false; }
 }
 
-// Le « pourquoi » d'un agent : nettoyé (clés, chemins), sans liens, une seule ligne, 200 caractères au plus.
+// Le « pourquoi » d'un agent : nettoyé (clés, chemins), sans liens ni noms de domaine, sans caractères
+// invisibles, une seule ligne, 200 caractères au plus.
+const INVISIBLES = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 export function pourquoiPropre(texte) {
-  let t = nettoyer(String(texte ?? '').slice(0, 2000));
-  t = t.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') // liens Markdown : on garde le texte
-    .replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, '') // adresses
-    .replace(/\b[\w.-]+\.(?:com|net|org|io|ai|dev|app|xyz|ru|cn|info|biz|top|me)\b\S*/gi, '') // domaines nus
+  let t = String(texte ?? '').slice(0, 2000).replace(INVISIBLES, '');
+  t = nettoyer(t); // clés et dossiers personnels déjà masqués ici
+  t = t.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1') // liens Markdown : on garde le texte (lui-même nettoyé ensuite)
+    // chemins : Windows (C:\…, C:/…, \\serveur\…) et Unix (~/…, /home/…, /Users/…)
+    .replace(/(?:\b[a-z]:[\\/]|\\\\)[^\s"'<>|]*/gi, '[chemin]')
+    .replace(/(?:^|(?<=[\s("'=]))(?:~\/|\/home\/|\/Users\/)[^\s"'<>]*/g, '[chemin]')
+    // adresses avec un protocole (https://, ftp://…) ou www.
+    .replace(/\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi, '[lien]')
+    // tout ce qui ressemble à un nom de domaine (mot.mot, la fin en lettres), avec son chemin éventuel
+    .replace(/(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?![\p{L}\p{N}-])(?:[/:?#]\S*)?/gu, '[lien]')
     .replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
   const c = Array.from(t);
   return c.length > MAX_POURQUOI ? c.slice(0, MAX_POURQUOI - 1).join('') + '…' : t;
@@ -154,9 +155,11 @@ export function pourquoiPropre(texte) {
 
 // Statuts d'une carte qui empêchent de reproposer le même outil (seul un échec permet de réessayer).
 const BLOQUANTS = new Set(['attente', 'plus-tard', 'non', 'efface', 'en-cours', 'fait', 'oui', 'verifier', 'file']);
+// Côté boutique (carte « outil:<id> ») : une carte faite n'empêche rien (l'outil a pu être désinstallé depuis).
+const BLOQUANTS_BOUTIQUE = new Set(['attente', 'plus-tard', 'non', 'efface', 'en-cours', 'verifier', 'file']);
 function dejaPropose(id) {
   return cartes().some(c => (c.cle === CLE(id) && BLOQUANTS.has(c.statut))
-    || (c.module === 'boutique' && c.cle === 'outil:' + id && ['attente', 'plus-tard', 'non', 'efface', 'en-cours', 'verifier', 'file'].includes(c.statut)));
+    || (c.module === 'boutique' && c.cle === 'outil:' + id && BLOQUANTS_BOUTIQUE.has(c.statut)));
 }
 
 // ---------- Proposer ----------
@@ -183,9 +186,9 @@ export function proposerOutil({ agent, outil, pourquoi } = {}, deps = {}) {
       module: MODULE, cle: CLE(o.id),
       titre: `${qui.nom} te propose ${o.nom}`,
       resume: pourquoiPropre(pourquoi) || o.pourquoi,
-      details: [`Licence : ${o.licence}`, `Source officielle : ${o.source}`, 'Prix : gratuit', cmd ? `Commande : ${cmd}` : null].filter(Boolean),
+      details: [`Licence : ${licenceEnMots(o.licence)}`, `Source officielle : ${o.source}`, 'Prix : gratuit', cmd ? `Commande : ${cmd}` : null].filter(Boolean),
       prix: 'gratuit', besoinReseau: o.type !== 'lien',
-      donnees: { id: o.id, nom: o.nom, agent: qui.id, agentNom: qui.nom, licence: o.licence, source: o.source, type: o.type },
+      donnees: { id: o.id, nom: o.nom, agent: qui.id, agentNom: qui.nom, licence: o.licence, licenceTexte: licenceEnMots(o.licence), source: o.source, type: o.type },
     }]);
     if (!carte) return { ok: false, raison: RAISONS.deja };
     noter({ qui: qui.id, nom: qui.nom, quoi: 'outil-propose', statut: 'attente', texte: o.nom });
