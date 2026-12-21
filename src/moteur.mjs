@@ -21,8 +21,9 @@ import * as messages from './modules/messages.mjs';
 import * as publications from './modules/publications.mjs';
 import * as projets from './modules/projets.mjs';
 import * as reunion from './modules/reunion.mjs';
+import * as outilsProposes from './modules/outils-proposes.mjs';
 
-export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages, publications, projets, reunion };
+export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages, publications, projets, reunion, 'outils-proposes': outilsProposes };
 
 export async function preparer(nom, options = {}) {
   const mod = MODULES[nom];
@@ -74,11 +75,12 @@ export async function decider(id, decision, options = {}) {
 // Cartes que « Tout accepter » ne touche jamais : chacune demande son propre clic
 // (désabonnement, carte dont tous les choix demandent une confirmation, et toute publication
 // publique : posts Postiz et cartes LinkedIn demandent chacune leur propre oui ; et les questions d'une
-// réunion d'équipe : c'est TA décision, Léo ne répond jamais à ta place).
+// réunion d'équipe : c'est TA décision, Léo ne répond jamais à ta place ; et les outils proposés par un agent,
+// ou conseillés par une IA hors catalogue : chaque installation demande son propre oui).
 // « Organiser un projet » n'en fait pas partie : rien n'est supprimé ni écrasé, le plan est figé sur la carte,
 // et tout s'annule avec « remets comme avant » (comme le rangement).
-export const PUBLICS = ['publications', 'linkedin', 'reunion'];
-export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || (c.options?.length > 0 && c.options.every(o => o.attention));
+export const PUBLICS = ['publications', 'linkedin', 'reunion', 'outils-proposes'];
+export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || c.donnees?.horsCatalogue === true || (c.options?.length > 0 && c.options.every(o => o.attention));
 
 // "Tout accepter" d'un module : exécution en cascade, une carte après l'autre (choix par défaut, le plus sûr).
 export async function cascade(nom) {

@@ -45,7 +45,7 @@ export const CATALOGUE = [
     pourquoi: 'Logiciel 3D gratuit. Avec Blender MCP, ton IA crée des scènes pendant que tu regardes.', details: 'Modélisation, animation et rendu 3D, gratuit et open source.' },
   { id: 'blender-mcp', apres: ['blender'], nom: 'Blender MCP', categorie: 'Outil pour IA', prix: 'gratuit', type: 'mcp', requiert: ['uv', 'blender'], serveur: { command: 'uvx', args: ['mcp-for-blender'] }, logo: 'https://github.com/ahujasid.png', lien: 'https://github.com/ahujasid/blender-mcp',
     pourquoi: 'Ton IA pilote Blender en direct : tu la regardes créer et modifier la scène.',
-    details: 'Projet open source (licence MIT). Après l’installation, il faut activer l’extension « Blender MCP » dans Blender (Édition > Préférences > Extensions). Léo te guidera.' },
+    details: 'Projet open source (licence GPL-3.0 depuis la version 2.4.0). Après l’installation, il faut activer l’extension « Blender MCP » dans Blender (Édition > Préférences > Extensions). Léo te guidera.' },
   { id: 'office-mcp', nom: 'Office MCP', categorie: 'Outil pour IA', prix: 'gratuit', type: 'mcp', requiert: ['office'], serveur: { command: 'npx', args: ['-y', '@mindstone/mcp-server-office'] }, logo: ico('microsoft.com'), lien: 'https://www.npmjs.com/package/@mindstone/mcp-server-office',
     pourquoi: 'Ton IA écrit dans le Word, l’Excel ou le PowerPoint que tu as ouvert : tu la vois rédiger.',
     details: 'Fonctionne avec Microsoft 365 installé sur ton PC. Licence FSL : gratuit pour un usage personnel. Au premier lancement, Windows demande d’approuver un certificat (une seule fois).' },
@@ -260,21 +260,45 @@ export function validerProposition(p) {
   return o;
 }
 
+// Une IA extérieure conseille un outil (outil MCP leo_proposer_outil). Rien n'est écrit dans catalogue-perso.json
+// avant ton oui : la fiche attend sur la carte (donnees.outil) et agir() l'enregistre puis l'installe.
+//  - outil du catalogue (même id, ou même nom) : on reprend SA fiche, jamais un mélange avec celle de l'IA ;
+//  - outil hors catalogue : carte marquée horsCatalogue (jamais en « Tout accepter »), licence et source non vérifiées.
+const NOM_SIMPLE = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '').replace(/0/g, 'o').replace(/1/g, 'l');
 export function proposer(p, parQui = 'une IA') {
-  let o = { ...validerProposition(p), proposePar: parQui };
-  const connu = CATALOGUE_TOUT().find(x => x.id === o.id);
-  if (connu) o = { ...connu, proposePar: parQui };
-  const perso = lireJson('catalogue-perso.json', []).filter(x => x.id !== o.id);
-  perso.push(o); // un outil connu conseillé par une IA garde la mention « conseillé par »
-  ecrireJson('catalogue-perso.json', perso);
+  const v = validerProposition(p);
+  const nom = String(p?.nom || '').trim().toLowerCase();
+  const connu = CATALOGUE_TOUT().find(x => x.id === v.id) || CATALOGUE_TOUT().find(x => x.nom.toLowerCase() === nom);
+  const o = connu ? { ...connu, proposePar: parQui } : { ...v, proposePar: parQui };
+  // Hors catalogue mais avec un nom qui ressemble à un outil connu : on prévient (faux outil possible).
+  const sosie = !connu ? CATALOGUE_TOUT().find(x => NOM_SIMPLE(x.nom) === NOM_SIMPLE(o.nom) || NOM_SIMPLE(x.id) === NOM_SIMPLE(o.id)) : null;
   const [carte] = ajouterCartes([{
     module: 'boutique', cle: 'outil:' + o.id,
     titre: `${parQui} te conseille ${o.nom}`,
     resume: `${o.pourquoi} ${etiquette[o.prix]}.`,
-    details: [o.lien, commandeVisible(o) ? 'Commande : ' + commandeVisible(o) : null].filter(Boolean),
-    prix: o.prix, besoinReseau: o.type !== 'lien', donnees: { id: o.id },
+    details: [o.lien, commandeVisible(o) ? 'Commande : ' + commandeVisible(o) : null,
+      ...(connu ? [] : ['Licence : non vérifiée (proposé hors catalogue)', 'Source : non vérifiée']),
+      sosie ? `Attention : le nom ressemble à ${sosie.nom}, mais ce n’est pas l’outil du catalogue.` : null].filter(Boolean),
+    prix: o.prix, besoinReseau: o.type !== 'lien',
+    donnees: connu ? { id: o.id, proposePar: parQui } : { id: o.id, outil: o, horsCatalogue: true },
   }]);
   return { outil: o, carte };
+}
+
+// Sur ton oui : la fiche d'une carte de proposition entre dans catalogue-perso.json (pas avant).
+// Une fiche hors catalogue est revalidée (la carte vit dans un fichier) ; un id du catalogue reprend la fiche du catalogue.
+function enregistrerProposition(d) {
+  let o;
+  const connu = CATALOGUE_TOUT().find(x => x.id === d.id);
+  if (connu) o = { ...connu, proposePar: String(d.proposePar || d.outil?.proposePar || 'une IA').slice(0, 80) };
+  else if (d.outil) {
+    const v = validerProposition(d.outil);
+    if (v.id !== d.id || CATALOGUE_TOUT().some(x => x.id === v.id)) throw new Error('Fiche de l’outil incohérente : je n’installe rien.');
+    o = { ...v, proposePar: String(d.outil.proposePar || 'une IA').slice(0, 80) };
+  } else return; // ancienne carte : la fiche est déjà dans catalogue-perso.json
+  const perso = lireJson('catalogue-perso.json', []).filter(x => x.id !== o.id);
+  perso.push(o);
+  ecrireJson('catalogue-perso.json', perso);
 }
 
 // catalogueComplet : les outils conseillés par une IA remplacent leur version de base (ils gardent « conseillé par »).
@@ -354,8 +378,9 @@ export async function apprendreTout() {
   return res;
 }
 
-export function lancerInstallation(id, { carteId, env, installeur = installer } = {}) {
-  const o = outil(id);
+// fiche : la fiche exacte à installer (module « outils-proposes » : celle du catalogue de base, déjà vérifiée).
+export function lancerInstallation(id, { carteId, env, installeur = installer, fiche = null } = {}) {
+  const o = fiche && fiche.id === id ? fiche : outil(id);
   if (!o) throw new Error('Outil inconnu.');
   const t = travaux.creer(o.type === 'lien' ? `Ouvrir ${o.nom}` : `Installer ${o.nom}`, { outil: id, carte: carteId || null });
   (async () => {
@@ -374,6 +399,9 @@ export function lancerInstallation(id, { carteId, env, installeur = installer } 
   return t;
 }
 
+// Pour les tests : un faux installeur et un faux environnement (aucune vraie commande).
+export const essai = { installeur: null, env: null };
+
 export async function agir(carte) {
   const d = carte.donnees;
   if (d.pause) {
@@ -383,7 +411,8 @@ export async function agir(carte) {
     });
     return { message: `${d.pause.join(', ')} mis en pause. Redémarre Claude Desktop. C’est réversible.` };
   }
-  const t = lancerInstallation(d.id, { carteId: carte.id });
+  if (d.outil || d.proposePar) enregistrerProposition(d);
+  const t = lancerInstallation(d.id, { carteId: carte.id, ...(essai.installeur ? { installeur: essai.installeur } : {}), ...(essai.env ? { env: essai.env } : {}) });
   return { enCours: true, travail: t.id, message: `${t.titre} : c’est parti, regarde la progression.` };
 }
 
