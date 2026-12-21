@@ -17,6 +17,7 @@ import * as ext from './extension.mjs';
 import { VERSION } from './version.mjs';
 import { noterErreur, estPanne } from './journal.mjs';
 import * as bureau from './bureau.mjs';
+import * as vitrine from './vitrine.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
@@ -108,8 +109,10 @@ function ouvrirFlux(req, res, u, flux) {
   suivi.arreter = () => { suivi.fermer(); try { res.destroy(); } catch { /* déjà fermé */ } };
 }
 
-export function demarrer({ port = 4747, routines = true } = {}) {
+export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = routines } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
+  // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
+  const arreterVitrine = avecVitrine ? vitrine.demarrerVitrine() : () => {};
   const jeton = randomBytes(24).toString('hex');
   const cle = cleMcp();
   const sessionMcp = creerSession();
@@ -188,6 +191,19 @@ export function demarrer({ port = 4747, routines = true } = {}) {
       // Journal du bureau : les dernières lignes, et le suivi en direct.
       if (req.method === 'GET' && u.pathname === '/api/bureau/journal') return json(200, { lignes: bureau.lire({ depuis: Number(u.searchParams.get('depuis')) || 0, n: Number(u.searchParams.get('n')) || 50 }) });
       if (req.method === 'GET' && u.pathname === '/api/bureau/flux') return ouvrirFlux(req, res, u, flux);
+      // Vitrine publique (séance 20) : l'état (jamais le jeton) et les réglages. Le jeton n'est jamais renvoyé.
+      if (u.pathname === '/api/vitrine') {
+        try {
+          if (req.method === 'GET') return json(200, await vitrine.etatVitrine());
+          if (req.method !== 'POST') return json(405, { erreur: 'Méthode refusée' });
+          const b = await corps(req).catch(() => ({}));
+          if (b?.action === 'activer') vitrine.activer({ url: b.url, jeton: b.jeton });
+          else if (b?.action === 'couper') vitrine.couper();
+          else if (b?.action === 'envoyer') { const r = await vitrine.envoyer(); if (!r.ok) return json(400, { erreur: r.erreur }); }
+          else return json(400, { erreur: 'Action inconnue' });
+          return json(200, await vitrine.etatVitrine());
+        } catch (e) { return json(400, { erreur: String(e?.message || 'Réglage refusé') }); }
+      }
       if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
@@ -250,7 +266,7 @@ export function demarrer({ port = 4747, routines = true } = {}) {
   });
   // Un suivi en direct ne se termine jamais tout seul : à l'arrêt du serveur, on les ferme pour que srv.close() aboutisse.
   const fermerServeur = srv.close.bind(srv);
-  srv.close = cb => { for (const f of [...flux]) f.arreter(); return fermerServeur(cb); };
+  srv.close = cb => { for (const f of [...flux]) f.arreter(); arreterVitrine(); return fermerServeur(cb); };
   import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
   return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
 }
