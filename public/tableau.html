@@ -60,7 +60,7 @@ html[data-theme=sombre] .ciel-vivant canvas{background:linear-gradient(180deg,#0
 body{background:var(--fond-page)}
 
 /* ---------- Séance 21 : le menu vert à gauche ----------
-   L'élément header reste (le JS lui ajoute .solide au défilement : cette classe n'a plus d'effet). */
+   L'élément header reste (le JS du démarrage le cherche toujours). */
 header{position:fixed;top:0;bottom:0;left:0;z-index:8;width:var(--menu-l);display:flex;flex-direction:column;gap:3px;padding:20px 14px 16px;overflow-y:auto;overscroll-behavior:contain;color:#e9f4ed;background:linear-gradient(180deg,#0e3a25 0%,#17563a 55%,#1e6a47 100%);box-shadow:inset -1px 0 0 rgba(255,255,255,.06),10px 0 30px -24px rgba(14,58,37,.7);scrollbar-color:rgba(255,255,255,.22) transparent}
 html[data-theme=sombre] header{background:linear-gradient(180deg,#071a11 0%,#0d2c1d 55%,#123824 100%)}
 header :focus-visible{outline-color:#7fe0a6}
@@ -98,18 +98,20 @@ html[data-theme=sombre] .bascule button[aria-pressed=true],html[data-theme=sombr
   .m-nom{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .theme-ligne{flex-direction:column;gap:4px;padding:4px 0}
   #theme{margin:0;padding:4px 8px}
+  #eco{display:none!important}
 }
 
 /* ---------- mise en page ---------- */
 .page{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;margin:0 0 0 var(--menu-l);padding:20px 20px 64px 26px;transition:grid-template-columns .6s var(--ressort)}
 @media (min-width:901px) and (max-width:1180px){.page{grid-template-columns:minmax(0,1fr) 340px}}
-/* le menu prend la gauche : la visionneuse et la barre de la page Paramètres se recalent */
-@media (min-width:901px){html body .visionneuse{top:18px;left:calc(var(--menu-l) + 22px)}.tableau .pp-nav{top:8px}}
+/* le menu prend la gauche : la visionneuse et la barre de la page Paramètres se recalent.
+   La visionneuse s'arrête avant la discussion : menu + 22 px à gauche ; à droite, discussion (380 px, 340 px sur écran moyen)
+   + 20 px de bord + 44 px d'air, soit 466 px (426 px). En mode Discuter, elle reste dans la colonne de gauche (0,8 part sur 1,8). */
+@media (min-width:901px){html body .visionneuse{top:18px;left:calc(var(--menu-l) + 22px);width:min(760px,calc(100vw - var(--menu-l) - 466px))}html body.discuter .visionneuse{width:min(600px,calc((100vw - var(--menu-l) - 84px) * .44 + 16px))}.tableau .pp-nav{top:8px}}
+@media (min-width:901px) and (max-width:1180px){html body .visionneuse{width:min(760px,calc(100vw - var(--menu-l) - 426px))}}
 body.discuter .page{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}
 body.discuter .tableau{opacity:.6}
-.tableau{transition:opacity .4s;min-width:0}
-.salut{margin:0 0 18px;color:#fff;font-size:clamp(26px,3vw,36px);line-height:1.1;font-weight:700;letter-spacing:-.025em;text-shadow:0 2px 16px rgba(0,30,60,.35)}
-.salut small{display:block;font-size:15px;font-weight:500;letter-spacing:0;margin-top:6px;opacity:.92}
+.tableau{transition:opacity .4s;min-width:0;width:100%;max-width:1480px;justify-self:center}
 
 .lanceurs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 28px}
 .lanceur{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;border:1px solid var(--ligne);background:var(--surface);color:var(--encre);border-radius:14px;padding:9px 15px 9px 10px;box-shadow:var(--ombre);transition:transform .3s var(--ressort),border-color .2s,box-shadow .3s}
@@ -262,7 +264,6 @@ form.ecrire button:active{transform:scale(.92)}
   .lanceurs .lanceur.plus{display:none}
   .actions button{flex:1 1 auto;min-height:46px}
 }
-@media (prefers-reduced-motion:reduce){.point,.bascule button,header #mParam{animation:none!important;transition:none!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 
@@ -328,8 +329,6 @@ form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
 .depot small{display:block;color:var(--doux);font-weight:500;margin-top:4px}
 
 
-/* ---------- bouton Paramètres ---------- */
-.engrenage{width:38px;height:38px;padding:0;display:grid;place-items:center}.engrenage svg{width:19px;height:19px;transition:transform .6s var(--ressort)}.engrenage:hover svg{transform:rotate(90deg)}.engrenage[aria-pressed=true]{background:var(--vert);color:var(--sur-vert);border-color:var(--vert)}
 /* ---------- pages Projets & Paramètres ---------- */
 .pp{animation:apparait .4s var(--ressort) both}
 .cl-bureau{border:1px solid var(--ligne);border-radius:18px;padding:14px;margin:14px 0 18px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface2) 55%,transparent),transparent)}
@@ -584,7 +583,6 @@ html[data-theme=sombre] .piece .lampe{background:#3a4440}
 @media (max-width:420px){.service.piece{padding-top:40px}.piece .fenetre{width:32px;right:8px}.piece .objet{left:9px}}
 @media (prefers-reduced-motion:reduce){.piece .decor *,.piece .decor *::before,.piece .decor *::after,.piece .decor::after,.piece .voyant i,.pers .tasse i,.piece .pers .ecran{animation:none!important;transition:none!important}.pers .tasse i{opacity:.45}}
 /* ---------- agents ---------- */
-body.discuter .visionneuse{width:min(600px,calc(100vw - 720px))}
 .ag-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .ag{border:1px solid var(--ligne);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:7px;background:var(--surface);animation:surgit .45s var(--ressort) both}
 .ag-haut{display:flex;gap:10px;align-items:center}.ag-haut b{display:block;font-size:14.5px}.ag-haut small{color:var(--doux);font-size:12px}
@@ -920,7 +918,7 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
 .b21-decor .b21-fenetres{fill:#f6dca8}
 .b21-decor .b21-jour{opacity:var(--b21-jour)}.b21-decor .b21-nuit{opacity:var(--b21-nuit)}
 .b21-decor .b21-nuage{animation:b21-nuage 38s ease-in-out infinite alternate}.b21-decor .b21-nuage2{animation-duration:52s;animation-direction:alternate-reverse}
-.accueil .b21-voile{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(14,58,37,.88) 0,rgba(14,58,37,.42) 36%,rgba(14,58,37,0) 56%)}
+.accueil .b21-voile{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(14,58,37,.9) 0,rgba(14,58,37,.72) 40%,rgba(14,58,37,0) 62%)}
 .accueil .b21-texte{position:absolute;z-index:3;left:28px;top:30px;width:min(340px,46%);color:#fff;display:flex;flex-direction:column;gap:10px}
 .accueil .salut{margin:0;color:#fff;font-size:34px;font-weight:800;line-height:1.05;letter-spacing:-.025em;text-shadow:0 2px 14px rgba(6,30,18,.35)}
 .accueil .salut small{display:none}
@@ -928,22 +926,22 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
 .accueil .b21-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .accueil .b21-btn{min-height:44px;border-radius:12px;padding:0 18px;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;transition:opacity .2s}
 .accueil .b21-btn.plein{background:#fff;color:#0e3a25;border:0;box-shadow:0 8px 18px -10px rgba(6,30,18,.6)}
-.accueil .b21-btn.verre{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4);font-weight:600}
+.accueil .b21-btn.verre{background:rgba(14,58,37,.55);color:#fff;border:1px solid rgba(255,255,255,.35);font-weight:600}
 .accueil .b21-btn:hover{opacity:.9}
 .accueil .b21-btn:focus-visible{outline:3px solid #7fe0a6;outline-offset:2px}
 .accueil .b21-direct{position:absolute;z-index:3;right:16px;bottom:14px;display:flex;align-items:center;gap:7px;background:rgba(14,58,37,.78);color:#fff;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:600}
 .accueil .b21-direct[hidden]{display:none}
-.accueil .b21-direct i{width:7px;height:7px;border-radius:50%;background:#7fe0a6;animation:b21-pouls 1.8s ease-in-out infinite}
-/* les postes : un bureau par agent, rangée du fond (p1-p3) et rangée de devant (p4-p5) */
+.accueil .b21-direct i{width:7px;height:7px;border-radius:50%;background:#7fe0a6;animation:c21-pouls 1.8s ease-in-out infinite}
+/* les postes : un bureau par agent, rangée du fond (p1-p3) et devant (p4). Le pouls vient de la coque (c21-pouls). */
 .accueil .b21-postes{list-style:none;margin:0;padding:0;position:absolute;inset:0;z-index:2;pointer-events:none}
 .accueil .b21-poste{position:absolute;width:104px;display:flex;flex-direction:column;align-items:center;transform-origin:50% 100%;transform:translateX(-50%) scale(var(--b21-t,1))}
 .accueil .b21-poste.p1{left:56%;bottom:37%;--b21-t:.76}.accueil .b21-poste.p2{left:67%;bottom:37%;--b21-t:.76}.accueil .b21-poste.p3{left:78%;bottom:37%;--b21-t:.76}
-.accueil .b21-poste.p4{left:63%;bottom:3%;z-index:1}.accueil .b21-poste.p5{display:none}
+.accueil .b21-poste.p4{left:63%;bottom:3%;z-index:1}
 .accueil .b21-etiquette{display:flex;align-items:center;gap:6px;max-width:132px;background:var(--b21-etiquette);color:var(--b21-etiquette-txt);border-radius:99px;padding:4px 10px 4px 8px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 12px -6px rgba(14,30,20,.45);margin-bottom:4px}
 .accueil .b21-etiquette b{overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .accueil .b21-pastille{position:relative;flex:none;width:8px;height:8px;border-radius:50%;background:#9aa49e}
 .accueil .travail .b21-pastille{background:#2f9a5c}
-.accueil .travail .b21-pastille::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid #2f9a5c;animation:b21-pouls 1.8s ease-out infinite}
+.accueil .travail .b21-pastille::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid #2f9a5c;animation:c21-pouls 1.8s ease-in-out infinite}
 .accueil .b21-perso{position:relative;z-index:0;width:60px;height:60px;margin-bottom:-14px;display:grid;place-items:end center;transform-origin:50% 95%}
 .accueil .b21-perso img{width:58px;height:58px;object-fit:contain;display:block;filter:drop-shadow(0 6px 6px rgba(40,30,20,.25))}
 .accueil .b21-perso .b21-initiale{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#2f7d4f;color:#fff;font-weight:800;font-size:19px;margin-bottom:12px}
@@ -964,7 +962,8 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
 .accueil .b21-leo.travail .lion-mini{animation:b21-respire 3s ease-in-out infinite}
 /* les deux petites cartes sous la scène */
 .accueil .b21-cartes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
-.accueil .b21-carte{background:var(--surface);border-radius:20px;padding:16px 18px;box-shadow:0 1px 2px rgba(20,30,25,.05),0 14px 30px -20px rgba(20,30,25,.35);min-width:0}
+.accueil .b21-carte{background:var(--surface);border-radius:20px;padding:16px 18px;box-shadow:var(--ombre-carte);min-width:0}
+html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 .accueil .b21-carte[hidden]{display:none}
 .accueil .b21-carte h2{margin:0 0 10px;font-size:15.5px;display:flex;align-items:center;gap:8px;color:var(--encre)}
 .accueil .b21-tuile{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:#fff;flex:none}
@@ -973,7 +972,7 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
 .accueil .b21-tuile.orange{background:linear-gradient(135deg,#d46a3a,#ee9a5b)}
 .accueil .b21-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .accueil .b21-liste li{display:flex;gap:10px;align-items:baseline;font-size:13.5px;line-height:1.35;color:var(--encre);min-width:0}
-.accueil .b21-liste li small{flex:none;color:var(--pale);font-size:12px;min-width:38px}
+.accueil .b21-liste li small{flex:none;color:var(--doux);font-size:12px;min-width:38px}
 .accueil .b21-liste li span{min-width:0;overflow-wrap:anywhere}
 .accueil .b21-liste .b21-vide{color:var(--doux)}
 .accueil .b21-projet{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:44px;justify-content:center;text-align:left;background:var(--surface2);border:1px solid var(--ligne);border-radius:12px;padding:8px 12px;font:inherit;color:var(--encre);cursor:pointer}
@@ -982,16 +981,30 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
 .accueil .b21-projet:focus-visible{outline:3px solid var(--vert);outline-offset:2px}
 @keyframes b21-respire{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1.5px) scale(1.03)}}
 @keyframes b21-lueur{0%,100%{opacity:1}50%{opacity:.72}}
-@keyframes b21-pouls{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.9);opacity:0}}
 @keyframes b21-nuage{from{transform:translateX(-24px)}to{transform:translateX(30px)}}
+/* écran moyen (menu en icônes) et mode Discuter : scène plus étroite → texte plus court, 3 postes décalés, Léo réduit */
+@media (min-width:901px) and (max-width:1180px){
+  .accueil .b21-texte{width:min(300px,40%)}
+  .accueil .salut{font-size:28px}
+  .accueil .b21-poste.p1{left:60%}.accueil .b21-poste.p2{left:71%}.accueil .b21-poste.p3{left:82%}
+  .accueil .b21-poste.p4{display:none}
+  .accueil .b21-leo{transform:scale(.8);transform-origin:100% 100%}
+}
+@media (min-width:901px){
+  body.discuter .accueil .b21-texte{width:min(300px,40%)}
+  body.discuter .accueil .salut{font-size:28px}
+  body.discuter .accueil .b21-poste.p1{left:60%}body.discuter .accueil .b21-poste.p2{left:71%}body.discuter .accueil .b21-poste.p3{left:82%}
+  body.discuter .accueil .b21-poste.p4{display:none}
+  body.discuter .accueil .b21-leo{transform:scale(.8);transform-origin:100% 100%}
+}
 @media (max-width:900px){
   .accueil .b21-scene{height:340px;border-radius:20px}
-  .accueil .b21-voile{background:linear-gradient(180deg,rgba(14,58,37,.9) 0,rgba(14,58,37,.55) 42%,rgba(14,58,37,0) 66%)}
+  .accueil .b21-voile{background:linear-gradient(180deg,rgba(14,58,37,.9) 0,rgba(14,58,37,.7) 55%,rgba(14,58,37,0) 78%)}
   .accueil .b21-texte{left:18px;right:18px;top:18px;width:auto;gap:8px}
   .accueil .salut{font-size:27px}
   .accueil .b21-phrase{font-size:15px}
   .accueil .b21-btn{padding:0 14px;font-size:14px}
-  .accueil .b21-poste.p4,.accueil .b21-poste.p5{display:none}
+  .accueil .b21-poste.p4{display:none}
   .accueil .b21-poste.p1,.accueil .b21-poste.p2,.accueil .b21-poste.p3{bottom:3%;--b21-t:.72}
   .accueil .b21-poste.p1{left:16%}.accueil .b21-poste.p2{left:40%}.accueil .b21-poste.p3{left:64%}
   .accueil .b21-leo{transform:scale(.72);transform-origin:100% 100%;right:1%}
@@ -1014,12 +1027,12 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
     <span class="pastille" id="eco" hidden></span>
   </div>
   <nav class="bascule" aria-label="Menu">
-    <button id="mDecider" type="button" aria-pressed="true"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="m-nom">Accueil</span></button>
-    <button id="mDiscuter" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></span><span class="m-nom">Discuter</span></button>
-    <button id="mAgents" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M3 21h18M8 7h4M8 11h4M8 15h4"/></svg></span><span class="m-nom">Bureau Softech</span></button>
-    <button id="mProjets" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="m-nom">Mes projets</span></button>
-    <button id="mEquip" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span class="m-nom">Équipement</span></button>
-    <button id="mClaude" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span><span class="m-nom">Claude</span></button>
+    <button id="mDecider" type="button" title="Accueil" aria-pressed="true"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="m-nom">Accueil</span></button>
+    <button id="mDiscuter" type="button" title="Discuter" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></span><span class="m-nom">Discuter</span></button>
+    <button id="mAgents" type="button" title="Bureau Softech" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M3 21h18M8 7h4M8 11h4M8 15h4"/></svg></span><span class="m-nom">Bureau Softech</span></button>
+    <button id="mProjets" type="button" title="Mes projets" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="m-nom">Mes projets</span></button>
+    <button id="mEquip" type="button" title="Équipement" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span class="m-nom">Équipement</span></button>
+    <button id="mClaude" type="button" title="Claude" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span><span class="m-nom">Claude</span></button>
   </nav>
   <div class="menu-bas">
     <div class="theme-ligne"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span>Thème</span><button class="pastille" id="theme" type="button">Auto</button></div>
@@ -1067,7 +1080,7 @@ html[data-theme=sombre] .accueil{--b21-m1:#262c29;--b21-m2:#1c211f;--b21-c1:#070
         <span class="b21-direct" id="b21Direct" hidden><i></i>En direct</span>
       </div>
       <div class="b21-cartes">
-        <section class="b21-carte" aria-labelledby="b21TitreRecent"><h2 id="b21TitreRecent"><span class="b21-tuile sarcelle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>Ce qui vient de se passer</h2><ul class="b21-liste" id="b21Recent"><li class="b21-vide">Ton équipe se repose.</li></ul></section>
+        <section class="b21-carte" aria-labelledby="b21TitreRecent"><h2 id="b21TitreRecent"><span class="b21-tuile sarcelle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>Ce qui vient de se passer</h2><ul class="b21-liste" id="b21Recent"><li class="b21-vide">…</li></ul></section>
         <section class="b21-carte" id="b21Projets" hidden aria-labelledby="b21TitreProjets"><h2 id="b21TitreProjets"><span class="b21-tuile orange" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg></span>Mes projets</h2><ul class="b21-liste" id="b21ProjetsListe"></ul></section>
       </div>
     </section>
@@ -1256,11 +1269,11 @@ function moment(){const d=new Date(),h=d.getHours()+d.getMinutes()/60,m=d.getMon
   const chaud=Math.max(0,1-Math.abs(h-7)/1.4,1-Math.abs(h-19.3)/1.4);
   const jour=Math.min(1,Math.max(0,(h-6)/14));const sx=.15+.7*jour,sy=.35+.5*Math.sin(Math.PI*jour);
   return{nuit:Math.min(1,nuit),chaud:Math.min(1,chaud),noel,sx:nuit>.5?.8:sx,sy:nuit>.5?.75:sy};}
-function appliquerTheme(){const choix=pref('leo-theme')||'auto',m=moment();
+function appliquerTheme(){const lu=pref('leo-theme'),choix=THEMES.includes(lu)?lu:'auto',m=moment(); // valeur stockée inconnue → Auto
   const sombre=choix==='sombre'||(choix==='auto'&&m.nuit>.5);
   document.documentElement.dataset.theme=sombre?'sombre':'clair';
   document.querySelector('meta[name=theme-color]').content=sombre?'#0e1211':'#3d74c4';
-  const bt=$('#theme');if(bt){bt.textContent=NOM_THEME[choix];bt.title='Thème : '+NOM_THEME[choix]+' (cliquer pour changer)';}}
+  const bt=$('#theme');if(bt){const nom=Object.hasOwn(NOM_THEME,choix)?NOM_THEME[choix]:'Auto';bt.textContent=nom;bt.title='Thème : '+nom+' (cliquer pour changer)';bt.setAttribute('aria-label','Thème : '+nom);}}
 function meteo(reseau=reseauActuel){reseauActuel=reseau;const m=moment();
   const couv=reseau==='hors-ligne'?.93:reseau==='lente'?.68:.40;
   Ciel.regler({couv,nuit:m.nuit,chaud:m.chaud,pluie:reseau==='hors-ligne'?1:0,neige:m.noel&&reseau!=='hors-ligne'?1:0,sx:m.sx,sy:m.sy});
@@ -2484,7 +2497,7 @@ async function rafraichir(){
   const ia=actives.filter(c=>c.module==='ia'&&c.statut==='attente');
   if(iaConnues){for(const c of ia)if(!iaConnues.has(c.id)){prevenir('Léo a besoin de ton accord',c.titre);humeur('question',4000)}}
   iaConnues=new Set(ia.map(c=>c.id));
-  const e=JSON.stringify(actives.map(c=>c.id+c.statut))+[...masques]+[...ouverts];if(e===empreinte)return actives;empreinte=e;
+  const e=JSON.stringify(actives.map(c=>c.id+c.statut))+[...masques]+[...ouverts];if(e===empreinte)return actives;empreinte=e;try{accueilPhrase()}catch{} // séance 21 : la phrase de l'accueil suit les cartes
   const z=$('#cartes');z.replaceChildren();
   const visibles=actives.filter(c=>!masques.has(c.module));
   $('#barre').hidden=!actives.length;
@@ -2536,32 +2549,52 @@ let iaConnues=null;
 // Tout se construit avec el() / createElementNS et textContent (jamais de HTML). Si le serveur ne répond pas : on garde ce qu'on a.
 // <accueil-etats>
 // Fonctions pures (testées à part) : rien ici ne touche à la page.
-const ACCUEIL_TRAVAIL=new Set(['mission-debut','etape-debut','revue','correction','claude-debut','claude-agent-debut']);
-const ACCUEIL_RECENT=10*60*1000; // au-delà de 10 minutes sans nouvelle, l'agent est au repos
-// Pour chaque agent (« qui »), sa dernière ligne décide : récente et « commence » → travail ; sinon → repos.
-function etatsAgents(lignes,maintenant){const dernieres=new Map();
-  for(const l of Array.isArray(lignes)?lignes:[]){if(!l||typeof l!=='object'||typeof l.qui!=='string'||!l.qui)continue;
-    const avant=dernieres.get(l.qui);if(!avant||(Number(l.n)||0)>=(Number(avant.n)||0))dernieres.set(l.qui,l)}
-  const etats={};for(const[qui,l]of dernieres){const t=Date.parse(l.t);
-    etats[qui]=ACCUEIL_TRAVAIL.has(l.quoi)&&Number.isFinite(t)&&Math.abs(maintenant-t)<=ACCUEIL_RECENT?'travail':'repos'}
-  return etats}
+// Même logique que la vitrine (src/vitrine.mjs, instantane) : seules ces lignes changent l'état d'un agent,
+// les autres (tour de table, question, embauche, outil proposé…) ne le touchent pas.
+const ACCUEIL_TRAVAIL=new Set(['etape-debut','revue','correction','claude-agent-debut','fiche-ouverte']);
+const ACCUEIL_REPOS=new Set(['etape-fait','etape-echec','manque','claude-agent-fin','fiche-fermee']);
+const ACCUEIL_PERIME=30*60*1000; // une ligne de plus de 30 minutes ne compte plus (comme PERIME_MS de la vitrine)
+// Le journal parle de « claude:testeur » ou de « claude » ; l'équipe, de « sa-testeur » ou de « claude-code ».
+function accueilAgentDe(qui){if(typeof qui!=='string'||!qui)return null;if(qui==='claude')return'claude-code';return qui.startsWith('claude:')?'sa-'+qui.slice(7):qui}
+// Les lignes récentes dans l'ordre du journal ; la dernière ligne « travail » ou « repos » de chaque agent décide.
+// Léo est au travail tant qu'une mission (ou une session Claude Code) commencée n'a pas sa fin.
+function etatsAgents(lignes,maintenant){
+  const recentes=(Array.isArray(lignes)?lignes:[]).filter(l=>{const t=Date.parse(l?.t);return Number.isFinite(t)&&maintenant-t<=ACCUEIL_PERIME&&t<=maintenant+60000})
+    .sort((a,b)=>(Number(a.n)||0)-(Number(b.n)||0));
+  const etats=new Map(),missions=new Set();
+  for(const l of recentes){const id=accueilAgentDe(l.qui),q=l.quoi;
+    if(ACCUEIL_TRAVAIL.has(q)&&id)etats.set(id,'travail');
+    else if(ACCUEIL_REPOS.has(q)&&id)etats.set(id,'repos');
+    else if(q==='mission-debut'||q==='claude-debut')missions.add(`${q==='claude-debut'?'c':'m'}:${l.mission??''}`);
+    else if(q==='mission-fin'||q==='claude-fin')missions.delete(`${q==='claude-fin'?'c':'m'}:${l.mission??''}`)}
+  if(missions.size)etats.set('leo-chef','travail');else if(etats.has('leo-chef'))etats.set('leo-chef','repos');
+  return Object.fromEntries(etats)}
 // Un agent est au travail si son id (ou son nom de sous-agent Claude) l'est.
-function agentAuTravail(etats,a){return !!a&&(etats[a.id]==='travail'||(!!a.sousAgent&&etats['claude:'+a.sousAgent]==='travail'))}
-// Jusqu'à 5 postes : le responsable de chaque service d'abord, puis les premiers membres. Léo est dessiné à part.
-function choisirPostes(v,max=5){const eq=(Array.isArray(v?.equipe)?v.equipe:[]).filter(a=>a&&typeof a.id==='string'&&a.id!=='leo-chef');
+function agentAuTravail(etats,a){return !!a&&!!etats&&(etats[a.id]==='travail'||(typeof a.sousAgent==='string'&&!!a.sousAgent&&etats['sa-'+a.sousAgent]==='travail'))}
+// Jusqu'à 4 postes : le responsable de chaque service d'abord, puis les premiers membres. Léo est dessiné à part.
+function choisirPostes(v,max=4){const vus=new Set(),eq=[];
+  for(const a of Array.isArray(v?.equipe)?v.equipe:[])if(a&&typeof a.id==='string'&&a.id!=='leo-chef'&&!vus.has(a.id)){vus.add(a.id);eq.push(a)}
   const parId=new Map(eq.map(a=>[a.id,a])),l=[];
   for(const s of Array.isArray(v?.organigramme)?v.organigramme:[]){const a=parId.get(s?.responsable);if(a&&!l.includes(a))l.push(a);if(l.length>=max)return l}
   for(const a of eq){if(l.length>=max)break;if(!l.includes(a))l.push(a)}
   return l}
 // Une ligne du journal en phrase simple : « nom + ce qui s'est passé ».
 const ACCUEIL_VERBES={'mission-debut':'lance une mission','mission-fin':'a terminé une mission','etape-debut':'commence','etape-fait':'a fini','etape-echec':'n’a pas pu finir','claude-debut':'lance Claude Code','claude-fin':'a terminé avec Claude Code','reunion-debut':'ouvre une réunion','reunion-fin':'clôt la réunion'};
+const ACCUEIL_SANS_TEXTE=new Set(['mission-debut','claude-debut','mission-fin','claude-fin']); // la demande elle-même ne s'affiche pas sur l'accueil
 const ACCUEIL_PHRASES=new Set(['embauche','depart','responsable','revue','correction','garde-fou']);
-function phraseJournal(l){if(!l||typeof l!=='object')return'';const nom=String(l.nom||l.qui||'Quelqu’un').slice(0,40),txt=String(l.texte||'').trim(),q=String(l.quoi||'');
-  const p=ACCUEIL_VERBES[q]?nom+' '+ACCUEIL_VERBES[q]+(txt&&q!=='mission-fin'&&q!=='claude-fin'?' : '+txt:''):ACCUEIL_PHRASES.has(q)&&txt?nom+' '+txt:txt?nom+' : '+txt:nom+' a bougé';
-  return p.length>120?p.slice(0,119)+'…':p}
+// Coupe proprement (par caractère entier : jamais au milieu d'un emoji).
+function accueilCoupe(t,n){const c=Array.from(t);return c.length>n?c.slice(0,n-1).join('').trimEnd()+'…':t}
+function phraseJournal(l){if(!l||typeof l!=='object')return'';
+  const cache=typeof masquer==='function'?masquer:t=>t; // les clés et jetons restent masqués, comme dans la discussion
+  const brut=typeof l.nom==='string'&&l.nom.trim()?l.nom:typeof l.qui==='string'&&l.qui.trim()?l.qui:'';if(!brut)return'';
+  const nom=accueilCoupe(cache(brut.trim()),40),q=String(l.quoi||''),txt=accueilCoupe(cache(String(l.texte??'').replace(/\s+/g,' ').trim()),90);
+  const verbe=Object.hasOwn(ACCUEIL_VERBES,q)?ACCUEIL_VERBES[q]:'';
+  const p=verbe?nom+' '+verbe+(txt&&!ACCUEIL_SANS_TEXTE.has(q)?' : '+txt:''):ACCUEIL_PHRASES.has(q)&&txt?nom+' '+txt:txt?nom+' : '+txt:nom+' a bougé';
+  return accueilCoupe(p,120)}
 function phraseDecisions(n){return n>0?`${n} décision${n>1?'s':''} t’attend${n>1?'ent':''}.`:'Rien à décider pour l’instant.'}
 // </accueil-etats>
-const ACCUEIL={equipe:null,quandEquipe:0,projets:null,quandProjets:0,empreinte:'',enCours:false};
+const ACCUEIL={equipe:null,quandEquipe:0,quandProjets:0,empreinte:'',etats:{},enCours:0,tour:0};
+const ACCUEIL_BLOQUE=30000; // un appel resté sans réponse ne bloque pas l'accueil plus de 30 s
 const NS21='http://www.w3.org/2000/svg';
 function accueilSvg(t,a){const n=document.createElementNS(NS21,t);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);return n}
 // Un bureau dessiné : plateau, pieds, écran (qui brille au travail), tasse.
@@ -2571,48 +2604,50 @@ function accueilMeuble(){const s=accueilSvg('svg',{class:'b21-meuble',viewBox:'-
     accueilSvg('path',{class:'b21-plateau',d:'M-50 30h100l-6 8h-88z'}),accueilSvg('rect',{class:'b21-pied',x:'-44',y:'38',width:'6',height:'14'}),accueilSvg('rect',{class:'b21-pied',x:'38',y:'38',width:'6',height:'14'}),
     accueilSvg('rect',{class:'b21-tasse',x:'28',y:'21',width:'9',height:'9',rx:'2'}));return s}
 function accueilVisage(a){const initiale=()=>el('span',{class:'b21-initiale'},String(a.poste||a.nom||'?').trim().charAt(0).toUpperCase()||'?');
-  const src=typeof a.visage==='string'&&(/^https:\/\//.test(a.visage)||/^\/[^/]/.test(a.visage))?a.visage:'';
+  const src=typeof a.visage==='string'&&(/^https:\/\//.test(a.visage)||/^\/[^/\\]/.test(a.visage))?a.visage:'';
   if(!src)return initiale();const i=el('img',{src,alt:'',loading:'lazy'});i.onerror=()=>i.replaceWith(initiale());return i}
 function accueilPoste(a,i,travail){const poste=String(a.poste||a.nom||'Agent').slice(0,24);
-  return el('li',{class:`b21-poste p${i+1}`+(travail?' travail':''),title:`${a.nom||poste} — ${travail?'au travail':'au repos'}`},
+  return el('li',{class:`b21-poste p${i+1}`+(travail?' travail':'')},
     el('span',{class:'b21-etiquette'},el('i',{class:'b21-pastille','aria-hidden':'true'}),el('b',{},poste),el('span',{class:'b21-cache'},travail?' : au travail':' : au repos')),
     el('span',{class:'b21-perso','aria-hidden':'true'},accueilVisage(a)),accueilMeuble())}
 function accueilPhrase(){const p=$('#b21Phrase');if(!p||empreinte==='')return; // avant la première lecture des cartes : on ne dit rien de faux
-  const t=phraseDecisions(lesCartes.filter(c=>c.statut==='attente').length);if(p.textContent!==t)p.textContent=t}
+  const t=phraseDecisions(lesCartes.filter(c=>c.statut==='attente'&&!masques.has(c.module)).length); // seulement les cartes visibles
+  if(p.textContent!==t)p.textContent=t}
+// Appelée seulement quand le journal a répondu : une réponse vide dit « Rien de neuf », une panne garde la liste d'avant.
 function accueilRecent(lignes){const z=$('#b21Recent');if(!z)return;
-  const l=(Array.isArray(lignes)?lignes:[]).filter(x=>x&&typeof x==='object').sort((a,b)=>(Number(b.n)||0)-(Number(a.n)||0)).slice(0,3);
-  z.replaceChildren(...(l.length?l.map(x=>el('li',{},el('small',{},x.t?quandLisible(x.t):''),el('span',{},phraseJournal(x)))):[el('li',{class:'b21-vide'},'Ton équipe se repose.')]))}
+  const l=(Array.isArray(lignes)?lignes:[]).filter(x=>x&&typeof x==='object').sort((a,b)=>(Number(b.n)||0)-(Number(a.n)||0))
+    .map(x=>[x,phraseJournal(x)]).filter(([,p])=>p).slice(0,3);
+  z.replaceChildren(...(l.length?l.map(([x,p])=>el('li',{},el('small',{},x.t?quandLisible(x.t):''),el('span',{},p))):[el('li',{class:'b21-vide'},'Rien de neuf pour l’instant.')]))}
 function accueilProjets(l){const c=$('#b21Projets'),z=$('#b21ProjetsListe');if(!c||!z)return;const p=(Array.isArray(l)?l:[]).filter(x=>x&&x.id&&x.nom).slice(0,4);
   c.hidden=!p.length;z.replaceChildren(...p.map(x=>el('li',{},el('button',{class:'b21-projet',type:'button',onclick:()=>mode('projets',x.id)},el('b',{},String(x.nom)),el('small',{},`${TYPE_NOM[x.type]||'Projet'}${x.maj?' · modifié '+quandLisible(x.maj):''}`)))))}
-function accueilScene(etats){const z=$('#b21Postes'),leo=$('#b21Leo');if(!z||!leo)return;const postes=ACCUEIL.equipe?choisirPostes(ACCUEIL.equipe,4):[];
+function accueilScene(etats){const z=$('#b21Postes'),leo=$('#b21Leo');if(!z||!leo)return;const postes=ACCUEIL.equipe?choisirPostes(ACCUEIL.equipe):[];
   const travail=postes.map(a=>agentAuTravail(etats,a)),leoTravail=etats['leo-chef']==='travail';
   const e=JSON.stringify([postes.map(a=>a.id+a.visage),travail,leoTravail]);if(e===ACCUEIL.empreinte)return;ACCUEIL.empreinte=e;
   z.replaceChildren(...postes.map((a,i)=>accueilPoste(a,i,travail[i])));
   if(!leo.childElementCount)leo.append(lionBureau(),accueilMeuble());leo.classList.toggle('travail',leoTravail)}
 // Une mise à jour : le journal à chaque fois, l'équipe toutes les 2 minutes, les projets toutes les minutes.
-async function accueilMaj(){try{const z=$('#accueil');if(!z||z.hidden||document.hidden||ACCUEIL.enCours)return;ACCUEIL.enCours=true;
+async function accueilMaj(){try{const z=$('#accueil');if(!z||z.hidden||document.hidden)return;
+  if(ACCUEIL.enCours&&Date.now()-ACCUEIL.enCours<ACCUEIL_BLOQUE)return;const tour=++ACCUEIL.tour;ACCUEIL.enCours=Date.now();
   try{accueilPhrase();const maintenant=Date.now();
     const[jr,eq,pj]=await Promise.all([api('bureau/journal?n=30').catch(()=>null),
       maintenant-ACCUEIL.quandEquipe>120000?api('agents').catch(()=>null):null,
       maintenant-ACCUEIL.quandProjets>60000?api('projets').catch(()=>null):null]);
+    if(tour!==ACCUEIL.tour)return; // un appel plus récent a pris le relais : on ne revient pas en arrière
     if(eq&&Array.isArray(eq.equipe)){ACCUEIL.equipe=eq;ACCUEIL.quandEquipe=maintenant}
-    if(Array.isArray(pj)){ACCUEIL.projets=pj;ACCUEIL.quandProjets=maintenant;accueilProjets(pj)}
+    if(Array.isArray(pj)){ACCUEIL.quandProjets=maintenant;accueilProjets(pj)}
     const lignes=jr&&Array.isArray(jr.lignes)?jr.lignes:null;$('#b21Direct').hidden=!lignes;
-    if(lignes)accueilRecent(lignes);else if(!$('#b21Recent').childElementCount)accueilRecent([]);
-    accueilScene(etatsAgents(lignes||[],Date.now()))}
-  finally{ACCUEIL.enCours=false}}catch{/* serveur absent : on garde la scène telle quelle */}}
+    if(lignes){accueilRecent(lignes);ACCUEIL.etats=etatsAgents(lignes,Date.now())} // journal muet : on garde la liste et les états d'avant
+    accueilScene(ACCUEIL.etats)}
+  finally{if(tour===ACCUEIL.tour)ACCUEIL.enCours=0}}catch{/* serveur absent : on garde la scène telle quelle */}}
 $('#b21Decider').onclick=()=>$('#cartes')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
 $('#b21Bureau').onclick=()=>mode('agents');
 setInterval(()=>{if(!document.hidden&&!$('#accueil').hidden)accueilMaj()},20000);
-setInterval(()=>{if(!document.hidden&&!$('#accueil').hidden)accueilPhrase()},3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)accueilMaj()});
 accueilMaj();
 /* ---- fin Séance 21 ---- */
 
 /* ================= DÉMARRAGE ================= */
 $('#theme').onclick=()=>{const c=pref('leo-theme')||'auto';garder('leo-theme',THEMES[(THEMES.indexOf(c)+1)%3]);appliquerTheme();};
-const entete=document.querySelector('header');
-addEventListener('scroll',()=>entete.classList.toggle('solide',scrollY>120),{passive:true});
 meteo('bonne');salut();setInterval(()=>{meteo();salut()},60000);
 placerLion();
 (async()=>{await rafraichir();if(SESSION)await ouvrirSession(SESSION);const r=await api('relance');setTimeout(async()=>{await dire(r.texte,r.humeur,r.carte,r.choix,r.guide);setTimeout(proposerNotifs,5000)},700);})();
