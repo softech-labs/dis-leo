@@ -123,7 +123,7 @@ const ACTIONS = {
   reglages: async () => {
     const r = await preparer('reglages');
     if (!r.ajoutees.length) return { texte: 'Je ne vois rien à régler sur ta machine. Je peux aussi te guider pas à pas pour brancher tes services :', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'joie' };
-    return { texte: `J’ai ${r.ajoutees.length} réglage(s) à te proposer. Dis oui et je m’en occupe : tu n’as rien à configurer toi-même.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+    return { texte: `J’ai ${r.ajoutees.length} réglage(s) à te proposer. Valide la carte et je m’en occupe : tu n’as rien à configurer toi-même.`, carte: r.ajoutees[0].id, humeur: 'explique' };
   },
   sante: async (t = '') => {
     const r = await preparer('sante');
@@ -466,7 +466,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
   } else {
-    r = await repondreBrut(message);
+    r = await repondreBrut(message, { id, sansCartes });
     if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
   }
   // Relecture gratuite de chaque réponse avant l'envoi (bouts de code, trous, clé secrète…).
@@ -484,7 +484,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   } catch {}
   return r;
 }
-async function repondreBrut(message) {
+async function repondreBrut(message, { id, sansCartes = false } = {}) {
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
   const c = comprendre(message);
@@ -872,7 +872,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     if (plan && !plan.aucun) {
       const [c] = ajouterCartes([{ module: 'ia', cle: `outil:${plan.serveur}:${plan.outil}:${Date.now()}`, titre: `Léo veut utiliser « ${plan.outil} » (${plan.serveur})`,
         resume: `${plan.explication} Accepter ?`, details: [JSON.stringify(plan.arguments, null, 1).slice(0, 800)], donnees: { type: 'outil', serveur: plan.serveur, outil: plan.outil, args: plan.arguments } }]);
-      return { texte: `C’est du ${metierTache.nom}. ${plan.explication} Je t’ai préparé l’action : dis oui et je m’y mets.`, carte: c?.id, humeur: 'explique' };
+      return { texte: `C’est du ${metierTache.nom}. ${plan.explication} Je t’ai préparé l’action : valide la carte et je m’y mets.`, carte: c?.id, humeur: 'explique' };
     }
     if (manque.length) ajouterCartes(manque.map(o => ({ module: 'boutique', cle: 'outil:' + o.id, titre: `Installer ${o.nom} ?`, resume: `${o.pourquoi} Gratuit.`, details: [o.lien], prix: o.prix, besoinReseau: o.type !== 'lien', donnees: { id: o.id } })));
     const cerveau = (await moteurLocal()) ? '' : ' Pour que je fasse le travail moi-même avec ces outils, il me faut aussi un cerveau : le plus simple est un cerveau en ligne gratuit (dis « branche un cerveau en ligne »).';
@@ -913,7 +913,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   if (c.certitude !== 'faible' && !phraseLongue) return actionComprise();
   // Conversation libre : Léo réfléchit avec l'IA (échange en cours, décisions, recherche web) : voir reflexion.mjs.
   const fournisseur = config().ia.fournisseur;
-  const libre = fournisseur === 'aucune' ? null : await (await import('./reflexion.mjs')).repondreLibre({ message })
+  const libre = fournisseur === 'aucune' ? null : await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes })
     .catch(e => { noterErreur('discussion', e, { details: { etape: 'réfléchir avec l’IA' } }); return null; });
   if (libre && !libre.vide) return libre;
   // Phrase longue sans réflexion utilisable : on revient à ce qu'il avait compris.

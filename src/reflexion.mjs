@@ -106,7 +106,7 @@ async function guidePour(message) {
 // Imports dynamiques : pas de dépendance circulaire au chargement. Tout est remplaçable pour les tests.
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, rediger, chercher } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, rediger, chercher } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   rediger ??= async c => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general' });
   chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
@@ -126,7 +126,8 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   if (ACTUEL.test(message) && !SUR_MON_PC.test(message)) { try { sources = await chercherMasque(message); } catch { sources = []; } }
   const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources }, { rediger, chercher: chercherMasque });
   if (!r) return null;
-  const montree = r.montrer && decisions[r.montrer - 1];
+  // Depuis l'extension (sansCartes), on ne peut pas répondre aux cartes : l'IA ne montre rien.
+  const montree = !sansCartes && r.montrer && decisions[r.montrer - 1];
   if (montree) {
     // La décision est présentée en clair AVANT le texte de l'IA : ce texte (qui peut venir du web)
     // ne peut pas maquiller la carte. Tu sais toujours à quoi tu dirais oui.

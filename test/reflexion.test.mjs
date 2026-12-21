@@ -175,3 +175,14 @@ test('repli sans IA : Léo dit honnêtement pourquoi il ne comprend que les dema
   assert.doesNotMatch(r.texte, /Sans cerveau branché/);
   assert.ok(r.choix.includes('Brancher un cerveau en ligne'));
 });
+
+test('repondreLibre : depuis l’extension (sansCartes), l’IA ne montre aucune carte', async () => {
+  const { repondreLibre } = await import('../src/reflexion.mjs');
+  const decisions = [{ id: 'c1', titre: 'VS Code : ajouter Ruff', module: 'dev' }];
+  const faux = { decisions, moi: '', guide: '', rediger: async () => 'Regarde celle-ci.\nMONTRER: 1', chercher: async () => [] };
+  const avec = await repondreLibre({ message: 'laquelle je fais ?', ...faux });
+  assert.equal(avec.carte, 'c1');
+  const sans = await repondreLibre({ message: 'laquelle je fais ?', sansCartes: true, ...faux });
+  assert.equal(sans.carte, undefined);
+  assert.equal(sans.presentee, undefined);
+});
