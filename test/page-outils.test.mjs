@@ -31,7 +31,7 @@ test('outils : repères uniques, bloc hors de pageAgents et des zones des séanc
 
 test('outils : le bureau affiche le panneau, le tableau le nourrit', () => {
   const i = html.indexOf('function bureau(v){'), b = html.slice(i, html.indexOf('\nfunction ', i + 10));
-  assert.ok(b.includes('panneauOutils(),fiche'), 'panneau ajouté au bureau, avant la fiche');
+  assert.ok(/panneauOutils\(\),(panneauVitrine\(\),)?fiche/.test(b), 'panneau ajouté au bureau, avant la fiche (la vitrine de la séance 20 peut suivre)');
   const r = html.slice(html.indexOf('async function rafraichir(){'), html.indexOf('async function choisir('));
   assert.ok(r.includes('try{outilsRecoit(cartes)}catch{}'), 'chaque rafraîchissement passe les cartes au panneau');
 });

@@ -11,3 +11,7 @@ _corbeille_leo/
 dist/
 public/leo/
 eval/resultats/derniere.json
+vitrine/wrangler.toml
+vitrine/.wrangler/
+vitrine/.dev.vars
+.dev.vars*

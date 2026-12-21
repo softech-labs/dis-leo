@@ -1,0 +1,26 @@
+# Séance 20 : modèle de configuration du service Cloudflare « Bureau Softech ».
+# Copie ce fichier en « wrangler.toml » (ce vrai fichier n'est jamais commité, voir .gitignore),
+# puis remplace A_REMPLACER par l'identifiant donné par « npx wrangler d1 create bureau-softech ».
+# Le jeton n'est JAMAIS écrit ici : il se pose avec « npx wrangler secret put JETON_VITRINE ».
+
+name = "bureau-softech"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# À décommenter SEULEMENT une fois la vitrine validée sur l'adresse workers.dev.
+# Remplace ton-domaine.example par ton domaine (il doit être géré par Cloudflare).
+# Garde ce bloc ici, avant les sections entre crochets.
+# routes = [
+#   { pattern = "ton-domaine.example/bureau*", zone_name = "ton-domaine.example" }
+# ]
+
+# Ton prénom, affiché sur la page : « Les agents IA de <prénom> au travail, en direct. »
+# Laisse vide pour n'afficher aucun prénom. Rien d'autre de personnel n'est affiché.
+[vars]
+PRENOM_VITRINE = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bureau-softech"
+database_id = "A_REMPLACER"
