@@ -25,12 +25,15 @@
   --ressort:cubic-bezier(.22,1,.36,1);
   /* compatibilité avec les anciens noms */
   --carte:var(--surface); --verre:var(--surface); --papier:var(--surface2); --oui:var(--vert); --oui2:var(--vert2); --non:var(--rouge); --or:var(--ambre); --lilas:var(--vert); --azur:var(--vert); --ciel1:#fff;
+  /* Séance 21 : la coque (menu vert à gauche) */
+  --menu-l:236px; --fond-page:#eef1ed; --ombre-carte:0 1px 2px rgba(20,30,25,.05),0 14px 30px -20px rgba(20,30,25,.35);
 }
 html[data-theme=sombre]{
   --fond:#0e1211; --surface:#161b19; --surface2:#1c2220; --encre:#e8ede9; --doux:#a1aca5; --pale:#76817b;
   --ligne:rgba(255,255,255,.08); --ligne-forte:rgba(255,255,255,.16);
   --vert:#4fb27a; --vert2:#63c58c; --vert-pale:rgba(79,178,122,.14); --sur-vert:#06140c; --rouge:#ef7a64; --ambre:#e3a64a;
   --ombre:0 1px 2px rgba(0,0,0,.3),0 10px 28px -12px rgba(0,0,0,.6); --ombre-haute:0 24px 48px -18px rgba(0,0,0,.75);
+  --fond-page:#0b100e; --ombre-carte:0 1px 2px rgba(0,0,0,.3),0 14px 30px -18px rgba(0,0,0,.7);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -49,32 +52,59 @@ h1,h2,h3{letter-spacing:-.015em}
 :is(.carte,.outil,.cerveau,.msg){font-variant-numeric:tabular-nums}
 
 /* ---------- le ciel vivant ---------- */
-.ciel-vivant{position:absolute;top:0;left:0;right:0;height:min(460px,60vh);z-index:0;overflow:hidden;pointer-events:none;
-  -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent)}
+/* Séance 21 : le ciel ne sert plus de fond de page. Il reste caché (mais à sa taille) et ne nourrit que la petite scène de Léo ;
+   le JS ne le redessine que si cette scène est visible. */
+.ciel-vivant{position:fixed;top:0;left:0;width:min(720px,100vw);height:400px;z-index:-1;overflow:hidden;pointer-events:none;visibility:hidden}
 .ciel-vivant canvas{width:100%;height:100%;display:block;background:linear-gradient(180deg,#3d74c4,#a9cdef)}
 html[data-theme=sombre] .ciel-vivant canvas{background:linear-gradient(180deg,#03050f,#0c1530)}
+body{background:var(--fond-page)}
 
-/* ---------- en-tête : sur le ciel, puis blanc quand on descend ---------- */
-header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:16px;padding:16px clamp(16px,3vw,32px);color:#fff;transition:background .35s,color .35s,box-shadow .35s,border-color .35s;border-bottom:1px solid transparent}
-header.solide{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(12px);color:var(--encre);border-bottom-color:var(--ligne)}
-.marque{display:flex;align-items:center;gap:12px}
-.marque img{border-radius:12px!important;box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.marque b{display:block;font-size:22px;line-height:1.05;font-weight:700;letter-spacing:-.02em;text-shadow:0 1px 10px rgba(0,30,60,.3)}
-.marque span{display:block;font-size:13px;font-weight:500;opacity:.9;text-shadow:0 1px 8px rgba(0,30,60,.3)}
-header.solide .marque b,header.solide .marque span{text-shadow:none}
-.pastilles{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
-.pastille{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;padding:7px 13px;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(8px)}
-header.solide .pastille{background:var(--surface2);border-color:var(--ligne);color:var(--doux)}
-.point{width:8px;height:8px;border-radius:50%;background:#5fd38d;box-shadow:0 0 0 3px rgba(95,211,141,.25)}
+/* ---------- Séance 21 : le menu vert à gauche ----------
+   L'élément header reste (le JS lui ajoute .solide au défilement : cette classe n'a plus d'effet). */
+header{position:fixed;top:0;bottom:0;left:0;z-index:8;width:var(--menu-l);display:flex;flex-direction:column;gap:3px;padding:20px 14px 16px;overflow-y:auto;overscroll-behavior:contain;color:#e9f4ed;background:linear-gradient(180deg,#0e3a25 0%,#17563a 55%,#1e6a47 100%);box-shadow:inset -1px 0 0 rgba(255,255,255,.06),10px 0 30px -24px rgba(14,58,37,.7);scrollbar-color:rgba(255,255,255,.22) transparent}
+html[data-theme=sombre] header{background:linear-gradient(180deg,#071a11 0%,#0d2c1d 55%,#123824 100%)}
+header :focus-visible{outline-color:#7fe0a6}
+.marque{display:flex;flex-direction:column;align-items:center;gap:5px;padding:4px 0 8px;text-align:center}
+.marque img{width:84px;height:84px;padding:6px;border-radius:50%;background:rgba(79,178,122,.18);box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
+.marque b{display:block;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.02em;color:#fff}
+.marque span{display:block;font-size:12.5px;font-weight:500;opacity:.8}
+.pastilles{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 0 14px;margin:0 0 8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.pastille{display:inline-flex;align-items:center;gap:7px;max-width:100%;font-size:12px;font-weight:500;line-height:1.3;padding:4px 11px;border-radius:99px;background:rgba(255,255,255,.1);border:0;color:inherit;text-align:center}
+.point{flex:none;width:8px;height:8px;border-radius:50%;background:#5fd38d;box-shadow:0 0 0 3px rgba(95,211,141,.25);animation:c21-pouls 1.8s ease-in-out infinite}
 .point.lente{background:#f0b44c;box-shadow:0 0 0 3px rgba(240,180,76,.25)} .point.hors-ligne{background:#ff8f78;box-shadow:0 0 0 3px rgba(255,143,120,.25)}
-.bascule{display:flex;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:3px;backdrop-filter:blur(8px)}
-header.solide .bascule{background:var(--surface2);border-color:var(--ligne)}
-.bascule button{border:0;background:none;padding:7px 14px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600;color:inherit;opacity:.85;transition:background .25s,opacity .2s,box-shadow .25s}
-.bascule button:hover{opacity:1}
-.bascule button[aria-pressed=true]{background:var(--surface);color:var(--encre);opacity:1;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+@keyframes c21-pouls{50%{transform:scale(1.35);opacity:.55}}
+.bascule{display:flex;flex-direction:column;gap:3px}
+.bascule button,header #mParam{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:7px 11px;border:0;border-radius:12px;background:transparent;color:#e9f4ed;font-size:14px;font-weight:500;line-height:1.2;text-align:left;cursor:pointer;transition:background .2s,color .2s,box-shadow .25s,transform .2s var(--ressort)}
+.bascule button:hover,header #mParam:hover{background:rgba(255,255,255,.08)}
+.bascule button:active,header #mParam:active{transform:scale(.98)}
+.m-tuile{width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.1);transition:background .2s}
+.m-tuile svg{width:17px;height:17px}
+.bascule button[aria-pressed=true],header #mParam[aria-pressed=true]{background:#fff;color:#0e3a25;font-weight:700;box-shadow:0 8px 18px -10px rgba(0,0,0,.45)}
+.bascule button[aria-pressed=true] .m-tuile,header #mParam[aria-pressed=true] .m-tuile{background:#e5f1e9}
+html[data-theme=sombre] .bascule button[aria-pressed=true],html[data-theme=sombre] header #mParam[aria-pressed=true]{background:#e3efe7;color:#0b2a1b}
+.menu-bas{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:3px;border-top:1px solid rgba(255,255,255,.1)}
+.theme-ligne{display:flex;align-items:center;gap:11px;min-height:44px;padding:4px 11px;font-size:14px;font-weight:500}
+#theme{margin-left:auto;min-height:32px;padding:5px 12px;cursor:pointer;font-size:12.5px;font-weight:600;transition:background .2s}
+#theme:hover{background:rgba(255,255,255,.18)}
+/* écran moyen : le menu ne garde que les icônes */
+@media (min-width:901px) and (max-width:1180px){
+  :root{--menu-l:84px}
+  header{padding:16px 10px;align-items:stretch}
+  .marque img{width:52px;height:52px;padding:4px}
+  .marque b,.marque span,.theme-ligne>span:not(.m-tuile){display:none}
+  #reseau{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .pastille{padding:6px}
+  .bascule button,header #mParam{justify-content:center;padding:7px}
+  .m-nom{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .theme-ligne{flex-direction:column;gap:4px;padding:4px 0}
+  #theme{margin:0;padding:4px 8px}
+}
 
 /* ---------- mise en page ---------- */
-.page{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:clamp(18px,2.4vw,32px);max-width:1240px;margin:0 auto;padding:clamp(56px,9vh,96px) clamp(14px,3vw,32px) 80px;transition:grid-template-columns .6s var(--ressort)}
+.page{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;margin:0 0 0 var(--menu-l);padding:20px 20px 64px 26px;transition:grid-template-columns .6s var(--ressort)}
+@media (min-width:901px) and (max-width:1180px){.page{grid-template-columns:minmax(0,1fr) 340px}}
+/* le menu prend la gauche : la visionneuse et la barre de la page Paramètres se recalent */
+@media (min-width:901px){html body .visionneuse{top:18px;left:calc(var(--menu-l) + 22px)}.tableau .pp-nav{top:8px}}
 body.discuter .page{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}
 body.discuter .tableau{opacity:.6}
 .tableau{transition:opacity .4s;min-width:0}
@@ -91,6 +121,16 @@ body.discuter .tableau{opacity:.6}
 .lanceur[aria-pressed="true"]{border-color:var(--vert);box-shadow:0 0 0 1px var(--vert),var(--ombre)}
 .lanceurs.replie .cache{display:none}
 .lanceur.plus svg{background:var(--surface2);color:var(--doux)}
+/* Séance 21 : raccourcis en tuiles, icône dans un dégradé vert (puis sarcelle, orange, bleu) */
+@media (min-width:901px){.lanceurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:10px}}
+.lanceurs .lanceur{display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:11px;row-gap:1px;padding:11px 13px 11px 11px;border-radius:16px;border-color:transparent;box-shadow:var(--ombre-carte)}
+html[data-theme=sombre] .lanceurs .lanceur{border-color:var(--ligne)}
+.lanceurs .lanceur svg{grid-row:1 / span 2;width:38px;height:38px;padding:9px;border-radius:12px;color:#fff;background:linear-gradient(135deg,#2f7d4f,#4fb27a);box-shadow:0 8px 14px -10px #2f7d4f}
+.lanceurs .lanceur:nth-child(4n+2) svg{background:linear-gradient(135deg,#1f8f8a,#3cb8a8);box-shadow:0 8px 14px -10px #1f8f8a}
+.lanceurs .lanceur:nth-child(4n+3) svg{background:linear-gradient(135deg,#d46a3a,#ee9a5b);box-shadow:0 8px 14px -10px #d46a3a}
+.lanceurs .lanceur:nth-child(4n) svg{background:linear-gradient(135deg,#2f6fa8,#4f95d6);box-shadow:0 8px 14px -10px #2f6fa8}
+.lanceurs .lanceur b{align-self:end}.lanceurs .lanceur small{align-self:start}
+.lanceurs .lanceur.plus svg{background:var(--surface2);color:var(--doux);box-shadow:none}
 .dossier{display:flex;gap:8px;margin:-14px 0 24px}
 .dossier input{flex:1;padding:11px 14px;border-radius:12px;border:1px solid var(--ligne-forte);background:var(--surface)}
 
@@ -101,17 +141,25 @@ body.discuter .tableau{opacity:.6}
 .barre button[data-arme],h2 .effacer[data-arme]{background:var(--rouge);border-color:var(--rouge);color:#fff}
 .voir{display:block;margin:2px 0 18px;width:100%}
 
-#cartes>h2{display:flex;align-items:center;gap:10px;margin:30px 0 10px;font-size:15px;font-weight:650;color:var(--encre)}
+#cartes>h2{display:flex;align-items:center;gap:10px;margin:30px 0 10px;font-size:15.5px;font-weight:650;color:var(--encre)}
+/* Séance 21 : chaque titre a sa tuile d'icône en dégradé (vert, sarcelle, orange, bleu) */
+#cartes>h2::before{content:"";flex:none;width:28px;height:28px;border-radius:9px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E") center/15px no-repeat,linear-gradient(135deg,#2f7d4f,#4fb27a);box-shadow:0 8px 14px -10px #2f7d4f}
+#cartes>h2:nth-of-type(4n+2)::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h4l3-8 4 16 3-8h4'/%3E%3C/svg%3E") center/15px no-repeat,linear-gradient(135deg,#1f8f8a,#3cb8a8);box-shadow:0 8px 14px -10px #1f8f8a}
+#cartes>h2:nth-of-type(4n+3)::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h6l2 2h10v10H3z'/%3E%3C/svg%3E") center/15px no-repeat,linear-gradient(135deg,#d46a3a,#ee9a5b);box-shadow:0 8px 14px -10px #d46a3a}
+#cartes>h2:nth-of-type(4n)::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 8v4l3 2'/%3E%3C/svg%3E") center/15px no-repeat,linear-gradient(135deg,#2f6fa8,#4f95d6);box-shadow:0 8px 14px -10px #2f6fa8}
 #cartes>h2:first-child{margin-top:8px}
 h2 .compte{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 7px;background:var(--surface2);border:1px solid var(--ligne);color:var(--doux);font-size:12px;font-weight:600;border-radius:99px}
 h2 .tout{margin-left:auto;border:0;background:var(--vert);color:var(--sur-vert);padding:7px 13px;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600}
 h2 .replier{border:0;background:none;color:var(--pale);cursor:pointer;font-size:12px;width:22px;padding:0}
 
-.carte{position:relative;background:var(--surface);color:var(--encre);border:1px solid var(--ligne);border-radius:16px;padding:18px 20px 16px;margin-bottom:10px;box-shadow:var(--ombre);transition:transform .35s var(--ressort),box-shadow .35s,border-color .3s}
+.carte{position:relative;background:var(--surface);color:var(--encre);border:1px solid transparent;border-radius:20px;padding:18px 20px 16px;margin-bottom:12px;box-shadow:var(--ombre-carte);transition:transform .35s var(--ressort),box-shadow .35s,border-color .3s}
 .carte:hover{box-shadow:var(--ombre-haute)}
 .carte.entree{animation:entree .6s var(--ressort) both}
 @keyframes entree{from{opacity:0;transform:translateY(12px)}}
 .carte.montree{border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale),var(--ombre-haute)}
+html[data-theme=sombre] .carte:not(.montree){border-color:var(--ligne)}
+.actions button{min-height:40px}
+.actions .oui{box-shadow:0 8px 16px -12px #2f7d4f}
 .carte h3{margin:0 0 4px;font-size:17px;line-height:1.3;font-weight:650;text-wrap:balance}
 .carte p{margin:0 0 12px;color:var(--doux);font-size:15px;max-width:68ch}
 .carte details{font-size:13px;color:var(--doux);margin:0 0 14px;overflow-wrap:anywhere;background:var(--surface2);border-radius:10px;padding:8px 12px}
@@ -137,7 +185,16 @@ h2 .replier{border:0;background:none;color:var(--pale);cursor:pointer;font-size:
 .vide{text-align:center;color:var(--doux);padding:56px 10px;font-size:16px}
 
 /* ---------- le panneau de Léo ---------- */
-.panneau{position:sticky;top:84px;height:calc(100vh - 104px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--ligne);border-radius:22px;box-shadow:var(--ombre-haute);overflow:hidden}
+/* Séance 21 : panneau vert sombre. On redéfinit les couleurs ici : bulles, tiroir des discussions et saisie passent en sombre lisible.
+   Le haut (54 px) accueille la barre des discussions ; la scène du lion commence juste dessous. */
+.panneau{--fond:#0e3121;--surface:#123f29;--surface2:#1b4a34;--encre:#e9f4ed;--doux:#a9c8b6;--pale:#86a895;--ligne:rgba(255,255,255,.1);--ligne-forte:rgba(255,255,255,.2);--vert:#4fb27a;--vert2:#63c58c;--vert-pale:rgba(127,224,166,.16);--sur-vert:#06140c;--rouge:#ff9a85;--ambre:#e3a64a;
+  position:sticky;top:18px;height:calc(100vh - 36px);display:flex;flex-direction:column;padding-top:54px;color:var(--encre);background:linear-gradient(180deg,#123f29,#0e3121);border:1px solid rgba(255,255,255,.06);border-radius:24px;box-shadow:0 26px 50px -26px rgba(14,58,37,.7);overflow:hidden;color-scheme:dark}
+html[data-theme=sombre] .panneau{--fond:#0a2418;--surface:#0f3021;--surface2:#173f2c;background:linear-gradient(180deg,#0f3021,#0a2418)}
+.panneau ::placeholder{color:#8fb39e;opacity:1}
+.panneau .msg.moi{background:#2f7d4f;color:#fff}
+.panneau .msg.lion{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.08)}
+.panneau .barre-fil button,.panneau .barre-fil .titre{background:rgba(255,255,255,.08);box-shadow:none}
+.panneau .barre-fil button:hover,.panneau .barre-fil .titre:hover{background:rgba(255,255,255,.16)}
 .scene{height:210px;flex:none;position:relative;overflow:hidden}
 .scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .scene::after{content:"";position:absolute;inset:auto 0 0 0;height:70px;background:linear-gradient(180deg,transparent,var(--surface))}
@@ -173,21 +230,39 @@ form.ecrire button svg{width:20px;height:20px}
 form.ecrire button:active{transform:scale(.92)}
 
 @media (max-width:900px){
-  .page,body.discuter .page{grid-template-columns:1fr;padding-top:24px}
+  .page,body.discuter .page{grid-template-columns:1fr;margin:0;padding:16px 14px 64px}
   .panneau{position:relative;top:0;height:560px}
   #lion{width:124px;height:124px}
   .scene{height:160px}
-  header{padding:12px 14px;flex-wrap:wrap;gap:10px}
-  .pastilles{width:100%;justify-content:space-between}
+  /* Séance 21 : le menu devient une barre en haut ; les entrées défilent de côté */
+  header{position:relative;inset:auto;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px 8px;overflow:visible;box-shadow:none}
+  .marque{flex-direction:row;gap:9px;padding:0;text-align:left}
+  .marque img{width:40px;height:40px;padding:3px}
+  .marque b{font-size:18px}
+  .marque span{display:none}
+  .pastilles{flex:1;min-width:0;flex-direction:row;justify-content:flex-end;padding:0;margin:0;border:0}
+  .pastille{min-width:0}
+  #reseau{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #eco{display:none!important}
-  .bascule{flex:1}.bascule button{flex:1;padding:9px 6px}
+  .menu-bas{order:2;flex-direction:row;align-items:center;gap:6px;margin:0;padding:0;border:0}
+  .theme-ligne{min-height:44px;padding:0}
+  .theme-ligne>span{display:none}
+  #theme{min-height:44px;padding:6px 12px}
+  header #mParam{width:44px;justify-content:center;padding:7px}
+  header #mParam .m-nom{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .bascule{order:3;flex-basis:100%;flex-direction:row;gap:6px;overflow-x:auto;margin:0 -12px;padding:2px 12px 4px;scroll-snap-type:x proximity;scrollbar-width:none}
+  .bascule::-webkit-scrollbar{display:none}
+  .bascule button{width:auto;flex:none;white-space:nowrap;padding:6px 13px 6px 7px;background:rgba(255,255,255,.08);scroll-snap-align:start}
+  .tableau .pp-nav{top:0}
   .lanceurs{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px 24px;padding:2px 14px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}
   .lanceurs::-webkit-scrollbar{display:none}
   .lanceur{scroll-snap-align:start;flex:none}
-  .lanceurs.replie .cache{display:flex}
-  .lanceur.plus{display:none}
+  .lanceurs .lanceur{max-width:250px}
+  .lanceurs.replie .cache{display:grid}
+  .lanceurs .lanceur.plus{display:none}
   .actions button{flex:1 1 auto;min-height:46px}
 }
+@media (prefers-reduced-motion:reduce){.point,.bascule button,header #mParam{animation:none!important;transition:none!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 
@@ -833,22 +908,24 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 <div class="ciel-vivant" aria-hidden="true"><canvas id="ciel"></canvas></div>
 <header>
   <div class="marque">
-    <img src="/icone.svg" alt="" width="40" height="40" style="border-radius:11px">
+    <img src="/icone.svg" alt="" width="84" height="84">
     <div><b>Dis Léo</b><span>Il prépare. Tu décides. Il fait.</span></div>
   </div>
   <div class="pastilles">
     <span class="pastille"><span class="point" id="point"></span><span id="reseau">Connexion…</span></span>
     <span class="pastille" id="eco" hidden></span>
-    <button class="pastille" id="theme" type="button">Auto</button>
-    <div class="bascule" role="group" aria-label="Mode">
-      <button id="mDecider" aria-pressed="true">Décider</button>
-      <button id="mDiscuter" aria-pressed="false">Discuter</button>
-      <button id="mEquip" aria-pressed="false">Équipement</button>
-      <button id="mProjets" aria-pressed="false">Projets</button>
-      <button id="mAgents" aria-pressed="false">Agents</button>
-      <button id="mClaude" aria-pressed="false">Claude</button>
-    </div>
-    <button class="pastille engrenage" id="mParam" type="button" aria-label="Paramètres" title="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+  </div>
+  <nav class="bascule" aria-label="Menu">
+    <button id="mDecider" type="button" aria-pressed="true"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></span><span class="m-nom">Accueil</span></button>
+    <button id="mDiscuter" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></span><span class="m-nom">Discuter</span></button>
+    <button id="mAgents" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M3 21h18M8 7h4M8 11h4M8 15h4"/></svg></span><span class="m-nom">Bureau Softech</span></button>
+    <button id="mProjets" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="m-nom">Mes projets</span></button>
+    <button id="mEquip" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span class="m-nom">Équipement</span></button>
+    <button id="mClaude" type="button" aria-pressed="false"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span><span class="m-nom">Claude</span></button>
+  </nav>
+  <div class="menu-bas">
+    <div class="theme-ligne"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span>Thème</span><button class="pastille" id="theme" type="button">Auto</button></div>
+    <button id="mParam" type="button" aria-pressed="false" aria-label="Paramètres" title="Paramètres"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></span><span class="m-nom">Paramètres</span></button>
   </div>
 </header>
 
@@ -1026,7 +1103,7 @@ void main(){
   function boucle(now){requestAnimationFrame(boucle);if(!visible||document.hidden||now<suivant)return;suivant=now+33;dessiner(now);}
   function regler(o){Object.assign(cible,o);if(reduit&&gl){Object.assign(etat,o);dessiner(performance.now());}}
   if(cv&&init()){taille();addEventListener('resize',taille);
-    new IntersectionObserver(e=>{visible=e[0].isIntersecting||!!miroir}).observe(cv);
+    new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe(miroir||cv); // séance 21 : le ciel est caché, on suit la scène qu'il nourrit
     reduit?dessiner(performance.now()):requestAnimationFrame(boucle);}
   return{regler};
 })();
