@@ -19,6 +19,7 @@ import * as sante from './modules/sante.mjs';
 import { ajouterCartes } from './store.mjs';
 import { rapportNonLu as rapportRoutine } from './modules/routines.mjs';
 import * as guides from './guides.mjs';
+import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
 
@@ -34,8 +35,9 @@ function resumeAttente() {
   const parMod = {};
   for (const c of l) parMod[c.module] = (parMod[c.module] || 0) + 1;
   const noms = { ia: 'demande(s) d’une IA', boutique: 'outil(s) proposé(s)', applis: 'appli(s) à revoir', pc: 'carte(s) PC', emploi: 'offre(s)', mails: 'groupe(s) de mails' };
-  const liste = Object.entries(parMod).map(([m, n]) => `${n} ${noms[m] || m}`).join(', ');
-  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Je te montre la première.`, carte: l[0].id, humeur: 'explique' };
+  const liste = Object.entries(parMod).map(([m, n]) => `${n} ${noms[m] || libelle(m)}`).join(', ');
+  const p = presenter(l[0], 1, l.length);
+  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Voici la première :\n${p.texte}`, choix: p.choix, carte: l[0].id, humeur: 'explique' };
 }
 
 const profilUtilisateur = () => { try { return config().profil || {}; } catch { return {}; } };
@@ -420,19 +422,20 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
   message = propre;
-  let r = await repondreDansSession(message, jointes, M, S);
+  let r = await repondreDansSession(message, jointes, M, S, id);
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) id = r.session;
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
-    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact });
+    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact, carte: r?.carte });
+    if (r?.carte) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
     r = { ...r, session: id, titre: s.titre };
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   return r;
 }
-async function repondreDansSession(message, jointes, M, S) {
+async function repondreDansSession(message, jointes, M, S, id) {
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
@@ -443,10 +446,14 @@ async function repondreDansSession(message, jointes, M, S) {
     return { texte: `C’est gardé pour toujours, même dans une autre discussion :\n« ${l.texte} »`, humeur: 'joie' };
   }
   if (jointes.length) return repondrePieces(message, jointes);
+  // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
+  let rc = null;
+  try { rc = await (await import('./conversation.mjs')).traiter(message, id); } catch (e) { noterErreur('conversation', e); }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
-  const d = M.detecterLecon(message);
+  const d = rc ? null : M.detecterLecon(message);
   let r;
-  if (d?.source === 'toi') {
+  if (rc) r = rc;
+  else if (d?.source === 'toi') {
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
   } else {
