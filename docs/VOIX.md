@@ -30,8 +30,9 @@ Clone **seulement ta propre voix**, ou celle d'une personne qui est d'accord.
 ## 3. Brancher Léo
 
 1. Laisse VoiceStudio **ouvert**.
-2. Dans Léo : **Réglages → « Ma voix » → Activer**.
+2. Dans Léo : **Paramètres → « Ma voix » → coche « Activer ma voix »**.
 3. Choisis ta voix dans la liste, puis clique sur **Essayer**.
+4. Allume le haut-parleur **« Lire les réponses à voix haute »**, à côté de la zone de saisie. Sans lui, Léo ne parle pas à voix haute.
 
 ## Ce qui reste sur ton PC
 
@@ -52,3 +53,4 @@ Le modèle par défaut (OmniVoice) est sous licence **CC-BY-NC** : **pas d'usage
 - **VoiceStudio est fermé ?** Léo reprend la voix du navigateur. Rouvre VoiceStudio, puis clique sur **Essayer**.
 - **Ta voix n'est pas dans la liste ?** Vérifie que tu l'as bien créée et nommée dans VoiceStudio.
 - **C'est lent ?** Sans carte graphique, c'est normal. Fais des réponses plus courtes.
+- **Léo ne trouve pas VoiceStudio ?** Léo le cherche sur `127.0.0.1`, port `3900` par défaut. Si tu as changé le port dans VoiceStudio, dis-le à Léo : il n'y a pas encore d'écran pour ça.

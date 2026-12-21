@@ -45,11 +45,40 @@ test('voix : état chargé par api(\'voix\') seulement quand la section s’affi
   assert.ok(b.includes('Array.isArray(v.voix)'), 'la liste des voix est vérifiée');
 });
 
-test('voix : le réglage passe par api(\'reglages\',{voix:...})', () => {
+test('voix : la case n’envoie que {active}, le menu que {profil}', () => {
   const b = fonction('blocMaVoix');
-  assert.ok(b.includes("api('reglages',{voix:{active:voulu,profil:choix.value}}).catch(()=>null)"));
-  assert.ok(b.includes('coche.onchange=enregistrer;choix.onchange=enregistrer;'));
-  assert.ok(b.includes('coche.checked=avant'), 'en cas d’échec, l’interrupteur revient en arrière');
+  assert.ok(b.includes("api('reglages',{voix:quoi==='profil'?{profil}:{active:voulu}}).catch(()=>null)"), 'un seul réglage par envoi');
+  assert.ok(b.includes("coche.onchange=()=>enregistrer('active');choix.onchange=()=>enregistrer('profil');"));
+  assert.ok(b.includes('coche.checked=avant') && b.includes('choix.value=profilGarde'), 'en cas d’échec, le réglage revient en arrière');
+});
+
+test('voix : « Essayer » gris tant que la case n’est pas cochée ; conseil d’installer seulement si VoiceStudio manque', () => {
+  const b = fonction('blocMaVoix');
+  assert.ok(b.includes('const majEssai=()=>{essai.disabled=!(dispo&&coche.checked)}'), 'Essayer dépend de la case et de VoiceStudio');
+  assert.ok(b.includes('dispo=v.disponible===true;majEssai();'));
+  assert.ok(b.includes("montrerEtat(r.message||'Je n’ai pas pu lire avec ta voix.',false,!dispo)"), 'le conseil suit la disponibilité, pas le message');
+  assert.ok(!b.includes("'Je n’ai pas pu lire avec ta voix.',false,true"));
+});
+
+test('voix : la demande en cours s’arrête vraiment (AbortController)', () => {
+  assert.ok(html.includes("const api=(c,b,o)=>fetch('/api/'+c,") && html.includes('signal:o?.signal}'), 'api() accepte un signal');
+  assert.ok(fonction('lireAvecMaVoix').includes("api('voix/lire',{texte},arret?{signal:arret.signal}:undefined)"));
+  assert.ok(fonction('arreterMaVoix').includes('c.abort()'), 'arreterMaVoix annule la demande');
+});
+
+test('texteAVoix : coupe à la dernière fin de phrase, sinon au dernier espace, jamais au milieu d’un mot', () => {
+  const texteAVoix = new Function(fonction('texteAVoix') + '\nreturn texteAVoix;')();
+  assert.equal(texteAVoix('**Bonjour** Léo, voir https://x.org ici'), 'Bonjour Léo, voir ici');
+  const phrase = 'Ceci est une phrase. ';
+  const long = phrase.repeat(120);
+  const r = texteAVoix(long);
+  assert.ok(r.length <= 2000 && r.endsWith('phrase.'), 'fin de phrase');
+  const ligne = 'a'.repeat(1500) + '\n' + 'mot '.repeat(300);
+  assert.equal(texteAVoix(ligne), 'a'.repeat(1500), 'coupé au retour à la ligne');
+  const mots = 'motlong '.repeat(400);
+  const m = texteAVoix(mots);
+  assert.ok(m.length <= 2000 && m.split(' ').every(x => x === 'motlong'), 'coupé à un espace');
+  assert.equal(texteAVoix('x'.repeat(2500)).length, 2000, 'sans espace : 2000 caractères');
 });
 
 test('sécurité : les textes du serveur passent par textContent, jamais de HTML', () => {
@@ -62,8 +91,8 @@ test('sécurité : les textes du serveur passent par textContent, jamais de HTML
 
 test('lecture : POST voix/lire, texte coupé à 2000, un seul <audio> réutilisé', () => {
   const l = fonction('lireAvecMaVoix');
-  assert.ok(l.includes("api('voix/lire',{texte}).catch(()=>null)"), 'POST /api/voix/lire rattrapé');
-  assert.ok(fonction('texteAVoix').includes('.slice(0,2000)'), 'texte coupé à 2000 caractères');
+  assert.ok(l.includes("api('voix/lire',{texte},arret?{signal:arret.signal}:undefined).catch(()=>null)"), 'POST /api/voix/lire rattrapé');
+  assert.ok(fonction('texteAVoix').includes('s.length>2000'), 'texte coupé à 2000 caractères');
   assert.ok(l.includes("MA_VOIX.audio||(MA_VOIX.audio=document.createElement('audio'))"), 'un seul élément audio réutilisé');
   assert.ok(l.includes('a.src=lienFichier(r.chemin)'), 'le fichier passe par le lien existant (jeton)');
   assert.ok(l.indexOf('arreterMaVoix()') < l.indexOf("api('voix/lire'"), 'la lecture précédente est arrêtée avant');

@@ -50,7 +50,9 @@ test('outils : textes, boutons et accessibilité', () => {
   for (const t of ['Outils proposés par l’équipe', 'Rien ne s’installe sans ton oui.', 'Oui, installer', 'Non merci', "'conseillé par '",
     "'Licence'", "'Source officielle'", "'Prix'", 'installation en cours', "'installé'", "'pas installé : '", 'Idée d’outil'])
     assert.ok(bloc.includes(t), `manque : ${t}`);
-  assert.ok(bloc.includes("'aria-label':'Oui, installer '+nom") && bloc.includes("'aria-label':'Non merci, ne pas installer '+nom"), 'aria-label avec le nom de l’outil');
+  assert.ok(bloc.includes("'aria-label':texteOui+' '+nom") && bloc.includes("'aria-label':'Non merci, ne pas installer '+nom"), 'aria-label avec le nom de l’outil');
+  assert.ok(bloc.includes("texteOui=estLienOutil(c)?'Oui, ouvrir la page':'Oui, installer'"), 'outil « lien » : le bouton dit qu’il ouvre la page');
+  assert.ok(bloc.includes("const estLienOutil=c=>c?.donnees?.type==='lien';"));
   assert.ok(bloc.includes("el('span',{class:'idee-outil','aria-hidden':'true'}"), 'ampoule décorative cachée aux lecteurs d’écran');
   assert.ok(bloc.includes("role:'region','aria-label':'Outils proposés par l’équipe'"));
 });
@@ -165,4 +167,28 @@ test('ampoule : posée sur l’agent qui propose, retirée ensuite', () => {
   outilsRecoit([{ id: 'c1', module: 'outils-proposes', statut: 'non', donnees: { agent: 'leo-redac' } }]);
   assert.equal(marquerIdees(racine), 0);
   assert.equal(a.kids.length, 0, 'ampoule retirée quand plus rien n’attend');
+});
+
+test('outil « lien » (GIMP, ComfyUI, VoiceStudio) : « Oui, ouvrir la page », puis « installe-le toi-même »', () => {
+  class N {
+    constructor(t) { this.tag = t; this.attrs = {}; this.kids = []; this.hidden = false; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    append(...k) { this.kids.push(...k.map(x => typeof x === 'string' ? { texte: x } : x)); }
+    replaceChildren(...k) { this.kids = []; this.append(...k); }
+    get textContent() { return this.kids.map(k => k.texte ?? k.textContent).join(''); }
+    set textContent(v) { this.kids = [{ texte: String(v) }]; }
+  }
+  const document = { createElement: t => new N(t) };
+  const el = (t, a = {}, ...e) => { const n = document.createElement(t); for (const [k, v] of Object.entries(a)) k.startsWith('on') ? n[k] = v : n.setAttribute(k, v); n.append(...e.filter(x => x !== '' && x != null)); return n; };
+  const f = new Function('el', 'api', 'document', 'setTimeout', bloc + '\nreturn {ligneOutil,etatOutil};');
+  const { ligneOutil, etatOutil } = f(el, () => Promise.reject(new Error('x')), document, () => 0);
+  const carte = (type, statut) => ({ id: 'c-' + type, module: 'outils-proposes', statut, donnees: { id: 'gimp', nom: 'GIMP', type } });
+  const boutons = (n, out = []) => { if (n?.kids) { if (n.tag === 'button') out.push(n); n.kids.forEach(k => boutons(k, out)); } return out; };
+  const [oui] = boutons(ligneOutil(carte('lien', 'attente')));
+  assert.equal(oui.textContent, 'Oui, ouvrir la page');
+  assert.equal(oui.attrs['aria-label'], 'Oui, ouvrir la page GIMP');
+  assert.equal(etatOutil(carte('lien', 'fait')), 'page officielle ouverte : installe-le toi-même');
+  const [ouiLogiciel] = boutons(ligneOutil(carte('logiciel', 'attente')));
+  assert.equal(ouiLogiciel.textContent, 'Oui, installer');
+  assert.equal(etatOutil(carte('logiciel', 'fait')), 'installé');
 });
