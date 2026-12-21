@@ -15,3 +15,7 @@ vitrine/wrangler.toml
 vitrine/.wrangler/
 vitrine/.dev.vars
 .dev.vars*
+# Sons : aucun enregistrement de voix dans le dépôt
+*.wav
+*.ogg
+*.opus

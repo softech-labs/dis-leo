@@ -46,3 +46,20 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    depuis https://nodejs.org quand il n'est pas déjà sur le PC. Node.js n'est
    pas inclus dans ce dépôt ; il reste sous sa propre licence
    (https://github.com/nodejs/node/blob/main/LICENSE).
+
+4. gstack (optionnel, pour l'équipe qui code ce dépôt)
+   gstack n'est pas livré dans ce dépôt. Ceux qui codent Dis Léo peuvent
+   l'installer eux-mêmes, dans leur dossier utilisateur, pour Claude Code ou
+   Codex CLI. Léo ne s'en sert pas et ne l'installe pas.
+   Licence : MIT. Source officielle : https://github.com/garrytan/gstack
+   Mode d'emploi : docs/GSTACK.md.
+
+5. VoiceStudio (optionnel, pour « Ma voix »)
+   VoiceStudio n'est pas livré dans ce dépôt. L'utilisateur l'installe
+   lui-même (Microsoft Store ou .exe officiel) ; Léo lui parle seulement sur
+   127.0.0.1.
+   Licence de l'appli : AGPL-3.0. Source officielle :
+   https://github.com/debpalash/VoiceStudio
+   Les modèles, les voix et les sons générés ont leurs propres licences. Le
+   modèle par défaut (OmniVoice) est sous licence CC-BY-NC : pas d'usage
+   commercial. Mode d'emploi : docs/VOIX.md.

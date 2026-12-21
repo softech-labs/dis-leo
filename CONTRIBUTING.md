@@ -20,6 +20,8 @@ Merci de vouloir aider. Ces règles valent pour tout le monde : humains et agent
 4. **Relecture** du diff.
 5. Seulement alors, le mainteneur fusionne (`git merge --no-ff`) et pousse.
 
+En option, si tu utilises [gstack](docs/GSTACK.md) : `/qa` avec les tests, `/review` avant la relecture, `/careful` pendant une tâche qui supprime ou touche aux commandes. Sans gstack, rien ne change. Un avis d'un autre modèle dit toujours quel modèle a jugé.
+
 La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) doit être verte **sous Linux et sous Windows**, avec **Node 22 et 24**. Un test qui ne marche que sur ta machine n'est pas fini.
 
 ## 3. Les règles du produit
