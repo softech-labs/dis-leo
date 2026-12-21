@@ -5,18 +5,26 @@
 //   MONTRER: n            → montrer la décision n (jamais la valider : seul ton oui le fait)
 //   CHERCHER: requête     → une recherche web, puis une 2e passe qui cite ses sources
 // La boucle est courte (2 passes au plus) pour économiser les jetons.
+// repondreLibre fait tout le tour (échange, carte en cours, recherche « actuel », réflexion, carte présentée) pour le chat.
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+// Une seule chaîne pour les résultats web (recherche « actuel » ET outil CHERCHER) :
+// résultat brut de rechercheWeb → [{titre, url, extrait}] → seulement des liens http(s), 4 au plus → bloc pour le cerveau.
+export function versSources(res) { return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, extrait: (x.phrases || []).join(' ') || x.extrait || '' })); }
+export function nettoyerSources(liste) { return (Array.isArray(liste) ? liste : []).filter(r => /^https?:\/\//i.test(String(r?.url || ''))).slice(0, 4); }
+export function blocWeb(sources) {
+  return sources.length ? 'Résultats web (à citer avec [1], [2]) :\n' + sources.map((r, k) => `[${k + 1}] ${court(r.titre, 120)} — ${r.url}\n${court(r.extrait || '', 600)}`).join('\n') + '\n\n' : '';
+}
 
 // Ce que l'IA renvoie : le texte pour toi, et les outils demandés (retirés du texte).
 export function lireOutils(texte) {
   const out = { texte: '', choix: [], montrer: null, chercher: null };
   const garde = [];
   for (const ligne of String(texte || '').split('\n')) {
-    const m = /^\s*\**\s*(CHOIX|MONTRER|CHERCHER)\s*\**\s*:\s*(.*)$/i.exec(ligne);
+    const m = /^\s*\**\s*(CHOIX|MONTRER|CHERCHER)\s*\**\s*:\s*(.*)$/.exec(ligne); // MAJUSCULES seulement : « Choix : … » reste du texte
     if (!m) { garde.push(ligne); continue; }
-    const [, outil, val] = m;
-    const k = outil.toUpperCase();
+    const [, k, val] = m;
     if (k === 'CHOIX') out.choix.push(...val.split('|').map(x => court(x.replace(/^[\s"«»-]+|[\s"«»]+$/g, ''), 40)).filter(Boolean));
     else if (k === 'MONTRER') { const n = parseInt(val, 10); if (n >= 1 && n <= 50) out.montrer = n; }
     else if (k === 'CHERCHER') { const q = court(val.replace(/^["«\s]+|["»\s]+$/g, ''), 160); if (q.length >= 3) out.chercher = q; }
@@ -45,24 +53,86 @@ ${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en
 
 // La boucle : 1re passe ; si le cerveau demande une recherche, on cherche et on refait UNE passe.
 // rediger(consigne) → texte|null ; chercher(requête) → [{titre, url, extrait}].
+// Renvoie null si aucun cerveau n'a répondu, sinon { texte, choix, montrer } (texte peut être vide).
 export async function reflechir(entree, { rediger, chercher }) {
-  let web = entree.web || '', sources = entree.sources || [];
-  let brut = await rediger(consigne({ ...entree, web, peutChercher: !!chercher }));
+  const decisions = entree.decisions || [];
+  let sources = nettoyerSources(entree.sources);
+  let web = blocWeb(sources);
+  let brut = await rediger(consigne({ ...entree, decisions, web, peutChercher: !!chercher }));
   if (!brut) return null;
   let o = lireOutils(brut);
   if (o.chercher && chercher && !web) {
     let res = [];
     try { res = (await chercher(o.chercher)) || []; } catch { res = []; }
-    sources = res.filter(r => /^https?:\/\//i.test(r.url || '')).slice(0, 4);
-    web = sources.length
-      ? 'Résultats web (à citer avec [1], [2]) :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}\n${court(r.extrait || '', 600)}`).join('\n') + '\n\n'
-      : `Recherche web « ${o.chercher} » : aucun résultat utilisable. Dis-le honnêtement.\n\n`;
-    brut = await rediger(consigne({ ...entree, web, peutChercher: false }));
+    sources = nettoyerSources(res);
+    web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable. Dis-le honnêtement.\n\n`;
+    brut = await rediger(consigne({ ...entree, decisions, web, peutChercher: false }));
     if (!brut) return null;
     o = lireOutils(brut);
   }
+  // MONTRER : seulement une décision de la liste donnée au cerveau (12 au plus).
+  // Avec des résultats web dans le contexte, MONTRER est ignoré : une page web ne doit pas pouvoir choisir la carte.
+  const plafond = Math.min(12, decisions.length);
+  const montrer = !sources.length && o.montrer && o.montrer <= plafond ? o.montrer : null;
   // Les sources ne sont ajoutées que si la réponse les cite vraiment, et seulement celles citées.
   const citees = sources.map((r, k) => ({ ...r, n: k + 1 })).filter(r => new RegExp(`\\[${r.n}\\]`).test(o.texte));
   const texte = o.texte + (citees.length ? '\n\nSources :\n' + citees.map(r => `[${r.n}] ${r.titre} — ${r.url}`).join('\n') : '');
-  return { texte, choix: o.choix, montrer: o.montrer };
+  return { texte, choix: o.choix, montrer };
+}
+
+// L'échange en cours, pour que le cerveau sache de quoi on parle : les 8 derniers messages, coupés, secrets masqués.
+export function texteEchanges(messages, masquer = t => t) {
+  return (Array.isArray(messages) ? messages : []).slice(-8)
+    .filter(m => m && (m.qui === 'moi' || m.qui === 'lion') && m.texte)
+    .map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(masquer(m.texte), 300)}`).join('\n');
+}
+
+// Une question sur le monde actuel : Léo cherche sur le web AVANT de demander au cerveau.
+const ACTUEL = /\b(actu|aujourd.hui|r[ée]cent|derni[eè]re?s?|nouveaut|prix|co[uû]te|tarif|combien|qui est|c.est quoi|meilleur|compar|cherche|trouve|en ligne|sur (le )?web|internet|202\d|m[ée]t[ée]o|taux|horaire|adresse|loi|version)\b/i;
+const SUR_MON_PC = /\b(mon|ma|mes) (fichier|dossier|pc)\b/i;
+
+// La skill utile à cette phrase (si une est installée), donnée au cerveau comme savoir-faire.
+async function guidePour(message) {
+  try {
+    const A = await import('./modules/atelier.mjs');
+    const sk = A.skillPour(message); if (!sk) return '';
+    (await import('./skills.mjs')).noterUsage(sk.nom);
+    return `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`;
+  } catch { return ''; }
+}
+
+// La conversation libre, de bout en bout : ce que Léo sait de toi, l'échange en cours, la décision montrée,
+// la liste des décisions, une recherche web si la question porte sur le monde actuel, puis la réflexion.
+// Imports dynamiques : pas de dépendance circulaire au chargement. Tout est remplaçable pour les tests.
+// Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
+//           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee? }).
+export async function repondreLibre({ message, moi, guide, decisions, idSession, rediger, chercher } = {}) {
+  const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
+  rediger ??= async c => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general' });
+  chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
+  const chercherMasque = async q => chercher(M.masquer(q)); // une clé collée par erreur ne part pas en recherche
+  if (guide === undefined) guide = await guidePour(message);
+  if (moi === undefined) { try { moi = (await import('./profil.mjs')).texteProfil(); } catch { moi = ''; } }
+  if (!decisions) { try { decisions = (await import('./store.mjs')).cartes().filter(c => c.statut === 'attente'); } catch { decisions = []; } }
+  // La discussion courante : son échange et la carte dont on parle (rang dans la liste en attente).
+  let id = idSession, echanges = '', carteEnCours = null;
+  try { id ??= S.courante(); } catch { id = null; }
+  if (id) {
+    try { echanges = texteEchanges(S.lireSession(id).messages, M.masquer); } catch {}
+    const k = decisions.findIndex(x => x.id === S.conversation(id).carte);
+    if (k >= 0) carteEnCours = k + 1;
+  }
+  let sources = [];
+  if (ACTUEL.test(message) && !SUR_MON_PC.test(message)) { try { sources = await chercherMasque(message); } catch { sources = []; } }
+  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources }, { rediger, chercher: chercherMasque });
+  if (!r) return null;
+  const montree = r.montrer && decisions[r.montrer - 1];
+  if (montree) {
+    // La décision est présentée en clair AVANT le texte de l'IA : ce texte (qui peut venir du web)
+    // ne peut pas maquiller la carte. Tu sais toujours à quoi tu dirais oui.
+    const p = (await import('./conversation.mjs')).presenter(montree, r.montrer, decisions.length);
+    return { texte: r.texte ? `${p.texte}\n\n${r.texte}` : p.texte, humeur: 'explique', choix: p.choix, carte: montree.id, presentee: true };
+  }
+  if (!r.texte) return { vide: true };
+  return { texte: r.texte, humeur: 'explique', ...(r.choix.length ? { choix: r.choix } : {}) };
 }

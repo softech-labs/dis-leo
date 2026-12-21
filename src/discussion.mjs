@@ -904,51 +904,28 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Une vraie phrase (pas une demande courte) comprise seulement « à peu près » : avec un cerveau branché,
   // Léo réfléchit à la phrase entière au lieu de répondre par un modèle de phrase.
   const phraseLongue = c.certitude === 'probable' && t.split(/\s+/).length > 6 && config().ia.fournisseur !== 'aucune';
-  if (c.certitude !== 'faible' && !phraseLongue) {
+  // L'action comprise. Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
+  const actionComprise = async () => {
     const r = await ACTIONS[c.meilleure.id](message, chemin);
-    // Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
-    if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) {
-      return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
-    }
+    if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
     return r;
-  }
-  // Conversation libre : Léo répond comme un vrai assistant, avec ce qu'il sait de toi, sa mémoire,
-  // la skill utile, et une recherche web quand la question porte sur le monde actuel.
-  if (config().ia.fournisseur !== 'aucune') {
-    const A = await import('./modules/atelier.mjs');
-    let guide = '';
-    try { const sk = A.skillPour(message); if (sk) { (await import('./skills.mjs')).noterUsage(sk.nom); guide = `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`; } } catch {}
-    let moi = ''; try { const { texteProfil } = await import('./profil.mjs'); moi = texteProfil(); } catch {}
-    const actuel = /\b(actu|aujourd.hui|r[ée]cent|derni[eè]re?s?|nouveaut|prix|co[uû]te|tarif|combien|qui est|c.est quoi|meilleur|compar|cherche|trouve|en ligne|sur (le )?web|internet|202\d|m[ée]t[ée]o|taux|horaire|adresse|loi|version)\b/i.test(message) && !/\b(mon|ma|mes) (fichier|dossier|pc)\b/i.test(message);
-    let web = '', sources = [];
-    if (actuel) {
-      try { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(message, { pages: 2 });
-        sources = (res.resultats || []).slice(0, 4);
-        if (sources.length) web = 'Résultats web (récents, à citer) :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}\n${(r.phrases || []).join(' ').slice(0, 600) || r.extrait || ''}`).join('\n') + '\n\n';
-      } catch {}
-    }
-    // Léo réfléchit avec l'échange en cours, la décision montrée et la liste numérotée (voir reflexion.mjs).
-    const decisions = enAttente();
-    let enCours = null;
-    try { const S = await import('./sessions.mjs'); const k = decisions.findIndex(x => x.id === S.conversation(S.courante()).carte); if (k >= 0) enCours = k + 1; } catch {}
-    const { reflechir } = await import('./reflexion.mjs');
-    const M = await import('./memoire.mjs');
-    const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours: enCours, moi, guide, web, sources }, {
-      rediger: c => rediger(c, { repli: null, tache: 'general' }),
-      chercher: async q => { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(q, { pages: 2 }); return (res.resultats || []).map(x => ({ titre: x.titre, url: x.url, extrait: (x.phrases || []).join(' ') || x.extrait || '' })); },
-    }).catch(e => { noterErreur('discussion', e, { details: { etape: 'réfléchir avec l’IA' } }); return null; });
-    if (r?.texte) {
-      const montree = r.montrer && decisions[r.montrer - 1];
-      // Une décision montrée par l'IA est toujours présentée en clair : tu sais à quoi tu dirais oui.
-      if (montree) { const p = (await import('./conversation.mjs')).presenter(montree, r.montrer, decisions.length); return { texte: `${r.texte}\n\n${p.texte}`, humeur: 'explique', choix: p.choix, carte: montree.id }; }
-      return { texte: r.texte, humeur: 'explique', ...(r.choix.length ? { choix: r.choix } : {}) };
-    }
-  }
+  };
+  if (c.certitude !== 'faible' && !phraseLongue) return actionComprise();
+  // Conversation libre : Léo réfléchit avec l'IA (échange en cours, décisions, recherche web) : voir reflexion.mjs.
+  const fournisseur = config().ia.fournisseur;
+  const libre = fournisseur === 'aucune' ? null : await (await import('./reflexion.mjs')).repondreLibre({ message })
+    .catch(e => { noterErreur('discussion', e, { details: { etape: 'réfléchir avec l’IA' } }); return null; });
+  if (libre && !libre.vide) return libre;
+  // Phrase longue sans réflexion utilisable : on revient à ce qu'il avait compris.
+  if (phraseLongue) return actionComprise();
   // Il hésite : il ne dit pas "je n'ai pas compris", il propose les pistes les plus proches.
   const pistes = [c.meilleure, ...c.autres].filter(x => x.score > 0).map(x => x.phrase);
   const choix = [...new Set([...pistes, 'Voir ce qui m’attend', 'Trier mes mails', 'Faire de la place sur mon ordinateur'])].slice(0, 3);
-  // Ici, aucun cerveau n'a répondu (pas branché, épuisé ou hors ligne) : il le dit honnêtement.
-  return { texte: 'Je veux être sûr de bien t’aider. Sans cerveau branché qui me répond en ce moment, je ne comprends que les demandes simples. Tu penses plutôt à l’une de ces choses ? Ou branche un cerveau gratuit pour qu’on discute vraiment.', humeur: 'question', choix: [...choix.slice(0, 2), 'Brancher un cerveau en ligne'] };
+  // Le cerveau a répondu, mais rien de fiable (même après la recherche) : il le dit, sans parler de cerveau absent.
+  if (libre?.vide) return { texte: 'Je n’ai pas trouvé de réponse fiable à ça. Tu peux reformuler, ou partir d’une de ces pistes.', humeur: 'question', choix };
+  // Aucun cerveau n'a répondu : il dit honnêtement pourquoi (pas branché, ou injoignable / quota épuisé).
+  const pourquoi = fournisseur === 'aucune' ? 'Sans cerveau branché, je' : 'Aucun cerveau ne m’a répondu en ce moment (hors ligne ou quota épuisé), donc je';
+  return { texte: `Je veux être sûr de bien t’aider. ${pourquoi} ne comprends que les demandes simples. Tu penses plutôt à l’une de ces choses ? Ou branche un cerveau gratuit pour qu’on discute vraiment.`, humeur: 'question', choix: [...choix.slice(0, 2), 'Brancher un cerveau en ligne'] };
 }
 
 // Le lion relance : il pose une question utile selon ce qui s'est passé (ou pas).
