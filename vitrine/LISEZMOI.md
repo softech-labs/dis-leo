@@ -106,6 +106,7 @@ toutes les 10 s (sinon réponse 429).
 
 1. Crée un nouveau jeton sur le PC : `leo vitrine jeton`.
 2. `npx wrangler secret put JETON_VITRINE` et colle le nouveau jeton.
+3. Sur le PC, redonne-le à Léo : `leo vitrine activer https://ton-domaine.com/bureau` puis colle le nouveau jeton.
 
 L'ancien jeton ne marche plus dès que le nouveau secret est posé.
 
