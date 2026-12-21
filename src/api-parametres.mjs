@@ -22,7 +22,19 @@ export async function router(req, u, json, corps) {
       if (['local', 'en-ligne'].includes(b.priorite)) c.ia.priorite = b.priorite;
       if (['auto', 'gratuit', 'claude'].includes(b.moteurAgents)) c.agents = { ...(c.agents || {}), moteur: b.moteurAgents };
       if (b.premier) { const I = await import('./ia.mjs'); I.mettreEnPremier(String(b.premier)); }
-      ecrireJson('config.json', c); return json(200, { ok: true, ia: c.ia });
+      // « Ma voix » (séance 22) : liste blanche { active, profil, port } ; tout autre champ est ignoré.
+      if (b.voix !== undefined) { const V = await import('./voix.mjs'); c.voix = V.fusionnerReglage(c.voix, b.voix); }
+      ecrireJson('config.json', c); return json(200, { ok: true, ia: c.ia, ...(c.voix ? { voix: c.voix } : {}) });
+    }
+    // ---------- Ma voix (VoiceStudio sur ce PC, séance 22) ----------
+    if (zone === 'voix') {
+      const V = await import('./voix.mjs');
+      if (!id && m === 'GET') return json(200, await V.etat());
+      // Toujours 200 : en cas d'échec, la page reprend la voix du navigateur.
+      if (id === 'lire' && !action && m === 'POST') {
+        let b = {}; try { b = (await corps(req)) || {}; } catch { b = {}; }
+        return json(200, await V.lire(b.texte));
+      }
     }
     // ---------- Journal des erreurs ----------
     if (zone === 'erreurs') {
