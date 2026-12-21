@@ -16,7 +16,7 @@ const MODES = [['mDecider', 'Accueil'], ['mDiscuter', 'Discuter'], ['mAgents', '
 
 test('coque : un seul <header>, le JS du démarrage le trouve toujours', () => {
   assert.equal(html.split('<header>').length, 2, 'un seul élément header');
-  assert.ok(html.includes("const entete=document.querySelector('header');"), 'le démarrage lit toujours le header');
+  assert.ok(!html.includes("toggle('solide'") && !/\.solide\b/.test(html), 'plus d’écouteur de défilement mort (.solide)');
   assert.ok(HEADER.includes('<nav class="bascule" aria-label="Menu">'), 'le menu est une vraie navigation');
 });
 
@@ -28,6 +28,7 @@ test('coque : les 7 entrées du menu gardent leur id, aria-pressed, une icône c
     assert.ok(/<svg[^>]*aria-hidden="true"[^>]*>/.test(m[1]), `#${id} a une icône aria-hidden`);
     assert.ok(/<svg[^>]*stroke="currentColor"/.test(m[1]), `#${id} : icône en trait qui suit la couleur du texte`);
     assert.ok(m[1].includes(`<span class="m-nom">${nom}</span>`), `#${id} s’appelle « ${nom} »`);
+    assert.ok(m[0].includes(`title="${nom}"`), `#${id} : bulle « ${nom} » quand seules les icônes restent`);
     assert.equal(html.split(`id="${id}"`).length, 2, `#${id} est unique`);
   }
   assert.equal((HEADER.match(/aria-pressed="true"/g) || []).length, 1, 'une seule entrée active au départ (Accueil)');
@@ -95,8 +96,46 @@ test('coque : animations en transform/opacity seulement, coupées sous reduced-m
     for (const [, prop] of corps.matchAll(/([a-z-]+):/g)) assert.ok(['transform', 'opacity'].includes(prop), `${nom} : propriété ${prop} interdite`);
     const qui = [...CSS.matchAll(new RegExp(`\\n?([^{}\\n]+)\\{[^}]*animation:${nom}\\b`, 'g'))].map(m => m[1].trim());
     assert.ok(qui.length, `${nom} est utilisée`);
-    const rm = CSS.match(/@media \(prefers-reduced-motion:reduce\)\{([^{]+)\{animation:none!important/);
-    assert.ok(rm, 'règle reduced-motion ciblée');
-    for (const sel of qui) assert.ok(rm[1].split(',').includes(sel), `${sel} coupée sous reduced-motion`);
   }
+  // une seule règle reduced-motion, générale : elle coupe tout (la règle ciblée en double est partie)
+  assert.ok(CSS.includes('@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}'), 'reduced-motion coupe tout');
+  assert.ok(!CSS.includes('@media (prefers-reduced-motion:reduce){.point,'), 'plus de règle reduced-motion en double');
+  assert.equal(html.split('@keyframes b21-pouls').length + html.split('@keyframes c21-pouls').length, 3, 'un seul pouls (c21-pouls)');
+});
+
+test('coque : la visionneuse s’arrête avant la discussion (calcul à 1000, 1280, 1366, 1440 et 1920 px)', () => {
+  const large = html.match(/@media \(min-width:901px\)\{html body \.visionneuse\{top:18px;left:calc\(var\(--menu-l\) \+ 22px\);width:min\(760px,calc\(100vw - var\(--menu-l\) - (\d+)px\)\)\}html body\.discuter \.visionneuse\{width:min\(600px,calc\(\(100vw - var\(--menu-l\) - (\d+)px\) \* ([\d.]+) \+ (\d+)px\)\)\}/);
+  assert.ok(large, 'largeur calculée depuis le menu et la discussion');
+  const moyen = html.match(/@media \(min-width:901px\) and \(max-width:1180px\)\{html body \.visionneuse\{width:min\(760px,calc\(100vw - var\(--menu-l\) - (\d+)px\)\)\}\}/);
+  assert.ok(moyen, 'écran moyen : discussion de 340 px');
+  assert.ok(!html.includes('calc(100vw - 720px)'), 'ancienne largeur fixe du mode Discuter retirée (elle cassait aussi le téléphone)');
+  // la mise en page réelle, lue dans le CSS
+  assert.ok(/\n\.page\{[^}]*grid-template-columns:minmax\(0,1fr\) 380px;gap:22px;[^}]*padding:20px 20px 64px 26px/.test(CSS));
+  assert.ok(CSS.includes('@media (min-width:901px) and (max-width:1180px){.page{grid-template-columns:minmax(0,1fr) 340px}}'));
+  assert.ok(CSS.includes('body.discuter .page{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}'));
+  const [, k, d1, coef, d2] = large.map(Number), km = Number(moyen[1]);
+  for (const vw of [1000, 1180, 1280, 1366, 1440, 1920]) for (const barre of [0, 15]) {
+    const menu = vw <= 1180 ? 84 : 236, panneau = vw <= 1180 ? 340 : 380;
+    const gauche = menu + 22, bordDiscussion = vw - barre - 20 - panneau;
+    const larg = Math.min(760, vw - menu - (vw <= 1180 ? km : k));
+    assert.ok(gauche + larg <= bordDiscussion - 12, `${vw} px : la visionneuse (${gauche + larg}) passe sous la discussion (${bordDiscussion})`);
+    assert.ok(larg >= 420, `${vw} px : visionneuse assez large (${larg})`);
+    // mode Discuter : colonne de gauche = 0,8 part sur 1,8
+    const W = vw - barre - menu - 46, colonne = (W - 22) * 0.8 / 1.8, bordD = menu + 26 + colonne + 22;
+    const largD = Math.min(600, (vw - menu - d1) * coef + d2);
+    assert.ok(gauche + largD <= bordD - 8, `${vw} px, Discuter : ${gauche + largD} > ${bordD}`);
+    assert.ok(largD >= 300, `${vw} px, Discuter : visionneuse assez large (${largD})`);
+  }
+});
+
+test('coque : écran moyen, très grand écran, thème et code mort', () => {
+  const moyen = entre('/* écran moyen : le menu ne garde que les icônes */', '\n}\n');
+  assert.ok(moyen.includes('#eco{display:none!important}'), 'le compteur de jetons se cache entre 901 et 1180 px');
+  assert.ok(/\n\.tableau\{[^}]*max-width:1480px/.test(CSS), 'contenu central borné sur très grand écran');
+  assert.ok(!html.includes('.engrenage'), 'règle .engrenage inutilisée retirée');
+  assert.ok(!/\n\.salut\{/.test(html) && !/\n\.salut small\{/.test(html), 'ancienne règle .salut fondue dans .accueil .salut');
+  const theme = entre('function appliquerTheme(){', '\nfunction meteo(');
+  assert.ok(theme.includes("THEMES.includes(lu)?lu:'auto'"), 'valeur stockée inconnue → Auto');
+  assert.ok(theme.includes("Object.hasOwn(NOM_THEME,choix)?NOM_THEME[choix]:'Auto'"), 'nom de thème avec repli');
+  assert.ok(theme.includes("bt.setAttribute('aria-label','Thème : '+nom)"), 'le bouton thème dit son état aux lecteurs d’écran');
 });
