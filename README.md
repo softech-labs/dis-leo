@@ -129,6 +129,8 @@ Le code des corvées est dans [`src/modules/`](src/modules/) (19 modules) : `pc`
 
 ### Le bureau (Bureau Softech)
 
+Le tableau s'ouvre sur l'accueil : menu vert à gauche, la scène du bureau en haut (les responsables de tes services à leur poste, « au travail » ou « au repos » d'après le journal du bureau, et Léo devant), puis tes décisions, tes raccourcis et la discussion avec Léo à droite. Rien n'est inventé à l'écran : sans nouvelles du journal, la scène garde ce qu'elle savait.
+
 L'équipe de Léo et celle de Claude (les sous-agents de [`.claude/agents/`](.claude/agents/)) travaillent dans les mêmes 8 services. Chaque service a un responsable : un choix par défaut, que tu changes avec « Nommer responsable » sur la fiche d'un agent (route `POST /api/agents/responsable`). Chaque action des agents est notée dans `bureau.jsonl` et s'affiche en direct dans le tableau.
 
 Embauche par tâche : écris le travail, puis « Choisir qui le fait ». Léo te montre 2 ou 3 agents qui savent le faire, avec ce qu'ils coûtent. Tu choisis : une fiche de poste s'ouvre pour cette mission. Un agent hors de ton équipe n'y reste que le temps de la fiche, qui se ferme à la fin de la mission (ou avec « Fermer »).
