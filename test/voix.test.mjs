@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, utimesSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, utimesSync, symlinkSync, rmSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -11,6 +11,7 @@ const TMP = mkdtempSync(join(tmpdir(), 'leo-voix-'));
 process.env.HOME = process.env.USERPROFILE = join(TMP, 'maison');
 process.env.DISLEO_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
+delete process.env.NODE_USE_ENV_PROXY; // un proxy réglé ici bloquerait « Ma voix » (voir le test proxy)
 mkdirSync(process.env.HOME, { recursive: true });
 mkdirSync(process.env.DISLEO_DIR, { recursive: true });
 
@@ -39,8 +40,9 @@ function repondre(msg, { son = { type: 'audio', data: WAV.toString('base64'), mi
 
 // Un faux fetch : note chaque appel et répond comme VoiceStudio (en JSON par défaut).
 function fauxFetch(options = {}) {
-  const appels = [];
+  const appels = [], fermetures = [];
   const f = async (url, init) => {
+    if (init.method === 'DELETE') { fermetures.push({ url, init }); return new Response(null, { status: 200 }); }
     const msg = JSON.parse(init.body);
     appels.push({ url, init, msg });
     if (options.avant) { const r = await options.avant(msg, init); if (r) return r; }
@@ -50,14 +52,15 @@ function fauxFetch(options = {}) {
     if (msg.method === 'initialize') entetes['mcp-session-id'] = 'session-42';
     return new Response(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }), { status: 200, headers: entetes });
   };
-  f.appels = appels;
+  f.appels = appels; f.fermetures = fermetures;
   return f;
 }
 
 // Le faux serveur VoiceStudio sur 127.0.0.1 (port 0), en JSON ou en flux SSE.
-async function fauxServeur({ sse = false, son } = {}) {
-  const vus = [];
+async function fauxServeur({ sse = false, son, garderOuvert = false } = {}) {
+  const vus = [], fermes = [];
   const srv = createServer((req, res) => {
+    if (req.method === 'DELETE') { fermes.push({ url: req.url, entetes: req.headers }); res.writeHead(200); return res.end(); }
     let d = '';
     req.on('data', c => { d += c; });
     req.on('end', () => {
@@ -71,11 +74,13 @@ async function fauxServeur({ sse = false, son } = {}) {
       // Un message sans rapport et un autre id d'abord : seul le bon id compte.
       res.write(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/progress', params: { progress: 1 } })}\n\n`);
       res.write(`data: ${JSON.stringify({ jsonrpc: '2.0', id: 999, result: { content: [] } })}\n\n`);
-      res.end(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: msg.id, result })}\n\n`);
+      const bon = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: msg.id, result })}\n\n`;
+      // garderOuvert : le serveur ne ferme jamais le flux après la réponse (Léo doit couper lui-même).
+      if (garderOuvert) res.write(bon); else res.end(bon);
     });
   });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
-  return { srv, port: srv.address().port, vus };
+  return { srv, port: srv.address().port, vus, fermes };
 }
 
 const sons = () => { try { return readdirSync(V.dossierVoix(), { withFileTypes: true }).filter(e => e.isFile() && /^leo-.*\.(wav|ogg)$/.test(e.name)).map(e => e.name); } catch { return []; } };
@@ -247,10 +252,10 @@ test('Délai dépassé → phrase simple', async () => {
   regler({ active: true });
   // AbortSignal.timeout ne retient pas le processus : un minuteur garde le test en vie le temps du délai.
   const lent = (url, init) => new Promise((ok, ko) => { const garde = setTimeout(() => {}, 5000); init.signal.addEventListener('abort', () => { clearTimeout(garde); ko(init.signal.reason); }); });
-  assert.deepEqual(await V.lire('Bonjour', { fetch: lent, delais: { sante: 30, synthese: 30 } }), { ok: false, message: V.MESSAGES.lent });
-  const e = await V.etat({ fetch: lent, delais: { sante: 30, synthese: 30 } });
+  assert.deepEqual(await V.lire('Bonjour', { fetch: lent, delais: { sante: 30, ouverture: 30, synthese: 30 } }), { ok: false, message: V.MESSAGES.lent });
+  const e = await V.etat({ fetch: lent, delais: { sante: 30, ouverture: 30, synthese: 30 } });
   assert.equal(e.disponible, false); assert.equal(e.message, V.MESSAGES.lent);
-  assert.equal(V.DELAIS.sante, 2000); assert.equal(V.DELAIS.synthese, 120000);
+  assert.equal(V.DELAIS.sante, 2000); assert.equal(V.DELAIS.ouverture, 5000); assert.equal(V.DELAIS.synthese, 120000);
 });
 
 test('Le texte lu n’apparaît jamais dans le journal ni dans la console', async () => {
@@ -276,7 +281,7 @@ test('/api/reglages : « voix » en liste blanche (champs inconnus ignorés)', a
   assert.equal(r.code, 200);
   assert.deepEqual(S.lireJson('config.json', {}).voix, { active: true, profil: 'Ma voix 1', port: 4000 });
   // Valeurs invalides : ignorées, l'ancien réglage reste.
-  r = await appel('POST', 'reglages', { voix: { active: 'oui', profil: '<script>alert(1)</script>', port: 80 } });
+  r = await appel('POST', 'reglages', { voix: { active: 'oui', profil: 'a\u0001b', port: 80 } });
   assert.deepEqual(S.lireJson('config.json', {}).voix, { active: true, profil: 'Ma voix 1', port: 4000 });
   for (const port of [65536, 1023, '4000', 4000.5]) { await appel('POST', 'reglages', { voix: { port } }); assert.equal(S.lireJson('config.json', {}).voix.port, 4000, String(port)); }
   await appel('POST', 'reglages', { voix: { profil: 'x'.repeat(121) } });
@@ -316,9 +321,15 @@ test('Routes /api/voix : exigent le jeton x-mandat', async () => {
 
 test('Registre : VoiceStudio proposable (lien, AGPL-3.0) et « lire avec ma voix » mène à lui', () => {
   assert.equal(P.outilPour('lire avec ma voix'), 'voicestudio');
-  assert.equal(P.outilPour('lire à voix haute une page web'), 'voicestudio');
   assert.equal(P.outilPour('une voix clonée pour les vidéos'), 'voicestudio');
+  assert.equal(P.outilPour('voix clonée'), 'voicestudio');
   assert.equal(P.outilPour('parler avec ma voix'), 'voicestudio');
+  assert.equal(P.outilPour('qu’il lise mes messages avec ma voix'), 'voicestudio');
+  assert.equal(P.outilPour('cloner ma voix'), 'voicestudio');
+  // Pas VoiceStudio : une voix off enregistrée, ou une lecture « à voix haute ».
+  assert.notEqual(P.outilPour('enregistrer ma voix off pour la vidéo'), 'voicestudio');
+  assert.notEqual(P.outilPour('lire à voix haute une page web'), 'voicestudio');
+  assert.equal(P.outilPour('lire à voix haute une page web'), 'playwright-mcp');
   assert.equal(P.outilPour('un navigateur pour remplir le formulaire'), 'playwright-mcp', 'les autres règles ne bougent pas');
   const v = P.verifier({ outil: 'voicestudio' });
   assert.equal(v.ok, true, v.raison);
@@ -328,4 +339,137 @@ test('Registre : VoiceStudio proposable (lien, AGPL-3.0) et « lire avec ma voix
   assert.match(v.outil.details, /Microsoft Store/);
   assert.match(v.outil.details, /non commercial/);
   assert.ok(P.registre().some(x => x.id === 'voicestudio'));
+});
+
+// ---------- Corrections demandées par testeur et securite ----------
+
+test('Correction 1 : profil = tout texte imprimable ; un id de voix n’est jamais coupé', () => {
+  for (const p of ['Voix d’Awa (FR) — 2', '<b>moi</b>', 'é'.repeat(120), 'abc/def:1', '']) assert.equal(V.profilValide(p), p, p);
+  assert.equal(V.profilValide('  moi  '), 'moi');
+  for (const p of ['a\u0001b', 'a\nb', 'x\u007f', 'é'.repeat(121), 42, null]) assert.equal(V.profilValide(p), null, JSON.stringify(p));
+  const long = 'n'.repeat(200), idLong = 'i'.repeat(121), id120 = 'j'.repeat(120);
+  const voix = V.voixDe({ structuredContent: { voices: [
+    { id: idLong, name: 'Trop long' },
+    { id: 'a\u0001b', name: 'Caractère de contrôle' },
+    { id: ' espace ', name: 'Espaces autour' },
+    { id: id120, name: long },
+    { profile_id: 7, name: 'Nombre' },
+    { voice_id: 'Voix d’Awa (FR)' },
+  ] } });
+  assert.deepEqual(voix.map(v => v.id), [id120, '7', 'Voix d’Awa (FR)'], 'ids invalides écartés, jamais coupés');
+  assert.equal(voix[0].nom, 'n'.repeat(80), 'seul le nom affiché est coupé');
+  assert.equal(voix[2].nom, 'Voix d’Awa (FR)');
+});
+
+test('Correction 2 : proxy Node réglé sans exclure 127.0.0.1 → aucun appel, phrase simple', async () => {
+  regler({ active: true });
+  assert.equal(V.proxyRisque({}), false);
+  assert.equal(V.proxyRisque({ NODE_USE_ENV_PROXY: '0' }), false);
+  for (const env of [{ NODE_USE_ENV_PROXY: '1' }, { NODE_USE_ENV_PROXY: 'true', NO_PROXY: 'localhost,.exemple.cm' }, { NODE_USE_ENV_PROXY: 'TRUE', no_proxy: '127.0.0.10' }]) {
+    assert.equal(V.proxyRisque(env), true, JSON.stringify(env));
+    const f = fauxFetch();
+    assert.deepEqual(await V.lire('Bonjour', { fetch: f, env }), { ok: false, message: V.MESSAGES.proxy });
+    const e = await V.etat({ fetch: f, env });
+    assert.equal(e.disponible, false); assert.equal(e.message, V.MESSAGES.proxy);
+    assert.equal(f.appels.length + f.fermetures.length, 0, 'rien ne part');
+  }
+  assert.equal(V.MESSAGES.proxy, 'Un proxy est réglé sur ce PC : je ne parle pas à VoiceStudio pour que ta voix reste chez toi.');
+  // 127.0.0.1 ou * exclus du proxy : on peut parler à VoiceStudio.
+  for (const env of [{ NODE_USE_ENV_PROXY: '1', NO_PROXY: 'localhost, 127.0.0.1' }, { NODE_USE_ENV_PROXY: '1', no_proxy: '*' }, { NODE_USE_ENV_PROXY: '1', NO_PROXY: '127.0.0.1:3900' }]) {
+    assert.equal(V.proxyRisque(env), false, JSON.stringify(env));
+    assert.equal((await V.lire('Bonjour', { fetch: fauxFetch(), env })).ok, true);
+  }
+});
+
+test('Correction 3 : une seule synthèse à la fois (une attend, la suivante est refusée)', async () => {
+  regler({ active: true });
+  let liberer; const verrou = new Promise(ok => { liberer = ok; });
+  let enCours = 0, maxEnCours = 0;
+  const f = fauxFetch({ avant: async msg => {
+    if (msg.method === 'initialize') { enCours++; maxEnCours = Math.max(maxEnCours, enCours); }
+    if (msg.params?.name === 'generate_speech') { await verrou; enCours--; }
+    return null;
+  } });
+  const a = V.lire('Premier', { fetch: f });
+  const b = V.lire('Deuxième', { fetch: f });
+  const c = await V.lire('Troisième', { fetch: f });
+  assert.deepEqual(c, { ok: false, message: 'Léo parle déjà, réessaie dans un instant.' });
+  liberer();
+  const [ra, rb] = await Promise.all([a, b]);
+  assert.equal(ra.ok, true, ra.message); assert.equal(rb.ok, true, rb.message);
+  assert.equal(maxEnCours, 1, 'jamais deux synthèses en même temps');
+  assert.equal(f.appels.filter(x => x.msg.params?.name === 'generate_speech').length, 2);
+  assert.equal((await V.lire('Après', { fetch: f })).ok, true, 'la file se vide : on peut relire');
+});
+
+test('Correction 4 : délai court pour l’ouverture, délai long seulement pour generate_speech', async () => {
+  regler({ active: true });
+  const attendre = (ms, init) => new Promise((ok, ko) => { const t = setTimeout(ok, ms); init.signal.addEventListener('abort', () => { clearTimeout(t); ko(init.signal.reason); }); });
+  const delais = { sante: 50, ouverture: 50, synthese: 5000 };
+  // initialize lent (200 ms) : refusé au bout du délai court.
+  const debut = Date.now();
+  const lentInit = fauxFetch({ avant: async (msg, init) => { if (msg.method === 'initialize') await attendre(200, init); return null; } });
+  assert.deepEqual(await V.lire('Bonjour', { fetch: lentInit, delais }), { ok: false, message: V.MESSAGES.lent });
+  assert.ok(Date.now() - debut < 190, 'coupé au délai court');
+  // generate_speech lent (200 ms) : accepté grâce au délai long.
+  const lenteSynthese = fauxFetch({ avant: async (msg, init) => { if (msg.params?.name === 'generate_speech') await attendre(200, init); return null; } });
+  assert.equal((await V.lire('Bonjour', { fetch: lenteSynthese, delais })).ok, true);
+});
+
+test('Correction 5 : flux SSE gardé ouvert après la réponse → Léo coupe et réussit vite', async () => {
+  const { srv, port } = await fauxServeur({ sse: true, garderOuvert: true });
+  try {
+    regler({ active: true, port });
+    const debut = Date.now();
+    const e = await V.etat({ delais: { sante: 3000 } });
+    assert.equal(e.disponible, true, e.message);
+    const r = await V.lire('Bonjour en flux', { delais: { sante: 3000, ouverture: 3000, synthese: 3000 } });
+    assert.equal(r.ok, true, r.message);
+    assert.ok(Date.now() - debut < 2500, 'pas d’attente de la fin du flux ni du délai');
+  } finally { srv.closeAllConnections(); srv.close(); }
+});
+
+test('Correction 6 : dossier des sons remplacé par un lien ou un fichier → refus « ecriture »', async (t) => {
+  regler({ active: true });
+  const d = V.dossierVoix(); const cache = d + '-de-cote';
+  mkdirSync(d, { recursive: true }); rmSync(cache, { recursive: true, force: true }); renameSync(d, cache);
+  try {
+    // Un fichier à la place du dossier.
+    writeFileSync(d, 'pas un dossier');
+    assert.deepEqual(await V.lire('Bonjour', { fetch: fauxFetch() }), { ok: false, message: V.MESSAGES.ecriture });
+    rmSync(d, { force: true });
+    // Un lien symbolique vers un autre dossier.
+    const cible = join(TMP, 'ailleurs'); mkdirSync(cible, { recursive: true });
+    let lien = true; try { symlinkSync(cible, d, 'junction'); } catch { lien = false; }
+    if (!lien) { t.diagnostic('lien symbolique impossible sur ce système : partie sautée'); return; }
+    assert.deepEqual(await V.lire('Bonjour', { fetch: fauxFetch() }), { ok: false, message: V.MESSAGES.ecriture });
+    assert.deepEqual(readdirSync(cible), [], 'rien écrit au bout du lien');
+  } finally { rmSync(d, { recursive: true, force: true }); renameSync(cache, d); }
+  assert.equal((await V.lire('Bonjour', { fetch: fauxFetch() })).ok, true, 'vrai dossier : ça remarche');
+});
+
+test('Correction 7 : session MCP fermée (DELETE) à la fin, version du protocole toujours envoyée', async () => {
+  regler({ active: true });
+  const f = fauxFetch();
+  assert.equal((await V.lire('Bonjour', { fetch: f })).ok, true);
+  for (const a of f.appels) assert.equal(a.init.headers['MCP-Protocol-Version'], '2025-06-18', a.msg.method);
+  assert.equal(f.fermetures.length, 1);
+  const [fin] = f.fermetures;
+  assert.equal(fin.url, 'http://127.0.0.1:3900/mcp/');
+  assert.equal(fin.init.headers['Mcp-Session-Id'], 'session-42');
+  assert.equal(fin.init.headers['MCP-Protocol-Version'], '2025-06-18');
+  assert.equal(fin.init.redirect, 'error');
+  const g = fauxFetch(); await V.etat({ fetch: g });
+  assert.equal(g.fermetures.length, 1, 'etat() ferme aussi sa session');
+  // Une erreur pendant la fermeture est ignorée.
+  const h = fauxFetch(); const orig = h;
+  const casse = async (url, init) => { if (init.method === 'DELETE') throw new Error('boum'); return orig(url, init); };
+  assert.equal((await V.lire('Bonjour', { fetch: casse })).ok, true);
+  // Sur le vrai faux serveur : le DELETE arrive avec la session.
+  const { srv, port, fermes } = await fauxServeur();
+  try {
+    regler({ active: true, port });
+    await V.lire('Bonjour');
+    assert.equal(fermes.length, 1); assert.equal(fermes[0].entetes['mcp-session-id'], 'sess-abc');
+  } finally { srv.close(); }
 });
