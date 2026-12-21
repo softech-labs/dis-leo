@@ -1394,7 +1394,7 @@ let VERSION_LEO=''; // donnée par /api/etat, affichée en bas des Paramètres
 // Corvées sans « Tout accepter » (chaque publication demande son propre oui). La liste vient du serveur
 // (/api/etat → publics = src/moteur.mjs PUBLICS) ; celle-ci n'est qu'un repli identique, au cas où l'API ne la donne pas.
 // Sans elle, LinkedIn afficherait un « Tout accepter » qui ne ferait rien : moteur.cascade saute ces cartes.
-let PUBLICS=['publications','linkedin','reunion'];
+let PUBLICS=['publications','linkedin','reunion','outils-proposes'];
 // ---------- Journal des problèmes (Paramètres) ----------
 const SOURCES_JOURNAL={serveur:'Léo','module:mails':'Mails',ia:'Intelligence artificielle',routines:'Routines',mission:'Missions',processus:'Plantage',discussion:'Discussion'};
 // Source inconnue : affichée telle quelle (plutôt que « Léo », qui tromperait).
