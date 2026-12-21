@@ -143,26 +143,21 @@ async function navigateur(reponses) {
     async suivant() { minuteurs.at(-1).f(); await attendre(); } };
 }
 
-test('page : 3 lectures ratées de suite → « Vitrine injoignable pour le moment », retour normal au premier succès', async () => {
+test('page : premier chargement raté → alerte tout de suite ; ensuite 3 lectures ratées de suite avant l’alerte', async () => {
   const ouvert = { v: 1, ouvert: true, derniereActivite: null, leo: 'travail', services: [] };
   const panne = new Error('réseau');
-  const nav = await navigateur([panne, panne, panne, ouvert, panne, { v: 99 }, panne, ouvert]);
+  const nav = await navigateur([panne, ouvert, panne, { v: 99 }, panne, ouvert]);
   const { bandeau } = nav;
   assert.equal(nav.adresses[0], '/bureau/etat.json');
-  assert.equal(bandeau.textContent, 'Chargement…', '1 échec : rien ne change');
+  assert.equal(bandeau.textContent, nav.TEXTE_INJOIGNABLE, 'jamais lu : on ne reste pas sur « Chargement… »');
   assert.equal(nav.minuteurs.at(-1).ms, 20000, 'relecture au rythme du cache (DUREE_CACHE_S)');
-  await nav.suivant();
-  assert.equal(bandeau.textContent, 'Chargement…', '2 échecs : rien ne change');
-  await nav.suivant();
-  assert.equal(bandeau.textContent, nav.TEXTE_INJOIGNABLE, '3 échecs de suite');
-  assert.equal(bandeau.textContent, 'Vitrine injoignable pour le moment');
   await nav.suivant();
   assert.equal(bandeau.textContent, 'Bureau ouvert', 'premier succès : bandeau normal');
   assert.equal(bandeau.className, 'bandeau ouvert');
   await nav.suivant(); await nav.suivant();
   assert.equal(bandeau.textContent, 'Bureau ouvert', '2 échecs (dont une réponse mal formée) : rien ne change');
   await nav.suivant();
-  assert.equal(bandeau.textContent, 'Vitrine injoignable pour le moment', 'une réponse mal formée compte comme un échec');
+  assert.equal(bandeau.textContent, 'Vitrine injoignable pour le moment', '3 échecs de suite (une réponse mal formée compte)');
   assert.equal(bandeau.className, 'bandeau ferme');
   await nav.suivant();
   assert.equal(bandeau.textContent, 'Bureau ouvert');

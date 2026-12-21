@@ -81,6 +81,7 @@ function script() {
   var ECHECS_MAX = ${pourScript(ECHECS_AVANT_ALERTE)};
   var INJOIGNABLE = ${pourScript(TEXTE_INJOIGNABLE)};
   var echecs = 0;
+  var dejaLu = false;
   var adresse = location.pathname.replace(/\\/+$/, '') + '/etat.json';
   var minuteur = null;
   var bandeau = document.getElementById('bandeau');
@@ -154,11 +155,12 @@ function script() {
     minuteur = null;
     fetch(adresse, { cache: 'no-store', credentials: 'omit' })
       .then(function (r) { if (!r.ok) throw new Error('statut'); return r.json(); })
-      .then(function (d) { if (!dessiner(d)) throw new Error('forme'); echecs = 0; })
+      .then(function (d) { if (!dessiner(d)) throw new Error('forme'); echecs = 0; dejaLu = true; })
       .catch(function () {
-        // Une lecture ratée ne change rien ; au bout de 3 de suite, on prévient (le premier succès efface l'alerte).
+        // Première lecture ratée : on prévient tout de suite. Ensuite une lecture ratée ne change rien ;
+        // au bout de 3 de suite, on prévient (le premier succès efface l'alerte).
         echecs++;
-        if (echecs >= ECHECS_MAX) { bandeau.textContent = INJOIGNABLE; bandeau.className = 'bandeau ferme'; }
+        if (!dejaLu || echecs >= ECHECS_MAX) { bandeau.textContent = INJOIGNABLE; bandeau.className = 'bandeau ferme'; }
       })
       .then(function () { if (!document.hidden) minuteur = setTimeout(charger, DELAI); });
   }

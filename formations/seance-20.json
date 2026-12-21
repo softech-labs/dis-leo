@@ -39,7 +39,7 @@
         "Essayer un fichier abîmé : vitrine.json illisible ou vide doit donner « coupée », jamais une panne.",
         "Un faux serveur passé en paramètre remplace le vrai : aucun test n'appelle Cloudflare."
       ],
-      "piege": "Un gros bureau dépassait la limite de 8 Ko : le résumé était refusé et plus rien ne partait, sans que l'utilisateur le sache.",
+      "piege": "Un gros bureau dépassait l’ancienne limite de 8 Ko : le résumé était refusé et plus rien ne partait, sans que l'utilisateur le sache.",
       "exemple": "Séance 20 : la limite passe à 20 Ko, et un bureau plein doit rester sous la limite et partir quand même."
     }
   ]
