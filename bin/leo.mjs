@@ -32,6 +32,8 @@ const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
   leo version                 affiche la version de Dis Léo
   leo economies               jetons évités grâce à Léo
   leo nettoyer-secrets [--oui] cache les anciens mots de passe, cartes et IBAN gardés par Léo
+  leo vitrine [jeton|activer <url>|couper]  vitrine publique du bureau : état et aperçu, nouveau jeton,
+                              activer (le jeton se colle ensuite, jamais dans la commande), couper
 
 Réglages : ${dossier()}/config.json`;
 
@@ -90,6 +92,34 @@ try {
       }
       if (r.erreurs.length) process.exitCode = 1;
     }
+  }
+  else if (cmd === 'vitrine') {
+    const V = await import('../src/vitrine.mjs');
+    const [action, url] = args;
+    if (!action) {
+      const e = await V.etatVitrine();
+      console.log(`Vitrine : ${e.active ? 'active' : 'coupée'}${e.url ? ` (${e.url})` : ''} — jeton ${e.jetonPresent ? 'enregistré' : 'absent'}`);
+      console.log(`Dernier envoi : ${e.dernierEtat === 'jamais' ? 'aucun (depuis ce terminal)' : `${e.dernierEnvoi} — ${e.dernierEtat}${e.erreur ? ` (${e.erreur})` : ''}`}`);
+      console.log('Ce qui partirait (rien d’autre ne sort de ton PC) :');
+      console.log(JSON.stringify(e.apercu, null, 2));
+    } else if (action === 'jeton') {
+      console.log(V.nouveauJeton());
+      console.log('Colle ce jeton chez Cloudflare (secret de ta vitrine), puis : leo vitrine activer <adresse>. Rien n’est enregistré ici.');
+    } else if (action === 'activer') {
+      if (!url) throw new Error('Donne l’adresse de ta page vitrine : leo vitrine activer https://monsite.com/bureau');
+      V.verifierUrl(url); // on refuse une mauvaise adresse avant de demander le jeton
+      if (process.stdin.isTTY) process.stdout.write('Colle le jeton de ta vitrine puis appuie sur Entrée : ');
+      const { createInterface } = await import('node:readline');
+      const rl = createInterface({ input: process.stdin, terminal: false });
+      let jeton = '';
+      for await (const ligne of rl) { jeton = ligne; break; }
+      rl.close();
+      const r = V.activer({ url, jeton });
+      console.log(`Vitrine activée : ${r.url}. Léo enverra le résumé de ton bureau quand il tourne.`);
+    } else if (action === 'couper') {
+      V.couper();
+      console.log('Vitrine coupée : plus rien ne part. L’adresse et le jeton restent pour la prochaine fois.');
+    } else console.log(AIDE());
   }
   else if (cmd === 'reseau') console.log('Connexion : ' + await qualite({ force: true }));
   else console.log(AIDE());
