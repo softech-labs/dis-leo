@@ -651,6 +651,40 @@ html[data-theme=sombre] .pers .idee-outil .ampoule::after{background:#76817b}
 @media (max-width:420px){.outils-prop .op-infos{grid-template-columns:1fr}.outils-prop .op-infos dd{margin-bottom:3px}.outils-prop .op-actions .btn{flex:1}.pers .idee-outil .op-mot{display:none}}
 @media (prefers-reduced-motion:reduce){.pers .idee-outil{animation:none!important}}
 /* fin Séance 19 : outils proposés */
+/* Séance 20 : vitrine (blanc, gris clair, vert) */
+.vitrine{border:1px solid var(--ligne);border-radius:16px;padding:12px 14px;margin:14px auto 4px;background:var(--surface);max-width:820px;text-align:left}
+.vitrine.discret{padding:8px 14px;border-style:dashed;background:var(--surface2)}
+.vitrine .vi-corps{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.vitrine .vi-etat{margin:0;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--doux)}
+.vitrine .vi-etat::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--pale);flex:none}
+.vitrine .vi-etat.allumee{color:var(--vert2)}
+.vitrine .vi-etat.allumee::before{background:var(--vert);box-shadow:0 0 0 3px var(--vert-pale);animation:b20-pouls 2.4s ease-in-out infinite}
+.vitrine .vi-etat.probleme{color:var(--rouge)}
+.vitrine .vi-etat.probleme::before{background:var(--rouge)}
+.vitrine .vi-erreur{margin:0;color:var(--rouge);font-size:12.5px}
+.vitrine .vi-discret{margin:0;color:var(--doux);font-size:12.5px}
+.vitrine .vi-part{border:1px solid var(--ligne);border-radius:12px;padding:10px 12px;background:var(--surface2);display:flex;flex-direction:column;gap:6px}
+.vitrine .vi-part>b{font-size:13.5px;color:var(--encre)}
+.vitrine .vi-lignes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--encre)}
+.vitrine .vi-texte{font-size:12.5px}
+.vitrine .vi-texte summary{cursor:pointer;color:var(--vert2);font-weight:600;width:max-content}
+.vitrine .vi-json{margin:6px 0 0;padding:8px 10px;max-height:220px;overflow:auto;border-radius:8px;border:1px solid var(--ligne);background:var(--surface);color:var(--encre);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.vitrine .vi-regle{margin:0;padding:7px 12px;border-radius:10px;background:var(--vert-pale);color:var(--vert2);font-weight:600;font-size:13px;text-align:center}
+.vitrine .vi-form{display:flex;flex-direction:column;gap:8px}
+.vitrine .vi-form label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--doux)}
+.vitrine .vi-form input{font:inherit;font-size:13.5px;font-weight:400;padding:8px 10px;border-radius:10px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);min-width:0}
+.vitrine .vi-form input:focus{outline:none;border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale)}
+.vitrine .vi-aide{color:var(--doux);font-size:12px}
+.vitrine .vi-actions{display:flex;flex-wrap:wrap;gap:6px}
+.vitrine .vi-actions .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:10px;padding:6px 14px;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none}
+.vitrine .vi-actions .btn:hover{background:var(--surface2)}
+.vitrine .vi-actions .btn.vert{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
+.vitrine .vi-actions .btn:focus-visible{outline:2px solid var(--vert);outline-offset:2px}
+.vitrine .vi-actions .btn:disabled{opacity:.6;cursor:wait}
+@keyframes b20-pouls{0%,100%{box-shadow:0 0 0 3px var(--vert-pale)}50%{box-shadow:0 0 0 6px var(--vert-pale)}}
+@media (max-width:420px){.vitrine .vi-actions .btn{flex:1}}
+@media (prefers-reduced-motion:reduce){.vitrine .vi-etat.allumee::before{animation:none!important}}
+/* fin Séance 20 : vitrine */
 /* ---------- Léo travaille : une bulle vivante pendant qu'il agit ---------- */
 .travail{display:flex;align-items:center;gap:10px;max-width:88%;padding:10px 14px;margin:8px 0;border-radius:16px;border-bottom-left-radius:5px;background:var(--surface2);border:1px solid var(--ligne);font-size:14px;color:var(--doux);animation:apparait .3s var(--ressort) both}
 .travail .orbite{width:18px;height:18px;border-radius:50%;border:2px solid var(--vert-pale);border-top-color:var(--vert);animation:tourne .8s linear infinite;flex:none}
@@ -1868,7 +1902,7 @@ function bureau(v){ORGA=v.organigramme||[];const z=el('div',{class:'bureau'}),fi
       const chef=membres.find(a=>a.id===resp);
       return el('div',{class:'service piece calme','data-service':s.id,style:`animation-delay:${k*70}ms`},decorPiece(),el('div',{class:'titre-service'},el('b',{},s.nom),el('small',{},s.mission),v.organigramme?el('small',{class:'resp-nom'+(chef?'':' vide')},chef?'Responsable : '+chef.nom:'Responsable : à nommer'):''),voyantPiece(),
         el('div',{class:'membres'},...membres.map((a,i)=>{const p=personne(a,{i,responsable:a.id===resp,famille:v.familles?.[a.famille]});p.onclick=()=>montrer(a);return tassePers(p)}),
-          ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),panneauOutils(),fiche);
+          ...cand.map((a,i)=>{const p=personne(a,{vacant:true,i:i+membres.length});p.onclick=()=>montrer(a);return p})))})),panneauOutils(),panneauVitrine(),fiche);
   return z}
 
 /* ---- Le bureau vivant : chacun à son poste, ils réfléchissent, tapent, se parlent ---- */
@@ -1980,6 +2014,71 @@ function marquerIdees(racine){const d=racine||(typeof document!=='undefined'?doc
     if(!oui&&s)s.remove();if(oui)n++});
   return n}
 /* ---- fin Séance 19 ---- */
+/* ---- Séance 20 : vitrine ---- */
+// La vitrine en ligne : ton bureau visible sur ton site, en lecture seule. Éteinte tant que tu ne l'allumes pas.
+// Seul un petit résumé part (service, nom de poste fixe, état) : jamais de nom, de texte de mission, de fichier ni de clé.
+// Tout s'écrit par textContent (jamais de HTML). Léo ne renvoie jamais le jeton ; le champ jeton est vidé dès l'envoi.
+const VITRINE_SERVICES={direction:'Direction de projet',commercial:'Service commercial',dev:'Développement',recherche:'Recherche et veille',com:'Communication et studio',admin:'Administration et finances',qualite:'Qualité et sécurité',juridique:'Juridique',conseil:'Conseillers IA'};
+const VITRINE_ETATS={travail:'au travail',repos:'au repos',reunion:'en réunion'};
+let VITRINE,vitrineLu=0,vitrineOccupe=false,vitrineErreur='',vitrineEmpreinte='',vitrineTexteOuvert=false;const VITRINE_PANNEAUX=new Set();
+const texteVitrine=(tag,classe,valeur,attrs={})=>{const n=el(tag,{class:classe,...attrs});n.textContent=String(valeur??'').slice(0,400);return n};
+const vitrineValide=r=>!!r&&typeof r==='object'&&typeof r.active==='boolean';
+const lienVitrine=u=>typeof u==='string'&&u.startsWith('https://')&&!/\s/.test(u)?u:'';
+function heureVitrine(iso){const d=new Date(iso);return isNaN(d)?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+// L'aperçu en mots simples : une ligne par service, puis Léo.
+function lignesVitrine(a){if(!a||typeof a!=='object')return[];
+  const lignes=(Array.isArray(a.services)?a.services:[]).map(s=>{const n={travail:0,repos:0,reunion:0};
+    (Array.isArray(s?.postes)?s.postes:[]).forEach(p=>{if(Object.hasOwn(n,p?.etat))n[p.etat]++});
+    return(VITRINE_SERVICES[s?.id]||String(s?.id||'Service'))+' — '+n.travail+' au travail, '+n.repos+' au repos, '+n.reunion+' en réunion'});
+  if(VITRINE_ETATS[a.leo])lignes.push('Léo : '+VITRINE_ETATS[a.leo]);return lignes}
+function etatVitrine(v){if(!v.active)return['Éteinte','eteinte'];
+  if(v.dernierEtat==='erreur')return['Allumée · problème : '+String(v.erreur||'l’envoi n’a pas marché').slice(0,160),'probleme'];
+  const h=v.dernierEnvoi?heureVitrine(v.dernierEnvoi):'';return[h?'Allumée · dernier envoi à '+h:'Allumée · pas encore d’envoi','allumee']}
+function dessinerVitrine(p){if(!p?.viCorps)return p;const v=VITRINE;
+  if(!vitrineValide(v)){p.setAttribute('class','vitrine discret');p.viCorps.replaceChildren(texteVitrine('p','vi-discret',v===undefined?'Je regarde l’état de la vitrine…':'Vitrine indisponible'));return p}
+  p.setAttribute('class','vitrine');const[etat,cls]=etatVitrine(v),corps=[texteVitrine('p','vi-etat '+cls,etat,{role:'status'})];
+  if(vitrineErreur)corps.push(texteVitrine('p','vi-erreur',vitrineErreur,{role:'alert'}));
+  const lignes=lignesVitrine(v.apercu),pre=el('pre',{class:'vi-json'});pre.textContent=v.apercu?JSON.stringify(v.apercu,null,2):''; // le texte exact, entier (jamais coupé)
+  const texte=el('details',{class:'vi-texte'},el('summary',{},'Voir le texte exact'),pre);texte.open=vitrineTexteOuvert;texte.ontoggle=()=>{vitrineTexteOuvert=!!texte.open};
+  corps.push(el('div',{class:'vi-part'},el('b',{},'Ce qui part sur internet'),
+    lignes.length?el('ul',{class:'vi-lignes'},...lignes.map(l=>texteVitrine('li','',l))):texteVitrine('p','vi-discret','Rien pour l’instant.'),
+    v.apercu?texte:'',el('p',{class:'vi-regle'},'Jamais de nom, de texte de mission, de fichier ni de clé.')));
+  if(!v.active){
+    const adresse=el('input',{type:'url',name:'adresse',placeholder:'https://exemple.com/bureau',autocomplete:'off',spellcheck:'false'});
+    const jeton=el('input',{type:'password',name:'jeton',autocomplete:'off',spellcheck:'false'});if(typeof v.url==='string')adresse.value=v.url;
+    const allumer=el('button',{class:'btn vert',type:'submit'},'Allumer la vitrine');allumer.disabled=vitrineOccupe;
+    const f=el('form',{class:'vi-form'},el('label',{},el('span',{},'Adresse de la vitrine'),adresse),el('label',{},el('span',{},'Jeton'),jeton),
+      el('small',{class:'vi-aide'},'Le jeton se crée avec la commande : leo vitrine jeton'),el('div',{class:'vi-actions'},allumer));
+    f.onsubmit=e=>{e?.preventDefault?.();const url=String(adresse.value||'').trim(),j=String(jeton.value||'');jeton.value=''; // le jeton ne reste jamais dans la page
+      if(!url||!j){vitrineErreur='Il faut l’adresse de la vitrine et le jeton.';redessinerVitrine();return null}
+      return actionVitrine({action:'activer',url,jeton:j},[allumer])};
+    corps.push(f)}
+  else{const envoyer=el('button',{class:'btn vert',type:'button'},'Envoyer maintenant'),couper=el('button',{class:'btn',type:'button'},'Éteindre la vitrine');
+    const boutons=[envoyer,couper];boutons.forEach(b=>b.disabled=vitrineOccupe);
+    envoyer.onclick=()=>actionVitrine({action:'envoyer'},boutons);couper.onclick=()=>actionVitrine({action:'couper'},boutons);
+    const url=lienVitrine(v.url);
+    corps.push(el('div',{class:'vi-actions'},envoyer,couper,url?el('a',{class:'btn',href:url,target:'_blank',rel:'noopener noreferrer'},'Ouvrir la vitrine'):''))}
+  p.viCorps.replaceChildren(...corps);return p}
+// Le panneau du bureau, juste après les outils proposés.
+function panneauVitrine(){const corps=el('div',{class:'vi-corps'});
+  const p=el('section',{class:'vitrine',role:'region','aria-label':'Vitrine en ligne'},
+    el('div',{class:'titre-service'},el('b',{},'Vitrine en ligne'),el('small',{},'Ton bureau visible sur ton site, en lecture seule. Éteinte tant que tu ne l’allumes pas.')),corps);
+  p.viCorps=corps;for(const x of[...VITRINE_PANNEAUX])if(!x.isConnected)VITRINE_PANNEAUX.delete(x);VITRINE_PANNEAUX.add(p);
+  dessinerVitrine(p);chargerVitrine();return p}
+function redessinerVitrine(){vitrineEmpreinte=JSON.stringify([VITRINE??null,vitrineErreur,vitrineOccupe]);VITRINE_PANNEAUX.forEach(dessinerVitrine)}
+// Un ancien Léo n'a pas la route : le panneau dit « Vitrine indisponible », sans casser la page.
+async function chargerVitrine(){vitrineLu=Date.now();const r=await api('vitrine').catch(()=>null);if(vitrineOccupe)return r;
+  VITRINE=vitrineValide(r)?r:null;if(JSON.stringify([VITRINE,vitrineErreur,vitrineOccupe])!==vitrineEmpreinte)redessinerVitrine();return r}
+// Au rafraîchissement du tableau : on relit l'état au plus toutes les 30 secondes, et seulement si le panneau est affiché.
+function suivreVitrine(){if(vitrineOccupe||Date.now()-vitrineLu<30000||![...VITRINE_PANNEAUX].some(p=>p.isConnected))return null;return chargerVitrine()}
+// Allumer, envoyer, éteindre : une demande à la fois, boutons désactivés pendant la requête.
+async function actionVitrine(corps,boutons){if(vitrineOccupe)return null;vitrineOccupe=true;vitrineErreur='';boutons.forEach(b=>b.disabled=true);
+  const r=await api('vitrine',corps).catch(()=>({erreur:'La demande n’est pas partie. Réessaie.'}));
+  vitrineOccupe=false;vitrineLu=Date.now();boutons.forEach(b=>b.disabled=false);
+  if(vitrineValide(r)){VITRINE=r;if(r.erreur&&corps.action==='activer'&&!r.active)vitrineErreur=String(r.erreur).slice(0,200)}
+  else vitrineErreur=String(r?.erreur||'La demande n’est pas partie. Réessaie.').slice(0,200);
+  redessinerVitrine();return r}
+/* ---- fin Séance 20 ---- */
 
 /* ================= LE BUREAU EN DIRECT (séance 13) =================
    Le tableau écoute le « journal du bureau » au lieu de redemander l'état sans arrêt.
@@ -2162,6 +2261,7 @@ async function rafraichir(){
   if(economies.appels){$('#eco').hidden=false;$('#eco').textContent=`≈ ${economies.jetonsEvites.toLocaleString('fr-FR')} jetons évités`}
   const actives=cartes.filter(c=>['attente','plus-tard','file','echec','en-cours','verifier'].includes(c.statut));
   lesCartes=actives;try{outilsRecoit(cartes)}catch{} // séance 19 : le panneau « Outils proposés » du bureau suit les cartes
+  try{suivreVitrine()}catch{} // séance 20 : l'état de la vitrine, relu au plus toutes les 30 s
   for(const c of actives)if(c.statut==='en-cours'&&c.resultat?.travail&&!travauxSuivis.has(c.resultat.travail)){travauxSuivis.set(c.resultat.travail,{id:c.resultat.travail,statut:'en-cours',etape:'…',journal:[],carte:c.id});suivre();}
   const ia=actives.filter(c=>c.module==='ia'&&c.statut==='attente');
   if(iaConnues){for(const c of ia)if(!iaConnues.has(c.id)){prevenir('Léo a besoin de ton accord',c.titre);humeur('question',4000)}}
