@@ -20,7 +20,9 @@
       "regles": [
         "L'état « au travail / au repos » de l'accueil et celui de la vitrine doivent donner la même réponse sur le même journal : un test les compare.",
         "Vérifier chaque largeur d'écran : grand PC, écran moyen (menu en icônes), mode Discuter, téléphone.",
-        "Un message affiché par défaut ne doit pas mentir : « … » tant que le journal n'a pas répondu, « Rien de neuf » seulement s'il a répondu vide."
+        "Un message affiché par défaut ne doit pas mentir : « … » tant que le journal n'a pas répondu, « Rien de neuf » seulement s'il a répondu vide.",
+        "Quand deux devs touchent le même fichier, relire la page réunie : largeurs, chevauchements, visionneuse, z-index.",
+        "Texte blanc sur une scène claire : vérifier le contraste à l'endroit le plus clair du voile."
       ],
       "piege": "L'accueil disait « au repos » dès qu'un agent écrivait une ligne de tour de table, alors qu'il travaillait encore.",
       "exemple": "Séance 21 : etatsAgents reprend les listes travail/repos et la fenêtre de 30 min de vitrine.instantane."
@@ -35,17 +37,6 @@
       ],
       "piege": "Le début de la demande de mission apparaissait dans « Ce qui vient de se passer ».",
       "exemple": "Séance 21 : mission-debut et claude-debut s'affichent sans texte (« lance une mission »)."
-    },
-    {
-      "agent": "leo-relecteur",
-      "de": "relecteur",
-      "regles": [
-        "Quand deux devs touchent le même fichier, relire la page réunie : largeurs, chevauchements, visionneuse, z-index.",
-        "Texte blanc sur une scène claire : vérifier le contraste à l'endroit le plus clair du voile.",
-        "Supprimer le code mort laissé par l'ancien design au lieu d'écrire des tests qui l'obligent à rester."
-      ],
-      "piege": "La visionneuse gardait l'ancienne largeur et recouvrait la discussion une fois le menu passé à gauche.",
-      "exemple": "Séance 21 : largeur calculée depuis le menu et le panneau de discussion."
     }
   ]
 }
