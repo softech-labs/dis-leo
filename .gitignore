@@ -13,3 +13,5 @@ public/leo/
 eval/resultats/derniere.json
 vitrine/wrangler.toml
 vitrine/.wrangler/
+vitrine/.dev.vars
+.dev.vars*

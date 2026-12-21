@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker, { DELAI_FERME_MS, SQL_ENREGISTRER, route } from '../vitrine/worker.mjs';
-import { MAX_OCTETS } from '../vitrine/schema.mjs';
+import { MAX_OCTETS, SERVICES_PUBLICS, MAX_POSTES_PAR_SERVICE, POSTES_PUBLICS, valider } from '../vitrine/schema.mjs';
 
 const JETON = 'j'.repeat(20) + 'ABCDEFGHIJKLMNOP0123456789'; // 46 caractères, pour les tests seulement
 const BASE = 'https://bureau-softech.exemple.workers.dev';
@@ -98,7 +98,7 @@ test('page : textes, pièces, aucune ressource externe, pas de innerHTML, pas de
   assert.ok(html.includes('<p class="intro">Les agents IA au travail, en direct. Cette page montre, elle ne commande rien.</p>'), 'sans prénom configuré');
   assert.ok(html.includes('Léo, chef de cabinet'));
   for (const nom of ['Direction de projet', 'Service commercial', 'Développement', 'Recherche et veille', 'Communication et studio',
-    'Administration et finances', 'Qualité et sécurité', 'Juridique', 'Conseil IA']) assert.ok(html.includes(nom), nom);
+    'Administration et finances', 'Qualité et sécurité', 'Juridique', 'Conseillers IA']) assert.ok(html.includes(nom), nom);
   assert.doesNotMatch(html, /https?:\/\//i, 'aucune adresse externe');
   assert.doesNotMatch(html, /\/\/[a-z0-9-]+\.[a-z]/i, 'aucune adresse sans protocole');
   assert.doesNotMatch(html, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
@@ -111,6 +111,72 @@ test('page : textes, pièces, aucune ressource externe, pas de innerHTML, pas de
   assert.ok(html.includes('visibilitychange') && html.includes('document.hidden'));
   assert.ok(html.includes("'/etat.json'"));
   assert.ok(html.includes('En réunion'));
+});
+
+// Fait tourner le script de la page dans un faux navigateur (vm) : faux DOM, faux fetch, faux minuteur.
+async function navigateur(reponses) {
+  const { runInNewContext } = await import('node:vm');
+  const { page, TEXTE_INJOIGNABLE } = await import('../vitrine/page.mjs');
+  const html = page('n0nce');
+  const code = /<script nonce="n0nce">([\s\S]*)<\/script>/.exec(html)[1];
+  const elements = {};
+  const fauxEl = () => ({ textContent: '', className: '', enfants: [], setAttribute() {}, appendChild(e) { this.enfants.push(e); }, replaceChildren(...e) { this.enfants = e; } });
+  const document = {
+    hidden: false,
+    getElementById: id => (elements[id] ||= fauxEl()),
+    createElement: () => fauxEl(),
+    addEventListener() {},
+  };
+  elements.bandeau = { ...fauxEl(), textContent: 'Chargement…', className: 'bandeau ferme' };
+  const minuteurs = [], adresses = [];
+  const fetch = async adresse => {
+    adresses.push(adresse);
+    const r = reponses.shift();
+    if (r instanceof Error) throw r;
+    return { ok: true, json: async () => r };
+  };
+  runInNewContext(code, { document, fetch, location: { pathname: '/bureau/' }, Intl, Date, isFinite, Error,
+    setTimeout: (f, ms) => { minuteurs.push({ f, ms }); return minuteurs.length; }, clearTimeout() {} });
+  const attendre = () => new Promise(r => setImmediate(r));
+  await attendre();
+  return { bandeau: elements.bandeau, minuteurs, adresses, TEXTE_INJOIGNABLE, attendre,
+    async suivant() { minuteurs.at(-1).f(); await attendre(); } };
+}
+
+test('page : 3 lectures ratées de suite → « Vitrine injoignable pour le moment », retour normal au premier succès', async () => {
+  const ouvert = { v: 1, ouvert: true, derniereActivite: null, leo: 'travail', services: [] };
+  const panne = new Error('réseau');
+  const nav = await navigateur([panne, panne, panne, ouvert, panne, { v: 99 }, panne, ouvert]);
+  const { bandeau } = nav;
+  assert.equal(nav.adresses[0], '/bureau/etat.json');
+  assert.equal(bandeau.textContent, 'Chargement…', '1 échec : rien ne change');
+  assert.equal(nav.minuteurs.at(-1).ms, 20000, 'relecture au rythme du cache (DUREE_CACHE_S)');
+  await nav.suivant();
+  assert.equal(bandeau.textContent, 'Chargement…', '2 échecs : rien ne change');
+  await nav.suivant();
+  assert.equal(bandeau.textContent, nav.TEXTE_INJOIGNABLE, '3 échecs de suite');
+  assert.equal(bandeau.textContent, 'Vitrine injoignable pour le moment');
+  await nav.suivant();
+  assert.equal(bandeau.textContent, 'Bureau ouvert', 'premier succès : bandeau normal');
+  assert.equal(bandeau.className, 'bandeau ouvert');
+  await nav.suivant(); await nav.suivant();
+  assert.equal(bandeau.textContent, 'Bureau ouvert', '2 échecs (dont une réponse mal formée) : rien ne change');
+  await nav.suivant();
+  assert.equal(bandeau.textContent, 'Vitrine injoignable pour le moment', 'une réponse mal formée compte comme un échec');
+  assert.equal(bandeau.className, 'bandeau ferme');
+  await nav.suivant();
+  assert.equal(bandeau.textContent, 'Bureau ouvert');
+});
+
+test('page : les limites du script viennent de schema.mjs (pas de valeur en dur)', async () => {
+  const { page } = await import('../vitrine/page.mjs');
+  const { VERSION, MAX_POSTES_PAR_SERVICE: MAX, DUREE_CACHE_S } = await import('../vitrine/schema.mjs');
+  const html = page('n');
+  assert.ok(html.includes(`var VERSION = ${VERSION};`));
+  assert.ok(html.includes(`var MAX_POSTES = ${MAX};`));
+  assert.ok(html.includes(`var DELAI = ${DUREE_CACHE_S * 1000};`));
+  const source = readFileSync(new URL('../vitrine/page.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /d\.v !== 1|slice\(0, 30\)|DELAI = 20000/, 'aucune valeur en dur dans le code du script');
 });
 
 test('prénom : vient de la configuration, nettoyé et échappé', async () => {
@@ -183,10 +249,20 @@ test('donnée corrompue en base → réponse vide', async () => {
     { resume: JSON.stringify({ v: 1, leo: 'repos', services: [{ id: 'dev', postes: [{ poste: 'Facture client Dupont', etat: 'travail' }] }] }), recu: Date.now() },
     { resume: JSON.stringify(RESUME), recu: 'hier' },
     { resume: null, recu: Date.now() },
+    // Heure de réception absurde : non entière, négative, trop grande pour une date, vide.
+    { resume: JSON.stringify(RESUME), recu: Date.now() + 0.5 },
+    { resume: JSON.stringify(RESUME), recu: -1 },
+    { resume: JSON.stringify(RESUME), recu: 8.64e15 + 1 },
+    { resume: JSON.stringify(RESUME), recu: 1e300 },
+    { resume: JSON.stringify(RESUME), recu: Infinity },
+    { resume: JSON.stringify(RESUME), recu: null },
+    { resume: JSON.stringify(RESUME), recu: '' },
+    { resume: JSON.stringify(RESUME), recu: true },
   ];
   for (const ligne of lignes) {
-    const d = await (await appel('/bureau/etat.json', {}, env(fausseBase(ligne)))).json();
-    assert.deepEqual(d, vide);
+    const r = await appel('/bureau/etat.json', {}, env(fausseBase(ligne)));
+    assert.equal(r.status, 200, `pas de 503 pour recu = ${ligne.recu}`);
+    assert.deepEqual(await r.json(), vide);
   }
 });
 
@@ -248,6 +324,29 @@ test('POST quand le secret est absent ou trop court → 503', async () => {
   assert.equal((await poster(RESUME, env(fausseBase(), 'x'.repeat(32)), { authorization: `Bearer ${'x'.repeat(32)}` })).status, 204);
 });
 
+test('POST : secret collé avec des espaces ou un retour à la ligne → nettoyé avant contrôle', async () => {
+  // Le bon jeton entouré d'espaces : le PC (jeton sans espaces) est accepté.
+  assert.equal((await poster(RESUME, env(fausseBase(), `  ${JETON}\n`))).status, 204);
+  assert.equal((await poster(RESUME, env(fausseBase(), `\t${JETON}\r\n`))).status, 204);
+  // Les espaces ne comptent pas dans la longueur : 31 caractères + espaces → toujours trop court.
+  for (const jeton of ['   ', ' ' + 'x'.repeat(31) + '  \n']) {
+    assert.equal((await poster(RESUME, env(fausseBase(), jeton), { authorization: `Bearer ${jeton.trim()}` })).status, 503, JSON.stringify(jeton));
+  }
+});
+
+test('POST : le plus gros résumé possible (9 services × 30 postes aux noms les plus longs) passe', async () => {
+  const octets = t => new TextEncoder().encode(t).byteLength;
+  const plusLong = [...POSTES_PUBLICS].sort((a, b) => octets(b) - octets(a))[0];
+  const max = { v: 1, leo: 'reunion', services: SERVICES_PUBLICS.map(id => ({ id,
+    postes: Array.from({ length: MAX_POSTES_PAR_SERVICE }, () => ({ poste: plusLong, etat: 'reunion' })) })) };
+  assert.ok(valider(max).ok);
+  const taille = octets(JSON.stringify(max));
+  assert.ok(taille > 8 * 1024, `le pire cas dépasse l’ancienne limite de 8 Ko (${taille} octets)`);
+  assert.ok(taille <= MAX_OCTETS, `${taille} octets ≤ ${MAX_OCTETS}`);
+  assert.equal(MAX_OCTETS, 20 * 1024);
+  assert.equal((await poster(max, env(fausseBase()))).status, 204);
+});
+
 test('POST mauvais content-type → 415', async () => {
   for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data', '']) {
     const r = await poster(RESUME, env(), { 'content-type': type });
@@ -261,15 +360,16 @@ test('POST trop gros → 413 (annoncé ou non par Content-Length)', async () => 
   assert.equal((await poster(gros, env())).status, 413);
   // Flux sans Content-Length : on coupe en lisant.
   const morceau = new TextEncoder().encode('a'.repeat(1024));
+  const nb = Math.ceil(MAX_OCTETS / 1024) * 2; // deux fois la limite
   let n = 0;
-  const flux = new ReadableStream({ pull(c) { if (n++ < 20) c.enqueue(morceau); else c.close(); } });
+  const flux = new ReadableStream({ pull(c) { if (n++ < nb) c.enqueue(morceau); else c.close(); } });
   const db = fausseBase();
   const r = await appel('/bureau/etat', {
     method: 'POST', body: flux, duplex: 'half',
     headers: { authorization: `Bearer ${JETON}`, 'content-type': 'application/json' },
   }, env(db));
   assert.equal(r.status, 413);
-  assert.ok(n < 20, 'lecture arrêtée avant la fin');
+  assert.ok(n < nb, 'lecture arrêtée avant la fin');
   assert.equal(db.ligne, null);
 });
 
@@ -371,7 +471,7 @@ test('wrangler.toml.exemple : aucun identifiant réel ni jeton', () => {
   assert.match(toml, /^name = "bureau-softech"$/m);
   assert.match(toml, /^main = "worker\.mjs"$/m);
   assert.match(toml, /binding = "DB"/);
-  assert.match(toml, /^#\s+\{ pattern = "ton-domaine\.com\/bureau\*"/m, 'route seulement en commentaire');
+  assert.match(toml, /^#\s+\{ pattern = "ton-domaine\.example\/bureau\*"/m, 'route seulement en commentaire');
   assert.doesNotMatch(toml, /^routes\s*=/m);
   // « routes » doit rester AVANT la première section [..] (sinon TOML la range dans cette section).
   assert.ok(toml.indexOf('# routes = [') < toml.indexOf('\n['), 'routes avant les sections');
@@ -382,6 +482,8 @@ test('.gitignore protège le vrai wrangler.toml', () => {
   const gi = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
   assert.match(gi, /^vitrine\/wrangler\.toml$/m);
   assert.match(gi, /^vitrine\/\.wrangler\/$/m);
+  assert.match(gi, /^vitrine\/\.dev\.vars$/m, 'les secrets locaux de wrangler ne partent jamais');
+  assert.match(gi, /^\.dev\.vars\*$/m);
 });
 
 test('schema.sql : une table d’une seule ligne', () => {

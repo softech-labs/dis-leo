@@ -6,7 +6,7 @@
 // Les mêmes routes marchent aussi à la racine (/, /etat.json, /etat) pour l'adresse workers.dev.
 // Le site MONTRE : il n'envoie jamais d'ordre au PC. Le PC parle, le site écoute.
 
-import { valider, MAX_OCTETS, VERSION } from './schema.mjs';
+import { valider, MAX_OCTETS, VERSION, DUREE_CACHE_S } from './schema.mjs';
 import { page } from './page.mjs';
 
 // Plus de nouvelles depuis 5 min → le bureau est « fermé » (PC éteint ou Léo arrêté).
@@ -15,8 +15,8 @@ export const DELAI_FERME_MS = 5 * 60 * 1000;
 export const DELAI_MIN_ENVOI_MS = 10 * 1000;
 // Un jeton trop court est refusé : on préfère couper le service que d'accepter un jeton faible.
 export const LONGUEUR_MIN_JETON = 32;
-// Combien de temps un visiteur (et le cache de Cloudflare) garde etat.json.
-export const DUREE_CACHE_S = 20;
+// Combien de temps un visiteur (et le cache de Cloudflare) garde etat.json (valeur rangée dans schema.mjs).
+export { DUREE_CACHE_S };
 
 const ENTETES_SECURITE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 
@@ -66,16 +66,22 @@ function servirPage(methode, env) {
 
 const VIDE = Object.freeze({ v: VERSION, ouvert: false, derniereActivite: null, leo: 'repos', services: [] });
 
+// Plus grande heure qu'une date JavaScript sait représenter (en millisecondes).
+const HEURE_MAX = 8.64e15;
+// Une heure de réception plausible : un entier, positif, que new Date() sait lire. Sinon → « vide ».
+const recuValide = r => Number.isInteger(r) && r >= 0 && r <= HEURE_MAX;
+
 // Lit la ligne en base et fabrique l'état public. Tout ce qui sort de la base est re-vérifié :
 // si quelque chose cloche (ligne absente, JSON cassé, valeur inconnue), on répond « vide ».
 export async function lireEtat(env, maintenant = Date.now()) {
   const ligne = await env.DB.prepare('SELECT resume, recu FROM vitrine WHERE id = 1').first();
-  if (!ligne || typeof ligne.resume !== 'string' || !Number.isFinite(Number(ligne.recu))) return { ...VIDE };
+  if (!ligne || typeof ligne.resume !== 'string') return { ...VIDE };
+  const recu = typeof ligne.recu === 'number' ? ligne.recu : typeof ligne.recu === 'string' && ligne.recu.trim() ? Number(ligne.recu) : NaN;
+  if (!recuValide(recu)) return { ...VIDE };
   let brut;
   try { brut = JSON.parse(ligne.resume); } catch { return { ...VIDE }; }
   const v = valider(brut);
   if (!v.ok) return { ...VIDE };
-  const recu = Number(ligne.recu);
   const ouvert = maintenant - recu < DELAI_FERME_MS;
   // Heure arrondie à la minute (inutile d'en dire plus).
   const derniereActivite = new Date(Math.floor(recu / 60000) * 60000).toISOString();
@@ -155,8 +161,9 @@ export const SQL_ENREGISTRER = 'INSERT INTO vitrine (id, resume, recu) VALUES (1
   + 'ON CONFLICT(id) DO UPDATE SET resume = excluded.resume, recu = excluded.recu WHERE vitrine.recu <= ?3';
 
 async function recevoirEtat(request, env, ctx) {
-  const jeton = env && env.JETON_VITRINE;
-  if (typeof jeton !== 'string' || jeton.length < LONGUEUR_MIN_JETON) return erreur(503, 'vitrine pas encore configurée');
+  // Le secret est nettoyé des espaces et retours à la ligne collés par erreur avec lui.
+  const jeton = env && typeof env.JETON_VITRINE === 'string' ? env.JETON_VITRINE.trim() : null;
+  if (!jeton || jeton.length < LONGUEUR_MIN_JETON) return erreur(503, 'vitrine pas encore configurée');
   const auth = request.headers.get('authorization') || '';
   if (!(await egalSecret(auth, `Bearer ${jeton}`))) return erreur(401, 'jeton refusé', { 'WWW-Authenticate': 'Bearer' });
   const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();

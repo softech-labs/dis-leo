@@ -9,10 +9,10 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 
 # À décommenter SEULEMENT une fois la vitrine validée sur l'adresse workers.dev.
-# Remplace ton-domaine.com par ton domaine (il doit être géré par Cloudflare).
+# Remplace ton-domaine.example par ton domaine (il doit être géré par Cloudflare).
 # Garde ce bloc ici, avant les sections entre crochets.
 # routes = [
-#   { pattern = "ton-domaine.com/bureau*", zone_name = "ton-domaine.com" }
+#   { pattern = "ton-domaine.example/bureau*", zone_name = "ton-domaine.example" }
 # ]
 
 # Ton prénom, affiché sur la page : « Les agents IA de <prénom> au travail, en direct. »

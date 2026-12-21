@@ -46,7 +46,8 @@ test('vitrine : textes et accessibilité', () => {
   for (const t of ['Vitrine en ligne', 'Ton bureau visible sur ton site, en lecture seule. Éteinte tant que tu ne l’allumes pas.', 'Éteinte',
     'Allumée · dernier envoi à ', 'Allumée · problème : ', 'Ce qui part sur internet', 'Voir le texte exact',
     'Jamais de nom, de texte de mission, de fichier ni de clé.', 'Allumer la vitrine', 'Le jeton se crée avec la commande : leo vitrine jeton',
-    'Envoyer maintenant', 'Éteindre la vitrine', 'Ouvrir la vitrine', 'Vitrine indisponible'])
+    'Envoyer maintenant', 'Éteindre la vitrine', 'Ouvrir la vitrine', 'Vitrine indisponible',
+    'Attention : tout le monde verra quand ton PC est allumé et quand tes agents travaillent.', 'https://ton-domaine.example/bureau'])
     assert.ok(bloc.includes(t), `manque : ${t}`);
   assert.ok(bloc.includes("role:'region','aria-label':'Vitrine en ligne'"));
   assert.ok(bloc.includes("{role:'status'}") && bloc.includes("{role:'alert'}"));
@@ -56,8 +57,9 @@ test('vitrine : textes et accessibilité', () => {
 test('sécurité : textContent seulement, jamais de HTML ; jeton jamais gardé', () => {
   for (const x of ['innerHTML', 'insertAdjacentHTML', 'outerHTML', 'document.write', 'localStorage', 'sessionStorage', 'console.']) assert.ok(!bloc.includes(x), `interdit : ${x}`);
   assert.ok(bloc.includes('n.textContent=String(valeur'), 'les textes passent par textContent');
-  assert.ok(bloc.includes("type:'password',name:'jeton',autocomplete:'off'"));
+  assert.ok(bloc.includes("type:'password',name:'jeton',autocomplete:'new-password'"), 'le navigateur ne propose pas un ancien mot de passe');
   assert.ok(bloc.includes("u.startsWith('https://')"), 'lien seulement en https');
+  assert.ok(!bloc.includes('r.erreur&&corps.action'), 'plus de code mort : un état valide ne porte jamais d’erreur');
 });
 
 test('couleurs : blanc, gris clair, vert ; mouvement réduit ; thème sombre par les variables', () => {
@@ -104,7 +106,7 @@ const APERCU = { v: 1, leo: 'travail', services: [
   { id: 'dev', postes: [{ poste: 'Développeuse senior', etat: 'travail' }, { poste: 'Développeur', etat: 'repos' }, { poste: 'Relecteur de code', etat: 'reunion' }] },
   { id: 'recherche', postes: [{ poste: 'Documentaliste', etat: 'repos' }] }] };
 const eteinte = { active: false, url: null, jetonPresent: false, apercu: APERCU, dernierEnvoi: null, dernierEtat: 'jamais', erreur: null };
-const allumee = (extra = {}) => ({ active: true, url: 'https://exemple.com/bureau', jetonPresent: true, apercu: APERCU,
+const allumee = (extra = {}) => ({ active: true, url: 'https://ton-domaine.example/bureau', jetonPresent: true, apercu: APERCU,
   dernierEnvoi: new Date(2026, 11, 21, 9, 5).toISOString(), dernierEtat: 'ok', erreur: null, ...extra });
 
 test('panneau : éteinte → formulaire, aperçu lisible, JSON exact', async () => {
@@ -126,7 +128,13 @@ test('panneau : éteinte → formulaire, aperçu lisible, JSON exact', async () 
   assert.equal(champs.length, 2);
   const jeton = champs.find(c => c.attrs.name === 'jeton');
   assert.equal(jeton.attrs.type, 'password');
-  assert.equal(jeton.attrs.autocomplete, 'off');
+  assert.equal(jeton.attrs.autocomplete, 'new-password');
+  // L'avertissement est juste au-dessus du bouton « Allumer la vitrine ».
+  const [form] = tag(p, 'form');
+  const iAttention = form.kids.findIndex(n => n.textContent === 'Attention : tout le monde verra quand ton PC est allumé et quand tes agents travaillent.');
+  const iBouton = form.kids.findIndex(n => n.textContent === 'Allumer la vitrine');
+  assert.ok(iAttention >= 0, 'phrase d’avertissement présente dans le formulaire');
+  assert.equal(iBouton, iAttention + 1, 'l’avertissement est juste avant le bouton');
   assert.ok(parTexte(p, 'Allumer la vitrine'));
   assert.ok(!parTexte(p, 'Envoyer maintenant') && !parTexte(p, 'Éteindre la vitrine'), 'pas de bouton d’envoi quand elle est éteinte');
   assert.equal(tag(p, 'a').length, 0);
@@ -146,17 +154,17 @@ test('panneau : allumer envoie activer, vide le jeton, puis montre les boutons',
   // Le formulaire a été redessiné : on reprend les nouveaux champs.
   const [f2] = tag(p, 'form');
   const [a2, j2] = ['adresse', 'jeton'].map(n => tag(p, 'input').find(c => c.attrs.name === n));
-  a2.value = '  https://exemple.com/bureau '; j2.value = 'secret-123';
+  a2.value = '  https://ton-domaine.example/bureau '; j2.value = 'secret-123';
   const envoi = f2.onsubmit({ preventDefault() {} });
   assert.equal(j2.value, '', 'jeton vidé dès l’envoi');
   await envoi;
-  assert.deepEqual(appels.at(-1), ['vitrine', { action: 'activer', url: 'https://exemple.com/bureau', jeton: 'secret-123' }]);
+  assert.deepEqual(appels.at(-1), ['vitrine', { action: 'activer', url: 'https://ton-domaine.example/bureau', jeton: 'secret-123' }]);
   assert.ok(!JSON.stringify(p, (k, v) => typeof v === 'function' ? undefined : v).includes('secret-123'), 'le jeton ne reste nulle part dans le panneau');
   assert.ok(p.textContent.includes('Allumée · dernier envoi à 09:05'));
   assert.ok(parTexte(p, 'Envoyer maintenant') && parTexte(p, 'Éteindre la vitrine'));
   assert.equal(tag(p, 'form').length, 0, 'plus de formulaire une fois allumée');
   const [a] = tag(p, 'a');
-  assert.equal(a.attrs.href, 'https://exemple.com/bureau');
+  assert.equal(a.attrs.href, 'https://ton-domaine.example/bureau');
   assert.equal(a.attrs.target, '_blank');
   assert.equal(a.attrs.rel, 'noopener noreferrer');
   assert.equal(a.textContent, 'Ouvrir la vitrine');
@@ -191,7 +199,7 @@ test('panneau : erreur du serveur ou réseau affichée, sans casser le panneau',
     return mode === 'refus' ? { erreur: 'Adresse refusée : https seulement.' } : new Error('Failed to fetch');
   });
   const p = panneauVitrine(); await attendre();
-  const remplir = () => { tag(p, 'input').find(c => c.attrs.name === 'adresse').value = 'https://exemple.org/bureau'; tag(p, 'input').find(c => c.attrs.name === 'jeton').value = 'j'; };
+  const remplir = () => { tag(p, 'input').find(c => c.attrs.name === 'adresse').value = 'https://ton-domaine.example/bureau'; tag(p, 'input').find(c => c.attrs.name === 'jeton').value = 'j'; };
   remplir(); await tag(p, 'form')[0].onsubmit({ preventDefault() {} });
   assert.ok(p.textContent.includes('Adresse refusée : https seulement.'));
   assert.ok(p.textContent.includes('Éteinte'), 'l’état reste celui d’avant');
@@ -202,7 +210,7 @@ test('panneau : erreur du serveur ou réseau affichée, sans casser le panneau',
 });
 
 test('panneau : lien « Ouvrir la vitrine » seulement en https', async () => {
-  for (const url of ['http://exemple.com/bureau', 'javascript:alert(1)', 'https://a b', null, 42]) {
+  for (const url of ['http://ton-domaine.example/bureau', 'javascript:alert(1)', 'https://a b', null, 42]) {
     const { panneauVitrine } = monter(() => allumee({ url }));
     const p = panneauVitrine(); await attendre();
     assert.equal(tag(p, 'a').length, 0, `pas de lien pour ${url}`);

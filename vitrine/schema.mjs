@@ -11,8 +11,10 @@ export const SERVICES_PUBLICS = Object.freeze(['direction', 'commercial', 'dev',
 // Ce qu'un poste peut être en train de faire.
 export const ETATS = Object.freeze(['repos', 'travail', 'reunion']);
 
-// Les seuls noms de postes qui peuvent sortir du PC. Tout autre nom (agent créé par toi, sous-agent
-// d'un de tes projets…) devient POSTE_GENERIQUE. Un test vérifie que les postes de Dis Léo sont tous ici.
+// Les seuls noms de postes qui peuvent sortir du PC. Tout autre nom devient POSTE_GENERIQUE.
+// Deviennent aussi POSTE_GENERIQUE, même si leur poste est dans la liste : un agent créé par toi, et un
+// sous-agent d'un de tes projets (seuls les sous-agents du dépôt Dis Léo, liste figée dans src/vitrine.mjs,
+// gardent leur poste). Un test vérifie que les postes de Dis Léo sont tous ici.
 export const POSTE_GENERIQUE = 'Agent sur mesure';
 export const POSTES_PUBLICS = Object.freeze([
   POSTE_GENERIQUE, 'Agent', 'Conseiller IA', 'Conseillère IA',
@@ -29,8 +31,12 @@ export const POSTES_PUBLICS = Object.freeze([
 ]);
 
 // Limites : de quoi garder le résumé petit (et le quota gratuit de Cloudflare tranquille).
+// 9 services × 30 postes aux noms les plus longs font environ 16 Ko : 20 Ko laisse de la marge.
 export const MAX_POSTES_PAR_SERVICE = 30;
-export const MAX_OCTETS = 8 * 1024;
+export const MAX_OCTETS = 20 * 1024;
+// Combien de temps etat.json est gardé (visiteur et cache de Cloudflare) : la page le relit à ce rythme.
+// Rangé ici pour que vitrine/worker.mjs et vitrine/page.mjs partagent la même valeur.
+export const DUREE_CACHE_S = 20;
 
 const SERVICES_OK = new Set(SERVICES_PUBLICS);
 const ETATS_OK = new Set(ETATS);

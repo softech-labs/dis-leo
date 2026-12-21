@@ -1,4 +1,4 @@
-// Séance 20 : la vitrine publique du bureau (ex. https://monsite.example/bureau).
+// Séance 20 : la vitrine publique du bureau (ex. https://ton-domaine.example/bureau).
 // Le PC envoie un tout petit résumé (qui est au travail, au repos ou en réunion, service par service)
 // à un service Cloudflare (vitrine/worker.mjs) qui l'affiche sur une page publique.
 // Règles :
@@ -34,6 +34,13 @@ export const ERREURS = Object.freeze({
 const SERVICES_OK = new Set(SERVICES_PUBLICS);
 const TRAVAIL = new Set(['etape-debut', 'revue', 'correction', 'claude-agent-debut', 'fiche-ouverte']);
 const REPOS = new Set(['etape-fait', 'etape-echec', 'manque', 'claude-agent-fin', 'fiche-fermee']);
+
+// Les sous-agents du dépôt Dis Léo (.claude/agents/*.md). Liste FIGÉE ici, exprès : un sous-agent d'un de
+// tes projets (même nom de poste, même service) n'en fait pas partie et sort comme « Agent sur mesure ».
+// Un test vérifie que cette liste correspond exactement aux fichiers du dépôt.
+export const SOUS_AGENTS_DISLEO = Object.freeze(['sa-architecte', 'sa-avis-exterieur', 'sa-chef-de-projet', 'sa-dev-interface',
+  'sa-dev-moteur', 'sa-documentaliste', 'sa-explorateur', 'sa-relecteur', 'sa-securite', 'sa-testeur']);
+const SOUS_AGENTS_OK = new Set(SOUS_AGENTS_DISLEO);
 
 // Le journal parle de « claude:testeur » ou de « claude » ; l'équipe, de « sa-testeur » ou de « claude-code ».
 const agentDe = qui => {
@@ -74,8 +81,10 @@ export function instantane({ equipe = [], lignes = [], maintenant = Date.now() }
   for (const a of Array.isArray(equipe) ? equipe : []) {
     if (!a || typeof a !== 'object' || a.id === 'leo-chef') continue;
     const service = SERVICES_OK.has(a.service) ? a.service : 'admin';
-    // Un agent créé par toi garde un poste générique, même si son poste ressemble à un poste connu.
-    const poste = a.perso ? POSTE_GENERIQUE : postePublic(a.poste);
+    // Un agent créé par toi, ou un sous-agent d'un de tes projets, garde un poste générique,
+    // même si son poste ressemble à un poste connu.
+    const inconnu = a.perso || (a.type === 'sousagent' && !SOUS_AGENTS_OK.has(a.id));
+    const poste = inconnu ? POSTE_GENERIQUE : postePublic(a.poste);
     if (!parService.has(service)) parService.set(service, []);
     parService.get(service).push({ poste, etat: etatDe(a.id) });
   }
@@ -106,8 +115,11 @@ async function equipeReelle() { return (await (await import('./agents.mjs')).vue
 const lignesReelles = () => bureau.lire({ n: 200 });
 
 // Le résumé exact qui partirait maintenant.
+// Si le journal ne se lit pas, tout le monde est au repos : l'envoi ne bloque pas pour autant.
 export async function apercu({ lireEquipe = equipeReelle, lireLignes = lignesReelles, maintenant = Date.now() } = {}) {
-  return instantane({ equipe: await lireEquipe(), lignes: await lireLignes(), maintenant });
+  let lignes;
+  try { lignes = await lireLignes(); } catch { lignes = []; }
+  return instantane({ equipe: await lireEquipe(), lignes, maintenant });
 }
 
 // L'état de la vitrine pour le tableau et la commande « leo vitrine ». JAMAIS le jeton.
@@ -122,7 +134,7 @@ export async function etatVitrine(deps = {}) {
 // L'adresse de la page vitrine : https seulement, sans identifiant, sans ?… ni #….
 export function verifierUrl(url) {
   const brut = typeof url === 'string' ? url.trim() : '';
-  if (!brut || brut.length > 300) throw new Error('Donne l’adresse de ta page vitrine, par exemple https://monsite.com/bureau.');
+  if (!brut || brut.length > 300) throw new Error('Donne l’adresse de ta page vitrine, par exemple https://ton-domaine.example/bureau.');
   if (/[\s?#\\]/.test(brut)) throw new Error('L’adresse de la vitrine ne doit contenir ni espace, ni « ? », ni « # ».');
   let u;
   try { u = new URL(brut); } catch { throw new Error('Cette adresse de vitrine n’est pas valide.'); }
@@ -155,7 +167,9 @@ export function couper() {
 }
 
 // ---------- 3. L'envoi ----------
-const erreurHttp = statut => (statut === 401 || statut === 403 ? ERREURS.jeton : statut === 400 ? ERREURS.resume : statut === 429 ? ERREURS.rapproche : ERREURS.injoignable);
+// 400, 413 (trop gros) et 415 (pas du JSON) : la vitrine a bien répondu, c'est le résumé qu'elle refuse.
+const RESUME_REFUSE = new Set([400, 413, 415]);
+const erreurHttp = statut => (statut === 401 || statut === 403 ? ERREURS.jeton : RESUME_REFUSE.has(statut) ? ERREURS.resume : statut === 429 ? ERREURS.rapproche : ERREURS.injoignable);
 
 // Envoie le résumé à `${url}/etat`. Renvoie { ok: true } ou { ok: false, erreur } (message fixe).
 export async function envoyer({ fetchFn = fetch, resume, ...deps } = {}) {
