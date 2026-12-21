@@ -280,3 +280,32 @@ test('.gitattributes : install.sh en LF, install.ps1 en CRLF', () => {
   assert.match(g, /^\*\.sh text eol=lf$/m);
   assert.match(g, /^\*\.ps1 text eol=crlf$/m);
 });
+
+// ---------- La commande « leo » sous Windows : leo.cmd + PATH de l'utilisateur ----------
+test('installer.ps1 : crée bin\\leo.cmd (chemins relatifs %~dp0, Node de Léo sinon celui du PC) et l’ajoute au PATH de l’utilisateur', () => {
+  const c = code(INSTALLER);
+  assert.match(c, /\$binLeo = Join-Path \$Dossier 'bin'/);
+  assert.match(c, /%~dp0\.\.\\node\\node\.exe/, 'Node privé de Léo, relatif au script');
+  assert.match(c, /%%~`\$PATH:I/, "repli : node.exe cherché dans le PATH seulement");
+  assert.doesNotMatch(c, /LEO_NODE=node`"/, "jamais un node du dossier courant");
+  assert.match(c, /%~dp0\.\.\\app\\bin\\leo\.mjs/, 'leo.mjs relatif au script');
+  assert.match(c, /\[Text\.Encoding\]::ASCII/, 'leo.cmd en ASCII (cmd lit mal l’UTF-8)');
+  assert.match(c, /Ajouter-CheminUtilisateur \$binLeo/);
+});
+
+test('PATH : seulement celui de l’utilisateur (HKCU), en gardant le type ExpandString, et retiré à la désinstallation', () => {
+  const gf = code(lire('garde-fous.ps1'));
+  assert.match(gf, /HKCU:\\Environment/);
+  assert.match(gf, /'DoNotExpandEnvironmentNames'/, 'valeur brute lue : %USERPROFILE% reste tel quel');
+  assert.match(gf, /-Type ExpandString/);
+  for (const f of ['installer.ps1', 'desinstaller.ps1', 'garde-fous.ps1']) {
+    const t = code(lire(f));
+    assert.doesNotMatch(t, /HKLM:|'Machine'/, `${f} : jamais le PATH du système`);
+    assert.doesNotMatch(t, /SetEnvironmentVariable\(\s*'Path'/i, `${f} : SetEnvironmentVariable('Path') casserait les %VARIABLES%`);
+  }
+  assert.match(code(DESINSTALLER), /Retirer-CheminUtilisateur \(Join-Path \$Dossier 'bin'\)/);
+});
+
+test('scripts PowerShell : aucune apostrophe typographique (’ ‘) — PowerShell les prend pour des guillemets', () => {
+  for (const f of SCRIPTS.filter(f => f.endsWith('.ps1'))) assert.doesNotMatch(lire(f), /[\u2018\u2019\u201A\u201B]/, `${f} : apostrophe typographique`);
+});

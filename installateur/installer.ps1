@@ -134,6 +134,20 @@ sh.CurrentDirectory = "$app"
 sh.Run Chr(34) & "$node" & Chr(34) & " " & Chr(34) & "$app\bin\leo.mjs" & Chr(34) & " tableau", 0, False
 "@
   [IO.File]::WriteAllText((Join-Path $Dossier 'leo.vbs'), $vbs, [Text.Encoding]::Default)
+
+  # La commande « leo » dans PowerShell ou cmd (ex. « leo vitrine jeton ») : un petit leo.cmd, ajouté au PATH de l'utilisateur.
+  # Il ne contient que des chemins relatifs à lui-même (%~dp0) : rien à réécrire si ton nom d'utilisateur a des accents.
+  $binLeo = Join-Path $Dossier 'bin'
+  New-Item -ItemType Directory -Force $binLeo | Out-Null
+  # Sans le Node de Léo, on prend node.exe trouvé dans le PATH seulement (jamais un « node » du dossier courant).
+  $cmdLeo = "@echo off`r`nsetlocal`r`nset `"LEO_NODE=%~dp0..\node\node.exe`"`r`nif not exist `"%LEO_NODE%`" for %%I in (node.exe) do set `"LEO_NODE=%%~`$PATH:I`"`r`nif not defined LEO_NODE (echo Node.js introuvable : relance l'installateur de Dis Leo. & exit /b 1)`r`n`"%LEO_NODE%`" `"%~dp0..\app\bin\leo.mjs`" %*`r`nexit /b %ERRORLEVEL%`r`n"
+  [IO.File]::WriteAllText((Join-Path $binLeo 'leo.cmd'), $cmdLeo, [Text.Encoding]::ASCII)
+  try {
+    if (Ajouter-CheminUtilisateur $binLeo) { Dire "Commande « leo » ajoutée : ouvre une NOUVELLE fenêtre PowerShell pour t'en servir." }
+    else { Dire 'Commande « leo » prête dans tout nouveau terminal.' }
+  } catch {
+    Dire "Je n'ai pas pu ajouter la commande « leo » à ton PATH (réglage bloqué sur ce PC). Tu peux la lancer ainsi : & `"$binLeo\leo.cmd`""
+  }
   $icone = Join-Path $app 'public\icone.ico'
 
   # 3. Raccourcis

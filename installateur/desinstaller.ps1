@@ -45,6 +45,8 @@ $vbs = Join-Path $Dossier 'leo.vbs'
 function Vise-CeDossier([string]$texte) { return [bool]($texte -and $texte.IndexOf($vbs, [StringComparison]::OrdinalIgnoreCase) -ge 0) }
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 if (Vise-CeDossier ((Get-ItemProperty $run -Name 'DisLeo' -ErrorAction SilentlyContinue).DisLeo)) { Remove-ItemProperty $run -Name 'DisLeo' }
+# La commande « leo » : on retire du PATH de l'utilisateur seulement l'entrée <ce dossier>\bin.
+[void](Retirer-CheminUtilisateur (Join-Path $Dossier 'bin'))
 $cle = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DisLeo'
 $lieuInstalle = (Get-ItemProperty $cle -ErrorAction SilentlyContinue).InstallLocation
 $memeDossier = $false
