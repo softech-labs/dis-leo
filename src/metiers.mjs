@@ -13,7 +13,7 @@ export const OUTILS_METIERS = [
     pourquoi: 'Peinture et illustration numérique, très apprécié des dessinateurs.', details: 'Open source, pinceaux professionnels, idéal avec une tablette graphique.' },
   { id: 'gimp', nom: 'GIMP', metiers: ['graphisme', 'photo'], categorie: 'Graphisme', prix: 'gratuit', type: 'lien', logo: ico('gimp.org'), lien: 'https://www.gimp.org',
     pourquoi: 'Retouche photo, l’équivalent gratuit de Photoshop.', details: 'Open source. Retouche, montage photo, détourage.' },
-  { id: 'comfyui', nom: 'ComfyUI', metiers: ['graphisme'], categorie: 'Création IA', prix: 'gratuit', type: 'lien', logo: 'https://github.com/comfyanonymous.png', lien: 'https://github.com/comfyanonymous/ComfyUI',
+  { id: 'comfyui', nom: 'ComfyUI', metiers: ['graphisme'], categorie: 'Création IA', prix: 'gratuit', type: 'lien', logo: 'https://github.com/Comfy-Org.png', lien: 'https://github.com/Comfy-Org/ComfyUI',
     pourquoi: 'Génère des images avec l’IA directement sur ton PC, sans abonnement.', details: 'Open source. Demande une bonne carte graphique. Léo peut le piloter pour créer des visuels.' },
   { id: 'figma', nom: 'Figma', metiers: ['graphisme'], categorie: 'Graphisme', prix: 'freemium', tarif: { offre: 'Professional', montant: 20, periode: 'mois', note: '16 $ par mois si tu paies l’année.' }, type: 'lien', logo: ico('figma.com'), lien: 'https://www.figma.com',
     pourquoi: 'Maquettes d’applis et de sites, travail en équipe.', details: 'Gratuit pour commencer, payant pour les équipes. Tu t’abonnes toi-même si besoin.' },

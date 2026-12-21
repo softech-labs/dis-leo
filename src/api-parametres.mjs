@@ -106,6 +106,18 @@ export async function router(req, u, json, corps) {
         try { const R = await import('./reunions.mjs'); return json(200, R.lireReunion(decodeURIComponent(action))); }
         catch (x) { return json(400, { erreur: x?.message === 'Réunion introuvable.' ? x.message : 'Demande illisible.' }); }
       }
+      // Outils proposés par un agent (séance 19) : seulement des outils gratuits du registre vérifié, en carte à valider.
+      if (id === 'outils' && !action && m === 'GET') {
+        const P = await import('./propositions.mjs'), { cartes } = await import('./store.mjs');
+        return json(200, { registre: P.registre(), cartes: cartes().filter(c => c.module === P.MODULE) });
+      }
+      if (id === 'outils' && action === 'proposer' && m === 'POST') {
+        let b; try { b = (await corps(req)) || {}; } catch { return json(400, { erreur: 'Demande illisible.' }); }
+        const P = await import('./propositions.mjs');
+        const outil = typeof b.outil === 'string' ? b.outil.slice(0, 80) : b.outil && typeof b.outil === 'object' ? { id: b.outil.id, nom: b.outil.nom } : null;
+        const r = P.proposerOutil({ agent: typeof b.agent === 'string' ? b.agent : '', outil, pourquoi: typeof b.pourquoi === 'string' ? b.pourquoi.slice(0, 2000) : '' });
+        return json(r.ok ? 200 : 400, r.ok ? { ok: true, carte: r.carte, outil: r.outil } : { ok: false, erreur: r.raison });
+      }
       if (id && action === 'ajouter') { Ag.ajouter(id); return json(200, { ok: true }); }
       if (id && action === 'retirer') { Ag.retirer(id); return json(200, { ok: true }); }
     }

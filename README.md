@@ -125,7 +125,7 @@ Au premier lancement, Léo crée `config.json` :
 
 ### Les modules
 
-Le code des corvées est dans [`src/modules/`](src/modules/) (17 modules) : `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`. Chaque module prépare des cartes ; l'action ne part qu'après ton oui.
+Le code des corvées est dans [`src/modules/`](src/modules/) (19 modules) : `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`, `reunion`, `outils-proposes`. Chaque module prépare des cartes ; l'action ne part qu'après ton oui.
 
 ### Le bureau (Bureau Softech)
 
@@ -138,6 +138,8 @@ Postes gratuits : le bureau garde des sièges pour les cerveaux en ligne gratuit
 Réunions : sur la page « Mon entreprise », le bouton « Réunir l’équipe » lance une réunion. Tu donnes l'ordre du jour (6 points au plus), sinon Léo prépare le sien. Le tour de table part des missions (ce que chaque agent a fait, ce qui le bloque, sa question), puis l'IA le rédige comme si chaque agent parlait, sans rien ajouter : une phrase qui contient un chiffre absent des faits est refusée, et la question reste mot pour mot. Sans donnée personnelle, ces faits peuvent partir à un cerveau en ligne ; s'ils contiennent une donnée personnelle, ou si une mission devait rester sur ton PC, seule une IA sur ton PC peut les lire. Sans IA, ou après 20 secondes, la version tirée des faits reste. Les questions pour toi (ajouter un agent, ou la question courte d'un agent) deviennent des cartes Oui / Non que « Tout accepter » ne touche jamais. Le secrétaire (la documentaliste, sinon Léo) range le compte rendu comme document, mis à jour à chaque réponse. Les 20 dernières réunions sont gardées dans `reunions.json`. Routes : `GET /api/agents/reunions`, `POST /api/agents/reunion` `{ sujet, points }`, `GET /api/agents/reunion/<id>`.
 
 Animations : chaque service est une petite pièce (fenêtre, objet du métier, lampe). La lampe s'allume et le voyant dit « Au travail » quand quelqu'un y travaille ; au repos, l'écran se met en veille, une tasse fume et le voyant dit « Au repos ». Pendant une réunion, l'équipe s'assoit autour d'une table, celui qui parle a sa bulle et le secrétaire écrit dans son carnet ; « Passer » montre tout de suite le compte rendu. Si ton système demande moins d'animations, tout reste immobile.
+
+Outils proposés : quand un agent écrit qu'un outil lui a manqué (sa ligne « MANQUE »), il peut te proposer un outil gratuit, au plus 2 par mission. Il ne choisit que dans une liste vérifiée de 17 outils, chacun avec sa licence et sa source officielle écrites dans [`src/propositions.mjs`](src/propositions.mjs). Un nom qui ressemble à un vrai outil sans en être un (0llama, lettre cyrillique…) est écarté et noté au journal. La carte montre qui propose, pourquoi, la licence en mots simples et la source officielle ; « Oui, installer » lance l'installation, « Non merci » ne fait rien et l'outil n'est plus reproposé. « Tout accepter » ne touche jamais ces cartes. Routes : `GET /api/agents/outils`, `POST /api/agents/outils/proposer` `{ agent, outil, pourquoi }`.
 
 ### L'IA
 
@@ -167,7 +169,7 @@ Le dossier [`extension/`](extension/) contient une extension Manifest V3 (Chrome
 
 Léo parle le MCP. Une IA (Claude Desktop, Qwen Code, Cursor, ChatGPT…) peut lui demander d'agir sur ton PC. Léo expose **32 outils** (liste dans [`src/outils.mjs`](src/outils.mjs)). La plupart lisent seulement.
 
-- **Passent par une carte et attendent ton oui** : `leo_creer_projet`, `leo_ecrire_fichier`, `leo_executer`, `leo_examiner`, `leo_routine`, et `leo_utiliser_outil` pour une action. `leo_proposer_outil` montre une recommandation sur une carte : rien n'est installé sans ton accord.
+- **Passent par une carte et attendent ton oui** : `leo_creer_projet`, `leo_ecrire_fichier`, `leo_executer`, `leo_examiner`, `leo_routine`, et `leo_utiliser_outil` pour une action. `leo_proposer_outil` montre une recommandation sur une carte : rien n'est installé ni ajouté à ton catalogue sans ton accord, « Tout accepter » ne la touche jamais, et un outil hors catalogue porte la mention « Licence : non vérifiée ».
 - **Agissent tout de suite, sans carte** : `leo_ouvrir_dans_editeur` (ouvre un fichier dans VS Code), `leo_mission` (lance des agents en ligne de commande, comme Codex ou Claude Code, dans un dossier temporaire vide), `leo_retenir` (ajoute une leçon au carnet), `leo_prospect_maj` (ajoute ou modifie un contact suivi), `leo_profil_mettre_a_jour` (modifie ton profil ; une carte te permet ensuite d'annuler).
 
 Une IA ne touche qu'aux dossiers que tu déclares dans `config.json` :
