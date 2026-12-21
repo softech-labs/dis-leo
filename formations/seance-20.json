@@ -1,0 +1,46 @@
+{
+  "seance": 20,
+  "date": "2026-12-21",
+  "sujet": "Bureau Softech : une vitrine publique montre le bureau en direct ; le PC envoie un petit résumé tiré de listes fermées, le site ne commande rien",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "La vitrine reste éteinte tant que l'utilisateur ne l'a pas allumée lui-même : jamais d'activation pour lui, même si tout est réglé.",
+        "Avant d'allumer, on lui dit ce qui se voit : tout le monde verra quand son PC est allumé et quand ses agents travaillent.",
+        "Ce qui sort, c'est seulement l'état de Léo et, service par service, des postes avec leur état (repos, travail, réunion).",
+        "Ne jamais promettre qu'une donnée est publique ou cachée sans avoir montré l'aperçu (`leo vitrine` ou le panneau du tableau).",
+        "Le site ne fait qu'écouter : aucune demande venue de la page ne lance une action sur le PC."
+      ],
+      "piege": "Dire « ton prénom ne sort pas » alors qu'il peut être écrit dans la configuration Cloudflare de l'utilisateur, qui s'affiche sur la page.",
+      "exemple": "Séance 20 : « Voici ce qui partirait », puis l'aperçu, puis le bouton « Allumer la vitrine » ; rien ne part avant."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Liste fermée plutôt que filtrage de texte : chaque valeur qui sort vient d'une liste écrite dans le code public, tout le reste est refusé.",
+        "Le jeton n'est jamais renvoyé, affiché, écrit dans un journal ou un message d'erreur, ni passé en argument de commande : il se colle quand on le demande.",
+        "Un envoi qui porte le jeton ne suit jamais une redirection (redirect: 'error').",
+        "Le service compare le jeton en temps constant, pour qu'on ne puisse pas le deviner au temps de réponse.",
+        "Les messages d'erreur sont fixes : jamais l'adresse, le jeton ou la réponse du serveur."
+      ],
+      "piege": "Un poste « Comptable de Mme X » créé par l'utilisateur ressemble à un vrai poste mais contient le nom d'une cliente.",
+      "exemple": "Séance 20 : ce poste n'est pas dans la liste fermée, il part sous le nom « Agent sur mesure »."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Tester l'anti-fuite en parcourant récursivement toutes les chaînes du résumé : aucune ne doit venir d'un nom, d'un titre de mission ou d'un chemin.",
+        "Essayer les cas limites de taille : un très gros bureau, beaucoup de postes par service, des champs en trop.",
+        "Essayer les cas limites d'horloge : une ligne du journal trop vieille, une ligne datée dans le futur.",
+        "Essayer un fichier abîmé : vitrine.json illisible ou vide doit donner « coupée », jamais une panne.",
+        "Un faux serveur passé en paramètre remplace le vrai : aucun test n'appelle Cloudflare."
+      ],
+      "piege": "Un gros bureau dépassait la limite de 8 Ko : le résumé était refusé et plus rien ne partait, sans que l'utilisateur le sache.",
+      "exemple": "Séance 20 : la limite passe à 20 Ko, et un bureau plein doit rester sous la limite et partir quand même."
+    }
+  ]
+}
