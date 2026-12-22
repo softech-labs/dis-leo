@@ -37,6 +37,7 @@
 
 ## 5. Fiabilité et confiance
 - ✅ Il n'invente plus d'actions, masque les clés, ne publie, n'envoie et ne paie rien sans ton oui.
+- ✅ **Sources vérifiables.** Un lien n'est montré que s'il répond vraiment ; un lien inventé est retiré, et sans source vérifiée Léo le dit au lieu de deviner.
 - ✅ 112 tests automatiques passent.
 - ❌ **Évaluation régulière.** Il faudrait une série de 30 demandes types avec leurs bonnes réponses, rejouée après chaque changement, pour mesurer si Léo progresse ou régresse.
 - ❌ **Journal des erreurs** visible dans les Paramètres (ce qui a échoué, pourquoi, combien de fois).

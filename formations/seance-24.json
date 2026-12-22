@@ -1,0 +1,58 @@
+{
+  "seance": 24,
+  "date": "2026-12-22",
+  "sujet": "Sources vérifiables : Léo ne montre un lien que s'il a vérifié qu'il existe vraiment, retire les liens inventés, affiche les sources sous sa bulle et dit honnêtement quand il n'a rien pu vérifier",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "chef-de-projet",
+      "regles": [
+        "Ne citer que des liens vérifiés vivants : le lien doit répondre avec un code 2xx (verifierSources), sinon il n'existe pas pour toi.",
+        "Jamais de lien écrit de mémoire ni complété à la main : un lien qui ne vient pas de la recherche ET de la vérification est retiré de la réponse (« lien retiré : je n'ai pas pu le vérifier »).",
+        "Aucune source vérifiée : dire « Je n'ai trouvé aucune source que j'ai pu vérifier » plutôt que deviner ou répondre de mémoire comme si c'était vérifié.",
+        "4 sources au plus, et seulement celles vraiment citées avec [1], [2] : un renvoi [n] sans source correspondante est effacé.",
+        "Le texte garde seulement les renvois [n] : les liens s'affichent à part, sous la bulle de Léo (tableau et extension)."
+      ],
+      "piege": "Recopier un lien « officiel » que le cerveau croit connaître : il peut être mort, déplacé ou inventé, et l'utilisateur le croirait vérifié.",
+      "exemple": "Toi : « quel est le prix du ticket de bus à Yaoundé ? » — aucune page ne répond : Léo écrit « Je n'ai trouvé aucune source que j'ai pu vérifier pour … Je préfère te le dire plutôt que d'inventer. », sans aucun lien."
+    },
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Une question sur le monde (prix, tarif, météo, horaires, taux, lien ou site officiel, « aujourd'hui », « en ce moment ») part chercher des sources, même si elle ressemble à une question sur ce que Léo sait faire.",
+        "Ne jamais présenter une réponse comme vérifiée si aucune source n'est citée : Léo ajoute « prends cette réponse avec prudence ».",
+        "Hors ligne, le dire : sans connexion, aucune source ne peut être vérifiée ; Léo cherche alors seulement sur ta machine.",
+        "Dans un résultat d'outil ou de mission (sans affichage), donner le texte suivi de la liste des liens vérifiés, jamais d'autres liens."
+      ],
+      "piege": "Laisser « comment ça coûte maintenant ? » partir vers la réponse toute faite « voici ce que je sais faire » au lieu d'une recherche.",
+      "exemple": "Toi : « donne-moi le lien officiel des impôts du Cameroun » — Léo cherche, vérifie les liens, puis répond avec [1] et la source vérifiée sous sa bulle."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Aucun test ne touche le vrai réseau : le résolveur DNS et la requête se remplacent (resoudre, requete, verifier, lire).",
+        "Tester les liens morts (404), muets, introuvables, et le HEAD refusé (405) qui doit être réessayé en GET.",
+        "Tester les redirections : chacune est revérifiée, plus de 3 sauts est refusé, une redirection vers 127.0.0.1, 10.x ou ::1 est refusée.",
+        "Tester qu'un lien inventé dans la réponse du cerveau est retiré et qu'un renvoi [n] orphelin disparaît, alors que les sources citées restent.",
+        "Tester l'affichage : sources construites avec textContent (jamais innerHTML), protocole http(s) revérifié, target _blank avec rel noopener noreferrer, 4 au plus."
+      ],
+      "piege": "Ne tester que le cas où tout marche : le vrai risque est le lien inventé ou la redirection piégée, qu'on ne voit qu'avec un faux serveur.",
+      "exemple": "Séance 24 : « redirection suivie à la main et revérifiée ; vers 127.0.0.1, 10.x ou ::1 → refusée » dans test/sources.test.mjs."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Aucun hôte privé : localhost, .local, .internal, IP de ton réseau local ou un nom qui s'y résout sont refusés avant toute requête.",
+        "Vérifier chaque redirection comme un nouveau lien (forme, DNS, IP privée) : une page publique ne doit pas pouvoir renvoyer vers ton ordinateur.",
+        "Refuser les liens avec identifiants (utilisateur:motdepasse@), un port inhabituel ou un autre protocole que http et https.",
+        "La requête part vers l'IP déjà vérifiée, sans 2e résolution du nom ; pages lues plafonnées (300 Ko, délai court).",
+        "Une page web ne choisit jamais une carte : avec des résultats web dans la réflexion, MONTRER est ignoré."
+      ],
+      "piege": "Vérifier seulement le premier lien puis suivre la redirection sans contrôle : un site peut renvoyer vers 192.168.x.x ou vers ton propre PC.",
+      "exemple": "Lien « https://exemple.org/a » qui redirige vers « http://127.0.0.1/api » : refusé (« le lien mène vers ton ordinateur ou ton réseau local »), rien n'est montré."
+    }
+  ]
+}
