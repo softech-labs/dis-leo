@@ -84,7 +84,8 @@ test('Recherche locale : trouve par le nom et le contenu, classe par pertinence'
 test('Recherche web hors ligne : Léo le dit et cherche en local', async () => {
   const r = await recherche.rechercheWeb('lettre motivation');
   assert.ok(r.horsLigne);
-  assert.match(await recherche.synthese('lettre motivation', r), /Pas de connexion/);
+  const s = await recherche.synthese('lettre motivation', r);
+  assert.match(s.texte, /Pas de connexion/); assert.deepEqual(s.sources, []);
 });
 
 test('Extraction : seules les phrases utiles d’une page', () => {

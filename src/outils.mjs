@@ -12,7 +12,7 @@ import { rediger } from './ia.mjs';
 import { config, majCarte } from './store.mjs';
 import * as travaux from './travaux.mjs';
 import * as boutique from './modules/boutique.mjs';
-import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
+import { rechercheWeb, rechercheLocale, synthese, texteAvecSources } from './recherche.mjs';
 import { capacites, utiliser, serveursConnus } from './client-mcp.mjs';
 import { profil as lireProfil, mettreAJour, texteProfil } from './profil.mjs';
 import { CORBEILLES } from './corbeille.mjs';
@@ -213,7 +213,7 @@ async function proposerOutil(args, ctx) {
   return `${o.nom} est proposé à l’utilisateur (carte sur son tableau et dans Équipement). Il décide seul : ${carte ? 'décision en attente' : 'déjà proposé ou refusé'}. Si c’est payant, il paie lui-même.`;
 }
 
-async function webIA({ question }) { const r = await rechercheWeb(question); return synthese(question, r); }
+async function webIA({ question }) { const r = await rechercheWeb(question); return texteAvecSources(await synthese(question, r)); } // l'IA qui appelle reçoit les liens vérifiés en texte
 async function localIA({ question }) {
   const r = await rechercheLocale(question);
   return r.resultats.length ? r.resultats.map(x => `${x.fichier}${x.extrait ? ' — ' + x.extrait : ''}`).join('\n') : 'Rien de proche dans les espaces autorisés.';

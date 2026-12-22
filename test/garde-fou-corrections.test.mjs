@@ -132,10 +132,17 @@ test('ia : une adresse hors de ton PC n’est pas « locale » ; destinations = 
 test('synthèse web : jamais la mémoire, et une mission y passe son garde-fou', async () => {
   const res = { resultats: [{ titre: 'Source', url: 'https://exemple.cm', extrait: 'Un extrait.', phrases: [] }] };
   let vu = null;
-  const t = await R.synthese('quoi ?', res, { redigerAvec: async (c, o) => { vu = o; return 'Réponse [1]'; } });
-  assert.match(t, /Réponse \[1\]/); assert.equal(vu.memoire, false);
+  const tout = async l => l; // vérificateur de test : le lien « existe »
+  const t = await R.synthese('quoi ?', res, { redigerAvec: async (c, o) => { vu = o; return 'Réponse [1]'; }, verifier: tout });
+  assert.match(t.texte, /Réponse \[1\]/); assert.equal(vu.memoire, false);
+  assert.deepEqual(t.sources, [{ n: 1, titre: 'Source', url: 'https://exemple.cm', site: 'exemple.cm' }]);
+  const inv = await R.synthese('quoi ?', res, { redigerAvec: async () => 'Fait [1], autre [2], voir https://invente.example/x.', verifier: tout });
+  assert.doesNotMatch(inv.texte, /invente\.example|\[2\]/, 'lien inventé et renvoi orphelin retirés');
+  assert.match(inv.texte, /Fait \[1\]/);
+  const nonCite = await R.synthese('quoi ?', res, { redigerAvec: async () => 'Réponse sans renvoi.', verifier: tout });
+  assert.deepEqual(nonCite.sources, []); assert.match(nonCite.texte, /prudence/);
   appels = [];
-  await R.synthese('quoi ?', res);
+  await R.synthese('quoi ?', res, { verifier: tout });
   assert.ok(appels.length > 0 && appels.every(x => !x.corps.includes('LECONSECRETE')), 'par défaut aussi, sans mémoire');
   const src = readFileSync(new URL('../src/agents.mjs', import.meta.url), 'utf8');
   assert.ok(src.includes('R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o) })'), 'la mission passe la synthèse par envoyer()');
