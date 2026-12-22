@@ -85,6 +85,17 @@ Ce que ça consomme : environ une question à ton cerveau par message (une soixa
 
 Ce qui est sûr : tout se passe dans un dossier temporaire, avec de faux fichiers ; tes vrais fichiers et ta vraie mémoire ne sont jamais touchés. Seuls la partie « ia » de ta config et tes clés y sont copiées, puis effacées à la fin (même si tu arrêtes avec Ctrl+C ou Ctrl+Pause, ou si l'essai plante ; un reste de plus d'une heure, après une coupure de courant, est effacé au prochain essai). Rien n'est envoyé, publié, supprimé ni payé : pas de mail, de message, de LinkedIn, de vitrine ; aucun programme ne s'ouvre (navigateur, presse-papiers). Seuls sortent : les questions à ton cerveau, la recherche sur le web et la lecture des pages publiques. Sans cerveau branché ou sans internet, l'essai se fait quand même et le rapport le dit en tête. Aussi : `npm run essai` depuis le dossier du code.
 
+## Recherche sur le web
+
+Léo cherche sans clé ni compte : DuckDuckGo (version HTML, puis « lite »), puis Wikipédia en dernier recours. Il ne montre que les liens qu'il a vérifiés. Avec un cerveau branché, il répond même quand il n'a trouvé aucune source sûre, en le disant clairement. Si les moteurs gratuits le bloquent (page anti-robot), il te le dit au lieu de répondre « rien trouvé ».
+
+Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open source, AGPL comme Léo, gratuit, sans pistage). Sous Windows, c'est la voie la plus simple :
+
+1. Installe Docker Desktop (gratuit pour un usage personnel) et lance-le.
+2. Dans PowerShell : `docker run -d --name searxng --restart unless-stopped -p 127.0.0.1:8080:8080 -v "${HOME}\searxng:/etc/searxng" searxng/searxng` (le moteur n'est joignable que depuis ton PC et redémarre avec lui).
+3. Ouvre le réglage : `notepad $HOME\searxng\settings.yml`. Sous `search:`, dans la liste `formats:`, ajoute une ligne `    - json` sous `    - html` (même retrait). Enregistre, puis `docker restart searxng`.
+4. Dis à Léo : « mon moteur searxng http://localhost:8080 ». Il vérifie que ça répond avant de le garder. Si SearXNG est éteint, il reprend les moteurs gratuits.
+
 ---
 
 ## Pour les développeurs
