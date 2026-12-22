@@ -12,7 +12,7 @@ import { qualite } from './reseau.mjs';
 import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
-import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE } from './sources.mjs';
+import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -148,7 +148,7 @@ export { AUCUNE_SOURCE };
 export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);
-    return { texte: `Pas de connexion pour chercher sur le web : je ne peux vérifier aucune source. ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}` };
+    return { texte: `${HORS_LIGNE_WEB} ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}` };
   }
   if (!res.resultats?.length) return { texte: 'Je n’ai rien trouvé de fiable. Essaie avec d’autres mots, ou plus précis.' };
   let verifiees = [];
