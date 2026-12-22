@@ -66,8 +66,19 @@ export async function preparer({ reglages, motCle, sources = Object.keys(SOURCES
     }));
 }
 
-export function lettreGabarit(profil, offre, raisons) {
+// Le poste (ou, s'il est inconnu, ton profil) parle-t-il de développement ? Sinon la lettre reste neutre (séance 25).
+const DEV = /d[ée]velopp|\bdev\b|logiciel|informati|programm|full[- ]?stack|front[- ]?end|back[- ]?end|\bweb\b|mobile|devops|react|java|python|node|spring/i;
+export function posteDev(profil = {}, titre = '') {
+  if (titre && !/^\[/.test(titre)) return DEV.test(titre);
+  const p = [...(profil.metiers || []), ...(profil.competences || []), profil.experience || ''].join(' ');
+  return DEV.test(p);
+}
+
+export function lettreGabarit(profil, offre, raisons = []) {
   const atouts = raisons.slice(0, 4).join(', ');
+  const metier = posteDev(profil, offre.titre)
+    ? 'Je conçois, développe et mets en production des applications de bout en bout.'
+    : 'Je m’investis avec sérieux et rigueur dans chaque mission, et j’apprends vite ce qu’il faut pour bien faire.';
   return [
     `Objet : candidature au poste de ${offre.titre}`,
     '',
@@ -75,9 +86,9 @@ export function lettreGabarit(profil, offre, raisons) {
     '',
     `Votre offre de ${offre.titre} chez ${offre.entreprise} a retenu mon attention : elle correspond à ce que je fais au quotidien${atouts ? ` (${atouts})` : ''}.`,
     '',
-    `Je conçois, développe et mets en production des applications de bout en bout. ${profil.experience || ''}`.trim(),
+    `${metier} ${profil.experience || ''}`.trim(),
     '',
-    `Je serais heureux d'échanger avec vous sur la façon dont je peux contribuer à ${offre.entreprise}.`,
+    `J'aimerais beaucoup échanger avec vous sur la façon dont je peux contribuer à ${offre.entreprise}.`,
     '',
     'Bien cordialement,',
     profil.nom || '[Ton nom]',

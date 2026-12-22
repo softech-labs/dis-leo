@@ -76,14 +76,14 @@ export async function decider(id, decision, options = {}) {
 // Cartes que « Tout accepter » ne touche jamais : chacune demande son propre clic
 // (désabonnement, carte dont tous les choix demandent une confirmation, et toute publication
 // publique : posts Postiz et cartes LinkedIn demandent chacune leur propre oui ; et les questions d'une
-// réunion d'équipe : c'est TA décision, Léo ne répond jamais à ta place ; et les outils proposés par un agent,
+// réunion d'équipe : c'est TA décision, Léo ne répond jamais à ta place ; l'annulation d'un rappel ; et les outils proposés par un agent,
 // ou conseillés par une IA hors catalogue : chaque installation demande son propre oui).
 // « Organiser un projet » n'en fait pas partie : rien n'est supprimé ni écrasé, le plan est figé sur la carte,
 // et tout s'annule avec « remets comme avant » (comme le rangement).
 export const PUBLICS = ['publications', 'linkedin', 'reunion', 'outils-proposes'];
 // Tout conseil d'une IA extérieure (carte boutique avec proposePar ou horsCatalogue) demande aussi son propre oui ;
 // les cartes boutique ordinaires, suggérées par Léo lui-même, restent en « Tout accepter ».
-export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || c.donnees?.horsCatalogue === true
+export const aPart = c => PUBLICS.includes(c.module) || c.donnees?.type === 'desabo' || c.donnees?.type === 'annuler-rappel' || c.donnees?.horsCatalogue === true
   || (c.module === 'boutique' && !!(c.donnees?.proposePar || c.donnees?.horsCatalogue))
   || (c.options?.length > 0 && c.options.every(o => o.attention));
 

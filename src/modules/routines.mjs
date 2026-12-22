@@ -32,11 +32,17 @@ export function lirePhrase(texte) {
   const heure = h ? `${String(Math.min(23, +h[1])).padStart(2, '0')}:${h[2] || '00'}` : /soir/i.test(t) ? '19:00' : /midi/i.test(t) ? '12:30' : '07:30';
   let jours = [1, 2, 3, 4, 5];
   const semaine = /semaine|du lundi au vendredi/i.test(t);
-  const cites = Object.entries(JOURS).filter(([n]) => new RegExp(n, 'i').test(t)).map(([, v]) => v);
+  // « sauf le dimanche », « sauf le samedi et le dimanche » : ces jours sont retirés, ils ne sont pas « cités ».
+  const sauf = /\bsauf\s+((?:(?:le|les|et|ni|,)\s*)*(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?:\s*(?:(?:le|les|et|ni|,)\s*)+(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?)*)/i.exec(t);
+  const exclus = sauf ? Object.entries(JOURS).filter(([n]) => new RegExp(n, 'i').test(sauf[1])).map(([, v]) => v) : [];
+  const sansSauf = sauf ? t.replace(sauf[0], ' ') : t;
+  const cites = Object.entries(JOURS).filter(([n]) => new RegExp(n, 'i').test(sansSauf)).map(([, v]) => v);
   if (/tous les jours|chaque jour|quotidien|7\s*j/i.test(t)) jours = [1, 2, 3, 4, 5, 6, 7];
   else if (cites.length && !semaine) jours = cites;
   // « chaque matin / soir », « tous les matins » = tous les jours, sauf si la phrase parle de la semaine ou cite des jours.
   else if (!semaine && /chaque (matin|soir|nuit)|tous les (matins|soirs)/i.test(t)) jours = [1, 2, 3, 4, 5, 6, 7];
+  else if (exclus.length) jours = [1, 2, 3, 4, 5, 6, 7];
+  if (exclus.length) jours = jours.filter(j => !exclus.includes(j));
   const etapes = Object.keys(MOTS).filter(k => MOTS[k].test(t));
   return { heure, jours, etapes: etapes.length ? etapes : ['mails', 'emploi', 'dev', 'linkedin'] };
 }
