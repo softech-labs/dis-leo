@@ -1,0 +1,42 @@
+{
+  "seance": 26,
+  "date": "2026-12-22",
+  "sujet": "La carte de décision et ses boutons Oui, Non, Plus tard s'affichent dans la bulle du chat, sur le tableau comme dans l'extension ; un clic vaut la réponse tapée, et seulement pour la carte montrée",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Quand Léo présente une carte, la réponse porte `carteBulle` : la page la dessine sous sa bulle, avec Oui, Non, Plus tard. Les puces Oui/Non/Plus tard disparaissent (La suivante et Tout accepter restent).",
+        "Un bouton de bulle envoie le même texte que si on le tapait (« Oui », « Non », « Plus tard »), plus l'id de la carte cliquée. Taper « oui » reste exactement équivalent.",
+        "La popup du navigateur a sa propre discussion (« Navigateur · ») : elle ne change jamais la discussion du tableau et range ses brouillons et rapports chez elle.",
+        "Une carte de bulle se fige dès que Léo parle de nouveau, après 10 minutes, ou quand on l'a décidée sur le tableau : il reste seulement « Revoir cette carte »."
+      ],
+      "piege": "Croire qu'un vieux bouton Oui encore à l'écran valide la carte du moment : le serveur compare l'id cliqué à la carte présentée et ne fait rien s'ils diffèrent.",
+      "exemple": "Léo présente « Trier 12 mails promo ». Toi : clic sur Oui dans la bulle. Léo : « C'est fait : Trier 12 mails promo. » puis la carte suivante, dans une nouvelle bulle."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Un oui (bouton, texte, rang) ne vaut que pour la carte présentée en clair, il y a moins de 10 minutes, et si c'est le dernier message de Léo. Un id de carte visé qui ne correspond pas : Léo remontre la carte, rien n'est fait.",
+        "Les cartes à clic (désinstallation, commande d'IA, publication, effacement) ne se valident jamais par le chat. Dans la bulle du tableau, leur Oui est armé : premier clic « Confirmer ? » 5 secondes, deuxième clic seulement. Dans la popup, aucun bouton de décision : elles se valident sur le tableau.",
+        "Les ids de carte suivent partout la même règle (lettres, chiffres, - et _, 64 au plus) et sont encodés dans l'adresse.",
+        "Tout ce qui vient du serveur s'écrit en textContent, jamais en innerHTML ; carteBulle ne transporte ni données internes, ni prix, ni résultats."
+      ],
+      "piege": "Laisser la popup réutiliser l'id de discussion du tableau : le serveur le remplace par une discussion « Navigateur · » neuve.",
+      "exemple": "Toi, dans la popup : clic sur Oui d'une carte montrée sur le tableau. Impossible : la popup ne voit que les cartes de sa propre discussion."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Les tests de la bulle exécutent le vrai code de la page et de la popup dans node:vm avec un faux DOM : ils vérifient ce que fait un clic, pas seulement que la ligne existe.",
+        "Cas à toujours vérifier : clic sur une ancienne carte, carte de plus de 10 minutes, carte décidée sur le tableau, moteur injoignable (la carte dit « Pas fait », jamais « Ta réponse : Oui »), popup et page en même temps.",
+        "L'éval accepte `clicSur` (la clé de la carte cliquée) et `attendu.carteBulle`."
+      ],
+      "piege": "Juger l'affichage sans navigateur : le rendu réel (fenêtre moyenne, téléphone, thème sombre) reste à regarder par Leonel sous Windows.",
+      "exemple": "Cas d'éval conv-bulle-autre-carte : clic sur Oui d'une carte qui n'est plus celle dont on parle → la carte est remontrée, aucune carte appliquée."
+    }
+  ]
+}

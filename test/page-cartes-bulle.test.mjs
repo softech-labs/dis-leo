@@ -90,7 +90,7 @@ test('cartes bulle : envoyer() envoie la carte et renvoie true seulement si le m
   assert.ok(env.startsWith('async function envoyer(m,affiche,carte){'));
   assert.ok(env.includes('if(carte!=null)corps.carte=carte;') && env.includes("api('discuter',corps)"));
   assert.ok(env.includes('if(!m&&!pj.length)return false;') && env.includes("finit d’arriver.','question');return false}"), 'false quand rien ne part');
-  assert.ok(/\n {2}return true}\s*$/.test(env), 'true à la fin');
+  assert.ok(/\n {2}return parti}\s*$/.test(env), 'parti à la fin');
   const d = entre('async function dire(', 'async function envoyer(');
   assert.ok(d.indexOf('figerCartesBulle()') < d.indexOf("bulle('lion')") && d.includes('if(carte&&!cb)montrer(carte);'));
 });
@@ -283,4 +283,23 @@ test('popup : garde sa discussion, ne décide jamais elle-même, vert naturel', 
   assert.ok(!/decider|cascade/.test(popupJs), 'aucune décision directe dans la popup');
   const st = page.slice(page.indexOf('/* Séance 26'), page.indexOf('</style>'));
   assert.ok(st.includes('#2f7d4f') && !/#8b7cf6/i.test(st), 'vert naturel, pas de violet ajouté');
+});
+
+// envoyer() exécuté pour de vrai : il ne dit « parti » que si le moteur a reçu et traité le message.
+async function lancerEnvoyer(api) {
+  const env = entre('async function envoyer(', '/* ================= SESSIONS DE DISCUSSION').trim();
+  const rien = () => {}, champ = { value: '', textContent: '' };
+  const ctx = vm.createContext({ enAttenteJointes: () => [], joints: [], dire: async () => {}, bullePieces: rien, bulle: rien, masquer: t => t,
+    $: () => champ, viderJointes: rien, humeur: rien, travailEnCours: () => rien, SESSION: null, api, garder: rien, rafraichir: async () => {},
+    afficherFichiers: rien, afficherSessionsTrouvees: rien, carteArtefact: rien, ouvrirArtefact: rien, mode: rien, illus: () => null,
+    formulaire: rien, chantier: rien, fil: { append: rien }, setTimeout: rien });
+  vm.runInContext(env + '\nglobalThis.envoyer = envoyer;', ctx);
+  return ctx.envoyer('Oui', undefined, 'abc-1');
+}
+test('cartes bulle : envoyer() renvoie false si le moteur est injoignable ou répond une erreur', async () => {
+  const appels = [];
+  assert.equal(await lancerEnvoyer(async (c, corps) => { appels.push(plat(corps)); return { texte: 'C’est fait.' }; }), true);
+  assert.equal(appels[0].carte, 'abc-1');
+  assert.equal(await lancerEnvoyer(async () => { throw new Error('réseau'); }), false);
+  assert.equal(await lancerEnvoyer(async () => ({ erreur: 'Jeton refusé' })), false);
 });

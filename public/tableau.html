@@ -1578,7 +1578,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();
   humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
   const corps={message:m,session:SESSION,pieces:pj.map(p=>p.id)};if(carte!=null)corps.carte=carte; // séance 26 : la carte de la bulle sur laquelle on a cliqué
-  const r=await api('discuter',corps).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));fini();
+  let parti=true;const r=await api('discuter',corps).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
   await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
@@ -1592,7 +1592,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   if(r.formulaire)formulaire(r.formulaire);
   if(r.travail)chantier(r.travail);
   if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}
-  return true}
+  return parti}
 
 /* ================= SESSIONS DE DISCUSSION ================= */
 let SESSION=(()=>{try{return localStorage.getItem('leo-session')||null}catch{return null}})();
@@ -2787,7 +2787,7 @@ async function rafraichir(){
   return actives;
 }
 async function choisir(id,d,k,choix,confirme){figerCarteBulleDecidee(id);if(d==='oui')humeur('reflechit');k.classList.add(d==='oui'?'envol':d==='non'?'chute':'part');
-  const r=await api('decider/'+id,{decision:d,choix,confirme});
+  const r=await api('decider/'+encodeURIComponent(id),{decision:d,choix,confirme});
   if(d==='oui')annoncerDecision(r);
   else humeur(d==='non'?'question':'content');
   setTimeout(rafraichir,d==='oui'?850:500);}
