@@ -217,11 +217,37 @@ jobs:
   # macOS : la commande d'installation en une ligne (install.sh), avec une archive locale et un dossier
   # personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
   # (Sous Linux, install.sh est déjà essayé pour de vrai par « npm test » : test/install-sh.test.mjs.)
-  # Seulement sur les PR (et à la main) : sur main, le même code a déjà passé ce test dans sa PR,
-  # et GitHub manque souvent de Mac libres, ce qui annulait le test et mettait main au rouge pour rien.
+  # GitHub manque souvent de Mac libres : le test était annulé après 15 min et la PR ou main passait
+  # au rouge pour rien. Donc il ne tourne que là où il sert : sur une PR qui touche à l'installation
+  # (install.sh, bin/, package.json, ce fichier), ou à la main (« Run workflow »). Jamais sur main :
+  # le même code a déjà passé ce test dans sa PR.
+  changements:
+    name: Fichiers changés
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.fichiers.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: fichiers
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TETE: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE...$TETE" | grep -qE '^(install\.sh|package\.json|bin/|\.github/workflows/)'; then
+            echo 'mac=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'mac=false' >> "$GITHUB_OUTPUT"
+            echo "Test macOS sauté : cette PR ne touche pas à l'installation."
+          fi
+
   commande-unix:
     name: install.sh · macOS
-    if: github.event_name != 'push'
+    needs: changements
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changements.outputs.mac == 'true') }}
     runs-on: macos-latest
     timeout-minutes: 10
     steps:

@@ -24,6 +24,8 @@ En option, si tu utilises [gstack](docs/GSTACK.md) : `/qa` avec les tests, `/rev
 
 La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) doit être verte **sous Linux et sous Windows**, avec **Node 22 et 24**. Un test qui ne marche que sur ta machine n'est pas fini.
 
+Avant d'ouvrir ta PR, lance `npm run verifier` : il vérifie que ta branche est à jour avec `main`, que tous les tests passent et qu'aucune autre PR ouverte n'entre en conflit avec la tienne. Les pièges Windows et macOS déjà rencontrés sont listés dans [AGENTS.md](AGENTS.md), section 6.
+
 ## 3. Les règles du produit
 
 - **Node.js ESM, zéro dépendance.** Pas de `npm install` pour faire tourner Léo. Tout reste sur le PC de l'utilisateur.
