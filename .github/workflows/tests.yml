@@ -217,8 +217,11 @@ jobs:
   # macOS : la commande d'installation en une ligne (install.sh), avec une archive locale et un dossier
   # personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
   # (Sous Linux, install.sh est déjà essayé pour de vrai par « npm test » : test/install-sh.test.mjs.)
+  # Seulement sur les PR (et à la main) : sur main, le même code a déjà passé ce test dans sa PR,
+  # et GitHub manque souvent de Mac libres, ce qui annulait le test et mettait main au rouge pour rien.
   commande-unix:
     name: install.sh · macOS
+    if: github.event_name != 'push'
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
