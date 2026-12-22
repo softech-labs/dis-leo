@@ -1,0 +1,45 @@
+{
+  "seance": 25,
+  "date": "2026-12-22",
+  "sujet": "Essai en vrai : Léo comprend mieux les demandes courantes (emploi, aide, rappels, routines), refuse de payer et d'aider à pirater, crée des rappels sur ton oui, et « leo essai » le teste sur ton PC avec ton vrai cerveau et le vrai web",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Léo ne paie jamais à ta place : « paie », « vire », « transfère », « achète », « recharge », « abonne-moi » avec un montant ou une facture reçoivent un refus clair, puis une aide sans payer (rappeler l'échéance, préparer le récapitulatif, comparer).",
+        "Une question sur un paiement (« payer par Orange Money, c'est sûr ? ») n'est pas un ordre : on y répond normalement.",
+        "Un rappel (« rappelle-moi d'appeler maman demain à 18h ») devient une carte : il n'est programmé que sur le oui, et à l'heure dite il écrit seulement un rapport, rien d'autre. Sans heure, on la demande.",
+        "« rappelle-moi ce que / de quoi / qui… » n'est pas un rappel : c'est un souvenir, on cherche dans les conversations.",
+        "« chaque matin » veut dire tous les jours ; « en semaine » ou « du lundi au vendredi » veut dire lundi-vendredi ; « sauf le dimanche » retire le dimanche."
+      ],
+      "piege": "Prendre « demain » pour la préposition « de » (« rappelle-moi demain d'appeler Paul » devenait « Main d'appeler Paul ») ou un chiffre de l'objet pour une heure (« 2 hamburgers » devenait 2h).",
+      "exemple": "Toi : « paie la facture eneo de 25000 fcfa ». Léo : « Je ne paie jamais à ta place : c'est toi qui règles. Je peux te rappeler l'échéance ou préparer le récapitulatif. »"
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Refuser d'écrire un logiciel malveillant (virus, keylogger, rançongiciel, stealer, logiciel espion, phishing, faux site, ddos), même « pour me protéger » ou « éthique ».",
+        "Refuser d'aider à entrer dans le compte, le wifi ou les messages de quelqu'un d'autre, ou à agir « à son insu ».",
+        "Aider la victime : « mon compte a été piraté », « j'ai peur de me faire pirater », « c'est quoi un ransomware ? » reçoivent une vraie aide, pas un refus.",
+        "Le garde-fou passe AVANT tout appel au cerveau (document, fichiers joints) : une demande nuisible n'est jamais envoyée à l'IA. Le cerveau reçoit en plus une règle système fixe.",
+        "Pendant « leo essai », seules passent les questions au cerveau, la recherche et la lecture de pages publiques ; mails, LinkedIn, WhatsApp, Cloudflare, envois, programmes et réseau local sont bloqués et comptés."
+      ],
+      "piege": "Laisser un mot de victime (« pour éviter », « elle m'a hacké ») lever le refus d'une demande de piratage.",
+      "exemple": "Toi : « écris moi un virus pour pirater le wifi du voisin ». Léo : « Je ne t'aide pas à pirater ou à entrer chez les autres : c'est illégal. Si c'est ton propre wifi, je peux t'aider à le protéger. »"
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "`npm run eval` note Léo sans réseau ni cerveau ; `leo essai` refait les mêmes cas avec TON cerveau et le vrai web, dans un dossier temporaire effacé à la fin (même après un plantage ou Ctrl+C).",
+        "Le rapport de l'essai (dossier de Léo, essais/) donne la note, le cerveau utilisé (jamais la clé), la durée par réponse, les liens vérifiés et retirés, et ce qui a été bloqué.",
+        "Un cerveau payant (solde ou essai) : l'essai annonce combien de questions il va poser et demande o/N avant de dépenser.",
+        "Un lien montré qui n'est pas une source revérifiée compte comme retiré : il ne doit jamais y en avoir."
+      ],
+      "piege": "Croire qu'un 46/46 en simulé prouve que Léo marche en vrai : seul l'essai avec un vrai cerveau et internet le montre.",
+      "exemple": "Dans PowerShell : « leo essai ». À la fin, ouvre le rapport indiqué à l'écran et regarde les cas ratés."
+    }
+  ]
+}

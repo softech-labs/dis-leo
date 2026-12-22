@@ -100,6 +100,7 @@ leo tableau       # opens the board at http://127.0.0.1:4747
 | `leo cle-mcp` | Shows the MCP address and key (for a tunnel) |
 | `leo economies` | Tokens saved thanks to Léo |
 | `leo nettoyer-secrets [--oui]` | Shows, then hides with `--oui`, old passwords, cards and IBANs stored in clear text (Léo must be closed) |
+| `leo essai` | Real-life trial with your own AI brain and the internet, in a sandbox: nothing is sent, posted, deleted or paid; report in `~/.disleo/essais`; asks before using a paid AI brain (`--oui` accepts in advance) (details in French: README.md, « Essayer Léo en vrai ») |
 | `leo version` (or `--version`, `-v`) | Shows the version |
 
 The old `mandat` command still works.
@@ -131,7 +132,7 @@ On first launch, Léo creates `config.json`:
 
 ### Modules
 
-The chores' code is in [`src/modules/`](src/modules/) (17 modules): `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`. Each module prepares cards; the action only runs after your yes.
+The chores' code is in [`src/modules/`](src/modules/) (20 modules): `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `rappels`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`, `reunion`, `outils-proposes`. Each module prepares cards; the action only runs after your yes. Reminders (« rappelle-moi d'appeler maman demain à 18h ») are only scheduled after your yes; Léo never pays for you and refuses to help with hacking.
 
 ### AI
 

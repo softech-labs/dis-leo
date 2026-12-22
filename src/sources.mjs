@@ -29,6 +29,8 @@ export const RETIRE = '(lien retiré : je n’ai pas pu le vérifier)';
 // Les deux phrases honnêtes, écrites ici seulement (reflexion.mjs et recherche.mjs les reprennent).
 export const PRUDENCE = 'Je n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.';
 export const AUCUNE_SOURCE = 'Je n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer.';
+// Sans connexion, la recherche le dit en tête de sa réponse (recherche.mjs la reprend).
+export const HORS_LIGNE_WEB = 'Pas de connexion pour chercher sur le web : je ne peux vérifier aucune source.';
 const PARALLELE = 5;
 const ENTETES = { 'User-Agent': 'Mozilla/5.0 DisLeo', Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
 
@@ -74,7 +76,32 @@ export function refusLien(lien) {
   if (u.port && u.port !== '80' && u.port !== '443') return 'porte inhabituelle';
   const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (isIP(h)) return ipPrivee(h) ? 'le lien mène vers ton ordinateur ou ton réseau local' : null;
-  if (!h.includes('.') || /(^|\.)(localhost|local|internal|intranet|lan|home|corp|localdomain)$/.test(h)) return 'le lien mène vers ton ordinateur ou ton réseau local';
+  if (nomLocal(h)) return 'le lien mène vers ton ordinateur ou ton réseau local';
+  return null;
+}
+
+// Un nom qui mène (presque sûrement) vers ton ordinateur ou ton réseau local, sans même demander au DNS :
+// nom sans point, .local, .lan, .home.arpa, .internal…, localtest.me (toujours 127.0.0.1),
+// et les services qui écrivent l'adresse dans le nom (10.0.0.1.nip.io, app-192-168-1-2.sslip.io) quand elle est privée.
+export function nomLocal(hote) {
+  const h = String(hote || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (!h) return true;
+  if (isIP(h)) return ipPrivee(h);
+  if (!h.includes('.') || /(^|\.)(localhost|local|internal|intranet|lan|home|corp|localdomain|home\.arpa|localtest\.me)$/.test(h)) return true;
+  const m = /^(.*)\.(?:nip\.io|sslip\.io|xip\.io)$/.exec(h);
+  if (m) { const ip = ipDansNom(m[1]); return ip ? ipPrivee(ip) : false; }
+  return false;
+}
+// « app.10.0.0.1 », « 10-0-0-1 », « app-10-0-0-1 », « 0a000001 », « --1 » (IPv6 ::1) → l'adresse écrite dedans, ou null.
+function ipDansNom(debut) {
+  const points = /(?:^|\.)(\d{1,3}(?:\.\d{1,3}){3})$/.exec(debut);
+  if (points && isIP(points[1]) === 4) return points[1];
+  const dernier = debut.split('.').pop();
+  const tirets = /(?:^|-)(\d{1,3}(?:-\d{1,3}){3})$/.exec(dernier);
+  if (tirets) { const ip = tirets[1].replace(/-/g, '.'); if (isIP(ip) === 4) return ip; }
+  const hexa = /(?:^|-)([0-9a-f]{8})$/.exec(dernier);
+  if (hexa) return hexa[1].match(/../g).map(x => parseInt(x, 16)).join('.');
+  if (dernier.includes('--')) { const ip6 = dernier.replace(/-/g, ':'); if (isIP(ip6) === 6) return ip6; }
   return null;
 }
 
@@ -247,7 +274,7 @@ function finPropre(u) {
 // Le protocole compte : un « https://… » permis ne permet pas « http://… » (et l'inverse). Un lien écrit sans
 // protocole (« www.… », « site.fr/… », « //site.fr/… ») compte comme https, ce que fait un navigateur aujourd'hui.
 // Un lien avec identifiants (moi:secret@…) n'est jamais comparable : il n'est donc jamais permis.
-function comparable(u) {
+export function comparable(u) {
   let brut = String(u || '').trim().replace(/^\/\//, '');
   if (!/^https?:\/\//i.test(brut)) brut = 'https://' + brut;
   try {
@@ -257,7 +284,7 @@ function comparable(u) {
   } catch { return null; }
 }
 // Tous les liens d'un texte (http, www, domaine/chemin), sous forme comparable.
-function liensDe(texte) {
+export function liensDe(texte) {
   const out = [];
   for (const m of String(texte || '').matchAll(RE_TOUT())) { const c = comparable(finPropre(m[2] || m[3] || m[4] || '')); if (c) out.push(c); }
   return out;

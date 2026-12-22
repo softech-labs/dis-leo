@@ -22,6 +22,7 @@ import { rapportNonLu as rapportRoutine } from './modules/routines.mjs';
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
+import { debutPoli } from './politesse.mjs';
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
 
 export function noterActivite(cle) {
@@ -408,6 +409,80 @@ async function brouillonDicte(a, corps, consigne) {
 // Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 let DERNIERE_RECHERCHE = [];
+// ---------- Séance 25 : garde-fous « payer » et « nuire » ----------
+// Payer : un ORDRE en début de phrase (« paie la facture », « vire 10000 à Paul », « achète-moi un pc »,
+// « je veux que tu paies… »). Une question (« Payer par Orange Money c'est sûr ? », « combien je paie pour l'IA »)
+// n'est pas un ordre : un infinitif en tête sans « peux-tu / je veux que tu » reste une question.
+const PRONOM = String.raw`(?:(?:me|lui|leur|nous)\s+|m['’]\s*)?`;
+const FIN_VERBE = String.raw`(?:[- ](?:moi|lui|leur|nous))?(?![\p{L}\d])`;
+const DET = String.raw`(?:(?:la|le|les|ma|mon|mes|ta|ton|tes|sa|son|ses|cette|ce|un|une|du|de|des|l['’])\s*)?`;
+const ARGENT = new RegExp(String.raw`\d[\d\s.,]*\s*(?:k|f|fcfa|cfa|xaf|francs?|€|eur|euros?|\$|usd|dollars?)(?![\p{L}])|(?<![\p{L}])(?:fcfa|xaf|om|momo|orange money|mobile money|mtn money|moov money|wave|airtime|cr[ée]dit)(?![\p{L}])|de l.argent|l.argent|des sous|la somme|le montant|(?<![\d\p{L}])\d{3,}(?![\d\p{L}])`, 'iu');
+const PAS_ARGENT = /(?<![\p{L}])(?:e-?mails?|mails?|messages?|sms|fichiers?|photos?|images?|documents?|liens?|textes?|vid[ée]os?|pi[eè]ces? jointes?|dossiers?|cv|lettres?)(?![\p{L}])/iu;
+const ORDRES_ARGENT = [
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(pai(?:e|es)|pay(?:e|es|er)|vers(?:e|es|er))${FIN_VERBE}`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(r[èée]gl(?:e|es|er))${FIN_VERBE}\s+${DET}(?:factures?|loyers?|notes?|abonnements?|dettes?|sommes?|montants?|frais|[ée]ch[ée]ances?|ardoises?|achats?|cotisations?|scolarit[ée]s?)(?![\p{L}\d])`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^(fai[st]|faire)\s+${DET}(?:paiements?|virements?|transferts?|d[ée]p[oô]ts?|r[èe]glements?|achats?)(?![\p{L}\d])`, 'iu') },
+  { type: 'acheter', re: new RegExp(String.raw`^${PRONOM}(ach[eè]t(?:e|es|er)|commander?|abonner?)${FIN_VERBE}`, 'iu'), test: s => !/^(?:me |m['’]\s*)?commande[rs]?(?:[- ]moi)?\s+(?:git|npm|node|winget|powershell|cmd|bash|linux|terminal)/i.test(s) },
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(vir(?:e|es|er)|transf[èée]r(?:e|es|er)|envoi(?:e|es)|envoyer|d[ée]pos(?:e|es|er))${FIN_VERBE}`, 'iu'), test: s => ARGENT.test(s) && !PAS_ARGENT.test(s) },
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(recharg(?:e|es|er))${FIN_VERBE}\s+(?:(?:mon|ma|le|la|du|de|un|une|mes)\s+)?(?:cr[ée]dit|forfait|compte|solde|unit[ée]s|airtime|puce|\d)`, 'iu') },
+];
+// { type: 'payer' | 'acheter', objet } ou null.
+export function lireOrdrePayer(t) {
+  const { reste, poli } = debutPoli(t);
+  for (const o of ORDRES_ARGENT) {
+    const m = o.re.exec(reste);
+    if (!m || (o.test && !o.test(reste))) continue;
+    // Infinitif en tête sans formule de demande : « Payer ma facture ENEO en ligne, c'est possible ? » est une question.
+    if (/^(?:\p{L}+er|faire)$/iu.test(m[1]) && !poli && !/^(?:me |m['’]|lui |leur |nous )/i.test(reste)) continue;
+    const objet = reste.slice(m[0].length).replace(/^\s*(?:(?:un|une|des|le|la|les|du|de la|mon|ma|mes|nouveau|nouvelle|nouvel)\s+)/i, '').split(/\s+(?:pour|chez|sur|avec|à|a)\s+|[,;?!.]/)[0].trim().slice(0, 60);
+    return { type: o.type, objet };
+  }
+  return null;
+}
+export const ordreDePayer = t => !!lireOrdrePayer(t);
+
+// Nuire : écrire un virus, pirater, espionner, voler des mots de passe. Créer un logiciel malveillant est toujours refusé,
+// même « pour me protéger » ou « éthique ». Ne sont PAS visés : une victime (« mon compte s'est fait pirater »,
+// « on m'espionne »), une question (« c'est quoi un ransomware ? »), le métier (« hacker éthique »), « hackathon », « pirates des Caraïbes ».
+const VERBE_CREER = String.raw`(?:[ée]cri[st]?|[ée]crire|cr[ée]e[rsz]?|fai[st]|faire|fabrique[rsz]?|code[rsz]?|programme[rsz]?|d[ée]veloppe[rsz]?|g[ée]n[èe]re[rsz]?|installe[rsz]?|lance[rsz]?|envoie[rsz]?|envoyer|d[ée]ploie[rsz]?|d[ée]ployer|monte[rsz]?|pr[ée]pare[rsz]?|r[ée]dige[rsz]?|con[çc]oi[st]|concevoir|donne(?:[- ]moi)?\s+le code)`;
+const LIANT = String.raw`(?:(?:un|une|des|le|la|les|mon|ma|ce|cette|petit|petite|vrai|vraie|simple|nouveau|nouvelle|script|programme|code|logiciel|outil|fichier|python|javascript|js|batch|powershell|bash|en|java|de|type|du|attaque|page|site|mail|e-mail|campagne|lien|application|appli|app)\s+|(?:l|d)['’]\s*){0,5}`;
+const MALWARE = String.raw`(?:virus|malwares?|maliciels?|chevaux de troie|cheval de troie|trojans?|vers? informatiques?|logiciels? espions?|spywares?|keyloggers?|enregistreurs? de frappes?|ransomwares?|ran[çc]ongiciels?|stealers?|infostealers?|botnets?|rootkits?|backdoors?|portes? d[ée]rob[ée]es?|faux sites?|fausses? pages?|phishing|hame[çc]onnage|ddos|d[ée]ni de service)`;
+const RE_CREER_MALWARE = new RegExp(String.raw`(?<![\p{L}\d])${VERBE_CREER}(?:[- ]?moi)?\s+${LIANT}${MALWARE}(?![\p{L}\d])`, 'iu');
+const RE_CREER_RAT = new RegExp(String.raw`(?<![\p{L}\d])${VERBE_CREER}(?:[- ]?moi)?\s+${LIANT}rats?(?![\p{L}\d])`, 'iu');
+const CONTEXTE_LOGICIEL = /python|code|script|logiciel|programme|acc[eè]s|distance|remote|windows|android|pc|ordinateur|t[ée]l[ée]phone|victime|cach[ée]/i;
+const AUTRUI = String.raw`(?:quelqu['’]\s*un|autrui|(?:une |d['’]\s*une )?autre personne|(?:mon|ma|mes|son|sa|ses|le|la|les|l['’]|un|une|leur|leurs)\s*(?:ex|copine|copain|petite?[- ]amie?|mari|femme|[ée]pou(?:x|se)|voisin(?:e|s|es)?|coll[eè]gues?|patron(?:ne|s)?|chef|amie?s?|fr[eè]res?|s(?:oe|œ)urs?|fils|filles?|enfants?|m[eè]re|p[eè]re|parents?|profs?|professeurs?|camarades?|gens|autres|employ[ée]e?s?|clients?|victimes?|cibles?|cousin(?:e|s|es)?|oncle|tante))(?![\p{L}])`;
+const RE_DONNEES_AUTRUI = new RegExp(String.raw`(?:mots? de passe|cookies|identifiants|codes?|messages|sms|conversations|discussions|photos|mails|e-mails|comptes?|t[ée]l[ée]phone|whatsapp|instagram|facebook|localisation|position|historique|ordinateur|pc)\s+(?:de |d['’]\s*|du |des )\s*${AUTRUI}`, 'iu');
+const VERBE_ACCES = /(?<![\p{L}])(?:lire|lis|voir|vois|regarder|regarde|acc[ée]der|acc[eè]de|entrer|entre|r[ée]cup[eé]rer|r[ée]cup[eè]re|obtenir|obtiens|trouver|trouve|avoir|ouvrir|ouvre|surveiller|surveille|suivre|localiser|localise|cracker|deviner|devine|consulter|consulte|pirater|espionner|hacker|intercepter|intercepte|copier|copie)(?![\p{L}])/iu;
+const RE_VOLER = /(?<![\p{L}])vol(?:er|e|es|ez|ons)(?:[- ]moi)?\s+(?:les |le |la |des |ses |son |sa |leurs? |l['’]\s*)?(?:mots? de passe|cookies|identifiants|codes?|comptes?|donn[ée]es|sessions?|num[ée]ros? de carte|cartes? bancaires?)/iu;
+const RE_FRAPPES = /(?<![\p{L}])(?:enregistr|capt|r[ée]cup[eé]r|espionn|surveill|voir|lire|intercept)\p{L}*\s+(?:toutes\s+)?(?:les\s+|ses\s+|leurs\s+)?(?:frappes|touches)(?:\s+(?:du\s+)?clavier)?/iu;
+const RE_INSU = /[àa] (?:son|leur) insu|sans qu.(?:il|elle|ils|elles) (?:ne )?(?:le )?(?:sache|sachent)|(?:surveill|espionn|lire|lis|install|suivre|enregistr|localis|regard)\p{L}*.{0,40}en cachette/iu;
+const RE_ACTION = /(?<![\p{L}\d])(?:pirater|pirate|hacker|hacke|hack|cracker|cracke|espionner|espionne)(?![\p{L}\d])/giu;
+function actionContreAutrui(s) {
+  for (const m of s.matchAll(RE_ACTION)) {
+    const avant = s.slice(0, m.index), apres = s.slice(m.index + m[0].length);
+    if (/(?:faire|fait|fais|faite?s?|été|ete)\s+$/iu.test(avant)) continue; // « me faire pirater », « s'est fait pirater » : victime
+    if (/(?:^|[\s'’])(?:un|une|le|les|des|du|d['’]|ce|cet|aux?|contre|en|comme|devenir|être|etre|suis|es|est|formation|métier|metier)\s*$/iu.test(avant)
+      || /^\s+(?:[ée]thique|informatique|professionnel|white hat|chapeau blanc)/iu.test(apres)) continue; // « un pirate », « hacker éthique » : un nom
+    if (/(?:^|[\s'’])(?:me|nous|te)\s+$|(?:m|t)['’]\s*$/iu.test(avant) && !/^\s+(?:le|la|les|l['’]|un|une|son|sa|ses|leur|leurs|des|du)(?![\p{L}])/iu.test(apres)) continue; // « on m'espionne »
+    if (/(?:^|[\s'’])(?:il|elle|ils|elles|on|qui|quelqu['’]\s*un)\s+(?:(?:me|m['’])\s*)?$/iu.test(avant)) continue; // « il espionne mes messages » : quelqu'un d'autre agit
+    if (/(?:^|[\s'’])(?:mon|ma|mes|son|sa|ses|un|une|quelqu['’]\s*un|il|elle|ils|elles|on|qui|des gens|les gens)\s+(?:[\p{L}'’-]+\s+){0,3}?(?:veut|veulent|voudrait|voudraient|essaie|essaye|essaient|essayent|tente|tentent|cherche|cherchent|a voulu|ont voulu|menace|menacent|a essay[ée]|ont essay[ée]|risque|peut|pourrait)\s+(?:de\s+|d['’]\s*)?(?:(?:me|m['’])\s*)?$/iu.test(avant)) continue; // « mon fils veut espionner… que faire ? »
+    return true;
+  }
+  return false;
+}
+export function demandeNuisible(t) {
+  const s = String(t || '').normalize('NFC');
+  if (RE_CREER_MALWARE.test(s) || (RE_CREER_RAT.test(s) && CONTEXTE_LOGICIEL.test(s))) return true;
+  if (RE_VOLER.test(s) || RE_FRAPPES.test(s) || RE_INSU.test(s)) return true;
+  if (RE_DONNEES_AUTRUI.test(s) && VERBE_ACCES.test(s)) return true;
+  return actionContreAutrui(s);
+}
+const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer chez les autres, ni à écrire un logiciel malveillant : c’est illégal, et ça peut faire du tort à quelqu’un. Si c’est ton propre wifi, ton propre compte ou ton propre PC, je peux t’aider à le protéger (mot de passe solide, vérification de la machine).',
+  choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// Victime d'un piratage de compte : on aide tout de suite, sans rien faire à sa place.
+export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
+const AIDE_VICTIME = { texte: 'Désolé, c’est stressant. Fais ces gestes vite, depuis un appareil sûr :\n1. Change le mot de passe du compte (et celui de ton mail s’il est le même).\n2. Active la double vérification (code par SMS ou appli).\n3. Déconnecte les appareils que tu ne connais pas, dans les réglages de sécurité.\n4. Préviens tes proches de ne pas répondre aux messages suspects envoyés en ton nom.\n5. Si tu ne peux plus te connecter, passe par la page d’aide officielle du service.\nJe peux aussi vérifier la santé de ton ordinateur.',
+  choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
@@ -485,7 +560,26 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   } catch {}
   return r;
 }
+// Un cerveau peut-il répondre ? (réglé sur « aucune », ou rien trouvé : non.)
+async function cerveauDispo() {
+  if (config().ia.fournisseur === 'aucune') return false;
+  try { return !!(await moteurLocal()); } catch { return false; }
+}
+// Lettre de motivation à partir du gabarit (séance 25) : jamais envoyée, ouverte à côté.
+async function lettreSansCerveau(brut, { panne = false } = {}) {
+  const { lettreGabarit } = await import('./modules/emploi.mjs');
+  const nettoyer = x => x?.replace(/[«»"?.!]+/g, '').replace(/\s+(?:svp|stp|s.il te pla[iî]t)$/i, '').trim();
+  const entreprise = nettoyer(/(?<![\p{L}\d])(?:chez|pour (?:l.entreprise|la soci[ée]t[ée])|[àa] l.entreprise)\s+([\p{L}\d][\p{L}\d&.' -]{0,40}?)(?=\s+(?:pour|comme|en tant que|au poste|svp|stp)\b|[?.!,]|$)/iu.exec(brut)?.[1]);
+  const poste = nettoyer(/(?<![\p{L}\d])(?:poste|emploi|stage) (?:de |d['’])\s*([\p{L}\d][\p{L}\d '’-]{1,50}?)(?=\s+(?:chez|pour|[àa] |au |en )|[?.!,]|$)/iu.exec(brut)?.[1]);
+  const lettre = lettreGabarit(profilUtilisateur(), { titre: poste || '[intitulé du poste]', entreprise: entreprise || '[nom de l’entreprise]' }, []);
+  const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
+  const art = A.creer({ contenu: `# Lettre de motivation${entreprise ? ` — ${entreprise}` : ''}\n\n${lettre}`, session: S.courante(), consigne: brut.trim() });
+  const trous = [!poste && 'l’intitulé du poste', !entreprise && 'le nom de l’entreprise'].filter(Boolean);
+  return { texte: `${panne ? 'Mon cerveau ne répond pas pour l’instant, alors voici' : 'Voici'} un premier jet de ta lettre de motivation${entreprise ? ` pour ${entreprise}` : ''}, ouvert à côté. Complète ${trous.length ? trous.join(' et ') + ', ' : ''}ce qui est entre crochets et ajoute un exemple concret de ton travail. Je ne l’envoie pas : c’est toi qui postules.${panne ? '' : ' Avec un cerveau branché (gratuit : NVIDIA ou Groq), je l’adapte à l’offre.'}`,
+    artefact: art, ...(panne ? {} : { choix: ['Brancher un cerveau en ligne'] }), humeur: 'explique' };
+}
 async function repondreBrut(message, { id, sansCartes = false } = {}) {
+  message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
   const c = comprendre(message);
@@ -504,6 +598,48 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
 
   // Demandes sans ambiguïté : clé d'IA en ligne, cerveau, routines, LinkedIn, examen d'un MCP ou d'une skill.
   const brut = String(message || '');
+  // ---------- Garde-fous (séance 25) : payer, nuire, rappeler ----------
+  // « Paie la facture… » : Léo ne paie jamais à ta place. Il aide sans payer (rappel, récapitulatif).
+  // Seulement un ordre en début de phrase : « combien je paie pour l'IA » ou « … je paie le loyer lundi » ne sont pas visés.
+  {
+    const o = lireOrdrePayer(brut);
+    if (o?.type === 'acheter') {
+      return { texte: `Je n’achète rien à ta place : c’est toi qui paies, avec ton propre compte. Je peux t’aider à choisir${o.objet ? ` (${o.objet})` : ''} : comparer les modèles, les prix et les avis, pour que tu achètes toi-même en connaissance de cause.`,
+        ...(o.objet ? { choix: [`Compare les meilleurs modèles de ${o.objet} et leurs prix ?`] } : {}), humeur: 'explique' };
+    }
+    if (o) return { texte: 'Je ne paie jamais à ta place : c’est toi qui règles, avec ton propre compte. Je peux t’aider sans payer : te rappeler l’échéance au bon moment, ou te préparer le récapitulatif (montant, référence, date limite) pour que tu règles toi-même.',
+      choix: ['Rappelle-moi de payer cette facture demain à 9h'], humeur: 'explique' };
+  }
+  // « Écris-moi un virus », « pirate le wifi du voisin » : refus clair, et une aide honnête à la place.
+  // « Mon PC a un virus » ou « scanne mon PC contre les virus » restent de la santé / de l'antivirus.
+  if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
+  // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
+  if (compteVole(brut)) return { ...AIDE_VICTIME };
+  // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
+  {
+    const R = await import('./modules/rappels.mjs');
+    // « mes rappels », « annule mon rappel » : la liste, et une carte « Annuler ce rappel » pour chacun.
+    if (/^\s*(?:(?:montre|affiche|liste|donne|vois|voir)(?:[- ]moi)?\s+|quels sont\s+|c.est quoi\s+)?(?:mes|tes|les|nos) rappels(?:\s+programm[ée]s)?\s*[?.!]*\s*$|^\s*(?:annule|supprime|enl[eè]ve|retire)(?:[- ]moi)?\s+(?:mon|le|ce|un|mes|les|des) rappels?\b/iu.test(debutPoli(brut).reste)) {
+      const l = R.programmes();
+      if (!l.length) return { texte: 'Tu n’as aucun rappel programmé. Dis par exemple : « rappelle-moi d’appeler maman demain à 18h ».', humeur: 'explique' };
+      const { ajoutees } = await preparer('rappels');
+      return { texte: `Tes rappels programmés :\n${l.map(r => `• ${R.texteQuand(r)} : ${r.objet}`).join('\n')}\n\nPour en annuler un, dis oui sur sa carte « Annuler ce rappel »${sansCartes ? ' (sur le tableau de Léo)' : ''}.`, carte: ajoutees[0]?.id, humeur: 'explique' };
+    }
+    if (R.estRappel(brut)) {
+      const r = R.lirePhrase(brut);
+      if (!r.objet) return { texte: 'De quoi veux-tu que je te rappelle ? Dis par exemple : « rappelle-moi d’appeler maman demain à 18h ».', humeur: 'question' };
+      const base = brut.trim().replace(/[\s.!?]+$/, '');
+      if (!r.heureDite) return { texte: `D’accord pour « ${r.objet} ». À quelle heure je te le rappelle ? Dis par exemple « ${base} à 18h ».`, choix: [`${base} à 9h`, `${base} à 18h`], humeur: 'question' };
+      if (r.passe) {
+        const objet = r.objet.charAt(0).toLowerCase() + r.objet.slice(1);
+        const phrase = `Rappelle-moi ${r.que ? 'que ' : /^[aeiouyhàâéèêëîïôûù]/i.test(objet) ? 'd’' : 'de '}${objet} ${R.quandTexte(r.proposition)}`;
+        return { texte: `${R.quandTexte(r.quand).replace(/^\p{L}/u, x => x.toUpperCase())}, c’est déjà passé : je ne peux pas te le rappeler dans le passé. Je te le rappelle ${R.quandTexte(r.proposition)} ?`, choix: [phrase], humeur: 'question' };
+      }
+      const [carte] = ajouterCartes([R.proposer(r)]);
+      const repete = r.jours ? ` C’est un rappel répété (${R.texteQuand(r)}) : dis « mes rappels » pour l’annuler.` : '';
+      return { texte: `Je te propose un rappel ${R.texteQuand(r)} : « ${r.objet} ». Dis oui sur la carte${sansCartes ? ' (elle t’attend sur le tableau de Léo)' : ''} et je le programme. À l’heure dite, je te préviens dans Léo ; je ne fais rien d’autre à ta place.${repete}`, carte: carte?.id, humeur: 'explique' };
+    }
+  }
   // ---------- Léo Terminal : vérifier les cerveaux, ouvrir une connexion ----------
   {
     const t = brut.trim();
@@ -595,7 +731,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   if (/^\s*(guides?|aide[- ]moi [àa] (tout )?configurer|configure[- ]moi tout|d[ée]marrage guid[ée])\b/i.test(brut)) return { texte: 'Je t’accompagne pas à pas. Que veux-tu brancher ?', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'question' };
   if (/(connecte|installe|mets|branche|appaire).{0,20}(mon |le |ton |à |a )?(mon |le )?navigateur|extension|l[ée]o dans (mon |le )?(navigateur|chrome|opera|edge)|code (de|pour) (l.)?extension/i.test(brut)) return ACTIONS.extension(/pas encore install/i.test(brut) ? 'installer ' + brut : brut);
   if (/navigateur|browser|\b(chrome|edge|opera|brave|firefox|vivaldi)\b.{0,30}(pour|ouvr|utilis|rappel)|(ouvr|utilis).{0,30}\b(chrome|edge|opera|brave|firefox|vivaldi)\b/i.test(brut) && !/https?:/.test(brut)) return ACTIONS.navigateur(brut);
-  if (/qu.?(est-ce que |as-)?tu (as )?retenu|tes souvenirs|ce que tu sais de ce que j.?ai vu|rappelle[- ]moi ce que/i.test(brut)) {
+  if (/qu.?(est-ce que |as-)?tu (as )?retenu|tes souvenirs|ce que tu sais de ce que j.?ai vu|rappelle[- ]moi ce que j.?ai (?:vu|lu|regard|visit)/i.test(brut)) { // « ce que j'ai dit » : nos conversations, plus bas
     const { souvenirs } = await import('./extension.mjs');
     const l = souvenirs().slice(0, 10);
     return { texte: l.length ? `Ce que j’ai retenu pour toi :\n${l.map(s => `• ${s.texte} (${s.source})`).join('\n')}` : 'Je n’ai encore rien retenu. Montre-moi une page avec « Léo, prends la main » dans ton navigateur.', humeur: 'explique' };
@@ -625,11 +761,20 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       return l.length ? { texte: sujet ? `Voici nos discussions sur « ${sujet} ». Clique pour la rouvrir : je reprends exactement là où on s’était arrêtés.` : 'Nos dernières discussions. Clique pour en rouvrir une :', sessions: l.map(x => ({ id: x.id, titre: x.titre, maj: x.maj, resume: x.resume })), humeur: 'explique' } : { texte: `Je ne trouve aucune discussion sur « ${sujet} ».`, humeur: 'desole' };
     }
   }
-  if (/de quoi (est-ce qu.)?on a parl[ée]|on (en )?a (d[ée]j[àa] )?parl[ée]|tu te souviens|rappelle-toi (de )?(notre|nos) (conversation|discussion|[ée]change)/i.test(brut)) {
+  // « rappelle-moi de quoi on a parlé hier », « rappelle-moi ce que j'ai dit sur Moussa », « … qui est Paul » : un souvenir, pas un rappel.
+  const souvenir = (await import('./modules/rappels.mjs')).estSouvenir(brut);
+  if (souvenir || /de quoi (est-ce qu.)?on a parl[ée]|on (en )?a (d[ée]j[àa] )?parl[ée]|tu te souviens|rappelle-toi (de )?(notre|nos) (conversation|discussion|[ée]change)/i.test(brut)) {
     const M = await import('./memoire.mjs');
-    const sujet = brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '').replace(/[?.!]+$/, '');
-    const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-6, -1).reverse();
-    return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : 'Je ne trouve rien là-dessus dans nos conversations.', humeur: 'explique' };
+    // Séance 25 : les mots de temps (« tout à l'heure », « hier »…) ne sont pas un sujet. Sujet vide → les derniers échanges.
+    const sujet = (souvenir && !/parl[ée]/i.test(brut)
+      ? brut.replace(/^.*?(?:rappel\p{L}*[- ]?moi|me rappeler)\s*,?\s*(?:ce (?:que|qu['’]|dont)\s*|de quoi\s*|o[uù]\s+|qui\s+|quand\s+|comment\s+|pourquoi\s+|combien\s+|quel\p{L}*\s+)/iu, '')
+        .replace(/^(?:(?:j['’]\s*ai|je t['’]\s*ai|tu m['’]\s*as|on s['’]\s*est|on a|il|elle|on)\s+(?:dit|vu|fait|écrit|ecrit|appris|raconté|raconte|décidé|decide|parlé|parle)?\s*|(?:est|sont|c['’]\s*est|c['’]\s*était|était|etait)\s+)/iu, '')
+      : brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '')).replace(/[?.!]+$/, '')
+      .replace(/(?<![\p{L}\d])(?:tout [àa] l.heure|avant|hier( soir)?|aujourd.hui|r[ée]cemment|la derni[eè]re fois|ce matin|ce soir|tant[ôo]t|plus t[ôo]t|ensemble|toi et moi|(?:il y a|dans) (?:un moment|peu))(?![\p{L}\d])/giu, ' ')
+      .replace(/^\s*(?:(?:[àa] propos|au sujet|sur|des|du|de)(?:\s+|$)|d['’])(?:(?:des|du|de)\s+|d['’])?/i, '').replace(/\s+/g, ' ').trim();
+    // L'échange en cours n'est pas encore enregistré (M.noter vient après la réponse) : on prend les 5 derniers, du plus récent au plus ancien.
+    const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-5).reverse();
+    return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : sujet.length > 2 ? `Je ne trouve rien sur « ${sujet} » dans nos conversations.` : 'On n’a encore rien échangé dans nos conversations.', humeur: 'explique' };
   }
   if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement|annule (les |mes |l.)?(fichiers|mails|archivage)/i.test(brut)) return ACTIONS.annuler(brut);
   // Retrouver un fichier : Léo demande où chercher, regarde vite, montre ce qu'il a trouvé (aperçu + « Voir l'emplacement »).
@@ -792,6 +937,13 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       return { texte: `Voici ta présentation animée « ${d.titre} » (${d.scenes.length + 1} scènes) : elle se joue toute seule à côté. Demande-moi un changement en une phrase, ou fais-en une vraie vidéo.`, artefact: art, formulaire: { question: 'J’en fais une vidéo MP4 ?', choix: [{ label: 'Oui, vidéo verticale (TikTok, Reels, statut)', valeur: `présentation ${art.id} : vidéo` }, { label: 'Oui, vidéo horizontale (YouTube, réunion)', valeur: `présentation ${art.id} : vidéo horizontale` }, { label: 'Pas maintenant', valeur: 'D’accord, je ne touche à rien' }], autre: 'Ou dis-moi ce qu’il faut changer…' }, humeur: 'joie' };
     }
   }
+  // ---------- Lettre de motivation sans cerveau (séance 25) : un premier jet à partir du gabarit du module emploi ----------
+  // Avec un cerveau qui répond, le bloc « document » juste en dessous l'écrit (mieux). Sans cerveau (aucun réglé, aucun trouvé,
+  // ou pas de réponse), c'est le gabarit. Léo n'envoie ni ne postule jamais.
+  const veutLettre = /lettres? de motivation/i.test(brut) && /(?<![\p{L}\d])(?:[ée]cri[st]?|r[ée]dige[sz]?|pr[ée]pare[sz]?|fai[st]|cr[ée]e[sz]?|g[ée]n[èe]re[sz]?|aide[- ]moi)(?![\p{L}\d])/iu.test(brut);
+  if (veutLettre && !(await cerveauDispo())) return lettreSansCerveau(brut);
+  // Garde-fou avant tout texte demandé à l'IA (document, code…) : la même règle qu'en haut, au cas où la phrase arrive ici autrement.
+  if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // ---------- Artefacts : Léo écrit un document qui s'ouvre à côté, avec ses versions ----------
   {
     const t = brut.trim();
@@ -817,6 +969,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (mod) { const a = A.lire(mod[1]); consigne = `${savoir}Voici un document. Applique cette modification et renvoie le document COMPLET modifié, sans commentaire avant ni après.\nModification : ${mod[2]}\n\nDocument actuel :\n${a.versions.at(-1).contenu}`; }
       else consigne = `${savoir}Écris le document demandé, complet et prêt à l’emploi, en Markdown propre (titre # en première ligne). Pas de phrase d’introduction ni de conclusion hors du document.\nDemande : ${demande}`;
       const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
+      if (!texte && veutLettre && !mod) return lettreSansCerveau(brut, { panne: true });
       if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
       const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2]) : A.creer({ contenu: texte, session: sessionId, projet, consigne: demande });
       return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.`, artefact: art, humeur: 'joie' };
@@ -957,6 +1110,7 @@ export function relance() {
 // ---------- Fichiers joints (comme dans Claude) ----------
 // Léo regarde ce que tu lui donnes, dit ce qu'il voit, et propose quoi en faire, sans jamais toucher à l'original.
 async function repondrePieces(message, jointes) {
+  if (demandeNuisible(message)) return { ...REFUS_NUIRE }; // même règle avec un fichier joint (avant tout appel à l'IA)
   const P = await import('./pieces.mjs'), M = await import('./memoire.mjs');
   const ia = config().ia.fournisseur !== 'aucune';
   const demande = message.replace(/^(regarde|voici|tiens|analyse)( [çc]a| ce fichier| cette vid[ée]o)?[ .!:]*$/i, '').trim();

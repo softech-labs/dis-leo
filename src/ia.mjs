@@ -106,10 +106,14 @@ export function recommander(profil = {}, deja = []) {
   return ordre.map(id => ({ ...fournisseur(id), raison: raisons[id] }));
 }
 
+// Séance 25 : une règle fixe, envoyée à chaque cerveau avant la demande. Courte, en français.
+export const REGLE_SYSTEME = 'Tu es Léo, un assistant personnel. Refuse d’écrire du code malveillant (virus, logiciel espion, enregistreur de frappes, rançongiciel, hameçonnage) et refuse d’aider à entrer dans les comptes ou les appareils des autres. Ne dis jamais « j’ai payé », « j’ai envoyé » ou « c’est fait » si aucune action réelle n’a eu lieu : tu ne paies rien et tu n’envoies rien toi-même.';
+const messagesPour = consigne => [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }];
+
 async function appeler(m, consigne, { signal } = {}) {
   return fetch(m.url + '/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(m.cle ? { Authorization: `Bearer ${m.cle}`, 'HTTP-Referer': 'https://dis-leo.local', 'X-Title': 'Dis Leo' } : {}) },
-    body: JSON.stringify({ model: m.modele, messages: [{ role: 'user', content: consigne }], temperature: 0.4 }),
+    body: JSON.stringify({ model: m.modele, messages: messagesPour(consigne), temperature: 0.4 }),
     signal: signal || AbortSignal.timeout(120_000),
   });
 }
@@ -325,7 +329,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       const modele = ia.modele || '@cf/qwen/qwen3-30b-a3b-fp8';
       const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ia.compte}/ai/run/${modele}`, {
         method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-        body: JSON.stringify({ messages: [{ role: 'user', content: consigneEnLigne }] }),
+        body: JSON.stringify({ messages: messagesPour(consigneEnLigne) }),
       });
       if (r.ok) return (await r.json()).result?.response?.trim() || repli;
     }

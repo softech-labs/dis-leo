@@ -10,7 +10,7 @@ const cerveau = createServer((req, res) => {
   let b = ''; req.on('data', d => b += d); req.on('end', () => {
     res.setHeader('Content-Type', 'application/json');
     if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: [{ id: 'qwen3.5:4b' }] }));
-    const prompt = JSON.parse(b).messages[0].content;
+    const prompt = JSON.parse(b).messages.at(-1).content;
     const n = /(\d+)\. dessin\/creer_svg/.exec(prompt)?.[1] || 0;
     res.end(JSON.stringify({ choices: [{ message: { content: `{"numero": ${n}, "arguments": {"sujet": "lion"}, "explication": "Je dessine un lion en SVG."}` } }] }));
   });

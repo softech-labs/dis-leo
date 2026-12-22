@@ -72,6 +72,19 @@ L'installateur n'est pas encore signé. Windows peut afficher « Windows a prot�
 
 Léo peut lire ses réponses avec ta voix, grâce à VoiceStudio, une appli gratuite qui tourne sur ton PC (Windows 10/11). Tu l'installes toi-même (Microsoft Store ou `.exe` officiel), tu crées ta voix, puis dans Léo : Paramètres → « Ma voix » → coche « Activer ma voix », choisis ta voix, Essayer ; puis allume le haut-parleur « Lire les réponses à voix haute » à côté de la zone de saisie. Tout reste sur ton PC. Attention : le modèle de voix par défaut n'est pas permis pour un usage commercial. Pas à pas : [docs/VOIX.md](docs/VOIX.md).
 
+## Essayer Léo en vrai sur ton PC (`leo essai`)
+
+Un essai complet de Léo avec **ton** cerveau (celui que tu as branché dans Léo) et le vrai internet, sans risque pour tes affaires :
+
+1. Ouvre PowerShell (touche Windows, tape « PowerShell », Entrée).
+2. Tape `leo essai` puis Entrée. Compte quelques minutes : Léo répond à une cinquantaine de demandes, une par une.
+3. À la fin, tu vois un résumé : la note, le cerveau utilisé (nom et modèle, jamais ta clé), le temps moyen par réponse, les cas ratés, les liens vérifiés ou retirés, et ce qui a été bloqué.
+4. Le rapport complet est dans ton dossier de Léo : `essais\essai-AAAA-MM-JJ-HHMM.md` (par défaut `%USERPROFILE%\.disleo\essais`). Pour l'ouvrir : `notepad "$HOME\.disleo\essais\<nom du fichier>"`.
+
+Ce que ça consomme : environ une question à ton cerveau par message (une soixantaine), parfois un peu plus quand Léo relit sa réponse. Avec un cerveau gratuit à 50 questions par jour (OpenRouter), l'essai peut finir le quota du jour. Si ton cerveau est payant (solde ou essai gratuit limité), Léo te montre une estimation et te demande (o/N) avant de dépenser ; `leo essai --oui` accepte d'avance. Sans réponse possible (pas de fenêtre de terminal), rien n'est dépensé : l'essai se fait avec les règles seules et le rapport le dit en tête. `leo essai --rapport mon-essai.md` écrit le rapport ailleurs.
+
+Ce qui est sûr : tout se passe dans un dossier temporaire, avec de faux fichiers ; tes vrais fichiers et ta vraie mémoire ne sont jamais touchés. Seuls la partie « ia » de ta config et tes clés y sont copiées, puis effacées à la fin (même si tu arrêtes avec Ctrl+C ou Ctrl+Pause, ou si l'essai plante ; un reste de plus d'une heure, après une coupure de courant, est effacé au prochain essai). Rien n'est envoyé, publié, supprimé ni payé : pas de mail, de message, de LinkedIn, de vitrine ; aucun programme ne s'ouvre (navigateur, presse-papiers). Seuls sortent : les questions à ton cerveau, la recherche sur le web et la lecture des pages publiques. Sans cerveau branché ou sans internet, l'essai se fait quand même et le rapport le dit en tête. Aussi : `npm run essai` depuis le dossier du code.
+
 ---
 
 ## Pour les développeurs
@@ -98,6 +111,7 @@ leo tableau       # ouvre le tableau sur http://127.0.0.1:4747
 | `leo cle-mcp` | Affiche l'adresse et la clé MCP (pour un tunnel) |
 | `leo economies` | Jetons évités grâce à Léo |
 | `leo nettoyer-secrets [--oui]` | Montre, puis cache avec `--oui`, les anciens mots de passe, cartes et IBAN gardés en clair (Léo doit être fermé) |
+| `leo essai` | Essai en vrai avec ton cerveau et internet, dans un bac à sable ; rapport dans `~/.disleo/essais` (voir plus haut) |
 | `leo version` (ou `--version`, `-v`) | Affiche la version |
 
 L'ancienne commande `mandat` marche encore.
@@ -129,7 +143,9 @@ Au premier lancement, Léo crée `config.json` :
 
 ### Les modules
 
-Le code des corvées est dans [`src/modules/`](src/modules/) (19 modules) : `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`, `reunion`, `outils-proposes`. Chaque module prépare des cartes ; l'action ne part qu'après ton oui.
+Le code des corvées est dans [`src/modules/`](src/modules/) (20 modules) : `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `rappels`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`, `reunion`, `outils-proposes`. Chaque module prépare des cartes ; l'action ne part qu'après ton oui.
+
+Rappels : « rappelle-moi d'appeler maman demain à 18h » → Léo propose une carte, et le rappel n'est programmé que sur ton oui. Deux garde-fous de plus : Léo ne paie jamais à ta place, et il refuse d'aider à pirater.
 
 ### Le bureau (Bureau Softech)
 
@@ -203,6 +219,7 @@ Préfère la clé dans l'en-tête `Authorization: Bearer <clé>` ; la clé dans 
 ```bash
 npm test          # tous les tests (node --test), aucune dépendance
 npm run eval      # note Léo sur 30 demandes types + 8 échanges à plusieurs tours, sans réseau ni IA
+npm run essai     # la même note EN VRAI : ton cerveau + internet, bac à sable, rien n'est envoyé (voir « Essayer Léo en vrai »)
 ```
 
 La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) lance `npm test` sous Ubuntu et Windows, avec Node 22 et 24, à chaque envoi sur `main` et à chaque pull request.

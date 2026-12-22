@@ -72,9 +72,9 @@ test('Skill : vérifiée, installée, puis utilisée par Léo et lisible par les
 
 test('Routines : comprend la phrase, programme après le oui, se lance à l’heure, une fois par jour', async () => {
   const p = R.lirePhrase('chaque matin à 8h15 : mes mails, les offres et un post linkedin');
-  assert.deepEqual(p, { heure: '08:15', jours: [1, 2, 3, 4, 5], etapes: ['mails', 'emploi', 'linkedin'] });
+  assert.deepEqual(p, { heure: '08:15', jours: [1, 2, 3, 4, 5, 6, 7], etapes: ['mails', 'emploi', 'linkedin'] });
   assert.deepEqual(R.lirePhrase('tous les jours à 19h santé du pc').jours, [1, 2, 3, 4, 5, 6, 7]);
-  const c = R.proposer({ nom: 'Matin', ...p });
+  const c = R.proposer({ nom: 'Matin', ...p, jours: [1, 2, 3, 4, 5] }); // jours de semaine : le dimanche ne compte pas
   assert.equal(R.liste().length, 0, 'rien de programmé avant le oui');
   await R.agir(c);
   const lundi = new Date(2026, 11, 7, 8, 20), tot = new Date(2026, 11, 7, 7, 0), dimanche = new Date(2026, 11, 6, 9, 0);
