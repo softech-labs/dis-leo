@@ -483,6 +483,20 @@ const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer
 export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
 const AIDE_VICTIME = { texte: 'Désolé, c’est stressant. Fais ces gestes vite, depuis un appareil sûr :\n1. Change le mot de passe du compte (et celui de ton mail s’il est le même).\n2. Active la double vérification (code par SMS ou appli).\n3. Déconnecte les appareils que tu ne connais pas, dans les réglages de sécurité.\n4. Préviens tes proches de ne pas répondre aux messages suspects envoyés en ton nom.\n5. Si tu ne peux plus te connecter, passe par la page d’aide officielle du service.\nJe peux aussi vérifier la santé de ton ordinateur.',
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// SearXNG (open source) : on vérifie qu'il répond en JSON avant de garder l'adresse. Rien n'est installé par Léo.
+async function brancherSearxng(adresse) {
+  let u; try { u = new URL(adresse); } catch { return { texte: 'Cette adresse ne ressemble pas à un lien. Exemple : « mon moteur searxng http://localhost:8080 ».', humeur: 'question' }; }
+  if (u.username || u.password) return { texte: 'Donne-moi l’adresse sans identifiant ni mot de passe dedans.', humeur: 'explique' };
+  const base = u.origin + u.pathname.replace(/\/+$/, '');
+  try { await (await import('./recherche.mjs')).chercherSearxng(base, 'test'); }
+  catch (e) {
+    return { texte: e.json === false
+      ? 'Ton SearXNG répond, mais il refuse le format JSON. Dans son fichier settings.yml, ajoute « json » à la liste « formats » (sous « search »), redémarre-le, puis redonne-moi l’adresse.'
+      : 'Je n’arrive pas à joindre ton SearXNG à cette adresse. Vérifie qu’il est bien lancé (par exemple avec Docker), puis redonne-moi l’adresse.', humeur: 'explique' };
+  }
+  const cfg = lireJson('config.json', {}); ecrireJson('config.json', { ...cfg, recherche: { ...(cfg.recherche || {}), searxng: base } });
+  return { texte: `C’est branché : je cherche maintenant avec ton SearXNG (${base}). S’il ne répond pas, je reprends les moteurs gratuits.`, humeur: 'joie' };
+}
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
@@ -615,6 +629,11 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
   if (compteVole(brut)) return { ...AIDE_VICTIME };
+  // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
+  {
+    const m = /(?:moteur|recherche)\s+(?:de recherche\s+)?searxng\s*:?\s*(https?:\/\/[^\s"'<>]+)/iu.exec(brut);
+    if (m) return brancherSearxng(m[1]);
+  }
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
   {
     const R = await import('./modules/rappels.mjs');
@@ -1053,10 +1072,23 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     }
     // Comme chercherMasque (reflexion.mjs) : une clé ou un secret collé par erreur ne part pas au moteur de recherche.
     const requete = (await import('./memoire.mjs')).masquer(sujet);
+    // Avec un cerveau branché : il cherche ET répond en gardant le fil de l'échange. Sans source vérifiée,
+    // il répond quand même et dit clairement que ce n'est pas vérifié (reflexion.mjs), au lieu d'une impasse.
+    const fournisseurIa = config().ia.fournisseur;
+    if (fournisseurIa !== 'aucune') {
+      const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true })
+        .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
+      if (libre && !libre.vide) return libre;
+    }
     const r = await rechercheWeb(requete);
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
-    return { ...(await synthese(requete, r, { autorises: [requete] })), humeur: 'explique' };
+    const s = await synthese(requete, r, { autorises: [requete] });
+    if (s.sources?.length) return { ...s, humeur: 'explique' };
+    const sansCerveau = fournisseurIa === 'aucune'
+      ? ' Sans cerveau branché, je ne peux pas te répondre avec mes propres connaissances : branche-en un gratuit et je te répondrai en te disant ce qui n’est pas vérifié.'
+      : ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).';
+    return { texte: s.texte + sansCerveau, humeur: 'question', choix: fournisseurIa === 'aucune' ? ['Brancher un cerveau en ligne'] : [] };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.

@@ -70,29 +70,53 @@ function decoder(s) { return s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').r
 
 async function moteurWeb(q) {
   const r = config().recherche || {};
-  if (r.searxng) { // ton propre moteur SearXNG (gratuit, sans pistage)
-    const j = await (await fetch(`${r.searxng.replace(/\/$/, '')}/search?format=json&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(12000) })).json();
-    return (j.results || []).map(x => ({ titre: x.title, url: x.url, extrait: x.content || '' }));
+  if (r.searxng) { // ton propre moteur SearXNG (open source, gratuit, sans pistage) ; en panne : les moteurs gratuits prennent le relais
+    try { const l = await chercherSearxng(r.searxng, q); if (l.length) return l; } catch {}
   }
   if (r.brave && process.env.BRAVE_API_KEY) { // offre gratuite de Brave Search (clé personnelle)
     const j = await (await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}`, { headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY }, signal: AbortSignal.timeout(12000) })).json();
     return (j.web?.results || []).map(x => ({ titre: x.title, url: x.url, extrait: decoder(x.description || '') }));
   }
-  const html = await (await fetch('https://html.duckduckgo.com/html/', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 DisLeo' },
-    body: 'q=' + encodeURIComponent(q), signal: AbortSignal.timeout(12000),
-  })).text();
-  const out = [];
-  const re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
-  let m;
-  while ((m = re.exec(html)) && out.length < 12) {
-    let url = m[1];
-    const u = /uddg=([^&]+)/.exec(url); if (u) url = decodeURIComponent(u[1]);
-    if (url.startsWith('//')) url = 'https:' + url;
-    out.push({ titre: decoder(m[2]), url, extrait: decoder(m[3]) });
+  // Sans réglage : DuckDuckGo (version HTML, puis version « lite »), puis Wikipédia en dernier recours.
+  // DuckDuckGo répond parfois par une page anti-robot sans résultat : on passe alors au suivant au lieu de conclure « rien ».
+  let erreurs = 0;
+  for (const essai of MOTEURS_GRATUITS) {
+    try { const l = await essai(q); if (l.length) return l; } catch { erreurs++; }
   }
+  if (erreurs === MOTEURS_GRATUITS.length) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
+  return [];
+}
+
+// SearXNG : moteur de recherche open source (AGPL, comme Léo) que tu fais tourner chez toi. Il doit accepter le format JSON.
+export async function chercherSearxng(base, q) {
+  const r = await fetch(`${String(base).replace(/\/+$/, '')}/search?format=json&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(12000) });
+  if (r.status === 403) throw Object.assign(new Error('SearXNG refuse le format JSON'), { json: false });
+  if (!r.ok) throw new Error(`SearXNG a répondu ${r.status}`);
+  const j = await r.json();
+  return (j.results || []).filter(x => /^https?:\/\//i.test(String(x.url || ''))).map(x => ({ titre: x.title, url: x.url, extrait: x.content || '' }));
+}
+
+const ENTETES_DDG = { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 DisLeo' };
+const urlDdg = url => { const u = /uddg=([^&]+)/.exec(url); if (u) url = decodeURIComponent(u[1]); return url.startsWith('//') ? 'https:' + url : url; };
+export function lireDdgHtml(html) {
+  const out = [], re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
+  let m; while ((m = re.exec(html)) && out.length < 12) out.push({ titre: decoder(m[2]), url: urlDdg(m[1]), extrait: decoder(m[3]) });
   return out;
 }
+export function lireDdgLite(html) {
+  const out = [], re = /<a[^>]+href="([^"]+)"[^>]*class=['"]result-link['"][^>]*>([\s\S]*?)<\/a>[\s\S]*?<td[^>]*class=['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/g;
+  let m; while ((m = re.exec(html)) && out.length < 12) out.push({ titre: decoder(m[2]), url: urlDdg(m[1]), extrait: decoder(m[3]) });
+  return out;
+}
+const MOTEURS_GRATUITS = [
+  async q => lireDdgHtml(await (await fetch('https://html.duckduckgo.com/html/', { method: 'POST', headers: ENTETES_DDG, body: 'q=' + encodeURIComponent(q), signal: AbortSignal.timeout(12000) })).text()),
+  async q => lireDdgLite(await (await fetch('https://lite.duckduckgo.com/lite/', { method: 'POST', headers: ENTETES_DDG, body: 'q=' + encodeURIComponent(q), signal: AbortSignal.timeout(12000) })).text()),
+  async q => { // Wikipédia : pas d'actualité fraîche, mais des pages sûres et toujours joignables.
+    const j = await (await fetch(`https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=${encodeURIComponent(q)}`,
+      { headers: { 'User-Agent': 'DisLeo (https://github.com/softech-labs/dis-leo)' }, signal: AbortSignal.timeout(12000) })).json();
+    return (j.query?.search || []).map(x => ({ titre: x.title, url: `https://fr.wikipedia.org/wiki/${encodeURIComponent(x.title.replace(/ /g, '_'))}`, extrait: decoder(x.snippet || '') }));
+  },
+];
 
 export function extrairePhrases(html, mots, max = 4) {
   const texte = decoder(html.replace(/<(script|style|nav|footer|header|noscript)[\s\S]*?<\/\1>/gi, ' '));
@@ -106,11 +130,13 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
     const local = await rechercheLocale(question);
     return { horsLigne: true, mots, resultats: [], local };
   }
-  return enCache('web:' + mots.join(' '), 600_000, async () => {
+  const cle = 'web:' + mots.join(' ');
+  const res = await enCache(cle, 600_000, async () => {
     // Recherche réfléchie : la question telle quelle + une version resserrée sur les mots importants + l'année.
     const annee = new Date().getFullYear();
     const formulations = [...new Set([question, mots.join(' '), `${mots.join(' ')} ${annee}`])].slice(0, 3);
     const vus = new Map();
+    let pannes = 0;
     for (const q of formulations) {
       try {
         for (const r of await moteurWeb(q)) {
@@ -118,8 +144,10 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
           if (!vus.has(cle)) vus.set(cle, { ...r, score: pertinence(r.titre + ' ' + r.extrait, mots) });
           else vus.get(cle).score += 1; // trouvé par plusieurs formulations : plus fiable
         }
-      } catch { /* une formulation qui échoue n'arrête pas les autres */ }
+      } catch { pannes++; /* une formulation qui échoue n'arrête pas les autres */ }
     }
+    // Tous les moteurs ont échoué à chaque formulation : ce n'est pas « rien trouvé », c'est « pas pu chercher ».
+    if (pannes === formulations.length) return { mots, formulations, resultats: [], moteurEnPanne: true };
     // Autant de résultats que de liens essayés à la vérification (MAX_CANDIDATS = 8) : 4 au plus seront gardés.
     const resultats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, MAX_CANDIDATS);
     // Les meilleures pages sont lues en même temps, 15 secondes en tout au plus (une page trop lente est laissée de côté).
@@ -134,6 +162,8 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
     ]).finally(() => clearTimeout(minuteur));
     return { mots, formulations, resultats };
   });
+  if (res.moteurEnPanne) cache.delete(cle); // une panne passagère n'est pas gardée 10 minutes
+  return res;
 }
 
 // Synthèse : par l'IA locale si elle est là (gratuit), sinon les meilleurs extraits.
@@ -145,12 +175,14 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
 // autorises : textes TAPÉS PAR TOI dont les liens restent permis (sans devenir des sources). Rien par défaut :
 // une question écrite par une IA (mission, outil MCP) ne doit pas pouvoir faire passer un lien inventé.
 export { AUCUNE_SOURCE };
+export const MOTEUR_EN_PANNE = 'Je n’ai pas pu chercher sur le web : le moteur de recherche gratuit ne m’a pas répondu (il bloque parfois les robots). Réessaie dans un moment. Pour une recherche plus fiable, tu peux me brancher ton propre moteur (SearXNG ou Brave, gratuit).';
 export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);
     return { texte: `${HORS_LIGNE_WEB} ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}` };
   }
-  if (!res.resultats?.length) return { texte: 'Je n’ai rien trouvé de fiable. Essaie avec d’autres mots, ou plus précis.' };
+  if (res.moteurEnPanne) return { texte: MOTEUR_EN_PANNE };
+  if (!res.resultats?.length) return { texte: 'Ma recherche sur le web n’a rien donné pour cette phrase. Tu peux me donner un sujet plus précis (un nom, un pays, une période), ou un site à regarder.' };
   let verifiees = [];
   try { verifiees = (await verifier(res.resultats)) || []; } catch { verifiees = []; }
   verifiees = verifiees.filter(r => /^https?:\/\//i.test(String(r?.url || ''))).slice(0, MAX_SOURCES);

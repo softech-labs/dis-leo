@@ -144,7 +144,7 @@ async function guidePour(message) {
 // Imports dynamiques : pas de dépendance circulaire au chargement. Tout est remplaçable pour les tests.
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, rediger, chercher, verifier } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, rediger, chercher, verifier } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   rediger ??= async c => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general' });
   chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
@@ -162,7 +162,8 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   }
   let sources = [], recherche = false;
   // « Léo, … » en tête est un appel, pas un mot de la recherche : il est retiré avant de chercher.
-  if (questionMonde(message, { large: true }) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
+  // forcerRecherche : la discussion a déjà reconnu une vraie question (« comment évolue l'IA ? ») : on cherche toujours.
+  if ((forcerRecherche || questionMonde(message, { large: true })) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
   const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (!r) return null;
   const avecSources = r.sources?.length ? { sources: r.sources } : {}; // liens déjà vérifiés, affichés à part par le chat (clé absente sinon)
