@@ -276,6 +276,16 @@ test('un rang n’applique que la carte présentée ; une autre est présentée 
   assert.match(r2.texte, /Il n’y a que 2 décision\(s\)/);
 });
 
+test('un rang sur la carte présentée exige, comme oui/non, que le dernier message de Léo soit cette carte', async () => {
+  const { cartes, session } = preparer([profil(1), profil(2)]);
+  await dire(session, 'salut'); // présente la 1
+  S.ajouter(session, 'lion', 'Voici une réponse qui parle d’autre chose (une page web, par exemple).');
+  const r = await C.traiter('oui pour la 1', session);
+  assert.equal(statut(cartes[0].id), 'attente', 'rien n’est appliqué');
+  assert.match(r.texte, /Voici d’abord cette décision/);
+  assert.equal(r.carte, cartes[0].id);
+});
+
 test('lireReponse : lettres répétées, merci, attends, « oui la suivante », rangs jusqu’à 50', async () => {
   for (const p of ['ouiii', 'okkk', 'ouaiiis', 'ouii', 'oui merci']) assert.deepEqual(C.lireReponse(p), { type: 'decision', decision: 'oui' }, p);
   assert.deepEqual(C.lireReponse('nooon'), { type: 'decision', decision: 'non' });

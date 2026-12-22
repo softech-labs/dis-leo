@@ -86,6 +86,8 @@ export function ipPrivee(ip) {
     const v4 = () => `${m[6] >> 8}.${m[6] & 255}.${m[7] >> 8}.${m[7] & 255}`;
     if (m.slice(0, 5).every(n => n === 0) && m[5] === 0xffff) return ipv4Privee(v4()); // ::ffff:x.x.x.x
     if (m.slice(0, 6).every(n => n === 0)) return true; // ::, ::1 et ::x.x.x.x (ancienne forme) : refusés
+    if (m.slice(0, 4).every(n => n === 0) && m[4] === 0xffff && m[5] === 0) return true; // ::ffff:0:x.x.x.x (::ffff:0:0/96, traduction IPv4)
+    if (m[0] === 0x100 && m[1] === 0 && m[2] === 0 && m[3] === 0) return true; // 100::/64 (adresses à jeter)
     if (m[0] === 0x64 && m[1] === 0xff9b) return true; // 64:ff9b::/96 et 64:ff9b:1::/48 (passerelle vers IPv4)
     if (m[0] === 0x2002) return true; // 2002::/16 (6to4 : cache une adresse IPv4)
     if (m[0] === 0x2001 && (m[1] === 0 || m[1] === 0xdb8)) return true; // Teredo, documentation

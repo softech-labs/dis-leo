@@ -43,8 +43,10 @@ test('sources : construction DOM avec textContent, jamais innerHTML', () => {
 });
 
 test('sources : liens avec target _blank et rel noopener noreferrer', () => {
-  const n = bloc.split("target:'_blank',rel:'noopener noreferrer'").length - 1;
-  assert.equal(n, 2, 'liste + renvois');
+  // Regex tolérantes (espaces, guillemets, ordre des clés) : on vérifie le sens, pas l'écriture exacte.
+  const cible = bloc.match(/target\s*:\s*['"]_blank['"]/g) || [], rel = bloc.match(/rel\s*:\s*['"]noopener noreferrer['"]/g) || [];
+  assert.equal(cible.length, 2, 'liste + renvois : target _blank');
+  assert.equal(rel.length, 2, 'liste + renvois : rel noopener noreferrer');
   assert.ok(!/rel:'noopener'[,}]/.test(bloc));
 });
 
@@ -75,8 +77,10 @@ test('sources : style Dis Léo (variables vert/gris, pas de violet ni de jaune v
 
 test('sources : la popup de l’extension montre aussi les sources de façon sûre', () => {
   const js = lire('extension/popup.js'), page = lire('extension/popup.html');
-  assert.ok(js.includes('function blocSources(sources)') && js.includes("const reponse = r => [el('div', { className: 'bulle', textContent: r.texte }), blocSources(r.sources)];"));
-  assert.equal(js.split('sortie.replaceChildren(...reponse(r));').length - 1, 2, 'page regardée + question libre');
+  assert.match(js, /function\s+blocSources\s*\(\s*sources\s*\)/);
+  // La réponse affichée = la bulle (texte en textContent) suivie du bloc des sources (vérifié par le sens, pas au caractère près).
+  assert.match(js, /const\s+reponse\s*=\s*\(?\s*r\s*\)?\s*=>[\s\S]{0,200}?textContent\s*:\s*r\.texte[\s\S]{0,120}?blocSources\(\s*r\.sources\s*\)/);
+  assert.equal((js.match(/sortie\.replaceChildren\(\s*\.\.\.\s*reponse\(\s*r\s*\)\s*\)/g) || []).length, 2, 'page regardée + question libre');
   assert.ok(js.includes("rel: 'noopener noreferrer'") && js.includes("target: '_blank'"));
   assert.ok(js.includes("x.protocol === 'https:' || x.protocol === 'http:'") && js.includes('ol.children.length >= 4'));
   assert.ok(!/innerHTML/.test(js));

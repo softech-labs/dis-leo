@@ -85,7 +85,7 @@ test('Recherche web hors ligne : Léo le dit et cherche en local', async () => {
   const r = await recherche.rechercheWeb('lettre motivation');
   assert.ok(r.horsLigne);
   const s = await recherche.synthese('lettre motivation', r);
-  assert.match(s.texte, /Pas de connexion/); assert.deepEqual(s.sources, []);
+  assert.match(s.texte, /Pas de connexion/); assert.ok(!('sources' in s)); // contrat : clé absente sans source
 });
 
 test('Extraction : seules les phrases utiles d’une page', () => {

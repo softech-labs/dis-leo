@@ -157,14 +157,14 @@ test('nettoyerReponse : un lien inventé est retiré, un lien vérifié reste', 
   assert.doesNotMatch(t, /invente\.example|faux\.example/);
   assert.match(t, /Voir aussi \(lien retiré : je n’ai pas pu le vérifier\)\./);
   assert.match(t, /Et ce site \(lien retiré : je n’ai pas pu le vérifier\)\./);
-  assert.equal(S.nettoyerReponse('Va sur www.site.org ou https://x.example', []), 'Va sur www.site.org ou (lien retiré : je n’ai pas pu le vérifier)');
+  assert.equal(S.nettoyerReponse('Va sur www.site.org ou https://x.example', []), 'Va sur (lien retiré : je n’ai pas pu le vérifier) ou (lien retiré : je n’ai pas pu le vérifier)', 'www. non vérifié retiré aussi');
 });
 
 test('nettoyerReponse : un renvoi [n] orphelin est retiré, les autres restent', () => {
   const sources = [{ titre: 'A', url: 'https://a.org' }, { titre: 'B', url: 'https://b.org' }];
   assert.equal(S.nettoyerReponse('Un fait [1], un autre [2] et un inventé [3].', sources), 'Un fait [1], un autre [2] et un inventé.');
   assert.equal(S.nettoyerReponse('Rien [1].', []), 'Rien.');
-  assert.equal(S.nettoyerReponse('Numéro gardé [4].', [{ n: 4, titre: 'D', url: 'https://d.org' }]), 'Numéro gardé [4].', 'numéro d’origine respecté');
+  assert.equal(S.nettoyerReponse('Numéro [1], pas [4].', [{ n: 4, titre: 'D', url: 'https://d.org' }]), 'Numéro [1], pas.', 'numérotation par position : un n entrant est ignoré');
 });
 
 test('format pour le chat : { n, titre, url, site } et seulement les sources citées', () => {
@@ -225,8 +225,9 @@ test('synthese sans IA : seulement les extraits des sources vérifiées, aucun l
 
 test('synthese : aucun lien vérifié → phrase honnête, aucune source', async () => {
   const s = await R.synthese('prix du riz', RES); // hors ligne : le vérificateur par défaut ne garde rien
-  assert.equal(s.texte, 'Je n’ai trouvé aucune source que j’ai pu vérifier pour « prix du riz ». Je préfère te le dire plutôt que d’inventer.');
-  assert.deepEqual(s.sources, []);
+  assert.equal(s.texte, S.AUCUNE_SOURCE);
+  assert.equal(R.AUCUNE_SOURCE, S.AUCUNE_SOURCE, 'texte partagé, écrit une seule fois');
+  assert.ok(!('sources' in s)); // contrat : clé absente sans source
 });
 
 test('rechercheWeb : une page de résultat qui mène au réseau local n’est jamais lue', async () => {
@@ -242,7 +243,7 @@ test('rechercheWeb : une page de résultat qui mène au réseau local n’est ja
     assert.ok(demandes.every(u => u.includes('duckduckgo')), 'seul le moteur de recherche est appelé : ' + demandes.join(', '));
     assert.ok(r.resultats.every(x => !x.phrases?.length), 'rien n’a été lu sur le réseau local');
     const s = await R.synthese('secret', r, { verifier: S.verifierSources });
-    assert.deepEqual(s.sources, [], 'aucun lien du réseau local n’est gardé comme source');
+    assert.ok(!('sources' in s), 'aucun lien du réseau local n’est gardé comme source'); // contrat : clé absente sans source
   } finally { globalThis.fetch = avant.fetch; process.env.MANDAT_RESEAU = avant.reseau; }
 });
 

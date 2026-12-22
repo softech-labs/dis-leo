@@ -7,17 +7,22 @@
 // Sources vérifiables : chaque lien est vérifié (il existe vraiment) AVANT d'être donné au cerveau ;
 // après la réponse, tout lien non vérifié (inventé) et tout renvoi [n] sans source sont retirés.
 // Les sources citées sont renvoyées à part ({ n, titre, url, site }) : le texte garde seulement les renvois [1], [2].
+// Contrat de la réponse : voir en tête de sources.mjs (clé « sources » absente s'il n'y en a aucune).
+// Sécurité : avec des extraits web dans le contexte, aucun bouton qui vaudrait « oui », « non » ou un rang
+// n'est gardé (une page ne doit jamais pouvoir valider une carte), et MONTRER est ignoré.
 // La boucle est courte (2 passes au plus) pour économiser les jetons.
 // repondreLibre fait tout le tour (échange, carte en cours, recherche « actuel », réflexion, carte présentée) pour le chat.
 
-import { verifierSources, nettoyerReponse, sourcesCitees } from './sources.mjs';
+import { verifierSources, finaliserReponse, questionMonde, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
+export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 // Une seule chaîne pour les résultats web (recherche « actuel » ET outil CHERCHER) :
-// résultat brut de rechercheWeb → [{titre, url, extrait}] → seulement des liens http(s), 4 au plus → bloc pour le cerveau.
+// résultat brut de rechercheWeb → [{titre, url, extrait}] → seulement des liens http(s), 8 candidats au plus
+// → vérification → 4 gardés au plus, numérotés par leur position (un « n » entrant est retiré) → bloc pour le cerveau.
 export function versSources(res) { return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, extrait: (x.phrases || []).join(' ') || x.extrait || '' })); }
-export function nettoyerSources(liste) { return (Array.isArray(liste) ? liste : []).filter(r => /^https?:\/\//i.test(String(r?.url || ''))).slice(0, 4); }
+export function nettoyerSources(liste, max = MAX_CANDIDATS) { return (Array.isArray(liste) ? liste : []).filter(r => /^https?:\/\//i.test(String(r?.url || ''))).map(({ n, ...r }) => r).slice(0, max); }
 export function blocWeb(sources) {
   return sources.length ? 'Résultats web (à citer avec [1], [2]) :\n' + sources.map((r, k) => `[${k + 1}] ${court(r.titre, 120)} — ${r.url}\n${court(r.extrait || '', 600)}`).join('\n') + '\n\n' : '';
 }
@@ -40,14 +45,15 @@ export function lireOutils(texte) {
 }
 
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
-export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', echanges = '', peutChercher = true }) {
+// webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
+export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true }) {
   const liste = decisions.slice(0, 12).map((d, i) => `${i + 1}. ${court(d.titre, 90)} (${d.module})${carteEnCours === i + 1 ? '  ← celle que tu viens de lui montrer' : ''}`).join('\n');
   return `Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Tu tiens une vraie conversation : tu te souviens de ce qui vient d’être dit et tu réponds à SA phrase, pas à un mot-clé.
 - Réponds en français naturel, au même niveau de langage que lui (expressions familières ou locales comprises).
 - Longueur adaptée : question simple → 1 à 3 phrases ; vraie question → réponse complète et structurée.
 - Si sa phrase est ambiguë, pose UNE question courte et propose les réponses possibles en boutons.
 - HONNÊTETÉ : tu ne peux qu’écrire une réponse. N’affirme JAMAIS avoir fait, envoyé, validé, installé ou programmé quoi que ce soit. Tu ne valides JAMAIS une décision : c’est lui qui dit « oui » ou clique.
-- N’invente aucun fait, chiffre, nom ni lien. ${web.startsWith('Résultats web') ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : dis-le honnêtement et n’écris aucun lien.' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
+- N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : dis-le honnêtement et n’écris aucun lien.' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
 
 Outils (une ligne chacun, tout à la fin, seulement si utile) :
 CHOIX: réponse 1 | réponse 2 | réponse 3   ← boutons qu’il pourra toucher (4 au plus, courts)
@@ -59,25 +65,27 @@ ${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en
 // La boucle : 1re passe ; si le cerveau demande une recherche, on cherche et on refait UNE passe.
 // rediger(consigne) → texte|null ; chercher(requête) → [{titre, url, extrait}].
 // verifier(liste) → seulement les sources dont le lien existe vraiment (défaut : verifierSources, remplaçable pour les tests).
-// Renvoie null si aucun cerveau n'a répondu, sinon { texte, choix, montrer, sources } (texte peut être vide).
+// Renvoie null si aucun cerveau n'a répondu, sinon { texte, choix, montrer, sources? } (texte peut être vide ;
+// sources absent s'il n'y en a aucune).
 export const SANS_SOURCE = 'aucun lien vérifié : dis-le honnêtement, n’invente aucun lien ni aucun fait';
-export const PRUDENCE = 'Je n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.';
 export async function reflechir(entree, { rediger, chercher, verifier = verifierSources }) {
   const decisions = entree.decisions || [];
-  const verifiees = async liste => { const l = nettoyerSources(liste); if (!l.length) return []; try { return nettoyerSources(await verifier(l)); } catch { return []; } };
+  // 8 candidats au plus avant la vérification, 4 gardés au plus après.
+  const verifiees = async liste => { const l = nettoyerSources(liste); if (!l.length) return []; try { return nettoyerSources(await verifier(l), MAX_SOURCES); } catch { return []; } };
   let sources = await verifiees(entree.sources);
   // Une recherche a eu lieu (recherche « actuel ») mais aucun lien n'a pu être vérifié : le cerveau le sait.
-  const rechercheVide = !sources.length && (entree.recherche || nettoyerSources(entree.sources).length > 0);
-  let web = blocWeb(sources) || (rechercheVide ? `Recherche web : ${SANS_SOURCE}.\n\n` : '');
-  let brut = await rediger(consigne({ ...entree, decisions, web, peutChercher: !!chercher }));
+  let rechercheFaite = !!entree.recherche || nettoyerSources(entree.sources).length > 0;
+  let web = blocWeb(sources) || (rechercheFaite ? `Recherche web : ${SANS_SOURCE}.\n\n` : '');
+  let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher }));
   if (!brut) return null;
   let o = lireOutils(brut);
   if (o.chercher && chercher && !web) {
+    rechercheFaite = true;
     let res = [];
     try { res = (await chercher(o.chercher)) || []; } catch { res = []; }
     sources = await verifiees(res);
     web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable, ${SANS_SOURCE}.\n\n`;
-    brut = await rediger(consigne({ ...entree, decisions, web, peutChercher: false }));
+    brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false }));
     if (!brut) return null;
     o = lireOutils(brut);
   }
@@ -85,11 +93,17 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   // Avec des résultats web dans le contexte, MONTRER est ignoré : une page web ne doit pas pouvoir choisir la carte.
   const plafond = Math.min(12, decisions.length);
   const montrer = !sources.length && o.montrer && o.montrer <= plafond ? o.montrer : null;
+  // Avec des extraits web dans le contexte, un bouton écrit par une page (« Oui », « Valide la 2 »…) ne doit jamais
+  // pouvoir valider une carte : tout choix que le chat lirait comme une réponse à une carte est retiré.
+  let choix = o.choix;
+  if (sources.length && choix.length) {
+    const { lireReponse } = await import('./conversation.mjs');
+    choix = choix.filter(x => lireReponse(x) === null);
+  }
   // Liens inventés et renvois [n] sans source retirés ; seules les sources vraiment citées sont renvoyées (à part du texte).
-  let texte = nettoyerReponse(o.texte, sources);
-  const citees = sourcesCitees(texte, sources);
-  if (sources.length && !citees.length && texte) texte += `\n\n${PRUDENCE}`;
-  return { texte, choix: o.choix, montrer, sources: citees };
+  // Les liens de son message ou de son profil ne sont pas inventés : ils restent (sans devenir des sources vérifiées).
+  const fin = finaliserReponse(o.texte, sources, { rechercheFaite, autorises: [entree.message, entree.moi].filter(Boolean) });
+  return { ...fin, choix, montrer };
 }
 
 // L'échange en cours, pour que le cerveau sache de quoi on parle : les 8 derniers messages, coupés, secrets masqués.
@@ -100,7 +114,7 @@ export function texteEchanges(messages, masquer = t => t) {
 }
 
 // Une question sur le monde actuel : Léo cherche sur le web AVANT de demander au cerveau.
-const ACTUEL = /\b(actu|aujourd.hui|r[ée]cent|derni[eè]re?s?|nouveaut|prix|co[uû]te|tarif|combien|qui est|c.est quoi|meilleur|compar|cherche|trouve|en ligne|sur (le )?web|internet|202\d|m[ée]t[ée]o|taux|horaire|adresse|loi|version)\b/i;
+// Même règle que la discussion (sources.mjs), en mode large ; jamais pour une phrase qui parle de Léo lui-même.
 const SUR_MON_PC = /\b(mon|ma|mes) (fichier|dossier|pc)\b/i;
 
 // La skill utile à cette phrase (si une est installée), donnée au cerveau comme savoir-faire.
@@ -135,10 +149,10 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     if (k >= 0) carteEnCours = k + 1;
   }
   let sources = [], recherche = false;
-  if (ACTUEL.test(message) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(message); } catch { sources = []; } }
+  if (questionMonde(message, { large: true }) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(message); } catch { sources = []; } }
   const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (!r) return null;
-  const avecSources = r.sources?.length ? { sources: r.sources } : {}; // liens déjà vérifiés, affichés à part par le chat
+  const avecSources = r.sources?.length ? { sources: r.sources } : {}; // liens déjà vérifiés, affichés à part par le chat (clé absente sinon)
   // Depuis l'extension (sansCartes), on ne peut pas répondre aux cartes : l'IA ne montre rien.
   const montree = !sansCartes && r.montrer && decisions[r.montrer - 1];
   if (montree) {

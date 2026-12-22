@@ -64,8 +64,8 @@ test('reflechir : recherche ratée → le cerveau est prévenu qu’il n’a pas
   });
   assert.match(consignes[1], /aucun résultat utilisable/);
   assert.match(consignes[1], /aucun lien vérifié : dis-le honnêtement/);
-  assert.equal(r.texte, 'Je n’ai pas trouvé de source fiable.');
-  assert.deepEqual(r.sources, []);
+  assert.equal(r.texte, 'Je n’ai pas trouvé de source fiable.\n\nJe n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer.', 'recherche faite, 0 lien vérifié → phrase honnête fixe ajoutée');
+  assert.ok(!('sources' in r)); // contrat : clé absente sans source
 });
 
 test('reflechir : pas de cerveau disponible → null (le chat garde son repli honnête)', async () => {
@@ -216,7 +216,7 @@ test('reflechir : par défaut, hors ligne, aucun lien n’est vérifié → le c
   assert.doesNotMatch(vu, /vivant\.org|mort\.org/, 'rien de non vérifié ne part au cerveau');
   assert.doesNotMatch(r.texte, /https?:/, 'le lien inventé est retiré');
   assert.doesNotMatch(r.texte, /\[1\]/);
-  assert.deepEqual(r.sources, []);
+  assert.ok(!('sources' in r)); // contrat : clé absente sans source
 });
 
 test('reflechir : recherche « actuel » faite mais vide → consigne honnête, pas de nouvelle recherche', async () => {
@@ -229,14 +229,14 @@ test('reflechir : recherche « actuel » faite mais vide → consigne honnête, 
 test('reflechir : sources vérifiées données mais aucune citée → phrase de prudence', async () => {
   const r = await reflechir({ message: 'x', sources: SRC }, { rediger: async () => 'Réponse sans renvoi.', verifier: tout });
   assert.equal(r.texte, 'Réponse sans renvoi.\n\nJe n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.');
-  assert.deepEqual(r.sources, []);
+  assert.ok(!('sources' in r)); // contrat : clé absente sans source
 });
 
 test('reflechir : sans recherche, un lien écrit de mémoire par le cerveau est retiré', async () => {
   const r = await reflechir({ message: 'salut' }, { rediger: async () => 'Va voir [le site](https://faux.example/a) ou https://autre.example.', chercher: null });
   assert.doesNotMatch(r.texte, /https?:/);
   assert.match(r.texte, /le site \(lien retiré/);
-  assert.deepEqual(r.sources, []);
+  assert.ok(!('sources' in r)); // contrat : clé absente sans source
 });
 
 test('repondreLibre : carte présentée sans recherche → pas de clé sources (un renvoi [1] sans source ne crée rien)', async () => {
