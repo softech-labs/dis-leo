@@ -14,8 +14,10 @@ export const MODES = {
   reviser: { nom: 'Réviser', resume: 'Je t’interroge sur tes fiches et je te les repose au bon moment.', skill: 'reviser' },
   rechercher: { nom: 'Rechercher', resume: 'Je ne réponds qu’avec des sources vérifiées, citées une par une.', skill: 'recherche-fiable' },
 };
+// Un nom de mode connu : jamais un nom hérité de JavaScript (« constructor », « toString »…).
+export const estMode = cle => typeof cle === 'string' && Object.hasOwn(MODES, cle);
 export const liste = () => Object.entries(MODES).map(([cle, m]) => ({ cle, nom: m.nom, resume: m.resume }));
-export const nomDe = cle => MODES[cle]?.nom || null;
+export const nomDe = cle => estMode(cle) ? MODES[cle].nom : null;
 
 // Les règles ajoutées à la consigne du cerveau dans chaque mode.
 const REGLES = {
@@ -38,7 +40,7 @@ const REGLES = {
 - N’ajoute rien de mémoire.`,
 };
 const OUTIL_FICHE = '\nFICHE: question :: réponse   ← une fiche de révision à lui proposer (3 au plus, seulement pour une notion importante)';
-export function reglesMode(cle) { return REGLES[cle] ? `${REGLES[cle]}\n\n` : ''; }
+export function reglesMode(cle) { return estMode(cle) ? `${REGLES[cle]}\n\n` : ''; }
 export function outilFiche(cle) { return cle === 'apprendre' || cle === 'reviser' ? OUTIL_FICHE : ''; }
 export const peutFiches = cle => cle === 'apprendre' || cle === 'reviser';
 
@@ -50,18 +52,18 @@ export function lireCommandeMode(texte) {
   const t = sansAccents(texte).trim().replace(/^(?:leo|stp|s'il te plait)[ ,]+/, '').replace(/[ ,]*(?:stp|s'il te plait|svp)$/, '').replace(/[\s.!]+$/, '');
   if (/^(?:quitte|sors? du|arrete|desactive|coupe|enleve|retire|stop)(?:\s+le)?\s+mode(?:\s+\w+)?$|^(?:reviens?|repasse|retour)\s+(?:en\s+|au\s+)?mode\s+normal$/.test(t)) return 'normal';
   const m = /^(?:(?:passe|mets[- ]toi|bascule|active|lance|utilise|on passe|je veux le|prends le)\s+(?:en\s+|au\s+|le\s+|sur le\s+)?)?mode\s+([a-z]+)$/.exec(t);
-  if (m && CLES[m[1]]) return CLES[m[1]];
+  if (m && Object.hasOwn(CLES, m[1])) return CLES[m[1]];
   return null;
 }
-const QUELS_MODES = /^(?:quels?|c'est quoi (?:les|tes)|montre(?:-moi)? (?:les|tes)|liste (?:les|tes))\s+modes?(?:\s+(?:as[- ]tu|tu as|existent|de leo))?\s*\??$|^(?:quel est (?:le|ton) |dans quel )?mode(?: actuel| en cours)?\s*\?$/;
+const QUELS_MODES = /^(?:quels?(?:\s+sont)?(?:\s+(?:les|tes))?|c'est quoi (?:les|tes)|montre(?:-moi)? (?:les|tes)|liste (?:les|tes))\s+modes?(?:\s+(?:as[- ]tu|tu as|existent|de leo))?\s*\??$|^(?:quel est (?:le|ton) |dans quel )?mode(?: actuel| en cours)?\s*\?$/;
 const FICHE = /^\s*(?:(?:ajoute|cree|cree-moi|fais|nouvelle|note)\s+)?(?:une\s+|la\s+|cette\s+)?fiche(?:\s+de\s+revision)?\s*:\s*(.+)$/is;
 const GARDER = /^\s*(?:oui[ ,]*)?(?:garde|garder|enregistre|ajoute)(?:[- ]les)?(?:\s+(?:ces|les|mes|tes)\s+(?:\d+\s+)?fiches?)?(?:\s*\(\d+\))?\s*[.!]*\s*$/i;
 const INTERROGE = /^(?:interroge[- ]moi|fais[- ]moi reviser|revise avec moi|on revise|teste[- ]moi|quiz(?:z)?|lance (?:un|le) quiz|pose[- ]moi (?:des|une) questions?)(?:\s+(?:sur|en)\s+(.+?))?\s*[.!?]*$/;
 const MES_FICHES = /^(?:(?:montre|affiche|liste|vois)(?:[- ]moi)?\s+)?(?:mes|tes|les) fiches(?: de revision)?\s*[?.!]*$|^combien (?:de|j'ai de) fiches/;
 const EXPORTER = /^(?:exporte|exporter|sauvegarde|envoie)\s+(?:mes|les|tes) fiches(?:\s+(?:vers|pour|dans|sur)\s+anki)?\s*[.!]*$|^(?:mes )?fiches (?:vers|pour) anki\s*[.!]*$/;
-const ARRETE = /^(?:arrete|stop|stoppe|fini|termine|c'est bon|ca suffit|pause|on arrete)(?:\s+(?:le quiz|la revision|les questions|de reviser|pour aujourd'hui|merci))?\s*[.!]*$/;
+const ARRETE = /^(?:arrete|stop|stoppe|fini|termine|ca suffit|pause|on arrete)(?:\s+(?:le quiz|la revision|les questions|de reviser|pour aujourd'hui|merci))?\s*[.!]*$/;
 const JE_SAIS_PAS = /^(?:je (?:ne )?sais pas|j'sais pas|chais pas|aucune idee|je ne me souviens (?:pas|plus)|joker|montre(?:-moi)? la reponse|la reponse)\s*[.!?]*$/;
-const NOTES = [[1, /^(?:1|a revoir|revoir|rate|faux|oublie|je ne savais pas|je savais pas)$/], [2, /^(?:2|difficile|dur|bof|presque)$/], [3, /^(?:3|bien|juste|ok|bon)$/], [4, /^(?:4|facile|trop facile|easy)$/]];
+const NOTES = [[1, /^(?:1|a revoir|revoir|rate|faux|oublie|je ne savais pas|je savais pas)$/], [2, /^(?:2|difficile|dur|bof|presque)$/], [3, /^(?:3|bien|juste|ok|bon|c'est bon)$/], [4, /^(?:4|facile|trop facile|easy)$/]];
 export const BOUTONS_NOTE = ['À revoir', 'Difficile', 'Bien', 'Facile'];
 export function lireNote(texte) {
   const t = sansAccents(texte).trim().replace(/[\s.!]+$/, '');
@@ -69,10 +71,17 @@ export function lireNote(texte) {
   return null;
 }
 
+// Une phrase qui serait lue comme une commande des modes ou des fiches : un bouton écrit par une page web
+// (via le cerveau) ne doit pas pouvoir la proposer (voir le filtre des choix dans reflexion.mjs).
+export function estCommande(texte) {
+  const t = sansAccents(texte).trim().replace(/[\s.!]+$/, '');
+  return !!lireCommandeMode(texte) || FICHE.test(String(texte || '')) || GARDER.test(t) || EXPORTER.test(t) || INTERROGE.test(t) || lireNote(texte) !== null || ARRETE.test(t) || JE_SAIS_PAS.test(t);
+}
+
 // Le mode actif d'une discussion (null = normal).
 export async function modeDe(id) {
   if (!id) return null;
-  try { const S = await import('./sessions.mjs'); const m = S.conversation(id).mode; return MODES[m] ? m : null; } catch { return null; }
+  try { const S = await import('./sessions.mjs'); const m = S.conversation(id).mode; return estMode(m) ? m : null; } catch { return null; }
 }
 
 function texteQuestion(f, reste) {
@@ -94,7 +103,7 @@ const plusRien = (sujet) => {
 // Tout ce qui touche aux modes et aux fiches, avant le reste de la discussion.
 // Renvoie une réponse du chat, ou null si le message n'est pas pour les modes.
 // cerveau : une fonction (async) qui dit si un cerveau peut répondre ; appelée seulement quand il le faut.
-export async function traiter(message, id, { cerveau = async () => false } = {}) {
+export async function traiter(message, id, { cerveau = async () => false, carteVisee } = {}) {
   if (!id) return null;
   const S = await import('./sessions.mjs');
   const brut = String(message || '').trim();
@@ -116,17 +125,19 @@ export async function traiter(message, id, { cerveau = async () => false } = {})
       return { texte: `Mode réviser. ${plusRien()}\nTu peux aussi me demander : « interroge-moi sur les fractions », et je te pose des questions de contrôle.`, humeur: 'explique' };
     }
     if (cmd === 'apprendre') return { texte: `Mode apprendre : ${m.resume.charAt(0).toLowerCase() + m.resume.slice(1)} Qu’est-ce que tu veux apprendre ? Dis-moi aussi ce que tu sais déjà du sujet.`, humeur: 'question' };
-    return { texte: `Mode rechercher : ${m.resume.charAt(0).toLowerCase() + m.resume.slice(1)} Si je ne trouve aucune source fiable, je te le dis au lieu de répondre de mémoire. Quelle est ta question ?`, humeur: 'question' };
+    return { texte: `Mode rechercher : ${m.resume.charAt(0).toLowerCase() + m.resume.slice(1)} Chacune de tes questions part au moteur de recherche (tes clés et mots de passe sont retirés avant). Si je ne trouve aucune source fiable, je te le dis au lieu de répondre de mémoire. Quelle est ta question ?`, humeur: 'question' };
   }
   if (QUELS_MODES.test(t)) {
-    const actif = MODES[conv.mode] ? conv.mode : null;
+    const actif = estMode(conv.mode) ? conv.mode : null;
     return { texte: `${actif ? `Tu es en mode ${MODES[actif].nom.toLowerCase()}.` : 'Tu es en mode normal.'} Mes modes :\n${liste().map(x => `• ${x.nom} : ${x.resume}`).join('\n')}\n\nDis par exemple « mode apprendre », et « mode normal » pour revenir.`,
       choix: ['Mode apprendre', 'Mode réviser', 'Mode rechercher', 'Mode normal'].filter(x => !actif || !x.toLowerCase().includes(MODES[actif].nom.toLowerCase())).slice(0, 3), humeur: 'explique' };
   }
 
   // 2. Une révision en cours : sa réponse, puis sa note.
-  const rev = conv.revision;
-  if (rev && Date.now() - (rev.quand || 0) < 60 * 60e3) {
+  // Un clic sur un bouton de carte (carteVisee) n'est jamais une réponse de révision : il va à sa carte.
+  const rev = carteVisee ? null : conv.revision;
+  if (rev && Date.now() - (rev.quand || 0) >= 60 * 60e3) S.majConversation(id, { revision: null }); // révision oubliée
+  else if (rev) {
     if (ARRETE.test(t)) {
       S.majConversation(id, { revision: null });
       const b = R.bilan();
@@ -140,6 +151,8 @@ export async function traiter(message, id, { cerveau = async () => false } = {})
       return { texte: `${sait ? `Ta réponse : « ${brut.slice(0, 300)} »\n` : ''}La réponse de ta fiche : ${f.reponse}\n\nComment c’était pour toi ?`, choix: BOUTONS_NOTE, humeur: 'explique' };
     } else {
       const n = lireNote(brut);
+      // Une vraie phrase ou une question à l'étape de la note : il passe à autre chose, la révision s'arrête.
+      if (!n && (brut.split(/\s+/).length > 4 || /\?\s*$/.test(brut))) { S.majConversation(id, { revision: null }); return null; }
       if (!n) return { texte: 'Note-toi avec un des quatre boutons : À revoir, Difficile, Bien ou Facile. (Ou dis « arrête ».)', choix: BOUTONS_NOTE, humeur: 'question' };
       const apres = R.noter(f.id, n);
       const quand = n === 1 ? 'Je te la repose tout à l’heure.' : `Prochaine révision dans ${apres.jours} jour${apres.jours > 1 ? 's' : ''}.`;
@@ -165,7 +178,8 @@ export async function traiter(message, id, { cerveau = async () => false } = {})
   }
   const iq = INTERROGE.exec(t);
   if (iq) {
-    const sujet = iq[1] ? brut.slice(-iq[1].length).replace(/[.!?]+$/, '').replace(/^(?:les?|la|l['’]|des|du|de la)\s*/i, '').trim() || undefined : undefined;
+    // Le sujet relu dans la phrase d'origine (accents gardés), sans la ponctuation de fin ni l'article.
+    const sujet = iq[1] ? (/\s(?:sur|en)\s+(.+?)\s*[.!?]*$/i.exec(brut)?.[1] || '').replace(/^(?:les?|la|l['’]|des|du|de la)\s*/i, '').trim() || undefined : undefined;
     const q = poserSuivante(S, id, sujet);
     if (q) return q;
     // Pas de fiche sur ce sujet : en mode réviser avec un cerveau, il pose des questions de contrôle (consigne du mode).
@@ -181,7 +195,7 @@ export async function traiter(message, id, { cerveau = async () => false } = {})
   if (EXPORTER.test(t)) {
     const e = R.exporterAnki();
     if (!e) return { texte: plusRien(), humeur: 'explique' };
-    return { texte: `J’ai écrit tes ${e.nombre} fiche(s) dans un fichier texte que Anki sait importer (Fichier > Importer) :\n${e.chemin}\nRien n’a été envoyé : le fichier reste sur ton PC.`, fichiers: [{ nom: basename(e.chemin), chemin: e.chemin, type: 'texte', taille: e.taille, modifie: Date.now(), dossier: dirname(e.chemin) }], humeur: 'joie' };
+    return { texte: `J’ai écrit tes ${e.nombre} fiche(s) dans un fichier texte qu’Anki sait importer (Fichier > Importer) :\n${e.chemin}\nRien n’a été envoyé : le fichier reste sur ton PC.`, fichiers: [{ nom: basename(e.chemin), chemin: e.chemin, type: 'texte', taille: e.taille, modifie: Date.now(), dossier: dirname(e.chemin) }], humeur: 'joie' };
   }
   return null;
 }

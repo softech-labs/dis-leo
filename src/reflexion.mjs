@@ -14,7 +14,7 @@
 // La boucle est courte (2 passes au plus) pour économiser les jetons.
 // repondreLibre fait tout le tour (échange, carte en cours, recherche « actuel », réflexion, carte présentée) pour le chat.
 
-import { reglesMode, outilFiche, peutFiches, MODES } from './modes.mjs';
+import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
 import { verifierSources, finaliserReponse, questionMonde, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
@@ -114,7 +114,8 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   if (sources.length && choix.length) {
     const { lireReponse } = await import('./conversation.mjs');
     const { detecterLecon } = await import('./memoire.mjs');
-    choix = choix.filter(x => lireReponse(x) === null && !detecterLecon(x) && !BOUTON_MEMOIRE.test(x));
+    // Séance 27 : ni commande de mode, ni « garde ces fiches », ni note de révision écrite par une page.
+    choix = choix.filter(x => lireReponse(x) === null && !detecterLecon(x) && !BOUTON_MEMOIRE.test(x) && !estCommande(x));
   }
   choix = choix.slice(0, NB_CHOIX);
   // Liens inventés et renvois [n] sans source retirés ; seules les sources vraiment citées sont renvoyées (à part du texte).
@@ -139,7 +140,7 @@ const SUR_MON_PC = /\b(mon|ma|mes) (fichier|dossier|pc)\b/i;
 async function guidePour(message, mode = null) {
   try {
     const A = await import('./modules/atelier.mjs');
-    const duMode = MODES[mode]?.skill && A.skills().find(x => x.nom === MODES[mode].skill);
+    const duMode = estMode(mode) && A.skills().find(x => x.nom === MODES[mode].skill);
     const sk = duMode || A.skillPour(message); if (!sk) return '';
     (await import('./skills.mjs')).noterUsage(sk.nom);
     return `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`;
@@ -168,7 +169,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   }
   // Séance 27 : le mode de la discussion (apprendre, réviser, rechercher), sauf s'il est donné.
   if (mode === undefined) { try { mode = id ? S.conversation(id).mode : null; } catch { mode = null; } }
-  if (!MODES[mode]) mode = null;
+  if (!estMode(mode)) mode = null;
   if (mode === 'rechercher') forcerRecherche = true;
   if (guide === undefined) guide = await guidePour(message, mode);
   let sources = [], recherche = false;

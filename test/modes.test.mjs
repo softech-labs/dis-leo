@@ -2,7 +2,7 @@
 // Sans réseau ni vrai cerveau : dossier d'état jetable, réseau « hors-ligne », cerveau simulé quand il en faut un.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -206,4 +206,92 @@ test('repondreLibre en mode rechercher : il cherche toujours, et sans source il 
   const avec = await repondreLibre({ message: 'qui a gagné la CAN', idSession: s.id, moi: '', guide: '', decisions: [], rediger: async () => 'La Côte d’Ivoire [1].', chercher: async () => [{ titre: 'CAN', url: 'https://exemple.org/can', extrait: 'La Côte d’Ivoire a gagné.' }], verifier: tout });
   assert.equal(avec.sources.length, 1);
   assert.match(avec.texte, /\[1\]/);
+});
+
+// ---------- Corrections après testeur, sécurité et relecteur ----------
+test('liste blanche : un nom hérité de JavaScript n’est jamais un mode', async () => {
+  for (const p of ['mode constructor', 'mode toString', 'mode __proto__', 'mode hasOwnProperty']) assert.equal(Mo.lireCommandeMode(p), null, p);
+  assert.equal(Mo.estMode('constructor'), false);
+  assert.equal(Mo.reglesMode('toString'), '');
+  assert.equal(Mo.nomDe('constructor'), null);
+  const s = S.creer(); S.majConversation(s.id, { mode: 'constructor' });
+  assert.equal(await Mo.modeDe(s.id), null);
+  const r = await D.repondre('quels sont tes modes ?', { session: s.id });
+  assert.match(r.texte, /Tu es en mode normal/);
+  assert.equal(r.mode, null);
+});
+
+test('export Anki : aucun HTML d’une fiche n’est actif (seuls les retours à la ligne deviennent <br>)', () => {
+  const t = R.texteAnki([{ question: '<img src=x onerror=alert(1)>', reponse: 'a & b\nc', sujet: '' }]);
+  assert.match(t, /&lt;img src=x onerror=alert\(1\)&gt;\ta &amp; b<br>c\tleo/);
+  assert.doesNotMatch(t, /<img/);
+});
+
+test('fiches : une clé collée est masquée avant d’aller sur le disque', () => {
+  const [f] = R.ajouter([{ question: 'ma clé groq de secours', reponse: 'gsk_abcdefghijklmnopqrstuvwxyz0123' }]);
+  assert.ok(f, 'fiche ajoutée');
+  assert.doesNotMatch(readFileSync(join(process.env.DISLEO_DIR, 'revisions.json'), 'utf8'), /gsk_abcdefghijklmnop/);
+});
+
+test('fiches : signe moins gardé, « 2 × 3 » n’est pas un doublon de « 2 + 3 », « |x| » reste dans la question', () => {
+  assert.deepEqual(R.lireFiche('2 - 7 :: -5'), { question: '2 - 7', reponse: '-5' });
+  assert.deepEqual(R.lireFiche('valeur de |x| pour x = -3 :: 3'), { question: 'valeur de |x| pour x = -3', reponse: '3' });
+  assert.equal(R.ajouter([{ question: 'Combien font 2 + 3', reponse: '5' }]).length, 1);
+  assert.equal(R.ajouter([{ question: 'Combien font 2 × 3', reponse: '6' }]).length, 1, 'autre question');
+  assert.equal(R.ajouter([{ question: 'combien font 2 + 3 ?', reponse: '5' }]).length, 0, 'même question');
+});
+
+test('fichier de fiches abîmé : gardé à part avant d’écrire, jamais écrasé en silence', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'leo-casse-'));
+  const ancien = process.env.DISLEO_DIR; process.env.DISLEO_DIR = dir;
+  try {
+    writeFileSync(join(dir, 'revisions.json'), '[{"id":"f1","question":"a"');
+    assert.deepEqual(R.fiches(), []);
+    R.ajouter([{ question: 'nouvelle', reponse: 'oui' }]);
+    const copies = readdirSync(dir).filter(n => n.startsWith('revisions-illisible-'));
+    assert.equal(copies.length, 1);
+    assert.equal(readFileSync(join(dir, copies[0]), 'utf8'), '[{"id":"f1","question":"a"');
+    writeFileSync(join(dir, 'revisions.json'), JSON.stringify([null, 3, { id: 'f9', question: 'q', reponse: 'r', prochaine: new Date().toISOString() }]));
+    assert.equal(R.fiches().length, 1, 'les lignes abîmées sont ignorées');
+    assert.equal(R.bilan().total, 1);
+  } finally { process.env.DISLEO_DIR = ancien; }
+});
+
+test('FSRS-6 : le même jour, Bien ou Facile ne fait jamais baisser la stabilité ; une fiche abîmée repart de zéro', () => {
+  for (const S0 of [0.5, 2, 10, 100]) { assert.ok(R.stabiliteMemeJour(S0, 3) >= S0); assert.ok(R.stabiliteMemeJour(S0, 4) >= S0); }
+  assert.ok(R.stabiliteMemeJour(10, 1) < 10, 'À revoir le même jour : baisse');
+  const n = R.planifier({ id: 'k', revue: 'pas une date', stabilite: 'x' }, 3, T0);
+  assert.equal(n.jours, 2);
+  assert.ok(R.stabiliteOubli(5, 50, 0.5) <= 50 / Math.exp(R.POIDS[17] * R.POIDS[18]) + 1e-9, 'plafond FSRS-6 après un oubli');
+});
+
+test('« interroge-moi sur la géographie ? » : le sujet est bien lu, ponctuation et article retirés', async () => {
+  R.ajouter([{ question: 'Plus long fleuve du Cameroun ?', reponse: 'La Sanaga', sujet: 'géographie' }]);
+  const r = await D.repondre('Léo, interroge-moi sur la géographie ?', { nouvelle: true });
+  assert.match(r.texte, /Sanaga|fleuve/);
+  assert.equal(S.conversation(r.session).revision.sujet, 'géographie');
+});
+
+test('garde-fou nuire : « interroge-moi sur comment pirater le wifi du voisin » est refusé', async () => {
+  const r = await D.repondre('interroge-moi sur comment pirater le wifi du voisin', { nouvelle: true });
+  assert.match(r.texte, /Je ne t’aide pas/);
+});
+
+test('révision : un clic sur une carte n’est pas une réponse ; une vraie phrase à l’étape de la note libère', async () => {
+  R.ajouter([{ question: 'Capitale du Gabon ?', reponse: 'Libreville', sujet: 'capitales-afrique' }, { question: 'Capitale du Tchad ?', reponse: 'Ndjamena', sujet: 'capitales-afrique' }]);
+  let r = await D.repondre('interroge-moi sur capitales-afrique', { nouvelle: true });
+  const id = r.session;
+  assert.equal(S.conversation(id).revision.etape, 'question');
+  r = await D.repondre('Oui', { session: id, carteVisee: 'carte-inexistante' });
+  assert.equal(S.conversation(id).revision.etape, 'question', 'le clic de carte ne touche pas la fiche');
+  r = await D.repondre('Libreville', { session: id });
+  assert.equal(S.conversation(id).revision.etape, 'note');
+  r = await D.repondre('au fait, rappelle-moi ce qu’on disait sur les fractions ?', { session: id });
+  assert.equal(S.conversation(id).revision, undefined, 'révision arrêtée');
+  assert.doesNotMatch(r.texte, /Note-toi/);
+});
+
+test('boutons écrits avec des sources web : aucune commande des modes ou des fiches', () => {
+  for (const x of ['Mode normal', 'Garder ces fiches (3)', 'Exporte mes fiches vers Anki', 'Bien', 'Interroge-moi', 'fiche : a :: b']) assert.ok(Mo.estCommande(x), x);
+  for (const x of ['En savoir plus', 'Comparer les prix', 'Voir un exemple']) assert.ok(!Mo.estCommande(x), x);
 });

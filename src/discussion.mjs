@@ -536,12 +536,15 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   if (r?.nouvelleSession && r.session) { id = r.session; S.changerEnCours(id); }
   // Séance 27 : des fiches proposées par le cerveau (modes apprendre et réviser) attendent ton « garde ces fiches ».
   if (r?.fichesProposees?.length) {
-    const { fichesProposees, ...reste } = r;
+    const { fichesProposees: brutes, ...reste } = r;
+    // Une clé collée par erreur ne part pas dans le fichier de la discussion.
+    const fichesProposees = brutes.map(f => ({ question: M.masquer(f.question), reponse: M.masquer(f.reponse) }));
     S.majConversation(id, { fichesProposees });
     const bouton = `Garder ces fiches (${fichesProposees.length})`;
     r = { ...reste, texte: `${reste.texte || ''}\n\nFiches de révision proposées :\n${fichesProposees.map(f => `• ${f.question} → ${f.reponse}`).join('\n')}`.trim(),
       choix: [...(reste.choix || []).slice(0, 3), bouton] };
   }
+  else if (S.conversation(id).fichesProposees) S.majConversation(id, { fichesProposees: null }); // propositions d'un autre tour : périmées
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
@@ -559,9 +562,10 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
-    const mode = S.conversation(id).mode || null;
-    r = { ...r, session: id, titre: s.titre, mode, ...(mode ? { modeNom: (await import('./modes.mjs')).nomDe(mode) } : {}) };
+    r = { ...r, session: id, titre: s.titre };
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
+  // Séance 27 : le mode actif part avec CHAQUE réponse (même si l'enregistrement a échoué) : la pastille dit vrai.
+  try { const Mo = await import('./modes.mjs'); const mode = await Mo.modeDe(id); r = { ...r, mode, ...(mode ? { modeNom: Mo.nomDe(mode) } : {}) }; } catch {}
   return r;
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
@@ -576,8 +580,11 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   }
   if (jointes.length) return repondrePieces(message, jointes);
   // Séance 27 : les modes (apprendre, réviser, rechercher) et les fiches de révision, voir modes.mjs.
+  // Les garde-fous passent avant : une demande de payer ou de nuire va toujours à repondreBrut, qui la refuse.
   let rm = null;
-  try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo }); } catch (e) { noterErreur('modes', e); }
+  if (!demandeNuisible(message) && !lireOrdrePayer(message)) {
+    try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo, carteVisee: sansCartes ? undefined : carteVisee }); } catch (e) { noterErreur('modes', e); }
+  }
   if (rm?.aReflechir) {
     // « Interroge-moi sur les fractions » sans fiche sur ce sujet : le cerveau pose des questions de contrôle (mode réviser).
     rm = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, mode: 'reviser' }).catch(() => null);

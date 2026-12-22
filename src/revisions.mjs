@@ -5,9 +5,10 @@
 //
 // Une fiche : { id, question, reponse, sujet, cree, prochaine, stabilite, difficulte, revue, fois, oublis }.
 // Notes : 1 = À revoir, 2 = Difficile, 3 = Bien, 4 = Facile (comme Anki).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lireJson, ecrireJson, dossier } from './store.mjs';
+import { masquer } from './memoire.mjs';
 
 const FICHIER = 'revisions.json';
 const JOUR = 864e5;
@@ -26,27 +27,36 @@ export function rappel(t, S) { return Math.pow(1 + FACTEUR * Math.max(0, t) / S,
 // Nombre de jours avant la prochaine révision (au moins 1, au plus 10 ans).
 export function intervalle(S, r = RETENTION) { return borne(Math.round(S / FACTEUR * (Math.pow(r, -1 / DECLIN) - 1)), 1, 3650); }
 export function stabiliteDepart(G) { return Math.max(w[G - 1], S_MIN); }
-export function difficulteDepart(G) { return borne(w[4] - Math.exp(w[5] * (G - 1)) + 1, 1, 10); }
+const difficulteBrute = G => w[4] - Math.exp(w[5] * (G - 1)) + 1;
+export function difficulteDepart(G) { return borne(difficulteBrute(G), 1, 10); }
 export function nouvelleDifficulte(D, G) {
   const d1 = D + (-w[6] * (G - 3)) * (10 - D) / 9; // amortissement linéaire
-  return borne(w[7] * difficulteDepart(4) + (1 - w[7]) * d1, 1, 10); // retour vers la moyenne
+  return borne(w[7] * difficulteBrute(4) + (1 - w[7]) * d1, 1, 10); // retour vers la moyenne (D0(4) sans borne, comme FSRS-6)
 }
 export function stabiliteReussite(D, S, R, G) {
   const dur = G === 2 ? w[15] : 1, facile = G === 4 ? w[16] : 1;
   return Math.max(S * (1 + Math.exp(w[8]) * (11 - D) * Math.pow(S, -w[9]) * (Math.exp(w[10] * (1 - R)) - 1) * dur * facile), S_MIN);
 }
+// FSRS-5/6 : après un oubli, la stabilité ne dépasse pas S / e^(w17·w18).
 export function stabiliteOubli(D, S, R) {
-  return Math.max(Math.min(S, w[11] * Math.pow(D, -w[12]) * (Math.pow(S + 1, w[13]) - 1) * Math.exp(w[14] * (1 - R))), S_MIN);
+  return Math.max(Math.min(S / Math.exp(w[17] * w[18]), w[11] * Math.pow(D, -w[12]) * (Math.pow(S + 1, w[13]) - 1) * Math.exp(w[14] * (1 - R))), S_MIN);
 }
 // Révision le même jour (moins d'un jour après la précédente).
-export function stabiliteMemeJour(S, G) { return Math.max(S * Math.exp(w[17] * (G - 3 + w[18])) * Math.pow(S, -w[19]), S_MIN); }
+// FSRS-6 : sur Bien ou Facile, la stabilité ne baisse jamais (hausse d'au moins ×1).
+export function stabiliteMemeJour(S, G) {
+  let hausse = Math.exp(w[17] * (G - 3 + w[18])) * Math.pow(S, -w[19]);
+  if (G >= 3) hausse = Math.max(hausse, 1);
+  return Math.max(S * hausse, S_MIN);
+}
 
 // L'état suivant d'une fiche après une note G (1 à 4), à la date maintenant (ms).
 export function planifier(fiche, G, maintenant = Date.now()) {
   G = Number(G);
   if (![1, 2, 3, 4].includes(G)) throw new Error('Note attendue : 1 (À revoir), 2 (Difficile), 3 (Bien) ou 4 (Facile).');
   let S, D;
-  if (!fiche.revue) { S = stabiliteDepart(G); D = difficulteDepart(G); }
+  // Une fiche neuve, ou abîmée à la main (date ou stabilité illisible), repart de zéro au lieu de planter.
+  const valide = fiche.revue && Number.isFinite(Date.parse(fiche.revue)) && fiche.stabilite > 0 && fiche.difficulte >= 1 && fiche.difficulte <= 10;
+  if (!valide) { S = stabiliteDepart(G); D = difficulteDepart(G); }
   else {
     const t = (maintenant - Date.parse(fiche.revue)) / JOUR;
     const R = rappel(t, fiche.stabilite);
@@ -61,20 +71,30 @@ export function planifier(fiche, G, maintenant = Date.now()) {
 }
 
 // ---------- Le paquet de fiches ----------
-export function fiches() { const l = lireJson(FICHIER, []); return Array.isArray(l) ? l : []; }
-function ecrire(l) { ecrireJson(FICHIER, l.slice(-MAX_FICHES)); }
+const estFiche = f => f && typeof f === 'object' && typeof f.id === 'string' && typeof f.question === 'string' && typeof f.reponse === 'string' && Number.isFinite(Date.parse(f.prochaine));
+export function fiches() { const l = lireJson(FICHIER, []); return Array.isArray(l) ? l.filter(estFiche) : []; }
+// Avant d'écrire : un revisions.json illisible (abîmé à la main, coupé) est gardé à part, jamais écrasé en silence.
+function ecrire(l) {
+  const f = join(dossier(), FICHIER);
+  if (existsSync(f) && !Array.isArray(lireJson(FICHIER, null))) { try { copyFileSync(f, join(dossier(), `revisions-illisible-${Date.now()}.json`)); } catch {} }
+  ecrireJson(FICHIER, l.slice(-MAX_FICHES));
+}
+// Pour les étiquettes et la recherche par sujet : lettres latines et chiffres seulement.
 const normal = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Pour les doublons : la question telle quelle (casse, accents, espaces et ponctuation finale mis à part) ; « 2 × 3 » ≠ « 2 + 3 ».
+const cleDoublon = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').replace(/[\s?.!]+$/, '').trim();
 
-// Ajoute des fiches ; une question déjà présente (même sujet) n'est pas doublée. Renvoie les fiches ajoutées.
+// Ajoute des fiches ; une question déjà présente n'est pas doublée. Une clé ou un secret collé est masqué
+// avant d'être écrit sur le disque (comme les messages). Renvoie les fiches ajoutées.
 export function ajouter(liste, { sujet = '', maintenant = Date.now() } = {}) {
   const l = fiches(), faites = [];
-  const deja = new Set(l.map(f => normal(f.question)));
+  const deja = new Set(l.map(f => cleDoublon(f.question)));
   let n = l.reduce((m, f) => Math.max(m, Number(String(f.id).replace(/\D/g, '')) || 0), 0);
   for (const x of (Array.isArray(liste) ? liste : [liste])) {
-    const question = court(x?.question, 400), reponse = court(x?.reponse, 1200);
-    if (question.length < 2 || !reponse || deja.has(normal(question))) continue;
-    deja.add(normal(question));
-    const f = { id: 'f' + (++n), question, reponse, sujet: court(x.sujet || sujet, 60), cree: new Date(maintenant).toISOString(), prochaine: new Date(maintenant).toISOString() };
+    const question = court(masquer(String(x?.question ?? '')), 400), reponse = court(masquer(String(x?.reponse ?? '')), 1200);
+    if (question.length < 2 || !reponse || deja.has(cleDoublon(question))) continue;
+    deja.add(cleDoublon(question));
+    const f = { id: 'f' + (++n), question, reponse, sujet: court(masquer(String(x.sujet || sujet || '')), 60), cree: new Date(maintenant).toISOString(), prochaine: new Date(maintenant).toISOString() };
     l.push(f); faites.push(f);
   }
   if (faites.length) ecrire(l);
@@ -108,15 +128,18 @@ export function bilan(maintenant = Date.now()) {
 // « Q :: R », « Q | R », « Q = R » ou « Q ? R » : une fiche écrite en une ligne.
 export function lireFiche(texte) {
   const t = String(texte || '').trim();
-  let m = /^(.+?)\s*(?:::|\|)\s*(.+)$/s.exec(t) || /^(.+?\?)\s*(.+)$/s.exec(t) || /^(.+?)\s+=\s+(.+)$/s.exec(t);
+  // « :: » d'abord (une question peut contenir « | », comme « |x| »), puis « | », « ? » et « = ».
+  const m = /^(.+?)\s*::\s*(.+)$/s.exec(t) || /^(.+?)\s+\|\s+(.+)$/s.exec(t) || /^(.+?\?)\s*(.+)$/s.exec(t) || /^(.+?)\s+=\s+(.+)$/s.exec(t);
   if (!m) return null;
-  const question = m[1].trim(), reponse = m[2].trim().replace(/^[-:=–]\s*/, '');
+  const question = m[1].trim(), reponse = m[2].trim(); // une réponse négative (« -5 ») garde son signe
   return question.length >= 2 && reponse ? { question, reponse } : null;
 }
 
 // ---------- Export Anki (texte UTF-8, import « Fichier texte ») ----------
 // Format documenté par Anki : https://docs.ankiweb.net/importing/text-files.html
-const champ = t => { const s = String(t ?? '').replace(/\r?\n/g, '<br>'); return /[\t"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+// #html:true pour les retours à la ligne (<br>) : tout le reste est échappé, aucun HTML d'une fiche n'est actif dans Anki.
+const html = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const champ = t => { const s = html(t).replace(/\r?\n/g, '<br>'); return /[\t"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const etiquette = t => normal(t).replace(/\s+/g, '_');
 export function texteAnki(liste = fiches()) {
   const lignes = ['#separator:Tab', '#html:true', '#notetype:Basic', '#deck:Léo', '#tags column:3', '#columns:Front\tBack\tTags'];
@@ -127,7 +150,7 @@ export function texteAnki(liste = fiches()) {
 export function exporterAnki({ maintenant = Date.now() } = {}) {
   const l = fiches(); if (!l.length) return null;
   const dir = join(dossier(), 'exports'); mkdirSync(dir, { recursive: true });
-  const chemin = join(dir, `fiches-anki-${new Date(maintenant).toISOString().slice(0, 10)}.txt`);
+  const chemin = join(dir, `fiches-anki-${new Date(maintenant).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.txt`);
   const texte = texteAnki(l);
   writeFileSync(chemin, texte, 'utf8');
   return { chemin, nombre: l.length, taille: Buffer.byteLength(texte) };
