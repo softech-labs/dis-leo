@@ -144,6 +144,8 @@ Setting `ia.fournisseur` in `config.json` (see [`src/ia.mjs`](src/ia.mjs)):
 
 By default, the local engine comes before online brains. Léo masks the keys, passwords, cards and IBANs he recognises (the `masquer` function in [`src/memoire.mjs`](src/memoire.mjs)); he does not recognise them all, so never paste a secret into a request.
 
+Verifiable sources: when Léo searches the web (prices, opening hours, official link…), he checks that each link really exists before showing it to you, without ever touching your computer or your local network ([`src/sources.mjs`](src/sources.mjs)). Verified sources appear under his bubble, in the board and in the extension; a link he could not check is removed from the answer. If he finds none, he says so instead of guessing.
+
 ### Connectors
 
 - **Gmail (sorting)**: in Google Cloud Console, create an OAuth client ID of type "Desktop app" and enable the Gmail API. Add `"mails": { "clientId": "...", "clientSecret": "..." }` to `~/.disleo/config.json` (never to the repository), then run `leo connecter-gmail`. The sign-in token is kept in `~/.disleo/gmail.json`.
