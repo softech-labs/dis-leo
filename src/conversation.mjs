@@ -9,6 +9,8 @@
 // - « Tout accepter » demande toujours une confirmation, valable 5 minutes, et seulement en réponse directe.
 // - Les actions qu'on ne peut pas défaire (désinstallation, commande d'une IA, effacement) ne se valident
 //   jamais dans le chat : seulement par ton clic sur la carte.
+// - La carte présentée s'affiche aussi dans la bulle du chat (bulleDe). Un clic sur un bouton de bulle arrive avec
+//   l'id de sa carte (carteVisee) : il n'agit que sur CETTE carte, et seulement si c'est la carte dont on parle.
 import { cartes } from './store.mjs';
 import { decider, aPart } from './moteur.mjs';
 import { conversation, majConversation, lireSession } from './sessions.mjs';
@@ -134,6 +136,44 @@ export function presenter(carte, rang, total) {
   if (n >= 2) choix.push(`Tout accepter (${n})`);
   return { texte: `${tete} : ${carte.titre}\n${desc ? desc + '\n' : ''}Oui, non ou plus tard ?`, choix, carte: carte.id, presentee: true };
 }
+// ---------- La carte dans la bulle du chat ----------
+
+// Un id de carte envoyé par la page ou l'extension : une chaîne courte de lettres, chiffres, - et _ ; sinon rien.
+export const idCarte = x => (typeof x === 'string' && /^[\w-]{1,64}$/.test(x) ? x : undefined);
+// Un texte propre pour la bulle : une chaîne courte, jamais un objet.
+const texteBulle = (x, n) => (typeof x === 'string' || typeof x === 'number' ? court(String(x), n) : '');
+
+// Ce que la bulle du chat affiche pour une carte présentée. Relue dans le tableau : null si elle n'existe plus
+// ou n'attend plus (ni « attente » ni « plus tard »). Seulement des textes courts et des drapeaux : jamais
+// les données internes de la carte (donnees, prix, resultat…).
+export function bulleDe(carteOuId) {
+  const id = typeof carteOuId === 'string' ? carteOuId : carteOuId?.id;
+  if (!id) return null;
+  const c = cartes().find(x => x.id === id && (x.statut === 'attente' || x.statut === 'plus-tard'));
+  if (!c) return null;
+  const l = enAttente(), k = l.findIndex(x => x.id === c.id);
+  const brut = Array.isArray(c.details) ? c.details : (c.details != null ? [c.details] : []);
+  const cliquer = aCliquer(c);
+  const b = {
+    id: c.id,
+    titre: texteBulle(c.titre, 120),
+    resume: texteBulle(c.resume || c.description, 220),
+    details: brut.map(x => texteBulle(x, 160)).filter(Boolean).slice(0, 4),
+    module: String(c.module || ''),
+    nomModule: libelle(c.module),
+    rang: k >= 0 ? k + 1 : null,
+    total: l.length,
+    cliquer,
+    raison: cliquer ? raisonAPart(c) : null,
+    expireDans: VALIDE_MS,
+  };
+  if (cliquer && Array.isArray(c.options) && c.options.length) {
+    b.options = c.options.filter(o => o && typeof o === 'object').slice(0, 4)
+      .map(o => ({ id: texteBulle(o.id, 64), label: texteBulle(o.label, 80), attention: o.attention === true, aide: texteBulle(o.aide, 160) }));
+  }
+  return b;
+}
+
 // Présente une carte avec son rang dans la liste d'attente.
 function montrer(carte, avant = '') {
   const l = enAttente(); const k = l.findIndex(c => c.id === carte.id);
@@ -214,10 +254,32 @@ async function toutAccepter(id, module) {
   return suite(id, texte, 0);
 }
 
-export async function traiter(message, id) {
+const AVANT = 'Avant de décider, voici la carte dont on parle.';
+const PAS_CELLE = 'Cette carte n’est plus celle dont on parle : la voici de nouveau, je n’ai rien fait.';
+
+// Un clic sur un bouton d'une bulle (carteVisee = l'id de cette carte). Règle : on n'applique JAMAIS une autre
+// carte que la visée, et seulement si c'est bien la carte présentée (moins de 10 minutes) ET le dernier message
+// de Léo. Sinon rien n'est fait : la carte visée est remontrée (ou Léo dit qu'elle n'attend plus).
+function traiterVisee(id, lu, visee, { l, trouvee, montree, dernier }) {
+  const v = cartes().find(c => c.id === visee && (c.statut === 'attente' || c.statut === 'plus-tard'));
+  const remontrer = () => !v ? { texte: 'Cette carte n’est plus en attente : je n’ai rien fait.', humeur: 'explique' }
+    : montrer(v, trouvee?.id === visee && dernier?.carte === visee ? AVANT : PAS_CELLE); // trop ancienne, ou une autre carte
+  if (lu.type === 'montrer') return v ? montrer(v) : remontrer();
+  if (lu.type === 'decision' && lu.rang && l[lu.rang - 1]?.id !== visee) return remontrer(); // le rang vise une autre carte
+  if (!(montree && montree.id === visee && dernier?.carte === visee)) return remontrer();
+  if (lu.type === 'decision') return appliquer(id, montree, lu.decision);
+  // « Tout accepter » depuis la bulle : seulement la question de confirmation, rien n'est encore validé.
+  return demanderTout(id, (montree.statut === 'attente' ? montree : l[0] || montree).module);
+}
+
+export async function traiter(message, id, { carteVisee } = {}) {
   if (!id) return null;
-  try { if (guides.enCours()) return null; } catch {} // un guide en cours garde ses « oui » et « suivant »
   const lu = lireReponse(message);
+  const visee = idCarte(carteVisee);
+  // Un clic sur un bouton de bulle (oui, non, plus tard, tout accepter, montre la décision) parle à SA carte :
+  // il ne répond ni à un guide en cours ni à une question « Tout accepter ».
+  const pourCarte = Boolean(visee && lu && (lu.type === 'decision' || lu.type === 'tout' || (lu.type === 'montrer' && !lu.rang)));
+  try { if (guides.enCours() && !pourCarte) return null; } catch {} // un guide en cours garde ses « oui » et « suivant »
   const etat = conversation(id);
   const dernier = dernierMessage(id);
 
@@ -226,9 +288,9 @@ export async function traiter(message, id) {
   if (etat.confirmerTout) {
     const module = etat.confirmerTout;
     const frais = Date.now() - (etat.confirmerQuand || 0) <= CONFIRMER_MS && dernier?.confirmerTout === module;
-    if (frais && (lu?.type === 'tout' || (lu?.type === 'decision' && lu.decision === 'oui' && !lu.rang))) return toutAccepter(id, module);
+    if (frais && !pourCarte && (lu?.type === 'tout' || (lu?.type === 'decision' && lu.decision === 'oui' && !lu.rang))) return toutAccepter(id, module);
     majConversation(id, { confirmerTout: null, confirmerQuand: null });
-    if (frais && lu?.type === 'decision' && !lu.rang) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
+    if (frais && !pourCarte && lu?.type === 'decision' && !lu.rang) return { texte: 'D’accord, je ne touche à rien.', humeur: 'content' };
   }
   if (!lu) return null;
 
@@ -236,7 +298,7 @@ export async function traiter(message, id) {
   // La carte dont on parle (présentée en clair) ; elle ne sert à décider que pendant 10 minutes.
   const trouvee = etat.carte ? cartes().find(c => c.id === etat.carte && (c.statut === 'attente' || c.statut === 'plus-tard')) : null;
   const montree = trouvee && Date.now() - (etat.quand || 0) <= VALIDE_MS ? trouvee : null;
-  const AVANT = 'Avant de décider, voici la carte dont on parle.';
+  if (pourCarte) return traiterVisee(id, lu, visee, { l, trouvee, montree, dernier });
 
   if (lu.type === 'decision') {
     if (!lu.rang) {

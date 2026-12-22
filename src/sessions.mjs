@@ -26,11 +26,15 @@ function index() { return lire(INDEX(), { courante: null, liste: [] }); }
 function sauverIndex(i) { ecrire(INDEX(), i); }
 
 export function liste() { const i = index(); return { courante: i.courante, liste: [...i.liste].sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || b.maj.localeCompare(a.maj)) }; }
-export function creer({ projet = null } = {}) {
+// activer : false pour une discussion qui ne doit pas devenir celle du tableau (la popup du navigateur a la sienne).
+// origine : 'navigateur' pour la discussion de la popup ; son titre commence alors par « Navigateur · ».
+export const PREFIXE_NAVIGATEUR = 'Navigateur · ';
+export function creer({ projet = null, activer = true, origine = null } = {}) {
   const i = index(); const t = new Date().toISOString();
-  const s = { id: randomUUID().slice(0, 13), titre: 'Nouvelle discussion', cree: t, maj: t, n: 0, resume: '', projet };
+  const nav = origine === 'navigateur';
+  const s = { id: randomUUID().slice(0, 13), titre: (nav ? PREFIXE_NAVIGATEUR : '') + 'Nouvelle discussion', cree: t, maj: t, n: 0, resume: '', projet, ...(nav ? { origine: 'navigateur' } : {}) };
   ecrire(fichier(s.id), { ...s, messages: [] });
-  i.liste.push(s); i.courante = s.id; sauverIndex(i); return s;
+  i.liste.push(s); if (activer) i.courante = s.id; sauverIndex(i); return s;
 }
 export function lireSession(id) { const f = fichier(id); if (!existsSync(f)) throw new Error('Cette discussion n’existe plus.'); return lire(f, null); }
 export function activer(id) { const s = lireSession(id); const i = index(); i.courante = s.id; sauverIndex(i); return s; }
@@ -45,7 +49,7 @@ export function supprimer(id) {
   const i = index(); i.liste = i.liste.filter(x => x.id !== id); if (i.courante === id) i.courante = null; sauverIndex(i);
 }
 function majIndex(s) {
-  const i = index(); const e = { id: s.id, titre: s.titre, cree: s.cree, maj: s.maj, n: s.messages.length, resume: s.resume || '', epingle: !!s.epingle, projet: s.projet || null };
+  const i = index(); const e = { id: s.id, titre: s.titre, cree: s.cree, maj: s.maj, n: s.messages.length, resume: s.resume || '', epingle: !!s.epingle, projet: s.projet || null, ...(s.origine ? { origine: s.origine } : {}) };
   const k = i.liste.findIndex(x => x.id === s.id); if (k < 0) i.liste.push(e); else i.liste[k] = e; sauverIndex(i);
 }
 // Un titre lisible à partir de la première demande : « je cherche mon CV » → « Chercher mon CV ».
@@ -64,11 +68,16 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.artefact) m.artefact = extra.artefact;
   if (extra.carte) m.carte = extra.carte;
   if (extra.carteVue) m.carteVue = extra.carteVue; // carte affichée sans être présentée (voir conversation.mjs)
+  // Un petit résumé de la carte présentée, pour revoir la bulle dans l'historique : son titre et son module, rien d'autre.
+  if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };
   // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), MAX_SOURCES (4) au plus, pour les revoir au rechargement.
   if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80) }));
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
-  if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) s.titre = titreDe(texte || m.pieces?.[0]?.nom || '');
+  if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) {
+    const t = titreDe(texte || m.pieces?.[0]?.nom || '');
+    s.titre = s.origine === 'navigateur' ? court(PREFIXE_NAVIGATEUR + t, 60) : t;
+  }
   s.resume = resumer(s);
   ecrire(fichier(id), s); majIndex(s); return m;
 }
