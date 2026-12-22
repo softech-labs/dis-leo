@@ -1459,7 +1459,9 @@ function poserSources(b,sources){const l=sourcesSures(sources);if(!l.length)retu
 /* ---- Séance 26 : cartes dans la bulle ---- */
 // Quand Léo présente une décision, le moteur envoie r.carteBulle : la carte s'affiche SOUS sa bulle, avec ses boutons.
 // Oui / Non / Plus tard repassent par envoyer(…, id) : exactement le même chemin que si on l'avait tapé.
-// Une carte « cliquer » (option risquée) se décide ici d'un clic armé (Confirmer ?), comme dans le panneau des cartes.
+// Une carte « cliquer » (option risquée) se décide ici d'un clic armé (Confirmer ?) pour TOUS ses accords : c'est exprès
+// plus strict que le panneau des cartes (qui n'arme que les options « attention »), car la bulle se clique vite.
+// Si la réponse ne part pas (moteur injoignable, carte refusée, fichier encore en route), la carte ne dit pas « Ta réponse ».
 // Une seule carte est vivante : à chaque nouvelle bulle de Léo, ou au bout de expireDans, les autres se figent.
 // Tout est construit avec el() et textContent (jamais de HTML), et rien du serveur ne devient un nom d'attribut.
 // <cartes-bulle-pures>
@@ -1470,7 +1472,7 @@ function pucesRestantes(choix,carteBulle){if(!Array.isArray(choix))return[];if(!
   return choix.filter(x=>!CB_REPONSES.has(String(x).trim().toLowerCase()))}
 // Revérifie ce que le serveur envoie : un id simple, des textes coupés, 4 détails au plus, des options seulement si « cliquer ».
 function carteBulleSure(c){if(!c||typeof c!=='object')return null;
-  const id=typeof c.id==='string'||Number.isInteger(c.id)?String(c.id):'';if(!/^[\w.-]{1,120}$/.test(id))return null;
+  const id=typeof c.id==='string'||Number.isInteger(c.id)?String(c.id):'';if(!/^[\w-]{1,64}$/.test(id))return null; // même règle que le serveur (idCarte)
   const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
   const ent=v=>Number.isInteger(v)&&v>0&&v<10000?v:null;
   const cliquer=c.cliquer===true,total=ent(c.total),rang=ent(c.rang);
@@ -1499,38 +1501,51 @@ function corpsCarteBulle(c){const k=el('div',{class:'carte-bulle',role:'group'})
     for(const x of c.details){const l=el('div',{});l.textContent=x;d.append(l)}k.append(d)}
   return k}
 function boutonCarteBulle(cls,texte){const b=el('button',{type:'button',class:cls});b.textContent=texte;return b}
-// Fige une carte : plus de boutons de décision. Si on a déjà répondu Oui ou Non, on le rappelle ; sinon « Plus valable ici » + Revoir.
-function figerCarteBulle(k){if(!k||k.classList.contains('figee'))return;k.classList.add('figee');clearTimeout(cbMinuteurs.get(k));cbMinuteurs.delete(k);
+// Fige une carte : plus de boutons de décision. On rappelle la réponse donnée ; sinon « Plus valable ici » + Revoir.
+// Une carte dont la réponse est en route (dataset.attente) ne se fige pas : c'est sa réponse qui la figera.
+const CB_NOTES={'Oui':'Ta réponse : Oui.','Non':'Ta réponse : Non.','Plus tard':'Ta réponse : Plus tard.',echec:'Pas fait, réessaie depuis le tableau.',ailleurs:'Décidée sur le tableau.'};
+function figerCarteBulle(k){if(!k||k.classList.contains('figee')||k.dataset.attente)return;k.classList.add('figee');clearTimeout(cbMinuteurs.get(k));cbMinuteurs.delete(k);
   k.querySelectorAll('.cb-actions,.cb-raison').forEach(x=>x.remove());
   const pied=el('div',{class:'cb-pied'}),note=el('p',{class:'cb-note'});pied.append(note);
   const rep=k.dataset.reponse;
-  if(rep==='Oui'||rep==='Non')note.textContent='Ta réponse : '+rep+'.';
+  if(rep&&Object.hasOwn(CB_NOTES,rep))note.textContent=CB_NOTES[rep];
   else{note.textContent='Plus valable ici.';const id=k.dataset.carte;
     if(id){const b=boutonCarteBulle('cb-revoir','Revoir cette carte');b.onclick=()=>{b.disabled=true;envoyer('Montre la décision',undefined,id)};pied.append(b)}}
   k.append(pied)}
 function figerCartesBulle(){fil.querySelectorAll('.carte-bulle:not(.figee)').forEach(figerCarteBulle)}
-// Après un clic : tous les boutons de la carte s'éteignent (pas de double clic).
-function verrouCarteBulle(k,reponse){k.dataset.reponse=reponse;k.querySelectorAll('button').forEach(b=>b.disabled=true)}
-// Carte « cliquer » : 1er clic = « Confirmer ? » pendant 5 s, 2e clic = décision directe, comme choisir() dans le panneau.
+// Une carte décidée ailleurs (panneau des cartes, « Tout accepter ») : sa carte de bulle ne propose plus de Oui.
+function figerCarteBulleDecidee(id){if(id==null)return;id=String(id);
+  fil.querySelectorAll('.carte-bulle:not(.figee)').forEach(k=>{if(k.dataset.carte===id&&!k.dataset.attente){k.dataset.reponse='ailleurs';figerCarteBulle(k)}})}
+// Après un clic : tous les boutons de la carte s'éteignent (pas de double clic) et la réponse est « en route ».
+function verrouCarteBulle(k){k.dataset.attente='1';k.querySelectorAll('button').forEach(b=>b.disabled=true)}
+// La réponse est arrivée (ou pas) : on fige avec le bon texte.
+function finirCarteBulle(k,reponse){delete k.dataset.attente;k.dataset.reponse=reponse;figerCarteBulle(k)}
+// Une décision prise d'un clic a-t-elle vraiment été acceptée par le moteur ?
+const cbAcceptee=r=>!!r&&typeof r==='object'&&!r.erreur&&r.statut!=='echec'&&!r.resultat?.refuse;
+// Oui / Non / Plus tard d'une carte normale : le texte repart par le chat, comme si on l'avait tapé.
+async function repondreCarteBulle(k,id,texte){verrouCarteBulle(k);let parti=false;
+  try{parti=(await envoyer(texte,undefined,id))===true}finally{finirCarteBulle(k,parti?texte:'echec')}}
+// Carte « cliquer » : 1er clic = « Confirmer ? » pendant 5 s, 2e clic = décision directe au moteur.
 function boutonArme(k,c,texte,cls,o){const b=boutonCarteBulle(cls,texte);
   b.onclick=async()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.arme;b.textContent=texte}},5000);return}
-    verrouCarteBulle(k,'Oui');humeur('reflechit');
-    const r=await api('decider/'+c.id,{decision:'oui',choix:o?.id,confirme:!!o?.attention}).catch(()=>({erreur:'je n’arrive pas à joindre mon moteur.'}));
-    await annoncerDecision(r);setTimeout(rafraichir,850)};
+    verrouCarteBulle(k);humeur('reflechit');
+    const r=await api('decider/'+encodeURIComponent(c.id),{decision:'oui',choix:o?.id,confirme:!!o?.attention}).catch(()=>({erreur:'je n’arrive pas à joindre mon moteur.'}));
+    finirCarteBulle(k,cbAcceptee(r)?'Oui':'echec');await annoncerDecision(r);setTimeout(rafraichir,850)};
   if(o?.aide)b.title=o.aide;return b}
 function actionsCarteBulle(k,c){const z=el('div',{class:'cb-actions'});
-  const plusTard=boutonCarteBulle('cb-plus-tard','Plus tard');plusTard.onclick=()=>{verrouCarteBulle(k,'Plus tard');envoyer('Plus tard',undefined,c.id)};
+  const plusTard=boutonCarteBulle('cb-plus-tard','Plus tard');plusTard.onclick=()=>repondreCarteBulle(k,c.id,'Plus tard');
   if(!c.cliquer){
     const oui=boutonCarteBulle('cb-oui','Oui'),non=boutonCarteBulle('cb-non','Non');
-    oui.onclick=()=>{verrouCarteBulle(k,'Oui');envoyer('Oui',undefined,c.id)};
-    non.onclick=()=>{verrouCarteBulle(k,'Non');envoyer('Non',undefined,c.id)};
+    oui.onclick=()=>repondreCarteBulle(k,c.id,'Oui');
+    non.onclick=()=>repondreCarteBulle(k,c.id,'Non');
     z.append(oui,non,plusTard);return z}
-  if(c.options.length)c.options.forEach((o,j)=>{const lib=LIBELLES[o.id]||o.label;z.append(boutonArme(k,c,lib,o.attention?'cb-danger':j===0?'cb-oui':'',o))});
+  if(c.options.length)c.options.forEach((o,j)=>{const lib=Object.hasOwn(LIBELLES,o.id)?LIBELLES[o.id]:o.label;z.append(boutonArme(k,c,lib,o.attention?'cb-danger':j===0?'cb-oui':'',o))});
   else z.append(boutonArme(k,c,'Oui','cb-oui',null));
   const non=boutonCarteBulle('cb-non','Non');
-  non.onclick=async()=>{verrouCarteBulle(k,'Non');humeur('question');
-    const r=await api('decider/'+c.id,{decision:'non'}).catch(()=>null);
-    await dire(r?.erreur?'Oups : '+r.erreur:`D’accord, je ne fais rien pour « ${c.titre} ».`,r?.erreur?'desole':'content');setTimeout(rafraichir,500)};
+  non.onclick=async()=>{verrouCarteBulle(k);humeur('question');
+    const r=await api('decider/'+encodeURIComponent(c.id),{decision:'non'}).catch(()=>null);const ok=cbAcceptee(r);
+    finirCarteBulle(k,ok?'Non':'echec');
+    await dire(ok?`D’accord, je ne fais rien pour « ${c.titre} ».`:'Oups : '+(r?.erreur||'ta réponse n’est pas partie.'),ok?'content':'desole');setTimeout(rafraichir,500)};
   z.append(non,plusTard);return z}
 // La carte vivante, posée sous la bulle de Léo.
 function poserCarteBulle(brut){const c=carteBulleSure(brut);if(!c)return null;const k=corpsCarteBulle(c);
@@ -1558,8 +1573,8 @@ async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){hum
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
   if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
   if(carte&&!cb)montrer(carte);}
-async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return;
-  if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return}
+async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return false; // séance 26 : true seulement si le message est parti
+  if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return false}
   if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();
   humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
   const corps={message:m,session:SESSION,pieces:pj.map(p=>p.id)};if(carte!=null)corps.carte=carte; // séance 26 : la carte de la bulle sur laquelle on a cliqué
@@ -1576,7 +1591,8 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   {const d=illus(r.illustration,r.donnees);if(d){fil.append(d);fil.scrollTop=1e9}}
   if(r.formulaire)formulaire(r.formulaire);
   if(r.travail)chantier(r.travail);
-  if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}}
+  if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}
+  return true}
 
 /* ================= SESSIONS DE DISCUSSION ================= */
 let SESSION=(()=>{try{return localStorage.getItem('leo-session')||null}catch{return null}})();
@@ -2770,12 +2786,12 @@ async function rafraichir(){
     if(l.length>3)z.append(el('button',{class:'voir',onclick:()=>{ouvert?ouverts.delete(m):ouverts.add(m);empreinte='';rafraichir()}},ouvert?'Réduire':`Voir les ${l.length-3} autres`));}
   return actives;
 }
-async function choisir(id,d,k,choix,confirme){if(d==='oui')humeur('reflechit');k.classList.add(d==='oui'?'envol':d==='non'?'chute':'part');
+async function choisir(id,d,k,choix,confirme){figerCarteBulleDecidee(id);if(d==='oui')humeur('reflechit');k.classList.add(d==='oui'?'envol':d==='non'?'chute':'part');
   const r=await api('decider/'+id,{decision:d,choix,confirme});
   if(d==='oui')annoncerDecision(r);
   else humeur(d==='non'?'question':'content');
   setTimeout(rafraichir,d==='oui'?850:500);}
-async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');const r=await api('cascade/'+m,{});await rafraichir();const k=Array.isArray(r)?r.length:n;dire(k<n?`${k} action(s) faite(s), une après l’autre. Les ${n-k} autres demandent chacune ton propre oui.`:`Les ${k} actions sont faites, une après l’autre.`,k?'joie':'explique');}
+async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');const r=await api('cascade/'+m,{});if(Array.isArray(r))r.forEach(x=>figerCarteBulleDecidee(x?.id));await rafraichir();const k=Array.isArray(r)?r.length:n;dire(k<n?`${k} action(s) faite(s), une après l’autre. Les ${n-k} autres demandent chacune ton propre oui.`:`Les ${k} actions sont faites, une après l’autre.`,k?'joie':'explique');}
 
 /* ================= NOTIFICATIONS ================= */
 const pref=k=>{try{return localStorage.getItem(k)}catch{return null}}, garder=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};

@@ -191,6 +191,8 @@ Sources vérifiables : quand Léo cherche sur le web (prix, horaires, lien offic
 
 Le dossier [`extension/`](extension/) contient une extension Manifest V3 (Chrome, Edge, Opera, Brave…). Elle montre Léo sur n'importe quelle page. Pour l'installer : page des extensions du navigateur, « Mode développeur », puis « Charger l'extension non empaquetée » et choisis le dossier `extension`. Le tableau affiche un code à 6 chiffres pour l'appairer ; l'extension reçoit un jeton révocable qui n'ouvre que les routes `/api/ext/*`.
 
+Cartes dans le chat : quand Léo te présente une décision, la carte et ses boutons Oui / Non / Plus tard s'affichent dans sa bulle, au tableau comme dans l'extension. La popup a sa propre discussion (son titre commence par « Navigateur · ») ; elle peut répondre Oui / Non / Plus tard aux cartes qu'elle montre, mais les cartes à clic (désinstallation, commande d'IA, publication…) se valident sur le tableau. Tu retrouves la discussion « Navigateur · » dans la liste des discussions du tableau.
+
 ### MCP : brancher tes autres IA
 
 Léo parle le MCP. Une IA (Claude Desktop, Qwen Code, Cursor, ChatGPT…) peut lui demander d'agir sur ton PC. Léo expose **32 outils** (liste dans [`src/outils.mjs`](src/outils.mjs)). La plupart lisent seulement.
