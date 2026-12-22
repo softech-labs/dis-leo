@@ -292,7 +292,7 @@ async function lancerEnvoyer(api) {
   const ctx = vm.createContext({ enAttenteJointes: () => [], joints: [], dire: async () => {}, bullePieces: rien, bulle: rien, masquer: t => t,
     $: () => champ, viderJointes: rien, humeur: rien, travailEnCours: () => rien, SESSION: null, api, garder: rien, rafraichir: async () => {},
     afficherFichiers: rien, afficherSessionsTrouvees: rien, carteArtefact: rien, ouvrirArtefact: rien, mode: rien, illus: () => null,
-    formulaire: rien, chantier: rien, fil: { append: rien }, setTimeout: rien });
+    formulaire: rien, chantier: rien, fil: { append: rien }, setTimeout: rien, reglerMode: rien });
   vm.runInContext(env + '\nglobalThis.envoyer = envoyer;', ctx);
   return ctx.envoyer('Oui', undefined, 'abc-1');
 }

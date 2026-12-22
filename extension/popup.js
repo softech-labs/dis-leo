@@ -76,7 +76,10 @@ function blocPuces(choix) {
   for (const x of l) { const b = el('button', { type: 'button', textContent: x }); b.onclick = () => { z.querySelectorAll('button').forEach(y => { y.disabled = true; }); questionLeo?.(x); }; z.append(b); }
   return z;
 }
-const reponse = r => [el('div', { className: 'bulle', textContent: r.texte }), blocSources(r.sources), blocCarte(r.carteBulle), blocPuces(r.choix)];
+// Séance 27 : la popup montre aussi le mode de sa discussion (apprendre, réviser, rechercher ; rien en mode normal).
+const NOMS_MODES = { apprendre: 'Mode apprendre', reviser: 'Mode réviser', rechercher: 'Mode rechercher' };
+const blocMode = m => typeof m === 'string' && Object.hasOwn(NOMS_MODES, m) ? el('p', { className: 'mode-leo', textContent: NOMS_MODES[m] }) : '';
+const reponse = r => [blocMode(r.mode), el('div', { className: 'bulle', textContent: r.texte }), blocSources(r.sources), blocCarte(r.carteBulle), blocPuces(r.choix)];
 
 async function api(chemin, corps) {
   const jeton = await get('jeton');
