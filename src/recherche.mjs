@@ -2,6 +2,8 @@
 // Local : noms + contenus de fichiers dans tes espaces, classés par pertinence.
 // Web : plusieurs formulations, doublons retirés, meilleures pages lues, phrases utiles extraites.
 // Sans connexion : il le dit et cherche en local. Résultats mis en cache (la même recherche ne coûte qu'une fois).
+// Sources vérifiables : les pages sont lues avec le garde-fou réseau (jamais ton ordinateur ni ton réseau local,
+// 300 Ko au plus) et la synthèse ne cite que des liens vérifiés (voir sources.mjs).
 import { readdir, stat, readFile } from 'node:fs/promises';
 import { join, relative, extname, basename } from 'node:path';
 import { espaces } from './espaces.mjs';
@@ -10,6 +12,7 @@ import { qualite } from './reseau.mjs';
 import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
+import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE } from './sources.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -97,7 +100,7 @@ export function extrairePhrases(html, mots, max = 4) {
   return phrases.map(p => ({ p, s: pertinence(p, mots) })).filter(x => x.s).sort((a, b) => b.s - a.s).slice(0, max).map(x => x.p);
 }
 
-export async function rechercheWeb(question, { pages = 2 } = {}) {
+export async function rechercheWeb(question, { pages = 2, lire = lirePage, echeanceMs = ECHEANCE_MS } = {}) {
   const mots = motsCles(question);
   if ((await qualite()) === 'hors-ligne') {
     const local = await rechercheLocale(question);
@@ -117,13 +120,18 @@ export async function rechercheWeb(question, { pages = 2 } = {}) {
         }
       } catch { /* une formulation qui échoue n'arrête pas les autres */ }
     }
-    const resultats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, 6);
-    for (const r of resultats.slice(0, pages)) {
-      try {
-        const h = await (await fetch(r.url, { headers: { 'User-Agent': 'Mozilla/5.0 DisLeo' }, signal: AbortSignal.timeout(10000) })).text();
-        r.phrases = extrairePhrases(h, mots);
-      } catch { r.phrases = []; }
-    }
+    // Autant de résultats que de liens essayés à la vérification (MAX_CANDIDATS = 8) : 4 au plus seront gardés.
+    const resultats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, MAX_CANDIDATS);
+    // Les meilleures pages sont lues en même temps, 15 secondes en tout au plus (une page trop lente est laissée de côté).
+    // Même garde-fou que la vérification des liens : pas d'hôte privé, redirections revérifiées, taille et durée plafonnées.
+    const aLire = resultats.slice(0, pages);
+    for (const r of aLire) r.phrases = [];
+    let minuteur;
+    const echeance = new Promise(ok => { minuteur = setTimeout(ok, echeanceMs); });
+    await Promise.race([
+      Promise.all(aLire.map(async r => { try { const html = await lire(r.url, { echeanceMs }); r.phrases = extrairePhrases(html, mots); } catch { r.phrases = []; } })),
+      echeance,
+    ]).finally(() => clearTimeout(minuteur));
     return { mots, formulations, resultats };
   });
 }
@@ -131,16 +139,28 @@ export async function rechercheWeb(question, { pages = 2 } = {}) {
 // Synthèse : par l'IA locale si elle est là (gratuit), sinon les meilleurs extraits.
 // redigerAvec : remplaçable (une mission y passe son garde-fou). La synthèse ne s'appuie que sur les sources :
 // la mémoire n'y est jamais jointe (elle ne part donc pas vers un cerveau en ligne).
-export async function synthese(question, res, { redigerAvec = rediger } = {}) {
+// Renvoie le contrat de sources.mjs : { texte, sources? } — sources = liens VÉRIFIÉS ({ n, titre, url, site }),
+// seulement ceux cités ; clé absente s'il n'y en a aucun. Le texte garde les renvois [1], [2] mais plus aucun lien
+// (l'affichage les montre à part ; texteAvecSources sinon). verifier : remplaçable pour les tests (défaut : verifierSources).
+// autorises : textes TAPÉS PAR TOI dont les liens restent permis (sans devenir des sources). Rien par défaut :
+// une question écrite par une IA (mission, outil MCP) ne doit pas pouvoir faire passer un lien inventé.
+export { AUCUNE_SOURCE };
+export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);
-    return `Pas de connexion pour chercher sur le web. ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}`;
+    return { texte: `Pas de connexion pour chercher sur le web : je ne peux vérifier aucune source. ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}` };
   }
-  if (!res.resultats.length) return 'Je n’ai rien trouvé de fiable. Essaie avec d’autres mots, ou plus précis.';
-  const sources = res.resultats.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${[r.extrait, ...(r.phrases || [])].join(' ')}`).join('\n\n');
+  if (!res.resultats?.length) return { texte: 'Je n’ai rien trouvé de fiable. Essaie avec d’autres mots, ou plus précis.' };
+  let verifiees = [];
+  try { verifiees = (await verifier(res.resultats)) || []; } catch { verifiees = []; }
+  verifiees = verifiees.filter(r => /^https?:\/\//i.test(String(r?.url || ''))).slice(0, MAX_SOURCES);
+  if (!verifiees.length) return finaliserReponse('', [], { rechercheFaite: true });
+  const bloc = verifiees.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${[r.extrait, ...(r.phrases || [])].join(' ')}`).join('\n\n');
   if (await moteurLocal()) {
-    const t = await redigerAvec(`Réponds en français, en 4 phrases simples maximum, à : « ${question} ». Appuie-toi UNIQUEMENT sur ces sources et cite-les avec [n]. Si elles ne suffisent pas, dis-le.\n\n${sources}`, { repli: null, memoire: false });
-    if (t) return `${t}\n\nSources :\n${res.resultats.slice(0, 4).map((r, i) => `[${i + 1}] ${r.url}`).join('\n')}`;
+    const t = await redigerAvec(`Réponds en français, en 4 phrases simples maximum, à : « ${question} ». Appuie-toi UNIQUEMENT sur ces sources (liens vérifiés) et cite-les avec [n]. N’écris aucun lien. Si elles ne suffisent pas, dis-le.\n\n${bloc}`, { repli: null, memoire: false });
+    if (t) return finaliserReponse(t, verifiees, { rechercheFaite: true, autorises });
   }
-  return `Voici ce que j’ai trouvé de plus pertinent :\n${res.resultats.slice(0, 4).map((r, i) => `[${i + 1}] ${r.titre}\n${(r.phrases?.[0] || r.extrait).slice(0, 220)}\n${r.url}`).join('\n\n')}`;
+  return finaliserReponse(`Voici ce que j’ai trouvé de plus pertinent (liens vérifiés) :\n${verifiees.map((r, i) => `[${i + 1}] ${r.titre}\n${String(r.phrases?.[0] || r.extrait || '').slice(0, 220)}`).join('\n\n')}`, verifiees, { rechercheFaite: true });
 }
+
+export { texteAvecSources } from './sources.mjs';

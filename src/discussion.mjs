@@ -13,6 +13,7 @@ import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
 import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
+import { questionMonde, parleDeLeo } from './sources.mjs';
 import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
 import * as sante from './modules/sante.mjs';
@@ -434,7 +435,7 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
     const presentee = !sansCartes && r?.carte && r.presentee;
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined });
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
@@ -884,16 +885,25 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
 
   // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
   const t = String(message || '').trim();
-  const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel/i.test(t);
-  if (question && c.certitude !== 'sur') {
+  const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t);
+  // Séance 24 : une question sur le monde (prix, tarif, coût, horaires, météo, taux, lien officiel) part chercher
+  // des sources vérifiées, même si elle a été comprise comme « ce que Léo sait faire ». « Aujourd'hui » ou
+  // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
+  // Une phrase qui parle de Léo lui-même (« combien tu coûtes ? », « c'est quoi tes tarifs ? ») ne part jamais sur le web.
+  const monde = questionMonde(t);
+  if (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id)))) {
     const local = /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
       const r = await rechercheLocale(sujet);
       return { texte: r.resultats.length ? `Voici ce que j’ai trouvé sur ta machine :\n${r.resultats.slice(0, 6).map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Rien de proche dans tes dossiers autorisés. Tu veux que je cherche sur le web ?', humeur: 'explique' };
     }
-    const r = await rechercheWeb(sujet);
-    return { texte: await synthese(sujet, r), humeur: 'explique' };
+    // Comme chercherMasque (reflexion.mjs) : une clé ou un secret collé par erreur ne part pas au moteur de recherche.
+    const requete = (await import('./memoire.mjs')).masquer(sujet);
+    const r = await rechercheWeb(requete);
+    // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
+    // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
+    return { ...(await synthese(requete, r, { autorises: [requete] })), humeur: 'explique' };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.

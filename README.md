@@ -160,6 +160,8 @@ Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :
 
 Par défaut, le moteur local passe avant les cerveaux en ligne. Léo masque les clés, mots de passe, cartes et IBAN qu'il reconnaît (fonction `masquer` de [`src/memoire.mjs`](src/memoire.mjs)) ; il ne les reconnaît pas tous, alors ne colle jamais un secret dans une demande.
 
+Sources vérifiables : quand Léo cherche sur le web (prix, horaires, lien officiel…), il vérifie que chaque lien existe vraiment avant de te le montrer, sans jamais toucher ton ordinateur ni ton réseau local ([`src/sources.mjs`](src/sources.mjs)). Les sources vérifiées s'affichent sous sa bulle, dans le tableau et dans l'extension ; un lien qu'il n'a pas pu vérifier est retiré de la réponse. S'il n'en trouve aucun, il le dit au lieu de deviner.
+
 ### Les connecteurs
 
 - **Gmail (trier)** : crée dans Google Cloud Console un identifiant OAuth de type « Application de bureau » et active l'API Gmail. Ajoute `"mails": { "clientId": "...", "clientSecret": "..." }` dans `~/.disleo/config.json` (jamais dans le dépôt), puis lance `leo connecter-gmail`. Le jeton de connexion est gardé dans `~/.disleo/gmail.json`.

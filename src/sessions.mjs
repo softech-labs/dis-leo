@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { dossier } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { normaliser } from './comprendre.mjs';
+import { MAX_SOURCES } from './sources.mjs';
 
 const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
 const lire = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
@@ -63,6 +64,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.artefact) m.artefact = extra.artefact;
   if (extra.carte) m.carte = extra.carte;
   if (extra.carteVue) m.carteVue = extra.carteVue; // carte affichée sans être présentée (voir conversation.mjs)
+  // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), MAX_SOURCES (4) au plus, pour les revoir au rechargement.
+  if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80) }));
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) s.titre = titreDe(texte || m.pieces?.[0]?.nom || '');
