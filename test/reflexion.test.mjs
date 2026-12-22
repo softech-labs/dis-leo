@@ -63,7 +63,7 @@ test('reflechir : recherche ratée → le cerveau est prévenu qu’il n’a pas
     chercher: async () => { throw new Error('hors ligne'); },
   });
   assert.match(consignes[1], /aucun résultat utilisable/);
-  assert.match(consignes[1], /aucun lien vérifié : dis-le honnêtement/);
+  assert.match(consignes[1], /aucun lien vérifié : n’affirme rien comme vérifié/);
   assert.equal(r.texte, 'Je n’ai pas trouvé de source fiable.\n\nJe n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer.', 'recherche faite, 0 lien vérifié → phrase honnête fixe ajoutée');
   assert.ok(!('sources' in r)); // contrat : clé absente sans source
 });
@@ -211,7 +211,7 @@ test('reflechir : un lien mort n’est jamais donné au cerveau ni montré, mêm
 test('reflechir : par défaut, hors ligne, aucun lien n’est vérifié → le cerveau est prévenu, aucun lien montré', async () => {
   let vu = '';
   const r = await reflechir({ message: 'prix du forfait ?', sources: SRC }, { rediger: async c => { vu = c; return 'Je n’ai aucune source vérifiée, voir https://invente.example/prix [1].'; } });
-  assert.match(vu, /aucun lien vérifié : dis-le honnêtement/);
+  assert.match(vu, /aucun lien vérifié : n’affirme rien comme vérifié/);
   assert.match(vu, /n’écris aucun lien/);
   assert.doesNotMatch(vu, /vivant\.org|mort\.org/, 'rien de non vérifié ne part au cerveau');
   assert.doesNotMatch(r.texte, /https?:/, 'le lien inventé est retiré');

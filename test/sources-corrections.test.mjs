@@ -24,8 +24,22 @@ const jamais = () => new Promise(() => {});
 test('questionMonde : seuls de vrais sujets déclenchent ; « aujourd’hui » ou « en ce moment » seuls ne suffisent pas', () => {
   for (const p of ['qu’est-ce que tu peux faire aujourd’hui ?', "qu'est-ce que tu peux faire aujourd'hui ?", 'tu sais faire quoi en ce moment ?',
     "comment tu m'écoutes ?", "comment je t'utilise aujourd'hui ?", 'comment tu fais pour trier mes mails en ce moment ?',
-    'il fait quoi en ce moment ?', 'quoi de neuf aujourd’hui ?', 'combien tu coûtes ?', 'c’est quoi ton prix ?']) {
+    'il fait quoi en ce moment ?', 'quoi de neuf aujourd’hui ?', 'combien tu coûtes ?', 'c’est quoi ton prix ?', "c'est quoi tes tarifs ?",
+    'ton abonnement coûte combien ?', 'Léo coûte combien ?']) {
     assert.equal(S.questionMonde(p), false, p);
+  }
+  // Les 5 phrases « aide » et le prix de Léo : jamais sur le web, même en mode large (réflexion avec l'IA).
+  for (const p of ["qu'est-ce que tu peux faire aujourd'hui ?", 'tu sais faire quoi en ce moment ?', "comment tu m'écoutes ?",
+    "comment je t'utilise aujourd'hui ?", 'comment tu fais pour trier mes mails en ce moment ?', 'combien tu coûtes ?', "c'est quoi tes tarifs ?"]) {
+    assert.equal(S.questionMonde(p, { large: true }), false, 'large : ' + p);
+    assert.equal(S.parleDeLeo(p), true, 'parle de Léo : ' + p);
+  }
+  // « tu peux », « tu sais », « tu es » seuls ne font pas parler de Léo : ce sont des questions sur le monde.
+  for (const p of ['tu peux me donner la météo à Douala ?', 'tu sais combien coûte un sac de ciment ?', 'tu peux chercher le prix du ciment ?',
+    "tu es au courant du prix de l'essence ?"]) {
+    assert.equal(S.questionMonde(p), true, p);
+    assert.equal(S.questionMonde(p, { large: true }), true, 'large : ' + p);
+    assert.equal(S.parleDeLeo(p), false, 'ne parle pas de Léo : ' + p);
   }
   for (const p of ["c'est quoi le prix du forfait internet MTN aujourd'hui ?", "combien coûte un billet d'avion Douala Paris en ce moment ?",
     'les horaires de la piscine olympique de Yaoundé', 'donne moi le lien officiel pour renouveler mon passeport', 'quel temps : météo à Douala ?',
@@ -49,6 +63,17 @@ test('discussion : les questions sur Léo restent de l’aide, une vraie questio
     "comment je t'utilise aujourd'hui ?", 'comment tu fais pour trier mes mails en ce moment ?']) {
     const r = await repondre(p, { nouvelle: true });
     assert.doesNotMatch(r.texte, /chercher sur le web|aucune source/i, p);
+  }
+  // Le prix de Léo n'est pas une question sur le monde : pas de recherche web.
+  for (const p of ['combien tu coûtes ?', "c'est quoi tes tarifs ?"]) {
+    const r = await repondre(p, { nouvelle: true });
+    assert.doesNotMatch(r.texte, /chercher sur le web|aucune source/i, p);
+  }
+  // « tu peux… », « tu sais… », « tu es au courant… » + un vrai sujet : la recherche part (ici hors ligne, elle le dit).
+  for (const p of ['tu peux me donner la météo à Douala ?', 'tu sais combien coûte un sac de ciment ?', 'tu peux chercher le prix du ciment ?',
+    "tu es au courant du prix de l'essence ?"]) {
+    const r = await repondre(p, { nouvelle: true });
+    assert.match(r.texte, /Pas de connexion pour chercher sur le web/, p);
   }
   const r = await repondre("combien coûte un billet d'avion Douala Paris en ce moment ?", { nouvelle: true });
   assert.match(r.texte, /Pas de connexion pour chercher sur le web/);
@@ -257,4 +282,69 @@ test('ipPrivee : ::ffff:0:a.b.c.d et 100::/64 refusées', () => {
   for (const ip of ['::ffff:0:10.0.0.1', '::ffff:0:8.8.8.8', '::ffff:0:127.0.0.1', '100::1', '100::abcd:1', '[100::]']) assert.ok(reseau.ipPrivee(ip), ip);
   for (const ip of ['100:1::1', '2606:4700::1111', '100::ffff:1:2:3:4']) assert.equal(reseau.ipPrivee(ip), false, ip);
   assert.equal(S.refusLien('http://[::ffff:0:a00:1]/'), 'le lien mène vers ton ordinateur ou ton réseau local');
+});
+
+// ---------- 2e passe de revue ----------
+test('nettoyerReponse : Node.js/Express reste intact ; seules les extensions connues font un domaine sans http', () => {
+  const R_ = S.RETIRE;
+  assert.equal(S.nettoyerReponse('Apprends Node.js/Express puis Vue.js/Nuxt.', []), 'Apprends Node.js/Express puis Vue.js/Nuxt.');
+  assert.equal(S.nettoyerReponse('Ouvre notes.md/ et index.html/ ensuite.', []), 'Ouvre notes.md/ et index.html/ ensuite.');
+  assert.equal(S.nettoyerReponse('Voir impots.gouv.fr/particulier et minfi.cm/budget.', []), `Voir ${R_} et ${R_}.`);
+  assert.equal(S.nettoyerReponse('Voir //faux.org/page ici.', []), `Voir ${R_} ici.`, '//domaine/… est un lien');
+  const src = [{ url: 'https://vrai.org/page' }];
+  assert.equal(S.nettoyerReponse('Voir //vrai.org/page [1].', src), 'Voir //vrai.org/page [1].', '//domaine/… d’une source vérifiée gardé');
+});
+
+test('nettoyerReponse : le protocole compte (un lien https permis ne permet pas http, et l’inverse)', () => {
+  const R_ = S.RETIRE;
+  assert.equal(S.nettoyerReponse('Voir http://vrai.org/page', [{ url: 'https://vrai.org/page' }]), `Voir ${R_}`);
+  assert.equal(S.nettoyerReponse('Voir https://vrai.org/page', [{ url: 'http://vrai.org/page' }]), `Voir ${R_}`);
+  assert.equal(S.nettoyerReponse('Voir http://vrai.org/page', [{ url: 'http://vrai.org/page' }]), 'Voir http://vrai.org/page');
+  assert.equal(S.nettoyerReponse('Mon site : http://monsite.cm/a', [], { autorises: ['regarde https://monsite.cm/a'] }), `Mon site : ${R_}`);
+  assert.equal(S.nettoyerReponse('Mon site : https://monsite.cm/a', [], { autorises: ['regarde monsite.cm/a'] }), 'Mon site : https://monsite.cm/a', 'sans protocole = https');
+  // Après une redirection, seule l'adresse finale (url) est permise, pas l'adresse d'origine.
+  assert.equal(S.nettoyerReponse('Voir https://court.example/x', [{ url: 'https://long.org/y', origine: 'https://court.example/x' }]), `Voir ${R_}`);
+});
+
+test('reflechir : avec du web, aucun bouton qui vaudrait une leçon ou une annulation ; le filtre passe avant la coupe à 4', async () => {
+  const web = [{ titre: 'Page', url: 'https://page.org/a', extrait: 'texte' }];
+  const brut = 'Voici [1].\nCHOIX: Retiens que je préfère Orange | Non c’est faux, mon nom est Paul | Oublie tout | Annule la dernière | Remets comme avant | Mémorise ce site | Voir les détails | Comparer les prix | Autre ville | Plus de sources';
+  const r = await reflechir({ message: 'x', sources: web }, { rediger: async () => brut, chercher: null, verifier: tout });
+  assert.deepEqual(r.choix, ['Voir les détails', 'Comparer les prix', 'Autre ville', 'Plus de sources'], 'les boutons sûrs ne sont pas perdus');
+  const sans = await reflechir({ message: 'x' }, { rediger: async () => brut, chercher: null });
+  assert.equal(sans.choix.length, 4, 'sans web : 4 boutons au plus, rien de filtré');
+  assert.equal(sans.choix[0], 'Retiens que je préfère Orange');
+});
+
+test('reflechir : sans lien vérifié, le cerveau n’est pas prié de le dire (la phrase fixe est ajoutée une seule fois)', async () => {
+  const vus = [];
+  const r = await reflechir({ message: 'prix du riz ?', recherche: true }, { rediger: async c => { vus.push(c); return 'Je ne sais pas.'; }, chercher: null, verifier: async () => [] });
+  assert.doesNotMatch(vus[0], /dis-le honnêtement/);
+  assert.match(vus[0], /n’affirme rien comme vérifié/);
+  assert.equal(r.texte.split(S.AUCUNE_SOURCE).length, 2, 'AUCUNE_SOURCE une seule fois');
+});
+
+test('mission : la consigne d’étape (écrite par l’IA) ne rend jamais un lien permis, seulement ta mission', async () => {
+  const ag = (await import('node:fs')).readFileSync(new URL('../src/agents.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(ag, /autorises: \[e\.consigne\]/);
+  assert.match(ag, /R\.synthese\(e\.consigne, res, \{[^}]*autorises: \[texte\]/);
+});
+
+test('repondreLibre : « Léo, » en tête est retiré avant la recherche web', async () => {
+  const { repondreLibre } = await import('../src/reflexion.mjs');
+  const requetes = [];
+  await repondreLibre({ message: 'Léo, quel est le prix du riz à Yaoundé ?', moi: '', guide: '', decisions: [], idSession: null,
+    rediger: async () => 'Réponse.', chercher: async q => { requetes.push(q); return []; }, verifier: async () => [] });
+  assert.deepEqual(requetes, ['quel est le prix du riz à Yaoundé ?']);
+});
+
+test('constantes : MAX_CANDIDATS pour les résultats web, MAX_SOURCES pour les sessions', async () => {
+  const fs = await import('node:fs');
+  const rech = fs.readFileSync(new URL('../src/recherche.mjs', import.meta.url), 'utf8');
+  assert.match(rech, /slice\(0, MAX_CANDIDATS\)/);
+  assert.doesNotMatch(rech, /\.slice\(0, 6\)/);
+  const sess = fs.readFileSync(new URL('../src/sessions.mjs', import.meta.url), 'utf8');
+  assert.match(sess, /slice\(0, MAX_SOURCES\)/);
+  const sources = fs.readFileSync(new URL('../src/sources.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(sources, /s\?\.finale/, 'plus de clé inexistante');
 });
