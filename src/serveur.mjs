@@ -9,6 +9,7 @@ import { preparer, decider, cascade, relancerFile, effacer, retirerPerimees, PUB
 import { qualite } from './reseau.mjs';
 import { creerSession } from './mcp.mjs';
 import { repondre, relance } from './discussion.mjs';
+import { idCarte } from './conversation.mjs';
 import * as boutique from './modules/boutique.mjs';
 import * as travaux from './travaux.mjs';
 import { economies } from './outils.mjs';
@@ -165,7 +166,13 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         if (req.method === 'POST' && u.pathname === '/api/ext/page') return rep(200, await ext.regarder(await corps(req)));
         if (req.method === 'POST' && u.pathname === '/api/ext/agent') return rep(200, await ext.agent(await corps(req)));
         if (req.method === 'POST' && u.pathname === '/api/ext/suite') return rep(200, { ok: true });
-        if (req.method === 'POST' && u.pathname === '/api/ext/discuter') { const { message } = await corps(req); return rep(200, await repondre(String(message || '').slice(0, 2000), { sansCartes: true })); } // la popup n'affiche pas les cartes
+        // La popup a SA discussion (session « Navigateur · ») et affiche les cartes dans ses bulles ; la discussion
+        // courante du tableau ne change pas (garderCourante). carte : l'id de la carte dont on a cliqué un bouton.
+        if (req.method === 'POST' && u.pathname === '/api/ext/discuter') {
+          const b = await corps(req);
+          const session = typeof b.session === 'string' && /^[\w-]{1,20}$/.test(b.session) ? b.session : undefined;
+          return rep(200, await repondre(String(b.message || '').slice(0, 2000), { session, carteVisee: idCarte(b.carte), garderCourante: true }));
+        }
         return rep(404, { erreur: 'Introuvable' });
       }
       if (!u.pathname.startsWith('/api/')) return json(404, { erreur: 'Introuvable' });
@@ -245,7 +252,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         return json(200, await decider(u.pathname.split('/').pop(), decision, { choix, confirme }));
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
-      if (req.method === 'POST' && u.pathname === '/api/discuter') { const b = await corps(req); return json(200, await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session })); }
+      if (req.method === 'POST' && u.pathname === '/api/discuter') { const b = await corps(req); return json(200, await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte) })); }
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
       if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
       if (req.method === 'GET' && u.pathname === '/api/tarifs-ia') {

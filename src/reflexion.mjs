@@ -154,7 +154,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   if (!decisions) { try { decisions = (await import('./store.mjs')).cartes().filter(c => c.statut === 'attente'); } catch { decisions = []; } }
   // La discussion courante : son échange et la carte dont on parle (rang dans la liste en attente).
   let id = idSession, echanges = '', carteEnCours = null;
-  try { id ??= S.courante(); } catch { id = null; }
+  try { id ??= S.enCours(); } catch { id = null; }
   if (id) {
     try { echanges = texteEchanges(S.lireSession(id).messages, M.masquer); } catch {}
     const k = decisions.findIndex(x => x.id === S.conversation(id).carte);

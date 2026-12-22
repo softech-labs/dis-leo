@@ -160,6 +160,8 @@ Verifiable sources: when Léo searches the web (prices, opening hours, official 
 
 The [`extension/`](extension/) folder holds a Manifest V3 extension (Chrome, Edge, Opera, Brave…). It shows Léo on any web page. To install it: open the browser's extensions page, turn on "Developer mode", then "Load unpacked" and pick the `extension` folder. The board shows a 6-digit code to pair it; the extension gets its own revocable token that only opens the `/api/ext/*` routes.
 
+Cards in the chat: when Léo asks you to decide something, the card and its Yes / No / Later buttons show up inside his chat bubble, on the board and in the extension. The popup keeps its own conversation (its title starts with "Navigateur · "); it can answer Yes / No / Later on the cards it shows, but click-only cards (uninstalling, an AI command, publishing…) are confirmed on the board. You can open the "Navigateur · " conversation from the board's conversation list.
+
 ### MCP: plug in your other AIs
 
 Léo speaks MCP. An AI (Claude Desktop, Qwen Code, Cursor, ChatGPT…) can ask him to act on your PC. Léo exposes **32 tools** (list in [`src/outils.mjs`](src/outils.mjs)). Most of them only read.
