@@ -35,7 +35,7 @@
         "Cas à toujours vérifier : clic sur une ancienne carte, carte de plus de 10 minutes, carte décidée sur le tableau, moteur injoignable (la carte dit « Pas fait », jamais « Ta réponse : Oui »), popup et page en même temps.",
         "L'éval accepte `clicSur` (la clé de la carte cliquée) et `attendu.carteBulle`."
       ],
-      "piege": "Juger l'affichage sans navigateur : le rendu réel (fenêtre moyenne, téléphone, thème sombre) reste à regarder par Leonel sous Windows.",
+      "piege": "Juger l'affichage sans navigateur : le rendu réel (fenêtre moyenne, téléphone, thème sombre) reste à regarder sur un vrai PC Windows.",
       "exemple": "Cas d'éval conv-bulle-autre-carte : clic sur Oui d'une carte qui n'est plus celle dont on parle → la carte est remontrée, aucune carte appliquée."
     }
   ]
