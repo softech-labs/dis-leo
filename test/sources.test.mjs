@@ -245,3 +245,11 @@ test('rechercheWeb : une page de résultat qui mène au réseau local n’est ja
     assert.deepEqual(s.sources, [], 'aucun lien du réseau local n’est gardé comme source');
   } finally { globalThis.fetch = avant.fetch; process.env.MANDAT_RESEAU = avant.reseau; }
 });
+
+test('Séance 24 : la discussion garde les sources vérifiées (http(s) seulement) pour le rechargement', async () => {
+  const Se = await import('../src/sessions.mjs');
+  const id = Se.creer().id;
+  Se.ajouter(id, 'lion', 'Réponse [1]', { sources: [{ n: 1, titre: 'Doc', url: 'https://exemple.org/a', site: 'exemple.org' }, { n: 2, titre: 'Piège', url: 'javascript:alert(1)', site: 'x' }] });
+  const m = Se.lireSession(id).messages.at(-1);
+  assert.deepEqual(m.sources, [{ n: 1, titre: 'Doc', url: 'https://exemple.org/a', site: 'exemple.org' }]);
+});

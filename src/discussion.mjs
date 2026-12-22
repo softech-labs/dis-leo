@@ -434,7 +434,7 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
     const presentee = !sansCartes && r?.carte && r.presentee;
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined });
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
