@@ -24,14 +24,19 @@ const ecrire = l => ecrireJson(FICHIER, l);
 const aujourdhui = (d = new Date()) => d.toLocaleDateString('sv-SE'); // AAAA-MM-JJ local
 const jourSemaine = (d = new Date()) => ((d.getDay() + 6) % 7) + 1; // 1 = lundi
 
-// « chaque matin à 7h30 : mails, offres et linkedin, du lundi au vendredi »
+// « chaque matin à 7h30 : mails, offres et linkedin » = tous les jours ;
+// « … du lundi au vendredi » ou « en semaine » = lundi-vendredi ; « chaque lundi » = le lundi ; sans précision : lundi-vendredi.
 export function lirePhrase(texte) {
   const t = String(texte || '');
   const h = /(\d{1,2})\s*(?:h|:)\s*(\d{2})?/i.exec(t);
   const heure = h ? `${String(Math.min(23, +h[1])).padStart(2, '0')}:${h[2] || '00'}` : /soir/i.test(t) ? '19:00' : /midi/i.test(t) ? '12:30' : '07:30';
   let jours = [1, 2, 3, 4, 5];
+  const semaine = /semaine|du lundi au vendredi/i.test(t);
+  const cites = Object.entries(JOURS).filter(([n]) => new RegExp(n, 'i').test(t)).map(([, v]) => v);
   if (/tous les jours|chaque jour|quotidien|7\s*j/i.test(t)) jours = [1, 2, 3, 4, 5, 6, 7];
-  else { const cites = Object.entries(JOURS).filter(([n]) => new RegExp(n, 'i').test(t)).map(([, v]) => v); if (cites.length && !/du lundi au vendredi|semaine/i.test(t)) jours = cites; }
+  else if (cites.length && !semaine) jours = cites;
+  // « chaque matin / soir », « tous les matins » = tous les jours, sauf si la phrase parle de la semaine ou cite des jours.
+  else if (!semaine && /chaque (matin|soir|nuit)|tous les (matins|soirs)/i.test(t)) jours = [1, 2, 3, 4, 5, 6, 7];
   const etapes = Object.keys(MOTS).filter(k => MOTS[k].test(t));
   return { heure, jours, etapes: etapes.length ? etapes : ['mails', 'emploi', 'dev', 'linkedin'] };
 }
