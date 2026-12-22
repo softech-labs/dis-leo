@@ -74,7 +74,7 @@ export const INTENTIONS = [
   { id: 'rangement', phrase: 'Ranger mes fichiers', mots: ['ranger', 'range', 'rangement', 'organiser', 'organise', 'reorganiser', 'reorganise', 'classer', 'classe', 'bazar', 'vrac', 'fichier', 'fichiers', 'dossier', 'dossiers', 'bordel', 'desordre'] },
   { id: 'dev', phrase: 'Équiper mon poste de développeur', mots: ['vscode', 'code', 'equipe', 'coder', 'dev', 'developpeur', 'developpement', 'programmer', 'programmation', 'projet', 'projets', 'git', 'github', 'commit', 'commits', 'node_modules', 'npm', 'extension', 'extensions', 'editeur', 'ide', 'spring', 'react', 'expo', 'python', 'java'] },
   { id: 'annuler', phrase: 'Annuler la dernière action', mots: ['annule', 'annuler', 'defaire', 'defais', 'remets', 'remettre', 'revenir', 'restaure', 'restaurer', 'oups'] },
-  { id: 'routine', phrase: 'Programmer une routine', mots: ['routine', 'routines', 'matin', 'matinale', 'chaque', 'quotidien', 'programme', 'programmer', 'planifier', 'automatique', 'reveil', 'habitude'] },
+  { id: 'routine', phrase: 'Programmer une routine', mots: ['routine', 'routines', 'matin', 'matinale', 'chaque', 'quotidien', 'programme', 'programmer', 'planifier', 'automatique', 'reveil', 'habitude', 'rappel', 'rappels', 'rappelle', 'rappeler', 'rappelles'] },
   { id: 'linkedin', phrase: 'Préparer un post LinkedIn', mots: ['linkedin', 'linkdin', 'post', 'poster', 'publication', 'publier', 'reseau', 'personal', 'branding', 'relance', 'relancer', 'relances', 'prospect', 'prospects'] },
   { id: 'atelier', phrase: 'Tester un MCP ou une skill', mots: ['skill', 'skills', 'teste', 'tester', 'test', 'verifie', 'verifier', 'audit', 'auditer', 'examine', 'serveur'] },
   { id: 'aide', phrase: 'Savoir ce que Léo sait faire', mots: ['aide', 'aider', 'help', 'comment', 'sais', 'capable', 'peux', 'fonctionne', 'marche', 'expliquer', 'explique'] },
@@ -112,10 +112,26 @@ const MACHINE = new RegExp('^(' + [
   'jeu', 'jeux', 'console', 'video', 'musique', 'script', 'build', 'compilation',
 ].join('|') + ')$');
 
+// Vrais mots courants : jamais pris pour une faute de frappe. « appeler » n'est pas « annuler »,
+// « demain » n'est pas « défaire », « faire » n'est pas « défaire ». Ils ne comptent que s'ils sont des mots-clés tels quels.
+const COURANTS = new Set(['appeler', 'appelle', 'appelles', 'appel', 'demain', 'hier', 'aujourd', 'hui', 'faire', 'maman', 'papa',
+  'rappel', 'rappels', 'rappelle', 'rappeler', 'rappelles', 'exactement', 'vraiment', 'quoi', 'remote', 'distance', 'heure', 'heures']);
+function procheCourant(m, i) { return i.mots.includes(m) ? 1 : (i.decor || []).includes(m) ? 0.5 : 0; }
+
+// Emploi : « trouve-moi un taf de dev react » cherche un poste ; « dev, react » décrivent le poste.
+const EMPLOI_FORT = /^(emploi|emplois|offres?|candidatures?|recrutements?|stages?|postuler|alternance|cdi|cdd)$/;
+const EMPLOI_FAIBLE = /^(postes?|travail|missions?)$/;
+const CHERCHER = /^(trouv|cherch|recherch|degot|decroch)/;
+// Aide : « tu sais faire quoi ? », « qu'est-ce que tu peux faire ? » ; mais « que sais-tu de moi ? » reste le profil.
+const AIDE = /\b(sais|peux|pourrais|sait|peut)( tu)? faire\b|\btu fais quoi\b|\bqu est.ce que tu (sais|peux)\b|\bque (sais|peux)(-| )tu faire\b/;
+const PROFIL = /\b(sais|connais|sait)(-tu| tu)?\b.*\b(de|sur) moi\b|\bme concernant\b/;
+
 export function comprendre(texte) {
-  const mots = normaliser(texte).filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));
+  const tout = normaliser(texte);
+  const phrase = tout.join(' ');
+  const mots = tout.filter(m => !VIDE.has(m) && !/[:\\/]/.test(m));
   // Un mot reconnu tel quel quelque part n'est pas une faute de frappe ailleurs : « lent » ne compte pas comme « plein ».
-  const grille = mots.map(m => { const l = INTENTIONS.map(i => proche(m, i)); const net = Math.max(0, ...l) >= 0.95; return l.map(v => net && v < 0.9 ? 0 : v); });
+  const grille = mots.map(m => { const l = INTENTIONS.map(i => COURANTS.has(m) ? procheCourant(m, i) : proche(m, i)); const net = Math.max(0, ...l) >= 0.95; return l.map(v => net && v < 0.9 ? 0 : v); });
   const scores = INTENTIONS.map((i, n) => {
     let s = 0, net = 0, reconnus = 0;
     for (const ligne of grille) { const v = ligne[n]; s += v; net = Math.max(net, v); if (v > 0) reconnus++; }
@@ -132,6 +148,21 @@ export function comprendre(texte) {
     for (const [k, m] of mots.entries()) if (RELANCE.test(m)) { l.score -= grille[k][i]; l.reconnus -= grille[k][i] > 0 ? 1 : 0; }
     l.net = Math.max(0, ...mots.map((m, k) => RELANCE.test(m) ? 0 : grille[k][i]));
   }
+  // Un mot d'emploi clair (ou « poste » avec « trouve / cherche ») : c'est une recherche d'emploi, pas l'équipement du poste de dev.
+  if (mots.some(m => EMPLOI_FORT.test(m)) || (mots.some(m => EMPLOI_FAIBLE.test(m)) && mots.some(m => CHERCHER.test(m)))) {
+    const e = scores.find(s => s.id === 'emploi'), dev = scores.find(s => s.id === 'dev');
+    if (dev.score >= e.score) { e.score = dev.score + 0.5; e.net = 1; }
+  }
+  // « tu sais faire quoi ? » : « sais » parle de ce que Léo sait faire (aide) ; « que sais-tu de moi ? », de toi (profil).
+  // Le mot « sais / peux » ne compte alors plus pour l'autre intention.
+  const SAVOIR = /^(sais|peux|pourrais|sait|peut)(-tu)?$/;
+  const retirer = id => {
+    const sc = scores.find(s => s.id === id), i = INTENTIONS.findIndex(x => x.id === id);
+    for (const [k, m] of mots.entries()) if (SAVOIR.test(m)) { sc.score -= grille[k][i]; sc.reconnus -= grille[k][i] > 0 ? 1 : 0; }
+    sc.net = Math.max(0, ...mots.map((m, k) => SAVOIR.test(m) ? 0 : grille[k][i]));
+  };
+  if (PROFIL.test(phrase)) retirer('aide');
+  else if (AIDE.test(phrase)) { retirer('profil'); const a = scores.find(s => s.id === 'aide'); a.score = Math.max(a.score, 1); a.net = 1; }
   scores.sort(departager);
   const [premier, second] = scores;
   const sur = premier.score >= 0.95 && premier.score - (second?.score || 0) >= 0.3;
