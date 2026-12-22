@@ -631,7 +631,8 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   if (compteVole(brut)) return { ...AIDE_VICTIME };
   // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
   {
-    const m = /(?:moteur|recherche)\s+(?:de recherche\s+)?searxng\s*:?\s*(https?:\/\/[^\s"'<>]+)/iu.exec(brut);
+    // Toute la phrase doit être la commande : « comment installer le moteur searxng https://… ? » reste une question.
+    const m = /^\s*(?:(?:branche|utilise|mets)\s+)?(?:mon|ton|le)\s+moteur(?:\s+de\s+recherche)?\s+searxng\s*:?\s*(https?:\/\/[^\s"'<>]+)\s*[.!]?\s*$/iu.exec(brut);
     if (m) return brancherSearxng(m[1]);
   }
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
@@ -1074,8 +1075,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const requete = (await import('./memoire.mjs')).masquer(sujet);
     // Avec un cerveau branché : il cherche ET répond en gardant le fil de l'échange. Sans source vérifiée,
     // il répond quand même et dit clairement que ce n'est pas vérifié (reflexion.mjs), au lieu d'une impasse.
-    const fournisseurIa = config().ia.fournisseur;
-    if (fournisseurIa !== 'aucune') {
+    const dispo = await cerveauDispo(); // « auto » sans cerveau trouvé compte comme « pas de cerveau »
+    if (dispo) {
       const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true })
         .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
       if (libre && !libre.vide) return libre;
@@ -1085,10 +1086,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
     const s = await synthese(requete, r, { autorises: [requete] });
     if (s.sources?.length) return { ...s, humeur: 'explique' };
-    const sansCerveau = fournisseurIa === 'aucune'
-      ? ' Sans cerveau branché, je ne peux pas te répondre avec mes propres connaissances : branche-en un gratuit et je te répondrai en te disant ce qui n’est pas vérifié.'
+    const sansCerveau = !dispo
+      ? ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je te répondrai en te disant ce qui n’est pas vérifié.'
       : ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).';
-    return { texte: s.texte + sansCerveau, humeur: 'question', choix: fournisseurIa === 'aucune' ? ['Brancher un cerveau en ligne'] : [] };
+    return { texte: s.texte + sansCerveau, humeur: 'question', choix: !dispo ? ['Brancher un cerveau en ligne'] : [] };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.

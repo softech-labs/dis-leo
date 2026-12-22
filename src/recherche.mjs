@@ -93,27 +93,42 @@ export async function chercherSearxng(base, q) {
   if (r.status === 403) throw Object.assign(new Error('SearXNG refuse le format JSON'), { json: false });
   if (!r.ok) throw new Error(`SearXNG a répondu ${r.status}`);
   const j = await r.json();
-  return (j.results || []).filter(x => /^https?:\/\//i.test(String(x.url || ''))).map(x => ({ titre: x.title, url: x.url, extrait: x.content || '' }));
+  if (!Array.isArray(j?.results)) throw new Error('ce n’est pas un SearXNG');
+  return j.results.filter(x => /^https?:\/\//i.test(String(x.url || ''))).map(x => ({ titre: x.title, url: x.url, extrait: x.content || '' }));
 }
 
 const ENTETES_DDG = { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 DisLeo' };
-const urlDdg = url => { const u = /uddg=([^&]+)/.exec(url); if (u) url = decodeURIComponent(u[1]); return url.startsWith('//') ? 'https:' + url : url; };
-export function lireDdgHtml(html) {
-  const out = [], re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
-  let m; while ((m = re.exec(html)) && out.length < 12) out.push({ titre: decoder(m[2]), url: urlDdg(m[1]), extrait: decoder(m[3]) });
+const urlDdg = url => { url = url.replace(/&amp;/g, '&'); const u = /[?&]uddg=([^&]+)/.exec(url); if (u) url = decodeURIComponent(u[1]); return url.startsWith('//') ? 'https:' + url : url; };
+// Un résultat = un lien de la classe donnée ; l'extrait est cherché seulement jusqu'au lien suivant.
+// Les publicités (duckduckgo.com/y.js…) et les liens internes de DuckDuckGo sont écartés.
+function lireDdg(html, classeLien, reExtrait) {
+  const liens = [...String(html).matchAll(new RegExp(`<a\\b([^>]*\\bclass\\s*=\\s*['"][^'"]*\\b${classeLien}\\b[^'"]*['"][^>]*)>([\\s\\S]*?)<\\/a>`, 'gi'))];
+  const out = [];
+  liens.forEach((m, i) => {
+    const href = /\bhref\s*=\s*(['"])(.*?)\1/i.exec(m[1])?.[2]; if (!href || out.length >= 12) return;
+    const url = urlDdg(href);
+    let h; try { h = new URL(url).hostname; } catch { return; }
+    if (!/^https?:/i.test(url) || /(^|\.)duckduckgo\.com$/i.test(h)) return;
+    const bloc = html.slice(m.index + m[0].length, i + 1 < liens.length ? liens[i + 1].index : html.length);
+    out.push({ titre: decoder(m[2]), url, extrait: decoder(reExtrait.exec(bloc)?.[1] || '') });
+  });
   return out;
 }
-export function lireDdgLite(html) {
-  const out = [], re = /<a[^>]+href="([^"]+)"[^>]*class=['"]result-link['"][^>]*>([\s\S]*?)<\/a>[\s\S]*?<td[^>]*class=['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/g;
-  let m; while ((m = re.exec(html)) && out.length < 12) out.push({ titre: decoder(m[2]), url: urlDdg(m[1]), extrait: decoder(m[3]) });
-  return out;
+export const lireDdgHtml = html => lireDdg(html, 'result__a', /<a\b[^>]*\bclass\s*=\s*['"][^'"]*\bresult__snippet\b[^'"]*['"][^>]*>([\s\S]*?)<\/a>/i);
+export const lireDdgLite = html => lireDdg(html, 'result-link', /<td\b[^>]*\bclass\s*=\s*['"]result-snippet['"][^>]*>([\s\S]*?)<\/td>/i);
+// La page anti-robot de DuckDuckGo arrive sans erreur : on la traite comme une panne, pas comme « aucun résultat ».
+async function pageDdg(url, q) {
+  const r = await fetch(url, { method: 'POST', headers: ENTETES_DDG, body: 'q=' + encodeURIComponent(q), signal: AbortSignal.timeout(8000) });
+  const html = await r.text();
+  if (!r.ok || r.status === 202 || /anomaly-modal|challenge-form|bots use DuckDuckGo/i.test(html)) throw new Error('DuckDuckGo bloque la recherche');
+  return html;
 }
 const MOTEURS_GRATUITS = [
-  async q => lireDdgHtml(await (await fetch('https://html.duckduckgo.com/html/', { method: 'POST', headers: ENTETES_DDG, body: 'q=' + encodeURIComponent(q), signal: AbortSignal.timeout(12000) })).text()),
-  async q => lireDdgLite(await (await fetch('https://lite.duckduckgo.com/lite/', { method: 'POST', headers: ENTETES_DDG, body: 'q=' + encodeURIComponent(q), signal: AbortSignal.timeout(12000) })).text()),
+  async q => lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)),
+  async q => lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q)),
   async q => { // Wikipédia : pas d'actualité fraîche, mais des pages sûres et toujours joignables.
     const j = await (await fetch(`https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=${encodeURIComponent(q)}`,
-      { headers: { 'User-Agent': 'DisLeo (https://github.com/softech-labs/dis-leo)' }, signal: AbortSignal.timeout(12000) })).json();
+      { headers: { 'User-Agent': 'DisLeo (https://github.com/softech-labs/dis-leo)' }, signal: AbortSignal.timeout(8000) })).json();
     return (j.query?.search || []).map(x => ({ titre: x.title, url: `https://fr.wikipedia.org/wiki/${encodeURIComponent(x.title.replace(/ /g, '_'))}`, extrait: decoder(x.snippet || '') }));
   },
 ];
@@ -138,6 +153,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
     const vus = new Map();
     let pannes = 0;
     for (const q of formulations) {
+      if (pannes) break; // tous les moteurs en panne pour la 1re formulation : inutile d'insister (attente plafonnée)
       try {
         for (const r of await moteurWeb(q)) {
           const cle = r.url.replace(/[?#].*$/, '').replace(/\/$/, '');
@@ -147,7 +163,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
       } catch { pannes++; /* une formulation qui échoue n'arrête pas les autres */ }
     }
     // Tous les moteurs ont échoué à chaque formulation : ce n'est pas « rien trouvé », c'est « pas pu chercher ».
-    if (pannes === formulations.length) return { mots, formulations, resultats: [], moteurEnPanne: true };
+    if (pannes && !vus.size) return { mots, formulations, resultats: [], moteurEnPanne: true, t: Date.now() };
     // Autant de résultats que de liens essayés à la vérification (MAX_CANDIDATS = 8) : 4 au plus seront gardés.
     const resultats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, MAX_CANDIDATS);
     // Les meilleures pages sont lues en même temps, 15 secondes en tout au plus (une page trop lente est laissée de côté).
@@ -162,7 +178,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
     ]).finally(() => clearTimeout(minuteur));
     return { mots, formulations, resultats };
   });
-  if (res.moteurEnPanne) cache.delete(cle); // une panne passagère n'est pas gardée 10 minutes
+  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheWeb(question, { pages, lire, echeanceMs }); } // une panne n'est gardée qu'une minute
   return res;
 }
 
@@ -175,7 +191,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
 // autorises : textes TAPÉS PAR TOI dont les liens restent permis (sans devenir des sources). Rien par défaut :
 // une question écrite par une IA (mission, outil MCP) ne doit pas pouvoir faire passer un lien inventé.
 export { AUCUNE_SOURCE };
-export const MOTEUR_EN_PANNE = 'Je n’ai pas pu chercher sur le web : le moteur de recherche gratuit ne m’a pas répondu (il bloque parfois les robots). Réessaie dans un moment. Pour une recherche plus fiable, tu peux me brancher ton propre moteur (SearXNG ou Brave, gratuit).';
+export const MOTEUR_EN_PANNE = 'Je n’ai pas pu chercher sur le web : le moteur de recherche gratuit ne m’a pas répondu (il bloque parfois les robots). Réessaie dans un moment. Pour une recherche plus fiable, tu peux me brancher ton propre moteur open source SearXNG (gratuit, voir le README) : dis « mon moteur searxng » suivi de son adresse.';
 export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);

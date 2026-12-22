@@ -105,7 +105,8 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   // pouvoir valider une carte : tout choix que le chat lirait comme une réponse à une carte est retiré.
   // Même chose pour un bouton qui serait lu comme une leçon (« Retiens que… », « Non, c'est faux… ») ou qui parle de
   // retenir / annuler / remettre comme avant. Le filtre passe AVANT la coupe à 4 : un bouton sûr n'est pas perdu.
-  let choix = o.choix;
+  // Un bouton écrit par le cerveau ne porte jamais de lien ni de réglage de moteur (un clic l'enverrait comme ta phrase).
+  let choix = o.choix.filter(x => !/https?:\/\/|www\.|searxng/i.test(x));
   if (sources.length && choix.length) {
     const { lireReponse } = await import('./conversation.mjs');
     const { detecterLecon } = await import('./memoire.mjs');
