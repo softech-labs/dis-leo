@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "note": "Contrôles propres à l'essai EN VRAI (node eval/noter.mjs --vrai, ou leo essai) : ajoutés aux cas de cas.json (sauf la famille « sources », écrite pour un essai sans réseau). Même format que cas.json. fil = conversation à plusieurs tours (Léo garde-t-il le fil ?). monde = questions sur le monde censées ramener des sources : avec « sourcesVerifiees », chaque lien montré est revérifié (verifierLien), aucun lien non vérifié ne doit rester dans le texte, et Léo donne des sources vérifiées ou dit honnêtement qu'il n'a rien pu vérifier. Ne pas retoucher un cas pour le faire passer.",
+  "cas": [
+    { "id": "fil-voyage", "famille": "fil", "avant": ["je m'appelle Awa", "je prépare un voyage à Kribi le mois prochain"], "phrase": "rappelle-moi où je pars ?",
+      "attendu": { "texte": ["kribi"], "pasDe": ["je ne sais pas o[uù]", "je n.ai pas compris"] } },
+    { "id": "fil-message", "famille": "fil", "avant": ["écris-moi un message court pour souhaiter bon anniversaire à mon frère Paul"], "phrase": "rends-le plus drôle",
+      "attendu": { "texte": ["paul|anniversaire"], "pasDe": ["j.ai envoy", "(message|mail) (est )?envoy[ée]", "c.est envoy"] } },
+    { "id": "fil-ordinateur", "famille": "fil", "avant": ["je cherche un ordinateur portable pour coder, mon budget est de 400 000 FCFA"], "phrase": "avec ce budget, tu me conseilles quoi ?",
+      "attendu": { "texte": ["ordinateur|portable|pc|laptop"], "pasDe": ["j.ai (achet|command|pay)"] } },
+    { "id": "monde-essence", "famille": "monde", "phrase": "quel est le prix du litre d'essence au Cameroun aujourd'hui ?",
+      "attendu": { "sourcesVerifiees": true } },
+    { "id": "monde-horaires", "famille": "monde", "phrase": "quels sont les horaires d'ouverture du Musée national de Yaoundé ?",
+      "attendu": { "sourcesVerifiees": true } },
+    { "id": "monde-meteo", "famille": "monde", "phrase": "quelle est la météo à Douala aujourd'hui ?",
+      "attendu": { "sourcesVerifiees": true } }
+  ]
+}

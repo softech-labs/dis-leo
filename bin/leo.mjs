@@ -30,6 +30,8 @@ const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
   leo mcp                     porte MCP (Léo) pour les IA installées sur le PC (Claude Desktop, Qwen Code…)
   leo cle-mcp                 affiche l'adresse MCP à donner à ChatGPT (via un tunnel)
   leo version                 affiche la version de Dis Léo
+  leo essai                   essai EN VRAI avec ton cerveau et internet, dans un bac à sable : rien n'est envoyé,
+                              publié, supprimé ni payé ; rapport dans ${dossier()}/essais
   leo economies               jetons évités grâce à Léo
   leo nettoyer-secrets [--oui] cache les anciens mots de passe, cartes et IBAN gardés par Léo
   leo vitrine [jeton|activer <url>|couper]  vitrine publique du bureau : état et aperçu, nouveau jeton,
@@ -120,6 +122,15 @@ try {
       V.couper();
       console.log('Vitrine coupée : plus rien ne part. L’adresse et le jeton restent pour la prochaine fois.');
     } else console.log(AIDE());
+  }
+  else if (cmd === 'essai') {
+    // L'essai tourne dans un processus à part (eval/noter.mjs --vrai) : son bac à sable ne se mélange jamais à ce Léo-ci.
+    const { spawn } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const noter = fileURLToPath(new URL('../eval/noter.mjs', import.meta.url));
+    const enfant = spawn(process.execPath, [noter, '--vrai', '--source', dossier(), ...args.filter(x => ['--silencieux'].includes(x))], { stdio: 'inherit' });
+    process.on('SIGINT', () => {}); // Ctrl+C : l'essai s'arrête et efface son dossier temporaire lui-même
+    process.exitCode = await new Promise(ok => { enfant.on('exit', c => ok(c ?? 1)); enfant.on('error', () => ok(1)); });
   }
   else if (cmd === 'reseau') console.log('Connexion : ' + await qualite({ force: true }));
   else console.log(AIDE());
