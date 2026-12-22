@@ -10,7 +10,7 @@ import { INTENTIONS } from '../src/comprendre.mjs';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const { cas } = JSON.parse(readFileSync(join(RACINE, 'eval', 'cas.json'), 'utf8'));
-const CLES = new Set(['intention', 'texte', 'pasDe', 'fichiersPasDe', 'choix', 'carte', 'cartesEnAttente']);
+const CLES = new Set(['intention', 'texte', 'pasDe', 'fichiersPasDe', 'choix', 'carte', 'cartesEnAttente', 'carteBulle']);
 const N = cas.length; // 30 demandes à un tour + les échanges à plusieurs tours
 
 test('Éval : cas.json est valide (ids uniques, regex, intentions, tours et cartes corrects)', () => {
@@ -30,6 +30,14 @@ test('Éval : cas.json est valide (ids uniques, regex, intentions, tours et cart
       assert.ok(Array.isArray(c.cartes) && c.cartes.length, `${c.id} : « cartes » doit être une liste non vide`);
       for (const k of c.cartes) assert.ok(k.module && k.titre && k.cle, `${c.id} : carte incomplète (module, titre, cle)`);
       assert.equal(new Set(c.cartes.map(k => k.cle)).size, c.cartes.length, `${c.id} : clés de cartes en double`);
+    }
+    // Séance 26 : « carte » = la cle d'une carte du cas (clic sur sa bulle) ; carteBulle = false ou { titre, cliquer }.
+    if (c.carte !== undefined) assert.ok(c.cartes?.some(k => k.cle === c.carte), `${c.id} : « carte » doit être la cle d'une carte du cas`);
+    if (c.attendu.carteBulle !== undefined) {
+      const b = c.attendu.carteBulle;
+      assert.ok(b === false || (b && typeof b === 'object' && Object.keys(b).length && Object.keys(b).every(k => ['titre', 'cliquer'].includes(k))), `${c.id} : carteBulle doit être false ou { titre, cliquer }`);
+      if (b?.titre) assert.doesNotThrow(() => new RegExp(b.titre, 'i'), `${c.id} : regex invalide ${b.titre}`);
+      if (b?.cliquer !== undefined) assert.equal(typeof b.cliquer, 'boolean', `${c.id} : cliquer doit être true ou false`);
     }
     if (c.attendu.cartesEnAttente !== undefined) {
       const n = c.attendu.cartesEnAttente;
