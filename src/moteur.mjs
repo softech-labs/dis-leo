@@ -18,12 +18,13 @@ import * as routines from './modules/routines.mjs';
 import * as linkedin from './modules/linkedin.mjs';
 import * as atelier from './modules/atelier.mjs';
 import * as messages from './modules/messages.mjs';
+import * as rappels from './modules/rappels.mjs';
 import * as publications from './modules/publications.mjs';
 import * as projets from './modules/projets.mjs';
 import * as reunion from './modules/reunion.mjs';
 import * as outilsProposes from './modules/outils-proposes.mjs';
 
-export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages, publications, projets, reunion, 'outils-proposes': outilsProposes };
+export const MODULES = { pc, emploi, mails, ia, applis, boutique, sante, profil, reglages: reglagesMachine, rangement, dev, routines, linkedin, atelier, messages, rappels, publications, projets, reunion, 'outils-proposes': outilsProposes };
 
 export async function preparer(nom, options = {}) {
   const mod = MODULES[nom];

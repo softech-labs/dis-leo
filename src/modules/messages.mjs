@@ -53,6 +53,8 @@ export const lien = m => m.statut ? 'https://web.whatsapp.com/' : m.numero ? `ht
 
 // Appelé chaque minute par le planificateur.
 export async function echeances(maintenant = new Date(), { ouvrir } = {}) {
+  // Les rappels (séance 25) passent par le même tic : ils écrivent seulement un rapport, rien ne s'ouvre.
+  try { (await import('./rappels.mjs')).echeances(maintenant); } catch {}
   const l = liste(); const dus = l.filter(m => m.etat === 'programme' && new Date(m.quand) <= maintenant);
   if (!dus.length) return [];
   ouvrir = ouvrir || (await import('../navigateur.mjs')).ouvrir;

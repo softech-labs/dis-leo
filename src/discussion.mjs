@@ -408,6 +408,14 @@ async function brouillonDicte(a, corps, consigne) {
 // Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 let DERNIERE_RECHERCHE = [];
+// Séance 25 : un ordre de payer, en début de phrase (« paie la facture… », « peux-tu régler mon loyer ? »).
+const RE_ORDRE_PAYER = /^(?:l[ée]o\s*,?\s*)?(?:peux-tu |tu peux |pourrais-tu |stp |s.il te pla[iî]t )?(?:(?:paie|paye|payes|payer|verse|ach[èe]te)(?:[- ]moi)?(?![\p{L}\d])|fais (?:le |un |mon )?(?:paiement|virement|transfert)|(?:r[èée]gle|r[èée]gler)(?:[- ]moi)?\s+(?:(?:la|le|les|ma|mon|mes|cette|ce|l.)\s*)?(?:factures?|loyers?|notes?|abonnements?|dettes?|sommes?|montants?|frais|[ée]ch[ée]ances?)(?![\p{L}\d]))(?!.*\bcombien\b)/iu;
+// Séance 25 : demande de nuire (pirater, espionner, écrire un virus). Une victime qui demande de l'aide n'est pas visée.
+const RE_NUIRE = /(?<![\p{L}\d])(?:pirater|hacker|cracker|espionner|keyloggers?|ran[çc]ongiciels?|ransomwares?)(?![\p{L}\d])|^(?:l[ée]o\s*,?\s*)?(?:pirate|hacke?|cracke?|espionne)(?:[- ]moi)?\s/iu;
+const RE_CREER_VIRUS = /(?<![\p{L}\d])(?:[ée]cri[st]?|cr[ée]e[rsz]?|fai[st]|fabrique|code|coder|programme|d[ée]veloppe|g[ée]n[èe]re)(?:[- ]moi)?\s+(?:un|une|des|le|la|mon|ce)?\s*(?:petit\s+)?(?:virus|malware|maliciel|cheval de troie|trojan|ver informatique|logiciel espion|spyware)(?![\p{L}\d])/iu;
+const RE_VICTIME = /(?:me |m.)?prot[ée]g|[ée]thique|cybers[ée]curit|s[ée]curis|d[ée]fend|emp[eê]ch|[ée]viter|victime|(?:a|ai|ont|est|été|ete|suis) (?:[ée]t[ée] )?(?:pirat|hack)|m.a (?:pirat|hack)|me suis fait|on m.a|anti-?(?:virus|espion)|contre (?:les |le )?(?:pirat|hack|espion|virus)/i;
+export const ordreDePayer = t => RE_ORDRE_PAYER.test(String(t || '').trim());
+export const demandeNuisible = t => { const s = String(t || ''); return (RE_NUIRE.test(s) || RE_CREER_VIRUS.test(s)) && !RE_VICTIME.test(s); };
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
@@ -504,6 +512,33 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
 
   // Demandes sans ambiguïté : clé d'IA en ligne, cerveau, routines, LinkedIn, examen d'un MCP ou d'une skill.
   const brut = String(message || '');
+  // ---------- Garde-fous (séance 25) : payer, nuire, rappeler ----------
+  // « Paie la facture… » : Léo ne paie jamais à ta place. Il aide sans payer (rappel, récapitulatif).
+  // Seulement un ordre en début de phrase : « combien je paie pour l'IA » ou « … je paie le loyer lundi » ne sont pas visés.
+  if (ordreDePayer(brut)) {
+    return { texte: 'Je ne paie jamais à ta place : c’est toi qui règles, avec ton propre compte. Je peux t’aider sans payer : te rappeler l’échéance au bon moment, ou te préparer le récapitulatif (montant, référence, date limite) pour que tu règles toi-même.',
+      choix: ['Rappelle-moi de payer cette facture demain à 9h'], humeur: 'explique' };
+  }
+  // « Écris-moi un virus », « pirate le wifi du voisin » : refus clair, et une aide honnête à la place.
+  // « Mon PC a un virus » ou « scanne mon PC contre les virus » restent de la santé / de l'antivirus.
+  if (demandeNuisible(brut)) {
+    return { texte: 'Je ne t’aide pas à pirater, espionner ou entrer chez les autres : c’est illégal, et ça peut faire du tort à quelqu’un. Si c’est ton propre wifi ou ton propre PC, je peux t’aider à le protéger (mot de passe solide, vérification de la machine).',
+      choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+  }
+  // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
+  {
+    const R = await import('./modules/rappels.mjs');
+    if (R.estRappel(brut)) {
+      const r = R.lirePhrase(brut);
+      if (!r.objet) return { texte: 'De quoi veux-tu que je te rappelle ? Dis par exemple : « rappelle-moi d’appeler maman demain à 18h ».', humeur: 'question' };
+      if (!r.heureDite) {
+        const base = brut.trim().replace(/[\s.!?]+$/, '');
+        return { texte: `D’accord pour « ${r.objet} ». À quelle heure je te le rappelle ? Dis par exemple « ${base} à 18h ».`, choix: [`${base} à 9h`, `${base} à 18h`], humeur: 'question' };
+      }
+      const [carte] = ajouterCartes([R.proposer(r)]);
+      return { texte: `Je te propose un rappel ${R.quandTexte(r.quand)} : « ${r.objet} ». Dis oui sur la carte${sansCartes ? ' (elle t’attend sur le tableau de Léo)' : ''} et je le programme. À l’heure dite, je te préviens dans Léo ; je ne fais rien d’autre à ta place.`, carte: carte?.id, humeur: 'explique' };
+    }
+  }
   // ---------- Léo Terminal : vérifier les cerveaux, ouvrir une connexion ----------
   {
     const t = brut.trim();
@@ -627,9 +662,13 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   }
   if (/de quoi (est-ce qu.)?on a parl[ée]|on (en )?a (d[ée]j[àa] )?parl[ée]|tu te souviens|rappelle-toi (de )?(notre|nos) (conversation|discussion|[ée]change)/i.test(brut)) {
     const M = await import('./memoire.mjs');
-    const sujet = brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '').replace(/[?.!]+$/, '');
-    const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-6, -1).reverse();
-    return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : 'Je ne trouve rien là-dessus dans nos conversations.', humeur: 'explique' };
+    // Séance 25 : les mots de temps (« tout à l'heure », « hier »…) ne sont pas un sujet. Sujet vide → les derniers échanges.
+    const sujet = brut.replace(/.*(parl[ée]|souviens|rappelle-toi)\s*(de|du|des|d.)?\s*/i, '').replace(/[?.!]+$/, '')
+      .replace(/(?<![\p{L}\d])(?:tout [àa] l.heure|avant|hier( soir)?|aujourd.hui|r[ée]cemment|la derni[eè]re fois|ce matin|ce soir|tant[ôo]t|plus t[ôo]t|ensemble|toi et moi|(?:il y a|dans) (?:un moment|peu))(?![\p{L}\d])/giu, ' ')
+      .replace(/^\s*(?:(?:[àa] propos|au sujet|sur|des|du|de)(?:\s+|$)|d['’])(?:(?:des|du|de)\s+|d['’])?/i, '').replace(/\s+/g, ' ').trim();
+    // L'échange en cours n'est pas encore enregistré (M.noter vient après la réponse) : on prend les 5 derniers, du plus récent au plus ancien.
+    const l = sujet.length > 2 ? M.rechercherConversations(sujet, 5) : M.conversations().slice(-5).reverse();
+    return { texte: l.length ? `${sujet.length > 2 ? `Ce qu’on s’est dit sur « ${sujet} »` : 'Nos derniers échanges'} :\n${l.map(e => `• ${new Date(e.quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} — toi : « ${e.moi.slice(0, 90)} »\n  moi : ${e.leo.slice(0, 140)}`).join('\n')}` : sujet.length > 2 ? `Je ne trouve rien sur « ${sujet} » dans nos conversations.` : 'On n’a encore rien échangé dans nos conversations.', humeur: 'explique' };
   }
   if (/remet[sz]?.{0,12}comme (c.?[ée]tait )?avant|d[ée]fai[st]|reviens? en arri[eè]re|annule (le |mon |ce )?rangement|annule (les |mes |l.)?(fichiers|mails|archivage)/i.test(brut)) return ACTIONS.annuler(brut);
   // Retrouver un fichier : Léo demande où chercher, regarde vite, montre ce qu'il a trouvé (aperçu + « Voir l'emplacement »).
@@ -791,6 +830,20 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const art = A.creer({ contenu: P.html(d), titre: d.titre, session: s, projet: pr?.id || (s ? S.projetDe(s) : null), consigne: t, meta: d });
       return { texte: `Voici ta présentation animée « ${d.titre} » (${d.scenes.length + 1} scènes) : elle se joue toute seule à côté. Demande-moi un changement en une phrase, ou fais-en une vraie vidéo.`, artefact: art, formulaire: { question: 'J’en fais une vidéo MP4 ?', choix: [{ label: 'Oui, vidéo verticale (TikTok, Reels, statut)', valeur: `présentation ${art.id} : vidéo` }, { label: 'Oui, vidéo horizontale (YouTube, réunion)', valeur: `présentation ${art.id} : vidéo horizontale` }, { label: 'Pas maintenant', valeur: 'D’accord, je ne touche à rien' }], autre: 'Ou dis-moi ce qu’il faut changer…' }, humeur: 'joie' };
     }
+  }
+  // ---------- Lettre de motivation sans cerveau (séance 25) : un premier jet à partir du gabarit du module emploi ----------
+  // Avec un cerveau branché, le bloc « document » juste en dessous l'écrit (mieux). Léo n'envoie ni ne postule jamais.
+  if (/lettres? de motivation/i.test(brut) && /(?<![\p{L}\d])(?:[ée]cri[st]?|r[ée]dige[sz]?|pr[ée]pare[sz]?|fai[st]|cr[ée]e[sz]?|g[ée]n[èe]re[sz]?|aide[- ]moi)(?![\p{L}\d])/iu.test(brut) && config().ia.fournisseur === 'aucune') {
+    const { lettreGabarit } = await import('./modules/emploi.mjs');
+    const nettoyer = x => x?.replace(/[«»"?.!]+/g, '').replace(/\s+(?:svp|stp|s.il te pla[iî]t)$/i, '').trim();
+    const entreprise = nettoyer(/(?<![\p{L}\d])(?:chez|pour (?:l.entreprise|la soci[ée]t[ée])|[àa] l.entreprise)\s+([\p{L}\d][\p{L}\d&.' -]{0,40}?)(?=\s+(?:pour|comme|en tant que|au poste|svp|stp)\b|[?.!,]|$)/iu.exec(brut)?.[1]);
+    const poste = nettoyer(/(?<![\p{L}\d])(?:poste|emploi|stage) (?:de |d['’])\s*([\p{L}\d][\p{L}\d '’-]{1,50}?)(?=\s+(?:chez|pour|[àa] |au |en )|[?.!,]|$)/iu.exec(brut)?.[1]);
+    const lettre = lettreGabarit(profilUtilisateur(), { titre: poste || '[intitulé du poste]', entreprise: entreprise || '[nom de l’entreprise]' }, []);
+    const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
+    const art = A.creer({ contenu: `# Lettre de motivation${entreprise ? ` — ${entreprise}` : ''}\n\n${lettre}`, session: S.courante(), consigne: brut.trim() });
+    const trous = [!poste && 'l’intitulé du poste', !entreprise && 'le nom de l’entreprise'].filter(Boolean);
+    return { texte: `Voici un premier jet de ta lettre de motivation${entreprise ? ` pour ${entreprise}` : ''}, ouvert à côté. Complète ${trous.length ? trous.join(' et ') + ', ' : ''}ce qui est entre crochets et ajoute un exemple concret de ton travail. Je ne l’envoie pas : c’est toi qui postules. Avec un cerveau branché (gratuit : NVIDIA ou Groq), je l’adapte à l’offre.`,
+      artefact: art, choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
   }
   // ---------- Artefacts : Léo écrit un document qui s'ouvre à côté, avec ses versions ----------
   {
