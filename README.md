@@ -200,7 +200,7 @@ Préfère la clé dans l'en-tête `Authorization: Bearer <clé>` ; la clé dans 
 
 ```bash
 npm test          # tous les tests (node --test), aucune dépendance
-npm run eval      # note Léo sur 30 demandes types, sans réseau ni IA
+npm run eval      # note Léo sur 30 demandes types + 8 échanges à plusieurs tours, sans réseau ni IA
 ```
 
 La CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) lance `npm test` sous Ubuntu et Windows, avec Node 22 et 24, à chaque envoi sur `main` et à chaque pull request.

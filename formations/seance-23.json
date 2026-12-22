@@ -1,0 +1,57 @@
+{
+  "seance": 23,
+  "date": "2026-12-21",
+  "sujet": "Une vraie conversation : Léo se souvient de la carte qu'il vient de montrer, comprend « oui / non / plus tard / la suivante / la 2e », et réfléchit avec l'IA sur une vraie phrase (choix en boutons, sources vérifiables)",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Répondre à la phrase entière, jamais à un mot-clé : une vraie phrase qu'on comprend « à peu près » part à la réflexion avec l'IA, pas vers une réponse toute faite.",
+        "Se souvenir de la carte qu'on vient de montrer : « oui », « non » ou « plus tard » ne s'appliquent qu'à elle, et seulement si le dernier message de Léo parlait bien de cette carte.",
+        "Si aucune carte n'a été montrée dans la discussion, on la montre d'abord et on demande : un « oui » seul ne valide rien à l'aveugle.",
+        "Après un oui, dire ce qui s'est vraiment passé selon le statut de la carte (fait, lancé, à vérifier, en attente de connexion, échec) : jamais « c'est fait » si le statut ne le dit pas.",
+        "Sans cerveau branché, le dire honnêtement : « je ne comprends que les demandes simples », puis proposer des pistes et le bouton pour brancher un cerveau."
+      ],
+      "piege": "Avant la séance 23, le chat répétait la même phrase toute faite quel que soit le message, et « oui » ne savait pas à quelle carte il répondait.",
+      "exemple": "Léo : « Décision 1 sur 3 (offres) : Développeur React à Douala. Oui, non ou plus tard ? » — Toi : « la suivante » — Léo montre la décision 2, et un « oui » ne vaut que pour elle."
+    },
+    {
+      "agent": "leo-web",
+      "de": "chef-de-projet",
+      "regles": [
+        "Une seule recherche web par réponse : si l'IA demande CHERCHER, on cherche une fois, puis on refait une seule passe avec les résultats.",
+        "Citer une source seulement si la réponse s'appuie vraiment dessus avec [1], [2] : la liste « Sources » ne garde que les numéros cités.",
+        "N'accepter que des liens en http ou https venus de la recherche : jamais un lien inventé ou complété par l'IA.",
+        "Recherche vide : le dire franchement (« je n'ai pas trouvé de source fiable ») au lieu de répondre de mémoire comme si c'était vérifié."
+      ],
+      "piege": "Ajouter toute la liste des résultats en bas de la réponse alors que le texte n'en cite aucun : on fait croire que la réponse est vérifiée.",
+      "exemple": "Réponse qui cite [1] seulement : en bas, « Sources : [1] titre — https://… » ; le résultat [2], non cité, n'apparaît pas."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Toujours un cas à plusieurs tours : montrer une carte, répondre « la suivante », puis « oui », et vérifier que c'est la bonne carte qui change.",
+        "Dans l'éval, un cas avec « avant » ou « cartes » tourne dans une discussion neuve et un tableau à part, puis tout est remis comme avant.",
+        "Tester les réponses courtes piégeuses : « ok merci » n'est pas un oui, « attends une seconde » n'est pas la carte n° 2, « oui… non » reste ambigu.",
+        "Tester les fautes de frappe proches (« suivnate ») : elles sont comprises, mais un mot inconnu laisse la phrase au reste du chat.",
+        "Vérifier que rien ne s'ouvre sur le vrai PC pendant l'éval (navigateur, presse-papiers) : le compteur d'ouvertures bloquées doit rester à 0."
+      ],
+      "piege": "Tester seulement des phrases isolées : le bug « oui ne sait pas à quelle carte il répond » n'apparaît qu'au 2e ou 3e tour.",
+      "exemple": "Séance 23 : cas d'éval « conv-non » : deux cartes posées, « salut » d'abord (Léo montre la 1re), puis « non » ; cartesEnAttente = 1 vérifie qu'une seule carte a changé."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Un oui ne vaut que pour ce qui a été montré : la carte présentée en clair dans cette discussion, rien d'autre.",
+        "Une carte « à part » ne se valide jamais par le chat : publication, question de réunion, désabonnement, outil proposé par une IA. Léo dit pourquoi et renvoie au clic sur la carte.",
+        "« Tout accepter » demande toujours une confirmation qui annonce le nombre de cartes et celles exclues ; tout autre message que oui annule la confirmation.",
+        "L'IA peut seulement MONTRER une décision, jamais la valider : la carte qu'elle désigne est affichée en entier pour que tu saches à quoi tu dirais oui."
+      ],
+      "piege": "Laisser un « oui » tapé dans le chat publier un message LinkedIn ou répondre à une réunion à la place de l'utilisateur.",
+      "exemple": "« Publier sur LinkedIn » se valide par ton propre clic sur la carte : c'est une publication. Je ne le fais pas à ta place."
+    }
+  ]
+}

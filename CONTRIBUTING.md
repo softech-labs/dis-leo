@@ -39,7 +39,7 @@ Le fichier [`.gitattributes`](.gitattributes) garde des fins de ligne LF dans le
 
 ### L'éval
 
-`npm run eval` note Léo sur 30 demandes types (`eval/cas.json`). C'est une note, pas un test. **On ne modifie jamais un cas pour le faire passer** : on améliore Léo.
+`npm run eval` note Léo sur 30 demandes types + 8 échanges à plusieurs tours (`eval/cas.json` ; un cas peut avoir `avant` et `cartes`, voir l’en-tête de `eval/noter.mjs`). C'est une note, pas un test. **On ne modifie jamais un cas pour le faire passer** : on améliore Léo.
 
 ### La voix de Léo
 

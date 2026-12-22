@@ -61,10 +61,23 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.pieces?.length) m.pieces = extra.pieces.map(p => ({ id: p.id, nom: p.nom, type: p.type, taille: p.taille, chemin: p.chemin }));
   if (extra.fichiers?.length) m.fichiers = extra.fichiers.slice(0, 8);
   if (extra.artefact) m.artefact = extra.artefact;
+  if (extra.carte) m.carte = extra.carte;
+  if (extra.carteVue) m.carteVue = extra.carteVue; // carte affichée sans être présentée (voir conversation.mjs)
+  if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) s.titre = titreDe(texte || m.pieces?.[0]?.nom || '');
   s.resume = resumer(s);
   ecrire(fichier(id), s); majIndex(s); return m;
+}
+
+// La carte dont Léo parle dans cette discussion (et une confirmation « Tout accepter » en attente).
+export function conversation(id) { try { return lireSession(id).conversation || {}; } catch { return {}; } }
+export function majConversation(id, patch) {
+  try {
+    const s = lireSession(id); const c = { ...(s.conversation || {}), ...patch };
+    for (const k of Object.keys(c)) if (c[k] == null) delete c[k];
+    s.conversation = c; ecrire(fichier(id), s); return c;
+  } catch { return {}; }
 }
 
 // Résumé gratuit (sans IA) : le sujet, les demandes clés, ce que Léo a fait, ce qui reste ouvert.

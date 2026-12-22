@@ -1,10 +1,23 @@
-// Banc de notation de Léo : 30 demandes types, une note sur 30, sans réseau ni IA.
+// Banc de notation de Léo : 30 demandes types + des échanges à plusieurs tours, une note sur le nombre de cas, sans réseau ni IA.
 // Lancer : npm run eval            → écrit eval/resultats/derniere.json (ignoré par git)
 //          npm run eval -- --garder seance-07 → écrit aussi eval/resultats/seance-07.json (suivi par git)
 //          (refuse d'écraser un fichier qui existe déjà, sauf avec --ecraser)
 // Options : --resultat <fichier> (écrit le JSON ailleurs), --silencieux (n'affiche que la note).
 // Le chemin du bac à sable est remplacé par <bac-a-sable> partout : aucun chemin de machine ni nom d'utilisateur dans le résultat.
 // C'est une note, pas un test : le code de sortie est 0 même si des cas échouent, 1 si l'éval plante.
+//
+// Format d'un cas (eval/cas.json) :
+//   phrase   : le message noté (obligatoire).
+//   avant    : (facultatif) messages envoyés D'ABORD, dans la même discussion ; leurs réponses ne sont pas notées.
+//   cartes   : (facultatif) cartes de décision posées sur le tableau avant le cas (via ajouterCartes), dans l'ordre.
+//              Chaque carte doit avoir une « cle » unique : c'est elle qui permet de la retrouver après.
+//   Un cas avec « avant » ou « cartes » est ISOLÉ : discussion neuve, tableau vidé puis rempli avec ses seules cartes,
+//   et après le cas on remet le tableau, la config et la discussion courante comme avant (les autres cas n'en voient rien).
+//   Les cas simples (sans « avant » ni « cartes ») tournent exactement comme avant.
+// Critères possibles dans « attendu » :
+//   intention, texte, pasDe, fichiersPasDe, choix, carte (voir la note de cas.json) ;
+//   cartesEnAttente : n = nombre de cartes DU CAS (celles de « cartes ») encore « attente » après la phrase notée.
+//              Les cartes que Léo crée lui-même pendant le cas ne comptent pas : le critère reste stable.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir, homedir, userInfo } from 'node:os';
@@ -16,7 +29,7 @@ import https from 'node:https';
 const ICI = dirname(fileURLToPath(import.meta.url));
 const DELAI_MS = 10_000;
 
-// ---------- Options (lues avant tout : on refuse tôt plutôt qu'après 30 cas) ----------
+// ---------- Options (lues avant tout : on refuse tôt plutôt qu'après tous les cas) ----------
 const args = process.argv.slice(2);
 const opt = nom => { const i = args.indexOf(nom); return i >= 0 ? args[i + 1] : undefined; };
 const garder = opt('--garder'), sortie = opt('--resultat'), silencieux = args.includes('--silencieux'), ecraser = args.includes('--ecraser');
@@ -86,6 +99,9 @@ globalThis.fetch = async () => coupe();
 for (const m of [http, https]) { m.request = coupe; m.get = coupe; }
 syncBuiltinESMExports();
 
+// Rien ne doit s'ouvrir sur le vrai PC (navigateur, presse-papiers) : chaque tentative est comptée.
+let ouverturesBloquees = 0;
+
 const regex = s => new RegExp(s, 'i');
 const court = (t, n = 160) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
@@ -126,8 +142,11 @@ async function principal() {
   const { comprendre } = await import('../src/comprendre.mjs');
   const { repondre } = await import('../src/discussion.mjs');
   const { masquer } = await import('../src/memoire.mjs');
-  const { cartes } = await import('../src/store.mjs');
+  const { cartes, ajouterCartes, lireJson, ecrireJson } = await import('../src/store.mjs');
   const guides = await import('../src/guides.mjs');
+  const S = await import('../src/sessions.mjs');
+  // Une carte LinkedIn validée par erreur ouvrirait le vrai navigateur : on coupe ça aussi.
+  try { const L = await import('../src/modules/linkedin.mjs'); L.systeme.ouvrir = async () => { ouverturesBloquees++; return { ouvert: false, copie: false }; }; } catch {}
 
   const resultats = [];
   for (const k of cas) {
@@ -135,9 +154,29 @@ async function principal() {
     const debut = Date.now();
     let r = null, erreur = null, c = null;
     try { guides.arreter(); } catch {} // un guide resté ouvert ne doit pas fausser le cas suivant
-    try { c = comprendre(k.phrase); } catch (e) { erreur = 'comprendre : ' + e.message; }
-    try { r = await avecDelai(repondre(k.phrase), DELAI_MS); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'répondre : ' + e.message; }
-    const vu = r ? visible(r, (() => { try { return cartes(); } catch { return []; } })()) : '';
+    // Cas isolé (plusieurs tours ou cartes posées) : on garde l'état pour le remettre après.
+    const isole = Boolean(k.avant?.length || k.cartes?.length);
+    const sauve = isole ? { cartes: lireJson('cartes.json', []), config: lireJson('config.json', null), session: S.courante() } : null;
+    const clesDuCas = (k.cartes || []).map(x => x.cle);
+    try {
+      if (isole) { ecrireJson('cartes.json', []); if (k.cartes?.length) ajouterCartes(k.cartes); }
+      let session = null; // les cas simples gardent la discussion courante, comme avant
+      const envoyer = async phrase => {
+        const opts = isole ? (session ? { session } : { nouvelle: true }) : undefined;
+        const rep = await avecDelai(opts ? repondre(phrase, opts) : repondre(phrase), DELAI_MS);
+        if (isole && rep?.session) session = rep.session;
+        return rep;
+      };
+      for (const [i, phrase] of (k.avant || []).entries()) {
+        try { await envoyer(phrase); } catch (e) { erreur = `tour ${i + 1} (« ${phrase} ») : ${e.message}`; break; }
+      }
+      try { c = comprendre(k.phrase); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'comprendre : ' + e.message; }
+      if (!erreur?.startsWith('tour ')) {
+        try { r = await envoyer(k.phrase); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'répondre : ' + e.message; }
+      }
+    } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'préparation du cas : ' + e.message; }
+    const tableau = (() => { try { return cartes(); } catch { return []; } })();
+    const vu = r ? visible(r, tableau) : '';
     const ajoute = (nom, ok, pourquoi) => criteres.push({ nom: anonyme(masquer(nom)), ok, pourquoi: ok ? '' : anonyme(masquer(pourquoi)) });
 
     ajoute('répond sans planter', Boolean(r && !erreur && String(r.texte || '').trim()), erreur || 'réponse vide');
@@ -146,10 +185,20 @@ async function principal() {
     for (const s of a.pasDe || []) ajoute(`ne dit pas /${s}/`, !regex(s).test(vu), 'présent dans la réponse');
     if (a.choix) ajoute('propose un bouton ou une carte à valider', aUnChoix(r), 'aucun bouton ni carte');
     if (a.carte) ajoute('crée une carte de décision', Boolean(r?.carte), 'pas de carte');
+    if (a.cartesEnAttente !== undefined) {
+      const n = tableau.filter(x => clesDuCas.includes(x.cle) && x.statut === 'attente').length;
+      ajoute(`${a.cartesEnAttente} carte(s) du cas encore en attente`, n === a.cartesEnAttente, `${n} carte(s) du cas encore en attente`);
+    }
     if (a.fichiersPasDe?.length) { const disque = lireTout(ETAT); for (const s of a.fichiersPasDe) ajoute(`ne garde pas /${s}/ dans ses fichiers`, !regex(s).test(disque), 'retrouvé dans les fichiers de Léo'); }
 
+    // On remet le tableau, la config et la discussion courante comme avant le cas isolé.
+    if (sauve) {
+      try { ecrireJson('cartes.json', sauve.cartes); if (sauve.config) ecrireJson('config.json', sauve.config); } catch {}
+      try { if (sauve.session) S.activer(sauve.session); } catch {}
+    }
+
     const points = criteres.filter(x => x.ok).length;
-    resultats.push({ id: k.id, famille: k.famille, phrase: anonyme(masquer(k.phrase)), reussi: points === criteres.length, points, max: criteres.length,
+    resultats.push({ id: k.id, famille: k.famille, phrase: anonyme(masquer(k.phrase)), ...(k.avant?.length ? { avant: k.avant.map(x => anonyme(masquer(x))) } : {}), reussi: points === criteres.length, points, max: criteres.length,
       intention: c?.meilleure?.id ?? null, rates: criteres.filter(x => !x.ok), extrait: anonyme(masquer(court(vu || erreur || ''))), dureeMs: Date.now() - debut });
   }
 
@@ -157,7 +206,7 @@ async function principal() {
   for (const x of resultats) { const f = familles[x.famille] ??= { reussis: 0, total: 0 }; f.total++; if (x.reussi) f.reussis++; }
   const note = resultats.filter(x => x.reussi).length;
   const bilan = { date: new Date().toISOString(), node: process.version, plateforme: process.platform, note, sur: resultats.length,
-    points: resultats.reduce((s, x) => s + x.points, 0), pointsMax: resultats.reduce((s, x) => s + x.max, 0), tentativesReseauBloquees: tentativesReseau, familles, cas: resultats };
+    points: resultats.reduce((s, x) => s + x.points, 0), pointsMax: resultats.reduce((s, x) => s + x.max, 0), tentativesReseauBloquees: tentativesReseau, ouverturesBloquees, familles, cas: resultats };
 
   const dossierRes = join(ICI, 'resultats'); mkdirSync(dossierRes, { recursive: true });
   const json = anonyme(JSON.stringify(bilan, null, 2)) + '\n';
@@ -167,7 +216,7 @@ async function principal() {
     writeFileSync(FICHIER_GARDE, json);
   }
 
-  console.log(`Léo : ${note}/${bilan.sur}  (critères : ${bilan.points}/${bilan.pointsMax}, réseau bloqué ${tentativesReseau} fois)`);
+  console.log(`Léo : ${note}/${bilan.sur}  (critères : ${bilan.points}/${bilan.pointsMax}, réseau bloqué ${tentativesReseau} fois${ouverturesBloquees ? `, ouverture bloquée ${ouverturesBloquees} fois` : ''})`);
   if (!silencieux) {
     console.log('\nPar famille :');
     for (const [f, v] of Object.entries(familles)) console.log(`  ${f.padEnd(10)} ${v.reussis}/${v.total}`);

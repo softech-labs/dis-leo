@@ -184,7 +184,7 @@ Prefer the key in the `Authorization: Bearer <key>` header; the key in the addre
 
 ```bash
 npm test          # all tests (node --test), no dependency
-npm run eval      # scores Léo on 30 typical requests, no network, no AI
+npm run eval      # scores Léo on 30 typical requests + 8 multi-turn exchanges, no network, no AI
 ```
 
 CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs `npm test` on Ubuntu and Windows, with Node 22 and 24, on every push to `main` and every pull request.

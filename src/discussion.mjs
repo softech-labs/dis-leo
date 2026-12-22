@@ -19,6 +19,7 @@ import * as sante from './modules/sante.mjs';
 import { ajouterCartes } from './store.mjs';
 import { rapportNonLu as rapportRoutine } from './modules/routines.mjs';
 import * as guides from './guides.mjs';
+import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
 
@@ -34,8 +35,9 @@ function resumeAttente() {
   const parMod = {};
   for (const c of l) parMod[c.module] = (parMod[c.module] || 0) + 1;
   const noms = { ia: 'demande(s) d’une IA', boutique: 'outil(s) proposé(s)', applis: 'appli(s) à revoir', pc: 'carte(s) PC', emploi: 'offre(s)', mails: 'groupe(s) de mails' };
-  const liste = Object.entries(parMod).map(([m, n]) => `${n} ${noms[m] || m}`).join(', ');
-  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Je te montre la première.`, carte: l[0].id, humeur: 'explique' };
+  const liste = Object.entries(parMod).map(([m, n]) => `${n} ${noms[m] || libelle(m)}`).join(', ');
+  const p = presenter(l[0], 1, l.length);
+  return { texte: `Tu as ${l.length} décision(s) à prendre : ${liste}. Voici la première :\n${p.texte}`, choix: p.choix, carte: l[0].id, presentee: true, humeur: 'explique' };
 }
 
 const profilUtilisateur = () => { try { return config().profil || {}; } catch { return {}; } };
@@ -121,7 +123,7 @@ const ACTIONS = {
   reglages: async () => {
     const r = await preparer('reglages');
     if (!r.ajoutees.length) return { texte: 'Je ne vois rien à régler sur ta machine. Je peux aussi te guider pas à pas pour brancher tes services :', choix: ['Brancher un cerveau en ligne', 'Brancher Zapier', 'Voir Léo dans Claude'], humeur: 'joie' };
-    return { texte: `J’ai ${r.ajoutees.length} réglage(s) à te proposer. Dis oui et je m’en occupe : tu n’as rien à configurer toi-même.`, carte: r.ajoutees[0].id, humeur: 'explique' };
+    return { texte: `J’ai ${r.ajoutees.length} réglage(s) à te proposer. Valide la carte et je m’en occupe : tu n’as rien à configurer toi-même.`, carte: r.ajoutees[0].id, humeur: 'explique' };
   },
   sante: async (t = '') => {
     const r = await preparer('sante');
@@ -409,7 +411,9 @@ let DERNIERE_RECHERCHE = [];
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
-export async function repondre(message, { session, pieces: idsPieces, nouvelle = false } = {}) {
+// sansCartes : pour l'extension du navigateur, qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
+// et aucune carte n'y devient « la carte dont on parle ».
+export async function repondre(message, { session, pieces: idsPieces, nouvelle = false, sansCartes = false } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   let id = session; try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
@@ -420,19 +424,27 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
   message = propre;
-  let r = await repondreDansSession(message, jointes, M, S);
+  let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes });
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) id = r.session;
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
-    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact });
+    // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
+    // affichée par un autre parcours est notée à part (carteVue) : un « oui » qui suit la présente d'abord.
+    const presentee = !sansCartes && r?.carte && r.presentee;
+    S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
+      carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined });
+    if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
+    // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
+    if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
     r = { ...r, session: id, titre: s.titre };
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   return r;
 }
-async function repondreDansSession(message, jointes, M, S) {
+async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false } = {}) {
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
@@ -443,14 +455,18 @@ async function repondreDansSession(message, jointes, M, S) {
     return { texte: `C’est gardé pour toujours, même dans une autre discussion :\n« ${l.texte} »`, humeur: 'joie' };
   }
   if (jointes.length) return repondrePieces(message, jointes);
+  // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
+  let rc = null;
+  if (!sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id); } catch (e) { noterErreur('conversation', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
-  const d = M.detecterLecon(message);
+  const d = rc ? null : M.detecterLecon(message);
   let r;
-  if (d?.source === 'toi') {
+  if (rc) r = rc;
+  else if (d?.source === 'toi') {
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
   } else {
-    r = await repondreBrut(message);
+    r = await repondreBrut(message, { id, sansCartes });
     if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
   }
   // Relecture gratuite de chaque réponse avant l'envoi (bouts de code, trous, clé secrète…).
@@ -468,7 +484,7 @@ async function repondreDansSession(message, jointes, M, S) {
   } catch {}
   return r;
 }
-async function repondreBrut(message) {
+async function repondreBrut(message, { id, sansCartes = false } = {}) {
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
   const c = comprendre(message);
@@ -856,7 +872,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     if (plan && !plan.aucun) {
       const [c] = ajouterCartes([{ module: 'ia', cle: `outil:${plan.serveur}:${plan.outil}:${Date.now()}`, titre: `Léo veut utiliser « ${plan.outil} » (${plan.serveur})`,
         resume: `${plan.explication} Accepter ?`, details: [JSON.stringify(plan.arguments, null, 1).slice(0, 800)], donnees: { type: 'outil', serveur: plan.serveur, outil: plan.outil, args: plan.arguments } }]);
-      return { texte: `C’est du ${metierTache.nom}. ${plan.explication} Je t’ai préparé l’action : dis oui et je m’y mets.`, carte: c?.id, humeur: 'explique' };
+      return { texte: `C’est du ${metierTache.nom}. ${plan.explication} Je t’ai préparé l’action : valide la carte et je m’y mets.`, carte: c?.id, humeur: 'explique' };
     }
     if (manque.length) ajouterCartes(manque.map(o => ({ module: 'boutique', cle: 'outil:' + o.id, titre: `Installer ${o.nom} ?`, resume: `${o.pourquoi} Gratuit.`, details: [o.lien], prix: o.prix, besoinReseau: o.type !== 'lien', donnees: { id: o.id } })));
     const cerveau = (await moteurLocal()) ? '' : ' Pour que je fasse le travail moi-même avec ces outils, il me faut aussi un cerveau : le plus simple est un cerveau en ligne gratuit (dis « branche un cerveau en ligne »).';
@@ -885,43 +901,31 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const r = await ACTIONS.pc(message, chemin);
     return { ...r, texte: `Je regarde ce dossier. ${r.texte}` };
   }
-  if (c.certitude !== 'faible') {
+  // Une vraie phrase (pas une demande courte) comprise seulement « à peu près » : avec un cerveau branché,
+  // Léo réfléchit à la phrase entière au lieu de répondre par un modèle de phrase.
+  const phraseLongue = c.certitude === 'probable' && t.split(/\s+/).length > 6 && config().ia.fournisseur !== 'aucune';
+  // L'action comprise. Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
+  const actionComprise = async () => {
     const r = await ACTIONS[c.meilleure.id](message, chemin);
-    // Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
-    if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) {
-      return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
-    }
+    if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
     return r;
-  }
-  // Conversation libre : Léo répond comme un vrai assistant, avec ce qu'il sait de toi, sa mémoire,
-  // la skill utile, et une recherche web quand la question porte sur le monde actuel.
-  if (config().ia.fournisseur !== 'aucune') {
-    const A = await import('./modules/atelier.mjs');
-    let guide = '';
-    try { const sk = A.skillPour(message); if (sk) { (await import('./skills.mjs')).noterUsage(sk.nom); guide = `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`; } } catch {}
-    let moi = ''; try { const { texteProfil } = await import('./profil.mjs'); moi = texteProfil(); } catch {}
-    const actuel = /\b(actu|aujourd.hui|r[ée]cent|derni[eè]re?s?|nouveaut|prix|co[uû]te|tarif|combien|qui est|c.est quoi|meilleur|compar|cherche|trouve|en ligne|sur (le )?web|internet|202\d|m[ée]t[ée]o|taux|horaire|adresse|loi|version)\b/i.test(message) && !/\b(mon|ma|mes) (fichier|dossier|pc)\b/i.test(message);
-    let web = '', sources = [];
-    if (actuel) {
-      try { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(message, { pages: 2 });
-        sources = (res.resultats || []).slice(0, 4);
-        if (sources.length) web = 'Résultats web (récents, à citer) :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}\n${(r.phrases || []).join(' ').slice(0, 600) || r.extrait || ''}`).join('\n') + '\n\n';
-      } catch {}
-    }
-    const l = enAttente().slice(0, 5).map(x => '- ' + x.titre).join('\n');
-    const texte = await rediger(`Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Réponds en français naturel, comme un humain qui le connaît bien.
-- Comprends les expressions familières et locales (« on dit quoi », « c’est comment », « je suis dans la sauce », « ça me dépasse », « tchatcher », « gérer »…) et réponds au même niveau de langage.
-- Longueur adaptée : une question simple → 1 à 3 phrases ; une vraie question → une réponse complète et structurée.
-- HONNÊTETÉ : tu ne peux ici qu’écrire une réponse. N’affirme JAMAIS avoir fait, créé, monté, envoyé, enregistré ou programmé quoi que ce soit. Si une action est nécessaire, dis ce que tu proposes et la phrase exacte que l’utilisateur peut te dire pour que tu le fasses.
-- N’invente aucun fait, chiffre ou nom. ${web ? 'Appuie-toi sur les résultats web et cite-les avec [1], [2].' : 'Si l’info dépend de l’actualité et que tu ne l’as pas, dis-le.'}
-${moi ? `Ce que tu sais de l’utilisateur :\n${moi}\n` : ''}${l ? `Décisions en attente chez lui :\n${l}\n` : ''}
-${guide}${web}Message de l’utilisateur : ${(await import('./memoire.mjs')).masquer(message)}`, { repli: null, tache: 'general' });
-    if (texte) return { texte: texte + (sources.length && /\[\d\]/.test(texte) ? '\n\nSources :\n' + sources.map((r, k) => `[${k + 1}] ${r.titre} — ${r.url}`).join('\n') : ''), humeur: 'explique' };
-  }
+  };
+  if (c.certitude !== 'faible' && !phraseLongue) return actionComprise();
+  // Conversation libre : Léo réfléchit avec l'IA (échange en cours, décisions, recherche web) : voir reflexion.mjs.
+  const fournisseur = config().ia.fournisseur;
+  const libre = fournisseur === 'aucune' ? null : await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes })
+    .catch(e => { noterErreur('discussion', e, { details: { etape: 'réfléchir avec l’IA' } }); return null; });
+  if (libre && !libre.vide) return libre;
+  // Phrase longue sans réflexion utilisable : on revient à ce qu'il avait compris.
+  if (phraseLongue) return actionComprise();
   // Il hésite : il ne dit pas "je n'ai pas compris", il propose les pistes les plus proches.
   const pistes = [c.meilleure, ...c.autres].filter(x => x.score > 0).map(x => x.phrase);
   const choix = [...new Set([...pistes, 'Voir ce qui m’attend', 'Trier mes mails', 'Faire de la place sur mon ordinateur'])].slice(0, 3);
-  return { texte: 'Je veux être sûr de bien t’aider. Tu penses plutôt à l’une de ces choses ? Choisis, ou redis-le avec d’autres mots.', humeur: 'question', choix };
+  // Le cerveau a répondu, mais rien de fiable (même après la recherche) : il le dit, sans parler de cerveau absent.
+  if (libre?.vide) return { texte: 'Je n’ai pas trouvé de réponse fiable à ça. Tu peux reformuler, ou partir d’une de ces pistes.', humeur: 'question', choix };
+  // Aucun cerveau n'a répondu : il dit honnêtement pourquoi (pas branché, ou injoignable / quota épuisé).
+  const pourquoi = fournisseur === 'aucune' ? 'Sans cerveau branché, je' : 'Aucun cerveau ne m’a répondu en ce moment (hors ligne ou quota épuisé), donc je';
+  return { texte: `Je veux être sûr de bien t’aider. ${pourquoi} ne comprends que les demandes simples. Tu penses plutôt à l’une de ces choses ? Ou branche un cerveau gratuit pour qu’on discute vraiment.`, humeur: 'question', choix: [...choix.slice(0, 2), 'Brancher un cerveau en ligne'] };
 }
 
 // Le lion relance : il pose une question utile selon ce qui s'est passé (ou pas).
