@@ -12,6 +12,7 @@
     "tableau": "node bin/leo.mjs tableau",
     "nettoyer-secrets": "node bin/leo.mjs nettoyer-secrets",
     "test": "node --test test/*.test.mjs",
+    "verifier": "node scripts/verifier-avant-pr.mjs",
     "eval": "node eval/noter.mjs",
     "essai": "node bin/leo.mjs essai",
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"

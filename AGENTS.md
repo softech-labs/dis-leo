@@ -13,6 +13,7 @@ Ces règles valent pour tous les agents qui travaillent sur ce dépôt, avec ou 
 3. **securite** si la tâche touche aux fichiers, au réseau, aux clés ou aux commandes.
 4. **relecteur** relit le diff (avant lui, `/review` de gstack si installé).
 5. Seulement alors : fusion dans `main` (`git merge --no-ff agent/...`), puis push par l'humain ou sur sa demande.
+6. Avant d'ouvrir ou de mettre à jour une PR : `npm run verifier` doit dire « Prêt pour la PR » (voir section 6).
 
 gstack est **optionnel** ([docs/GSTACK.md](docs/GSTACK.md)) : sans lui, ce circuit marche comme avant. Pendant une tâche qui supprime ou touche aux commandes, active `/careful`.
 
@@ -42,3 +43,24 @@ gstack est **optionnel** ([docs/GSTACK.md](docs/GSTACK.md)) : sans lui, ce circu
 7. Claude présente : ce qui change, résultats des tests, avis extérieur, risques → **Leonel dit oui** → fusion.
 
 **Un modèle par tâche :** haiku = chercher, résumer, relayer · sonnet = coder, tester, relire · opus = architecture et sécurité · GPT/Gemini = regard extérieur.
+
+## 6. Pour que les erreurs de PR ne se répètent plus
+Bilan des PR 1 à 19 : chaque règle ci-dessous répond à une erreur déjà vécue.
+
+**Avant d'ouvrir ou de mettre à jour une PR**, lancer `npm run verifier`. Il bloque si :
+- la branche est en retard sur `main` → `git merge origin/main`, puis relancer ;
+- un test échoue ;
+- la branche est en conflit avec une autre PR ouverte (vérifié avec `gh` s'il est installé).
+Il avertit si une autre PR ouverte touche les mêmes fichiers, ou si un test écrit un chemin « à la Linux » (`'/tmp/…'`, `'/home/…'`).
+
+**Windows** (la CI le teste, pas les sessions cloud qui tournent sous Linux) :
+- dans les `.ps1`, `.cmd`, `.bat` : jamais de guillemets ni d'apostrophes typographiques (’ ‘ “ ”), PowerShell les lit comme des guillemets (PR n° 11) ; un `.ps1` avec accents est enregistré avec BOM. Un test le vérifie dans tout le dépôt ;
+- dans les tests, les chemins se construisent avec `path.join`, `os.tmpdir()` ou `mkdtemp`, et un test sur les chemins pense aussi à `C:\` (PR n° 5).
+
+**Séances en parallèle** (PR n° 18 et 19 touchent les mêmes fichiers) :
+- on fusionne **une PR à la fois**, et on attend que les tests de `main` soient verts avant la suivante (les PR n° 16 et 17 fusionnées à 19 secondes d'écart ont mis `main` au rouge) ;
+- après chaque fusion, la PR suivante qui touche les mêmes fichiers est remise à jour avec `main` et retestée avant d'être fusionnée.
+
+**macOS** : GitHub manque souvent de Mac libres. Le test macOS ne tourne que sur une PR qui touche à l'installation (`install.sh`, `bin/`, `package.json`, la CI), ou à la main. S'il est annulé faute de Mac (« not acquired by Runner »), ce n'est pas le code : on le relance une fois, puis on le note dans la PR.
+
+**Le rapport de PR** dit toujours : tests lancés et résultat, ce qui n'a pas été essayé en vrai (Windows, macOS, vrai service), et les PR ouvertes qui touchent les mêmes fichiers.
