@@ -247,7 +247,7 @@ function finPropre(u) {
 // Le protocole compte : un « https://… » permis ne permet pas « http://… » (et l'inverse). Un lien écrit sans
 // protocole (« www.… », « site.fr/… », « //site.fr/… ») compte comme https, ce que fait un navigateur aujourd'hui.
 // Un lien avec identifiants (moi:secret@…) n'est jamais comparable : il n'est donc jamais permis.
-function comparable(u) {
+export function comparable(u) {
   let brut = String(u || '').trim().replace(/^\/\//, '');
   if (!/^https?:\/\//i.test(brut)) brut = 'https://' + brut;
   try {
@@ -257,7 +257,7 @@ function comparable(u) {
   } catch { return null; }
 }
 // Tous les liens d'un texte (http, www, domaine/chemin), sous forme comparable.
-function liensDe(texte) {
+export function liensDe(texte) {
   const out = [];
   for (const m of String(texte || '').matchAll(RE_TOUT())) { const c = comparable(finPropre(m[2] || m[3] || m[4] || '')); if (c) out.push(c); }
   return out;

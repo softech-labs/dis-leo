@@ -100,6 +100,7 @@ leo tableau       # opens the board at http://127.0.0.1:4747
 | `leo cle-mcp` | Shows the MCP address and key (for a tunnel) |
 | `leo economies` | Tokens saved thanks to Léo |
 | `leo nettoyer-secrets [--oui]` | Shows, then hides with `--oui`, old passwords, cards and IBANs stored in clear text (Léo must be closed) |
+| `leo essai` | Real-life trial with your own AI brain and the internet, in a sandbox: nothing is sent, posted, deleted or paid; report in `~/.disleo/essais` (details in French: README.md, « Essayer Léo en vrai ») |
 | `leo version` (or `--version`, `-v`) | Shows the version |
 
 The old `mandat` command still works.
