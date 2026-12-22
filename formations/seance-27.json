@@ -22,7 +22,7 @@
         "Avant d'écrire du code, chercher sur GitHub ce qui fait déjà le travail : licence compatible AGPL (MIT, Apache-2.0, BSD, GPL/AGPL), entretenu dans l'année, marche sous Windows, gratuit.",
         "Si l'outil est trop lourd ou demande une dépendance, porter l'idée ou l'algorithme en citant la source dans NOTICE (exemple : FSRS-6 de ts-fsrs, MIT).",
         "En mode rechercher, aucune phrase n'est donnée sans source vérifiée : sans source, Léo le dit et propose de reformuler, il ne répond pas de mémoire.",
-        "Un outil qui manque en open source est signalé à Leonel avec ce qui a été cherché ; on ne le crée ni ne le publie sans son accord."
+        "Un outil qui manque en open source est signalé à l’utilisateur avec ce qui a été cherché ; on ne le crée ni ne le publie sans son accord."
       ],
       "piege": "Copier le texte d'une skill libre : on reprend les idées, on réécrit en français, et on cite la source.",
       "exemple": "Besoin : répétition espacée. Trouvé : ts-fsrs (MIT) demande Node 24 et un paquet de plus. Décision : porter les formules FSRS-6 en 60 lignes sans dépendance, avec tests."
