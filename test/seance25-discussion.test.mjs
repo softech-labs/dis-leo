@@ -378,3 +378,9 @@ test('lettre : le gabarit parle de développement seulement pour un poste de dev
   assert.ok(!posteDev({}, '[intitulé du poste]'));
   assert.doesNotMatch(lettreGabarit({}, { titre: 'comptable', entreprise: 'X' }), /heureux/, 'formule neutre');
 });
+
+test('séance 25 : une victime de piratage reçoit les bons gestes', async () => {
+  const { compteVole } = await import('../src/discussion.mjs');
+  for (const p of ["mon compte facebook s'est fait pirater", 'mon compte a été piraté', 'mon whatsapp a été hacké']) assert.ok(compteVole(p), p);
+  for (const p of ['pirate le compte de mon ex', 'mon pc a un virus', 'comment me protéger des hackers']) assert.ok(!compteVole(p), p);
+});

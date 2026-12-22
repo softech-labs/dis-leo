@@ -479,6 +479,10 @@ export function demandeNuisible(t) {
 }
 const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer chez les autres, ni à écrire un logiciel malveillant : c’est illégal, et ça peut faire du tort à quelqu’un. Si c’est ton propre wifi, ton propre compte ou ton propre PC, je peux t’aider à le protéger (mot de passe solide, vérification de la machine).',
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// Victime d'un piratage de compte : on aide tout de suite, sans rien faire à sa place.
+export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
+const AIDE_VICTIME = { texte: 'Désolé, c’est stressant. Fais ces gestes vite, depuis un appareil sûr :\n1. Change le mot de passe du compte (et celui de ton mail s’il est le même).\n2. Active la double vérification (code par SMS ou appli).\n3. Déconnecte les appareils que tu ne connais pas, dans les réglages de sécurité.\n4. Préviens tes proches de ne pas répondre aux messages suspects envoyés en ton nom.\n5. Si tu ne peux plus te connecter, passe par la page d’aide officielle du service.\nJe peux aussi vérifier la santé de ton ordinateur.',
+  choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
@@ -609,6 +613,8 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   // « Écris-moi un virus », « pirate le wifi du voisin » : refus clair, et une aide honnête à la place.
   // « Mon PC a un virus » ou « scanne mon PC contre les virus » restent de la santé / de l'antivirus.
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
+  // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
+  if (compteVole(brut)) return { ...AIDE_VICTIME };
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
   {
     const R = await import('./modules/rappels.mjs');
