@@ -5,6 +5,22 @@ const el = (t, a = {}, ...e) => { const n = document.createElement(t); Object.as
 const get = k => new Promise(r => chrome.storage.local.get(k, v => r(v[k])));
 const set = o => new Promise(r => chrome.storage.local.set(o, r));
 
+// Séance 24 : sources vérifiées. Le moteur les a déjà vérifiées ; on revérifie le protocole et on construit avec textContent.
+function lienSur(u) { if (typeof u !== 'string' || !/^https?:\/\//i.test(u.trim())) return null; try { const x = new URL(u.trim()); return x.protocol === 'https:' || x.protocol === 'http:' ? x : null; } catch { return null; } }
+function blocSources(sources) {
+  if (!Array.isArray(sources)) return '';
+  const ol = el('ol');
+  for (const s of sources) {
+    if (ol.children.length >= 4) break;
+    const x = s && typeof s === 'object' ? lienSur(s.url) : null; if (!x) continue;
+    const n = Number.isInteger(s.n) && s.n > 0 && s.n < 100 ? s.n : ol.children.length + 1;
+    const site = String(s.site || x.hostname.replace(/^www\./, '')).slice(0, 60);
+    ol.append(el('li', {}, el('a', { href: x.href, target: '_blank', rel: 'noopener noreferrer', textContent: `[${n}] ${String(s.titre || site).trim().slice(0, 140) || site}` }), el('span', { className: 'site', textContent: site })));
+  }
+  return ol.children.length ? el('div', { className: 'sources' }, el('p', { className: 'titre', textContent: 'Sources vérifiées' }), ol) : '';
+}
+const reponse = r => [el('div', { className: 'bulle', textContent: r.texte }), blocSources(r.sources)];
+
 async function api(chemin, corps) {
   const jeton = await get('jeton');
   const r = await fetch(LEO + chemin, { method: corps ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-leo-ext': jeton || '' }, body: corps ? JSON.stringify(corps) : undefined });
@@ -39,7 +55,7 @@ async function ecranPrincipal() {
   const sortie = el('div');
   const voir = el('button', { textContent: '👀  Léo, regarde cette page' });
   voir.onclick = async () => { voir.disabled = true; sortie.replaceChildren(el('div', { className: 'bulle', textContent: 'Je lis…' }));
-    try { const { page } = await pageActive(); const r = await api('/api/ext/page', page); sortie.replaceChildren(el('div', { className: 'bulle', textContent: r.texte })); }
+    try { const { page } = await pageActive(); const r = await api('/api/ext/page', page); sortie.replaceChildren(...reponse(r)); }
     catch (e) { sortie.replaceChildren(el('p', { className: 'err', textContent: e.message.includes('Cannot access') ? 'Je ne peux pas lire cette page (page système du navigateur).' : e.message })); }
     voir.disabled = false; };
   const coller = el('button', { textContent: etat.brouillon ? `✍️  Coller : ${etat.brouillon.titre}` : '✍️  Aucun brouillon prêt pour l’instant', disabled: !etat.brouillon });
@@ -54,7 +70,7 @@ async function ecranPrincipal() {
   };
   const champ = el('input', { placeholder: 'Parle à Léo…', style: 'letter-spacing:normal;text-align:left' });
   champ.onkeydown = async e => { if (e.key !== 'Enter' || !champ.value.trim()) return; const q = champ.value; champ.value = ''; sortie.replaceChildren(el('div', { className: 'bulle', textContent: '…' }));
-    try { const r = await api('/api/ext/discuter', { message: q }); sortie.replaceChildren(el('div', { className: 'bulle', textContent: r.texte })); } catch (er) { sortie.replaceChildren(el('p', { className: 'err', textContent: er.message })); } };
+    try { const r = await api('/api/ext/discuter', { message: q }); sortie.replaceChildren(...reponse(r)); } catch (er) { sortie.replaceChildren(el('p', { className: 'err', textContent: er.message })); } };
   const objectif = el('input', { placeholder: 'Ex. : explique-moi cette page et prépare une réponse', style: 'letter-spacing:normal;text-align:left' });
   const main = el('button', { className: 'p', textContent: '🦁  Léo, prends la main' });
   main.onclick = async () => {

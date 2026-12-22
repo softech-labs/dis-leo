@@ -912,6 +912,20 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 .ma-voix .mv-essai:hover{background:var(--vert-pale)}
 .ma-voix [disabled]{opacity:.55;cursor:not-allowed}
 /* fin Séance 22 : ma voix */
+/* Séance 24 : sources vérifiées (blanc, gris clair, vert) */
+.sources-leo{max-width:88%;margin:-3px 0 10px;padding:8px 12px 9px;border:1px solid var(--ligne);border-radius:12px;background:var(--surface);font-size:13px;line-height:1.4;animation:apparait .35s var(--ressort) both}
+.sources-leo .titre{margin:0 0 4px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--doux)}
+.sources-leo .titre::before{content:"✓ ";color:var(--vert)}
+.sources-leo ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.sources-leo li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.sources-leo a{color:var(--vert2);font-weight:600;text-decoration:none;overflow-wrap:anywhere;padding:2px 0}
+.sources-leo a:hover{text-decoration:underline}
+.sources-leo .site{color:var(--doux);font-size:12px;overflow-wrap:anywhere}
+.msg .renvoi{color:var(--vert2);font-weight:600;font-size:.86em;text-decoration:none}
+.msg .renvoi:hover{text-decoration:underline}
+@media (max-width:560px){.sources-leo{max-width:100%}.sources-leo a{padding:4px 0}}
+@media (prefers-reduced-motion:reduce){.sources-leo{animation:none!important}}
+/* fin Séance 24 : sources vérifiées */
 /* Séance 21 : accueil vivant */
 /* La grande scène du bureau en haut de l'accueil : décor fixe, vrais agents, vrai état (journal du bureau). */
 .accueil{--b21-m1:#f4f1ea;--b21-m2:#e6e1d6;--b21-c1:#bfe3f1;--b21-c2:#f6e8cf;--b21-c3:#f9d8b8;--b21-ville:#9fb9bf;--b21-cadre:#d9d2c4;--b21-s1:#cfa77c;--b21-s2:#9c7148;--b21-l1:rgba(255,247,230,.9);--b21-pot:#e8e3d9;--b21-jour:1;--b21-nuit:0;--b21-bois:#d2a674;--b21-bois2:#9c7248;--b21-ecran-off:#2c3a33;--b21-moniteur:#d8dde0;--b21-etiquette:rgba(255,255,255,.95);--b21-etiquette-txt:#15201a;margin:0 0 22px}
@@ -1384,8 +1398,33 @@ async function montrer(id){
 
 /* ================= DISCUSSION ================= */
 const fil=$('#fil');
+/* ---- Séance 24 : sources vérifiées ---- */
+// Le moteur envoie r.sources = [{n,titre,url,site}] : des liens qu'il a déjà vérifiés.
+// La page revérifie quand même le protocole et construit tout avec textContent (jamais innerHTML).
+function urlSource(u){if(typeof u!=='string'||!/^https?:\/\//i.test(u.trim()))return null;
+  try{const x=new URL(u.trim());return x.protocol==='https:'||x.protocol==='http:'?x:null}catch{return null}}
+function sourcesSures(sources){if(!Array.isArray(sources))return[];const l=[],vus=new Set();
+  for(const s of sources){if(l.length>=4)break;if(!s||typeof s!=='object')continue;const x=urlSource(s.url);if(!x)continue;
+    const n=Number.isInteger(s.n)&&s.n>0&&s.n<100?s.n:l.length+1;if(vus.has(n))continue;vus.add(n);
+    const site=String(s.site||x.hostname.replace(/^www\./,'')).slice(0,60);
+    l.push({n,titre:String(s.titre||site).trim().slice(0,140)||site,url:x.href,site})}
+  return l}
+function listeSources(l){
+  const ol=el('ol',{});
+  for(const s of l){const a=el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer',title:s.url});a.textContent=`[${s.n}] ${s.titre}`;
+    const site=el('span',{class:'site'});site.textContent=s.site;ol.append(el('li',{},a,site))}
+  const t=el('p',{class:'titre'});t.textContent='Sources vérifiées';
+  return el('div',{class:'sources-leo',role:'note','aria-label':'Sources vérifiées'},t,ol)}
+// Les renvois [n] du texte deviennent des liens vers la même source (texte simple sinon).
+function relierRenvois(b,l){const par=new Map(l.map(s=>[String(s.n),s]));const texte=b.textContent;if(!/\[\d{1,2}\]/.test(texte))return;
+  const morceaux=texte.split(/(\[\d{1,2}\])/);b.replaceChildren();
+  for(const m of morceaux){const s=/^\[(\d{1,2})\]$/.test(m)&&par.get(m.slice(1,-1));
+    if(s){const a=el('a',{class:'renvoi',href:s.url,target:'_blank',rel:'noopener noreferrer',title:s.titre});a.textContent=m;b.append(a)}
+    else if(m)b.append(document.createTextNode(m))}}
+function poserSources(b,sources){const l=sourcesSures(sources);if(!l.length)return;relierRenvois(b,l);b.after(listeSources(l));fil.scrollTop=1e9}
+/* ---- fin Séance 24 sources ---- */
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
-async function dire(texte,h='explique',carte,choix,guide){humeur(h,4000);parlerLeo(texte||'');await parler(bulle('lion'),texte||'…');
+async function dire(texte,h='explique',carte,choix,guide,sources){humeur(h,4000);parlerLeo(texte||'');const bl=bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
     {const d=illus(guide.illustration,guide.donnees);if(d)g.append(d)}
@@ -1405,7 +1444,7 @@ async function envoyer(m,affiche){m=(m||'').trim();const pj=enAttenteJointes();i
   humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
   const r=await api('discuter',{message:m,session:SESSION,pieces:pj.map(p=>p.id)}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));fini();
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
-  await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide);
+  await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id)}
@@ -1439,7 +1478,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';poserSources(b,m.sources);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;fil.replaceChildren();
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
