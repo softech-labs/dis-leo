@@ -19,7 +19,7 @@ import * as guides from './guides.mjs';
 const LIBELLES = {
   sante: 'santé', pc: 'PC', emploi: 'offres', boutique: 'outils', ia: 'demandes d’IA', applis: 'applis', mails: 'mails',
   dev: 'dev', reglages: 'réglages', rangement: 'rangement', routines: 'routines', linkedin: 'LinkedIn', atelier: 'atelier',
-  messages: 'messages', publications: 'publications', projets: 'projets', reunion: 'réunion', 'outils-proposes': 'outils proposés', profil: 'profil',
+  messages: 'messages', rappels: 'rappels', publications: 'publications', projets: 'projets', reunion: 'réunion', 'outils-proposes': 'outils proposés', profil: 'profil',
 };
 export const libelle = m => LIBELLES[m] || m;
 
