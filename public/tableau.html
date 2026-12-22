@@ -926,6 +926,39 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 @media (max-width:560px){.sources-leo{max-width:100%}.sources-leo a{padding:4px 0}}
 @media (prefers-reduced-motion:reduce){.sources-leo{animation:none!important}}
 /* fin Séance 24 : sources vérifiées */
+/* Séance 26 : cartes dans la bulle (couleurs du panneau : lisible en clair comme en sombre) */
+.carte-bulle{max-width:88%;margin:-2px 0 12px;padding:12px 14px;background:var(--surface2);color:var(--encre);border:1px solid var(--ligne);border-left:3px solid var(--vert);border-radius:16px;border-bottom-left-radius:5px;font-size:14px;line-height:1.4;overflow-wrap:anywhere;animation:cbEntree .4s var(--ressort) both}
+@keyframes cbEntree{from{opacity:0;transform:translateY(8px) scale(.985)}}
+.carte-bulle .cb-tete{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 6px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--doux)}
+.carte-bulle .cb-module{display:inline-flex;align-items:center;gap:6px}
+.carte-bulle .cb-module::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--vert)}
+.carte-bulle .cb-rang{margin-left:auto;padding:2px 8px;border-radius:99px;background:var(--vert-pale);color:var(--encre)}
+.carte-bulle .cb-titre{margin:0 0 4px;font-size:15.5px;line-height:1.3;font-weight:650;text-wrap:balance}
+.carte-bulle .cb-resume{margin:0 0 8px;color:var(--doux)}
+.carte-bulle details{margin:0 0 10px;padding:4px 10px;border-radius:10px;background:var(--surface);font-size:13px;color:var(--doux)}
+.carte-bulle summary{cursor:pointer;font-weight:600;color:var(--encre);padding:5px 0}
+.carte-bulle details div{margin:3px 0 6px}
+.carte-bulle .cb-raison{margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--vert-pale);font-size:13px;color:var(--encre)}
+.carte-bulle .cb-actions,.carte-bulle .cb-pied{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.carte-bulle button{min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,border-color .2s,transform .2s var(--ressort)}
+.carte-bulle button:hover{border-color:var(--vert)}
+.carte-bulle button:active{transform:scale(.96)}
+.carte-bulle button:focus-visible{outline:2px solid var(--vert2);outline-offset:2px}
+.carte-bulle .cb-oui{background:var(--vert);border-color:var(--vert);color:var(--sur-vert);padding-inline:22px}
+.carte-bulle .cb-oui:hover{background:var(--vert2);border-color:var(--vert2)}
+.carte-bulle .cb-oui[data-arme]{box-shadow:0 0 0 3px var(--vert-pale)}
+.carte-bulle .cb-non{color:var(--rouge);border-color:color-mix(in srgb,var(--rouge) 40%,transparent)}
+.carte-bulle .cb-danger{color:var(--rouge);border-color:color-mix(in srgb,var(--rouge) 55%,transparent)}
+.carte-bulle .cb-danger[data-arme]{background:var(--rouge);border-color:var(--rouge);color:var(--sur-vert)}
+.carte-bulle button:disabled{opacity:.55;cursor:default;transform:none}
+.carte-bulle.figee{border-left-color:var(--ligne-forte)}
+.carte-bulle.figee .cb-titre{font-size:14.5px}
+.carte-bulle .cb-note{margin:2px 0 0;font-size:12.5px;color:var(--doux)}
+.carte-bulle .cb-revoir{background:transparent;border-color:var(--ligne);color:var(--doux);font-weight:500;font-size:13px;padding:6px 12px}
+.carte-bulle .cb-revoir:hover{color:var(--encre)}
+@media (max-width:560px){.carte-bulle{max-width:100%}.carte-bulle button{min-height:44px;flex:1 1 auto}.carte-bulle .cb-oui{flex:2 1 120px}.carte-bulle .cb-revoir{flex:0 1 auto}}
+@media (prefers-reduced-motion:reduce){.carte-bulle{animation:none!important}.carte-bulle button{transition:none!important}}
+/* fin Séance 26 : cartes dans la bulle */
 /* Séance 21 : accueil vivant */
 /* La grande scène du bureau en haut de l'accueil : décor fixe, vrais agents, vrai état (journal du bureau). */
 .accueil{--b21-m1:#f4f1ea;--b21-m2:#e6e1d6;--b21-c1:#bfe3f1;--b21-c2:#f6e8cf;--b21-c3:#f9d8b8;--b21-ville:#9fb9bf;--b21-cadre:#d9d2c4;--b21-s1:#cfa77c;--b21-s2:#9c7148;--b21-l1:rgba(255,247,230,.9);--b21-pot:#e8e3d9;--b21-jour:1;--b21-nuit:0;--b21-bois:#d2a674;--b21-bois2:#9c7248;--b21-ecran-off:#2c3a33;--b21-moniteur:#d8dde0;--b21-etiquette:rgba(255,255,255,.95);--b21-etiquette-txt:#15201a;margin:0 0 22px}
@@ -1423,8 +1456,95 @@ function relierRenvois(b,l){const par=new Map(l.map(s=>[String(s.n),s]));const t
     else if(m)b.append(document.createTextNode(m))}}
 function poserSources(b,sources){const l=sourcesSures(sources);if(!l.length)return;relierRenvois(b,l);b.after(listeSources(l));fil.scrollTop=1e9}
 /* ---- fin Séance 24 sources ---- */
+/* ---- Séance 26 : cartes dans la bulle ---- */
+// Quand Léo présente une décision, le moteur envoie r.carteBulle : la carte s'affiche SOUS sa bulle, avec ses boutons.
+// Oui / Non / Plus tard repassent par envoyer(…, id) : exactement le même chemin que si on l'avait tapé.
+// Une carte « cliquer » (option risquée) se décide ici d'un clic armé (Confirmer ?), comme dans le panneau des cartes.
+// Une seule carte est vivante : à chaque nouvelle bulle de Léo, ou au bout de expireDans, les autres se figent.
+// Tout est construit avec el() et textContent (jamais de HTML), et rien du serveur ne devient un nom d'attribut.
+// <cartes-bulle-pures>
+const CB_REPONSES=new Set(['oui','non','plus tard']);
+const CB_EXPIRE=600000;
+// Les puces qui restent sous la bulle quand la carte porte déjà ses boutons Oui / Non / Plus tard.
+function pucesRestantes(choix,carteBulle){if(!Array.isArray(choix))return[];if(!carteBulle)return choix;
+  return choix.filter(x=>!CB_REPONSES.has(String(x).trim().toLowerCase()))}
+// Revérifie ce que le serveur envoie : un id simple, des textes coupés, 4 détails au plus, des options seulement si « cliquer ».
+function carteBulleSure(c){if(!c||typeof c!=='object')return null;
+  const id=typeof c.id==='string'||Number.isInteger(c.id)?String(c.id):'';if(!/^[\w.-]{1,120}$/.test(id))return null;
+  const txt=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+  const ent=v=>Number.isInteger(v)&&v>0&&v<10000?v:null;
+  const cliquer=c.cliquer===true,total=ent(c.total),rang=ent(c.rang);
+  const options=cliquer&&Array.isArray(c.options)?c.options.filter(o=>o&&typeof o==='object'&&typeof o.id==='string'&&/^[\w.-]{1,60}$/.test(o.id)).slice(0,4)
+    .map(o=>({id:o.id,label:txt(o.label,60)||o.id,attention:o.attention===true,aide:txt(o.aide,200)})):[];
+  return{id,titre:txt(c.titre,160)||'Une décision',resume:txt(c.resume,600),
+    details:Array.isArray(c.details)?c.details.filter(x=>typeof x==='string'&&x.trim()).slice(0,4).map(x=>x.trim().slice(0,300)):[],
+    nomModule:txt(c.nomModule,60),rang:rang&&(!total||rang<=total)?rang:null,total,cliquer,raison:cliquer?txt(c.raison,240):'',options,
+    expireDans:Number.isFinite(c.expireDans)&&c.expireDans>0?Math.min(c.expireDans,36e5):CB_EXPIRE}}
+// </cartes-bulle-pures>
+const cbMinuteurs=new WeakMap(); // carte de bulle → son minuteur d'expiration
+// Ce que Léo dit après une décision prise d'un clic (panneau des cartes ou carte de la bulle) : un seul endroit.
+function annoncerDecision(r){r=r||{};
+  if(r.statut==='fait'){prevenir('Léo a fini',r.resultat?.message||'C’est fait.');return dire(r.resultat?.message||'C’est fait !','joie')}
+  if(r.statut==='file')return dire('Pas de connexion : je le ferai dès qu’elle revient.','explique');
+  if(r.resultat?.refuse)return dire(r.erreur||'Je n’ai rien fait.','explique');
+  return dire('Oups : '+(r.erreur||'ça n’a pas marché.'),'desole')}
+function teteCarteBulle(c){const t=el('div',{class:'cb-tete'});
+  if(c.nomModule){const m=el('span',{class:'cb-module'});m.textContent=c.nomModule;t.append(m)}
+  if(c.rang){const r=el('span',{class:'cb-rang'});r.textContent=c.total?`Décision ${c.rang} sur ${c.total}`:`Décision ${c.rang}`;t.append(r)}
+  return t}
+function corpsCarteBulle(c){const k=el('div',{class:'carte-bulle',role:'group'});k.setAttribute('aria-label','Décision : '+c.titre);k.dataset.carte=c.id;
+  const titre=el('p',{class:'cb-titre'});titre.textContent=c.titre;k.append(teteCarteBulle(c),titre);
+  if(c.resume){const p=el('p',{class:'cb-resume'});p.textContent=c.resume;k.append(p)}
+  if(c.details?.length){const s=el('summary',{});s.textContent='Voir le détail';const d=el('details',{},s);
+    for(const x of c.details){const l=el('div',{});l.textContent=x;d.append(l)}k.append(d)}
+  return k}
+function boutonCarteBulle(cls,texte){const b=el('button',{type:'button',class:cls});b.textContent=texte;return b}
+// Fige une carte : plus de boutons de décision. Si on a déjà répondu Oui ou Non, on le rappelle ; sinon « Plus valable ici » + Revoir.
+function figerCarteBulle(k){if(!k||k.classList.contains('figee'))return;k.classList.add('figee');clearTimeout(cbMinuteurs.get(k));cbMinuteurs.delete(k);
+  k.querySelectorAll('.cb-actions,.cb-raison').forEach(x=>x.remove());
+  const pied=el('div',{class:'cb-pied'}),note=el('p',{class:'cb-note'});pied.append(note);
+  const rep=k.dataset.reponse;
+  if(rep==='Oui'||rep==='Non')note.textContent='Ta réponse : '+rep+'.';
+  else{note.textContent='Plus valable ici.';const id=k.dataset.carte;
+    if(id){const b=boutonCarteBulle('cb-revoir','Revoir cette carte');b.onclick=()=>{b.disabled=true;envoyer('Montre la décision',undefined,id)};pied.append(b)}}
+  k.append(pied)}
+function figerCartesBulle(){fil.querySelectorAll('.carte-bulle:not(.figee)').forEach(figerCarteBulle)}
+// Après un clic : tous les boutons de la carte s'éteignent (pas de double clic).
+function verrouCarteBulle(k,reponse){k.dataset.reponse=reponse;k.querySelectorAll('button').forEach(b=>b.disabled=true)}
+// Carte « cliquer » : 1er clic = « Confirmer ? » pendant 5 s, 2e clic = décision directe, comme choisir() dans le panneau.
+function boutonArme(k,c,texte,cls,o){const b=boutonCarteBulle(cls,texte);
+  b.onclick=async()=>{if(!b.dataset.arme){b.dataset.arme='1';b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.arme;b.textContent=texte}},5000);return}
+    verrouCarteBulle(k,'Oui');humeur('reflechit');
+    const r=await api('decider/'+c.id,{decision:'oui',choix:o?.id,confirme:!!o?.attention}).catch(()=>({erreur:'je n’arrive pas à joindre mon moteur.'}));
+    await annoncerDecision(r);setTimeout(rafraichir,850)};
+  if(o?.aide)b.title=o.aide;return b}
+function actionsCarteBulle(k,c){const z=el('div',{class:'cb-actions'});
+  const plusTard=boutonCarteBulle('cb-plus-tard','Plus tard');plusTard.onclick=()=>{verrouCarteBulle(k,'Plus tard');envoyer('Plus tard',undefined,c.id)};
+  if(!c.cliquer){
+    const oui=boutonCarteBulle('cb-oui','Oui'),non=boutonCarteBulle('cb-non','Non');
+    oui.onclick=()=>{verrouCarteBulle(k,'Oui');envoyer('Oui',undefined,c.id)};
+    non.onclick=()=>{verrouCarteBulle(k,'Non');envoyer('Non',undefined,c.id)};
+    z.append(oui,non,plusTard);return z}
+  if(c.options.length)c.options.forEach((o,j)=>{const lib=LIBELLES[o.id]||o.label;z.append(boutonArme(k,c,lib,o.attention?'cb-danger':j===0?'cb-oui':'',o))});
+  else z.append(boutonArme(k,c,'Oui','cb-oui',null));
+  const non=boutonCarteBulle('cb-non','Non');
+  non.onclick=async()=>{verrouCarteBulle(k,'Non');humeur('question');
+    const r=await api('decider/'+c.id,{decision:'non'}).catch(()=>null);
+    await dire(r?.erreur?'Oups : '+r.erreur:`D’accord, je ne fais rien pour « ${c.titre} ».`,r?.erreur?'desole':'content');setTimeout(rafraichir,500)};
+  z.append(non,plusTard);return z}
+// La carte vivante, posée sous la bulle de Léo.
+function poserCarteBulle(brut){const c=carteBulleSure(brut);if(!c)return null;const k=corpsCarteBulle(c);
+  if(c.cliquer){const r=el('p',{class:'cb-raison'});r.textContent='Celle-ci, c’est ton clic qui décide'+(c.raison?' : '+c.raison:'.');k.append(r)}
+  k.append(actionsCarteBulle(k,c));fil.appendChild(k);fil.scrollTop=1e9;
+  cbMinuteurs.set(k,setTimeout(()=>figerCarteBulle(k),c.expireDans));return k}
+// Historique : une carte déjà passée, toujours figée, jamais de Oui direct.
+function carteBulleFigee(id,resume){if(!resume||typeof resume!=='object')return null;
+  const c=carteBulleSure({id:typeof id==='string'&&id?id:'sans-id',titre:resume.titre,nomModule:resume.nomModule});if(!c)return null;
+  const k=corpsCarteBulle(c);if(!(typeof id==='string'&&id))delete k.dataset.carte;k.style.animation='none';fil.appendChild(k);figerCarteBulle(k);return k}
+/* ---- fin Séance 26 cartes ---- */
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
-async function dire(texte,h='explique',carte,choix,guide,sources){humeur(h,4000);parlerLeo(texte||'');const bl=bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
+async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){humeur(h,4000);parlerLeo(texte||'');figerCartesBulle();const bl=bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
+  const cb=carteBulle?poserCarteBulle(carteBulle):null;if(cb)choix=pucesRestantes(choix,carteBulle);
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
     {const d=illus(guide.illustration,guide.donnees);if(d)g.append(d)}
@@ -1437,14 +1557,15 @@ async function dire(texte,h='explique',carte,choix,guide,sources){humeur(h,4000)
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
   if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
-  if(carte)montrer(carte);}
-async function envoyer(m,affiche){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return;
+  if(carte&&!cb)montrer(carte);}
+async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return;
   if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return}
   if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();
   humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
-  const r=await api('discuter',{message:m,session:SESSION,pieces:pj.map(p=>p.id)}).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));fini();
+  const corps={message:m,session:SESSION,pieces:pj.map(p=>p.id)};if(carte!=null)corps.carte=carte; // séance 26 : la carte de la bulle sur laquelle on a cliqué
+  const r=await api('discuter',corps).catch(()=>({texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}));fini();
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
-  await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources);
+  await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id)}
@@ -1478,7 +1599,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';poserSources(b,m.sources);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';poserSources(b,m.sources);if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;fil.replaceChildren();
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
@@ -2651,7 +2772,7 @@ async function rafraichir(){
 }
 async function choisir(id,d,k,choix,confirme){if(d==='oui')humeur('reflechit');k.classList.add(d==='oui'?'envol':d==='non'?'chute':'part');
   const r=await api('decider/'+id,{decision:d,choix,confirme});
-  if(d==='oui'){if(r.statut==='fait')prevenir('Léo a fini',r.resultat?.message||'C’est fait.');r.statut==='fait'?dire(r.resultat?.message||'C’est fait !','joie'):r.statut==='file'?dire('Pas de connexion : je le ferai dès qu’elle revient.','explique'):r.resultat?.refuse?dire(r.erreur||'Je n’ai rien fait.','explique'):dire('Oups : '+(r.erreur||'ça n’a pas marché.'),'desole')}
+  if(d==='oui')annoncerDecision(r);
   else humeur(d==='non'?'question':'content');
   setTimeout(rafraichir,d==='oui'?850:500);}
 async function tout(m,n){if(!confirm(`Accepter les ${n} cartes « ${NOMS[m]} » ?`))return;humeur('reflechit');const r=await api('cascade/'+m,{});await rafraichir();const k=Array.isArray(r)?r.length:n;dire(k<n?`${k} action(s) faite(s), une après l’autre. Les ${n-k} autres demandent chacune ton propre oui.`:`Les ${k} actions sont faites, une après l’autre.`,k?'joie':'explique');}
