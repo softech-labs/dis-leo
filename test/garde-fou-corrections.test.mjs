@@ -140,7 +140,7 @@ test('synthèse web : jamais la mémoire, et une mission y passe son garde-fou',
   assert.doesNotMatch(inv.texte, /invente\.example|\[2\]/, 'lien inventé et renvoi orphelin retirés');
   assert.match(inv.texte, /Fait \[1\]/);
   const nonCite = await R.synthese('quoi ?', res, { redigerAvec: async () => 'Réponse sans renvoi.', verifier: tout });
-  assert.deepEqual(nonCite.sources, []); assert.match(nonCite.texte, /prudence/);
+  assert.ok(!('sources' in nonCite)); assert.match(nonCite.texte, /prudence/); // contrat : clé absente sans source
   appels = [];
   await R.synthese('quoi ?', res, { verifier: tout });
   assert.ok(appels.length > 0 && appels.every(x => !x.corps.includes('LECONSECRETE')), 'par défaut aussi, sans mémoire');

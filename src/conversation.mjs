@@ -255,8 +255,9 @@ export async function traiter(message, id) {
     if (!l.length) return RIEN();
     const visee = l[lu.rang - 1];
     if (!visee) return montrer(l[l.length - 1], `Il n’y a que ${l.length} décision(s). Voici la dernière.`);
-    // Un rang n'applique que la carte présentée (et encore valable) ; une autre est d'abord présentée.
-    if (montree && visee.id === montree.id) return appliquer(id, visee, lu.decision);
+    // Un rang n'applique que la carte présentée (et encore valable), et seulement si le dernier message de Léo
+    // est bien cette carte (comme pour oui/non) ; sinon elle est d'abord présentée, rien n'est appliqué.
+    if (montree && visee.id === montree.id && dernier?.carte === montree.id) return appliquer(id, visee, lu.decision);
     return montrer(visee, 'Voici d’abord cette décision.');
   }
 

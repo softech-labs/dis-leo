@@ -13,6 +13,7 @@ import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
 import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
+import { questionMonde } from './sources.mjs';
 import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
 import * as sante from './modules/sante.mjs';
@@ -885,9 +886,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
   const t = String(message || '').trim();
   const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t);
-  // Séance 24 : une question sur le monde (prix, horaires, lien officiel…) part chercher des sources vérifiées,
-  // même si un mot comme « maintenant » ou « comment » l'a fait passer pour « ce que Léo sait faire ».
-  const monde = /\b(prix|co[uû]te?s?|tarifs?|m[ée]t[ée]o|taux|horaires?|(lien|site) officiel|en ce moment|aujourd.hui)\b/i.test(t);
+  // Séance 24 : une question sur le monde (prix, tarif, coût, horaires, météo, taux, lien officiel) part chercher
+  // des sources vérifiées, même si elle a été comprise comme « ce que Léo sait faire ». « Aujourd'hui » ou
+  // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
+  const monde = questionMonde(t);
   if (question && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id)))) {
     const local = /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
@@ -895,9 +897,11 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const r = await rechercheLocale(sujet);
       return { texte: r.resultats.length ? `Voici ce que j’ai trouvé sur ta machine :\n${r.resultats.slice(0, 6).map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Rien de proche dans tes dossiers autorisés. Tu veux que je cherche sur le web ?', humeur: 'explique' };
     }
-    const r = await rechercheWeb(sujet);
-    const { texte, sources } = await synthese(sujet, r); // sources : liens déjà vérifiés, affichés à part
-    return { texte, humeur: 'explique', sources };
+    // Comme chercherMasque (reflexion.mjs) : une clé ou un secret collé par erreur ne part pas au moteur de recherche.
+    const requete = (await import('./memoire.mjs')).masquer(sujet);
+    const r = await rechercheWeb(requete);
+    // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
+    return { ...(await synthese(requete, r)), humeur: 'explique' };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.
