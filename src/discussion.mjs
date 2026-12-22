@@ -893,7 +893,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       return { texte: r.resultats.length ? `Voici ce que j’ai trouvé sur ta machine :\n${r.resultats.slice(0, 6).map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Rien de proche dans tes dossiers autorisés. Tu veux que je cherche sur le web ?', humeur: 'explique' };
     }
     const r = await rechercheWeb(sujet);
-    return { texte: await synthese(sujet, r), humeur: 'explique' };
+    const { texte, sources } = await synthese(sujet, r); // sources : liens déjà vérifiés, affichés à part
+    return { texte, humeur: 'explique', sources };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.

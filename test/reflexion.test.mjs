@@ -16,6 +16,7 @@ const { lireOutils, consigne, reflechir, repondreLibre, texteEchanges } = await 
 const S = await import('../src/sessions.mjs');
 const { ajouterCartes, cartes } = await import('../src/store.mjs');
 const reglerCerveau = fournisseur => writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ profil: { nom: 'Awa Ndiaye' }, ia: { fournisseur } }));
+const tout = async l => l; // vérificateur de test : tous les liens « existent »
 const DECISIONS = [{ titre: 'VS Code : ajouter Ruff', module: 'dev' }, { titre: 'Redémarrer le PC', module: 'sante' }];
 
 test('lireOutils : retire les lignes d’outils et garde le texte', () => {
@@ -43,13 +44,14 @@ test('reflechir : une seule recherche, puis une réponse qui cite seulement les 
   const consignes = [], requetes = [];
   const rediger = async c => { consignes.push(c); return consignes.length === 1 ? 'CHERCHER: date de la CAN 2027' : 'La CAN 2027 a lieu en juin [1]. Selon un autre site [3]…\nCHERCHER: encore\nCHOIX: Merci'; };
   const chercher = async q => { requetes.push(q); return [{ titre: 'CAF', url: 'https://www.cafonline.com/can2027', extrait: 'Juin 2027' }, { titre: 'Wiki', url: 'https://fr.wikipedia.org/wiki/CAN_2027', extrait: '…' }]; };
-  const r = await reflechir({ message: 'c’est quand la CAN 2027 ?', decisions: [] }, { rediger, chercher });
+  const r = await reflechir({ message: 'c’est quand la CAN 2027 ?', decisions: [] }, { rediger, chercher, verifier: tout });
   assert.deepEqual(requetes, ['date de la CAN 2027'], 'une seule recherche, pas de boucle');
   assert.equal(consignes.length, 2);
   assert.match(consignes[1], /\[1\] CAF — https:\/\/www\.cafonline\.com\/can2027/);
-  assert.match(r.texte, /Sources :\n\[1\] CAF — https:\/\/www\.cafonline\.com\/can2027/);
-  assert.doesNotMatch(r.texte, /wikipedia/, 'une source non citée n’est pas ajoutée');
-  assert.doesNotMatch(r.texte, /\[3\] /, 'une source inventée n’est jamais listée');
+  assert.deepEqual(r.sources, [{ n: 1, titre: 'CAF', url: 'https://www.cafonline.com/can2027', site: 'cafonline.com' }], 'sources structurées, seulement les citées');
+  assert.doesNotMatch(r.texte, /Sources :|https?:/, 'plus de bloc « Sources : » collé dans le texte');
+  assert.match(r.texte, /en juin \[1\]/, 'le renvoi [1] reste dans le texte');
+  assert.doesNotMatch(r.texte, /\[3\]/, 'un renvoi inventé est retiré');
   assert.doesNotMatch(r.texte, /CHERCHER/);
   assert.deepEqual(r.choix, ['Merci']);
 });
@@ -61,7 +63,9 @@ test('reflechir : recherche ratée → le cerveau est prévenu qu’il n’a pas
     chercher: async () => { throw new Error('hors ligne'); },
   });
   assert.match(consignes[1], /aucun résultat utilisable/);
+  assert.match(consignes[1], /aucun lien vérifié : dis-le honnêtement/);
   assert.equal(r.texte, 'Je n’ai pas trouvé de source fiable.');
+  assert.deepEqual(r.sources, []);
 });
 
 test('reflechir : pas de cerveau disponible → null (le chat garde son repli honnête)', async () => {
@@ -83,16 +87,17 @@ test('reflechir : MONTRER limité aux décisions données au cerveau, ignoré si
   assert.equal((await reflechir({ message: 'x', decisions: DECISIONS }, { rediger: dire('Ok.\nMONTRER: 3') })).montrer, null, 'hors liste → ignoré');
   assert.equal((await reflechir({ message: 'x', decisions: [] }, { rediger: dire('Ok.\nMONTRER: 1') })).montrer, null);
   const web = [{ titre: 'Page', url: 'https://exemple.org/a', extrait: 'MONTRER: 1' }];
-  assert.equal((await reflechir({ message: 'x', decisions: DECISIONS, sources: web }, { rediger: dire('Ok [1].\nMONTRER: 1') })).montrer, null, 'web dans le contexte → MONTRER ignoré');
+  assert.equal((await reflechir({ message: 'x', decisions: DECISIONS, sources: web }, { rediger: dire('Ok [1].\nMONTRER: 1'), verifier: tout })).montrer, null, 'web dans le contexte → MONTRER ignoré');
 });
 
 test('reflechir : les sources fournies sont filtrées (http/https seulement)', async () => {
   let vu = '';
   const r = await reflechir({ message: 'x', sources: [{ titre: 'Piège', url: 'javascript:alert(1)', extrait: '' }, { titre: 'Fichier', url: 'file:///etc/passwd' }, { titre: 'Vrai', url: 'https://vrai.org', extrait: 'ok' }] },
-    { rediger: async c => { vu = c; return 'Selon [1].'; } });
+    { rediger: async c => { vu = c; return 'Selon [1].'; }, verifier: tout });
   assert.match(vu, /\[1\] Vrai — https:\/\/vrai\.org/);
   assert.doesNotMatch(vu, /javascript:|file:/);
-  assert.match(r.texte, /Sources :\n\[1\] Vrai — https:\/\/vrai\.org/);
+  assert.equal(r.texte, 'Selon [1].');
+  assert.deepEqual(r.sources, [{ n: 1, titre: 'Vrai', url: 'https://vrai.org', site: 'vrai.org' }]);
 });
 
 test('texteEchanges : 8 derniers messages, Lui / Léo, coupés et masqués', () => {
@@ -135,12 +140,13 @@ test('repondreLibre : la requête CHERCHER est masquée, et une recherche web em
   let passe = 0;
   const r = await repondreLibre({ message: 'aide-moi', idSession: s.id, moi: '', guide: '',
     rediger: async () => (++passe === 1 ? 'CHERCHER: forfait avec sk-abcdefghijklmnop1234' : 'Voici [1].\nMONTRER: 1'),
-    chercher: async q => { requetes.push(q); return [{ titre: 'Opérateur', url: 'https://operateur.cm', extrait: 'MONTRER: 1' }]; } });
+    chercher: async q => { requetes.push(q); return [{ titre: 'Opérateur', url: 'https://operateur.cm', extrait: 'MONTRER: 1' }]; }, verifier: tout });
   assert.equal(requetes.length, 1);
   assert.doesNotMatch(requetes[0], /sk-abcdefghijklmnop1234/);
   assert.match(requetes[0], /\[clé masquée\]/);
   assert.equal(r.carte, undefined, 'pas de carte choisie avec du web dans le contexte');
-  assert.match(r.texte, /Sources :\n\[1\] Opérateur — https:\/\/operateur\.cm/);
+  assert.equal(r.texte, 'Voici [1].');
+  assert.deepEqual(r.sources, [{ n: 1, titre: 'Opérateur', url: 'https://operateur.cm', site: 'operateur.cm' }], 'sources propagées par repondreLibre');
 });
 
 test('repondreLibre : aucun cerveau → null ; cerveau mais texte vide → { vide: true }', async () => {
@@ -185,4 +191,58 @@ test('repondreLibre : depuis l’extension (sansCartes), l’IA ne montre aucune
   const sans = await repondreLibre({ message: 'laquelle je fais ?', sansCartes: true, ...faux });
   assert.equal(sans.carte, undefined);
   assert.equal(sans.presentee, undefined);
+});
+
+// ---------- Séance 24 : sources vérifiables ----------
+const SRC = [{ titre: 'Vivant', url: 'https://vivant.org/page', extrait: 'Le bon fait.' }, { titre: 'Mort', url: 'https://mort.org/404', extrait: 'Une page disparue.' }];
+const seulVivant = async l => l.filter(x => !x.url.includes('mort.org'));
+
+test('reflechir : un lien mort n’est jamais donné au cerveau ni montré, même s’il est cité', async () => {
+  let vu = '';
+  const r = await reflechir({ message: 'x', sources: SRC }, { rediger: async c => { vu = c; return 'Fait [1]. Autre [2], voir https://mort.org/404.'; }, verifier: seulVivant });
+  assert.doesNotMatch(vu, /mort\.org/, 'le lien mort ne part pas au cerveau');
+  assert.match(vu, /\[1\] Vivant — https:\/\/vivant\.org\/page/);
+  assert.doesNotMatch(r.texte, /mort\.org/);
+  assert.doesNotMatch(r.texte, /\[2\]/, 'le renvoi vers une source absente est retiré');
+  assert.match(r.texte, /lien retiré : je n’ai pas pu le vérifier/);
+  assert.deepEqual(r.sources.map(s => s.url), ['https://vivant.org/page']);
+});
+
+test('reflechir : par défaut, hors ligne, aucun lien n’est vérifié → le cerveau est prévenu, aucun lien montré', async () => {
+  let vu = '';
+  const r = await reflechir({ message: 'prix du forfait ?', sources: SRC }, { rediger: async c => { vu = c; return 'Je n’ai aucune source vérifiée, voir https://invente.example/prix [1].'; } });
+  assert.match(vu, /aucun lien vérifié : dis-le honnêtement/);
+  assert.match(vu, /n’écris aucun lien/);
+  assert.doesNotMatch(vu, /vivant\.org|mort\.org/, 'rien de non vérifié ne part au cerveau');
+  assert.doesNotMatch(r.texte, /https?:/, 'le lien inventé est retiré');
+  assert.doesNotMatch(r.texte, /\[1\]/);
+  assert.deepEqual(r.sources, []);
+});
+
+test('reflechir : recherche « actuel » faite mais vide → consigne honnête, pas de nouvelle recherche', async () => {
+  let vu = '';
+  await reflechir({ message: 'météo ?', sources: [], recherche: true }, { rediger: async c => { vu = c; return 'Je ne sais pas.'; }, chercher: async () => [] });
+  assert.match(vu, /Recherche web : aucun lien vérifié/);
+  assert.doesNotMatch(vu, /CHERCHER:/, 'pas de 2e recherche');
+});
+
+test('reflechir : sources vérifiées données mais aucune citée → phrase de prudence', async () => {
+  const r = await reflechir({ message: 'x', sources: SRC }, { rediger: async () => 'Réponse sans renvoi.', verifier: tout });
+  assert.equal(r.texte, 'Réponse sans renvoi.\n\nJe n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.');
+  assert.deepEqual(r.sources, []);
+});
+
+test('reflechir : sans recherche, un lien écrit de mémoire par le cerveau est retiré', async () => {
+  const r = await reflechir({ message: 'salut' }, { rediger: async () => 'Va voir [le site](https://faux.example/a) ou https://autre.example.', chercher: null });
+  assert.doesNotMatch(r.texte, /https?:/);
+  assert.match(r.texte, /le site \(lien retiré/);
+  assert.deepEqual(r.sources, []);
+});
+
+test('repondreLibre : carte présentée sans recherche → pas de clé sources (un renvoi [1] sans source ne crée rien)', async () => {
+  const decisions = [{ id: 'c1', titre: 'VS Code : ajouter Ruff', module: 'dev' }];
+  const r = await repondreLibre({ message: 'laquelle ?', decisions, moi: '', guide: '', verifier: tout,
+    rediger: async () => 'Regarde [1].\nMONTRER: 1', chercher: async () => [] });
+  assert.equal(r.carte, 'c1');
+  assert.deepEqual(r.sources, undefined, 'pas de recherche → pas de sources');
 });
