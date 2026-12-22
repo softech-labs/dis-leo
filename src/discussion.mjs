@@ -534,6 +534,14 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) { id = r.session; S.changerEnCours(id); }
+  // Séance 27 : des fiches proposées par le cerveau (modes apprendre et réviser) attendent ton « garde ces fiches ».
+  if (r?.fichesProposees?.length) {
+    const { fichesProposees, ...reste } = r;
+    S.majConversation(id, { fichesProposees });
+    const bouton = `Garder ces fiches (${fichesProposees.length})`;
+    r = { ...reste, texte: `${reste.texte || ''}\n\nFiches de révision proposées :\n${fichesProposees.map(f => `• ${f.question} → ${f.reponse}`).join('\n')}`.trim(),
+      choix: [...(reste.choix || []).slice(0, 3), bouton] };
+  }
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
@@ -551,7 +559,8 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
     const s = S.lireSession(id);
     if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
-    r = { ...r, session: id, titre: s.titre };
+    const mode = S.conversation(id).mode || null;
+    r = { ...r, session: id, titre: s.titre, mode, ...(mode ? { modeNom: (await import('./modes.mjs')).nomDe(mode) } : {}) };
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   return r;
 }
@@ -566,13 +575,22 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
     return { texte: `C’est gardé pour toujours, même dans une autre discussion :\n« ${l.texte} »`, humeur: 'joie' };
   }
   if (jointes.length) return repondrePieces(message, jointes);
+  // Séance 27 : les modes (apprendre, réviser, rechercher) et les fiches de révision, voir modes.mjs.
+  let rm = null;
+  try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo }); } catch (e) { noterErreur('modes', e); }
+  if (rm?.aReflechir) {
+    // « Interroge-moi sur les fractions » sans fiche sur ce sujet : le cerveau pose des questions de contrôle (mode réviser).
+    rm = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, mode: 'reviser' }).catch(() => null);
+    if (!rm || rm.vide) rm = { texte: 'Je n’ai pas pu préparer de questions sur ce sujet pour l’instant. Ajoute des fiches (« fiche : question :: réponse ») ou réessaie dans un moment.', humeur: 'desole' };
+  }
   // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
   let rc = null;
-  if (!sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { noterErreur('conversation', e); } }
+  if (!rm && !sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { noterErreur('conversation', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
-  const d = rc ? null : M.detecterLecon(message);
+  const d = rc || rm ? null : M.detecterLecon(message);
   let r;
-  if (rc) r = rc;
+  if (rm) r = rm;
+  else if (rc) r = rc;
   else if (d?.source === 'toi') {
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
@@ -1085,7 +1103,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
   // Une phrase qui parle de Léo lui-même (« combien tu coûtes ? », « c'est quoi tes tarifs ? ») ne part jamais sur le web.
   const monde = questionMonde(t);
-  if (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id)))) {
+  // Séance 27 : en mode rechercher, toute phrase qui n'est pas une demande sûre part chercher des sources.
+  let modeActif = null; try { modeActif = id ? (await import('./sessions.mjs')).conversation(id).mode : null; } catch {}
+  const enRecherche = modeActif === 'rechercher' && t.length > 2 && !parleDeLeo(t) && (c.certitude !== 'sur' || ['capacites', 'aide'].includes(c.meilleure.id));
+  if (enRecherche || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
@@ -1108,7 +1129,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const s = await synthese(requete, r, { autorises: [requete] });
     if (s.sources?.length) return { ...s, humeur: 'explique' };
     const sansCerveau = !dispo
-      ? ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je te répondrai en te disant ce qui n’est pas vérifié.'
+      ? (modeActif === 'rechercher' ? ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je rédigerai la réponse à partir des sources vérifiées.' : ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je te répondrai en te disant ce qui n’est pas vérifié.')
       : ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).';
     return { texte: s.texte + sansCerveau, humeur: 'question', choix: !dispo ? ['Brancher un cerveau en ligne'] : [] };
   }

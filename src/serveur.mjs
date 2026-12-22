@@ -229,6 +229,14 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
           if (id && req.method === 'DELETE') { S.supprimer(id); return json(200, { ok: true }); }
           if (id && action === 'renommer') { const { titre } = await corps(req); return json(200, S.renommer(id, titre)); }
           if (id && action === 'epingler') { const { oui } = await corps(req); return json(200, S.epingler(id, oui)); }
+          // Séance 27 : choisir le mode de la discussion (apprendre, réviser, rechercher, normal), liste blanche seulement.
+          if (id && action === 'mode' && req.method === 'POST') {
+            const Mo = await import('./modes.mjs'); const { mode } = await corps(req).catch(() => ({}));
+            if (mode !== 'normal' && !Mo.MODES[mode]) return json(400, { erreur: 'Mode inconnu. Modes : normal, ' + Object.keys(Mo.MODES).join(', ') + '.' });
+            S.lireSession(id); // discussion inconnue : erreur 404 plus bas
+            S.majConversation(id, { mode: mode === 'normal' ? null : mode, modeQuand: Date.now(), revision: null });
+            return json(200, { mode: mode === 'normal' ? null : mode, nom: Mo.nomDe(mode) || 'Normal' });
+          }
         } catch (e) { return json(404, { erreur: e.message }); }
         return json(404, { erreur: 'Action inconnue' });
       }
@@ -254,6 +262,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
       if (req.method === 'POST' && u.pathname === '/api/discuter') { const b = await corps(req); return json(200, await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte) })); }
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
+      if (req.method === 'GET' && u.pathname === '/api/modes') { const Mo = await import('./modes.mjs'); return json(200, { modes: Mo.liste() }); }
       if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
       if (req.method === 'GET' && u.pathname === '/api/tarifs-ia') {
         const [{ tarifsIA }, { EN_LIGNE, etatCerveaux }] = await Promise.all([import('./tarifs.mjs'), import('./ia.mjs')]);
