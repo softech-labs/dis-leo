@@ -72,7 +72,9 @@ ${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en
 // La phrase honnête (AUCUNE_SOURCE) est ajoutée une seule fois par finaliserReponse : le cerveau ne la répète pas.
 export const SANS_SOURCE = 'aucun lien vérifié : n’affirme rien comme vérifié, n’écris aucun lien, n’invente aucun fait';
 // Un bouton qui parle de retenir, se souvenir, mémoriser, oublier, annuler ou remettre comme avant.
-const BOUTON_MEMOIRE = /(?<![\p{L}])(?:reten\p{L}*|retien\p{L}*|souvien\p{L}*|souven\p{L}*|m[ée]moris\p{L}*|oubli\p{L}*|annul\p{L}*|remet\p{L}*|remettre|comme avant|d[ée]fai\p{L}*)(?![\p{L}])/iu;
+// Boutons lus avant le filtre (puis 4 gardés) : une page ne peut pas évincer les bons boutons en en écrivant beaucoup.
+const BOUTONS_LUS = 12;
+const BOUTON_MEMOIRE = /(?<![\p{L}])(?:reten\p{L}*|retien\p{L}*|souvien\p{L}*|souvenir\p{L}*|m[ée]moris\p{L}*|oubli\p{L}*|annul\p{L}*|remet\p{L}*|comme avant|d[ée]fai\p{L}*)(?![\p{L}])/iu;
 const NB_CHOIX = 4;
 export async function reflechir(entree, { rediger, chercher, verifier = verifierSources }) {
   const decisions = entree.decisions || [];
@@ -84,7 +86,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   let web = blocWeb(sources) || (rechercheFaite ? `Recherche web : ${SANS_SOURCE}.\n\n` : '');
   let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher }));
   if (!brut) return null;
-  let o = lireOutils(brut, { max: 12 });
+  let o = lireOutils(brut, { max: BOUTONS_LUS });
   if (o.chercher && chercher && !web) {
     rechercheFaite = true;
     let res = [];
@@ -93,7 +95,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
     web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable, ${SANS_SOURCE}.\n\n`;
     brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false }));
     if (!brut) return null;
-    o = lireOutils(brut, { max: 12 });
+    o = lireOutils(brut, { max: BOUTONS_LUS });
   }
   // MONTRER : seulement une décision de la liste donnée au cerveau (12 au plus).
   // Avec des résultats web dans le contexte, MONTRER est ignoré : une page web ne doit pas pouvoir choisir la carte.

@@ -38,7 +38,7 @@ const mots = liste => new RegExp(`(?<![\\p{L}\\p{N}])(?:${liste})(?![\\p{L}\\p{N
 // Les vrais sujets du monde. « aujourd'hui » ou « en ce moment » ne sont que des précisions : seuls, ils ne suffisent pas.
 const SUJETS = 'prix|tarifs?|co[uû]ts?|co[uû]tent|co[uû]te|m[ée]t[ée]o|taux|horaires?|(?:lien|site)s? officiels?';
 // En mode large (réflexion avec l'IA), quelques indices de plus qu'une source web aidera.
-const LARGE = 'actus?|actualit[ée]s?|r[ée]cents?|r[ée]centes?|derni[eè]re?s?|nouveaut[ée]s?|combien|qui est|c.est quoi|meilleure?s?|compar\\p{L}*|cherche|trouve|en ligne|sur (?:le )?web|internet|202\\d|adresse|loi|version|aujourd.hui|en ce moment';
+const LARGE = 'actus?|actualit[ée]s?|r[ée]cents?|r[ée]centes?|derni[eè]re?s?|nouveaut[ée]s?|combien|qui est|c.est quoi|meilleure?s?|compar\\p{L}*|cherche|trouve|en ligne|sur (?:le )?web|internet|202\\d|adresse|loi|version';
 const RE_SUJET = mots(SUJETS), RE_LARGE = mots(`${SUJETS}|${LARGE}`);
 // La phrase parle de Léo lui-même (son prix, ce qu'il sait faire, comment l'utiliser) : ce n'est pas une question sur le monde.
 // Seulement les tournures où Léo est vraiment le sujet : « tu peux me donner la météo ? » ou « tu sais combien coûte
@@ -47,9 +47,9 @@ const RE_LEO = mots([
   'tu (?:co[uû]tes?|m.[ée]coutes?|m.entends)',                                 // combien tu coûtes, tu m'écoutes
   '(?:ton|tes|ta) (?:prix|tarifs?|co[uû]ts?|abonnements?|offres?|forfaits?)',    // tes tarifs, ton prix
   't.utilise\\p{L}*', 't.utiliser',                                             // comment je t'utilise
-  '(?:tu|t) (?:peux|pourrais|sais|fais) faire',                                // tu sais faire quoi
+  '(?:tu|t) (?:peux|pourrais|sais|fais) faire(?! (?:une |des )?recherches?)',  // tu sais faire quoi (mais « tu peux faire une recherche sur… » cherche)
   'comment tu (?:fais|marches?|fonctionnes?)',                                 // comment tu fais pour trier mes mails
-  'de toi', 'pour toi', 'chez toi', 'l[ée]o (?:co[uû]te|est)',
+  'de toi', 'pour toi', 'chez toi', 'l[ée]o (?:co[uû]te|est)(?!-ce)',
 ].join('|'));
 // « Léo, … » ou « Dis Léo, … » en tête : on parle à Léo, pas forcément de lui.
 export const sansAppel = t => String(t || '').replace(/^\s*(?:dis\s+)?l[ée]o\s*[,:!]\s*/iu, '');
@@ -277,6 +277,8 @@ export function nettoyerReponse(texte, sources = [], { autorises = [] } = {}) {
   t = t.replace(RE_TOUT(), (tout, mots, lienMd, nu, domaine) => {
     // Lien Markdown : on garde le texte, on retire le lien non vérifié.
     if (lienMd !== undefined) return verifie(finPropre(lienMd)) ? tout : `${mots} ${RETIRE}`;
+    // Un « domaine/chemin » sans http ni www avec des majuscules (ASP.NET/Core, Socket.io/Redis) est un nom technique, pas un lien.
+    if (domaine !== undefined && /[A-Z]/.test(domaine.split('/')[0].replace(/^\/\//, ''))) return tout;
     const brut = nu ?? domaine, lien = finPropre(brut), reste = brut.slice(lien.length);
     return (verifie(lien) ? lien : RETIRE) + reste;
   });

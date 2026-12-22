@@ -348,3 +348,20 @@ test('constantes : MAX_CANDIDATS pour les résultats web, MAX_SOURCES pour les s
   const sources = fs.readFileSync(new URL('../src/sources.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(sources, /s\?\.finale/, 'plus de clé inexistante');
 });
+
+test('Séance 24, 3e passe : « aujourd’hui » seul ne lance pas de recherche même en mode large ; variantes et noms techniques', async () => {
+  const S = await import('../src/sources.mjs');
+  for (const p of ['tu fais quoi aujourd’hui ?', 'tu es là en ce moment ?']) assert.equal(S.questionMonde(p, { large: true }), false, p);
+  for (const p of ['tu peux faire une recherche sur le prix du ciment ?', 'Léo est-ce que tu connais le prix du riz ?', 'tu peux me donner la météo à Douala ?']) assert.equal(S.questionMonde(p), true, p);
+  const t = S.nettoyerReponse('Apprends ASP.NET/Core, Socket.io/Redis et Node.js/Express. Évite faux.cm/page.', []);
+  assert.match(t, /ASP\.NET\/Core, Socket\.io\/Redis et Node\.js\/Express/);
+  assert.doesNotMatch(t, /faux\.cm/);
+});
+
+test('Séance 24, 3e passe : un bouton « questions souvent posées » n’est pas pris pour un bouton mémoire', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/reflexion.mjs', import.meta.url), 'utf8');
+  const re = new RegExp(/const BOUTON_MEMOIRE = \/(.+)\/iu;/.exec(src)[1], 'iu');
+  assert.equal(re.test('Questions souvent posées'), false);
+  assert.equal(re.test('Souviens-toi de ça'), true);
+  assert.equal(re.test('Remets comme avant'), true);
+});
