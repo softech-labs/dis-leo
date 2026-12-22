@@ -295,3 +295,28 @@ test('boutons écrits avec des sources web : aucune commande des modes ou des fi
   for (const x of ['Mode normal', 'Garder ces fiches (3)', 'Exporte mes fiches vers Anki', 'Bien', 'Interroge-moi', 'fiche : a :: b']) assert.ok(Mo.estCommande(x), x);
   for (const x of ['En savoir plus', 'Comparer les prix', 'Voir un exemple']) assert.ok(!Mo.estCommande(x), x);
 });
+
+// ---------- Avis extérieur (Codex) ----------
+test('export Anki : deux exports dans la même seconde ne s’écrasent pas', () => {
+  const t = Date.parse('2027-02-01T10:20:30Z');
+  const a = R.exporterAnki({ maintenant: t }), b = R.exporterAnki({ maintenant: t });
+  assert.notEqual(a.chemin, b.chemin);
+  assert.ok(existsSync(a.chemin) && existsSync(b.chemin));
+  assert.match(a.chemin, /fiches-anki-2027-02-01-10-20-30\.txt$/);
+  assert.match(b.chemin, /fiches-anki-2027-02-01-10-20-30-2\.txt$/);
+});
+
+test('révision, étape question : « mes fiches » passe sans perdre la question ; une vraie question à Léo arrête la révision', async () => {
+  R.ajouter([{ question: 'Capitale du Niger ?', reponse: 'Niamey', sujet: 'capitales-sahel' }]);
+  let r = await D.repondre('interroge-moi sur capitales-sahel', { nouvelle: true });
+  const id = r.session;
+  r = await D.repondre('mes fiches', { session: id });
+  assert.match(r.texte, /fiche\(s\)/);
+  assert.equal(S.conversation(id).revision.etape, 'question', 'la question attend toujours');
+  r = await D.repondre('comment je fais pour exporter vers Anki ?', { session: id });
+  assert.equal(S.conversation(id).revision, undefined);
+  assert.doesNotMatch(r.texte, /La réponse de ta fiche/);
+  r = await D.repondre('interroge-moi sur capitales-sahel', { session: id });
+  r = await D.repondre('Niamey ?', { session: id });
+  assert.match(r.texte, /La réponse de ta fiche : Niamey/, 'une réponse courte avec « ? » reste une réponse');
+});

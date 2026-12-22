@@ -150,7 +150,10 @@ export function texteAnki(liste = fiches()) {
 export function exporterAnki({ maintenant = Date.now() } = {}) {
   const l = fiches(); if (!l.length) return null;
   const dir = join(dossier(), 'exports'); mkdirSync(dir, { recursive: true });
-  const chemin = join(dir, `fiches-anki-${new Date(maintenant).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.txt`);
+  // Nom à la seconde, et un numéro en plus si le fichier existe déjà : un export n'en écrase jamais un autre.
+  const base = `fiches-anki-${new Date(maintenant).toISOString().slice(0, 19).replace(/[T:]/g, '-')}`;
+  let chemin = join(dir, `${base}.txt`);
+  for (let k = 2; existsSync(chemin); k++) chemin = join(dir, `${base}-${k}.txt`);
   const texte = texteAnki(l);
   writeFileSync(chemin, texte, 'utf8');
   return { chemin, nombre: l.length, taille: Buffer.byteLength(texte) };

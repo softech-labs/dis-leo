@@ -62,6 +62,8 @@ const INTERROGE = /^(?:interroge[- ]moi|fais[- ]moi reviser|revise avec moi|on r
 const MES_FICHES = /^(?:(?:montre|affiche|liste|vois)(?:[- ]moi)?\s+)?(?:mes|tes|les) fiches(?: de revision)?\s*[?.!]*$|^combien (?:de|j'ai de) fiches/;
 const EXPORTER = /^(?:exporte|exporter|sauvegarde|envoie)\s+(?:mes|les|tes) fiches(?:\s+(?:vers|pour|dans|sur)\s+anki)?\s*[.!]*$|^(?:mes )?fiches (?:vers|pour) anki\s*[.!]*$/;
 const ARRETE = /^(?:arrete|stop|stoppe|fini|termine|ca suffit|pause|on arrete)(?:\s+(?:le quiz|la revision|les questions|de reviser|pour aujourd'hui|merci))?\s*[.!]*$/;
+// Une question qui s'adresse à Léo, pas une réponse à la fiche.
+const QUESTION_A_LEO = /^(?:leo\b|comment\b|pourquoi\b|est-ce que\b|peux-tu\b|tu peux\b|tu sais\b|dis-moi\b|explique\b|qu'est-ce\b|c'est quoi\b|quand\b|ou est\b|aide-moi\b).*\?\s*$|^(?:peux-tu|tu peux|dis-moi|explique|aide-moi)\b/;
 const JE_SAIS_PAS = /^(?:je (?:ne )?sais pas|j'sais pas|chais pas|aucune idee|je ne me souviens (?:pas|plus)|joker|montre(?:-moi)? la reponse|la reponse)\s*[.!?]*$/;
 const NOTES = [[1, /^(?:1|a revoir|revoir|rate|faux|oublie|je ne savais pas|je savais pas)$/], [2, /^(?:2|difficile|dur|bof|presque)$/], [3, /^(?:3|bien|juste|ok|bon|c'est bon)$/], [4, /^(?:4|facile|trop facile|easy)$/]];
 export const BOUTONS_NOTE = ['À revoir', 'Difficile', 'Bien', 'Facile'];
@@ -145,6 +147,10 @@ export async function traiter(message, id, { cerveau = async () => false, carteV
     }
     const f = R.fiche(rev.id);
     if (!f) S.majConversation(id, { revision: null });
+    // Une commande des fiches (« mes fiches », « exporte… », « fiche : … ») passe : la question reste posée.
+    else if (rev.etape === 'question' && (MES_FICHES.test(t) || EXPORTER.test(t) || FICHE.test(brut))) { /* traité plus bas */ }
+    // Une vraie question adressée à Léo (« comment je fais pour… ? ») : la révision s'arrête, Léo répond.
+    else if (rev.etape === 'question' && QUESTION_A_LEO.test(t) && brut.split(/\s+/).length > 3) { S.majConversation(id, { revision: null }); return null; }
     else if (rev.etape === 'question') {
       S.majConversation(id, { revision: { ...rev, etape: 'note', quand: Date.now() } });
       const sait = !JE_SAIS_PAS.test(t);
