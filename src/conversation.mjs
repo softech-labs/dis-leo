@@ -256,19 +256,26 @@ async function toutAccepter(id, module) {
 
 const AVANT = 'Avant de décider, voici la carte dont on parle.';
 const PAS_CELLE = 'Cette carte n’est plus celle dont on parle : la voici de nouveau, je n’ai rien fait.';
+// Après une question « Tout accepter » sur cette même carte, un clic Oui/Non de bulle ne vaut pas réponse à la question
+// (elle ne se confirme qu'en mots) : la question est laissée de côté et la carte remontrée, rien n'est appliqué.
+const APRES_TOUT = 'J’ai laissé de côté le « Tout accepter ». Voici la carte, réponds de nouveau : je n’ai rien fait.';
 
 // Un clic sur un bouton d'une bulle (carteVisee = l'id de cette carte). Règle : on n'applique JAMAIS une autre
 // carte que la visée, et seulement si c'est bien la carte présentée (moins de 10 minutes) ET le dernier message
 // de Léo. Sinon rien n'est fait : la carte visée est remontrée (ou Léo dit qu'elle n'attend plus).
 function traiterVisee(id, lu, visee, { l, trouvee, montree, dernier }) {
   const v = cartes().find(c => c.id === visee && (c.statut === 'attente' || c.statut === 'plus-tard'));
+  const laMeme = trouvee?.id === visee; // la carte dont on parle est bien celle du clic
   const remontrer = () => !v ? { texte: 'Cette carte n’est plus en attente : je n’ai rien fait.', humeur: 'explique' }
-    : montrer(v, trouvee?.id === visee && dernier?.carte === visee ? AVANT : PAS_CELLE); // trop ancienne, ou une autre carte
+    : montrer(v, laMeme && dernier?.carte === visee ? AVANT // trop ancienne
+      : laMeme && dernier?.confirmerTout ? APRES_TOUT // même carte, mais Léo venait de poser « Tout accepter ? »
+      : PAS_CELLE); // une autre carte
   if (lu.type === 'montrer') return v ? montrer(v) : remontrer();
   if (lu.type === 'decision' && lu.rang && l[lu.rang - 1]?.id !== visee) return remontrer(); // le rang vise une autre carte
   if (!(montree && montree.id === visee && dernier?.carte === visee)) return remontrer();
   if (lu.type === 'decision') return appliquer(id, montree, lu.decision);
-  // « Tout accepter » depuis la bulle : seulement la question de confirmation, rien n'est encore validé.
+  // « Tout accepter » depuis la bulle : seulement la question de confirmation, rien n'est encore validé
+  // (test « sans carteVisee rien ne change » de test/cartes-bulle.test.mjs).
   return demanderTout(id, (montree.statut === 'attente' ? montree : l[0] || montree).module);
 }
 

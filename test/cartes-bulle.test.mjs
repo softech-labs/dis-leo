@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const TMP = mkdtempSync(join(tmpdir(), 'leo-bulle-'));
+process.env.HOME = process.env.USERPROFILE = join(TMP, 'maison'); // « crée un projet » écrit dans ~/Documents
 process.env.MANDAT_DIR = join(TMP, 'etat');
 process.env.MANDAT_RESEAU = 'hors-ligne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
@@ -198,11 +199,23 @@ test('sans carteVisee rien ne change : le oui tapé reste équivalent au bouton'
   await dire(s2, 'tout accepter', { carteVisee: c2[0].id }); // depuis la bulle : la question seulement
   assert.ok(c2.every(c => statut(c.id) === 'attente'));
   assert.equal(dernierLion(s2).confirmerTout, 'profil');
-  await dire(s2, 'oui', { carteVisee: c2[0].id }); // un clic sur l'ancienne bulle n'est pas la confirmation
+  const rq = await dire(s2, 'oui', { carteVisee: c2[0].id }); // un clic sur l'ancienne bulle n'est pas la confirmation
   assert.ok(c2.every(c => statut(c.id) === 'attente'));
-  await dire(s2, 'tout accepter');
-  await dire(s2, 'Oui, tout accepter'); // la vraie réponse à la question
-  assert.ok(c2.every(c => statut(c.id) === 'fait'));
+  // C'est bien la même carte : Léo ne dit pas « plus celle dont on parle », il laisse le « Tout accepter » de côté.
+  assert.match(rq.texte, /J’ai laissé de côté le « Tout accepter »/);
+  assert.doesNotMatch(rq.texte, /n’est plus celle dont on parle/);
+  assert.equal(rq.carteBulle.id, c2[0].id);
+  assert.ok(!S.conversation(s2).confirmerTout, 'la question « Tout accepter » est oubliée');
+  // Remontrée, la carte se décide de nouveau par la bulle (et seulement elle).
+  await dire(s2, 'non', { carteVisee: c2[0].id });
+  assert.ok(!['attente', 'fait'].includes(statut(c2[0].id)));
+  assert.equal(statut(c2[1].id), 'attente');
+  // « Tout accepter » puis la vraie réponse à la question, en mots : là, tout est validé.
+  const { cartes: c3, session: s3 } = preparer([profil(1), profil(2)]);
+  await dire(s3, 'salut');
+  await dire(s3, 'tout accepter');
+  await dire(s3, 'Oui, tout accepter');
+  assert.ok(c3.every(c => statut(c.id) === 'fait'));
 });
 
 test('extension : la popup a sa propre discussion, la discussion courante du tableau ne change pas', async () => {
@@ -239,6 +252,73 @@ test('extension : un oui de la popup ne s’applique pas à une carte présenté
   assert.notEqual(r2.session, session);
   assert.equal(statut(cartes[0].id), 'attente');
   assert.equal(S.courante(), session);
+});
+
+test('popup : « crée un projet » ouvre une discussion du navigateur, jamais celle du tableau', async () => {
+  const { session } = preparer([profil(1)]);
+  await dire(session, 'salut');
+  const pop = (await repondre('bonjour', { garderCourante: true })).session;
+  assert.equal(S.courante(), session);
+  const r = await repondre('crée un projet Test popup', { session: pop, garderCourante: true });
+  assert.match(r.texte, /Projet « Test popup » créé/);
+  assert.equal(S.courante(), session, 'le tableau garde sa discussion');
+  assert.ok(r.session && r.session !== pop && r.session !== session, 'la popup reçoit le nouvel id');
+  const nv = S.lireSession(r.session);
+  assert.equal(nv.origine, 'navigateur');
+  assert.match(nv.titre, /^Navigateur · /);
+  assert.equal(nv.projet, r.projet.id, 'la discussion est rangée dans le projet');
+  assert.equal(nv.messages.at(-1).qui, 'lion', 'l’échange est écrit dans la nouvelle discussion');
+  // La popup continue dans sa nouvelle discussion, le tableau ne bouge toujours pas.
+  const r2 = await repondre('ouvre le projet Test popup', { session: r.session, garderCourante: true });
+  assert.notEqual(r2.session, r.session);
+  assert.equal(S.lireSession(r2.session).origine, 'navigateur');
+  assert.equal(S.courante(), session);
+  // Sans garderCourante (la page) : comme avant, la discussion du projet devient la courante.
+  const r3 = await dire(session, 'crée un projet Test page');
+  assert.equal(S.courante(), r3.session);
+  assert.equal(S.lireSession(r3.session).origine, undefined);
+});
+
+test('popup : « nouvelle discussion » ne touche pas à la discussion du tableau', async () => {
+  const { session } = preparer([profil(1)]);
+  await dire(session, 'salut');
+  const avant = S.liste().courante;
+  // Le bouton « nouvelle discussion » de la popup : aucune session envoyée.
+  const r = await repondre('nouvelle discussion', { garderCourante: true });
+  assert.notEqual(r.session, session);
+  assert.equal(S.lireSession(r.session).origine, 'navigateur');
+  assert.equal(S.courante(), avant);
+  // La même phrase tapée dans une discussion de popup existante : toujours la popup, jamais le tableau.
+  const r2 = await repondre('nouvelle discussion', { session: r.session, garderCourante: true });
+  assert.equal(S.lireSession(r2.session).origine, 'navigateur');
+  assert.equal(S.courante(), session);
+});
+
+test('popup : un brouillon de mail fait depuis la popup est rangé dans la discussion de la popup', async () => {
+  const A = await import('../src/artefacts.mjs');
+  const { session } = preparer([profil(1)]);
+  await dire(session, 'salut');
+  const pop = (await repondre('bonjour', { garderCourante: true })).session;
+  const r = await repondre('envoie un mail à awa@exemple.sn : Bonjour, je confirme notre rendez-vous de demain.', { session: pop, garderCourante: true });
+  assert.ok(r.artefact?.id, 'un brouillon est ouvert');
+  assert.equal(A.lire(r.artefact.id).session, pop, 'dans la discussion de la popup');
+  assert.equal(r.session, pop);
+  assert.equal(S.courante(), session);
+  // La même demande depuis la page : rangée dans la discussion du tableau, comme avant.
+  const r2 = await dire(session, 'envoie un mail à awa@exemple.sn : Bonjour, à demain.');
+  assert.equal(A.lire(r2.artefact.id).session, session);
+});
+
+test('popup : la discussion en cours vaut pour toute la réponse, puis on revient au tableau', async () => {
+  const { session } = preparer([profil(1)]);
+  await dire(session, 'salut');
+  const pop = (await repondre('bonjour', { garderCourante: true })).session;
+  assert.equal(S.enCours(), session, 'hors réponse de popup : la courante du tableau');
+  const vu = await S.avecDiscussion(pop, async () => { await new Promise(r => setTimeout(r, 5)); return [S.enCours(), S.horsTableau(), S.optionsNouvelle()]; });
+  assert.deepEqual(vu, [pop, true, { activer: false, origine: 'navigateur' }]);
+  assert.equal(S.enCours(), session);
+  assert.equal(S.horsTableau(), false);
+  assert.deepEqual(S.optionsNouvelle(), {});
 });
 
 test('serveur : /api/discuter passe carte ; /api/ext/discuter passe session et carte, sans sansCartes', () => {

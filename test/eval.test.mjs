@@ -31,8 +31,10 @@ test('Éval : cas.json est valide (ids uniques, regex, intentions, tours et cart
       for (const k of c.cartes) assert.ok(k.module && k.titre && k.cle, `${c.id} : carte incomplète (module, titre, cle)`);
       assert.equal(new Set(c.cartes.map(k => k.cle)).size, c.cartes.length, `${c.id} : clés de cartes en double`);
     }
-    // Séance 26 : « carte » = la cle d'une carte du cas (clic sur sa bulle) ; carteBulle = false ou { titre, cliquer }.
-    if (c.carte !== undefined) assert.ok(c.cartes?.some(k => k.cle === c.carte), `${c.id} : « carte » doit être la cle d'une carte du cas`);
+    // Séance 26 : « clicSur » = la cle d'une carte du cas (clic sur sa bulle) ; carteBulle = false ou { titre, cliquer }.
+    // (« carte » au niveau du cas n'existe plus : seul attendu.carte, « une carte de décision créée », garde ce nom.)
+    assert.equal(c.carte, undefined, `${c.id} : « carte » au niveau du cas s'appelle maintenant « clicSur »`);
+    if (c.clicSur !== undefined) assert.ok(c.cartes?.some(k => k.cle === c.clicSur), `${c.id} : « clicSur » doit être la cle d'une carte du cas`);
     if (c.attendu.carteBulle !== undefined) {
       const b = c.attendu.carteBulle;
       assert.ok(b === false || (b && typeof b === 'object' && Object.keys(b).length && Object.keys(b).every(k => ['titre', 'cliquer'].includes(k))), `${c.id} : carteBulle doit être false ou { titre, cliquer }`);
