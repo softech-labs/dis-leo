@@ -19,7 +19,43 @@ function blocSources(sources) {
   }
   return ol.children.length ? el('div', { className: 'sources' }, el('p', { className: 'titre', textContent: 'Sources vérifiées' }), ol) : '';
 }
-const reponse = r => [el('div', { className: 'bulle', textContent: r.texte }), blocSources(r.sources)];
+// Séance 26 : la carte que Léo présente s'affiche sous sa bulle. Oui / Non / Plus tard renvoient le texte par le chat
+// (avec carte: id), comme si on l'avait tapé. Une carte « cliquer » ne se décide pas ici : seulement sur le tableau de Léo.
+let questionLeo = null; // posée par ecranPrincipal : envoie un texte à Léo et affiche sa réponse
+const txt = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+function figerCarte(k) {
+  if (!k || k.classList.contains('figee')) return; k.classList.add('figee'); clearTimeout(k._minuteur);
+  k.querySelectorAll('.cb-actions, .cb-raison').forEach(x => x.remove());
+  const id = k.dataset.carte, rep = k.dataset.reponse;
+  const pied = el('div', { className: 'cb-pied' }, el('p', { className: 'cb-note', textContent: rep ? `Ta réponse : ${rep}.` : 'Plus valable ici.' }));
+  if (!rep && id) { const b = el('button', { type: 'button', className: 'cb-revoir', textContent: 'Revoir cette carte' }); b.onclick = () => { b.disabled = true; questionLeo?.('Montre la décision', id); }; pied.append(b); }
+  k.append(pied);
+}
+function blocCarte(c) {
+  if (!c || typeof c !== 'object') return '';
+  const id = typeof c.id === 'string' || Number.isInteger(c.id) ? String(c.id) : ''; if (!/^[\w.-]{1,120}$/.test(id)) return '';
+  const titre = txt(c.titre, 160) || 'Une décision', rang = Number.isInteger(c.rang) && c.rang > 0 ? c.rang : null, total = Number.isInteger(c.total) && c.total > 0 ? c.total : null;
+  const k = el('div', { className: 'carte-bulle' }); k.setAttribute('role', 'group'); k.setAttribute('aria-label', 'Décision : ' + titre); k.dataset.carte = id;
+  const tete = el('div', { className: 'cb-tete' });
+  if (txt(c.nomModule, 60)) tete.append(el('span', { textContent: txt(c.nomModule, 60) }));
+  if (rang) tete.append(el('span', { className: 'cb-rang', textContent: total ? `Décision ${rang} sur ${total}` : `Décision ${rang}` }));
+  k.append(tete, el('p', { className: 'cb-titre', textContent: titre }));
+  if (txt(c.resume, 600)) k.append(el('p', { className: 'cb-resume', textContent: txt(c.resume, 600) }));
+  const details = Array.isArray(c.details) ? c.details.filter(x => typeof x === 'string' && x.trim()).slice(0, 4) : [];
+  if (details.length) k.append(el('details', {}, el('summary', { textContent: 'Voir le détail' }), ...details.map(x => el('div', { textContent: x.trim().slice(0, 300) }))));
+  const z = el('div', { className: 'cb-actions' });
+  const bouton = (cls, texte) => { const b = el('button', { type: 'button', className: cls, textContent: texte });
+    b.onclick = () => { k.dataset.reponse = texte; k.querySelectorAll('button').forEach(x => { x.disabled = true; }); questionLeo?.(texte, id); }; return b; };
+  if (c.cliquer === true) {
+    const raison = txt(c.raison, 240);
+    k.append(el('p', { className: 'cb-raison', textContent: 'Celle-ci se valide sur le tableau de Léo' + (raison ? ` (${raison}).` : '.') }));
+    z.append(bouton('', 'Plus tard'));
+  } else z.append(bouton('cb-oui', 'Oui'), bouton('cb-non', 'Non'), bouton('', 'Plus tard'));
+  k.append(z);
+  k._minuteur = setTimeout(() => figerCarte(k), Number.isFinite(c.expireDans) && c.expireDans > 0 ? Math.min(c.expireDans, 3600000) : 600000);
+  return k;
+}
+const reponse = r => [el('div', { className: 'bulle', textContent: r.texte }), blocSources(r.sources), blocCarte(r.carteBulle)];
 
 async function api(chemin, corps) {
   const jeton = await get('jeton');
@@ -69,8 +105,18 @@ async function ecranPrincipal() {
     sortie.replaceChildren(el('div', { className: 'bulle', textContent: result ? 'C’est collé. Relis, puis clique toi-même sur Envoyer ou Publier.' : 'Clique d’abord dans la zone où écrire (message ou post), puis reclique ici.' }));
   };
   const champ = el('input', { placeholder: 'Parle à Léo…', style: 'letter-spacing:normal;text-align:left' });
-  champ.onkeydown = async e => { if (e.key !== 'Enter' || !champ.value.trim()) return; const q = champ.value; champ.value = ''; sortie.replaceChildren(el('div', { className: 'bulle', textContent: '…' }));
-    try { const r = await api('/api/ext/discuter', { message: q }); sortie.replaceChildren(...reponse(r)); } catch (er) { sortie.replaceChildren(el('p', { className: 'err', textContent: er.message })); } };
+  // Séance 26 : la popup garde SA discussion (distincte de celle du tableau) et dit sur quelle carte on a cliqué.
+  questionLeo = async (q, carte) => {
+    sortie.querySelectorAll('.carte-bulle').forEach(k => clearTimeout(k._minuteur));
+    sortie.replaceChildren(el('div', { className: 'bulle', textContent: '…' }));
+    try {
+      const corps = { message: q, session: (await get('sessionPopup')) || undefined }; if (carte) corps.carte = carte;
+      const r = await api('/api/ext/discuter', corps);
+      if (typeof r.session === 'string' && r.session) await set({ sessionPopup: r.session });
+      sortie.replaceChildren(...reponse(r));
+    } catch (er) { sortie.replaceChildren(el('p', { className: 'err', textContent: er.message })); }
+  };
+  champ.onkeydown = e => { if (e.key !== 'Enter' || !champ.value.trim()) return; const q = champ.value; champ.value = ''; questionLeo(q); };
   const objectif = el('input', { placeholder: 'Ex. : explique-moi cette page et prépare une réponse', style: 'letter-spacing:normal;text-align:left' });
   const main = el('button', { className: 'p', textContent: '🦁  Léo, prends la main' });
   main.onclick = async () => {
