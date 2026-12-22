@@ -959,6 +959,24 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 @media (max-width:560px){.carte-bulle{max-width:100%}.carte-bulle button{min-height:44px;flex:1 1 auto}.carte-bulle .cb-oui{flex:2 1 120px}.carte-bulle .cb-revoir{flex:0 1 auto}}
 @media (prefers-reduced-motion:reduce){.carte-bulle{animation:none!important}.carte-bulle button{transition:none!important}}
 /* fin Séance 26 : cartes dans la bulle */
+/* Séance 27 : modes (vert naturel et gris clair du panneau : lisible en clair comme en sombre) */
+.barre-fil .mode-leo{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:36%;padding:6px 11px;border-radius:99px;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--encre);background:var(--vert-pale);border:1px solid color-mix(in srgb,var(--vert) 55%,transparent)}
+.barre-fil .mode-leo::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--vert)}
+.barre-fil .mode-leo[hidden]{display:none}
+form.ecrire{position:relative}
+form.ecrire .bouton-mode{width:auto;flex:none;padding:0 11px;font:inherit;font-size:13px;font-weight:600}
+form.ecrire .bouton-mode.actif{color:var(--encre);border-color:var(--vert);background:var(--vert-pale)}
+form.ecrire .bouton-mode[aria-expanded=true]{color:var(--encre);background:var(--surface2)}
+.liste-modes{position:absolute;left:14px;bottom:calc(100% - 4px);z-index:7;width:min(320px,calc(100% - 28px));display:flex;flex-direction:column;gap:3px;padding:6px;background:var(--surface);border:1px solid var(--ligne-forte);border-radius:14px;box-shadow:0 16px 32px -14px rgba(0,0,0,.55);animation:lmEntree .18s ease-out}
+.liste-modes[hidden]{display:none}
+@keyframes lmEntree{from{opacity:0;transform:translateY(6px)}}
+form.ecrire .liste-modes button{width:auto;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--encre);font:inherit;text-align:left;cursor:pointer;transform:none}
+form.ecrire .liste-modes button:hover{background:var(--surface2)}
+form.ecrire .liste-modes button[aria-current=true]{background:var(--vert-pale);border-color:color-mix(in srgb,var(--vert) 45%,transparent)}
+.liste-modes b{font-size:14px;font-weight:650}
+.liste-modes small{font-size:12px;color:var(--doux);line-height:1.35}
+@media (prefers-reduced-motion:reduce){.liste-modes{animation:none!important}}
+/* fin Séance 27 : modes */
 /* Séance 21 : accueil vivant */
 /* La grande scène du bureau en haut de l'accueil : décor fixe, vrais agents, vrai état (journal du bureau). */
 .accueil{--b21-m1:#f4f1ea;--b21-m2:#e6e1d6;--b21-c1:#bfe3f1;--b21-c2:#f6e8cf;--b21-c3:#f9d8b8;--b21-ville:#9fb9bf;--b21-cadre:#d9d2c4;--b21-s1:#cfa77c;--b21-s2:#9c7148;--b21-l1:rgba(255,247,230,.9);--b21-pot:#e8e3d9;--b21-jour:1;--b21-nuit:0;--b21-bois:#d2a674;--b21-bois2:#9c7248;--b21-ecran-off:#2c3a33;--b21-moniteur:#d8dde0;--b21-etiquette:rgba(255,255,255,.95);--b21-etiquette-txt:#15201a;margin:0 0 22px}
@@ -1557,6 +1575,44 @@ function carteBulleFigee(id,resume){if(!resume||typeof resume!=='object')return 
   const c=carteBulleSure({id:typeof id==='string'&&id?id:'sans-id',titre:resume.titre,nomModule:resume.nomModule});if(!c)return null;
   const k=corpsCarteBulle(c);if(!(typeof id==='string'&&id))delete k.dataset.carte;k.style.animation='none';fil.appendChild(k);figerCarteBulle(k);return k}
 /* ---- fin Séance 26 cartes ---- */
+/* ---- Séance 27 : modes ---- */
+// Léo a un mode par discussion : apprendre, réviser, rechercher (sans mode = normal).
+// Le moteur renvoie r.mode à chaque réponse et garde conversation.mode dans la session.
+// Pour changer de mode, on envoie simplement la phrase par le chemin normal (envoyer). Tout s'écrit avec textContent.
+const MODES=[
+  {id:null,nom:'Normal',phrase:'mode normal',aide:'je discute simplement, sans mode'},
+  {id:'apprendre',nom:'Apprendre',phrase:'mode apprendre',aide:'j’explique pas à pas et je vérifie que tu as compris'},
+  {id:'reviser',nom:'Réviser',phrase:'mode réviser',aide:'je t’interroge sur tes fiches'},
+  {id:'rechercher',nom:'Rechercher',phrase:'mode rechercher',aide:'je ne réponds qu’avec des sources vérifiées'}];
+let MODE_ACTIF=null;
+const UI_MODES={pastille:null,bouton:null,liste:null};
+function modeConnu(m){return typeof m==='string'&&m?MODES.find(x=>x.id===m)||null:null}
+// Règle la pastille, le bouton et la liste sur le mode donné (inconnu ou absent = normal : pastille cachée).
+function reglerMode(m){const x=modeConnu(m);MODE_ACTIF=x?x.id:null;const{pastille:p,bouton:b,liste:l}=UI_MODES;
+  if(p){p.hidden=!x;p.textContent=x?'Mode '+x.nom.toLowerCase():'';if(x)p.setAttribute('title','Léo est en mode '+x.nom.toLowerCase()+' : '+x.aide);else p.removeAttribute('title')}
+  if(b)b.classList.toggle('actif',!!x);
+  if(l)for(const o of l.querySelectorAll('button'))o.setAttribute('aria-current',String((o.dataset.mode||null)===MODE_ACTIF))}
+function ouvrirModes(oui){const{bouton:b,liste:l}=UI_MODES;if(!b||!l)return;l.hidden=!oui;b.setAttribute('aria-expanded',String(!!oui));
+  if(oui){const os=[...l.querySelectorAll('button')];(os.find(o=>o.getAttribute('aria-current')==='true')||os[0])?.focus()}}
+// Un choix : on referme, puis la phrase part comme si on l'avait écrite. Ce qui était en cours d'écriture est gardé.
+function choisirMode(x){ouvrirModes(false);UI_MODES.bouton?.focus();
+  if(enAttenteJointes().length){dire('Envoie d’abord ton fichier, puis choisis le mode.','question');return Promise.resolve(false)}
+  const s=$('#saisie'),brouillon=s?s.value:'';const envoi=envoyer(x.phrase);if(s&&brouillon)s.value=brouillon;return envoi}
+function installerModes(){const titre=$('#titreSession'),saisie=$('#saisie');if(!titre||!saisie||UI_MODES.bouton)return;
+  const p=el('span',{class:'mode-leo',id:'modeLeo',role:'status'});p.hidden=true;titre.after(p); // à côté du titre (pas dedans : le titre est réécrit)
+  const b=el('button',{type:'button',class:'trombone bouton-mode',id:'bMode','aria-expanded':'false','aria-controls':'listeModes',title:'Choisir un mode pour cette discussion'});b.textContent='Mode';
+  const l=el('div',{class:'liste-modes',id:'listeModes',role:'group','aria-label':'Modes de Léo'});l.hidden=true;
+  for(const x of MODES){const o=el('button',{type:'button'});o.dataset.mode=x.id||'';
+    const n=el('b',{});n.textContent=x.nom;const a=el('small',{});a.textContent=x.aide;o.append(n,a);o.onclick=()=>choisirMode(x);l.append(o)}
+  b.onclick=()=>ouvrirModes(l.hidden);
+  b.onkeydown=e=>{if(e.key==='Escape'&&!l.hidden){e.preventDefault();ouvrirModes(false)}};
+  l.onkeydown=e=>{const os=[...l.querySelectorAll('button')],i=os.indexOf(e.target);
+    if(e.key==='Escape'){e.preventDefault();ouvrirModes(false);b.focus()}
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();os[(i+(e.key==='ArrowDown'?1:os.length-1)+os.length)%os.length]?.focus()}};
+  document.addEventListener('click',e=>{if(!l.hidden&&!l.contains(e.target)&&!b.contains(e.target))ouvrirModes(false)});
+  saisie.before(b,l);Object.assign(UI_MODES,{pastille:p,bouton:b,liste:l});reglerMode(MODE_ACTIF)}
+installerModes();
+/* ---- fin Séance 27 modes ---- */
 function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
 async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){humeur(h,4000);parlerLeo(texte||'');figerCartesBulle();const bl=bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
   const cb=carteBulle?poserCarteBulle(carteBulle):null;if(cb)choix=pucesRestantes(choix,carteBulle);
@@ -1579,6 +1635,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
   const corps={message:m,session:SESSION,pieces:pj.map(p=>p.id)};if(carte!=null)corps.carte=carte; // séance 26 : la carte de la bulle sur laquelle on a cliqué
   let parti=true;const r=await api('discuter',corps).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
+  if(parti)reglerMode(r.mode); // séance 27 : le mode de la discussion (absent = normal)
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
   await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
@@ -1617,11 +1674,11 @@ function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
   else{const b=bulle('lion',m.texte);b.style.animation='none';poserSources(b,m.sources);if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
-  SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;fil.replaceChildren();
+  SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
   s.messages.slice(debut).forEach(afficherMessage);
   if(s.messages.length)fil.append(el('div',{class:'reprise'},'Je me souviens de tout : on reprend où on s’était arrêtés.'));fil.scrollTop=1e9}
-async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';fil.replaceChildren();fermerTiroir();
+async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';reglerMode(null);fil.replaceChildren();fermerTiroir();
   if(parler)dire('Nouvelle discussion. Je garde le souvenir des autres : si on reprend un ancien travail, pas besoin de tout me réexpliquer.','content')}
 function afficherSessionsTrouvees(l){const z=el('div',{class:'sessions-trouvees'},...l.map((x,i)=>el('button',{style:`animation-delay:${i*60}ms`,onclick:()=>ouvrirSession(x.id)},el('b',{},x.titre),el('small',{},quandLisible(x.maj)+(x.resume?' · '+x.resume.slice(0,110):'')))));fil.appendChild(z);fil.scrollTop=1e9}
 $('#bSessions').onclick=ouvrirTiroir;$('#bMicro').onclick=()=>basculerMicro();
