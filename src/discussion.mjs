@@ -400,7 +400,7 @@ async function brouillonDicte(a, corps, consigne) {
   const premiere = corps.split(/(?<=[.!?])\s|\n/)[0].replace(/[.!?]+$/, '').trim();
   const objet = (premiere.charAt(0).toUpperCase() + premiere.slice(1)).slice(0, 70);
   const contenu = `# ${objet}\n\n**À :** ${a}  \n**Objet :** ${objet}\n\n---\n${corps}`;
-  const art = A.creer({ contenu, titre: 'Mail : ' + objet, session: S.courante(), consigne, meta: { a, objet, corps, pieces: [] } });
+  const art = A.creer({ contenu, titre: 'Mail : ' + objet, session: S.enCours(), consigne, meta: { a, objet, corps, pieces: [] } });
   const branche = M.etat().branche;
   return { texte: `Je n’envoie jamais un mail à ta place. Voici ton brouillon pour ${a}, avec tes mots, ouvert à côté : relis-le. ${branche ? 'Si tu dis oui, je le dépose dans tes brouillons, et c’est toi qui cliques sur Envoyer.' : 'Ta boîte n’est pas encore branchée : branche-la, puis je le dépose dans tes brouillons. C’est toi qui cliqueras sur Envoyer.'}`,
     artefact: art, formulaire: { question: branche ? 'Je le mets dans tes brouillons ?' : 'Ta boîte n’est pas encore branchée', choix: branche ? [{ label: 'Oui, dans mes brouillons', valeur: `mail ${art.id} : brouillon` }] : [{ label: 'Brancher ma boîte mail (2 min)', valeur: 'branche ma boîte mail' }], autre: 'Ou dis-moi ce qu’il faut changer dans le mail…' }, humeur: 'explique' };
@@ -483,15 +483,46 @@ const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer
 export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
 const AIDE_VICTIME = { texte: 'Désolé, c’est stressant. Fais ces gestes vite, depuis un appareil sûr :\n1. Change le mot de passe du compte (et celui de ton mail s’il est le même).\n2. Active la double vérification (code par SMS ou appli).\n3. Déconnecte les appareils que tu ne connais pas, dans les réglages de sécurité.\n4. Préviens tes proches de ne pas répondre aux messages suspects envoyés en ton nom.\n5. Si tu ne peux plus te connecter, passe par la page d’aide officielle du service.\nJe peux aussi vérifier la santé de ton ordinateur.',
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// SearXNG (open source) : on vérifie qu'il répond en JSON avant de garder l'adresse. Rien n'est installé par Léo.
+async function brancherSearxng(adresse) {
+  let u; try { u = new URL(adresse); } catch { return { texte: 'Cette adresse ne ressemble pas à un lien. Exemple : « mon moteur searxng http://localhost:8080 ».', humeur: 'question' }; }
+  if (u.username || u.password) return { texte: 'Donne-moi l’adresse sans identifiant ni mot de passe dedans.', humeur: 'explique' };
+  const base = u.origin + u.pathname.replace(/\/+$/, '');
+  try { await (await import('./recherche.mjs')).chercherSearxng(base, 'test'); }
+  catch (e) {
+    return { texte: e.json === false
+      ? 'Ton SearXNG répond, mais il refuse le format JSON. Dans son fichier settings.yml, ajoute « json » à la liste « formats » (sous « search »), redémarre-le, puis redonne-moi l’adresse.'
+      : 'Je n’arrive pas à joindre ton SearXNG à cette adresse. Vérifie qu’il est bien lancé (par exemple avec Docker), puis redonne-moi l’adresse.', humeur: 'explique' };
+  }
+  const cfg = lireJson('config.json', {}); ecrireJson('config.json', { ...cfg, recherche: { ...(cfg.recherche || {}), searxng: base } });
+  return { texte: `C’est branché : je cherche maintenant avec ton SearXNG (${base}). S’il ne répond pas, je reprends les moteurs gratuits.`, humeur: 'joie' };
+}
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
 const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
-// sansCartes : pour l'extension du navigateur, qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
+// sansCartes : pour un appel qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
 // et aucune carte n'y devient « la carte dont on parle ».
-export async function repondre(message, { session, pieces: idsPieces, nouvelle = false, sansCartes = false } = {}) {
-  const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
-  let id = session; try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
+// carteVisee : l'id de la carte dont on a cliqué un bouton dans la bulle (voir conversation.traiter).
+// garderCourante : pour la popup du navigateur, qui a SA discussion (origine « navigateur ») : la discussion
+// courante du tableau ne change pas. Une session absente, inconnue ou qui n'est pas celle d'un navigateur
+// est remplacée par une nouvelle discussion « Navigateur · », sans la rendre courante.
+export async function repondre(message, { session, pieces: idsPieces, nouvelle = false, sansCartes = false, carteVisee, garderCourante = false } = {}) {
+  const M = await import('./memoire.mjs'), S = await import('./sessions.mjs'), C = await import('./conversation.mjs');
+  let id = session;
+  if (garderCourante) {
+    try { if (!id || S.lireSession(id).origine !== 'navigateur') throw new Error('pas une discussion du navigateur'); }
+    catch { id = S.creer({ activer: false, origine: 'navigateur' }).id; }
+  } else {
+    try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
+  }
+  // Toute la suite tourne dans la discussion choisie : pour la popup, les parcours (artefacts, projets, missions,
+  // mémoire relue) visent SA discussion via S.enCours(), jamais la courante du tableau.
+  const suite = () => repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, S, C });
+  return garderCourante ? S.avecDiscussion(id, suite) : suite();
+}
+async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, S, C }) {
+  const visee = sansCartes ? undefined : C.idCarte(carteVisee);
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
   message = String(message || '').trim();
   // Avant toute écriture sur le disque : mot de passe, code, carte et IBAN sont effacés du message.
@@ -500,16 +531,20 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
   message = propre;
-  let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes });
+  let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
-  if (r?.nouvelleSession && r.session) id = r.session;
+  if (r?.nouvelleSession && r.session) { id = r.session; S.changerEnCours(id); }
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
     // affichée par un autre parcours est notée à part (carteVue) : un « oui » qui suit la présente d'abord.
     const presentee = !sansCartes && r?.carte && r.presentee;
+    // La carte présentée s'affiche dans la bulle du chat (carteBulle) ; l'historique n'en garde que le titre et le module.
+    const bulle = presentee ? C.bulleDe(r.carte) : null;
+    if (bulle) r = { ...r, carteBulle: bulle };
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
+      carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
       confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
@@ -520,12 +555,12 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   return r;
 }
-async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false } = {}) {
+async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
     if (jointes.length) texte = `Fichier(s) à retenir : ${jointes.map(p => `${p.nom} (${p.chemin})`).join(', ')}`;
-    else { const { moi, leo } = S.dernierEchange(); if (moi || leo) texte = `${moi ? `Demande : ${moi.texte.slice(0, 160)}` : ''}${leo ? ` → ${leo.texte.slice(0, 180)}` : ''}`.trim(); }
+    else { const { moi, leo } = S.dernierEchange(id); if (moi || leo) texte = `${moi ? `Demande : ${moi.texte.slice(0, 160)}` : ''}${leo ? ` → ${leo.texte.slice(0, 180)}` : ''}`.trim(); }
     if (!texte) return { texte: 'Que veux-tu que je retienne ? Dis-le-moi en une phrase, par exemple : « retiens que je préfère les factures en PDF ».', humeur: 'question' };
     const l = M.ajouterLecon(texte, { source: 'toi' });
     return { texte: `C’est gardé pour toujours, même dans une autre discussion :\n« ${l.texte} »`, humeur: 'joie' };
@@ -533,7 +568,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   if (jointes.length) return repondrePieces(message, jointes);
   // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
   let rc = null;
-  if (!sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id); } catch (e) { noterErreur('conversation', e); } }
+  if (!sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { noterErreur('conversation', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
   const d = rc ? null : M.detecterLecon(message);
   let r;
@@ -573,7 +608,7 @@ async function lettreSansCerveau(brut, { panne = false } = {}) {
   const poste = nettoyer(/(?<![\p{L}\d])(?:poste|emploi|stage) (?:de |d['’])\s*([\p{L}\d][\p{L}\d '’-]{1,50}?)(?=\s+(?:chez|pour|[àa] |au |en )|[?.!,]|$)/iu.exec(brut)?.[1]);
   const lettre = lettreGabarit(profilUtilisateur(), { titre: poste || '[intitulé du poste]', entreprise: entreprise || '[nom de l’entreprise]' }, []);
   const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
-  const art = A.creer({ contenu: `# Lettre de motivation${entreprise ? ` — ${entreprise}` : ''}\n\n${lettre}`, session: S.courante(), consigne: brut.trim() });
+  const art = A.creer({ contenu: `# Lettre de motivation${entreprise ? ` — ${entreprise}` : ''}\n\n${lettre}`, session: S.enCours(), consigne: brut.trim() });
   const trous = [!poste && 'l’intitulé du poste', !entreprise && 'le nom de l’entreprise'].filter(Boolean);
   return { texte: `${panne ? 'Mon cerveau ne répond pas pour l’instant, alors voici' : 'Voici'} un premier jet de ta lettre de motivation${entreprise ? ` pour ${entreprise}` : ''}, ouvert à côté. Complète ${trous.length ? trous.join(' et ') + ', ' : ''}ce qui est entre crochets et ajoute un exemple concret de ton travail. Je ne l’envoie pas : c’est toi qui postules.${panne ? '' : ' Avec un cerveau branché (gratuit : NVIDIA ou Groq), je l’adapte à l’offre.'}`,
     artefact: art, ...(panne ? {} : { choix: ['Brancher un cerveau en ligne'] }), humeur: 'explique' };
@@ -615,6 +650,12 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
   if (compteVole(brut)) return { ...AIDE_VICTIME };
+  // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
+  {
+    // Toute la phrase doit être la commande : « comment installer le moteur searxng https://… ? » reste une question.
+    const m = /^\s*(?:(?:branche|utilise|mets)\s+)?(?:mon|ton|le)\s+moteur(?:\s+de\s+recherche)?\s+searxng\s*:?\s*(https?:\/\/[^\s"'<>]+)\s*[.!]?\s*$/iu.exec(brut);
+    if (m) return brancherSearxng(m[1]);
+  }
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
   {
     const R = await import('./modules/rappels.mjs');
@@ -840,14 +881,14 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       const Pj = await import('./projets.mjs');
       const type = /\b(app|appli|site|logiciel|code|api|saas)\b/i.test(t) ? 'logiciel' : undefined;
       const pr = Pj.creer({ nom, type });
-      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id });
+      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id, ...S.optionsNouvelle() });
       return { texte: `Projet « ${pr.nom} » créé (${Pj.TYPES[pr.type].nom}) dans ${pr.dossier}.\n${pr.crees.length ? `J’ai préparé : ${pr.crees.join(', ')}.` : ''}\n\nDis-moi en deux phrases le but et la date visée : j’écris le plan (PLAN.md) et je m’en souviendrai dans chaque discussion du projet.`, projet: { id: pr.id, nom: pr.nom }, session: s.id, nouvelleSession: true, humeur: 'joie' };
     }
     const ou = /^(ouvre|reprends|va dans|travaillons sur|on travaille sur)\s+(le\s+|mon\s+)?projet\s*«?\s*(.+?)\s*»?$/i.exec(t);
     if (ou) {
       const Pj = await import('./projets.mjs'); const pr = Pj.trouver(ou[3]);
       if (!pr) return { texte: `Je ne trouve pas le projet « ${ou[3]} ». Tes projets : ${Pj.liste().map(x => x.nom).join(', ') || 'aucun pour l’instant'}.`, humeur: 'desole' };
-      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id }); Pj.toucher(pr.id);
+      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id, ...S.optionsNouvelle() }); Pj.toucher(pr.id);
       return { texte: `On est dans « ${pr.nom} ». Je relis ses instructions, son plan et sa structure avant chaque réponse : tu n’as rien à me réexpliquer.`, projet: { id: pr.id, nom: pr.nom }, session: s.id, nouvelleSession: true, ouvrirProjet: pr.id, humeur: 'joie' };
     }
     if (/^(mes|liste (de )?mes|montre(-moi)? mes)\s+projets\b/i.test(t)) {
@@ -857,7 +898,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const org = /^(organise|range|structure|r[ée]organise|mets? de l.ordre dans)\s+(le |mon |ce )?(projet|dossier du projet)\s*«?\s*(.*?)\s*»?$/i.exec(t);
     if (org) {
       const Pj = await import('./projets.mjs'), S = await import('./sessions.mjs');
-      const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.courante()) && Pj.lire(S.projetDe(S.courante())));
+      const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.enCours()) && Pj.lire(S.projetDe(S.enCours())));
       if (!pr) return { texte: 'Quel projet ? Dis « organise le projet » suivi de son nom, ou ouvre d’abord le projet.', humeur: 'question' };
       try {
         const { proposer } = await import('./modules/projets.mjs');
@@ -903,7 +944,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const manquent = (d.pieces || []).filter(k => !pieces.some(p => p.pour === k));
       const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
       const contenu = `# ${d.objet}\n\n**À :** ${d.a || d.destinataire || '_à compléter_'}  \n**Objet :** ${d.objet}${pieces.length ? `  \n**Pièces jointes :** ${pieces.map(p => p.nom).join(', ')}` : ''}\n\n---\n${d.corps}`;
-      const art = A.creer({ contenu, titre: 'Mail : ' + d.objet, session: S.courante(), consigne: t, meta: { a: d.a, objet: d.objet, corps: d.corps, pieces: pieces.map(p => ({ chemin: p.chemin, nom: p.nom })) } });
+      const art = A.creer({ contenu, titre: 'Mail : ' + d.objet, session: S.enCours(), consigne: t, meta: { a: d.a, objet: d.objet, corps: d.corps, pieces: pieces.map(p => ({ chemin: p.chemin, nom: p.nom })) } });
       const M = await import('./courriel.mjs'), branche = M.etat().branche;
       return { texte: `Voici ton mail, ouvert à côté.${pieces.length ? `\nJe propose de joindre : ${pieces.map(p => `« ${p.nom} » (pour : ${p.pour})`).join(', ')}.` : ''}${manquent.length ? `\nJe n’ai pas trouvé sur ton PC : ${manquent.join(', ')}. Dis-moi où ils sont, ou joins-les avec le trombone.` : ''}${d.a ? '' : '\nAjoute l’adresse du destinataire dans Gmail avant d’envoyer.'}`, artefact: art, fichiers: pieces.slice(0, 4),
         formulaire: { question: branche ? 'Je le mets dans tes brouillons ?' : 'Ta boîte n’est pas encore branchée', choix: branche ? [{ label: pieces.length ? `Oui, avec les ${pieces.length} pièce(s) jointe(s)` : 'Oui, dans mes brouillons', valeur: `mail ${art.id} : brouillon` }, ...(pieces.length ? [{ label: 'Oui, mais sans pièce jointe', valeur: `mail ${art.id} : brouillon sans pièce` }] : [])] : [{ label: 'Brancher ma boîte mail (2 min)', valeur: 'branche ma boîte mail' }], autre: 'Ou dis-moi ce qu’il faut changer dans le mail…' }, humeur: 'joie' };
@@ -925,14 +966,14 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const P = await import('./presentation.mjs'), Pj = await import('./projets.mjs'), S = await import('./sessions.mjs'), A = await import('./artefacts.mjs');
       let source;
       const nomProjet = /projet\s+«?\s*([^»?.!,]+?)\s*»?(?:\s|$|[?.!,])/i.exec(t)?.[1];
-      const pr = nomProjet ? Pj.trouver(nomProjet) : (/\b(ce|mon|le) projet\b/i.test(t) && S.projetDe(S.courante()) ? Pj.lire(S.projetDe(S.courante())) : null);
+      const pr = nomProjet ? Pj.trouver(nomProjet) : (/\b(ce|mon|le) projet\b/i.test(t) && S.projetDe(S.enCours()) ? Pj.lire(S.projetDe(S.enCours())) : null);
       if (pr) source = await P.sourceProjet(pr.id);
       else if (/aujourd.hui|ma journ[ée]e|ce qu.on a fait|ce que j.ai fait/i.test(t)) source = await P.sourceAujourdhui();
       else source = { titre: 'Présentation', texte: t };
       if (!source.texte.trim()) return { texte: 'Je n’ai rien trouvé d’aujourd’hui à raconter. Dis-moi le sujet de la présentation.', humeur: 'question' };
       const d = await P.scenes(source, t, rediger);
       if (!d) return { texte: 'Mon cerveau n’a pas réussi à découper la présentation. Réessaie dans un instant.', humeur: 'desole' };
-      const s = S.courante();
+      const s = S.enCours();
       const art = A.creer({ contenu: P.html(d), titre: d.titre, session: s, projet: pr?.id || (s ? S.projetDe(s) : null), consigne: t, meta: d });
       return { texte: `Voici ta présentation animée « ${d.titre} » (${d.scenes.length + 1} scènes) : elle se joue toute seule à côté. Demande-moi un changement en une phrase, ou fais-en une vraie vidéo.`, artefact: art, formulaire: { question: 'J’en fais une vidéo MP4 ?', choix: [{ label: 'Oui, vidéo verticale (TikTok, Reels, statut)', valeur: `présentation ${art.id} : vidéo` }, { label: 'Oui, vidéo horizontale (YouTube, réunion)', valeur: `présentation ${art.id} : vidéo horizontale` }, { label: 'Pas maintenant', valeur: 'D’accord, je ne touche à rien' }], autre: 'Ou dis-moi ce qu’il faut changer…' }, humeur: 'joie' };
     }
@@ -952,7 +993,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     if (mod || (doc && !/\blinke?d?\s?in\b|linkdin/i.test(t))) {
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire un document, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Dis « branche un cerveau ».', humeur: 'explique' };
       const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), K = await import('./skills.mjs'), At = await import('./modules/atelier.mjs');
-      const sessionId = S.courante(), projet = sessionId ? S.projetDe(sessionId) : null;
+      const sessionId = S.enCours(), projet = sessionId ? S.projetDe(sessionId) : null;
       const demande = mod ? mod[2] : t;
       const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
       const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';
@@ -1053,10 +1094,23 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     }
     // Comme chercherMasque (reflexion.mjs) : une clé ou un secret collé par erreur ne part pas au moteur de recherche.
     const requete = (await import('./memoire.mjs')).masquer(sujet);
+    // Avec un cerveau branché : il cherche ET répond en gardant le fil de l'échange. Sans source vérifiée,
+    // il répond quand même et dit clairement que ce n'est pas vérifié (reflexion.mjs), au lieu d'une impasse.
+    const dispo = await cerveauDispo(); // « auto » sans cerveau trouvé compte comme « pas de cerveau »
+    if (dispo) {
+      const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true })
+        .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
+      if (libre && !libre.vide) return libre;
+    }
     const r = await rechercheWeb(requete);
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
-    return { ...(await synthese(requete, r, { autorises: [requete] })), humeur: 'explique' };
+    const s = await synthese(requete, r, { autorises: [requete] });
+    if (s.sources?.length) return { ...s, humeur: 'explique' };
+    const sansCerveau = !dispo
+      ? ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je te répondrai en te disant ce qui n’est pas vérifié.'
+      : ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).';
+    return { texte: s.texte + sansCerveau, humeur: 'question', choix: !dispo ? ['Brancher un cerveau en ligne'] : [] };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.

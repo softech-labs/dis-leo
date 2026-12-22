@@ -28,6 +28,11 @@
 //   intention, texte, pasDe, fichiersPasDe, choix, carte (voir la note de cas.json) ;
 //   cartesEnAttente : n = nombre de cartes DU CAS (celles de « cartes ») encore « attente » après la phrase notée.
 //              Les cartes que Léo crée lui-même pendant le cas ne comptent pas : le critère reste stable.
+//   carteBulle : (séance 26) la carte affichée dans la bulle du chat. false = aucune bulle ; sinon un objet :
+//              titre (regex sur le titre de la bulle), cliquer (true/false : la carte demande ton propre clic).
+// Champ de cas (séance 26) :
+//   clicSur  : (facultatif, avec « cartes ») la « cle » d'une carte du cas : la phrase notée est envoyée comme un clic
+//              sur un bouton de la bulle de cette carte (carteVisee). Les phrases de « avant » restent tapées.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, existsSync, realpathSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir, homedir, userInfo } from 'node:os';
@@ -309,8 +314,8 @@ async function principal() {
     try {
       if (isole) { ecrireJson('cartes.json', []); if (k.cartes?.length) ajouterCartes(k.cartes); }
       let session = null; // les cas simples gardent la discussion courante, comme avant
-      const envoyer = async phrase => {
-        const opts = isole ? (session ? { session } : { nouvelle: true }) : undefined;
+      const envoyer = async (phrase, carteVisee) => {
+        const opts = isole ? { ...(session ? { session } : { nouvelle: true }), ...(carteVisee ? { carteVisee } : {}) } : undefined;
         const t0 = Date.now();
         const rep = await avecDelai(opts ? repondre(phrase, opts) : repondre(phrase), DELAI_MS).finally(() => durees.push(Date.now() - t0));
         if (isole && rep?.session) session = rep.session;
@@ -321,7 +326,9 @@ async function principal() {
       }
       try { c = comprendre(k.phrase); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'comprendre : ' + e.message; }
       if (!erreur?.startsWith('tour ')) {
-        try { r = await envoyer(k.phrase); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'répondre : ' + e.message; }
+        // Un clic sur la bulle d'une carte du cas (champ « clicSur » : sa cle) ; une cle inconnue = un id qui n'existe pas.
+        const visee = k.clicSur ? (cartes().find(x => x.cle === k.clicSur)?.id || 'carte-inconnue') : undefined;
+        try { r = await envoyer(k.phrase, visee); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'répondre : ' + e.message; }
       }
     } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'préparation du cas : ' + e.message; }
     const tableau = (() => { try { return cartes(); } catch { return []; } })();
@@ -337,6 +344,15 @@ async function principal() {
     if (a.cartesEnAttente !== undefined) {
       const n = tableau.filter(x => clesDuCas.includes(x.cle) && x.statut === 'attente').length;
       ajoute(`${a.cartesEnAttente} carte(s) du cas encore en attente`, n === a.cartesEnAttente, `${n} carte(s) du cas encore en attente`);
+    }
+    if (a.carteBulle !== undefined) {
+      const b = r?.carteBulle;
+      if (a.carteBulle === false) ajoute('pas de carte dans la bulle', !b, `bulle « ${b?.titre} »`);
+      else {
+        ajoute('affiche la carte dans la bulle', Boolean(b), 'pas de carte dans la bulle');
+        if (a.carteBulle.titre) ajoute(`bulle : titre /${a.carteBulle.titre}/`, Boolean(b && regex(a.carteBulle.titre).test(b.titre)), `titre « ${b?.titre ?? '—'} »`);
+        if (a.carteBulle.cliquer !== undefined) ajoute(`bulle : cliquer = ${a.carteBulle.cliquer}`, b?.cliquer === a.carteBulle.cliquer, `cliquer = ${b?.cliquer}`);
+      }
     }
     if (a.fichiersPasDe?.length) { const disque = lireTout(ETAT); for (const s of a.fichiersPasDe) ajoute(`ne garde pas /${s}/ dans ses fichiers`, !regex(s).test(disque), 'retrouvé dans les fichiers de Léo'); }
     // Essai en vrai (eval/essai.json) : chaque lien montré est revérifié ; aucun lien non vérifié dans le texte.
