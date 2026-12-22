@@ -12,7 +12,7 @@ import { qualite } from './reseau.mjs';
 import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
-import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_SOURCES, AUCUNE_SOURCE } from './sources.mjs';
+import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE } from './sources.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -120,7 +120,8 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
         }
       } catch { /* une formulation qui échoue n'arrête pas les autres */ }
     }
-    const resultats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, 6);
+    // Autant de résultats que de liens essayés à la vérification (MAX_CANDIDATS = 8) : 4 au plus seront gardés.
+    const resultats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, MAX_CANDIDATS);
     // Les meilleures pages sont lues en même temps, 15 secondes en tout au plus (une page trop lente est laissée de côté).
     // Même garde-fou que la vérification des liens : pas d'hôte privé, redirections revérifiées, taille et durée plafonnées.
     const aLire = resultats.slice(0, pages);
@@ -141,8 +142,10 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
 // Renvoie le contrat de sources.mjs : { texte, sources? } — sources = liens VÉRIFIÉS ({ n, titre, url, site }),
 // seulement ceux cités ; clé absente s'il n'y en a aucun. Le texte garde les renvois [1], [2] mais plus aucun lien
 // (l'affichage les montre à part ; texteAvecSources sinon). verifier : remplaçable pour les tests (défaut : verifierSources).
+// autorises : textes TAPÉS PAR TOI dont les liens restent permis (sans devenir des sources). Rien par défaut :
+// une question écrite par une IA (mission, outil MCP) ne doit pas pouvoir faire passer un lien inventé.
 export { AUCUNE_SOURCE };
-export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources } = {}) {
+export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);
     return { texte: `Pas de connexion pour chercher sur le web : je ne peux vérifier aucune source. ${l.length ? `Sur ta machine, j’ai trouvé :\n${l.map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Et rien de proche sur ta machine.'}` };
@@ -155,7 +158,7 @@ export async function synthese(question, res, { redigerAvec = rediger, verifier 
   const bloc = verifiees.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${[r.extrait, ...(r.phrases || [])].join(' ')}`).join('\n\n');
   if (await moteurLocal()) {
     const t = await redigerAvec(`Réponds en français, en 4 phrases simples maximum, à : « ${question} ». Appuie-toi UNIQUEMENT sur ces sources (liens vérifiés) et cite-les avec [n]. N’écris aucun lien. Si elles ne suffisent pas, dis-le.\n\n${bloc}`, { repli: null, memoire: false });
-    if (t) return finaliserReponse(t, verifiees, { rechercheFaite: true, autorises: [question] });
+    if (t) return finaliserReponse(t, verifiees, { rechercheFaite: true, autorises });
   }
   return finaliserReponse(`Voici ce que j’ai trouvé de plus pertinent (liens vérifiés) :\n${verifiees.map((r, i) => `[${i + 1}] ${r.titre}\n${String(r.phrases?.[0] || r.extrait || '').slice(0, 220)}`).join('\n\n')}`, verifiees, { rechercheFaite: true });
 }

@@ -13,7 +13,7 @@ import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
 import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
-import { questionMonde } from './sources.mjs';
+import { questionMonde, parleDeLeo } from './sources.mjs';
 import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
 import * as sante from './modules/sante.mjs';
@@ -889,8 +889,9 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Séance 24 : une question sur le monde (prix, tarif, coût, horaires, météo, taux, lien officiel) part chercher
   // des sources vérifiées, même si elle a été comprise comme « ce que Léo sait faire ». « Aujourd'hui » ou
   // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
+  // Une phrase qui parle de Léo lui-même (« combien tu coûtes ? », « c'est quoi tes tarifs ? ») ne part jamais sur le web.
   const monde = questionMonde(t);
-  if (question && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id)))) {
+  if (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id)))) {
     const local = /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
@@ -901,7 +902,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const requete = (await import('./memoire.mjs')).masquer(sujet);
     const r = await rechercheWeb(requete);
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
-    return { ...(await synthese(requete, r)), humeur: 'explique' };
+    // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
+    return { ...(await synthese(requete, r, { autorises: [requete] })), humeur: 'explique' };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.

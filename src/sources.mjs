@@ -40,10 +40,19 @@ const SUJETS = 'prix|tarifs?|co[uû]ts?|co[uû]tent|co[uû]te|m[ée]t[ée]o|taux
 // En mode large (réflexion avec l'IA), quelques indices de plus qu'une source web aidera.
 const LARGE = 'actus?|actualit[ée]s?|r[ée]cents?|r[ée]centes?|derni[eè]re?s?|nouveaut[ée]s?|combien|qui est|c.est quoi|meilleure?s?|compar\\p{L}*|cherche|trouve|en ligne|sur (?:le )?web|internet|202\\d|adresse|loi|version|aujourd.hui|en ce moment';
 const RE_SUJET = mots(SUJETS), RE_LARGE = mots(`${SUJETS}|${LARGE}`);
-// La phrase parle de Léo lui-même (ce qu'il sait faire, comment l'utiliser) : ce n'est pas une question sur le monde.
-const RE_LEO = mots('tu (?:peux|pourrais|sais|fais|coûtes?|coutes?|es|m.[ée]coutes?|m.entends)|toi|ton|ta|tes|t.utilise\\p{L}*|t.utiliser|l[ée]o');
+// La phrase parle de Léo lui-même (son prix, ce qu'il sait faire, comment l'utiliser) : ce n'est pas une question sur le monde.
+// Seulement les tournures où Léo est vraiment le sujet : « tu peux me donner la météo ? » ou « tu sais combien coûte
+// le ciment ? » restent des questions sur le monde (« tu peux », « tu sais » seuls ne suffisent pas).
+const RE_LEO = mots([
+  'tu (?:co[uû]tes?|m.[ée]coutes?|m.entends)',                                 // combien tu coûtes, tu m'écoutes
+  '(?:ton|tes|ta) (?:prix|tarifs?|co[uû]ts?|abonnements?|offres?|forfaits?)',    // tes tarifs, ton prix
+  't.utilise\\p{L}*', 't.utiliser',                                             // comment je t'utilise
+  '(?:tu|t) (?:peux|pourrais|sais|fais) faire',                                // tu sais faire quoi
+  'comment tu (?:fais|marches?|fonctionnes?)',                                 // comment tu fais pour trier mes mails
+  'de toi', 'pour toi', 'chez toi', 'l[ée]o (?:co[uû]te|est)',
+].join('|'));
 // « Léo, … » ou « Dis Léo, … » en tête : on parle à Léo, pas forcément de lui.
-const sansAppel = t => String(t || '').replace(/^\s*(?:dis\s+)?l[ée]o\s*[,:!]\s*/iu, '');
+export const sansAppel = t => String(t || '').replace(/^\s*(?:dis\s+)?l[ée]o\s*[,:!]\s*/iu, '');
 export function parleDeLeo(texte) { return RE_LEO.test(sansAppel(texte)); }
 export function questionMonde(texte, { large = false } = {}) {
   const t = sansAppel(texte);
@@ -216,8 +225,10 @@ export async function lirePage(url, opts = {}) {
 // ---------- Nettoyer une réponse ----------
 // Un lien : http(s)://… ou www.…, parenthèses équilibrées permises (« …/Paris_(ville) »).
 const URL_SRC = String.raw`(?:https?:\/\/|www\.)(?:[^\s()<>"'\x60\[\]{}]|\([^\s()<>"'\x60\[\]{}]*\))+`;
-// Un nom de domaine suivi d'un chemin, sans http ni www : « impots.gouv.fr/particulier ».
-const DOMAINE_SRC = String.raw`(?<![\p{L}\p{N}@._\/-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\/(?:[^\s()<>"'\x60\[\]{}]|\([^\s()<>"'\x60\[\]{}]*\))*`;
+// Un nom de domaine suivi d'un chemin, sans http ni www : « impots.gouv.fr/particulier » ou « //impots.gouv.fr/… ».
+// Seulement avec une extension connue : « Node.js/Express » ou « notes.md/ » ne sont pas des liens.
+const EXTENSIONS = 'com|org|net|fr|cm|ca|be|ch|info|edu|gov|gouv|eu|io|co|africa|app|dev|xyz|online|site|tech|biz|news|shop|store|tv|me|int|uk|de|us|sn|ci|ga|cg|cd|ma|tn|dz|bj|tg|ml|bf|ne|td|cf|gq|mg|rw|ke|ng|gh|za';
+const DOMAINE_SRC = String.raw`(?<![\p{L}\p{N}@._\/-])(?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${EXTENSIONS})\/(?:[^\s()<>"'\x60\[\]{}]|\([^\s()<>"'\x60\[\]{}]*\))*`;
 // Lien Markdown [texte](lien) ou [texte](lien "titre") ou [texte](<lien>).
 const MD_SRC = String.raw`\[([^\]\n]{1,200})\]\(\s*<?(${URL_SRC}|${DOMAINE_SRC})>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)`;
 const RE_TOUT = () => new RegExp(`${MD_SRC}|(${URL_SRC})|(${DOMAINE_SRC})`, 'giu');
@@ -232,15 +243,17 @@ function finPropre(u) {
     if (x === avant) return x;
   }
 }
-// Forme comparable d'un lien : hôte en minuscules sans « www. », chemin en respectant la casse.
+// Forme comparable d'un lien : protocole, hôte en minuscules sans « www. », chemin en respectant la casse.
+// Le protocole compte : un « https://… » permis ne permet pas « http://… » (et l'inverse). Un lien écrit sans
+// protocole (« www.… », « site.fr/… », « //site.fr/… ») compte comme https, ce que fait un navigateur aujourd'hui.
 // Un lien avec identifiants (moi:secret@…) n'est jamais comparable : il n'est donc jamais permis.
 function comparable(u) {
-  let brut = String(u || '').trim();
+  let brut = String(u || '').trim().replace(/^\/\//, '');
   if (!/^https?:\/\//i.test(brut)) brut = 'https://' + brut;
   try {
     const x = new URL(brut);
     if (x.username || x.password) return null;
-    return x.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '') + (x.port ? ':' + x.port : '') + x.pathname.replace(/\/+$/, '') + x.search;
+    return x.protocol + '//' + x.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '') + (x.port ? ':' + x.port : '') + x.pathname.replace(/\/+$/, '') + x.search;
   } catch { return null; }
 }
 // Tous les liens d'un texte (http, www, domaine/chemin), sous forme comparable.
@@ -251,12 +264,13 @@ function liensDe(texte) {
 }
 
 // Retire d'une réponse : tout lien (http, www, domaine/chemin) qui n'est pas une source vérifiée, et tout renvoi [n] sans source n.
-// sources : liste vérifiée, numérotée par sa position (1, 2…).
+// sources : liste vérifiée, numérotée par sa position (1, 2…). Seule l'adresse url compte : après une redirection,
+// c'est déjà l'adresse finale vérifiée (l'adresse d'origine, gardée dans « origine », n'est pas permise).
 // autorises : textes dont les liens sont permis sans être des sources (ton message, ton profil) : ils ne sont pas
 // inventés, mais ils ne deviennent pas des « sources vérifiées » pour autant.
 export function nettoyerReponse(texte, sources = [], { autorises = [] } = {}) {
   const liste = Array.isArray(sources) ? sources : [];
-  const permis = new Set([...liste.flatMap(s => [s?.url, s?.finale]).filter(Boolean).map(comparable), ...autorises.flatMap(liensDe)].filter(Boolean));
+  const permis = new Set([...liste.map(s => s?.url).filter(Boolean).map(comparable), ...autorises.flatMap(liensDe)].filter(Boolean));
   const nb = liste.length;
   const verifie = u => { const c = comparable(u); return !!c && permis.has(c); };
   let t = String(texte || '');

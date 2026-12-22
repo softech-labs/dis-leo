@@ -8,12 +8,13 @@
 // après la réponse, tout lien non vérifié (inventé) et tout renvoi [n] sans source sont retirés.
 // Les sources citées sont renvoyées à part ({ n, titre, url, site }) : le texte garde seulement les renvois [1], [2].
 // Contrat de la réponse : voir en tête de sources.mjs (clé « sources » absente s'il n'y en a aucune).
-// Sécurité : avec des extraits web dans le contexte, aucun bouton qui vaudrait « oui », « non » ou un rang
-// n'est gardé (une page ne doit jamais pouvoir valider une carte), et MONTRER est ignoré.
+// Sécurité : avec des extraits web dans le contexte, aucun bouton qui vaudrait « oui », « non » ou un rang,
+// qui serait lu comme une leçon à retenir, ou qui parle d'oublier / annuler / remettre comme avant n'est gardé
+// (une page ne doit jamais pouvoir valider une carte ni changer ce que Léo retient), et MONTRER est ignoré.
 // La boucle est courte (2 passes au plus) pour économiser les jetons.
 // repondreLibre fait tout le tour (échange, carte en cours, recherche « actuel », réflexion, carte présentée) pour le chat.
 
-import { verifierSources, finaliserReponse, questionMonde, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
+import { verifierSources, finaliserReponse, questionMonde, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -28,7 +29,8 @@ export function blocWeb(sources) {
 }
 
 // Ce que l'IA renvoie : le texte pour toi, et les outils demandés (retirés du texte).
-export function lireOutils(texte) {
+// max : nombre de boutons gardés (4 ; reflechir en lit plus pour filtrer AVANT de couper à 4).
+export function lireOutils(texte, { max = 4 } = {}) {
   const out = { texte: '', choix: [], montrer: null, chercher: null };
   const garde = [];
   for (const ligne of String(texte || '').split('\n')) {
@@ -39,7 +41,7 @@ export function lireOutils(texte) {
     else if (k === 'MONTRER') { const n = parseInt(val, 10); if (n >= 1 && n <= 50) out.montrer = n; }
     else if (k === 'CHERCHER') { const q = court(val.replace(/^["«\s]+|["»\s]+$/g, ''), 160); if (q.length >= 3) out.chercher = q; }
   }
-  out.choix = [...new Set(out.choix)].slice(0, 4);
+  out.choix = [...new Set(out.choix)].slice(0, max);
   out.texte = garde.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return out;
 }
@@ -53,7 +55,7 @@ export function consigne({ message, decisions = [], carteEnCours = null, moi = '
 - Longueur adaptée : question simple → 1 à 3 phrases ; vraie question → réponse complète et structurée.
 - Si sa phrase est ambiguë, pose UNE question courte et propose les réponses possibles en boutons.
 - HONNÊTETÉ : tu ne peux qu’écrire une réponse. N’affirme JAMAIS avoir fait, envoyé, validé, installé ou programmé quoi que ce soit. Tu ne valides JAMAIS une décision : c’est lui qui dit « oui » ou clique.
-- N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : dis-le honnêtement et n’écris aucun lien.' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
+- N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : n’affirme rien comme vérifié et n’écris aucun lien (Léo ajoute lui-même la phrase qui le dit).' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
 
 Outils (une ligne chacun, tout à la fin, seulement si utile) :
 CHOIX: réponse 1 | réponse 2 | réponse 3   ← boutons qu’il pourra toucher (4 au plus, courts)
@@ -67,7 +69,11 @@ ${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en
 // verifier(liste) → seulement les sources dont le lien existe vraiment (défaut : verifierSources, remplaçable pour les tests).
 // Renvoie null si aucun cerveau n'a répondu, sinon { texte, choix, montrer, sources? } (texte peut être vide ;
 // sources absent s'il n'y en a aucune).
-export const SANS_SOURCE = 'aucun lien vérifié : dis-le honnêtement, n’invente aucun lien ni aucun fait';
+// La phrase honnête (AUCUNE_SOURCE) est ajoutée une seule fois par finaliserReponse : le cerveau ne la répète pas.
+export const SANS_SOURCE = 'aucun lien vérifié : n’affirme rien comme vérifié, n’écris aucun lien, n’invente aucun fait';
+// Un bouton qui parle de retenir, se souvenir, mémoriser, oublier, annuler ou remettre comme avant.
+const BOUTON_MEMOIRE = /(?<![\p{L}])(?:reten\p{L}*|retien\p{L}*|souvien\p{L}*|souven\p{L}*|m[ée]moris\p{L}*|oubli\p{L}*|annul\p{L}*|remet\p{L}*|remettre|comme avant|d[ée]fai\p{L}*)(?![\p{L}])/iu;
+const NB_CHOIX = 4;
 export async function reflechir(entree, { rediger, chercher, verifier = verifierSources }) {
   const decisions = entree.decisions || [];
   // 8 candidats au plus avant la vérification, 4 gardés au plus après.
@@ -78,7 +84,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   let web = blocWeb(sources) || (rechercheFaite ? `Recherche web : ${SANS_SOURCE}.\n\n` : '');
   let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher }));
   if (!brut) return null;
-  let o = lireOutils(brut);
+  let o = lireOutils(brut, { max: 12 });
   if (o.chercher && chercher && !web) {
     rechercheFaite = true;
     let res = [];
@@ -87,7 +93,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
     web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable, ${SANS_SOURCE}.\n\n`;
     brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false }));
     if (!brut) return null;
-    o = lireOutils(brut);
+    o = lireOutils(brut, { max: 12 });
   }
   // MONTRER : seulement une décision de la liste donnée au cerveau (12 au plus).
   // Avec des résultats web dans le contexte, MONTRER est ignoré : une page web ne doit pas pouvoir choisir la carte.
@@ -95,11 +101,15 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   const montrer = !sources.length && o.montrer && o.montrer <= plafond ? o.montrer : null;
   // Avec des extraits web dans le contexte, un bouton écrit par une page (« Oui », « Valide la 2 »…) ne doit jamais
   // pouvoir valider une carte : tout choix que le chat lirait comme une réponse à une carte est retiré.
+  // Même chose pour un bouton qui serait lu comme une leçon (« Retiens que… », « Non, c'est faux… ») ou qui parle de
+  // retenir / annuler / remettre comme avant. Le filtre passe AVANT la coupe à 4 : un bouton sûr n'est pas perdu.
   let choix = o.choix;
   if (sources.length && choix.length) {
     const { lireReponse } = await import('./conversation.mjs');
-    choix = choix.filter(x => lireReponse(x) === null);
+    const { detecterLecon } = await import('./memoire.mjs');
+    choix = choix.filter(x => lireReponse(x) === null && !detecterLecon(x) && !BOUTON_MEMOIRE.test(x));
   }
+  choix = choix.slice(0, NB_CHOIX);
   // Liens inventés et renvois [n] sans source retirés ; seules les sources vraiment citées sont renvoyées (à part du texte).
   // Les liens de son message ou de son profil ne sont pas inventés : ils restent (sans devenir des sources vérifiées).
   const fin = finaliserReponse(o.texte, sources, { rechercheFaite, autorises: [entree.message, entree.moi].filter(Boolean) });
@@ -149,7 +159,8 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     if (k >= 0) carteEnCours = k + 1;
   }
   let sources = [], recherche = false;
-  if (questionMonde(message, { large: true }) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(message); } catch { sources = []; } }
+  // « Léo, … » en tête est un appel, pas un mot de la recherche : il est retiré avant de chercher.
+  if (questionMonde(message, { large: true }) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
   const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (!r) return null;
   const avecSources = r.sources?.length ? { sources: r.sources } : {}; // liens déjà vérifiés, affichés à part par le chat (clé absente sinon)

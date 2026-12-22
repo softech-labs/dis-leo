@@ -416,7 +416,7 @@ export async function lancerMission(texte, opts = {}) {
           else if (c?.echec) { e.note = c.echec + ' : un cerveau branché a pris le relais.'; e.agent = { ...e.agent, nom: `${e.agent.nom} → relais` }; }
         }
         else if (e.agent.id === 'leo-web' && gardeSurPC(`${e.consigne}\n${texte}`)) bloquer(e, `${e.consigne}\n${texte}`, true); // la recherche part sur internet
-        else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = R.texteAvecSources(await R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o) })); }
+        else if (e.agent.id === 'leo-web') { const R = await import('./recherche.mjs'); const res = await R.rechercheWeb(e.consigne); r = R.texteAvecSources(await R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o), autorises: [texte] })); } // liens permis : seulement ceux de TA mission (la consigne d'étape est écrite par l'IA)
         else if (e.agent.id === 'leo-fichiers') { const F = await import('./fichiers.mjs'); const t = await F.chercher(e.consigne, F.racines(), { max: 6 }); r = t.resultats.length ? 'Fichiers trouvés :\n' + t.resultats.map(x => `- ${x.nom} (${x.dossier})`).join('\n') : 'Aucun fichier correspondant.'; }
         else if (e.agent.type === 'sousagent') {
           const def = v.equipe.find(x => x.id === e.agent.id), mode = config().agents?.moteur || 'auto';

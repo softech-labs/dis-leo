@@ -139,13 +139,17 @@ test('synthèse web : jamais la mémoire, et une mission y passe son garde-fou',
   const inv = await R.synthese('quoi ?', res, { redigerAvec: async () => 'Fait [1], autre [2], voir https://invente.example/x.', verifier: tout });
   assert.doesNotMatch(inv.texte, /invente\.example|\[2\]/, 'lien inventé et renvoi orphelin retirés');
   assert.match(inv.texte, /Fait \[1\]/);
+  // Liens permis : seulement les textes tapés par toi (autorises), rien par défaut (question écrite par une IA).
+  const q = 'regarde https://piege.example/z ?', ecrit = async () => 'Voir [1] et https://piege.example/z.';
+  assert.doesNotMatch((await R.synthese(q, res, { redigerAvec: ecrit, verifier: tout })).texte, /piege\.example/, 'par défaut : rien de permis');
+  assert.match((await R.synthese(q, res, { redigerAvec: ecrit, verifier: tout, autorises: [q] })).texte, /https:\/\/piege\.example\/z/, 'ton texte : permis');
   const nonCite = await R.synthese('quoi ?', res, { redigerAvec: async () => 'Réponse sans renvoi.', verifier: tout });
   assert.ok(!('sources' in nonCite)); assert.match(nonCite.texte, /prudence/); // contrat : clé absente sans source
   appels = [];
   await R.synthese('quoi ?', res, { verifier: tout });
   assert.ok(appels.length > 0 && appels.every(x => !x.corps.includes('LECONSECRETE')), 'par défaut aussi, sans mémoire');
   const src = readFileSync(new URL('../src/agents.mjs', import.meta.url), 'utf8');
-  assert.ok(src.includes('R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o) })'), 'la mission passe la synthèse par envoyer()');
+  assert.ok(src.includes('R.synthese(e.consigne, res, { redigerAvec: (c, o) => envoyer(c, o), autorises: [texte] })'), 'la mission passe la synthèse par envoyer()');
 });
 
 test('mémoire : jointe seulement aux appels forcés sur le PC', async () => {

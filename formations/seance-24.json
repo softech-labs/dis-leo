@@ -9,23 +9,24 @@
       "regles": [
         "Ne citer que des liens vérifiés vivants : le lien doit répondre avec un code 2xx (verifierSources), sinon il n'existe pas pour toi.",
         "Jamais de lien écrit de mémoire ni complété à la main : un lien qui ne vient pas de la recherche ET de la vérification est retiré de la réponse (« lien retiré : je n'ai pas pu le vérifier »).",
-        "Aucune source vérifiée : dire « Je n'ai trouvé aucune source que j'ai pu vérifier » plutôt que deviner ou répondre de mémoire comme si c'était vérifié.",
+        "Aucune source vérifiée : ne rien affirmer comme vérifié et n'écrire aucun lien ; Léo ajoute lui-même, une seule fois, la phrase « Je n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer. » (ne pas la répéter).",
         "4 sources au plus, et seulement celles vraiment citées avec [1], [2] : un renvoi [n] sans source correspondante est effacé.",
         "Le texte garde seulement les renvois [n] : les liens s'affichent à part, sous la bulle de Léo (tableau et extension)."
       ],
       "piege": "Recopier un lien « officiel » que le cerveau croit connaître : il peut être mort, déplacé ou inventé, et l'utilisateur le croirait vérifié.",
-      "exemple": "Toi : « quel est le prix du ticket de bus à Yaoundé ? » — aucune page ne répond : Léo écrit « Je n'ai trouvé aucune source que j'ai pu vérifier pour … Je préfère te le dire plutôt que d'inventer. », sans aucun lien."
+      "exemple": "Toi : « quel est le prix du ticket de bus à Yaoundé ? » — aucune page ne répond : la réponse se termine par « Je n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer. », sans aucun lien."
     },
     {
       "agent": "leo-chef",
       "de": "chef-de-projet",
       "regles": [
-        "Une question sur le monde (prix, tarif, météo, horaires, taux, lien ou site officiel, « aujourd'hui », « en ce moment ») part chercher des sources, même si elle ressemble à une question sur ce que Léo sait faire.",
+        "Une question sur le monde (prix, tarif, coût, météo, horaires, taux, lien ou site officiel) part chercher des sources, même si elle ressemble à une question sur ce que Léo sait faire. « aujourd'hui » ou « en ce moment » seuls ne déclenchent plus la recherche : ce ne sont que des précisions.",
+        "« Tu peux… », « tu sais… », « tu es au courant… » suivis d'un vrai sujet (« tu peux me donner la météo à Douala ? ») restent des questions sur le monde. Seules les phrases où Léo est vraiment le sujet restent hors du web : son prix (« combien tu coûtes ? », « c'est quoi tes tarifs ? »), ce qu'il sait faire, comment l'utiliser ou comment il marche.",
         "Ne jamais présenter une réponse comme vérifiée si aucune source n'est citée : Léo ajoute « prends cette réponse avec prudence ».",
         "Hors ligne, le dire : sans connexion, aucune source ne peut être vérifiée ; Léo cherche alors seulement sur ta machine.",
         "Dans un résultat d'outil ou de mission (sans affichage), donner le texte suivi de la liste des liens vérifiés, jamais d'autres liens."
       ],
-      "piege": "Laisser « comment ça coûte maintenant ? » partir vers la réponse toute faite « voici ce que je sais faire » au lieu d'une recherche.",
+      "piege": "Confondre les deux sens : envoyer « combien tu coûtes ? » ou « qu'est-ce que tu peux faire aujourd'hui ? » sur le web, ou au contraire laisser « tu sais combien coûte un sac de ciment ? » partir vers la réponse toute faite « voici ce que je sais faire ».",
       "exemple": "Toi : « donne-moi le lien officiel des impôts du Cameroun » — Léo cherche, vérifie les liens, puis répond avec [1] et la source vérifiée sous sa bulle."
     },
     {
@@ -49,7 +50,9 @@
         "Vérifier chaque redirection comme un nouveau lien (forme, DNS, IP privée) : une page publique ne doit pas pouvoir renvoyer vers ton ordinateur.",
         "Refuser les liens avec identifiants (utilisateur:motdepasse@), un port inhabituel ou un autre protocole que http et https.",
         "La requête part vers l'IP déjà vérifiée, sans 2e résolution du nom ; pages lues plafonnées (300 Ko, délai court).",
-        "Une page web ne choisit jamais une carte : avec des résultats web dans la réflexion, MONTRER est ignoré."
+        "Une page web ne choisit jamais une carte : avec des résultats web dans la réflexion, MONTRER est ignoré.",
+        "Avec du web dans le contexte, aucun bouton qui vaudrait oui, non ou un rang, qui serait lu comme une leçon (« Retiens que… », « Non, c'est faux… »), ou qui parle de retenir, oublier, annuler ou remettre comme avant : le filtre passe avant la coupe à 4 boutons.",
+        "Liens permis sans être des sources : seulement ceux que tu as tapés toi-même (ton message, ton profil), jamais ceux d'une consigne écrite par une IA ; le protocole compte (un lien https permis ne permet pas http)."
       ],
       "piege": "Vérifier seulement le premier lien puis suivre la redirection sans contrôle : un site peut renvoyer vers 192.168.x.x ou vers ton propre PC.",
       "exemple": "Lien « https://exemple.org/a » qui redirige vers « http://127.0.0.1/api » : refusé (« le lien mène vers ton ordinateur ou ton réseau local »), rien n'est montré."
