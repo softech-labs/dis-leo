@@ -400,7 +400,7 @@ async function brouillonDicte(a, corps, consigne) {
   const premiere = corps.split(/(?<=[.!?])\s|\n/)[0].replace(/[.!?]+$/, '').trim();
   const objet = (premiere.charAt(0).toUpperCase() + premiere.slice(1)).slice(0, 70);
   const contenu = `# ${objet}\n\n**À :** ${a}  \n**Objet :** ${objet}\n\n---\n${corps}`;
-  const art = A.creer({ contenu, titre: 'Mail : ' + objet, session: S.courante(), consigne, meta: { a, objet, corps, pieces: [] } });
+  const art = A.creer({ contenu, titre: 'Mail : ' + objet, session: S.enCours(), consigne, meta: { a, objet, corps, pieces: [] } });
   const branche = M.etat().branche;
   return { texte: `Je n’envoie jamais un mail à ta place. Voici ton brouillon pour ${a}, avec tes mots, ouvert à côté : relis-le. ${branche ? 'Si tu dis oui, je le dépose dans tes brouillons, et c’est toi qui cliques sur Envoyer.' : 'Ta boîte n’est pas encore branchée : branche-la, puis je le dépose dans tes brouillons. C’est toi qui cliqueras sur Envoyer.'}`,
     artefact: art, formulaire: { question: branche ? 'Je le mets dans tes brouillons ?' : 'Ta boîte n’est pas encore branchée', choix: branche ? [{ label: 'Oui, dans mes brouillons', valeur: `mail ${art.id} : brouillon` }] : [{ label: 'Brancher ma boîte mail (2 min)', valeur: 'branche ma boîte mail' }], autre: 'Ou dis-moi ce qu’il faut changer dans le mail…' }, humeur: 'explique' };
@@ -502,6 +502,12 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   } else {
     try { if (id) S.activer(id); else id = (!nouvelle && S.courante()) || S.creer().id; } catch { id = S.creer().id; }
   }
+  // Toute la suite tourne dans la discussion choisie : pour la popup, les parcours (artefacts, projets, missions,
+  // mémoire relue) visent SA discussion via S.enCours(), jamais la courante du tableau.
+  const suite = () => repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, S, C });
+  return garderCourante ? S.avecDiscussion(id, suite) : suite();
+}
+async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, S, C }) {
   const visee = sansCartes ? undefined : C.idCarte(carteVisee);
   const jointes = idsPieces?.length ? (await import('./pieces.mjs')).pieces(idsPieces) : [];
   message = String(message || '').trim();
@@ -513,7 +519,7 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   message = propre;
   let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
-  if (r?.nouvelleSession && r.session) id = r.session;
+  if (r?.nouvelleSession && r.session) { id = r.session; S.changerEnCours(id); }
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
@@ -588,7 +594,7 @@ async function lettreSansCerveau(brut, { panne = false } = {}) {
   const poste = nettoyer(/(?<![\p{L}\d])(?:poste|emploi|stage) (?:de |d['’])\s*([\p{L}\d][\p{L}\d '’-]{1,50}?)(?=\s+(?:chez|pour|[àa] |au |en )|[?.!,]|$)/iu.exec(brut)?.[1]);
   const lettre = lettreGabarit(profilUtilisateur(), { titre: poste || '[intitulé du poste]', entreprise: entreprise || '[nom de l’entreprise]' }, []);
   const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
-  const art = A.creer({ contenu: `# Lettre de motivation${entreprise ? ` — ${entreprise}` : ''}\n\n${lettre}`, session: S.courante(), consigne: brut.trim() });
+  const art = A.creer({ contenu: `# Lettre de motivation${entreprise ? ` — ${entreprise}` : ''}\n\n${lettre}`, session: S.enCours(), consigne: brut.trim() });
   const trous = [!poste && 'l’intitulé du poste', !entreprise && 'le nom de l’entreprise'].filter(Boolean);
   return { texte: `${panne ? 'Mon cerveau ne répond pas pour l’instant, alors voici' : 'Voici'} un premier jet de ta lettre de motivation${entreprise ? ` pour ${entreprise}` : ''}, ouvert à côté. Complète ${trous.length ? trous.join(' et ') + ', ' : ''}ce qui est entre crochets et ajoute un exemple concret de ton travail. Je ne l’envoie pas : c’est toi qui postules.${panne ? '' : ' Avec un cerveau branché (gratuit : NVIDIA ou Groq), je l’adapte à l’offre.'}`,
     artefact: art, ...(panne ? {} : { choix: ['Brancher un cerveau en ligne'] }), humeur: 'explique' };
@@ -855,14 +861,14 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       const Pj = await import('./projets.mjs');
       const type = /\b(app|appli|site|logiciel|code|api|saas)\b/i.test(t) ? 'logiciel' : undefined;
       const pr = Pj.creer({ nom, type });
-      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id });
+      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id, ...S.optionsNouvelle() });
       return { texte: `Projet « ${pr.nom} » créé (${Pj.TYPES[pr.type].nom}) dans ${pr.dossier}.\n${pr.crees.length ? `J’ai préparé : ${pr.crees.join(', ')}.` : ''}\n\nDis-moi en deux phrases le but et la date visée : j’écris le plan (PLAN.md) et je m’en souviendrai dans chaque discussion du projet.`, projet: { id: pr.id, nom: pr.nom }, session: s.id, nouvelleSession: true, humeur: 'joie' };
     }
     const ou = /^(ouvre|reprends|va dans|travaillons sur|on travaille sur)\s+(le\s+|mon\s+)?projet\s*«?\s*(.+?)\s*»?$/i.exec(t);
     if (ou) {
       const Pj = await import('./projets.mjs'); const pr = Pj.trouver(ou[3]);
       if (!pr) return { texte: `Je ne trouve pas le projet « ${ou[3]} ». Tes projets : ${Pj.liste().map(x => x.nom).join(', ') || 'aucun pour l’instant'}.`, humeur: 'desole' };
-      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id }); Pj.toucher(pr.id);
+      const S = await import('./sessions.mjs'); const s = S.creer({ projet: pr.id, ...S.optionsNouvelle() }); Pj.toucher(pr.id);
       return { texte: `On est dans « ${pr.nom} ». Je relis ses instructions, son plan et sa structure avant chaque réponse : tu n’as rien à me réexpliquer.`, projet: { id: pr.id, nom: pr.nom }, session: s.id, nouvelleSession: true, ouvrirProjet: pr.id, humeur: 'joie' };
     }
     if (/^(mes|liste (de )?mes|montre(-moi)? mes)\s+projets\b/i.test(t)) {
@@ -872,7 +878,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const org = /^(organise|range|structure|r[ée]organise|mets? de l.ordre dans)\s+(le |mon |ce )?(projet|dossier du projet)\s*«?\s*(.*?)\s*»?$/i.exec(t);
     if (org) {
       const Pj = await import('./projets.mjs'), S = await import('./sessions.mjs');
-      const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.courante()) && Pj.lire(S.projetDe(S.courante())));
+      const pr = org[4] ? Pj.trouver(org[4]) : (S.projetDe(S.enCours()) && Pj.lire(S.projetDe(S.enCours())));
       if (!pr) return { texte: 'Quel projet ? Dis « organise le projet » suivi de son nom, ou ouvre d’abord le projet.', humeur: 'question' };
       try {
         const { proposer } = await import('./modules/projets.mjs');
@@ -918,7 +924,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const manquent = (d.pieces || []).filter(k => !pieces.some(p => p.pour === k));
       const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs');
       const contenu = `# ${d.objet}\n\n**À :** ${d.a || d.destinataire || '_à compléter_'}  \n**Objet :** ${d.objet}${pieces.length ? `  \n**Pièces jointes :** ${pieces.map(p => p.nom).join(', ')}` : ''}\n\n---\n${d.corps}`;
-      const art = A.creer({ contenu, titre: 'Mail : ' + d.objet, session: S.courante(), consigne: t, meta: { a: d.a, objet: d.objet, corps: d.corps, pieces: pieces.map(p => ({ chemin: p.chemin, nom: p.nom })) } });
+      const art = A.creer({ contenu, titre: 'Mail : ' + d.objet, session: S.enCours(), consigne: t, meta: { a: d.a, objet: d.objet, corps: d.corps, pieces: pieces.map(p => ({ chemin: p.chemin, nom: p.nom })) } });
       const M = await import('./courriel.mjs'), branche = M.etat().branche;
       return { texte: `Voici ton mail, ouvert à côté.${pieces.length ? `\nJe propose de joindre : ${pieces.map(p => `« ${p.nom} » (pour : ${p.pour})`).join(', ')}.` : ''}${manquent.length ? `\nJe n’ai pas trouvé sur ton PC : ${manquent.join(', ')}. Dis-moi où ils sont, ou joins-les avec le trombone.` : ''}${d.a ? '' : '\nAjoute l’adresse du destinataire dans Gmail avant d’envoyer.'}`, artefact: art, fichiers: pieces.slice(0, 4),
         formulaire: { question: branche ? 'Je le mets dans tes brouillons ?' : 'Ta boîte n’est pas encore branchée', choix: branche ? [{ label: pieces.length ? `Oui, avec les ${pieces.length} pièce(s) jointe(s)` : 'Oui, dans mes brouillons', valeur: `mail ${art.id} : brouillon` }, ...(pieces.length ? [{ label: 'Oui, mais sans pièce jointe', valeur: `mail ${art.id} : brouillon sans pièce` }] : [])] : [{ label: 'Brancher ma boîte mail (2 min)', valeur: 'branche ma boîte mail' }], autre: 'Ou dis-moi ce qu’il faut changer dans le mail…' }, humeur: 'joie' };
@@ -940,14 +946,14 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const P = await import('./presentation.mjs'), Pj = await import('./projets.mjs'), S = await import('./sessions.mjs'), A = await import('./artefacts.mjs');
       let source;
       const nomProjet = /projet\s+«?\s*([^»?.!,]+?)\s*»?(?:\s|$|[?.!,])/i.exec(t)?.[1];
-      const pr = nomProjet ? Pj.trouver(nomProjet) : (/\b(ce|mon|le) projet\b/i.test(t) && S.projetDe(S.courante()) ? Pj.lire(S.projetDe(S.courante())) : null);
+      const pr = nomProjet ? Pj.trouver(nomProjet) : (/\b(ce|mon|le) projet\b/i.test(t) && S.projetDe(S.enCours()) ? Pj.lire(S.projetDe(S.enCours())) : null);
       if (pr) source = await P.sourceProjet(pr.id);
       else if (/aujourd.hui|ma journ[ée]e|ce qu.on a fait|ce que j.ai fait/i.test(t)) source = await P.sourceAujourdhui();
       else source = { titre: 'Présentation', texte: t };
       if (!source.texte.trim()) return { texte: 'Je n’ai rien trouvé d’aujourd’hui à raconter. Dis-moi le sujet de la présentation.', humeur: 'question' };
       const d = await P.scenes(source, t, rediger);
       if (!d) return { texte: 'Mon cerveau n’a pas réussi à découper la présentation. Réessaie dans un instant.', humeur: 'desole' };
-      const s = S.courante();
+      const s = S.enCours();
       const art = A.creer({ contenu: P.html(d), titre: d.titre, session: s, projet: pr?.id || (s ? S.projetDe(s) : null), consigne: t, meta: d });
       return { texte: `Voici ta présentation animée « ${d.titre} » (${d.scenes.length + 1} scènes) : elle se joue toute seule à côté. Demande-moi un changement en une phrase, ou fais-en une vraie vidéo.`, artefact: art, formulaire: { question: 'J’en fais une vidéo MP4 ?', choix: [{ label: 'Oui, vidéo verticale (TikTok, Reels, statut)', valeur: `présentation ${art.id} : vidéo` }, { label: 'Oui, vidéo horizontale (YouTube, réunion)', valeur: `présentation ${art.id} : vidéo horizontale` }, { label: 'Pas maintenant', valeur: 'D’accord, je ne touche à rien' }], autre: 'Ou dis-moi ce qu’il faut changer…' }, humeur: 'joie' };
     }
@@ -967,7 +973,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     if (mod || (doc && !/\blinke?d?\s?in\b|linkdin/i.test(t))) {
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire un document, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Dis « branche un cerveau ».', humeur: 'explique' };
       const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), K = await import('./skills.mjs'), At = await import('./modules/atelier.mjs');
-      const sessionId = S.courante(), projet = sessionId ? S.projetDe(sessionId) : null;
+      const sessionId = S.enCours(), projet = sessionId ? S.projetDe(sessionId) : null;
       const demande = mod ? mod[2] : t;
       const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
       const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';

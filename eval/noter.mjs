@@ -31,7 +31,7 @@
 //   carteBulle : (séance 26) la carte affichée dans la bulle du chat. false = aucune bulle ; sinon un objet :
 //              titre (regex sur le titre de la bulle), cliquer (true/false : la carte demande ton propre clic).
 // Champ de cas (séance 26) :
-//   carte    : (facultatif, avec « cartes ») la « cle » d'une carte du cas : la phrase notée est envoyée comme un clic
+//   clicSur  : (facultatif, avec « cartes ») la « cle » d'une carte du cas : la phrase notée est envoyée comme un clic
 //              sur un bouton de la bulle de cette carte (carteVisee). Les phrases de « avant » restent tapées.
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, existsSync, realpathSync, unlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -326,8 +326,8 @@ async function principal() {
       }
       try { c = comprendre(k.phrase); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'comprendre : ' + e.message; }
       if (!erreur?.startsWith('tour ')) {
-        // Un clic sur la bulle d'une carte du cas (champ « carte » : sa cle) ; une cle inconnue = un id qui n'existe pas.
-        const visee = k.carte ? (cartes().find(x => x.cle === k.carte)?.id || 'carte-inconnue') : undefined;
+        // Un clic sur la bulle d'une carte du cas (champ « clicSur » : sa cle) ; une cle inconnue = un id qui n'existe pas.
+        const visee = k.clicSur ? (cartes().find(x => x.cle === k.clicSur)?.id || 'carte-inconnue') : undefined;
         try { r = await envoyer(k.phrase, visee); } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'répondre : ' + e.message; }
       }
     } catch (e) { erreur = (erreur ? erreur + ' ; ' : '') + 'préparation du cas : ' + e.message; }
