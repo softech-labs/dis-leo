@@ -14,6 +14,7 @@
 // La boucle est courte (2 passes au plus) pour économiser les jetons.
 // repondreLibre fait tout le tour (échange, carte en cours, recherche « actuel », réflexion, carte présentée) pour le chat.
 
+import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
 import { verifierSources, finaliserReponse, questionMonde, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
@@ -30,15 +31,17 @@ export function blocWeb(sources) {
 
 // Ce que l'IA renvoie : le texte pour toi, et les outils demandés (retirés du texte).
 // max : nombre de boutons gardés (4 ; reflechir en lit plus pour filtrer AVANT de couper à 4).
-export function lireOutils(texte, { max = 4 } = {}) {
-  const out = { texte: '', choix: [], montrer: null, chercher: null };
+export function lireOutils(texte, { max = 4, fiches = false } = {}) {
+  const out = { texte: '', choix: [], montrer: null, chercher: null, fiches: [] };
   const garde = [];
   for (const ligne of String(texte || '').split('\n')) {
-    const m = /^\s*\**\s*(CHOIX|MONTRER|CHERCHER)\s*\**\s*:\s*(.*)$/.exec(ligne); // MAJUSCULES seulement : « Choix : … » reste du texte
+    const m = /^\s*\**\s*(CHOIX|MONTRER|CHERCHER|FICHE)\s*\**\s*:\s*(.*)$/.exec(ligne); // MAJUSCULES seulement : « Choix : … » reste du texte
     if (!m) { garde.push(ligne); continue; }
     const [, k, val] = m;
     if (k === 'CHOIX') out.choix.push(...val.split('|').map(x => court(x.replace(/^[\s"«»-]+|[\s"«»]+$/g, ''), 40)).filter(Boolean));
     else if (k === 'MONTRER') { const n = parseInt(val, 10); if (n >= 1 && n <= 50) out.montrer = n; }
+    // Séance 27 : FICHE (modes apprendre et réviser seulement) ; ailleurs la ligne est retirée sans rien proposer.
+    else if (k === 'FICHE') { if (fiches && out.fiches.length < 3) { const m2 = /^(.+?)\s*::\s*(.+)$/.exec(val); if (m2) out.fiches.push({ question: court(m2[1], 300), reponse: court(m2[2], 600) }); } }
     else if (k === 'CHERCHER') { const q = court(val.replace(/^["«\s]+|["»\s]+$/g, ''), 160); if (q.length >= 3) out.chercher = q; }
   }
   out.choix = [...new Set(out.choix)].slice(0, max);
@@ -48,7 +51,7 @@ export function lireOutils(texte, { max = 4 } = {}) {
 
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
 // webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
-export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true }) {
+export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, mode = null }) {
   const liste = decisions.slice(0, 12).map((d, i) => `${i + 1}. ${court(d.titre, 90)} (${d.module})${carteEnCours === i + 1 ? '  ← celle que tu viens de lui montrer' : ''}`).join('\n');
   return `Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Tu tiens une vraie conversation : tu te souviens de ce qui vient d’être dit et tu réponds à SA phrase, pas à un mot-clé.
 - Réponds en français naturel, au même niveau de langage que lui (expressions familières ou locales comprises).
@@ -59,9 +62,9 @@ export function consigne({ message, decisions = [], carteEnCours = null, moi = '
 
 Outils (une ligne chacun, tout à la fin, seulement si utile) :
 CHOIX: réponse 1 | réponse 2 | réponse 3   ← boutons qu’il pourra toucher (4 au plus, courts)
-MONTRER: n   ← pour lui montrer la décision n de la liste ci-dessous${peutChercher && !web ? '\nCHERCHER: requête   ← si tu as besoin d’une source web vérifiable pour répondre juste (rien d’autre dans ta réponse alors)' : ''}
+MONTRER: n   ← pour lui montrer la décision n de la liste ci-dessous${outilFiche(mode)}${peutChercher && !web ? '\nCHERCHER: requête   ← si tu as besoin d’une source web vérifiable pour répondre juste (rien d’autre dans ta réponse alors)' : ''}
 
-${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en cours :\n${echanges}\n\n` : ''}${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne l’attend.\n\n'}${guide}${web}Son message : ${message}`;
+${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en cours :\n${echanges}\n\n` : ''}${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne l’attend.\n\n'}${reglesMode(mode)}${guide}${web}Son message : ${message}`;
 }
 
 // La boucle : 1re passe ; si le cerveau demande une recherche, on cherche et on refait UNE passe.
@@ -70,6 +73,7 @@ ${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en
 // Renvoie null si aucun cerveau n'a répondu, sinon { texte, choix, montrer, sources? } (texte peut être vide ;
 // sources absent s'il n'y en a aucune).
 // La phrase honnête (AUCUNE_SOURCE) est ajoutée une seule fois par finaliserReponse : le cerveau ne la répète pas.
+export const SANS_SOURCE_RECHERCHER = 'Mode rechercher : je n’ai trouvé aucune source vérifiable pour te répondre, alors je ne réponds pas de mémoire. Tu peux reformuler ta question plus précisément (un nom, un lieu, une date), ou dire « mode normal » pour que je réponde en te disant ce qui n’est pas vérifié.';
 export const SANS_SOURCE = 'aucun lien vérifié : n’affirme rien comme vérifié, n’écris aucun lien, n’invente aucun fait';
 // Un bouton qui parle de retenir, se souvenir, mémoriser, oublier, annuler ou remettre comme avant.
 // Boutons lus avant le filtre (puis 4 gardés) : une page ne peut pas évincer les bons boutons en en écrivant beaucoup.
@@ -86,7 +90,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   let web = blocWeb(sources) || (rechercheFaite ? `Recherche web : ${SANS_SOURCE}.\n\n` : '');
   let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher }));
   if (!brut) return null;
-  let o = lireOutils(brut, { max: BOUTONS_LUS });
+  let o = lireOutils(brut, { max: BOUTONS_LUS, fiches: peutFiches(entree.mode) });
   if (o.chercher && chercher && !web) {
     rechercheFaite = true;
     let res = [];
@@ -95,7 +99,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
     web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable, ${SANS_SOURCE}.\n\n`;
     brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false }));
     if (!brut) return null;
-    o = lireOutils(brut, { max: BOUTONS_LUS });
+    o = lireOutils(brut, { max: BOUTONS_LUS, fiches: peutFiches(entree.mode) });
   }
   // MONTRER : seulement une décision de la liste donnée au cerveau (12 au plus).
   // Avec des résultats web dans le contexte, MONTRER est ignoré : une page web ne doit pas pouvoir choisir la carte.
@@ -110,13 +114,14 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   if (sources.length && choix.length) {
     const { lireReponse } = await import('./conversation.mjs');
     const { detecterLecon } = await import('./memoire.mjs');
-    choix = choix.filter(x => lireReponse(x) === null && !detecterLecon(x) && !BOUTON_MEMOIRE.test(x));
+    // Séance 27 : ni commande de mode, ni « garde ces fiches », ni note de révision écrite par une page.
+    choix = choix.filter(x => lireReponse(x) === null && !detecterLecon(x) && !BOUTON_MEMOIRE.test(x) && !estCommande(x));
   }
   choix = choix.slice(0, NB_CHOIX);
   // Liens inventés et renvois [n] sans source retirés ; seules les sources vraiment citées sont renvoyées (à part du texte).
   // Les liens de son message ou de son profil ne sont pas inventés : ils restent (sans devenir des sources vérifiées).
   const fin = finaliserReponse(o.texte, sources, { rechercheFaite, autorises: [entree.message, entree.moi].filter(Boolean) });
-  return { ...fin, choix, montrer };
+  return { ...fin, choix, montrer, fiches: o.fiches };
 }
 
 // L'échange en cours, pour que le cerveau sache de quoi on parle : les 8 derniers messages, coupés, secrets masqués.
@@ -131,10 +136,12 @@ export function texteEchanges(messages, masquer = t => t) {
 const SUR_MON_PC = /\b(mon|ma|mes) (fichier|dossier|pc)\b/i;
 
 // La skill utile à cette phrase (si une est installée), donnée au cerveau comme savoir-faire.
-async function guidePour(message) {
+// Séance 27 : dans un mode, la skill du mode passe d'abord (si elle est installée).
+async function guidePour(message, mode = null) {
   try {
     const A = await import('./modules/atelier.mjs');
-    const sk = A.skillPour(message); if (!sk) return '';
+    const duMode = estMode(mode) && A.skills().find(x => x.nom === MODES[mode].skill);
+    const sk = duMode || A.skillPour(message); if (!sk) return '';
     (await import('./skills.mjs')).noterUsage(sk.nom);
     return `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`;
   } catch { return ''; }
@@ -145,12 +152,11 @@ async function guidePour(message) {
 // Imports dynamiques : pas de dépendance circulaire au chargement. Tout est remplaçable pour les tests.
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, rediger, chercher, verifier } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, rediger, chercher, verifier } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   rediger ??= async c => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general' });
   chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
   const chercherMasque = async q => chercher(M.masquer(q)); // une clé collée par erreur ne part pas en recherche
-  if (guide === undefined) guide = await guidePour(message);
   if (moi === undefined) { try { moi = (await import('./profil.mjs')).texteProfil(); } catch { moi = ''; } }
   if (!decisions) { try { decisions = (await import('./store.mjs')).cartes().filter(c => c.statut === 'attente'); } catch { decisions = []; } }
   // La discussion courante : son échange et la carte dont on parle (rang dans la liste en attente).
@@ -161,12 +167,21 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     const k = decisions.findIndex(x => x.id === S.conversation(id).carte);
     if (k >= 0) carteEnCours = k + 1;
   }
+  // Séance 27 : le mode de la discussion (apprendre, réviser, rechercher), sauf s'il est donné.
+  if (mode === undefined) { try { mode = id ? S.conversation(id).mode : null; } catch { mode = null; } }
+  if (!estMode(mode)) mode = null;
+  if (mode === 'rechercher') forcerRecherche = true;
+  if (guide === undefined) guide = await guidePour(message, mode);
   let sources = [], recherche = false;
   // « Léo, … » en tête est un appel, pas un mot de la recherche : il est retiré avant de chercher.
   // forcerRecherche : la discussion a déjà reconnu une vraie question (« comment évolue l'IA ? ») : on cherche toujours.
   if ((forcerRecherche || questionMonde(message, { large: true })) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
-  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
+  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (!r) return null;
+  // Mode rechercher : sans source vérifiée, Léo ne répond pas de mémoire (même si le cerveau a écrit quelque chose).
+  if (mode === 'rechercher' && !r.sources?.length) return { texte: SANS_SOURCE_RECHERCHER, humeur: 'question', choix: ['Mode normal'] };
+  // Modes apprendre et réviser : les fiches proposées par le cerveau attendent ton « garde ces fiches ».
+  const avecFiches = r.fiches?.length ? { fichesProposees: r.fiches } : {};
   const avecSources = r.sources?.length ? { sources: r.sources } : {}; // liens déjà vérifiés, affichés à part par le chat (clé absente sinon)
   // Depuis l'extension (sansCartes), on ne peut pas répondre aux cartes : l'IA ne montre rien.
   const montree = !sansCartes && r.montrer && decisions[r.montrer - 1];
@@ -174,8 +189,8 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     // La décision est présentée en clair AVANT le texte de l'IA : ce texte (qui peut venir du web)
     // ne peut pas maquiller la carte. Tu sais toujours à quoi tu dirais oui.
     const p = (await import('./conversation.mjs')).presenter(montree, r.montrer, decisions.length);
-    return { texte: r.texte ? `${p.texte}\n\n${r.texte}` : p.texte, humeur: 'explique', choix: p.choix, carte: montree.id, presentee: true, ...avecSources };
+    return { texte: r.texte ? `${p.texte}\n\n${r.texte}` : p.texte, humeur: 'explique', choix: p.choix, carte: montree.id, presentee: true, ...avecSources, ...avecFiches };
   }
   if (!r.texte) return { vide: true };
-  return { texte: r.texte, humeur: 'explique', ...(r.choix.length ? { choix: r.choix } : {}), ...avecSources };
+  return { texte: r.texte, humeur: 'explique', ...(r.choix.length ? { choix: r.choix } : {}), ...avecSources, ...avecFiches };
 }

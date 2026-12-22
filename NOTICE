@@ -63,3 +63,16 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    Les modèles, les voix et les sons générés ont leurs propres licences. Le
    modèle par défaut (OmniVoice) est sous licence CC-BY-NC : pas d'usage
    commercial. Mode d'emploi : docs/VOIX.md.
+
+6. FSRS-6 (répétition espacée des fiches, dans src/revisions.mjs)
+   Les formules et les poids par défaut de l'algorithme FSRS-6, le même
+   qu'Anki, sont repris du projet Open Spaced Repetition :
+   https://github.com/open-spaced-repetition/ts-fsrs (licence MIT).
+   Aucun fichier de ce projet n'est copié : les formules sont réécrites en
+   JavaScript sans dépendance.
+
+7. Consignes des modes apprendre et réviser (src/modes.mjs, skills/)
+   Réécrites en français à partir des idées de deux skills libres
+   (licence MIT), sans en copier le texte :
+   https://github.com/malkreide/socratic-method-skill
+   https://github.com/pchalasani/claude-code-tools (skill socratic-quiz)

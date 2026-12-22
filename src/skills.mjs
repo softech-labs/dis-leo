@@ -1,5 +1,5 @@
 // Les skills de Léo : des savoir-faire écrits (SKILL.md) qu'il relit avant une tâche.
-//  - 10 skills de base livrées avec Léo et installées d'office (gestion de projet, rangement pro, rédaction…) ;
+//  - 12 skills de base livrées avec Léo et installées d'office (gestion de projet, rangement pro, rédaction…) ;
 //  - un catalogue de skills officielles à ajouter en un clic (Remotion, Anthropic…), recommandées selon ton travail ;
 //  - un ordre de priorité : celles que tu épingles, puis celles qui servent le plus.
 import { existsSync, readdirSync, cpSync, mkdirSync, rmSync, statSync } from 'node:fs';

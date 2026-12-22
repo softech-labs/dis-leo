@@ -1,0 +1,43 @@
+{
+  "seance": 27,
+  "date": "2026-12-22",
+  "sujet": "Modes par discussion : apprendre (pas à pas, question de contrôle), réviser (fiches et répétition espacée FSRS-6, comme Anki) et rechercher (sources vérifiées obligatoires) ; on part de l'existant libre au lieu de réinventer",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Le mode est rangé dans la discussion (conversation.mode) et ne change que sur une phrase claire : « mode apprendre », « mode réviser », « mode rechercher », « mode normal ». Chaque réponse du chat renvoie `mode` pour la pastille.",
+        "Les commandes de mode et de fiches passent avant les réponses aux cartes ; les garde-fous (payer, nuire) passent avant tout, dans tous les modes.",
+        "Pendant une révision, le message suivant est la réponse de l'élève ; il se note lui-même (À revoir, Difficile, Bien, Facile). « arrête » finit à tout moment, et une révision oubliée expire au bout d'une heure.",
+        "Les fiches proposées par le cerveau (outil FICHE, modes apprendre et réviser seulement) ne sont gardées que sur « garde ces fiches »."
+      ],
+      "piege": "Croire qu'un « oui » pendant une révision répond à une carte : c'est une réponse à la fiche. Finir la révision (« arrête ») avant de répondre aux cartes.",
+      "exemple": "Toi : « mode réviser ». Léo : « capitale du Cameroun ? ». Toi : « Yaoundé ». Léo montre la réponse et 4 boutons. Toi : « Bien ». Léo : « Prochaine révision dans 2 jours. »"
+    },
+    {
+      "agent": "leo-web",
+      "de": "explorateur",
+      "regles": [
+        "Avant d'écrire du code, chercher sur GitHub ce qui fait déjà le travail : licence compatible AGPL (MIT, Apache-2.0, BSD, GPL/AGPL), entretenu dans l'année, marche sous Windows, gratuit.",
+        "Si l'outil est trop lourd ou demande une dépendance, porter l'idée ou l'algorithme en citant la source dans NOTICE (exemple : FSRS-6 de ts-fsrs, MIT).",
+        "En mode rechercher, aucune phrase n'est donnée sans source vérifiée : sans source, Léo le dit et propose de reformuler, il ne répond pas de mémoire.",
+        "Un outil qui manque en open source est signalé à l’utilisateur avec ce qui a été cherché ; on ne le crée ni ne le publie sans son accord."
+      ],
+      "piege": "Copier le texte d'une skill libre : on reprend les idées, on réécrit en français, et on cite la source.",
+      "exemple": "Besoin : répétition espacée. Trouvé : ts-fsrs (MIT) demande Node 24 et un paquet de plus. Décision : porter les formules FSRS-6 en 60 lignes sans dépendance, avec tests."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Tester FSRS par ses propriétés : R(S,S) = 0,9 ; Facile revient plus tard que Bien, qui revient plus tard que Difficile ; les intervalles grandissent après chaque réussite.",
+        "Tester le parcours complet sans cerveau : fiche ajoutée, question, réponse, note, date gardée sur le disque.",
+        "Vérifier qu'en mode rechercher hors ligne, aucune réponse n'affirme un fait, et que l'export Anki s'écrit seulement dans le dossier de Léo.",
+        "Tester qu'un garde-fou (payer) reste actif dans un mode."
+      ],
+      "piege": "Oublier que les fiches restent d'un test à l'autre dans le même dossier : choisir un sujet propre au test (« interroge-moi sur 7 »).",
+      "exemple": "Cas d'éval modes-rechercher-sans-source : « mode rechercher » puis « la population du Cameroun en 2026 » hors ligne → texte qui dit qu'il n'a pas pu chercher, jamais de chiffre."
+    }
+  ]
+}
