@@ -275,8 +275,10 @@ async function examinerOutil({ cible }, ctx) {
 }
 async function routineOutil(args, ctx) {
   const R = await import('./modules/routines.mjs');
-  const [c] = ajouterCartes([R.proposer(args, ctx.client)]);
-  const carte = c || cartes().find(x => x.module === 'routines' && x.statut === 'attente');
+  const p = R.proposer(args, ctx.client);
+  // Même proposition déjà en attente : celle-là (et pas une autre carte de routine, ex. une suppression).
+  const carte = ajouterCartes([p])[0] || cartes().find(x => x.cle === p.cle && x.statut === 'attente');
+  if (!carte) return 'L’utilisateur avait déjà refusé cette routine : ne la repropose pas telle quelle.';
   return reponseCarte(await attendre(carte.id, ctx.attente));
 }
 async function listeSkills() {

@@ -14,7 +14,7 @@ const heureDe = iso => { const d = new Date(iso); return `${String(d.getHours())
 // Une routine, telle que la page l'affiche.
 function routineVue(r, maintenant) {
   return { id: r.id, type: 'routine', nom: r.nom, description: R.decrire(r), heure: r.heure, jours: r.jours, etapes: r.etapes,
-    actif: r.actif !== false, derniere: r.derniere || null, prochaines: R.prochaines(r, 3, maintenant) };
+    etapesNoms: r.etapes.map(e => R.ETAPES[e]?.nom).filter(Boolean), actif: r.actif !== false, derniere: r.derniere || null, prochaines: R.prochaines(r, 3, maintenant) };
 }
 
 // Un rappel programmé (une fois, ou répété). On ne peut pas le mettre en pause : seulement l'annuler (carte « Annuler ce rappel »).
@@ -23,7 +23,7 @@ function rappelVue(r, maintenant) {
   let prochaines = q > maintenant ? [q.toISOString()] : [];
   if (jours.length) prochaines = [...prochaines, ...R.prochaines({ heure: heureDe(r.quand), jours, actif: true }, 3, prochaines.length ? q : maintenant)].slice(0, 3);
   return { id: r.id, type: 'rappel', nom: r.objet, description: `Rappel ${Rp.texteQuand(r, maintenant)} : ${r.objet}`, heure: heureDe(r.quand), jours,
-    etapes: [], actif: true, derniere: null, repete: jours.length > 0, prochaines };
+    etapes: [], etapesNoms: [], actif: true, derniere: null, repete: jours.length > 0, prochaines };
 }
 
 export function toutes(maintenant = new Date()) {

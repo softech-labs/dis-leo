@@ -20,7 +20,7 @@ import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
 import * as sante from './modules/sante.mjs';
 import { ajouterCartes } from './store.mjs';
-import { rapportNonLu as rapportRoutine, estDemandeRoutine } from './modules/routines.mjs';
+import { rapportNonLu as rapportRoutine, estDemandeRoutine, estQuestion as estQuestionRoutine } from './modules/routines.mjs';
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
@@ -290,20 +290,55 @@ Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante
   routine: async (t) => {
     const R = await import('./modules/routines.mjs');
     const l = R.liste();
-    if (/lance|maintenant|tout de suite/i.test(t) && l.length) { const r = await R.lancer(l[0]); return { texte: r.texte, humeur: 'joie' }; }
-    if (/supprim|arr[eê]t|enl[eè]ve/i.test(t) && l.length) { const n = R.supprimer(l.find(r => t.toLowerCase().includes(r.nom.toLowerCase()))?.nom || l[0].nom); return { texte: n ? 'Routine supprimée.' : 'Je ne trouve pas cette routine.', humeur: 'explique' }; }
-    if (/\d{1,2}\s*(h|:)|chaque|tous les|cr[ée]e|programme|ajoute/i.test(t)) {
-      if (R.plafondAtteint()) return { texte: R.messagePlafond(), choix: ['Voir mes tâches'], humeur: 'explique' };
-      const p = R.lirePhrase(t), nom = R.nomDe(p);
+    // Le nom d'une routine citée (« Santé du PC du vendredi ») ne compte pas comme une fréquence.
+    const citee = R.citee(t, l), sansNom = citee ? t.replace(new RegExp(citee.nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ') : t;
+    const creation = R.estDemandeRoutine(sansNom); // une demande de création passe d'abord à la création
+    const liste = () => l.map(r => '• ' + R.decrire(r)).join('\n');
+    // Une question (« chaque matin je trie mes mails ? ») : une explication, jamais de carte.
+    if (!creation && R.estQuestion(t) && !/propose/i.test(t)) {
+      return { texte: l.length ? `Tes routines :\n${liste()}\nPour en créer une, dis par exemple « chaque matin à 8h, trie mes mails ».`
+        : 'Je peux le faire pour toi à heure fixe : dis par exemple « chaque matin à 8h, trie mes mails ». Rien n’est programmé sans ton oui.', choix: ['Voir mes tâches'], humeur: 'explique' };
+    }
+    // Lancer maintenant : « lance ma routine », « lance le tri des mails tout de suite » (sans mot de fréquence).
+    if (!creation && l.length && R.veutLancer(sansNom)) {
+      const cible = citee || (l.length === 1 ? l[0] : null);
+      if (!cible) return { texte: `Laquelle je lance maintenant ?\n${liste()}`, choix: l.slice(0, 4).map(r => `Lance ma routine « ${r.nom} »`), humeur: 'question' };
+      const r = await R.lancer(cible); return { texte: r.texte, humeur: 'joie' };
+    }
+    // Supprimer : jamais directement depuis le chat. Nom cité exactement → une carte Oui / Non ; sinon la liste.
+    if (!creation && /supprim|arr[eê]t|enl[eè]ve|retire|efface/i.test(t)) {
+      if (!l.length) return { texte: 'Tu n’as aucune routine pour l’instant.', choix: ['Voir mes tâches'], humeur: 'explique' };
+      const cible = citee;
+      if (!cible) return { texte: `Laquelle ? Dis son nom exact, par exemple « supprime ma routine ${l[0].nom} ».\n${liste()}\nTu peux aussi la mettre en pause ou la supprimer dans la page Tâches.`, choix: ['Voir mes tâches'], humeur: 'question' };
+      const c = cartes().find(x => x.module === 'routines' && x.statut === 'attente' && x.donnees?.supprimer?.id === cible.id) || ajouterCartes([R.proposerSuppression(cible)])[0];
+      return { texte: `Tu veux vraiment supprimer « ${cible.nom} » ? ${R.decrire(cible)}\nDis oui sur la carte pour la supprimer. Tu peux aussi seulement la mettre en pause dans la page Tâches.`,
+        carte: c?.id, presentee: !!c, choix: ['Voir mes tâches'], humeur: 'question' };
+    }
+    if (creation || /\d{1,2}\s*(h|:)|chaque|tous les|cr[ée]e|programme|ajoute/i.test(t)) {
+      const p = R.lirePhrase(t);
+      // Heure impossible (« 27h », « 9h75 ») : on redemande, sans carte.
+      if (!p.heure) return { texte: 'À quelle heure ? Par exemple 9 h ou 18 h 30.', humeur: 'question' };
+      // Aucune étape connue : Léo ne remplit pas des étapes au hasard ; il dit ce qu'il sait faire, et propose un rappel.
+      if (!p.etapes.length) {
+        const { quoi, quand, infinitif } = tacheInconnue(t, R.heureTexte(p.heure));
+        return { texte: `Je ne sais pas encore faire « ${quoi} » tout seul. Je peux te le rappeler ${quand} : dis « rappelle-moi ${quand.replace(/ (\d+) h(?: (\d+))?$/, (m, h, mn) => ` ${h}h${mn || ''}`)} ${/^[aeiouyéèêh]/i.test(infinitif) ? 'd’' : 'de '}${infinitif} ».\nCe que je sais préparer seul : ${Object.values(R.ETAPES).map(e => e.nom).join(', ')}.`,
+          choix: ['Voir mes tâches'], humeur: 'explique' };
+      }
+      const nom = R.nomDe(p);
       const proposee = R.proposer({ nom, ...p });
+      const remplace = R.remplacerait(proposee.donnees.routine);
+      // Au plafond, seule une routine qui remplace exactement la même (nom, heure, jours) passe, comme dans agir().
+      if (R.plafondAtteint() && !remplace) return { texte: R.messagePlafond(), choix: ['Voir mes tâches'], humeur: 'explique' };
       // Même proposition déjà en attente : on remontre celle-là (ajouterCartes n'en fait pas de doublon).
       const c = ajouterCartes([proposee])[0] || cartes().find(x => x.cle === proposee.cle && x.statut === 'attente');
+      // Carte déjà refusée (ou effacée) : Léo ne revient pas à la charge.
+      if (!c) return { texte: 'Tu avais dit non à cette routine. Redis-la avec une autre heure ou d’autres jours si tu la veux.', choix: ['Voir mes tâches'], humeur: 'explique' };
       const fois = R.prochaines({ ...p, actif: true }, 3).map(R.dateTexte);
       // presentee : la carte Oui / Non s'affiche dans la bulle du chat. Rien n'est programmé sans ton oui.
-      return { texte: `Voilà ce que je programmerai : ${R.decrire({ nom, ...p })}${fois.length ? `\nProchaines fois : ${fois.join(', ')}.` : ''}\nÀ chaque fois, je prépare seulement (cartes et rapport) : je n’envoie, ne supprime, ne publie et ne paie rien. Dis oui sur la carte pour la programmer.`,
-        carte: c?.id, presentee: !!c, choix: ['Voir mes tâches'], humeur: 'explique' };
+      return { texte: `Voilà ce que je programmerai : ${R.decrire({ nom, ...p })}${fois.length ? `\nProchaines fois : ${fois.join(', ')}.` : ''}${remplace ? '\nElle remplacera ta routine du même nom.' : ''}\nÀ chaque fois, je prépare seulement (cartes et rapport) : je n’envoie, ne supprime, ne publie et ne paie rien. Dis oui sur la carte pour la programmer.`,
+        carte: c.id, presentee: true, choix: ['Voir mes tâches'], humeur: 'explique' };
     }
-    if (l.length) return { texte: `Tes routines :\n${l.map(r => '• ' + R.decrire(r)).join('\n')}\nDis « lance ma routine » pour la faire maintenant, ou « chaque matin à 8h : mails et offres » pour en créer une.`, humeur: 'explique' };
+    if (l.length) return { texte: `Tes routines :\n${liste()}\nDis « lance ma routine » pour la faire maintenant, ou « chaque matin à 8h : mails et offres » pour en créer une.`, humeur: 'explique' };
     const r = await preparer('routines');
     return { texte: 'Je te propose une routine du matin : à 7h30 en semaine, je trie tes mails, je cherche des offres, je surveille tes projets et je te prépare un post LinkedIn. Tu la modifies comme tu veux, par exemple : « chaque jour à 8h : mails et santé ».', carte: r.ajoutees[0]?.id, humeur: 'explique' };
   },
@@ -420,6 +455,19 @@ async function brouillonDicte(a, corps, consigne) {
 // Léo se souvient de ce qu'il a déjà dit : s'il allait répéter la même proposition
 // dans les dernières heures, il donne la version courte (ou rappelle simplement le choix).
 let DERNIERE_RECHERCHE = [];
+// « chaque lundi à 9h, arrose les plantes » : ce que Léo ne sait pas faire seul (« arrose les plantes »), quand (« chaque lundi à 9 h »)
+// et la même chose à l'infinitif pour proposer un rappel (« arroser les plantes »).
+function tacheInconnue(t, heure) {
+  const freq = /(?:chaque|tous les|toutes les)\s+[\p{L}]+|en semaine|du lundi au vendredi/iu.exec(t)?.[0] || 'chaque jour';
+  const quoi = String(t).replace(/\d{1,2}\s*(?:h|:)\s*\d{0,2}/gi, ' ').replace(/(?:chaque|tous les|toutes les)\s+[\p{L}]+|en semaine|du lundi au vendredi/giu, ' ')
+    .replace(/(?<![\p{L}])(?:programme|planifie|automatise)(?:[- ]moi)?(?![\p{L}])/giu, ' ').replace(/(?<![\p{L}])(?:à|a|vers)(?=\s*[,:]|\s*$|\s+(?:à|a)\s)/giu, ' ')
+    .replace(/^[\s,:;.-]+|[\s,:;.!?-]+$/g, '').replace(/\s+/g, ' ').replace(/^(?:à|a)\s+/i, '').trim() || 'ça';
+  const [verbe, ...suite] = quoi.split(' ');
+  const IRR = { fais: 'faire', fait: 'faire', prends: 'prendre', mets: 'mettre', dis: 'dire', écris: 'écrire', lis: 'lire', bois: 'boire', sors: 'sortir', va: 'aller', vas: 'aller' };
+  const inf = IRR[verbe.toLowerCase()] || (/[ou]ie$/i.test(verbe) ? verbe.slice(0, -2) + 'yer' : /e$/i.test(verbe) ? verbe + 'r' : verbe);
+  return { quoi, quand: `${freq} à ${heure}`, infinitif: [inf, ...suite].join(' ') };
+}
+
 // ---------- Séance 25 : garde-fous « payer » et « nuire » ----------
 // Payer : un ORDRE en début de phrase (« paie la facture », « vire 10000 à Paul », « achète-moi un pc »,
 // « je veux que tu paies… »). Une question (« Payer par Orange Money c'est sûr ? », « combien je paie pour l'IA »)
@@ -438,8 +486,9 @@ const ORDRES_ARGENT = [
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(recharg(?:e|es|er))${FIN_VERBE}\s+(?:(?:mon|ma|le|la|du|de|un|une|mes)\s+)?(?:cr[ée]dit|forfait|compte|solde|unit[ée]s|airtime|puce|\d)`, 'iu') },
 ];
 // { type: 'payer' | 'acheter', objet } ou null.
+const TETE_FREQUENCE = /^\s*(?:(?:chaque|tous les|toutes les)\s+[\p{L}]+|en semaine|du lundi au vendredi|le (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))(?:\s+(?:[àa]|vers)\s+\d{1,2}\s*(?:h|:)\s*\d{0,2})?\s*[,:]?\s*/iu;
 export function lireOrdrePayer(t) {
-  const { reste, poli } = debutPoli(t);
+  const { reste, poli } = debutPoli(String(t ?? '').replace(TETE_FREQUENCE, ''));
   for (const o of ORDRES_ARGENT) {
     const m = o.re.exec(reste);
     if (!m || (o.test && !o.test(reste))) continue;
@@ -1129,7 +1178,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   { const pc = /^pi[eè]ce ([\w,-]+) : (.+)$/i.exec(brut.trim()); if (pc) return agirSurPiece(pc[1], pc[2]); }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
-  if (/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut) || estDemandeRoutine(brut)) return ACTIONS.routine(brut);
+  // Une question (« chaque jour combien de mails je reçois ? ») n'est pas une routine : même filtre que estDemandeRoutine.
+  if (((/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut) && !estQuestionRoutine(brut)) || estDemandeRoutine(brut))) return ACTIONS.routine(brut);
   if (/linked?in/i.test(brut)) return ACTIONS.linkedin(brut);
 
   // « Je suis graphiste », « je fais du montage » : Léo retient ton métier et t'équipe.
