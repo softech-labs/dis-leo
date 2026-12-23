@@ -1774,7 +1774,7 @@ async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){hum
     else bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer(guide.suite||'C’est fait')}},guide.suite||'C’est fait'));
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
-  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
+  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else if(x==='Voir mes tâches')mode('taches','planifiees');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
   if(carte&&!cb)montrer(carte);}
 async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return false; // séance 26 : true seulement si le message est parti
   if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return false}
@@ -3068,7 +3068,7 @@ function ongletTaches(d){const ok=['planifiees','encours','valider'],o=ok.includ
 function quandTache(iso){const d=new Date(iso);if(!iso||isNaN(d))return '';const m=d.getMinutes();
   return d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})+' '+d.getHours()+' h'+(m?' '+String(m).padStart(2,'0'):'')}
 async function actionTache(t,action,ligne){const msg=ligne.querySelector('.t-msg');msg.textContent='…';
-  const r=await api('taches/routine/'+encodeURIComponent(t.id)+'/'+action,{}).catch(()=>null);
+  const r=await api('taches/routine/'+encodeURIComponent(t.id)+'/'+action,action==='supprimer'?{confirme:true}:{}).catch(()=>null); // le serveur exige confirme:true pour supprimer
   if(!r||r.erreur){msg.textContent='Pas fait : '+(r&&typeof r.erreur==='string'?r.erreur:'Léo n’a pas répondu.');return}
   msg.textContent='';await pageTaches()}
 function ligneTache(t){const prochaine=Array.isArray(t.prochaines)?quandTache(t.prochaines[0]):'';
@@ -3082,7 +3082,7 @@ function ligneTache(t){const prochaine=Array.isArray(t.prochaines)?quandTache(t.
   const remettre=()=>{delete sup.dataset.arme;sup.textContent='Supprimer';non.hidden=true};
   sup.onclick=()=>{if(!sup.dataset.arme){sup.dataset.arme='1';sup.textContent='Oui, supprimer';non.hidden=false;clearTimeout(sup.t);sup.t=setTimeout(remettre,6000);return}clearTimeout(sup.t);remettre();actionTache(t,'supprimer',li)};
   non.onclick=()=>{clearTimeout(sup.t);remettre();sup.focus()};
-  li.append(info,el('div',{class:'t-actions'},pause,sup,non),el('small',{class:'t-msg',role:'status'}));return li}
+  li.append(info,t.type==='rappel'?'':el('div',{class:'t-actions'},pause,sup,non),el('small',{class:'t-msg',role:'status'}));return li} // un rappel se gère par sa carte : pas de boutons ici
 function videTaches(texte,essai){const li=el('li',{class:'t-vide'},texte);
   if(essai){const b=el('button',{type:'button',class:'t-bouton'},'Le dire à Léo');b.onclick=()=>{mode('discuter');const s=$('#saisie');s.value=essai;s.focus()};li.append(b)}return li}
 async function pageTaches(){const d=await chargerTaches();

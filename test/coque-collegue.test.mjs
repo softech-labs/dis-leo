@@ -121,7 +121,7 @@ test('tâches : Planifiées, En cours, compteur = à valider + en cours', async 
   assert.match(lp.children[0].textContent, /Trier mes mails.*Routine.*Chaque lundi.*Prochaine fois : lun\. 28 déc\. 9 h.*2 étapes/);
   assert.match(lp.children[1].textContent, /Payer le loyer.*Rappel.*En pause/);
   assert.deepEqual(lp.children[0].boutons().map(b => b.textContent), ['Pause', 'Supprimer', 'Garder']);
-  assert.equal(lp.children[1].boutons()[0].textContent, 'Reprendre');
+  assert.equal(lp.children[1].boutons().length, 0, 'un rappel se gère par sa carte : pas de Pause ni de Supprimer');
   assert.match(P.$('#listeEnCours').textContent, /Recherche bourse.*Depuis 10:05/);
   assert.equal(P.$('#compteTaches').textContent, '5', '4 à valider + 1 en cours');
   assert.equal(P.$('#compteTaches').hidden, false);
@@ -145,7 +145,7 @@ test('tâches : Pause, puis Supprimer avec confirmation dans la page (POST /api/
   garder2.onclick();
   assert.equal(sup2.textContent, 'Supprimer', '« Garder » annule');
   sup2.onclick(); sup2.onclick(); await attendre();
-  assert.deepEqual(plat(P.appels[avant]), ['taches/routine/r1/supprimer', {}]);
+  assert.deepEqual(plat(P.appels[avant]), ['taches/routine/r1/supprimer', { confirme: true }], 'le serveur exige confirme:true');
   assert.ok(sup && garder, 'boutons présents');
 });
 
