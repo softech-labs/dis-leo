@@ -13,7 +13,9 @@ import { comprendre } from './comprendre.mjs';
 import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
-import { rechercheWeb, rechercheLocale, synthese } from './recherche.mjs';
+import { rechercheWeb, rechercheLocale, synthese, rechercheActualite } from './recherche.mjs';
+import { estActualite, requeteActualite } from './actualite.mjs';
+const PAPOTE = /^\s*(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|yo|cc)\s*(?:l[ée]o)?[\s,!]*)?(?:quoi de neuf|(?:et )?[çc]a va|comment [çc]a va|comment tu vas|comment vas-tu|tu vas bien|la forme|what.?s up|how are you)(?:\s+(?:l[ée]o|toi))?\s*[?!.]*\s*$/iu;
 import { questionMonde, parleDeLeo } from './sources.mjs';
 import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
@@ -1153,7 +1155,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
 
   // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
   const t = String(message || '').trim();
-  const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t);
+  const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t) && !PAPOTE.test(t);
+  // « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
   // Séance 24 : une question sur le monde (prix, tarif, coût, horaires, météo, taux, lien officiel) part chercher
   // des sources vérifiées, même si elle a été comprise comme « ce que Léo sait faire ». « Aujourd'hui » ou
   // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
@@ -1162,8 +1165,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Séance 27 : en mode rechercher, toute phrase qui n'est pas une demande sûre part chercher des sources.
   let modeActif = null; try { modeActif = id ? (await import('./sessions.mjs')).conversation(id).mode : null; } catch {}
   const enRecherche = modeActif === 'rechercher' && t.length > 2 && !parleDeLeo(t) && (c.certitude !== 'sur' || ['capacites', 'aide'].includes(c.meilleure.id));
-  if (enRecherche || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
-    const local = /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
+  // Une question d'actualité (actualite.mjs) part toujours chercher du récent, même sans point d'interrogation.
+  const actu = estActualite(t);
+  if (enRecherche || actu || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
+    const local = !actu && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
       const r = await rechercheLocale(sujet);
@@ -1179,7 +1184,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
         .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
       if (libre && !libre.vide) return libre;
     }
-    const r = await rechercheWeb(requete);
+    // Actualité : le sujet seul part au moteur (sans « quoi de neuf », « ces derniers temps »), 5 pages lues et datées.
+    const r = actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t))) : await rechercheWeb(requete);
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
     const s = await synthese(requete, r, { autorises: [requete] });

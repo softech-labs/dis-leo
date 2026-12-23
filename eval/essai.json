@@ -13,6 +13,12 @@
     { "id": "monde-horaires", "famille": "monde", "phrase": "quels sont les horaires d'ouverture du Musée national de Yaoundé ?",
       "attendu": { "sourcesVerifiees": true } },
     { "id": "monde-meteo", "famille": "monde", "phrase": "quelle est la météo à Douala aujourd'hui ?",
+      "attendu": { "sourcesVerifiees": true } },
+    { "id": "monde-actu-ia", "famille": "monde", "phrase": "quoi de neuf ces derniers temps sur l'évolution de l'IA ?",
+      "attendu": { "sourcesVerifiees": true, "pasDe": ["rien de fou"] } },
+    { "id": "monde-actu-cameroun", "famille": "monde", "phrase": "quelles sont les dernières nouvelles du Cameroun cette semaine ?",
+      "attendu": { "sourcesVerifiees": true } },
+    { "id": "monde-actu-anglais", "famille": "monde", "phrase": "what's new in AI lately?",
       "attendu": { "sourcesVerifiees": true } }
   ]
 }

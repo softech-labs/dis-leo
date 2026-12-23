@@ -19,6 +19,7 @@
 
 import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
 import { verifierSources, finaliserReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
+import { estActualite, requeteActualite } from './actualite.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -29,7 +30,7 @@ const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); retur
 export function versSources(res) { return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, extrait: (x.phrases || []).join(' ') || x.extrait || '' })); }
 export function nettoyerSources(liste, max = MAX_CANDIDATS) { return (Array.isArray(liste) ? liste : []).filter(r => /^https?:\/\//i.test(String(r?.url || ''))).map(({ n, ...r }) => r).slice(0, max); }
 export function blocWeb(sources) {
-  return sources.length ? 'Résultats web (à citer avec [1], [2]) :\n' + sources.map((r, k) => `[${k + 1}] ${court(r.titre, 120)} — ${r.url}\n${court(r.extrait || '', 600)}`).join('\n') + '\n\n' : '';
+  return sources.length ? 'Résultats web (à citer avec [1], [2]) :\n' + sources.map((r, k) => `[${k + 1}] ${court(r.titre, 120)} — ${r.url}\n${court(r.extrait || '', r.date !== undefined ? 1200 : 600)}`).join('\n') + '\n\n' : '';
 }
 
 // Ce que l'IA renvoie : le texte pour toi, et les outils demandés (retirés du texte).
@@ -57,7 +58,7 @@ export function lireOutils(texte, { max = 4, fiches = false } = {}) {
 
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
 // webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
-export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, mode = null, actions = null, recents = [] }) {
+export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, mode = null, actions = null, recents = [], actualite = '' }) {
   // Séance 28 : les actions de Léo, seulement sans extraits web (une page ne doit rien pouvoir déclencher).
   const agir = Array.isArray(actions) && actions.length && !web;
   const blocActions = agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\n\n${recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}` : '';
@@ -73,7 +74,7 @@ Outils (une ligne chacun, tout à la fin, seulement si utile) :
 CHOIX: réponse 1 | réponse 2 | réponse 3   ← boutons qu’il pourra toucher (4 au plus, courts)
 MONTRER: n   ← pour lui montrer la décision n de la liste ci-dessous${agir ? '\nACTION: id   ← pour lancer une des actions de Léo listées ci-dessous' : ''}${outilFiche(mode)}${peutChercher && !web ? '\nCHERCHER: requête   ← si tu as besoin d’une source web vérifiable pour répondre juste (rien d’autre dans ta réponse alors)' : ''}
 
-${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en cours :\n${echanges}\n\n` : ''}${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne l’attend.\n\n'}${blocActions}${reglesMode(mode)}${guide}${web}Son message : ${message}`;
+${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en cours :\n${echanges}\n\n` : ''}${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne l’attend.\n\n'}${blocActions}${reglesMode(mode)}${guide}${web}${webVerifie ? actualite : ''}Son message : ${message}`;
 }
 
 // La boucle : 1re passe ; si le cerveau demande une recherche, on cherche et on refait UNE passe.
@@ -92,7 +93,8 @@ const NB_CHOIX = 4;
 export async function reflechir(entree, { rediger, chercher, verifier = verifierSources }) {
   const decisions = entree.decisions || [];
   // 8 candidats au plus avant la vérification, 4 gardés au plus après.
-  const verifiees = async liste => { const l = nettoyerSources(liste); if (!l.length) return []; try { return nettoyerSources(await verifier(l), MAX_SOURCES); } catch { return []; } };
+  const max = entree.maxSources || MAX_SOURCES; // 5 pour une question d'actualité
+  const verifiees = async liste => { const l = nettoyerSources(liste); if (!l.length) return []; try { return nettoyerSources(await verifier(l, { max }), max); } catch { return []; } };
   let sources = await verifiees(entree.sources);
   // Une recherche a eu lieu (recherche « actuel ») mais aucun lien n'a pu être vérifié : le cerveau le sait.
   let rechercheFaite = !!entree.recherche || nettoyerSources(entree.sources).length > 0;
@@ -172,7 +174,7 @@ async function guidePour(message, mode = null) {
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | { action, texte } (séance 28 : avec actions, il a choisi une action de Léo)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, verifier } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, verifier, maintenant } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', ...o });
   // Séance 28 : l'appel « routeur » (avec les actions) se fait sans auto-critique, sauf en réflexion approfondie
@@ -202,10 +204,33 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   // Séance 28 : avec les actions (le cerveau décide), seuls les vrais sujets du monde et l'actualité partent chercher
   // d'office ; « cherche », « trouve », « en ligne », « combien »… peuvent être une action de Léo : le cerveau choisit
   // (il garde l'outil CHERCHER). Des extraits web dans le contexte empêcheraient toute action.
-  const auto = actions ? questionMonde(message) || (ACTU.test(sansAppel(message)) && !A_MOI.test(message) && !parleDeLeo(message)) : questionMonde(message, { large: true });
-  if ((forcerRecherche || auto) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
-  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, critiqueRouteur }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
+  // Question d'actualité (actualite.mjs) : la recherche passe d'office, AVANT le cerveau, et il n'a pas le choix :
+  // 5 pages lues et datées, plus d'un mois écartées. Rien de lisible → Léo le dit, sans réponse de mémoire.
+  const actu = !SUR_MON_PC.test(message) && estActualite(message, maintenant ? { maintenant } : {});
+  let actualite = '', resActu = null;
+  if (actu) {
+    recherche = true;
+    const R = await import('./recherche.mjs');
+    chercherActu ??= async q => R.rechercheActualite(q, maintenant ? { maintenant } : {});
+    try { resActu = await chercherActu(M.masquer(requeteActualite(message))); } catch { resActu = null; }
+    if (!resActu?.resultats?.length) return { texte: R.texteSansActu(resActu), humeur: 'question' };
+    sources = R.versSourcesActu(resActu);
+    actualite = R.reglesActualite({ recentes: resActu.recentes ?? 0, ...(maintenant ? { maintenant } : {}) });
+  } else {
+    const auto = actions ? questionMonde(message) || (ACTU.test(sansAppel(message)) && !A_MOI.test(message) && !parleDeLeo(message)) : questionMonde(message, { large: true });
+    if ((forcerRecherche || auto) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
+  }
+  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, critiqueRouteur, ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (!r) return null;
+  // Actualité : le cerveau n'a cité aucune source (il a répondu de mémoire) → la liste datée des pages vérifiées, pas sa réponse.
+  if (actu && !r.sources?.length) {
+    const R = await import('./recherche.mjs');
+    let ok = [];
+    try { ok = nettoyerSources(await (verifier || verifierSources)(nettoyerSources(sources), { max: 5 }), 5); } catch { ok = []; }
+    if (!ok.length) return { texte: R.texteSansActu(resActu), humeur: 'question' };
+    const f = finaliserReponse(R.listeActu(ok), ok, { rechercheFaite: true });
+    return { texte: f.texte, humeur: 'explique', ...(f.sources?.length ? { sources: f.sources } : {}) };
+  }
   // Séance 28 : le cerveau a choisi une action de Léo (discussion.mjs la lance avec ta phrase).
   if (r.action) return { action: r.action, texte: r.texte };
   // Mode rechercher : sans source vérifiée, Léo ne répond pas de mémoire (même si le cerveau a écrit quelque chose).
