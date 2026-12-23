@@ -70,7 +70,7 @@ export async function rechercheLocale(question, { max = 10 } = {}) {
 function decoder(s) { return s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
 
 // recent : questions d'actualité (actualite.mjs). SearXNG en catégorie « actualités » du dernier mois, DuckDuckGo limité au
-// dernier mois, puis Bing Actualités (flux RSS gratuit, daté). Pas de Wikipédia : une encyclopédie n'est pas une actualité.
+// dernier mois, puis Bing Actualités et Google Actualités (flux RSS gratuits, datés). Pas de Wikipédia : une encyclopédie n'est pas une actualité.
 export async function moteurWeb(q, { recent = false } = {}) {
   const r = config().recherche || {};
   if (r.searxng) { // ton propre moteur SearXNG (open source, gratuit, sans pistage) ; en panne : les moteurs gratuits prennent le relais
@@ -83,7 +83,14 @@ export async function moteurWeb(q, { recent = false } = {}) {
   }
   // Sans réglage : DuckDuckGo (version HTML, puis version « lite »), puis Wikipédia en dernier recours.
   // DuckDuckGo répond parfois par une page anti-robot sans résultat : on passe alors au suivant au lieu de conclure « rien ».
-  const moteurs = recent ? MOTEURS_ACTU : MOTEURS_GRATUITS;
+  // Actualité : les moteurs gratuits en même temps (8 secondes au plus en tout, pas l'un après l'autre),
+  // résultats mis bout à bout (DuckDuckGo d'abord) : un moteur qui bloque les robots ne vide plus la recherche.
+  if (recent) {
+    const lots = await Promise.allSettled(MOTEURS_ACTU.map(essai => essai(q)));
+    if (lots.every(l => l.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
+    return lots.flatMap(l => (l.status === 'fulfilled' ? l.value : []));
+  }
+  const moteurs = MOTEURS_GRATUITS;
   let erreurs = 0;
   for (const essai of moteurs) {
     try { const l = await essai(q); if (l.length) return l; } catch { erreurs++; }
@@ -161,14 +168,41 @@ export function lireBingRss(xml) {
   return out;
 }
 const MOTEURS_ACTU = [
-  async q => lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q, { recent: true })),
-  async q => lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q, { recent: true })),
+  // DuckDuckGo : la version « lite » seulement si la version HTML bloque (moins de requêtes, moins de pages anti-robot).
+  async q => { try { return lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q, { recent: true })); } catch { return lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q, { recent: true })); } },
   async q => {
     const r = await fetch(`https://www.bing.com/news/search?format=rss&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': 'Mozilla/5.0 DisLeo' }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`Bing Actualités a répondu ${r.status}`);
     return lireBingRss(await r.text());
   },
+  // Google Actualités en RSS (gratuit, sans clé, rarement bloqué) : titres datés de grands journaux. Le lien passe par
+  // news.google.com (il mène à l'article) ; la page n'est pas lisible, mais le titre et la date suffisent pour un fait daté.
+  async q => {
+    const r = await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=fr&gl=FR&ceid=FR:fr`, { headers: { 'User-Agent': 'Mozilla/5.0 DisLeo' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`Google Actualités a répondu ${r.status}`);
+    return lireGoogleRss(await r.text());
+  },
 ];
+// Google Actualités : <item><title>Titre - Journal</title><link>https://news.google.com/rss/articles/…</link><pubDate>…</pubDate><source url="…">Journal</source></item>
+export function lireGoogleRss(xml) {
+  const x = String(xml).slice(0, 300_000);
+  const out = [];
+  for (let i = x.indexOf('<item>'); i >= 0 && out.length < 12; ) {
+    const fin = x.indexOf('</item>', i);
+    if (fin < 0) break;
+    const bloc = x.slice(i + 6, fin);
+    i = x.indexOf('<item>', fin);
+    const champ = k => { const a = bloc.indexOf(`<${k}`), d = a >= 0 ? bloc.indexOf('>', a) : -1, b = bloc.indexOf(`</${k}>`); return d >= 0 && b > d ? bloc.slice(d + 1, b).replace(/^<!\[CDATA\[|\]\]>$/g, '') : ''; };
+    const url = decoder(champ('link'));
+    let h; try { h = new URL(url).hostname; } catch { continue; }
+    if (!/^https:\/\//i.test(url) || !/(^|\.)news\.google\.com$/i.test(h)) continue;
+    const journal = decoder(champ('source'));
+    const titre = decoder(champ('title'));
+    const date = decoder(champ('pubDate'));
+    out.push({ titre, url, extrait: journal ? `${titre} (${journal})` : titre, ...(journal ? { journal: journal.slice(0, 60) } : {}), ...(date ? { date } : {}) });
+  }
+  return out;
+}
 
 export function extrairePhrases(html, mots, max = 4) {
   const texte = decoder(html.replace(/<(script|style|nav|footer|header|noscript)[\s\S]*?<\/\1>/gi, ' '));
@@ -234,18 +268,20 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
     const formulations = langue === 'en' ? [`${sujet} news`, `${sujet} ${moisEn(maintenant)}`] : [`${sujet} actualités`, `${sujet} ${moisFr(maintenant)}`];
     const vus = new Map();
     let pannes = 0;
-    for (const q of formulations) {
-      if (pannes) break;
-      try {
-        for (const r of await moteur(q, { recent: true })) {
+    // Les deux formulations en même temps : la recherche dure le temps du moteur le plus lent, pas la somme.
+    const lots = await Promise.allSettled(formulations.map(q => moteur(q, { recent: true })));
+    for (const lot of lots) {
+      if (lot.status === 'rejected') { pannes++; continue; }
+      {
+        for (const r of lot.value || []) {
           if (!/^https?:\/\//i.test(String(r?.url || ''))) continue;
           const k = r.url.replace(/[?#].*$/, '').replace(/\/$/, '');
           const date = lireDate(r.date, maintenant);
           // Un résultat que le moteur date de moins d'un mois passe devant.
-          if (!vus.has(k)) vus.set(k, { titre: r.titre, url: r.url, extrait: r.extrait || '', date, score: pertinence(`${r.titre} ${r.extrait}`, mots) + (estRecente(date, maintenant) ? 2 : 0) });
+          if (!vus.has(k)) vus.set(k, { titre: r.titre, url: r.url, extrait: r.extrait || '', date, ...(r.journal ? { journal: r.journal } : {}), score: pertinence(`${r.titre} ${r.extrait}`, mots) + (estRecente(date, maintenant) ? 2 : 0) });
           else vus.get(k).score += 1;
         }
-      } catch { pannes++; }
+      }
     }
     if (pannes && !vus.size) return { mots, formulations, resultats: [], moteurEnPanne: true, t: Date.now() };
     // Une page que le moteur date déjà de plus d'un mois n'est même pas ouverte.
@@ -275,7 +311,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
 
 // Une source datée pour le cerveau : « (publié le 15 décembre 2026) » ou « (date non trouvée) » devant l'extrait.
 export function versSourcesActu(res) {
-  return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, date: x.dateTexte || null, ...(x.image ? { image: x.image } : {}), extrait: `(${x.dateTexte ? `publié le ${x.dateTexte}` : 'date non trouvée'}) ${(x.phrases || []).join(' ') || x.extrait || ''}`.trim() }));
+  return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, date: x.dateTexte || null, ...(x.image ? { image: x.image } : {}), ...(x.journal ? { journal: x.journal } : {}), extrait: `(${x.dateTexte ? `publié le ${x.dateTexte}` : 'date non trouvée'}) ${(x.phrases || []).join(' ') || x.extrait || ''}`.trim() }));
 }
 
 // Le message quand la recherche d'actualité ne donne rien de lisible : jamais une réponse de mémoire.

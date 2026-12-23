@@ -42,11 +42,12 @@ const FAIBLE = re([
   'today', 'right now', 'currently', 'tonight', 'yesterday', 'what happened', 'going on', 'elections?', 'lottery', 'stock price',
 ].join('|'));
 // Une vraie question ou une demande d'information.
-const QUESTION = /\?\s*$|^\s*(?:qui|que|quoi|quel(?:le)?s?|quand|o[uù]|comment|combien|pourquoi|est-ce|y a-t-il|qu.est|c.est quoi|dis[- ]moi|donne[- ]moi|raconte[- ]moi|fais[- ]moi le point|r[ée]sume|cherche|trouve|who|what|when|where|how|why|is|are|did|does|tell me|give me|any)(?![\p{L}])|(?:je veux|j.aimerais|je voudrais|je cherche) (?:savoir|conna[iî]tre|les|des|un point|le point)/iu;
+const QUESTION = /\?\s*$|^\s*(?:qui|que|quoi|quel(?:le)?s?|quand|o[uù]|comment|combien|pourquoi|est-ce|y a-t-il|qu.est|c.est quoi|dis[- ]moi|donne[- ]moi|raconte[- ]moi|parle[- ]moi|explique[- ]moi|informe[- ]moi|fais[- ]moi le point|r[ée]sume|cherche|trouve|who|what|when|where|how|why|is|are|did|does|tell me|give me|any)(?![\p{L}])|(?:je veux|j.aimerais|je voudrais|je cherche) (?:savoir|conna[iî]tre|les|des|un point|le point)/iu;
 // Ses affaires à lui (« quoi de neuf dans mes mails ») : jamais sur le web.
 const A_MOI = re('mes|mon|ma|nos|notre|my|mine|our');
-// Ses affaires dans Léo (« ce qui m'attend sur le tableau aujourd'hui ») : Léo répond lui-même, sans le web.
-const PERSO = re('m.attend|me concerne|d[ée]pens\\p{L}*|budgets?|factures?|rapports?|soldes?|tableau|cartes?|d[ée]cisions?|rappels?|t[aâ]ches?|agenda|planning|emploi du temps|mails?|e-?mails?|courriels?|messages?|inbox|calendar|reminders?|tasks?');
+// Ses affaires dans Léo (« ce qui m'attend sur le tableau aujourd'hui ») et son PC (« état du disque en ce moment ? ») :
+// Léo répond lui-même, sans le web.
+const PERSO = re('m.attend|me concerne|d[ée]pens\\p{L}*|budgets?|factures?|rapports?|soldes?|tableau|cartes?|d[ée]cisions?|rappels?|t[aâ]ches?|agenda|planning|emploi du temps|mails?|e-?mails?|courriels?|messages?|inbox|calendar|reminders?|tasks?|routines?|disques?|stockage|(?:place|espace) libre|ram|m[ée]moire vive|processeur|cpu|batterie|t[ée]l[ée]chargements|corbeille|applis?|programmes? ouverts?|pc|ordi(?:nateur)?|disk space|battery');
 const SUR_MON_PC = re('(?:mon|ma|mes) (?:fichiers?|dossiers?|pc|ordi(?:nateur)?|disque)');
 // Une demande d'écriture ou d'action (« écris un poème sur 2026 », « trie les mails récents ») : ce n'est pas une question d'actualité.
 const ORDRE = /^\s*(?:[ée]cri[st]?|r[ée]dige|traduis|corrige|reformule|invente|imagine|calcule|range|trie|nettoie|supprime|efface|vide|d[ée]place|organise|cr[ée]e|programme|rappelle|planifie|envoie|publie|ouvre|lance|installe|montre|affiche|liste|exporte|fais|mets|bilan|sant[ée]|write|translate|draft|compose|create|remind|send|delete|open)(?![\p{L}])/iu;
@@ -86,7 +87,7 @@ export function estActualite(texte, { maintenant = new Date() } = {}) {
 const BRUIT = [
   /quoi de neuf/giu, /c[’']est(?: quoi)?/giu, /qu[’']est-ce (?:qui|que)/giu, /est-ce que/giu, /(?:ces|les) derniers? (?:temps|jours|semaines|mois)/giu,
   /dernier temps/giu, /derni[eè]rement/giu, /r[ée]cemment/giu, /en ce moment/giu, /actuellement/giu, /aujourd[’']?hui/giu,
-  /dis[- ]moi|donne[- ]moi|raconte[- ]moi|fais[- ]moi le point|tu sais|tu peux/giu, /quelles? sont les/giu, /y a-t-il/giu,
+  /dis[- ]moi|donne[- ]moi|raconte[- ]moi|parle[- ]moi|informe[- ]moi|explique[- ]moi|fais[- ]moi le point|tu sais|tu peux|sur ?tout|surtout|en particulier/giu, /quelles? sont les/giu, /y a-t-il/giu,
   /what[’']?s new|these days|lately|recently|nowadays|tell me|give me/giu, /(?<![\p{L}])(?:les |des )?(?:derni[eè]res? )?(?:actus?|actualit[ée]s?|nouvelles|nouveaut[ée]s?|news|latest)(?![\p{L}])/giu, /[?!«»"]|\.(?=\s|$)/g,
 ];
 const BORDS = /^(?:sur|en|dans|de|du|des|d[’']|le|la|les|l[’']|c[oô]t[ée]|[àa] propos (?:de|d[’'])|concernant|pour|au|aux|[àa]|about|in|on|with|of|et|,)\s+/iu;

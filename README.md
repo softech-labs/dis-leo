@@ -89,7 +89,9 @@ Ce qui est sûr : tout se passe dans un dossier temporaire, avec de faux fichier
 
 Léo cherche sans clé ni compte : DuckDuckGo (version HTML, puis « lite »), puis Wikipédia en dernier recours. Il ne montre que les liens qu'il a vérifiés. Avec un cerveau branché, il répond même quand il n'a trouvé aucune source sûre, en le disant clairement. Si les moteurs gratuits le bloquent (page anti-robot), il te le dit au lieu de répondre « rien trouvé ».
 
-Questions d'actualité (« quoi de neuf en IA ces derniers temps ? », « dernières nouvelles du Cameroun ») : Léo cherche d'office, sans demander l'avis du cerveau. Il demande seulement les pages du dernier mois (SearXNG en catégorie actualités, DuckDuckGo, puis le flux gratuit de Bing Actualités), lit les 5 meilleures, écarte celles de plus d'un mois et répond avec des faits datés et leurs liens. S'il ne trouve rien de récent, il le dit au lieu de répondre de mémoire.
+Questions d'actualité (« quoi de neuf en IA ces derniers temps ? », « dernières nouvelles du Cameroun ») : Léo cherche d'office, sans demander l'avis du cerveau. Il demande seulement les pages du dernier mois (SearXNG en catégorie actualités ; sinon DuckDuckGo, Bing Actualités et Google Actualités en même temps, ces deux derniers par leurs flux RSS gratuits), lit les 5 meilleures, écarte celles de plus d'un mois et répond avec des faits datés et leurs liens. S'il ne trouve rien de récent, il le dit au lieu de répondre de mémoire. Le temps de la recherche et de la rédaction s'affiche en petit sous la réponse.
+
+Pour savoir quelle version tu as : `leo version` affiche le numéro et la date du code installé (la date du dernier changement sur GitHub au moment où tu as lancé l'installation).
 
 Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open source, AGPL comme Léo, gratuit, sans pistage). Sous Windows, c'est la voie la plus simple :
 

@@ -61,7 +61,8 @@ test('leo --version, -v, version : « Dis Léo x.y.z »', async () => {
   for (const arg of ['--version', '-v', 'version']) {
     const r = await lancer(LEO, [arg]);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out.trim(), `Dis Léo ${VERSION}`);
+    assert.equal(r.out.trim(), `Dis Léo ${VERSION}`, 'la sortie normale reste une seule ligne (scripts, CI)');
+    assert.match(r.err, /Code du \d{1,2} \p{L}+ \d{4} à \d{1,2} h \d{2}/u, 'la date du code installé, dans la fenêtre');
   }
 });
 
