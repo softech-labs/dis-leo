@@ -1,5 +1,7 @@
-// Séance 21 : la coque du tableau. Menu vert à gauche (l'élément <header> reste), mise en page menu | contenu | discussion,
-// cartes et raccourcis façon maquette, discussion en panneau vert sombre, barre du haut sur téléphone.
+// Séance 21 : la coque du tableau. Menu vert à gauche (l'élément <header> reste), cartes et raccourcis façon maquette.
+// Séance « Léo collègue » (étape 1) : la discussion devient la maison, au centre ; l'onglet Discuter disparaît ;
+// la barre de gauche ressemble à celle de Claude (Nouvelle discussion, Tâches, Projets, Studio, récentes, Paramètres) ;
+// sur téléphone, la barre devient un tiroir. Les tests gardent l'intention de la séance 21.
 // On lit public/tableau.html comme les autres tests de page.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,17 +12,19 @@ const html = readFileSync(fileURLToPath(new URL('../public/tableau.html', import
 const entre = (a, b, depuis = 0) => { const i = html.indexOf(a, depuis); assert.ok(i >= 0, `repère manquant : ${a}`); const j = html.indexOf(b, i); assert.ok(j > i, `fin manquante : ${b}`); return html.slice(i, j); };
 
 const CSS = entre('/* ---------- le ciel vivant ---------- */', '/* ---------- discussions (sessions) ---------- */');
-const HEADER = entre('<header>\n', '</header>');
+const HEADER = entre('<header id="menu">\n', '</header>');
 const MOBILE = entre('@media (max-width:900px){\n  .page,body.discuter .page', '\n}\n', html.indexOf('/* ---------- le ciel vivant ---------- */'));
-const MODES = [['mDecider', 'Accueil'], ['mDiscuter', 'Discuter'], ['mAgents', 'Bureau Softech'], ['mProjets', 'Mes projets'], ['mEquip', 'Équipement'], ['mClaude', 'Claude'], ['mParam', 'Paramètres']];
+const COQUE = entre('/* Léo collègue : la coque façon Claude */', '/* fin Léo collègue : la coque */');
+const JS = entre('/* ---- Léo collègue : la coque (barre de gauche', '/* ---- fin Léo collègue : la coque ---- */');
+const MODES = [['mTaches', 'Tâches'], ['mProjets', 'Projets'], ['mStudio', 'Studio'], ['mParam', 'Paramètres']];
 
 test('coque : un seul <header>, le JS du démarrage le trouve toujours', () => {
-  assert.equal(html.split('<header>').length, 2, 'un seul élément header');
+  assert.equal(html.split('<header').length, 2, 'un seul élément header');
   assert.ok(!html.includes("toggle('solide'") && !/\.solide\b/.test(html), 'plus d’écouteur de défilement mort (.solide)');
   assert.ok(HEADER.includes('<nav class="bascule" aria-label="Menu">'), 'le menu est une vraie navigation');
 });
 
-test('coque : les 7 entrées du menu gardent leur id, aria-pressed, une icône cachée et un libellé clair', () => {
+test('coque : les entrées du menu ont leur id, aria-pressed, une icône cachée et un libellé clair', () => {
   for (const [id, nom] of MODES) {
     const m = HEADER.match(new RegExp(`<button id="${id}"[^>]*>([\\s\\S]*?)</button>`));
     assert.ok(m, `bouton #${id} dans le header`);
@@ -31,7 +35,16 @@ test('coque : les 7 entrées du menu gardent leur id, aria-pressed, une icône c
     assert.ok(m[0].includes(`title="${nom}"`), `#${id} : bulle « ${nom} » quand seules les icônes restent`);
     assert.equal(html.split(`id="${id}"`).length, 2, `#${id} est unique`);
   }
-  assert.equal((HEADER.match(/aria-pressed="true"/g) || []).length, 1, 'une seule entrée active au départ (Accueil)');
+  const n = HEADER.match(/<button id="mNouvelle"[^>]*>([\s\S]*?)<\/button>/);
+  assert.ok(n && n[1].includes('<span class="m-nom">Nouvelle discussion</span>') && n[0].includes('title="Nouvelle discussion"'), 'Nouvelle discussion en tête');
+  assert.ok(!n[0].includes('aria-pressed'), 'Nouvelle discussion est une action, pas une page');
+  assert.ok(HEADER.indexOf('id="mNouvelle"') < HEADER.indexOf('id="mTaches"'), 'Nouvelle discussion avant Tâches');
+  assert.equal((HEADER.match(/aria-pressed="true"/g) || []).length, 0, 'au départ, la discussion est ouverte : aucune page active');
+  for (const id of ['mDiscuter', 'mDecider', 'mAgents']) assert.ok(!html.includes(`id="${id}"`) && !html.includes(`'#${id}'`), `#${id} a disparu`);
+  for (const id of ['mEquip', 'mClaude']) {
+    assert.equal(html.split(`id="${id}"`).length, 2, `#${id} unique`);
+    assert.ok(!HEADER.includes(`id="${id}"`) && entre('<nav class="sous-onglets" id="ongletsParam"', '</nav>').includes(`id="${id}" type="button" aria-pressed="false"`), `#${id} rangé dans Paramètres`);
+  }
   for (const id of ['theme', 'reseau', 'point', 'eco']) assert.ok(HEADER.includes(`id="${id}"`), `#${id} reste dans le header`);
   assert.ok(HEADER.includes('Il prépare. Tu décides. Il fait.'), 'la devise reste');
   assert.ok(/<img src="\/icone\.svg" alt=""/.test(HEADER), 'le lion de la marque est l’icône statique, sans JS');
@@ -39,28 +52,37 @@ test('coque : les 7 entrées du menu gardent leur id, aria-pressed, une icône c
 });
 
 test('coque : mode() n’a pas changé de comportement', () => {
-  const f = entre('function mode(m,detail){', '\n$(\'#mDiscuter\').onclick');
-  for (const id of ['mDiscuter', 'mDecider', 'mEquip', 'mProjets', 'mParam', 'mAgents', 'mClaude']) assert.ok(f.includes(`$('#${id}').setAttribute('aria-pressed'`), `mode() met à jour #${id}`);
+  const f = entre('function mode(m,detail){', '\n$(\'#mNouvelle\').onclick');
+  for (const id of ['mTaches', 'mProjets', 'mStudio', 'mParam', 'oReglages', 'mEquip', 'mClaude']) assert.ok(f.includes(`$('#${id}').setAttribute('aria-pressed'`), `mode() met à jour #${id}`);
+  assert.ok(f.includes("if(m==='decider'){m='taches';detail='valider'}else if(m==='studio')m='agents';"), 'les anciens noms mènent toujours quelque part');
+  assert.ok(f.includes("document.body.classList.toggle('discuter',discuter);document.body.classList.toggle('sur-page',!discuter);"), 'discussion ou page, jamais les deux');
+  for (const id of ['equip', 'projets', 'parametres', 'agents', 'claude', 'taches']) assert.ok(f.includes(`$('#${id}').hidden=`), `mode() montre ou cache #${id}`);
+  assert.ok(f.includes('fermerMenu();') && f.includes('marquerRecent();'), 'mode() referme le tiroir du téléphone et marque la discussion ouverte');
+  assert.ok(html.includes("mode('discuter');majRecents();chargerTaches();"), 'au démarrage, la discussion est la maison');
 });
 
 test('coque : aucune couleur interdite (ni violet, ni jaune vif) dans le CSS et le HTML de la coque', () => {
-  for (const zone of [CSS, HEADER]) {
+  for (const zone of [CSS, HEADER, COQUE, JS]) {
     for (const c of ['#7c3aed', '#8b5cf6', '#a855f7', '#ffeb3b', '#ffff00', '#ffd54a']) assert.ok(!zone.toLowerCase().includes(c), `couleur interdite : ${c}`);
     for (const mot of ['purple', 'violet', 'yellow', 'gold', 'magenta', 'fuchsia']) assert.ok(!new RegExp(mot, 'i').test(zone), `mot interdit : ${mot}`);
   }
   assert.ok(!/@import|https?:\/\/(?!www\.w3\.org\/2000\/svg)/.test(CSS), 'rien d’externe (seul l’espace de noms SVG des icônes en data:)');
 });
 
-test('coque : menu vert à gauche, contenu au milieu, discussion vert sombre à droite', () => {
-  assert.ok(/\n:root\{[\s\S]*?--menu-l:236px;[\s\S]*?--fond-page:#eef1ed;/.test(html), 'largeur du menu et fond de page');
+test('coque : menu vert à gauche, discussion claire au centre (ou la page choisie)', () => {
+  assert.ok(/\n:root\{[\s\S]*?--menu-l:256px;[\s\S]*?--fond-page:#eef1ed;/.test(html), 'largeur du menu et fond de page');
   assert.ok(/\nheader\{position:fixed;[^}]*width:var\(--menu-l\);[^}]*linear-gradient\(180deg,#0e3a25 0%,#17563a 55%,#1e6a47 100%\)/.test(CSS), 'menu collé à gauche, dégradé vert');
   assert.ok(/\.bascule button\[aria-pressed=true\][^{]*\{background:#fff;color:#0e3a25/.test(CSS), 'entrée active = pilule blanche, texte vert foncé');
-  assert.ok(/\n\.page\{[^}]*grid-template-columns:minmax\(0,1fr\) 380px;[^}]*margin:0 0 0 var\(--menu-l\)/.test(CSS), 'menu | contenu | discussion');
+  assert.ok(/\n\.page\{[^}]*grid-template-columns:minmax\(0,1fr\);[^}]*margin:0 0 0 var\(--menu-l\)/.test(CSS), 'menu | une seule colonne au centre');
+  assert.ok(CSS.includes('body.discuter .tableau{display:none}') && CSS.includes('body.sur-page .panneau{display:none}'), 'la discussion ou la page, jamais l’une sous l’autre');
   const p = CSS.match(/\n\.panneau\{([^}]*)\}/);
   assert.ok(p, 'règle .panneau');
-  for (const v of ['--surface:', '--surface2:', '--encre:', '--doux:', '--ligne:', '--fond:']) assert.ok(p[1].includes(v), `le panneau redéfinit ${v}`);
-  assert.ok(p[1].includes('linear-gradient(180deg,#123f29,#0e3121)') && p[1].includes('border-radius:24px'), 'panneau vert sombre, rayon 24');
+  assert.ok(p[1].includes('--colonne:760px') && p[1].includes('background:var(--surface)') && p[1].includes('height:100dvh'), 'grande colonne claire, toute la hauteur');
+  assert.ok(!/linear-gradient\(180deg,#123f29/.test(CSS), 'plus de panneau vert sombre');
   assert.ok(/html\[data-theme=sombre\] \.panneau\{/.test(CSS), 'le panneau a sa version sombre');
+  assert.ok(COQUE.includes('.panneau .fil{padding:8px max(16px,calc((100% - var(--colonne)) / 2)) 14px}'), 'lecture centrée, 760 px au plus');
+  assert.ok(/\.panneau form\.ecrire\{width:min\(var\(--colonne\),calc\(100% - 32px\)\);[^}]*border-radius:24px/.test(COQUE), 'saisie arrondie, alignée sur la colonne');
+  assert.ok(html.includes('placeholder="Demande n’importe quoi à Léo…"'), 'la saisie invite à tout demander');
   assert.ok(/html\[data-theme=sombre\] header\{/.test(CSS), 'le menu a sa version sombre');
 });
 
@@ -81,12 +103,16 @@ test('coque : le ciel n’est plus un fond de page et ne dessine que si la scèn
   assert.ok(html.includes('<div class="scene" id="scene"><canvas id="cielScene"></canvas></div>'), 'la scène du lion reste');
 });
 
-test('coque : sur téléphone (≤ 900 px) le menu devient une barre en haut qui défile, cibles de 44 px', () => {
-  assert.ok(/header\{position:relative;[^}]*flex-direction:row;[^}]*flex-wrap:wrap/.test(MOBILE), 'menu en barre horizontale');
-  assert.ok(/\.bascule\{[^}]*flex-direction:row;[^}]*overflow-x:auto/.test(MOBILE), 'les entrées défilent de côté');
+test('coque : sur téléphone (≤ 900 px) la barre de gauche devient un tiroir, la discussion prend tout l’écran, cibles de 44 px', () => {
+  assert.ok(/header\{z-index:60;[^}]*transform:translateX\(-104%\);visibility:hidden/.test(MOBILE), 'tiroir fermé hors de l’écran (et hors du clavier)');
+  assert.ok(/header\.ouvert\{transform:none;visibility:visible/.test(MOBILE), 'tiroir ouvert');
   assert.ok(/\.page,body\.discuter \.page\{grid-template-columns:1fr;margin:0/.test(MOBILE), 'une seule colonne, sans marge de menu');
-  assert.ok(/header #mParam\{width:44px/.test(MOBILE) && /#theme\{min-height:44px/.test(MOBILE), 'boutons du haut à 44 px');
+  assert.ok(MOBILE.includes('body.discuter .page{padding:56px 0 0}') && MOBILE.includes('.panneau{height:calc(100vh - 56px);height:calc(100dvh - 56px)}'), 'discussion plein écran sous la barre du haut');
+  assert.ok(html.includes('<div class="barre-mobile"><button type="button" id="bMenu" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false">'), 'bouton menu accessible');
+  assert.ok(/\.barre-mobile button\{width:44px;height:44px/.test(COQUE) && /\.fermer-menu\{[^}]*width:44px;height:44px/.test(COQUE), 'boutons du haut à 44 px');
   assert.ok(/\.bascule button,header #mParam\{[^}]*min-height:44px/.test(CSS), 'entrées du menu à 44 px');
+  assert.ok(JS.includes("$('#voileMenu').onclick=fermerMenu;") && JS.includes("e.key==='Escape'&&$('#menu').classList.contains('ouvert')"), 'le voile et Échap referment le tiroir');
+  assert.ok(JS.includes("$('#bMenu').setAttribute('aria-expanded','true')") && JS.includes("$('#bMenu').setAttribute('aria-expanded','false')"), 'aria-expanded suit le tiroir');
 });
 
 test('coque : animations en transform/opacity seulement, coupées sous reduced-motion', () => {
@@ -103,28 +129,17 @@ test('coque : animations en transform/opacity seulement, coupées sous reduced-m
   assert.equal(html.split('@keyframes b21-pouls').length + html.split('@keyframes c21-pouls').length, 3, 'un seul pouls (c21-pouls)');
 });
 
-test('coque : la visionneuse s’arrête avant la discussion (calcul à 1000, 1280, 1366, 1440 et 1920 px)', () => {
-  const large = html.match(/@media \(min-width:901px\)\{html body \.visionneuse\{top:18px;left:calc\(var\(--menu-l\) \+ 22px\);width:min\(760px,calc\(100vw - var\(--menu-l\) - (\d+)px\)\)\}html body\.discuter \.visionneuse\{width:min\(600px,calc\(\(100vw - var\(--menu-l\) - (\d+)px\) \* ([\d.]+) \+ (\d+)px\)\)\}/);
-  assert.ok(large, 'largeur calculée depuis le menu et la discussion');
-  const moyen = html.match(/@media \(min-width:901px\) and \(max-width:1180px\)\{html body \.visionneuse\{width:min\(760px,calc\(100vw - var\(--menu-l\) - (\d+)px\)\)\}\}/);
-  assert.ok(moyen, 'écran moyen : discussion de 340 px');
-  assert.ok(!html.includes('calc(100vw - 720px)'), 'ancienne largeur fixe du mode Discuter retirée (elle cassait aussi le téléphone)');
-  // la mise en page réelle, lue dans le CSS
-  assert.ok(/\n\.page\{[^}]*grid-template-columns:minmax\(0,1fr\) 380px;gap:22px;[^}]*padding:20px 20px 64px 26px/.test(CSS));
-  assert.ok(CSS.includes('@media (min-width:901px) and (max-width:1180px){.page{grid-template-columns:minmax(0,1fr) 340px}}'));
-  assert.ok(CSS.includes('body.discuter .page{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}'));
-  const [, k, d1, coef, d2] = large.map(Number), km = Number(moyen[1]);
-  for (const vw of [1000, 1180, 1280, 1366, 1440, 1920]) for (const barre of [0, 15]) {
-    const menu = vw <= 1180 ? 84 : 236, panneau = vw <= 1180 ? 340 : 380;
-    const gauche = menu + 22, bordDiscussion = vw - barre - 20 - panneau;
-    const larg = Math.min(760, vw - menu - (vw <= 1180 ? km : k));
-    assert.ok(gauche + larg <= bordDiscussion - 12, `${vw} px : la visionneuse (${gauche + larg}) passe sous la discussion (${bordDiscussion})`);
-    assert.ok(larg >= 420, `${vw} px : visionneuse assez large (${larg})`);
-    // mode Discuter : colonne de gauche = 0,8 part sur 1,8
-    const W = vw - barre - menu - 46, colonne = (W - 22) * 0.8 / 1.8, bordD = menu + 26 + colonne + 22;
-    const largD = Math.min(600, (vw - menu - d1) * coef + d2);
-    assert.ok(gauche + largD <= bordD - 8, `${vw} px, Discuter : ${gauche + largD} > ${bordD}`);
-    assert.ok(largD >= 300, `${vw} px, Discuter : visionneuse assez large (${largD})`);
+test('coque : la visionneuse s’ouvre à droite et la page se resserre : la saisie n’est jamais dessous (901 à 1920 px)', () => {
+  assert.ok(html.includes('--doc-l:min(720px,44vw);'), 'largeur du panneau de droite');
+  assert.ok(CSS.includes('@media (min-width:901px){.visionneuse,html body .visionneuse{top:14px;bottom:14px;left:auto;right:14px;width:var(--doc-l)}body.doc-ouvert .page{padding-right:calc(var(--doc-l) + 28px)}'), 'panneau droit + page resserrée');
+  assert.ok(!html.includes('calc(100vw - 720px)') && !html.includes('body.discuter .visionneuse'), 'anciens calculs retirés');
+  assert.ok(JS.includes("document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden)"), 'la page sait quand la visionneuse est ouverte');
+  for (const vw of [901, 1000, 1180, 1280, 1366, 1440, 1920]) for (const barre of [0, 15]) {
+    const menu = vw <= 1180 ? 84 : 256, doc = Math.min(720, vw * 0.44);
+    const bordDiscussion = vw - barre - (doc + 28), gaucheDoc = vw - barre - 14 - doc;
+    assert.ok(gaucheDoc - bordDiscussion >= 12, `${vw} px : la visionneuse touche la discussion`);
+    assert.ok(bordDiscussion - menu >= 300, `${vw} px : discussion assez large (${bordDiscussion - menu})`);
+    assert.ok(doc >= 390, `${vw} px : visionneuse assez large (${doc})`);
   }
 });
 

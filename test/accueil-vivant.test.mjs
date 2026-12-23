@@ -56,6 +56,7 @@ test('accueil : visible seulement sur l’accueil, mise à jour seulement si vis
   assert.ok(bloc.includes("lesCartes.filter(c=>c.statut==='attente'&&!masques.has(c.module))"), 'seules les cartes visibles comptent');
   assert.ok(bloc.includes("mode('agents')"), 'Entrer au bureau');
   assert.ok(bloc.includes("$('#cartes')?.scrollIntoView"), 'Décider maintenant');
+  assert.ok(bloc.includes("$('#b21Decider').onclick=()=>mode('taches','valider')"), 'Décider maintenant ouvre Tâches > À valider');
   assert.ok(/catch\{\/\*/.test(bloc) && bloc.includes(".catch(()=>null)"), 'repli silencieux si le serveur ne répond pas');
 });
 
@@ -105,10 +106,11 @@ test('accueil : lisible sur le voile vert (PC et téléphone)', () => {
   assert.ok(css.includes('.accueil .b21-voile{background:linear-gradient(180deg,rgba(14,58,37,.9) 0,rgba(14,58,37,.7) 55%,rgba(14,58,37,0) 78%)}'));
 });
 
-test('accueil : écran moyen et mode Discuter, le texte ne touche plus les postes', () => {
+test('accueil : écran moyen, le texte ne touche plus les postes (la scène ne vit plus à côté de la discussion)', () => {
   const moyen = css.slice(css.indexOf('@media (min-width:901px) and (max-width:1180px){'));
-  const discuter = css.slice(css.indexOf('@media (min-width:901px){\n  body.discuter'));
-  for (const [z, p] of [[moyen, '.accueil '], [discuter, 'body.discuter .accueil ']]) {
+  // Léo collègue : la discussion et les pages ne s'affichent plus côte à côte → plus de règle « body.discuter .accueil »
+  assert.ok(!css.includes('body.discuter .accueil'), 'plus de scène resserrée à côté de la discussion');
+  for (const [z, p] of [[moyen, '.accueil ']]) {
     const bloc = z.slice(0, z.indexOf('\n}'));
     assert.ok(bloc.includes(`${p}.b21-texte{width:min(300px,40%)}`), `${p}: texte plus court`);
     assert.ok(bloc.includes(`${p}.b21-poste.p1{left:60%}`) && bloc.includes(`${p}.b21-poste.p2{left:71%}`) && bloc.includes(`${p}.b21-poste.p3{left:82%}`), `${p}: postes décalés`);
