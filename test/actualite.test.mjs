@@ -134,16 +134,15 @@ test('rechercheActualite : moteur « récent », 5 pages lues au plus, plus d’
   assert.ok(!urls.includes('https://c.exemple.org/vieux'), 'une page vieille à la lecture est écartée');
   assert.equal(urls[0], 'https://b.exemple.org/evolution', 'la date de la page passe avant celle du moteur, la plus récente d’abord');
   assert.equal(res.resultats[0].dateTexte, '22 décembre 2026');
-  const premierSansDate = res.resultats.findIndex(r => !r.dateTexte);
-  assert.ok(premierSansDate === -1 || res.resultats.slice(premierSansDate).every(r => !r.dateTexte), 'sans date : gardée, après les pages datées');
+  assert.ok(res.resultats.every(r => r.dateTexte), 'une page sans date est écartée');
   const datees = res.resultats.filter(r => r.date).map(r => r.date.getTime());
   assert.deepEqual(datees, [...datees].sort((x, y) => y - x), 'la plus récente d’abord');
   assert.ok(res.recentes >= 3);
   assert.ok(res.anciennes >= 2);
-  assert.ok(urls.includes('https://e.exemple.org/sans-date'), 'une page sans date lue est gardée');
+  assert.ok(!urls.includes('https://e.exemple.org/sans-date'), 'une page sans date lue est écartée');
+  assert.equal(res.sansDate, 1);
   const s = R.versSourcesActu(res);
   assert.match(s[0].extrait, /^\(publié le 22 décembre 2026\) /);
-  assert.match(s.at(-1).extrait, /^\(date non trouvée\) /);
 });
 
 test('rechercheActualite : jamais plus de 5 pages ouvertes', async () => {
@@ -214,7 +213,7 @@ test('repondreLibre : rien de récent → Léo le dit, sans appeler le cerveau',
   });
   assert.equal(appels, 0);
   assert.ok(r.texte.startsWith(A.RIEN_DE_RECENT));
-  assert.match(r.texte, /4 pages, mais elles ont toutes plus d’un mois/);
+  assert.match(r.texte, /J’ai écarté 4 pages de plus d’un mois/);
 });
 
 test('repondreLibre : action de Léo déjà comprise (actualitePermise: false) → pas de recherche d’actualité', async () => {
@@ -307,7 +306,8 @@ test('simplifier : mêmes faits, renvois renumérotés, sources gardées avec le
   assert.match(vu, /autonomes \[1\]/);
   assert.match(vu, /sorti \[2\]/);
   assert.match(vu, /enfant de 5 ans/);
-  assert.match(vu, /N’ajoute aucun fait/);
+  assert.match(vu, /n’ajoute aucun fait/);
+  assert.match(vu, /comparaison qui colle au sujet/);
   assert.equal(r.sources.length, 2);
   assert.equal(r.sources[1].image, 'https://a.exemple.org/i.jpg');
   assert.match(r.texte, /comme un enfant/);
@@ -428,4 +428,50 @@ test('relecture : les questions sur le PC ne partent pas sur le web ; le journal
     assert.ok(!A.estActualite(t, { maintenant: MAINTENANT }), t);
   assert.equal(S.versSourceChat({ titre: 't', url: 'https://news.google.com/rss/articles/x', journal: 'Le Journal' }, 1).site, 'Le Journal');
   assert.equal(S.versSourceChat({ titre: 't', url: 'https://a.org/x', journal: 'Faux' }, 1).site, 'a.org', 'le nom de journal ne sert que pour Google Actualités');
+});
+
+// ---------- Son essai bourse (23 déc.) : accents, sources hors sujet, vraie synthèse, pastilles ----------
+test('entités HTML : « &#224; » et « &amp;#232; » (encodé deux fois) redeviennent des lettres', () => {
+  assert.equal(S.entites('les valeurs &amp;#224; suivre le 21 d&amp;#233;cembre'), 'les valeurs à suivre le 21 décembre');
+  assert.equal(S.entites('&eacute;t&eacute; &#xE0; Paris &rsquo;'), 'été à Paris ’');
+  assert.equal(S.entites('&#0; &#55296; &inconnu;'), '&#0; &#55296; &inconnu;', 'rien d’invalide ni d’inconnu');
+  assert.equal(S.versSourceChat({ titre: 'Bourse : les valeurs &amp;#224; suivre', url: 'https://lerevenu.com/a' }, 1).titre, 'Bourse : les valeurs à suivre');
+  assert.equal(R.lireBingRss('<item><title>Boeing apr&amp;#232;s des contrats</title><link>https://a.org/b</link></item>')[0].titre, 'Boeing après des contrats');
+});
+
+test('estGuide : les guides et pages pub ne sont pas des nouvelles', () => {
+  for (const t of ['Les 7 avantages du PEA pour investir en Bourse', '10 conseils pour bien épargner', 'Comment investir en Bourse en 2027', 'Tout savoir sur le PEA', 'How to buy stocks', 'Qu’est-ce qu’une action ?'])
+    assert.ok(R.estGuide(t), t);
+  for (const t of ['Bourse : pourquoi les actions chinoises font partie des convictions d’AllianzGI pour 2027', 'Boeing décroche des contrats au Vietnam', 'Le CAC 40 termine en hausse de 1 %',
+    'Grève SNCF : tout savoir sur le mouvement de jeudi', 'Les 3 raisons de la chute du CAC 40 ce mardi', 'Nouvelle définition du viol adoptée par le Sénat', 'What is behind the Fed rate cut? Analysts weigh in', '5 things to know about the jobs report'])
+    assert.ok(!R.estGuide(t), t);
+  assert.equal(S.entites('titre &#8238;tset&#8236; &#127;'), 'titre  tset   ', 'inversion du sens d’écriture et contrôles remplacés par une espace');
+});
+
+test('rechercheActualite : guide et page hors sujet écartés, même datés', async () => {
+  const lues = [];
+  const res = await R.rechercheActualite('bourse Paris', { maintenant: MAINTENANT, lire: async url => { lues.push(url); return ''; },
+    moteur: async () => [
+      { titre: 'Les 7 avantages du PEA pour investir en Bourse', url: 'https://pub.exemple.org/pea', extrait: 'bourse', date: '2026-12-21' },
+      { titre: 'Recette de la galette', url: 'https://cuisine.exemple.org/galette', extrait: 'galette', date: '2026-12-21' },
+      { titre: 'Bourse de Paris : le CAC 40 finit en hausse', url: 'https://eco.exemple.org/cac', extrait: 'bourse paris', date: '2026-12-22' },
+    ] });
+  assert.ok(!lues.includes('https://pub.exemple.org/pea'), 'un guide n’est même pas ouvert');
+  assert.deepEqual(res.resultats.map(r => r.url), ['https://eco.exemple.org/cac']);
+});
+
+test('synthèse : l’essentiel, 3 points (ce qui se passe + pourquoi ça compte), à surveiller', () => {
+  const r = R.reglesActualite({ maintenant: MAINTENANT });
+  assert.match(r, /\*\*L’essentiel :\*\*/);
+  assert.match(r, /pourquoi ça compte/);
+  assert.match(r, /\*\*À surveiller :\*\*/);
+  assert.match(r, /Ne fais pas une liste de titres/);
+});
+
+test('tableau : sources en pastilles compactes, titre entier au survol, construites en textContent', async () => {
+  const fs = await import('node:fs');
+  const h = fs.readFileSync(new URL('../public/tableau.html', import.meta.url), 'utf8');
+  assert.match(h, /\.sources-leo li\{display:inline-flex;[^}]*border-radius:999px/);
+  assert.match(h, /\.sources-leo a\{[^}]*text-overflow:ellipsis/);
+  assert.match(h, /title:`\$\{s\.titre\} \(\$\{s\.site\}\)`/);
 });

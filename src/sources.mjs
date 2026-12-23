@@ -62,12 +62,30 @@ export function questionMonde(texte, { large = false } = {}) {
   return (large ? RE_LARGE : RE_SUJET).test(t) && !RE_LEO.test(t);
 }
 
+// Les entités HTML (« &#224; », « &eacute; », « &amp;#232; » encodé deux fois) redeviennent des lettres.
+// Le texte reste du texte : le tableau l'affiche avec textContent, jamais comme du HTML.
+const NOMMEES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', laquo: '«', raquo: '»', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”',
+  hellip: '…', ndash: '–', mdash: '—', eacute: 'é', egrave: 'è', ecirc: 'ê', euml: 'ë', agrave: 'à', acirc: 'â', ccedil: 'ç', ocirc: 'ô', ucirc: 'û',
+  ugrave: 'ù', icirc: 'î', iuml: 'ï', oelig: 'œ', euro: '€', Eacute: 'É', Egrave: 'È', Agrave: 'À', Ccedil: 'Ç' };
+export function entites(s) {
+  let t = String(s ?? '');
+  for (let i = 0; i < 3; i++) {
+    const avant = t;
+    t = t.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (m, c) => {
+      if (c[0] === '#') { const n = /^#x/i.test(c) ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10); if (!(n > 31 && n < 0x110000) || (n >= 0xd800 && n <= 0xdfff)) return m; return (n >= 127 && n <= 159) || (n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069) || n === 0x200e || n === 0x200f ? ' ' : String.fromCodePoint(n); } // caractères de contrôle et inversions du sens d'écriture : une espace
+      return NOMMEES[c] ?? NOMMEES[c.toLowerCase()] ?? m;
+    });
+    if (t === avant) break;
+  }
+  return t;
+}
+
 // Le nom du site, sans « www. » : « https://www.exemple.org/a » → « exemple.org ».
 export function site(url) { try { return new URL(url).hostname.replace(/^www\./i, '').replace(/\.$/, ''); } catch { return ''; } }
 
 // Format d'une source pour le chat : { n, titre, url, site } (toujours un lien déjà vérifié).
 // Après une redirection, url est l'adresse FINALE (celle qu'on a vraiment vérifiée) : le site montré est le bon.
-export function versSourceChat(r, n) { const image = imageSure(r?.image); if (image) noterImage(image); return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: nomJournal(r) || site(r.url), ...(image ? { image } : {}) }; }
+export function versSourceChat(r, n) { const image = imageSure(r?.image); if (image) noterImage(image); return { n, titre: entites(String(r?.titre || site(r?.url) || 'Source')).replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: nomJournal(r) || site(r.url), ...(image ? { image } : {}) }; }
 // Google Actualités : le lien passe par news.google.com ; on montre le nom du journal (balise <source> du flux).
 const nomJournal = r => (/(^|\.)news\.google\.com$/i.test(site(r?.url)) && r?.journal ? String(r.journal).replace(/\s+/g, ' ').trim().slice(0, 60) : '');
 // L'image d'aperçu d'un article (celle que le site donne pour les partages) : une adresse https publique, sinon rien.
