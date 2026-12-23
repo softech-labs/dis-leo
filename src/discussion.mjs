@@ -788,6 +788,13 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     let dernier = null; try { dernier = id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'lion') : null; } catch {}
     const relance = Routeur.ouiPourRelance(brut, dernier);
     if (relance) return repondreBrut(relance, { id, sansCartes });
+    // « Explique plus simplement » juste après une réponse sourcée : la même réponse, en mots simples (reflexion.mjs).
+    const Rf = await import('./reflexion.mjs');
+    if (Rf.veutPlusSimple(brut) && dernier?.sources?.length) {
+      if (!(await cerveauDispo())) return { texte: Rf.SIMPLE_SANS_CERVEAU, humeur: 'question', choix: ['Brancher un cerveau en ligne'] };
+      const simple = await Rf.simplifier(dernier).catch(e => { noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
+      if (simple) return { ...simple, comprisPar: 'cerveau' };
+    }
   }
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
   let apres = null, texteRouteur = '';

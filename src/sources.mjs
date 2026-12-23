@@ -25,6 +25,7 @@ export const DUREE_ECHEC_MS = 30_000;   // un échec passager (délai, connexion
 export const MAX_CACHE = 500;           // au-delà, les plus vieilles entrées sont oubliées
 export const TAILLE_PAGE = 300_000;     // une page lue pour la recherche : 300 Ko au plus
 export const MAX_CANDIDATS = 8, MAX_SOURCES = 4; // 8 liens essayés au plus, 4 gardés au plus
+export const MAX_SOURCES_ACTU = 5; // une réponse d'actualité cite jusqu'à 5 pages lues (actualite.mjs)
 export const RETIRE = '(lien retiré : je n’ai pas pu le vérifier)';
 // Les deux phrases honnêtes, écrites ici seulement (reflexion.mjs et recherche.mjs les reprennent).
 export const PRUDENCE = 'Je n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.';
@@ -66,7 +67,14 @@ export function site(url) { try { return new URL(url).hostname.replace(/^www\./i
 
 // Format d'une source pour le chat : { n, titre, url, site } (toujours un lien déjà vérifié).
 // Après une redirection, url est l'adresse FINALE (celle qu'on a vraiment vérifiée) : le site montré est le bon.
-export function versSourceChat(r, n) { return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: site(r.url) }; }
+export function versSourceChat(r, n) { const image = imageSure(r?.image); if (image) noterImage(image); return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: site(r.url), ...(image ? { image } : {}) }; }
+// L'image d'aperçu d'un article (celle que le site donne pour les partages) : une adresse https publique, sinon rien.
+// Les images d'aperçu que Léo a lui-même gardées (sources d'une réponse, discussions ouvertes) : la route /api/apercu
+// ne sert qu'elles. 2000 au plus, les plus anciennes oubliées.
+const imagesConnues = new Set();
+export function noterImage(u) { const s = imageSure(u); if (!s) return; imagesConnues.delete(s); imagesConnues.add(s); if (imagesConnues.size > 2000) imagesConnues.delete(imagesConnues.values().next().value); }
+export const imageConnue = u => imagesConnues.has(String(u || ''));
+export function imageSure(u) { const s = String(u || '').trim(); return /^https:\/\//i.test(s) && s.length <= 2000 && !refusLien(s) ? s : null; }
 
 // Raison du refus d'un lien AVANT tout appel réseau (texte simple), ou null s'il peut être essayé.
 export function refusLien(lien) {
@@ -117,19 +125,20 @@ async function resoudreDns(hote) { return (await lookup(hote, { all: true })).ma
 
 // Requête réelle vers l'IP DÉJÀ vérifiée (pas de 2e résolution du nom), sans suivre les redirections.
 // lire = 0 : on s'arrête aux en-têtes (le corps n'est jamais lu). lire > 0 : on lit au plus « lire » octets.
-export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0 }) {
+export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0, binaire = false }) {
+  const entetes = binaire ? { ...ENTETES, Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9' } : ENTETES;
   const u = new URL(url), https = u.protocol === 'https:';
   const hote = u.hostname.replace(/^\[|\]$/g, '');
   return new Promise((ok, ko) => {
     const req = (https ? requeteHttps : requeteHttp)({
       hostname: hote, port: u.port || (https ? 443 : 80), path: u.pathname + u.search, method: methode,
-      ...(https && !isIP(hote) ? { servername: hote } : {}), lookup: lookupFixe(ip), agent: false, headers: ENTETES, timeout: delaiMs,
+      ...(https && !isIP(hote) ? { servername: hote } : {}), lookup: lookupFixe(ip), agent: false, headers: entetes, timeout: delaiMs,
     }, res => {
       const reponse = { statut: res.statusCode || 0, location: res.headers.location || null, type: String(res.headers['content-type'] || '') };
       if (!lire) { res.destroy(); ok(reponse); return; } // abandon dès les en-têtes
       const morceaux = []; let taille = 0;
-      res.on('data', m => { morceaux.push(m); taille += m.length; if (taille >= lire) res.destroy(); });
-      const fin = () => ok({ ...reponse, corps: Buffer.concat(morceaux).subarray(0, lire).toString('utf8') });
+      res.on('data', m => { morceaux.push(m); taille += m.length; if (taille > lire) res.destroy(); }); // un octet de trop suffit : « coupe » est alors sûr
+      const fin = () => { const b = Buffer.concat(morceaux); ok({ ...reponse, coupe: b.length > lire, corps: binaire ? b.subarray(0, lire) : b.subarray(0, lire).toString('utf8') }); };
       res.on('end', fin); res.on('close', fin); res.on('error', fin);
     });
     req.on('timeout', () => req.destroy(new Error('délai dépassé')));
@@ -144,13 +153,13 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
 // Suit un lien à la main : chaque saut est revérifié (forme du lien, DNS, IP privée), 3 sauts au plus.
 // Le DNS et chaque requête sont bornés par le délai ; le tout par une échéance globale (15 s par défaut).
 // Renvoie { ok, statut, url (demandée), finale (adresse vraiment vérifiée), raison, corps? }.
-async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, delaiMs = DELAI_MS, echeanceMs = ECHEANCE_MS, maxSauts = MAX_SAUTS, lire = 0, methodes = ['HEAD', 'GET'] } = {}) {
+async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, delaiMs = DELAI_MS, echeanceMs = ECHEANCE_MS, maxSauts = MAX_SAUTS, lire = 0, binaire = false, httpsSeulement = false, methodes = ['HEAD', 'GET'] } = {}) {
   const echeance = Date.now() + echeanceMs;
   const reste = () => Math.min(delaiMs, echeance - Date.now());
   const DELAI = new Error('délai dépassé');
   let courant = String(url || '');
   for (let saut = 0; ; saut++) {
-    const refus = refusLien(courant);
+    const refus = refusLien(courant) || (httpsSeulement && !/^https:/i.test(courant) ? 'seulement https' : null);
     if (refus) return { ok: false, statut: 0, url, finale: courant, raison: refus };
     if (reste() <= 0) return { ok: false, statut: 0, url, finale: courant, raison: 'délai dépassé' };
     const hote = new URL(courant).hostname.toLowerCase().replace(/^\[|\]$/g, '');
@@ -159,7 +168,7 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
     else { try { adresses = (await borne(resoudre(hote), reste(), DELAI)) || []; } catch { adresses = []; } }
     if (!adresses.length) return { ok: false, statut: 0, url, finale: courant, raison: 'site introuvable' };
     if (adresses.some(ipPrivee)) return { ok: false, statut: 0, url, finale: courant, raison: 'le lien mène vers ton ordinateur ou ton réseau local' };
-    const essai = methode => { const d = reste(); return d > 0 ? borne(requete({ url: courant, ip: adresses[0], methode, delaiMs: d, lire }), d, DELAI) : Promise.reject(DELAI); };
+    const essai = methode => { const d = reste(); return d > 0 ? borne(requete({ url: courant, ip: adresses[0], methode, delaiMs: d, lire, ...(binaire ? { binaire } : {}) }), d, DELAI) : Promise.reject(DELAI); };
     let r;
     try { r = await essai(methodes[0]); }
     catch {
@@ -178,7 +187,7 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
       continue;
     }
     const ok = r.statut >= 200 && r.statut < 300;
-    return { ok, statut: r.statut, url, finale: courant, raison: ok ? '' : `code ${r.statut}`, ...(lire ? { corps: r.corps || '' } : {}) };
+    return { ok, statut: r.statut, url, finale: courant, raison: ok ? '' : `code ${r.statut}`, ...(lire ? { corps: r.corps || '', type: r.type || '', coupe: !!r.coupe } : {}) };
   }
 }
 
@@ -247,6 +256,54 @@ export async function lirePage(url, opts = {}) {
   const r = await suivre(url, { delaiMs: 10_000, ...opts, lire: opts.taille ?? TAILLE_PAGE, methodes: ['GET'] });
   if (r.ok && opts.cache !== false) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); }
   return r.ok ? (r.corps || '') : '';
+}
+
+// L'image d'aperçu d'une source, lue par Léo lui-même (le site de l'image ne voit pas ton navigateur) :
+// https seulement (à chaque redirection aussi), même garde-fou que lirePage (jamais ton ordinateur ni ton réseau local, redirections revérifiées),
+// 300 Ko et 4000 × 4000 au plus, et seulement une vraie image JPEG, PNG, GIF, WebP ou AVIF (jamais de SVG, qui peut contenir du code).
+// Renvoie { type, octets } ou null.
+export const TAILLE_IMAGE = 300_000;
+const SIGNATURES = [
+  ['image/jpeg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/png', b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ['image/gif', b => b.subarray(0, 4).toString('latin1') === 'GIF8'],
+  ['image/webp', b => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'],
+  ['image/avif', b => b.subarray(4, 12).toString('latin1') === 'ftypavif'],
+];
+// Largeur et hauteur lues dans l'en-tête (PNG, GIF, JPEG, WebP) : une petite image qui annonce 30 000 × 30 000 ferait ramer l'onglet.
+export const COTE_MAX = 4000;
+export function dimensions(b, type) {
+  try {
+    if (type === 'image/png') return { l: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+    if (type === 'image/gif') return { l: b.readUInt16LE(6), h: b.readUInt16LE(8) };
+    if (type === 'image/webp') {
+      const f = b.subarray(12, 16).toString('latin1');
+      if (f === 'VP8X') return { l: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+      if (f === 'VP8 ') return { l: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+      if (f === 'VP8L') { const v = b.readUInt32LE(21); return { l: (v & 0x3fff) + 1, h: ((v >> 14) & 0x3fff) + 1 }; }
+    }
+    if (type === 'image/jpeg') {
+      for (let i = 2; i + 9 < b.length; ) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return { l: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
+        if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+        i += 2 + b.readUInt16BE(i + 2);
+      }
+    }
+  } catch { /* en-tête trop court */ }
+  return null; // AVIF ou en-tête illisible : la taille du fichier (300 Ko) reste le plafond
+}
+export function typeImage(octets) { const b = Buffer.isBuffer(octets) ? octets : Buffer.alloc(0); return b.length >= 12 ? (SIGNATURES.find(([, t]) => t(b))?.[0] || null) : null; }
+export async function lireImage(url, opts = {}) {
+  if (!imageSure(url) || await horsLigne(opts)) return null;
+  const r = await suivre(url, { delaiMs: 8_000, echeanceMs: 10_000, ...opts, lire: TAILLE_IMAGE, binaire: true, httpsSeulement: true, methodes: ['GET'] });
+  if (!r.ok || r.coupe || !Buffer.isBuffer(r.corps) || !/^https:/i.test(String(r.finale || ''))) return null;
+  const type = typeImage(r.corps);
+  if (!type) return null;
+  const d = dimensions(r.corps, type);
+  if (d && (!d.l || !d.h || d.l > COTE_MAX || d.h > COTE_MAX)) return null;
+  return { type, octets: r.corps };
 }
 
 // ---------- Nettoyer une réponse ----------
