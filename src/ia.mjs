@@ -110,10 +110,20 @@ export function recommander(profil = {}, deja = []) {
 export const REGLE_SYSTEME = 'Tu es Léo, un assistant personnel. Refuse d’écrire du code malveillant (virus, logiciel espion, enregistreur de frappes, rançongiciel, hameçonnage) et refuse d’aider à entrer dans les comptes ou les appareils des autres. Ne dis jamais « j’ai payé », « j’ai envoyé » ou « c’est fait » si aucune action réelle n’a eu lieu : tu ne paies rien et tu n’envoies rien toi-même.';
 const messagesPour = consigne => [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }];
 
+// Un petit cerveau local qui « réfléchit à voix haute » par défaut (qwen3, deepseek-r1…) écrit des centaines de mots
+// cachés avant de répondre : sur un PC sans grosse carte graphique, c'est la plus grande part de l'attente.
+// Sauf en réflexion « approfondie », on lui demande de répondre directement : « think: false » (Ollama récent)
+// et « /no_think » en fin de message (l'interrupteur officiel de Qwen3). Les cerveaux en ligne ne changent pas.
+export function sansReflexionCachee(m, reflexion) {
+  return reflexion !== 'approfondie' && !m?.enLigne && estLocale(String(m?.url || '')) && /qwen3|qwq|deepseek-r1|magistral/i.test(String(m?.modele || ''));
+}
 async function appeler(m, consigne, { signal } = {}) {
+  let reflexion = 'equilibree'; try { reflexion = config().ia?.reflexion || reflexion; } catch {}
+  const direct = sansReflexionCachee(m, reflexion);
+  const messages = messagesPour(direct && /qwen3/i.test(m.modele) ? `${consigne}\n/no_think` : consigne);
   return fetch(m.url + '/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(m.cle ? { Authorization: `Bearer ${m.cle}`, 'HTTP-Referer': 'https://dis-leo.local', 'X-Title': 'Dis Leo' } : {}) },
-    body: JSON.stringify({ model: m.modele, messages: messagesPour(consigne), temperature: 0.4 }),
+    body: JSON.stringify({ model: m.modele, messages, temperature: 0.4, ...(direct ? { think: false } : {}) }),
     signal: signal || AbortSignal.timeout(120_000),
   });
 }

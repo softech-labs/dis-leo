@@ -28,8 +28,6 @@ import { debutPoli } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
 // « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
 const PAPOTE = /^\s*(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|yo|cc)\s*(?:l[ée]o)?[\s,!]*)?(?:quoi de neuf|(?:et )?[çc]a va|comment [çc]a va|comment tu vas|comment vas-tu|tu vas bien|la forme|what.?s up|how are you)(?:\s+(?:l[ée]o|toi))?\s*[?!.]*\s*$/iu;
-// Léo a compris à coup sûr une de ses actions (hors « ce que je sais faire » et l'aide) : pas une question d'actualité.
-const actionSure = c => c?.certitude === 'sur' && !['capacites', 'aide'].includes(c?.meilleure?.id);
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
 
 export function noterActivite(cle) {
@@ -800,7 +798,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   let apres = null, texteRouteur = '';
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
-    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents(), actualitePermise: !actionSure(c) })
+    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
       .catch(e => { noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
     if (libre?.action) {
       const r = await lancerActionChoisie(libre.action, message, chemin);
@@ -1175,7 +1173,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   let modeActif = null; try { modeActif = id ? (await import('./sessions.mjs')).conversation(id).mode : null; } catch {}
   const enRecherche = modeActif === 'rechercher' && t.length > 2 && !parleDeLeo(t) && (c.certitude !== 'sur' || ['capacites', 'aide'].includes(c.meilleure.id));
   // Une question d'actualité (actualite.mjs) part toujours chercher du récent, même sans point d'interrogation.
-  const actu = estActualite(t) && !actionSure(c);
+  const actu = estActualite(t);
   if (enRecherche || actu || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !actu && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');

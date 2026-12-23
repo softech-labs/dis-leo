@@ -12,7 +12,7 @@
         "Quand deux devs travaillent en parallèle, donne-leur des fichiers séparés et un worktree chacun, puis fusionne et relance tous les tests."
       ],
       "piege": "Renommer un fichier que d'autres programmes appellent déjà (démarrage auto, Claude Desktop) sans laisser de renvoi.",
-      "exemple": "« leo --version » et « node bin/mandat.mjs --version » affichent tous les deux « Dis Léo 0.4.0 »."
+      "exemple": "« leo --version » et « node bin/mandat.mjs --version » affichent tous les deux « Dis Léo 0.4.1 »."
     },
     {
       "agent": "leo-testeur",

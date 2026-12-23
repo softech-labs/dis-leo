@@ -361,3 +361,63 @@ test('liste blanche : seule une image montrée par Léo est servie par /api/aper
     assert.equal((await fetch(`${url}/api/apercu?j=${jeton}&u=${encodeURIComponent('https://inconnue.exemple.org/a.png')}`)).status, 404, 'pas un proxy ouvert');
   } finally { srv.close(); }
 });
+
+// ---------- Essai du 23 déc. : aiguillage, moteurs, lenteur ----------
+test('sa vraie phrase : « parle moi des nouveauté sur l’IA sur tout claude oupus 5.6 » cherche, avec le sujet seul', () => {
+  const t = 'parle moi des nouveauté sur l’IA sur tout claude oupus 5.6';
+  assert.ok(A.estActualite(t, { maintenant: MAINTENANT }));
+  assert.equal(A.requeteActualite(t), 'l’IA claude oupus 5.6');
+});
+
+test('discussion : l’actualité n’est plus bloquée par une action mal devinée (« sur sante », « sur attente »)', async () => {
+  const fs = await import('node:fs');
+  const d = fs.readFileSync(new URL('../src/discussion.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(d, /actionSure/);
+  assert.match(d, /const actu = estActualite\(t\);/);
+});
+
+test('lireGoogleRss : titres datés, seulement des liens news.google.com en https', () => {
+  const xml = `<rss><channel>
+    <item><title>Claude : une nouvelle version - Le Journal</title><link>https://news.google.com/rss/articles/CBMiAbc?oc=5</link><pubDate>Tue, 22 Dec 2026 08:00:00 GMT</pubDate><source url="https://journal.example">Le Journal</source></item>
+    <item><title>Piège</title><link>https://evil.example/x</link></item>
+    <item><title>Piège 2</title><link>http://news.google.com/rss/articles/x</link></item>
+  </channel></rss>`;
+  const l = R.lireGoogleRss(xml);
+  assert.equal(l.length, 1);
+  assert.equal(l[0].url, 'https://news.google.com/rss/articles/CBMiAbc?oc=5');
+  assert.match(l[0].extrait, /\(Le Journal\)$/);
+  assert.match(l[0].date, /22 Dec 2026/);
+});
+
+test('rechercheActualite : les deux formulations partent en même temps, une panne n’arrête pas l’autre', async () => {
+  let enCours = 0, max = 0;
+  const res = await R.rechercheActualite('IA parallèle', { maintenant: MAINTENANT, lire: async () => '',
+    moteur: async q => { enCours++; max = Math.max(max, enCours); await new Promise(ok => setTimeout(ok, 30)); enCours--; if (q.endsWith('actualités')) throw new Error('bloqué'); return [{ titre: 'IA parallèle', url: 'https://x.exemple.org/ia', extrait: 'IA', date: '2026-12-21' }]; } });
+  assert.equal(max, 2, 'en même temps');
+  assert.equal(res.resultats.length, 1);
+  assert.ok(!res.moteurEnPanne);
+});
+
+test('lenteur : un petit cerveau local qui réfléchit à voix haute répond directement (sauf réflexion approfondie)', async () => {
+  const { sansReflexionCachee } = await import('../src/ia.mjs');
+  const local = { url: 'http://127.0.0.1:11434/v1', modele: 'qwen3:4b' };
+  assert.ok(sansReflexionCachee(local, 'equilibree'));
+  assert.ok(!sansReflexionCachee(local, 'approfondie'));
+  assert.ok(!sansReflexionCachee({ ...local, modele: 'llama3.2:3b' }, 'equilibree'));
+  assert.ok(!sansReflexionCachee({ url: 'https://openrouter.ai/api/v1', modele: 'qwen/qwen3-30b', enLigne: true }, 'equilibree'), 'un cerveau en ligne ne change pas');
+});
+
+test('repondreLibre : une réponse d’actualité dit le temps de chaque étape, sans auto-relecture', async () => {
+  let opts = null;
+  const r = await repondreLibre({ message: 'quoi de neuf en IA ?', moi: '', guide: '', decisions: [], idSession: null, maintenant: MAINTENANT,
+    chercherActu: async () => RES_ACTU, rediger: async (c, o) => { opts = o; return '- 22 décembre 2026 : agents [1].'; }, verifier: tout });
+  assert.equal(opts?.critique, false);
+  assert.ok(Number.isFinite(r.durees.recherche) && Number.isFinite(r.durees.cerveau));
+});
+
+test('tableau : pas de relance du lion pendant une réponse ni dans les 5 minutes après un échange', async () => {
+  const fs = await import('node:fs');
+  const h = fs.readFileSync(new URL('../public/tableau.html', import.meta.url), 'utf8');
+  assert.match(h, /envoyer\.enRoute>0\|\|Date\.now\(\)-\(envoyer\.dernier\|\|0\)<300000\)return;dire\(r\.texte,r\.humeur\)/);
+  assert.match(h, /function montrerDurees/);
+});

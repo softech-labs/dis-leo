@@ -61,14 +61,15 @@ test('leo --version, -v, version : « Dis Léo x.y.z »', async () => {
   for (const arg of ['--version', '-v', 'version']) {
     const r = await lancer(LEO, [arg]);
     assert.equal(r.code, 0, r.err);
-    assert.equal(r.out.trim(), `Dis Léo ${VERSION}`);
+    assert.equal(r.out.trim().split('\n')[0], `Dis Léo ${VERSION}`);
+    assert.match(r.out, /Code du \d{1,2} \p{L}+ \d{4} à \d{1,2} h \d{2}/u, 'la date du code installé');
   }
 });
 
 test('Ancienne commande : bin/mandat.mjs donne la même chose que bin/leo.mjs', async () => {
   const r = await lancer(MANDAT, ['--version']);
   assert.equal(r.code, 0, r.err);
-  assert.equal(r.out.trim(), `Dis Léo ${VERSION}`);
+  assert.equal(r.out.trim().split('\n')[0], `Dis Léo ${VERSION}`);
   // Les connecteurs MCP déjà inscrits avec « …\bin\mandat.mjs mcp » marchent encore.
   const rep = await initialiser(MANDAT);
   assert.equal(rep.result.serverInfo.name, 'dis-leo');

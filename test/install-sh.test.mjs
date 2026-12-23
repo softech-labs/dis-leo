@@ -43,7 +43,7 @@ test('install.sh : installe, « leo version » marche, puis désinstalle en gard
   let r = lancer([], d);
   assert.equal(r.code, 0, r.sortie);
   assert.match(r.sortie, new RegExp(`Dis Léo ${VERSION.replace(/\./g, '\\.')} est installé`));
-  assert.equal(leoVersion(d.DISLEO_BIN).stdout.trim(), `Dis Léo ${VERSION}`);
+  assert.equal(leoVersion(d.DISLEO_BIN).stdout.trim().split('\n')[0], `Dis Léo ${VERSION}`);
   // Mise à jour : relancer remplace l'app, sans laisser de dossier provisoire.
   r = lancer([], d);
   assert.equal(r.code, 0, r.sortie);
@@ -71,7 +71,7 @@ test('install.sh : si la mise en place échoue, l’ancienne version est remise 
   assert.match(r.sortie, /l'ancienne version de Léo est remise en place/);
   assert.equal(readFileSync(join(app, 'MARQUE-ANCIENNE'), 'utf8'), 'ancienne');
   assert.deepEqual(readdirSync(join(d.DISLEO_DOSSIER, 'disleo')), ['app'], 'aucun reste provisoire');
-  assert.equal(leoVersion(d.DISLEO_BIN).stdout.trim(), `Dis Léo ${VERSION}`);
+  assert.equal(leoVersion(d.DISLEO_BIN).stdout.trim().split('\n')[0], `Dis Léo ${VERSION}`);
 });
 
 test('install.sh : les restes d’une installation coupée sont nettoyés (l’ancienne version remise si l’app manque)', { skip: sauter }, () => {

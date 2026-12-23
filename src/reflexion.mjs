@@ -102,8 +102,9 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   // Séance 28 : le cerveau peut choisir une action de Léo, seulement à la 1re passe et sans extraits web.
   const ids = new Set((Array.isArray(entree.actions) ? entree.actions : []).map(a => a.id));
   const peutAgir = ids.size > 0 && !web;
+  // Actualité : pas d'auto-relecture (elle doublait le temps ; les liens et renvois sont de toute façon revérifiés après).
   let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher, actions: peutAgir ? entree.actions : null }),
-    ...(peutAgir ? [{ critique: !!entree.critiqueRouteur }] : []));
+    ...(peutAgir ? [{ critique: !!entree.critiqueRouteur }] : entree.actualite ? [{ critique: false }] : []));
   if (!brut) return null;
   let o = lireOutils(brut, { max: BOUTONS_LUS, fiches: peutFiches(entree.mode) });
   const choisie = peutAgir ? o.actions.find(x => ids.has(x)) : null;
@@ -257,31 +258,36 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   // actualitePermise : false quand Léo a déjà compris à coup sûr une de ses actions (« santé du PC récemment ? »).
   const actu = actualitePermise && !SUR_MON_PC.test(message) && estActualite(message, maintenant ? { maintenant } : {});
   let actualite = '', resActu = null;
+  const durees = {}; // temps de chaque étape d'une réponse d'actualité (montré en petit sous la réponse)
   if (actu) {
     recherche = true;
     const R = await import('./recherche.mjs');
     chercherActu ??= async (q, o = {}) => R.rechercheActualite(q, { ...o, ...(maintenant ? { maintenant } : {}) });
+    const t0 = Date.now();
     try { resActu = await chercherActu(M.masquer(requeteActualite(message)), { langue: langue(message) }); } catch { resActu = null; }
-    if (!resActu?.resultats?.length) return { texte: R.texteSansActu(resActu), humeur: 'question' };
+    durees.recherche = Date.now() - t0;
+    if (!resActu?.resultats?.length) return { texte: R.texteSansActu(resActu), humeur: 'question', durees };
     sources = R.versSourcesActu(resActu);
     actualite = R.reglesActualite({ recentes: resActu.recentes ?? 0, ...(maintenant ? { maintenant } : {}) });
   } else {
     const auto = actions ? questionMonde(message) || (ACTU.test(sansAppel(message)) && !A_MOI.test(message) && !parleDeLeo(message)) : questionMonde(message, { large: true });
     if ((forcerRecherche || auto) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
   }
+  const t1 = Date.now();
   const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, critiqueRouteur, ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
+  if (actu) durees.cerveau = Date.now() - t1;
   if (!r) return null;
   // Actualité : le cerveau n'a cité aucune source (il a répondu de mémoire) → la liste datée des pages vérifiées, pas sa réponse.
   if (actu && !r.sources?.length) {
     const R = await import('./recherche.mjs');
     let ok = [];
     try { ok = nettoyerSources(await (verifier || verifierSources)(nettoyerSources(sources), { max: 5 }), 5); } catch { ok = []; }
-    if (!ok.length) return { texte: R.texteSansActu(resActu), humeur: 'question' };
+    if (!ok.length) return { texte: R.texteSansActu(resActu), humeur: 'question', durees };
     const f = finaliserReponse(R.listeActu(ok), ok, { rechercheFaite: true });
-    return { texte: f.texte, humeur: 'explique', ...(f.sources?.length ? { sources: f.sources, choix: [PLUS_SIMPLE] } : {}) };
+    return { texte: f.texte, humeur: 'explique', durees, ...(f.sources?.length ? { sources: f.sources, choix: [PLUS_SIMPLE] } : {}) };
   }
   // Actualité avec sources citées : le bouton « Explique plus simplement » (même contenu, mots simples).
-  if (actu) return { texte: r.texte, humeur: 'explique', choix: [...new Set([...r.choix.slice(0, 3), PLUS_SIMPLE])], sources: r.sources };
+  if (actu) return { texte: r.texte, humeur: 'explique', choix: [...new Set([...r.choix.slice(0, 3), PLUS_SIMPLE])], sources: r.sources, durees };
   // Séance 28 : le cerveau a choisi une action de Léo (discussion.mjs la lance avec ta phrase).
   if (r.action) return { action: r.action, texte: r.texte };
   // Mode rechercher : sans source vérifiée, Léo ne répond pas de mémoire (même si le cerveau a écrit quelque chose).

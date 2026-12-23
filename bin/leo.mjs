@@ -9,7 +9,7 @@ import { qualite } from '../src/reseau.mjs';
 import { stdio } from '../src/mcp.mjs';
 import { cleMcp } from '../src/serveur.mjs';
 import { economies } from '../src/outils.mjs';
-import { VERSION } from '../src/version.mjs';
+import { VERSION, texteVersion } from '../src/version.mjs';
 
 const [cmd = 'tableau', ...args] = process.argv.slice(2);
 
@@ -44,7 +44,7 @@ try {
   const voirVersion = ['--version', '-v', 'version'].includes(cmd);
   // crée config.json au premier lancement (pas pour version ni nettoyer-secrets, qui ne créent pas config.json)
   if (!voirVersion && cmd !== 'nettoyer-secrets') config();
-  if (voirVersion) console.log(`Dis Léo ${VERSION}`);
+  if (voirVersion) console.log(texteVersion());
   else if (cmd === 'tableau') {
     const port = Number(process.env.PORT) || 4747;
     // Léo tourne déjà (lancé au démarrage, ou dans une autre fenêtre) : on ouvre juste la page.

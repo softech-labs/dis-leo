@@ -928,6 +928,7 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 @media (max-width:560px){.sources-leo{max-width:100%}.sources-leo a{padding:4px 0}}
 @media (prefers-reduced-motion:reduce){.sources-leo{animation:none!important}}
 /* fin Séance 24 : sources vérifiées */
+.durees-leo{margin:-4px 0 10px;font-size:11.5px;color:var(--doux)}
 /* Séance 26 : cartes dans la bulle (couleurs du panneau : lisible en clair comme en sombre) */
 .carte-bulle{max-width:88%;margin:-2px 0 12px;padding:12px 14px;background:var(--surface2);color:var(--encre);border:1px solid var(--ligne);border-left:3px solid var(--vert);border-radius:16px;border-bottom-left-radius:5px;font-size:14px;line-height:1.4;overflow-wrap:anywhere;animation:cbEntree .4s var(--ressort) both}
 @keyframes cbEntree{from{opacity:0;transform:translateY(8px) scale(.985)}}
@@ -1479,6 +1480,10 @@ function relierRenvois(b,l){const par=new Map(l.map(s=>[String(s.n),s]));const t
   for(const m of morceaux){const s=/^\[(\d{1,2})\]$/.test(m)&&par.get(m.slice(1,-1));
     if(s){const a=el('a',{class:'renvoi',href:s.url,target:'_blank',rel:'noopener noreferrer',title:s.titre});a.textContent=m;b.append(a)}
     else if(m)b.append(document.createTextNode(m))}}
+// Le temps de chaque étape d'une réponse d'actualité (recherche, rédaction), en petit sous la réponse.
+function montrerDurees(d){if(!d||typeof d!=='object')return;const s=x=>Number.isFinite(x)&&x>=0?(x/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' s':null;
+  const parts=[s(d.recherche)&&`cherché en ${s(d.recherche)}`,s(d.cerveau)&&`rédigé en ${s(d.cerveau)}`].filter(Boolean);if(!parts.length)return;
+  const p=el('p',{class:'durees-leo'});p.textContent=parts.join(' · ');fil.append(p);fil.scrollTop=1e9}
 function poserSources(b,sources){const l=sourcesSures(sources);if(!l.length)return;relierRenvois(b,l);b.after(listeSources(l));fil.scrollTop=1e9}
 /* ---- fin Séance 24 sources ---- */
 /* ---- Séance 26 : cartes dans la bulle ---- */
@@ -1639,12 +1644,13 @@ async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){hum
 async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return false; // séance 26 : true seulement si le message est parti
   if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return false}
   if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();
-  humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
+  humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/nouveaut|actualit|quoi de neuf|derni[eè]res? nouvelles|r[ée]cemment|latest|news/i.test(m)?'Je cherche les nouvelles du mois et je lis les pages…':/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
   const corps={message:m,session:SESSION,pieces:pj.map(p=>p.id)};if(carte!=null)corps.carte=carte; // séance 26 : la carte de la bulle sur laquelle on a cliqué
-  let parti=true;const r=await api('discuter',corps).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
+  // Une réponse en route, ou un échange récent : la relance du lion (« Je n’ai pas cherché d’offres… ») attend (envoyer.enRoute, envoyer.dernier).
+  let parti=true;envoyer.enRoute=(envoyer.enRoute||0)+1;envoyer.dernier=Date.now();const r=await api('discuter',corps).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}}).finally(()=>{envoyer.enRoute=Math.max(0,(envoyer.enRoute||1)-1);envoyer.dernier=Date.now()});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
   if(parti)reglerMode(r.mode); // séance 27 : le mode de la discussion (absent = normal)
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
-  await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);
+  await rafraichir();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id)}
@@ -2983,7 +2989,7 @@ meteo('bonne');salut();setInterval(()=>{meteo();salut()},60000);
 placerLion();
 (async()=>{await rafraichir();if(SESSION)await ouvrirSession(SESSION);const r=await api('relance');setTimeout(async()=>{await dire(r.texte,r.humeur,r.carte,r.choix,r.guide);setTimeout(proposerNotifs,5000)},700);})();
 setInterval(rafraichir,3000);
-setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000)return;dire(r.texte,r.humeur);},60000);
+setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000||envoyer.enRoute>0||Date.now()-(envoyer.dernier||0)<300000)return;dire(r.texte,r.humeur);},60000);
 </script>
 <script src="/claude-bureau.js?v=5"></script>
 <script src="/claude-page.js?v=5"></script>
