@@ -236,6 +236,23 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
           return json(200, await vitrine.etatVitrine());
         } catch (e) { return json(400, { erreur: String(e?.message || 'Réglage refusé') }); }
       }
+      // Page « Tâches » : planifiées, en cours, à valider. Pause, reprise et suppression d'une routine par son id.
+      // La suppression exige { confirme: true } : la page demande confirmation avant.
+      if (u.pathname === '/api/taches' || u.pathname.startsWith('/api/taches/')) {
+        const T = await import('./taches.mjs');
+        if (u.pathname === '/api/taches') return req.method === 'GET' ? json(200, T.toutes()) : json(405, { erreur: 'Méthode refusée' });
+        const m = /^\/api\/taches\/routine\/([a-z0-9]{1,24})\/(pause|reprendre|supprimer)$/.exec(u.pathname);
+        if (!m) return json(404, { erreur: 'Introuvable' });
+        if (req.method !== 'POST') return json(405, { erreur: 'Méthode refusée' });
+        const R = await import('./modules/routines.mjs');
+        const [, idRoutine, action] = m;
+        if (action === 'supprimer') {
+          const b = await corps(req).catch(() => ({}));
+          if (b?.confirme !== true) return json(400, { erreur: 'Confirme d’abord la suppression.' });
+          if (!R.supprimerParId(idRoutine)) return json(404, { erreur: 'Routine introuvable.' });
+        } else if (!R.basculer(idRoutine, action === 'reprendre')) return json(404, { erreur: 'Routine introuvable.' });
+        return json(200, { ok: true, ...T.toutes() });
+      }
       if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {

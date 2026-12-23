@@ -20,7 +20,7 @@ import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
 import * as sante from './modules/sante.mjs';
 import { ajouterCartes } from './store.mjs';
-import { rapportNonLu as rapportRoutine } from './modules/routines.mjs';
+import { rapportNonLu as rapportRoutine, estDemandeRoutine } from './modules/routines.mjs';
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
@@ -293,9 +293,15 @@ Sur ton PC : ${m.verdict === 'local-conseille' ? 'ta machine est assez puissante
     if (/lance|maintenant|tout de suite/i.test(t) && l.length) { const r = await R.lancer(l[0]); return { texte: r.texte, humeur: 'joie' }; }
     if (/supprim|arr[eê]t|enl[eè]ve/i.test(t) && l.length) { const n = R.supprimer(l.find(r => t.toLowerCase().includes(r.nom.toLowerCase()))?.nom || l[0].nom); return { texte: n ? 'Routine supprimée.' : 'Je ne trouve pas cette routine.', humeur: 'explique' }; }
     if (/\d{1,2}\s*(h|:)|chaque|tous les|cr[ée]e|programme|ajoute/i.test(t)) {
-      const p = R.lirePhrase(t);
-      const [c] = ajouterCartes([R.proposer({ nom: /soir/i.test(t) ? 'Routine du soir' : 'Routine du matin', ...p })]);
-      return { texte: `Voilà ce que je programmerai : ${R.decrire({ nom: 'ta routine', ...p })} Dis oui sur la carte.`, carte: c?.id, humeur: 'explique' };
+      if (R.plafondAtteint()) return { texte: R.messagePlafond(), choix: ['Voir mes tâches'], humeur: 'explique' };
+      const p = R.lirePhrase(t), nom = R.nomDe(p);
+      const proposee = R.proposer({ nom, ...p });
+      // Même proposition déjà en attente : on remontre celle-là (ajouterCartes n'en fait pas de doublon).
+      const c = ajouterCartes([proposee])[0] || cartes().find(x => x.cle === proposee.cle && x.statut === 'attente');
+      const fois = R.prochaines({ ...p, actif: true }, 3).map(R.dateTexte);
+      // presentee : la carte Oui / Non s'affiche dans la bulle du chat. Rien n'est programmé sans ton oui.
+      return { texte: `Voilà ce que je programmerai : ${R.decrire({ nom, ...p })}${fois.length ? `\nProchaines fois : ${fois.join(', ')}.` : ''}\nÀ chaque fois, je prépare seulement (cartes et rapport) : je n’envoie, ne supprime, ne publie et ne paie rien. Dis oui sur la carte pour la programmer.`,
+        carte: c?.id, presentee: !!c, choix: ['Voir mes tâches'], humeur: 'explique' };
     }
     if (l.length) return { texte: `Tes routines :\n${l.map(r => '• ' + R.decrire(r)).join('\n')}\nDis « lance ma routine » pour la faire maintenant, ou « chaque matin à 8h : mails et offres » pour en créer une.`, humeur: 'explique' };
     const r = await preparer('routines');
@@ -700,6 +706,11 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     // Toute la phrase doit être la commande : « comment installer le moteur searxng https://… ? » reste une question.
     const m = /^\s*(?:(?:branche|utilise|mets)\s+)?(?:mon|ton|le)\s+moteur(?:\s+de\s+recherche)?\s+searxng\s*:?\s*(https?:\/\/[^\s"'<>]+)\s*[.!]?\s*$/iu.exec(brut);
     if (m) return brancherSearxng(m[1]);
+  }
+  // « Montre mes tâches », « Voir mes tâches » : un résumé court ; la page « Tâches » montre le détail.
+  {
+    const T = await import('./taches.mjs');
+    if (T.RE_TACHES.test(debutPoli(brut).reste)) return { texte: T.resumeTexte(), choix: ['Voir mes tâches'], humeur: 'explique' };
   }
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
   {
@@ -1118,7 +1129,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   { const pc = /^pi[eè]ce ([\w,-]+) : (.+)$/i.exec(brut.trim()); if (pc) return agirSurPiece(pc[1], pc[2]); }
   if (/zap+ier/i.test(brut)) return ACTIONS.zapier(brut);
   if (/\b(mcp|skills?)\b/i.test(brut) && /(test|v[ée]rifi|analys|examin|audit|utilis|branch|install)/i.test(brut) && !/de quoi as-tu besoin/i.test(brut)) return ACTIONS.atelier(brut, chemin);
-  if (/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut)) return ACTIONS.routine(brut);
+  if (/\broutines?\b|chaque (matin|jour|soir)|tous les (matins|jours|soirs)/i.test(brut) || estDemandeRoutine(brut)) return ACTIONS.routine(brut);
   if (/linked?in/i.test(brut)) return ACTIONS.linkedin(brut);
 
   // « Je suis graphiste », « je fais du montage » : Léo retient ton métier et t'équipe.
