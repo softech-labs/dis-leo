@@ -260,23 +260,52 @@ export const MOTEURS = [
   { nom: 'llama.cpp', url: 'http://127.0.0.1:8080/v1' },
 ];
 
+// Où écoute Ollama : 127.0.0.1:11434, ou le port choisi dans OLLAMA_HOST s'il pointe vers ton PC
+// (« 0.0.0.0:11500 », « :11500 », « http://localhost:11500 »…). Une adresse hors du PC n'est pas prise ici.
+export function adresseOllama(hote = process.env.OLLAMA_HOST) {
+  const defaut = MOTEURS[0].url;
+  let h = String(hote || '').trim();
+  if (!h) return defaut;
+  if (h.startsWith(':')) h = '0.0.0.0' + h;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(h)) h = 'http://' + h;
+  try {
+    const u = new URL(h); const nom = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (['0.0.0.0', '::', '127.0.0.1', 'localhost', '::1'].includes(nom)) return `http://127.0.0.1:${u.port || '11434'}/v1`;
+  } catch { /* adresse illisible : celle par défaut */ }
+  return defaut;
+}
+const moteursConnus = () => MOTEURS.map(m => (m.nom === 'Ollama' ? { ...m, url: adresseOllama() } : m));
+
+// Demande à un moteur la liste de ses modèles. null = il ne répond pas ; modeles vide = il tourne sans modèle.
+async function sonder(c, attente) {
+  try {
+    const r = await fetch(c.url + '/models', { signal: AbortSignal.timeout(attente) });
+    if (!r.ok) return null;
+    const modeles = ((await r.json()).data || []).map(x => x.id).filter(Boolean);
+    const { ia } = config();
+    const prefere = ia.modele && modeles.find(x => x.includes(ia.modele));
+    // Un moteur configuré hors de ton PC (autre adresse que 127.0.0.1 / localhost / ::1) est « en ligne ».
+    return { ...c, modeles, modele: prefere || modeles.find(x => /qwen/i.test(x)) || modeles[0], ...(estLocale(c.url) ? {} : { enLigne: true }) };
+  } catch { return null; /* pas lancé ou trop lent */ }
+}
+
+// Tous les moteurs de ton PC qui répondent maintenant (sans mémoire cache), avec ou sans modèle.
+// Sert à « vérifie mes cerveaux » : on regarde vraiment chacun, même si un cerveau en ligne passe en premier.
+export async function moteursLocaux({ attente = 4000 } = {}) {
+  const vus = await Promise.all(moteursConnus().map(c => sonder(c, attente)));
+  return vus.filter(Boolean);
+}
+
 let detecte = null;
-export async function moteurLocal({ force = false } = {}) {
+export async function moteurLocal({ force = false, attente = 1500 } = {}) {
   if (!force && detecte && Date.now() - detecte.t < 60_000) return detecte.m;
   const { ia } = config();
-  const candidats = ia.url ? [{ nom: ia.nom || 'moteur configuré', url: ia.url }, ...MOTEURS] : MOTEURS;
+  const tous = moteursConnus();
+  const candidats = ia.url ? [{ nom: ia.nom || 'moteur configuré', url: ia.url }, ...tous] : tous;
   let m = null;
   for (const c of candidats) {
-    try {
-      const r = await fetch(c.url + '/models', { signal: AbortSignal.timeout(700) });
-      if (!r.ok) continue;
-      const modeles = ((await r.json()).data || []).map(x => x.id);
-      if (!modeles.length) continue;
-      const prefere = ia.modele && modeles.find(x => x.includes(ia.modele));
-      // Un moteur configuré hors de ton PC (autre adresse que 127.0.0.1 / localhost / ::1) est « en ligne ».
-      m = { ...c, modeles, modele: prefere || modeles.find(x => /qwen/i.test(x)) || modeles[0], ...(estLocale(c.url) ? {} : { enLigne: true }) };
-      break;
-    } catch { /* pas lancé : suivant */ }
+    const s = await sonder(c, attente);
+    if (s?.modeles.length) { m = s; break; } // pas lancé, ou lancé sans modèle : suivant
   }
   detecte = { m, t: Date.now() };
   return m;
