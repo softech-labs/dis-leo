@@ -12,7 +12,7 @@ import { qualite } from './reseau.mjs';
 import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
-import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
+import { lirePage, verifierSources, finaliserReponse, entites, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
 import { dateDePage, imageDePage, lireDate, estRecente, dateFr, moisFr, moisEn, plusAncienne, RIEN_DE_RECENT, PLUS_SIMPLE } from './actualite.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
@@ -67,7 +67,7 @@ export async function rechercheLocale(question, { max = 10 } = {}) {
 }
 
 // ---------- Web ----------
-function decoder(s) { return s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
+function decoder(s) { return entites(String(s).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim(); }
 
 // recent : questions d'actualité (actualite.mjs). SearXNG en catégorie « actualités » du dernier mois, DuckDuckGo limité au
 // dernier mois, puis Bing Actualités et Google Actualités (flux RSS gratuits, datés). Pas de Wikipédia : une encyclopédie n'est pas une actualité.
@@ -257,7 +257,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
 // 1. Deux formulations : le sujet + « actualités » (« news » en anglais), le sujet + le mois et l'année (« l'IA décembre 2026 »), moteurs limités au dernier mois.
 // 2. Les 5 meilleurs résultats sont OUVERTS et lus (même garde-fou que lirePage, 15 secondes en tout au plus), 6 phrases utiles par page.
 // 3. Chaque page reçoit sa date de publication (la plus ancienne de celle de la page et de celle du moteur). Plus d'un mois : écartée.
-//    Sans date trouvée : gardée, après les pages datées, et marquée « date non trouvée ».
+//    Sans date trouvée, ou hors sujet (aucun mot du sujet), ou guide / page pub : écartée.
 // Renvoie le même format que rechercheWeb, plus recentes (pages de moins d'un mois) et anciennes (pages écartées).
 // moteur, lire, maintenant : remplaçables pour les tests.
 export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, moteur = moteurWeb, maintenant = new Date(), echeanceMs = ECHEANCE_MS, langue = 'fr' } = {}) {
@@ -284,8 +284,9 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
       }
     }
     if (pannes && !vus.size) return { mots, formulations, resultats: [], moteurEnPanne: true, t: Date.now() };
-    // Une page que le moteur date déjà de plus d'un mois n'est même pas ouverte.
-    const candidats = [...vus.values()].filter(r => !r.date || estRecente(r.date, maintenant)).sort((a, b) => b.score - a.score).slice(0, pages);
+    // Une page que le moteur date déjà de plus d'un mois n'est même pas ouverte, ni un guide ou une page pub
+    // (« Les 7 avantages du PEA », « Comment investir… ») : ce n'est pas une nouvelle.
+    const candidats = [...vus.values()].filter(r => (!r.date || estRecente(r.date, maintenant)) && !estGuide(r.titre)).sort((a, b) => b.score - a.score).slice(0, pages);
     let minuteur;
     const echeance = new Promise(ok => { minuteur = setTimeout(ok, echeanceMs); });
     await Promise.race([
@@ -299,15 +300,22 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
       })),
       echeance,
     ]).finally(() => clearTimeout(minuteur));
-    const recentes = candidats.filter(r => r.date && estRecente(r.date, maintenant)).sort((a, b) => b.date - a.date);
-    const sansDate = candidats.filter(r => !r.date);
+    // Gardées : les pages datées de moins d'un mois ET qui parlent du sujet (un mot du sujet dans le titre, l'extrait ou la page).
+    // Une page sans date est écartée : on ne peut pas dire qu'elle est récente.
+    const surLeSujet = r => !mots.length || pertinence(`${r.titre} ${r.extrait} ${(r.phrases || []).join(' ')}`, mots) > 0;
+    const recentes = candidats.filter(r => r.date && estRecente(r.date, maintenant) && surLeSujet(r)).sort((a, b) => b.date - a.date);
+    const sansDate = candidats.filter(r => !r.date).length;
     const anciennes = [...vus.values()].filter(r => r.date && !estRecente(r.date, maintenant)).length; // datées de plus d'un mois (par le moteur ou par la page)
-    const resultats = [...recentes, ...sansDate].map(r => ({ ...r, phrases: r.phrases || [], dateTexte: r.date ? dateFr(r.date) : null }));
-    return { mots, formulations, resultats, recentes: recentes.length, anciennes, actualite: true, t: Date.now() };
+    const resultats = recentes.map(r => ({ ...r, phrases: r.phrases || [], dateTexte: dateFr(r.date) }));
+    return { mots, formulations, resultats, recentes: recentes.length, anciennes, sansDate, actualite: true, t: Date.now() };
   });
   if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue }); }
   return res;
 }
+
+// Un titre de guide, de comparatif ou de page pub, pas une nouvelle.
+const RE_GUIDE = /^\s*(?:les |nos |top |the )?\d+\s+(?:avantages|conseils|astuces|raisons|choses|erreurs|meilleur(?:e)?s|façons|questions|étapes|tips|ways|reasons|best|things)(?![\p{L}])|(?<![\p{L}])(?:comment (?:bien )?(?:choisir|investir|ouvrir|faire|utiliser|devenir|gagner)|guide (?:complet|pratique|ultime|du débutant)|tout savoir sur|qu.est-ce qu(?:e|.un|.une)|définition|tutoriel|mode d.emploi|how to|beginner.s guide|what is)(?![\p{L}])/iu;
+export const estGuide = titre => RE_GUIDE.test(entites(String(titre || '')));
 
 // Une source datée pour le cerveau : « (publié le 15 décembre 2026) » ou « (date non trouvée) » devant l'extrait.
 export function versSourcesActu(res) {
@@ -318,7 +326,9 @@ export function versSourcesActu(res) {
 export function texteSansActu(res) {
   if (res?.horsLigne) return `${HORS_LIGNE_WEB} Pour une question d’actualité, je ne veux pas te répondre de mémoire : elle peut être dépassée.`;
   if (res?.moteurEnPanne) return MOTEUR_EN_PANNE;
-  return res?.anciennes ? `${RIEN_DE_RECENT}\n\nJ’ai bien trouvé ${res.anciennes} page${res.anciennes > 1 ? 's' : ''}, mais ${res.anciennes > 1 ? 'elles ont toutes' : 'elle a'} plus d’un mois.` : RIEN_DE_RECENT;
+  const vieilles = res?.anciennes || 0, sansDate = res?.sansDate || 0;
+  const detail = [vieilles ? `${vieilles} page${vieilles > 1 ? 's' : ''} de plus d’un mois` : '', sansDate ? `${sansDate} page${sansDate > 1 ? 's' : ''} sans date` : ''].filter(Boolean).join(' et ');
+  return detail ? `${RIEN_DE_RECENT}\n\nJ’ai écarté ${detail} : je ne peux pas te les donner comme des nouvelles.` : RIEN_DE_RECENT;
 }
 
 // Sans cerveau (ou s'il n'a cité aucune source) : la liste datée des pages lues, la plus récente d'abord.
@@ -329,9 +339,12 @@ export function listeActu(sources) {
 // La consigne d'actualité donnée au cerveau (synthèse ci-dessous et reflexion.mjs).
 export function reglesActualite({ maintenant = new Date(), recentes = 1 } = {}) {
   return `Question d’actualité. Nous sommes le ${dateFr(maintenant)}. Ta mémoire s’arrête à la date de ton entraînement : pour tout fait récent, appuie-toi UNIQUEMENT sur les résultats web, jamais sur ta mémoire.
-- Donne les faits les plus récents d’abord : 3 à 6 points courts, chacun avec sa date (telle qu’indiquée dans le résultat) et sa source [n].
-- Si un résultat n’a pas de date, écris « date non trouvée ».${recentes ? '' : '\n- Aucune de ces pages n’a une date sûre de moins d’un mois : dis-le en une phrase au début.'}
-- Termine par une phrase qui résume la tendance. Pas de question à la fin.
+Ne fais pas une liste de titres : explique, comme un journaliste qui fait le point pour un ami. Respecte cette forme :
+**L’essentiel :** une phrase qui dit ce qui se passe de plus important en ce moment sur le sujet.
+Puis 3 points (4 au plus), du plus important au moins important. Chaque point : ce qui s’est passé (avec sa date), puis pourquoi ça compte ou ce que ça change, en une ou deux phrases, et sa source [n].
+**À surveiller :** une phrase sur ce qui peut arriver ensuite, seulement si les résultats le disent.
+- Écarte un résultat qui ne parle pas vraiment du sujet de la question.
+- Pas de question à la fin.${recentes ? '' : '\n- Aucune de ces pages n’a une date sûre de moins d’un mois : dis-le dans « L’essentiel ».'}
 
 `;
 }

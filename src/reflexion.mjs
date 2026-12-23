@@ -168,10 +168,11 @@ export async function simplifier(dernier, { rediger } = {}) {
   const vers = new Map(sources.map((x, k) => [String(x.n), k + 1]));
   const avant = String(dernier.texte).replace(/\[(\d{1,2})\]/g, (m, n) => (vers.has(n) ? `[${vers.get(n)}]` : ''));
   rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', ...o });
-  const t = await rediger(`Réécris cette réponse pour un enfant de 5 ans, en français très simple.
-- Garde EXACTEMENT les mêmes faits, dans le même ordre, avec leurs renvois [1], [2]… N’ajoute aucun fait, aucun nom, aucun chiffre, aucune date qui n’est pas dans la réponse.
-- Phrases courtes, mots de tous les jours, explique les mots difficiles.
-- Ajoute UNE comparaison avec la vie de tous les jours (l’école, la cuisine, le marché, le foot…), présentée comme une image (« c’est un peu comme… »), pas comme un fait.
+  const t = await rediger(`Raconte cette réponse à un enfant de 5 ans. Ce n’est pas un résumé : c’est une vraie explication, comme un grand frère qui explique.
+- Commence par UNE phrase qui dit le plus important, avec des mots d’enfant.
+- Puis reprends chaque point, dans le même ordre, avec son renvoi [1], [2]… Phrases de 12 mots au plus. Remplace chaque mot difficile par ce qu’il veut dire (« une action, c’est un petit morceau d’une entreprise qu’on peut acheter »).
+- Mets UNE comparaison qui colle au sujet et qui aide à comprendre le point le plus important, placée juste après ce point (« C’est comme… »). Elle doit ressembler vraiment à ce qui se passe, pas être une image au hasard collée à la fin.
+- Garde exactement les mêmes faits : n’ajoute aucun fait, aucun nom, aucun chiffre, aucune date qui n’est pas dans la réponse.
 - N’écris aucun lien. Pas de question à la fin.
 
 La réponse à simplifier :
