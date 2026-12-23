@@ -14,8 +14,7 @@ import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
 import { rechercheWeb, rechercheLocale, synthese, rechercheActualite } from './recherche.mjs';
-import { estActualite, requeteActualite } from './actualite.mjs';
-const PAPOTE = /^\s*(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|yo|cc)\s*(?:l[ée]o)?[\s,!]*)?(?:quoi de neuf|(?:et )?[çc]a va|comment [çc]a va|comment tu vas|comment vas-tu|tu vas bien|la forme|what.?s up|how are you)(?:\s+(?:l[ée]o|toi))?\s*[?!.]*\s*$/iu;
+import { estActualite, requeteActualite, langue } from './actualite.mjs';
 import { questionMonde, parleDeLeo } from './sources.mjs';
 import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
@@ -27,6 +26,10 @@ import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { debutPoli } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
+// « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
+const PAPOTE = /^\s*(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|yo|cc)\s*(?:l[ée]o)?[\s,!]*)?(?:quoi de neuf|(?:et )?[çc]a va|comment [çc]a va|comment tu vas|comment vas-tu|tu vas bien|la forme|what.?s up|how are you)(?:\s+(?:l[ée]o|toi))?\s*[?!.]*\s*$/iu;
+// Léo a compris à coup sûr une de ses actions (hors « ce que je sais faire » et l'aide) : pas une question d'actualité.
+const actionSure = c => c?.certitude === 'sur' && !['capacites', 'aide'].includes(c?.meilleure?.id);
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
 
 export function noterActivite(cle) {
@@ -790,7 +793,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   let apres = null, texteRouteur = '';
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
-    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
+    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents(), actualitePermise: !actionSure(c) })
       .catch(e => { noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
     if (libre?.action) {
       const r = await lancerActionChoisie(libre.action, message, chemin);
@@ -1156,7 +1159,6 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
   const t = String(message || '').trim();
   const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t) && !PAPOTE.test(t);
-  // « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
   // Séance 24 : une question sur le monde (prix, tarif, coût, horaires, météo, taux, lien officiel) part chercher
   // des sources vérifiées, même si elle a été comprise comme « ce que Léo sait faire ». « Aujourd'hui » ou
   // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
@@ -1166,7 +1168,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   let modeActif = null; try { modeActif = id ? (await import('./sessions.mjs')).conversation(id).mode : null; } catch {}
   const enRecherche = modeActif === 'rechercher' && t.length > 2 && !parleDeLeo(t) && (c.certitude !== 'sur' || ['capacites', 'aide'].includes(c.meilleure.id));
   // Une question d'actualité (actualite.mjs) part toujours chercher du récent, même sans point d'interrogation.
-  const actu = estActualite(t);
+  const actu = estActualite(t) && !actionSure(c);
   if (enRecherche || actu || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !actu && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
@@ -1180,16 +1182,17 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // il répond quand même et dit clairement que ce n'est pas vérifié (reflexion.mjs), au lieu d'une impasse.
     const dispo = !sansRelance && await cerveauDispo(); // « auto » sans cerveau trouvé compte comme « pas de cerveau »
     if (dispo) {
-      const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true })
+      const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true, actualitePermise: actu })
         .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
       if (libre && !libre.vide) return libre;
     }
     // Actualité : le sujet seul part au moteur (sans « quoi de neuf », « ces derniers temps »), 5 pages lues et datées.
-    const r = actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t))) : await rechercheWeb(requete);
+    const r = actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t)), { langue: langue(t) }) : await rechercheWeb(requete);
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
     const s = await synthese(requete, r, { autorises: [requete] });
     if (s.sources?.length) return { ...s, humeur: 'explique' };
+    if (r.actualite) return { texte: s.texte, humeur: 'question' }; // « rien de récent » : pas de « je te répondrai quand même »
     const sansCerveau = apres === 'panne' ? ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).'
       : apres === 'vide' ? ' Mon cerveau n’a pas trouvé de réponse fiable non plus.'
       : apres === 'regle' ? (texteRouteur ? `\n\n${texteRouteur}` : '')

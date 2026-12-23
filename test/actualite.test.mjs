@@ -25,6 +25,8 @@ const OUI = [
   "que s'est-il passé en Ukraine cette semaine", 'quelle est la dernière version de Node.js ?',
   'qui est le président du Cameroun actuellement ?', 'actualité football', 'résume l’actualité tech',
   "je veux savoir les nouveautés d'Ollama", 'quels modèles sont sortis en 2026 ?', 'cours du bitcoin aujourd’hui ?',
+  'que se passe-t-il aujourd’hui au Cameroun ?', 'y a-t-il eu un séisme aujourd’hui ?', 'tu sais ce qui s’est passé hier à Douala ?',
+  'peux-tu me dire les dernières nouvelles de l’IA ?', 'super, et quoi de neuf en IA ?', 'actualités sur l’IA',
 ];
 const NON = [
   'salut, quoi de neuf ?', 'quoi de neuf pour toi ?', 'comment tu vas aujourd’hui ?', 'quoi de neuf dans mes mails ?',
@@ -32,6 +34,13 @@ const NON = [
   'explique-moi les fractions', 'je suis fatigué ce soir', 'merci', 'tu fais quoi maintenant ?', 'combien tu coûtes ?',
   'ouvre le dossier téléchargements', 'c’est quoi une API ?', 'la dernière fois tu m’as aidé', 'quoi de neuf sur ton tableau ?',
   'dis moi un peu ce qui m attend sur le tableau aujourd hui', 'quels sont mes rappels de cette semaine ?', 'quoi de neuf Léo ?',
+  // relevés par la relecture : actions de Léo, ses propres affaires, questions sur Léo, bavardage, une année seule
+  'quoi de neuf aujourd’hui ?', 'santé du pc récemment ?', 'liste les fichiers récents', 'vide la corbeille cette semaine',
+  'mets à jour Léo vers la dernière version', 'exporte le rapport 2026', 'qu’est-ce que j’ai dépensé ce mois-ci ?',
+  'combien ai-je gagné cette année ?', 'dépenses de ce mois', 'qu’est-ce que tu as fait récemment ?', 'quelles sont tes dernières nouveautés ?',
+  'quoi de neuf de ton côté ?', 'quoi de neuf avec toi ?', 'dernière version de Léo ?', 'dernière mise à jour de Léo ?',
+  'bonjour, il fait beau aujourd’hui ?', 'ça va aujourd’hui ?', 'merci pour les infos récentes', 'super, c’est récent',
+  'hey quoi de neuf ce matin ?', 'quelle heure est-il maintenant ?', 'quel jour sommes-nous aujourd’hui ?', 'compte de résultat 2025', 'le film 2026 de Nolan',
 ];
 
 test('estActualite : les questions d’actualité, en français et en anglais', () => {
@@ -55,11 +64,21 @@ test('dateDePage : meta, JSON-LD, <time>, adresse datée ; jamais une date du fu
   assert.equal(d('<meta content="2026-12-15T08:00:00Z" property="article:published_time">'), '2026-12-15');
   assert.equal(d('<meta name="date" content="2026-12-01">'), '2026-12-01');
   assert.equal(d('<script type="application/ld+json">{"datePublished": "2026-11-30T10:00:00+01:00"}</script>'), '2026-11-30');
-  assert.equal(d('<p><time datetime="2026-12-20">20 déc.</time></p>'), '2026-12-20');
+  assert.equal(d('<article><p><time datetime="2026-12-20">20 déc.</time></p></article>'), '2026-12-20');
+  assert.equal(d('<header><time datetime="2026-12-23">horloge</time></header><p>vieux</p>'), null, '<time> hors <article> : souvent l’horloge du jour');
+  assert.equal(d('<meta name="date" content="2026-12-22"><meta property="article:published_time" content="2025-01-10">'), '2025-01-10', 'la date de publication passe avant la date générique');
   assert.equal(d('<p>rien</p>', 'https://exemple.org/2026/12/18/ia-nouveau-modele'), '2026-12-18');
   assert.equal(d('<meta property="article:modified_time" content="2026-12-22">'), null, 'une mise à jour ne rajeunit pas une page');
   assert.equal(d('<meta name="date" content="2031-01-01">'), null, 'une date du futur est ignorée');
   assert.equal(d('<meta name="date" content="pas une date">'), null);
+});
+
+test('plusAncienne et langue', () => {
+  assert.equal(A.plusAncienne(new Date('2026-12-20'), new Date('2025-01-01')).getFullYear(), 2025);
+  assert.equal(A.plusAncienne(null, new Date('2026-12-20')).getDate(), 20);
+  assert.equal(A.langue("what's new in AI lately?"), 'en');
+  assert.equal(A.langue('quoi de neuf en IA ?'), 'fr');
+  assert.equal(A.requeteActualite('actualités sur l’IA'), 'l’IA', '« actualités » n’est pas répété dans la requête');
 });
 
 test('estRecente : moins d’un mois', () => {
@@ -78,6 +97,9 @@ test('lireBingRss : adresse réelle de l’article, date gardée, liens Bing et 
   assert.equal(l.length, 1);
   assert.equal(l[0].url, 'https://exemple.org/ia/modele');
   assert.match(l[0].date, /21 Dec 2026/);
+  const debut = Date.now();
+  assert.deepEqual(R.lireBingRss('<item><title>x'.repeat(30_000)), [], 'un flux piégé (sans fin d’article) ne bloque rien');
+  assert.ok(Date.now() - debut < 500, 'lu vite');
 });
 
 // Un faux moteur : 6 résultats, dont un que le moteur date de 2025 et une page qui se révèle vieille à la lecture.
@@ -129,6 +151,12 @@ test('rechercheActualite : jamais plus de 5 pages ouvertes', async () => {
   const dix = Array.from({ length: 10 }, (_, k) => ({ titre: `IA page ${k}`, url: `https://p${k}.exemple.org/ia`, extrait: 'IA' }));
   await R.rechercheActualite('IA limite', { maintenant: MAINTENANT, moteur: async () => dix, lire: async url => { lues.push(url); return ''; } });
   assert.equal(lues.length, 5);
+});
+
+test('rechercheActualite : une question en anglais cherche en anglais', async () => {
+  const vus = [];
+  await R.rechercheActualite('AI', { maintenant: MAINTENANT, langue: 'en', moteur: async q => { vus.push(q); return []; }, lire: async () => '' });
+  assert.deepEqual(vus, ['AI news', 'AI December 2026']);
 });
 
 test('rechercheActualite : tous les moteurs en panne → « pas pu chercher », pas « rien trouvé »', async () => {
@@ -185,7 +213,15 @@ test('repondreLibre : rien de récent → Léo le dit, sans appeler le cerveau',
     verifier: tout,
   });
   assert.equal(appels, 0);
-  assert.equal(r.texte, A.RIEN_DE_RECENT);
+  assert.ok(r.texte.startsWith(A.RIEN_DE_RECENT));
+  assert.match(r.texte, /4 pages, mais elles ont toutes plus d’un mois/);
+});
+
+test('repondreLibre : action de Léo déjà comprise (actualitePermise: false) → pas de recherche d’actualité', async () => {
+  let actu = 0;
+  await repondreLibre({ message: 'santé du pc ces derniers jours ?', moi: '', guide: '', decisions: [], idSession: null, actualitePermise: false,
+    chercherActu: async () => { actu++; return RES_ACTU; }, chercher: async () => [], rediger: async () => 'ACTION: sante', verifier: tout, actions: [{ id: 'sante', quand: 'santé du PC' }] });
+  assert.equal(actu, 0);
 });
 
 test('repondreLibre : une question ordinaire ne passe pas par la recherche d’actualité', async () => {
@@ -208,4 +244,6 @@ test('synthese (sans cerveau) : une liste datée de 5 sources au plus, ou « rie
   assert.equal(s.sources.length, 2);
   const vide = await R.synthese('quoi de neuf en IA', { actualite: true, resultats: [] }, { verifier: tout });
   assert.equal(vide.texte, A.RIEN_DE_RECENT);
+  const sansDate = await R.synthese('quoi de neuf en IA', { actualite: true, recentes: 0, resultats: [{ titre: 'Page IA', url: 'https://x.exemple.org/ia', dateTexte: null, phrases: ['Une phrase.'] }] }, { verifier: tout });
+  assert.match(sansDate.texte, /\[1\] \(date non trouvée\) Page IA/);
 });

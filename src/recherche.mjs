@@ -13,7 +13,7 @@ import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
 import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
-import { dateDePage, lireDate, estRecente, dateFr, moisFr, RIEN_DE_RECENT } from './actualite.mjs';
+import { dateDePage, lireDate, estRecente, dateFr, moisFr, moisEn, plusAncienne, RIEN_DE_RECENT } from './actualite.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -143,15 +143,20 @@ const MOTEURS_GRATUITS = [
 // Bing Actualités en RSS (gratuit, sans clé) : chaque article a sa date. Le lien passe par un renvoi de Bing
 // (…apiclick.aspx?…&url=…) : on garde l'adresse de l'article lui-même, et seulement une adresse http(s).
 export function lireBingRss(xml) {
+  const x = String(xml).slice(0, 300_000); // 300 Ko au plus, comme une page lue
   const out = [];
-  for (const m of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
-    const champ = k => { const v = new RegExp(`<${k}>([\\s\\S]*?)<\\/${k}>`, 'i').exec(m[1])?.[1] || ''; return v.replace(/^<!\[CDATA\[|\]\]>$/g, ''); };
+  for (let i = x.indexOf('<item>'); i >= 0 && out.length < 12; ) {
+    const fin = x.indexOf('</item>', i);
+    if (fin < 0) break;
+    const bloc = x.slice(i + 6, fin);
+    i = x.indexOf('<item>', fin);
+    const champ = k => { const a = bloc.indexOf(`<${k}>`), b = bloc.indexOf(`</${k}>`); return a >= 0 && b > a ? bloc.slice(a + k.length + 2, b).replace(/^<!\[CDATA\[|\]\]>$/g, '') : ''; };
     let url = decoder(champ('link'));
     const cible = /[?&]url=([^&]+)/i.exec(url); if (cible) { try { url = decodeURIComponent(cible[1]); } catch { continue; } }
     let h; try { h = new URL(url).hostname; } catch { continue; }
     if (!/^https?:\/\//i.test(url) || /(^|\.)bing\.com$/i.test(h)) continue;
-    out.push({ titre: decoder(champ('title')), url, extrait: decoder(champ('description')), ...(champ('pubDate') ? { date: decoder(champ('pubDate')) } : {}) });
-    if (out.length >= 12) break;
+    const date = decoder(champ('pubDate'));
+    out.push({ titre: decoder(champ('title')), url, extrait: decoder(champ('description')), ...(date ? { date } : {}) });
   }
   return out;
 }
@@ -215,18 +220,18 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
 }
 
 // Questions d'actualité (actualite.mjs) : la recherche passe d'office, sans laisser le choix au cerveau.
-// 1. Deux formulations : le sujet + « actualités », le sujet + le mois et l'année (« l'IA décembre 2026 »), moteurs limités au dernier mois.
+// 1. Deux formulations : le sujet + « actualités » (« news » en anglais), le sujet + le mois et l'année (« l'IA décembre 2026 »), moteurs limités au dernier mois.
 // 2. Les 5 meilleurs résultats sont OUVERTS et lus (même garde-fou que lirePage, 15 secondes en tout au plus), 6 phrases utiles par page.
-// 3. Chaque page reçoit sa date de publication (la page d'abord, sinon celle du moteur). Plus d'un mois : écartée.
+// 3. Chaque page reçoit sa date de publication (la plus ancienne de celle de la page et de celle du moteur). Plus d'un mois : écartée.
 //    Sans date trouvée : gardée, après les pages datées, et marquée « date non trouvée ».
 // Renvoie le même format que rechercheWeb, plus recentes (pages de moins d'un mois) et anciennes (pages écartées).
 // moteur, lire, maintenant : remplaçables pour les tests.
-export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, moteur = moteurWeb, maintenant = new Date(), echeanceMs = ECHEANCE_MS } = {}) {
+export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, moteur = moteurWeb, maintenant = new Date(), echeanceMs = ECHEANCE_MS, langue = 'fr' } = {}) {
   const mots = motsCles(sujet);
   if ((await qualite()) === 'hors-ligne') return { horsLigne: true, actualite: true, mots, resultats: [], local: await rechercheLocale(sujet) };
-  const cle = `actu:${mots.join(' ')}:${moisFr(maintenant)}`;
+  const cle = `actu:${langue}:${mots.join(' ')}:${moisFr(maintenant)}`;
   const res = await enCache(cle, 600_000, async () => {
-    const formulations = [...new Set([`${sujet} actualités`, `${sujet} ${moisFr(maintenant)}`])];
+    const formulations = langue === 'en' ? [`${sujet} news`, `${sujet} ${moisEn(maintenant)}`] : [`${sujet} actualités`, `${sujet} ${moisFr(maintenant)}`];
     const vus = new Map();
     let pannes = 0;
     for (const q of formulations) {
@@ -252,7 +257,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
         try {
           const html = await lire(r.url, { echeanceMs });
           r.phrases = html ? extrairePhrases(html, mots, 6) : [];
-          r.date = dateDePage(html, r.url, maintenant) || r.date;
+          r.date = plusAncienne(dateDePage(html, r.url, maintenant), r.date); // la plus ancienne des deux : la plus prudente
         } catch { r.phrases = []; }
       })),
       echeance,
@@ -263,7 +268,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
     const resultats = [...recentes, ...sansDate].map(r => ({ ...r, phrases: r.phrases || [], dateTexte: r.date ? dateFr(r.date) : null }));
     return { mots, formulations, resultats, recentes: recentes.length, anciennes, actualite: true, t: Date.now() };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs }); }
+  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue }); }
   return res;
 }
 
@@ -276,12 +281,12 @@ export function versSourcesActu(res) {
 export function texteSansActu(res) {
   if (res?.horsLigne) return `${HORS_LIGNE_WEB} Pour une question d’actualité, je ne veux pas te répondre de mémoire : elle peut être dépassée.`;
   if (res?.moteurEnPanne) return MOTEUR_EN_PANNE;
-  return RIEN_DE_RECENT;
+  return res?.anciennes ? `${RIEN_DE_RECENT}\n\nJ’ai bien trouvé ${res.anciennes} page${res.anciennes > 1 ? 's' : ''}, mais ${res.anciennes > 1 ? 'elles ont toutes' : 'elle a'} plus d’un mois.` : RIEN_DE_RECENT;
 }
 
 // Sans cerveau (ou s'il n'a cité aucune source) : la liste datée des pages lues, la plus récente d'abord.
 export function listeActu(sources) {
-  return `Voici les nouvelles les plus récentes que j’ai lues (liens vérifiés) :\n${sources.map((r, i) => `[${i + 1}] ${r.date ? `${r.date} : ` : ''}${r.titre}\n${String(r.extrait || '').replace(/^\((?:publié le [^)]*|date non trouvée)\)\s*/, '').slice(0, 260)}`).join('\n\n')}`;
+  return `Voici les nouvelles les plus récentes que j’ai lues (liens vérifiés) :\n${sources.map((r, i) => `[${i + 1}] ${r.date ? `${r.date} : ` : '(date non trouvée) '}${r.titre}\n${String(r.extrait || '').replace(/^\((?:publié le [^)]*|date non trouvée)\)\s*/, '').slice(0, 260)}`).join('\n\n')}`;
 }
 
 // La consigne d'actualité donnée au cerveau (synthèse ci-dessous et reflexion.mjs).

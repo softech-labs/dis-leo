@@ -19,7 +19,7 @@
 
 import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
 import { verifierSources, finaliserReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
-import { estActualite, requeteActualite } from './actualite.mjs';
+import { estActualite, requeteActualite, langue } from './actualite.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -174,7 +174,7 @@ async function guidePour(message, mode = null) {
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | { action, texte } (séance 28 : avec actions, il a choisi une action de Léo)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, verifier, maintenant } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, verifier, maintenant, actualitePermise = true } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', ...o });
   // Séance 28 : l'appel « routeur » (avec les actions) se fait sans auto-critique, sauf en réflexion approfondie
@@ -206,13 +206,14 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   // (il garde l'outil CHERCHER). Des extraits web dans le contexte empêcheraient toute action.
   // Question d'actualité (actualite.mjs) : la recherche passe d'office, AVANT le cerveau, et il n'a pas le choix :
   // 5 pages lues et datées, plus d'un mois écartées. Rien de lisible → Léo le dit, sans réponse de mémoire.
-  const actu = !SUR_MON_PC.test(message) && estActualite(message, maintenant ? { maintenant } : {});
+  // actualitePermise : false quand Léo a déjà compris à coup sûr une de ses actions (« santé du PC récemment ? »).
+  const actu = actualitePermise && !SUR_MON_PC.test(message) && estActualite(message, maintenant ? { maintenant } : {});
   let actualite = '', resActu = null;
   if (actu) {
     recherche = true;
     const R = await import('./recherche.mjs');
-    chercherActu ??= async q => R.rechercheActualite(q, maintenant ? { maintenant } : {});
-    try { resActu = await chercherActu(M.masquer(requeteActualite(message))); } catch { resActu = null; }
+    chercherActu ??= async (q, o = {}) => R.rechercheActualite(q, { ...o, ...(maintenant ? { maintenant } : {}) });
+    try { resActu = await chercherActu(M.masquer(requeteActualite(message)), { langue: langue(message) }); } catch { resActu = null; }
     if (!resActu?.resultats?.length) return { texte: R.texteSansActu(resActu), humeur: 'question' };
     sources = R.versSourcesActu(resActu);
     actualite = R.reglesActualite({ recentes: resActu.recentes ?? 0, ...(maintenant ? { maintenant } : {}) });
