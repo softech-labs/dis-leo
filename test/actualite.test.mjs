@@ -442,8 +442,10 @@ test('entités HTML : « &#224; » et « &amp;#232; » (encodé deux fois) redev
 test('estGuide : les guides et pages pub ne sont pas des nouvelles', () => {
   for (const t of ['Les 7 avantages du PEA pour investir en Bourse', '10 conseils pour bien épargner', 'Comment investir en Bourse en 2027', 'Tout savoir sur le PEA', 'How to buy stocks', 'Qu’est-ce qu’une action ?'])
     assert.ok(R.estGuide(t), t);
-  for (const t of ['Bourse : pourquoi les actions chinoises font partie des convictions d’AllianzGI pour 2027', 'Boeing décroche des contrats au Vietnam', 'Le CAC 40 termine en hausse de 1 %'])
+  for (const t of ['Bourse : pourquoi les actions chinoises font partie des convictions d’AllianzGI pour 2027', 'Boeing décroche des contrats au Vietnam', 'Le CAC 40 termine en hausse de 1 %',
+    'Grève SNCF : tout savoir sur le mouvement de jeudi', 'Les 3 raisons de la chute du CAC 40 ce mardi', 'Nouvelle définition du viol adoptée par le Sénat', 'What is behind the Fed rate cut? Analysts weigh in', '5 things to know about the jobs report'])
     assert.ok(!R.estGuide(t), t);
+  assert.equal(S.entites('titre &#8238;tset&#8236; &#127;'), 'titre  tset   ', 'inversion du sens d’écriture et contrôles remplacés par une espace');
 });
 
 test('rechercheActualite : guide et page hors sujet écartés, même datés', async () => {

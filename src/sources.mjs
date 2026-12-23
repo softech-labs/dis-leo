@@ -72,7 +72,7 @@ export function entites(s) {
   for (let i = 0; i < 3; i++) {
     const avant = t;
     t = t.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (m, c) => {
-      if (c[0] === '#') { const n = /^#x/i.test(c) ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10); return n > 31 && n < 0x110000 && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : m; }
+      if (c[0] === '#') { const n = /^#x/i.test(c) ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10); if (!(n > 31 && n < 0x110000) || (n >= 0xd800 && n <= 0xdfff)) return m; return (n >= 127 && n <= 159) || (n >= 0x202a && n <= 0x202e) || (n >= 0x2066 && n <= 0x2069) || n === 0x200e || n === 0x200f ? ' ' : String.fromCodePoint(n); } // caractères de contrôle et inversions du sens d'écriture : une espace
       return NOMMEES[c] ?? NOMMEES[c.toLowerCase()] ?? m;
     });
     if (t === avant) break;

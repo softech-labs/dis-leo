@@ -313,8 +313,9 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
   return res;
 }
 
-// Un titre de guide, de comparatif ou de page pub, pas une nouvelle.
-const RE_GUIDE = /^\s*(?:les |nos |top |the )?\d+\s+(?:avantages|conseils|astuces|raisons|choses|erreurs|meilleur(?:e)?s|façons|questions|étapes|tips|ways|reasons|best|things)(?![\p{L}])|(?<![\p{L}])(?:comment (?:bien )?(?:choisir|investir|ouvrir|faire|utiliser|devenir|gagner)|guide (?:complet|pratique|ultime|du débutant)|tout savoir sur|qu.est-ce qu(?:e|.un|.une)|définition|tutoriel|mode d.emploi|how to|beginner.s guide|what is)(?![\p{L}])/iu;
+// Un titre de guide, de comparatif ou de page pub, pas une nouvelle : seulement en tête de titre
+// (« Grève SNCF : tout savoir sur le mouvement » ou « Les 3 raisons de la chute du CAC 40 » restent des nouvelles).
+const RE_GUIDE = /^\s*(?:(?:les |nos |top |the )?\d+\s+(?:avantages|conseils|astuces|erreurs|meilleur(?:e)?s|façons|étapes|tips|ways|best)(?![\p{L}])|(?:comment (?:bien )?(?:choisir|investir|ouvrir|faire|utiliser|devenir|gagner)|guide (?:complet|pratique|ultime|du débutant)|tout savoir sur|qu.est-ce qu(?:e|.un|.une)|définition|tutoriel|mode d.emploi|how to|beginner.s guide|what is an?)(?![\p{L}]))/iu;
 export const estGuide = titre => RE_GUIDE.test(entites(String(titre || '')));
 
 // Une source datée pour le cerveau : « (publié le 15 décembre 2026) » ou « (date non trouvée) » devant l'extrait.
