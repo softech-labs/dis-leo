@@ -62,7 +62,8 @@ function Est-LeoDuDossier($p, [string]$dossier) {
   return (Est-Dans $p.ExecutablePath (Join-Path $dossier 'node')) -or (Est-Dans (Script-DeNode $p.CommandLine) (Join-Path $dossier 'app'))
 }
 function Leo-SurLePort([int]$port) {
-  try { return [bool]((Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 2).Content -match '<title>Dis L(é|Ã©|&eacute;)o</title>') } catch { return $false }
+  # RawContent : toujours du texte (Content est un tableau d'octets si la page ne dit pas son type).
+  try { return [bool]((Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 2).RawContent -match '<title>Dis L(é|Ã©|&eacute;)o</title>') } catch { return $false }
 }
 function Arreter-Leo([string]$dossier, [int]$port = 4747) {
   # D'abord la question au port (lente), puis la liste des programmes, arrêtés aussitôt.

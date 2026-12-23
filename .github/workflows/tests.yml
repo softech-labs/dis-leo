@@ -77,7 +77,7 @@ jobs:
           $attente = Join-Path $outils 'attente.js'
           Set-Content $attente 'setInterval(() => {}, 1000);' -Encoding ASCII
           $serveur = Join-Path $outils 'faux-leo.js'
-          Set-Content $serveur "require('http').createServer((q, r) => r.end('<title>Dis L\u00e9o</title>')).listen(4747, '127.0.0.1'); setInterval(() => {}, 1000);" -Encoding ASCII
+          Set-Content $serveur "require('http').createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end('<title>Dis L\u00e9o</title>'); }).listen(4747, '127.0.0.1'); setInterval(() => {}, 1000);" -Encoding ASCII
           $voisin = $dossier + '-voisin'
           New-Item -ItemType Directory -Force (Join-Path $voisin 'app') | Out-Null
           Copy-Item $attente (Join-Path $dossier 'app\bin\attente-ci.js')
@@ -85,8 +85,8 @@ jobs:
           $fauxLeo = Start-Process $nodeExe -ArgumentList ('"' + $serveur + '"') -WorkingDirectory $outils -WindowStyle Hidden -PassThru
           $autre = Start-Process $nodeExe -ArgumentList ('"' + $attente + '" --log "' + (Join-Path $dossier 'app\journal.txt') + '"') -WorkingDirectory $voisin -WindowStyle Hidden -PassThru
           $pret = $false
-          for ($i = 0; $i -lt 40 -and -not $pret; $i++) { Start-Sleep -Milliseconds 250; try { $pret = ((Invoke-WebRequest 'http://127.0.0.1:4747/' -UseBasicParsing -TimeoutSec 2).Content -match 'Dis L') } catch {} }
-          if (-not $pret) { throw 'Le faux Leo ne repond pas sur 4747.' }
+          for ($i = 0; $i -lt 40 -and -not $pret; $i++) { Start-Sleep -Milliseconds 250; try { $pret = ((Invoke-WebRequest 'http://127.0.0.1:4747/' -UseBasicParsing -TimeoutSec 2).RawContent -match 'Dis L') } catch {} }
+          if (-not $pret) { throw "Le faux Leo ne repond pas sur 4747 (termine : $($fauxLeo.HasExited))." }
           # Une reinstallation n ajoute pas une deuxieme fois le dossier au PATH.
           powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
           if ($LASTEXITCODE -ne 0) { throw "Reinstallation en echec (code $LASTEXITCODE)." }
