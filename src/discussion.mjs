@@ -1,5 +1,6 @@
 // Le lion discute. Sans IA : il comprend même avec des fautes (voir comprendre.mjs), 0 jeton, hors ligne.
-// Avec Ollama configuré : les questions libres partent vers l'IA locale.
+// Séance 28 : avec un cerveau branché, chaque message part d'abord au cerveau (routeur.mjs), qui répond librement
+// ou choisit une action de Léo ; le trieur et les règles ci-dessous servent aux commandes exactes et sans cerveau.
 import { cartes, lireJson, ecrireJson, config } from './store.mjs';
 import { preparer } from './moteur.mjs';
 import { economies } from './outils.mjs';
@@ -23,6 +24,7 @@ import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { debutPoli } from './politesse.mjs';
+import * as Routeur from './routeur.mjs';
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
 
 export function noterActivite(cle) {
@@ -361,7 +363,7 @@ Je ne relance pas ${jamais.join(', ')} : ils n’ont jamais répondu.` : ''}`, c
         return { texte: `J’ai examiné ${r.type === 'skill' ? 'la skill' : 'le serveur'} « ${r.nom} ».\n${r.lignes.join('\n')}${c ? '\n\nJe te propose de le brancher : dis oui sur la carte.' : ''}`, carte: carte?.id, humeur: r.verdict.utilisable ? 'joie' : 'desole' };
       } catch (e) { return { texte: e.message, humeur: 'desole' }; }
     }
-    if (/mes|tous|install/i.test(t)) {
+    if (/\b(?:mes|tous|install\p{L}*)\b/iu.test(t)) { // mots entiers : « nous sommes » ne lance pas tes serveurs
       const { serveursConnus } = await import('./client-mcp.mjs');
       const srv = Object.entries(serveursConnus(boutique.cheminConfigClaude())).filter(([k]) => !['leo', 'dis-leo', 'mandat'].includes(k)).slice(0, 10);
       const lignes = [];
@@ -556,7 +558,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
       carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources });
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
@@ -638,6 +640,21 @@ async function lettreSansCerveau(brut, { panne = false } = {}) {
   return { texte: `${panne ? 'Mon cerveau ne répond pas pour l’instant, alors voici' : 'Voici'} un premier jet de ta lettre de motivation${entreprise ? ` pour ${entreprise}` : ''}, ouvert à côté. Complète ${trous.length ? trous.join(' et ') + ', ' : ''}ce qui est entre crochets et ajoute un exemple concret de ton travail. Je ne l’envoie pas : c’est toi qui postules.${panne ? '' : ' Avec un cerveau branché (gratuit : NVIDIA ou Groq), je l’adapte à l’offre.'}`,
     artefact: art, ...(panne ? {} : { choix: ['Brancher un cerveau en ligne'] }), humeur: 'explique' };
 }
+// Séance 28 : le cerveau a choisi une action de Léo. Elle reçoit TA phrase (jamais un texte du cerveau).
+// Elle ne se lance que si ta phrase contient ses mots (routeur.mjs) ; une action « demande » (qui agit tout de suite
+// dans Léo ou lance des programmes) jamais : Léo demande d'abord, avec un bouton qui porte la phrase de l'action.
+async function lancerActionChoisie(idAction, message, chemin) {
+  const a = Routeur.actionCerveau(idAction), quoi = Routeur.decision(idAction, message);
+  if (!a || !quoi || quoi === 'regle' || !ACTIONS[a.id]) return null;
+  if (quoi === 'demander') return { texte: a.demande ? `Tu veux que ${a.demande} ?` : `Tu veux dire « ${a.phrase} » ?`, choix: [a.phrase], relance: a.phrase, humeur: 'question', comprisPar: 'cerveau', action: a.id };
+  // Déjà fait ces derniers jours ? Léo le dit et demande s'il refait (ton clic sur le bouton relance, sans repasser ici).
+  const deja = a.risque === 'carte' ? Routeur.dejaFait(a.id) : null;
+  if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [a.phrase], relance: a.phrase, humeur: 'question', comprisPar: 'cerveau', action: a.id, dejaFait: deja };
+  const r = await ACTIONS[a.id](message, chemin);
+  return { ...r, comprisPar: 'cerveau', action: a.id };
+}
+// apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
+// 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
 async function repondreBrut(message, { id, sansCartes = false } = {}) {
   message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
@@ -758,6 +775,30 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     try { const r = await enregistrerCle(cle, id); const suite = guides.enCours()?.id === 'cerveau' ? (guides.enCours().suivants || []) : []; if (guides.enCours()?.id === 'cerveau') guides.arreter(); const prochain = suite.length ? guides.commencer('cerveau', suite[0], { suivants: suite.slice(1) }) : null; const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${r.sature ? `Ta clé ${r.fournisseur.nom} est bonne et je l’ai gardée. Le service est juste saturé en ce moment : je m’en servirai dès qu’il se libère, et en attendant j’utilise tes autres cerveaux.` : `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}.`} Ta clé reste sur ton PC.${prochain ? `\n\nOn enchaîne avec le suivant.\n\n${guides.formuler(prochain)}` : ''}`, guide: prochain || undefined, humeur: 'joie' }; }
     catch (e) { return { texte: e.message, humeur: 'desole', ...(e.bouton ? { bouton: e.bouton, illustration: e.solde ? 'solde' : undefined } : {}) }; }
   }
+  // ---------- Séance 28 : le cerveau décide d'abord ----------
+  // Tout ce qui n'est pas une commande exacte de Léo part au cerveau avec la liste des actions.
+  // Les garde-fous (payer, nuire, compte volé), la clé collée, les rappels et les guides sont passés au-dessus, sans réseau.
+  // « oui » tapé juste après « Je refais ? » ou « Tu veux dire … ? » (un seul bouton) : comme un clic sur ce bouton.
+  {
+    let dernier = null; try { dernier = id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'lion') : null; } catch {}
+    const relance = Routeur.ouiPourRelance(brut, dernier);
+    if (relance) return repondreBrut(relance, { id, sansCartes });
+  }
+  // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
+  let apres = null, texteRouteur = '';
+  let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
+  if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
+    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
+      .catch(e => { noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
+    if (libre?.action) {
+      const r = await lancerActionChoisie(libre.action, message, chemin);
+      if (r) return r;
+      apres = 'regle'; texteRouteur = libre.texte || ''; // « commande » : les règles de Léo, sans redemander au cerveau
+    } else if (libre && !libre.vide) return { ...libre, comprisPar: 'cerveau' };
+    else apres = libre ? 'vide' : 'panne';
+  }
+  // Le cerveau a déjà été appelé pour ce message (réponse, panne ou rien d'utile) : on ne le rappelle pas.
+  const sansRelance = apres !== null;
   // « C'est quoi NVIDIA ? », « je fais quoi avec Groq ? » : la fiche du cerveau, illustrée.
   {
     const cites = fournisseursCites(brut);
@@ -771,7 +812,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     }
   }
   // « Dois-je brancher un autre cerveau ? » : conseil personnalisé + roue de secours animée.
-  if (/(dois|faut|devrais|conseil|lequel|quel).{0,40}(brancher|ajouter|prendre|choisir).{0,30}(cerveau|ia)|(autre|2e|deuxi[eè]me|second|nouveau) cerveau|roue de secours|quel cerveau brancher/i.test(brut)) {
+  if (Routeur.RE_CONSEIL_CERVEAU.test(brut)) {
     const F = await import('./fiches.mjs');
     const branches = (await etatCerveaux()).enLigne.filter(f => f.branche).map(f => f.id);
     const c = F.conseil(branches, profilUtilisateur());
@@ -779,7 +820,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       choix: c.aBrancher.length ? [...c.aBrancher.slice(0, 2).map(id => `Brancher ${EN_LIGNE.find(f => f.id === id).nom.split(/[ (]/)[0]}`), 'Combien coûtent les IA ?'] : ['Combien coûtent les IA ?'], humeur: 'explique' };
   }
   // Les prix dans TA monnaie : « affiche les prix en FCFA », « ma monnaie c'est le dollar canadien ».
-  if (/(ma|notre) (monnaie|devise)|(prix|tarifs?|montants?) en (f\s?cfa|francs?|euros?|dollars?|naira|cedis?|dirhams?|livres?)|affiche.{0,25} en (f\s?cfa|francs?|euros?|dollars?)/i.test(brut)) {
+  if (Routeur.RE_MONNAIE.test(brut)) {
     const T = await import('./tarifs.mjs');
     const d = T.choisirDevise(brut);
     if (d) { const m = await T.monnaie(); return { texte: `C’est noté : je t’affiche les prix en ${m.nom}. ${m.explication}`, humeur: 'joie' }; }
@@ -795,7 +836,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       choix: ['Ouvrir l’Équipement', `Brancher ${x.choix.gratuit?.nom.split(/[ (]/)[0]}`], humeur: 'explique' };
   }
   // Combien coûtent les IA : prix local, abonnement ou solde, questions pour 5 $.
-  if (/(?<![a-zà-ÿ])(tarifs?|prix|co[uû]ts?|co[uû]tent|co[uû]te|combien|cher|payer|abonnements?|solde)(?![a-zà-ÿ]).{0,50}\b(ia|i\.a|cerveaux?|intelligences?( artificielles?)?|deepseek|kimi|qwen|glm|z\.?ai|groq|openrouter|nvidia|chatgpt|claude|gemini)\b|\b(ia|cerveaux?|deepseek|kimi|qwen|glm|chatgpt|claude)\b.{0,40}(?<![a-zà-ÿ])(tarifs?|prix|co[uû]te|co[uû]tent|combien|cher)(?![a-zà-ÿ])/i.test(brut)) {
+  if (Routeur.RE_TARIFS_IA.test(brut)) {
     const { texteTarifsIA } = await import('./tarifs.mjs');
     return { texte: 'Voici ce que coûtent les IA, dans ta monnaie :\n\n' + await texteTarifsIA(EN_LIGNE) + '\n\nLéo ne paie jamais à ta place : si tu recharges un solde, c’est toi qui le fais, et tu ne paies jamais plus que ce que tu as mis.',
       choix: ['Brancher un cerveau en ligne', 'Ouvrir l’Équipement'], humeur: 'explique', cle: 'tarifs-ia' };
@@ -1015,7 +1056,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Avec un cerveau qui répond, le bloc « document » juste en dessous l'écrit (mieux). Sans cerveau (aucun réglé, aucun trouvé,
   // ou pas de réponse), c'est le gabarit. Léo n'envoie ni ne postule jamais.
   const veutLettre = /lettres? de motivation/i.test(brut) && /(?<![\p{L}\d])(?:[ée]cri[st]?|r[ée]dige[sz]?|pr[ée]pare[sz]?|fai[st]|cr[ée]e[sz]?|g[ée]n[èe]re[sz]?|aide[- ]moi)(?![\p{L}\d])/iu.test(brut);
-  if (veutLettre && !(await cerveauDispo())) return lettreSansCerveau(brut);
+  if (veutLettre && (apres === 'panne' || apres === 'vide' || !(await cerveauDispo()))) return lettreSansCerveau(brut, { panne: apres === 'panne' });
   // Garde-fou avant tout texte demandé à l'IA (document, code…) : la même règle qu'en haut, au cas où la phrase arrive ici autrement.
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // ---------- Artefacts : Léo écrit un document qui s'ouvre à côté, avec ses versions ----------
@@ -1132,7 +1173,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const requete = (await import('./memoire.mjs')).masquer(sujet);
     // Avec un cerveau branché : il cherche ET répond en gardant le fil de l'échange. Sans source vérifiée,
     // il répond quand même et dit clairement que ce n'est pas vérifié (reflexion.mjs), au lieu d'une impasse.
-    const dispo = await cerveauDispo(); // « auto » sans cerveau trouvé compte comme « pas de cerveau »
+    const dispo = !sansRelance && await cerveauDispo(); // « auto » sans cerveau trouvé compte comme « pas de cerveau »
     if (dispo) {
       const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true })
         .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
@@ -1143,10 +1184,13 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
     const s = await synthese(requete, r, { autorises: [requete] });
     if (s.sources?.length) return { ...s, humeur: 'explique' };
-    const sansCerveau = !dispo
+    const sansCerveau = apres === 'panne' ? ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).'
+      : apres === 'vide' ? ' Mon cerveau n’a pas trouvé de réponse fiable non plus.'
+      : apres === 'regle' ? (texteRouteur ? `\n\n${texteRouteur}` : '')
+      : !dispo
       ? (modeActif === 'rechercher' ? ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je rédigerai la réponse à partir des sources vérifiées.' : ' Sans cerveau, je sais seulement chercher. Branche un cerveau gratuit : je te répondrai en te disant ce qui n’est pas vérifié.')
       : ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).';
-    return { texte: s.texte + sansCerveau, humeur: 'question', choix: !dispo ? ['Brancher un cerveau en ligne'] : [] };
+    return { texte: s.texte + sansCerveau, humeur: 'question', choix: !dispo && !sansRelance ? ['Brancher un cerveau en ligne'] : [] };
   }
 
   // Un chemin de dossier tout seul veut presque toujours dire : regarde ce dossier.
@@ -1159,6 +1203,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   const phraseLongue = c.certitude === 'probable' && t.split(/\s+/).length > 6 && config().ia.fournisseur !== 'aucune';
   // L'action comprise. Pas sûr à 100 % : il dit ce qu'il a compris, pour que tu voies tout de suite s'il se trompe.
   const actionComprise = async () => {
+    // Séance 28 : déjà fait ces derniers jours ? Léo le dit d'abord (le bouton, phrase exacte, relance sans redemander).
+    const ac = Routeur.actionCerveau(c.meilleure.id);
+    const deja = ac?.risque === 'carte' && !Routeur.estPhraseExacte(message) ? Routeur.dejaFait(ac.id) : null;
+    if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [ac.phrase], relance: ac.phrase, humeur: 'question', dejaFait: deja };
     const r = await ACTIONS[c.meilleure.id](message, chemin);
     if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
     return r;
@@ -1166,7 +1214,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   if (c.certitude !== 'faible' && !phraseLongue) return actionComprise();
   // Conversation libre : Léo réfléchit avec l'IA (échange en cours, décisions, recherche web) : voir reflexion.mjs.
   const fournisseur = config().ia.fournisseur;
-  const libre = fournisseur === 'aucune' ? null : await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes })
+  const libre = fournisseur === 'aucune' || apres === 'panne' ? null : apres === 'vide' ? { vide: true }
+    : apres === 'regle' ? (texteRouteur ? { texte: texteRouteur, humeur: 'explique', comprisPar: 'cerveau' } : { vide: true }) : await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes })
     .catch(e => { noterErreur('discussion', e, { details: { etape: 'réfléchir avec l’IA' } }); return null; });
   if (libre && !libre.vide) return libre;
   // Phrase longue sans réflexion utilisable : on revient à ce qu'il avait compris.

@@ -110,7 +110,9 @@ test('Cerveau en ligne : la clé est reconnue, vérifiée, gardée sur le PC, et
     vus.push([String(url), o.headers?.Authorization]);
     if (String(url).startsWith('http://127.0.0.1')) throw new Error('pas de moteur local');
     if (String(url).endsWith('/models')) return o.headers?.Authorization === 'Bearer sk-or-v1-bonnecle0123456789' ? new Response(JSON.stringify({ data: [{ id: 'meta/llama:free' }, { id: 'qwen/qwen3-next:free' }, { id: 'qwen/qwen-max' }] })) : new Response('{}', { status: 401 });
-    return new Response(JSON.stringify({ choices: [{ message: { content: '<think>…</think>Bonjour depuis le cloud' } }] }));
+    // Séance 28 : le cerveau reçoit la liste des actions de Léo ; ici il choisit l'action « cerveau », comme le ferait un vrai.
+    const routeur = String(o.body || '').includes('ACTION: id');
+    return new Response(JSON.stringify({ choices: [{ message: { content: routeur ? 'ACTION: cerveau' : '<think>…</think>Bonjour depuis le cloud' } }] }));
   };
   try {
     await assert.rejects(ia.enregistrerCle('sk-or-v1-mauvaise0123456789'), /refuse cette clé/);
