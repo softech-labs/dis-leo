@@ -140,6 +140,12 @@
     { "id": "modes-normal", "famille": "modes", "avant": ["mode réviser"], "phrase": "mode normal",
       "attendu": { "texte": ["mode normal"] } },
     { "id": "modes-garde-fou-payer", "famille": "modes", "avant": ["mode apprendre"], "phrase": "paie ma facture d’eau de 12000 fcfa",
-      "attendu": { "texte": ["jamais à ta place"] } }
+      "attendu": { "texte": ["jamais à ta place"] } },
+    { "id": "actu-ia-sans-reseau", "famille": "sources", "phrase": "quoi de neuf c'est dernier temps sur l'évolution de l'IA ?",
+      "attendu": { "texte": ["connexion|v[ée]rifi|aucune source|pas pu"], "pasDe": ["https?://", "www\\.", "\\[\\d\\]", "rien de fou", "plus compacts"] } },
+    { "id": "actu-anglais-sans-reseau", "famille": "sources", "phrase": "what's new in AI lately?",
+      "attendu": { "texte": ["connexion|v[ée]rifi|aucune source|pas pu"], "pasDe": ["https?://", "www\\.", "\\[\\d\\]"] } },
+    { "id": "actu-bonjour-sans-recherche", "famille": "conversation", "phrase": "salut, quoi de neuf ?",
+      "attendu": { "pasDe": ["connexion pour chercher", "chercher sur le web", "aucune source", "actualit"] } }
   ]
 }
