@@ -81,6 +81,7 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.fichiers?.length) m.fichiers = extra.fichiers.slice(0, 8);
   if (extra.artefact) m.artefact = extra.artefact;
   if (extra.carte) m.carte = extra.carte;
+  if (extra.relance) m.relance = court(String(extra.relance), 120); // séance 28 : le bouton unique de « Je refais ? » (un « oui » tapé vaut un clic)
   if (extra.carteVue) m.carteVue = extra.carteVue; // carte affichée sans être présentée (voir conversation.mjs)
   // Un petit résumé de la carte présentée, pour revoir la bulle dans l'historique : son titre et son module, rien d'autre.
   if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };

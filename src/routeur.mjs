@@ -18,39 +18,41 @@ import { fournisseursCites } from './ia.mjs';
 import { estSouvenir } from './modules/rappels.mjs';
 import { cartes } from './store.mjs';
 
+// Un mot-clé compte seulement en début de mot : « lent » n'est pas dans « excellent », « rang » pas dans « orange ».
+const debut = source => new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})`, 'iu');
 const I = Object.fromEntries(INTENTIONS.map(i => [i.id, i.phrase]));
 // risque : 'lecture' (montre seulement), 'carte' (prépare des cartes à valider), 'demande' (toujours un bouton d'abord),
 // 'regle' (passe la main aux règles de Léo, comme sans cerveau).
 export const ACTIONS_CERVEAU = [
   { id: 'attente', quand: 'voir les décisions qui l’attendent, ce qui reste à faire, le point du jour', risque: 'lecture',
-    mots: /attend|attente|d[ée]cision|reste|point|quoi de neuf|nouveau|[àa] faire|r[ée]sum/i, phrase: I.attente },
+    mots: debut(String.raw`attend|attente|d[ée]cisions?|reste|point(?![\p{L}])|quoi de neuf|nouveau|[àa] faire|r[ée]sum`), phrase: I.attente },
   { id: 'mails', quand: 'trier ses mails, ranger sa boîte, se désabonner des newsletters', risque: 'carte',
-    mots: /mails?|e-?mails?|courriels?|bo[iî]te|inbox|gmail|outlook|newsletters?|spam|pubs?|d[ée]sabonn/i, phrase: I.mails },
+    mots: debut(String.raw`mails?|e-?mails?|courriels?|bo[iî]te|inbox|gmail|outlook|newsletters?|spam|pubs?|d[ée]sabonn`), phrase: I.mails },
   { id: 'emploi', quand: 'chercher des offres d’emploi, de stage ou de mission', risque: 'carte',
-    mots: /emplois?|offres?|stages?|postes?|jobs?|boulot|taf|travail|recrut|candidat|postuler|alternance|missions?|cdi|cdd/i, phrase: I.emploi },
+    mots: debut(String.raw`emplois?|offres?|stages?|postes?(?![\p{L}])|jobs?|boulot|taf|travail|recrut|candidat|postuler|alternance|missions?|cdi|cdd`), phrase: I.emploi },
   { id: 'pc', quand: 'faire de la place sur son ordinateur : disque plein, doublons, Téléchargements', risque: 'carte',
-    mots: /place|espace|disque|plein|stockage|doublons?|t[ée]l[ée]charg|nettoi|nettoy|lib[ée]r|gigas?|\bgo\b/i, phrase: I.pc },
+    mots: debut(String.raw`place|espace|disque|plein|stockage|doublons?|t[ée]l[ée]charg|nettoi|nettoy|lib[ée]r|gigas?|\bgo\b`), phrase: I.pc },
   { id: 'rangement', quand: 'ranger ou classer ses fichiers et dossiers', risque: 'carte',
-    mots: /rang|class|organis|bazar|vrac|d[ée]sordre|fichiers?|dossiers?|bureau|t[ée]l[ée]charg/i, phrase: I.rangement },
+    mots: debut(String.raw`rang|class|organis|bazar|vrac|d[ée]sordre|fichiers?|dossiers?|bureau|t[ée]l[ée]charg`), phrase: I.rangement },
   { id: 'sante', quand: 'son ordinateur est lent, rame, chauffe, plante, a un virus : vérifier sa santé', risque: 'carte',
-    mots: /sant[ée]|lent|rame|ramer|lag|chauff|plant|bloqu|fig|freeze|virus|antivirus|s[ée]curit|bug|crash|ordi|pc|ordinateur|machine/i, phrase: I.sante },
+    mots: debut(String.raw`sant[ée]|lent|rame|ramer|lag|chauff|plant|bloqu|fig[ée]|freeze|virus|antivirus|s[ée]curit|bug|crash|ordi|pc|ordinateur|machine`), phrase: I.sante },
   { id: 'applis', quand: 'voir ses applications installées, en désinstaller', risque: 'carte',
-    mots: /applis?|applications?|logiciels?|programmes?|d[ée]sinstall/i, phrase: I.applis },
+    mots: debut(String.raw`applis?|applications?|logiciels?|programmes?|d[ée]sinstall`), phrase: I.applis },
   { id: 'boutique', quand: 'les outils et logiciels qui manquent à Léo (l’Équipement)', risque: 'carte',
-    mots: /outils?|logiciels?|manque|besoin|install|[ée]quip|plugins?/i, phrase: I.boutique },
+    mots: debut(String.raw`outils?|logiciels?|manque|besoin|install|[ée]quip|plugins?`), phrase: I.boutique },
   { id: 'reglages', quand: 'configurer sa machine pour lui (démarrage, réglages de Windows)', risque: 'carte',
-    mots: /configur|r[ée]gl|param[eè]tr|d[ée]marrage|allumage|windows|setup/i, phrase: I.reglages },
+    mots: debut(String.raw`configur|r[ée]gl|param[eè]tr|d[ée]marrage|allumage|windows|setup`), phrase: I.reglages },
   { id: 'dev', quand: 'équiper son poste de développeur : VS Code, Git, ses projets de code', risque: 'carte',
-    mots: /code|coder|d[ée]v|programm|vs ?code|git|projets?/i, phrase: I.dev },
+    mots: debut(String.raw`code|coder|d[ée]v(?:s|elopp\p{L}*)?(?![\p{L}])|programm|vs ?code|git|projets?`), phrase: I.dev },
   { id: 'linkedin', quand: 'préparer un post LinkedIn, améliorer son profil LinkedIn, relancer ses prospects', risque: 'carte',
-    mots: /linke?d?\s?in|prospects?|relanc|r[ée]seau pro/i, phrase: I.linkedin },
-  { id: 'profil', quand: 'ce que Léo sait de lui', risque: 'lecture', mots: /profil|sais de moi|connais|moi/i, phrase: I.profil },
-  { id: 'jetons', quand: 'les jetons d’IA économisés grâce à Léo', risque: 'lecture', mots: /jetons?|tokens?|[ée]conomi/i, phrase: I.jetons },
+    mots: debut(String.raw`linke?d?\s?in|prospects?|relanc|r[ée]seau pro`), phrase: I.linkedin },
+  { id: 'profil', quand: 'ce que Léo sait de lui', risque: 'lecture', mots: debut(String.raw`profil|sais de moi|connais`), phrase: I.profil },
+  { id: 'jetons', quand: 'les jetons d’IA économisés grâce à Léo', risque: 'lecture', mots: debut(String.raw`jetons?|tokens?|[ée]conomi`), phrase: I.jetons },
   // Ses réglages directs (cerveau préféré, « hors ligne ») demandent des mots précis dans la phrase elle-même.
   { id: 'cerveau', quand: 'brancher, choisir ou comparer ses cerveaux d’IA (Ollama, OpenRouter, NVIDIA…), en ligne ou en local', risque: 'lecture',
-    mots: /cerveaux?|\bia\b|\bi\.a\b|mod[eè]les?|ollama|nemotron|qwen|gemma|openrouter|nvidia|groq|deepseek|kimi|glm|llama|mistral|en ligne|en local/i, phrase: 'Quel cerveau brancher ?' },
+    mots: debut(String.raw`cerveaux?|\bia\b|\bi\.a\b|mod[eè]les?|ollama|nemotron|qwen|gemma|openrouter|nvidia|groq|deepseek|kimi|glm|llama|mistral|en ligne|en local`), phrase: 'Quel cerveau brancher ?' },
   { id: 'zapier', quand: 'brancher Zapier pour que Léo touche ses applis en ligne (Gmail, Sheets, Agenda)', risque: 'lecture',
-    mots: /zap+ier/i, phrase: 'Brancher Zapier' },
+    mots: debut(String.raw`zap+ier`), phrase: 'Brancher Zapier' },
   // Toujours un bouton d'abord : elles agissent tout de suite dans Léo, ou lancent des programmes (MCP, skills).
   { id: 'capacites', quand: 'ce que Léo sait faire maintenant avec ses outils branchés', risque: 'demande',
     demande: 'je regarde tout ce que je sais faire maintenant (je lance tes outils branchés pour le voir)', phrase: I.capacites },
@@ -156,11 +158,14 @@ export function estCommandeSure(texte, { chemin } = {}) {
 
 // Que faire de l'action choisie par le cerveau, pour TA phrase ?
 // 'lancer' : ta phrase contient ses mots ; 'demander' : un bouton d'abord ; 'regle' : les règles de Léo ; null : inconnue.
+// Une négation (« ne trie pas », « n'utilise surtout pas », « jamais ») : Léo ne lance rien, il propose le bouton.
+const NEGATION = /(?<![\p{L}])(?:ne|n['’]|pas|jamais|surtout pas|plus jamais|arr[eê]te de)(?![\p{L}])/iu;
 export function decision(id, message) {
   const a = PAR_ID[id];
   if (!a) return null;
   if (a.risque === 'regle') return 'regle';
-  if (a.risque === 'demande' || !a.mots?.test(String(message || ''))) return 'demander';
+  const t = String(message || '');
+  if (a.risque === 'demande' || NEGATION.test(t) || !a.mots?.test(t)) return 'demander';
   return 'lancer';
 }
 
@@ -184,8 +189,21 @@ export function faitsRecents({ jours = 14, max = 8 } = {}) {
   return faites(jours).slice(0, max).map(c => ({ quand: dateCourte(c.maj || c.creee), titre: court(c.titre, 80), module: c.module }));
 }
 // La dernière action du même genre, faite ces derniers jours (7 par défaut), ou null.
-// Le module d'une carte porte le même nom que l'action (mails, pc, rangement, sante…).
+// Le module d'une carte porte le même nom que l'action (rangement, sante, reglages).
+// Seulement les actions dont une carte faite EST l'action elle-même (un diagnostic, un rangement, un réglage) ;
+// pas les mails, offres ou posts, qui reviennent chaque jour avec du nouveau.
+export const AVEC_DEJA_FAIT = new Set(['sante', 'rangement', 'reglages']);
 export function dejaFait(idAction, { jours = 7 } = {}) {
+  if (!AVEC_DEJA_FAIT.has(idAction)) return null;
   const c = faites(jours).find(x => x.module === idAction);
   return c ? { quand: dateCourte(c.maj || c.creee), titre: court(c.titre, 80) } : null;
+}
+
+// Un « oui » tapé juste après une question de Léo à un seul bouton (« Je refais ? », « Tu veux dire … ? ») vaut un clic.
+const OUI = /^\s*(?:oui|ouais|ok|okay|vas[- ]y|d.accord|refais(?:[- ]le)?|fais[- ]le|go)(?:\s+(?:oui|vas[- ]y|refais(?:[- ]le)?|fais[- ]le|stp|s.il te pla[iî]t|merci))*\s*[.!]*\s*$/iu;
+export const RELANCE_MS = 10 * 60e3;
+export function ouiPourRelance(texte, dernier) {
+  if (!dernier?.relance || !OUI.test(String(texte || ''))) return null;
+  if (Date.now() - Date.parse(dernier.quand || 0) > RELANCE_MS || !estPhraseExacte(dernier.relance)) return null;
+  return dernier.relance;
 }

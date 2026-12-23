@@ -558,7 +558,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
       carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources });
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
@@ -646,10 +646,10 @@ async function lettreSansCerveau(brut, { panne = false } = {}) {
 async function lancerActionChoisie(idAction, message, chemin) {
   const a = Routeur.actionCerveau(idAction), quoi = Routeur.decision(idAction, message);
   if (!a || !quoi || quoi === 'regle' || !ACTIONS[a.id]) return null;
-  if (quoi === 'demander') return { texte: a.demande ? `Tu veux que ${a.demande} ?` : `Tu veux dire « ${a.phrase} » ?`, choix: [a.phrase], humeur: 'question', comprisPar: 'cerveau', action: a.id };
+  if (quoi === 'demander') return { texte: a.demande ? `Tu veux que ${a.demande} ?` : `Tu veux dire « ${a.phrase} » ?`, choix: [a.phrase], relance: a.phrase, humeur: 'question', comprisPar: 'cerveau', action: a.id };
   // Déjà fait ces derniers jours ? Léo le dit et demande s'il refait (ton clic sur le bouton relance, sans repasser ici).
   const deja = a.risque === 'carte' ? Routeur.dejaFait(a.id) : null;
-  if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [a.phrase], humeur: 'question', comprisPar: 'cerveau', action: a.id, dejaFait: deja };
+  if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [a.phrase], relance: a.phrase, humeur: 'question', comprisPar: 'cerveau', action: a.id, dejaFait: deja };
   const r = await ACTIONS[a.id](message, chemin);
   return { ...r, comprisPar: 'cerveau', action: a.id };
 }
@@ -770,6 +770,12 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   // ---------- Séance 28 : le cerveau décide d'abord ----------
   // Tout ce qui n'est pas une commande exacte de Léo part au cerveau avec la liste des actions.
   // Les garde-fous (payer, nuire, compte volé), la clé collée, les rappels et les guides sont passés au-dessus, sans réseau.
+  // « oui » tapé juste après « Je refais ? » ou « Tu veux dire … ? » (un seul bouton) : comme un clic sur ce bouton.
+  {
+    let dernier = null; try { dernier = id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'lion') : null; } catch {}
+    const relance = Routeur.ouiPourRelance(brut, dernier);
+    if (relance) return repondreBrut(relance, { id, sansCartes });
+  }
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
   let apres = null, texteRouteur = '';
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
@@ -1192,7 +1198,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // Séance 28 : déjà fait ces derniers jours ? Léo le dit d'abord (le bouton, phrase exacte, relance sans redemander).
     const ac = Routeur.actionCerveau(c.meilleure.id);
     const deja = ac?.risque === 'carte' && !Routeur.estPhraseExacte(message) ? Routeur.dejaFait(ac.id) : null;
-    if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [ac.phrase], humeur: 'question', dejaFait: deja };
+    if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [ac.phrase], relance: ac.phrase, humeur: 'question', dejaFait: deja };
     const r = await ACTIONS[c.meilleure.id](message, chemin);
     if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
     return r;

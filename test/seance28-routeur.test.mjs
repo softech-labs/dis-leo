@@ -207,3 +207,23 @@ test('déjà fait : Léo dit la date et demande s’il refait (avec et sans cerv
   const r3 = await D.repondre('Vérifier la santé de mon ordinateur', { nouvelle: true });
   assert.doesNotMatch(r3.texte, /déjà fait/);
 });
+
+test('mots entiers et négations : le choix du cerveau ne suffit pas', () => {
+  assert.equal(Ro.decision('sante', 'c’est excellent ce que tu m’as écrit hier, merci beaucoup'), 'demander', '« lent » n’est pas dans « excellent »');
+  assert.equal(Ro.decision('rangement', 'je mange une orange'), 'demander');
+  assert.equal(Ro.decision('dev', 'je veux devenir riche'), 'demander');
+  assert.equal(Ro.decision('mails', 'ne trie surtout pas mes mails aujourd’hui'), 'demander');
+  assert.equal(Ro.decision('cerveau', 'n’utilise surtout pas qwen pour le code'), 'demander');
+  assert.equal(Ro.decision('sante', 'mon pc est super lent'), 'lancer');
+  assert.equal(Ro.decision('mails', 'trie un peu ma boîte mail stp'), 'lancer');
+  assert.equal(Ro.dejaFait('mails'), null, 'les mails reviennent chaque jour : pas de « déjà fait »');
+});
+
+test('un « oui » tapé après « Tu veux dire … ? » vaut un clic, sans boucle', async () => {
+  await avecCerveau(c => routeur(c) ? 'ACTION: mails' : '?', async () => {
+    const id = (await D.repondre('raconte-moi une histoire courte', { nouvelle: true })).session;
+    const r = await D.repondre('oui vas-y', { session: id });
+    assert.doesNotMatch(r.texte, /Tu veux dire/, r.texte);
+    assert.match(r.texte, /mail|bo[iî]te|Gmail/i, 'le tri des mails a répondu (comme un clic sur « Trier mes mails »)');
+  });
+});
