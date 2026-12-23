@@ -251,6 +251,7 @@ test('synthese (sans cerveau) : une liste datée de 5 sources au plus, ou « rie
 // ---------- Images d'aperçu ----------
 const S = await import('../src/sources.mjs');
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+PNG.writeUInt32BE(120, 16); PNG.writeUInt32BE(80, 20); // 120 × 80
 const faux = reponses => { let k = 0; return { qualite: async () => 'bonne', resoudre: async () => ['93.184.216.34'], requete: async () => reponses[Math.min(k++, reponses.length - 1)] }; };
 
 test('imageDePage : og:image ou twitter:image, adresse complète en https seulement', () => {
@@ -323,4 +324,40 @@ test('repondreLibre : une réponse d’actualité sourcée propose « Explique p
   const r = await repondreLibre({ message: 'quoi de neuf en IA ?', moi: '', guide: '', decisions: [], idSession: null, maintenant: MAINTENANT,
     chercherActu: async () => RES_ACTU, rediger: async () => '- 22 décembre 2026 : agents [1].', verifier: tout });
   assert.ok(r.choix.includes(PLUS_SIMPLE));
+});
+
+test('simplifier : nombres en lettres, noms propres et « 5 » hors « 5 ans » refusés ; cerveau muet → réponse d’avant', async () => {
+  const { SIMPLE_ECHEC } = await import('../src/reflexion.mjs');
+  for (const faux of ['En deux mille vingt-sept, les robots vont partout [1].', 'Elon Musk a dit que les agents sont autonomes [1].', 'Bientôt 5 millions de robots [1].']) {
+    const r = await simplifier(DERNIER, { rediger: async () => faux });
+    assert.ok(r.texte.startsWith(SIMPLE_REFUSE), faux);
+  }
+  const ok = await simplifier(DERNIER, { rediger: async () => 'Pour un enfant de 5 ans : le 22 décembre 2026, les agents apprennent seuls [1]. C’est comme apprendre à faire du vélo.' });
+  assert.ok(!ok.texte.startsWith(SIMPLE_REFUSE), '« 5 ans » vient de la consigne');
+  const muet = await simplifier(DERNIER, { rediger: async () => null });
+  assert.ok(muet.texte.startsWith(SIMPLE_ECHEC));
+  assert.match(muet.texte, /plus autonomes \[1\]/);
+});
+
+test('lireImage : https à chaque redirection, taille annoncée plafonnée à 4000 × 4000', async () => {
+  let vus = 0;
+  const etapes = { qualite: async () => 'bonne', resoudre: async () => ['93.184.216.34'],
+    requete: async ({ url }) => { vus++; return url.startsWith('https://a.') ? { statut: 302, location: 'http://b.exemple.org/x.png' } : { statut: 302, location: 'https://c.exemple.org/x.png' }; } };
+  assert.equal(await S.lireImage('https://a.exemple.org/x.png', etapes), null);
+  assert.equal(vus, 1, 'l’étape en http n’est jamais demandée');
+  const geant = Buffer.from(PNG); geant.writeUInt32BE(30_000, 16); geant.writeUInt32BE(30_000, 20);
+  assert.equal(await S.lireImage('https://cdn.exemple.org/g.png', faux([{ statut: 200, corps: geant }])), null);
+  const normal = Buffer.from(PNG); normal.writeUInt32BE(640, 16); normal.writeUInt32BE(360, 20);
+  assert.deepEqual(S.dimensions(normal, 'image/png'), { l: 640, h: 360 });
+});
+
+test('liste blanche : seule une image montrée par Léo est servie par /api/apercu', async () => {
+  assert.ok(!S.imageConnue('https://inconnue.exemple.org/a.png'));
+  S.versSourceChat({ titre: 't', url: 'https://a.org/x', image: 'https://cdn.exemple.org/connue.png' }, 1);
+  assert.ok(S.imageConnue('https://cdn.exemple.org/connue.png'));
+  const { demarrer } = await import('../src/serveur.mjs');
+  const { srv, jeton, url } = await demarrer({ port: 0, routines: false });
+  try {
+    assert.equal((await fetch(`${url}/api/apercu?j=${jeton}&u=${encodeURIComponent('https://inconnue.exemple.org/a.png')}`)).status, 404, 'pas un proxy ouvert');
+  } finally { srv.close(); }
 });

@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { dossier } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { normaliser } from './comprendre.mjs';
-import { MAX_SOURCES_ACTU, imageSure } from './sources.mjs';
+import { MAX_SOURCES_ACTU, imageSure, noterImage } from './sources.mjs';
 
 const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
 const lire = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
@@ -37,7 +37,13 @@ export function creer({ projet = null, activer = true, origine = null } = {}) {
   ecrire(fichier(s.id), { ...s, messages: [] });
   i.liste.push(s); if (activer) i.courante = s.id; sauverIndex(i); return s;
 }
-export function lireSession(id) { const f = fichier(id); if (!existsSync(f)) throw new Error('Cette discussion n’existe plus.'); return lire(f, null); }
+export function lireSession(id) {
+  const f = fichier(id); if (!existsSync(f)) throw new Error('Cette discussion n’existe plus.');
+  const s = lire(f, null);
+  // Les images d'aperçu des sources de cette discussion redeviennent montrables (route /api/apercu, liste blanche).
+  for (const m of s?.messages || []) for (const x of m?.sources || []) if (x?.image) noterImage(x.image);
+  return s;
+}
 export function activer(id) { const s = lireSession(id); const i = index(); i.courante = s.id; sauverIndex(i); return s; }
 export function courante() { const i = index(); return i.courante && existsSync(fichier(i.courante)) ? i.courante : null; }
 // La discussion « en cours » d'une réponse. Pour la page, c'est la courante du tableau. Pour la popup du navigateur,

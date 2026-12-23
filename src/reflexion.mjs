@@ -144,13 +144,20 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
 // ---------- « Explique plus simplement » ----------
 // Sous une réponse sourcée (actualité), ce bouton refait la MÊME réponse avec des mots d'enfant de 5 ans et une comparaison
 // de la vie de tous les jours. Le cerveau ne reçoit que la réponse d'avant (pas le web) : aucun fait nouveau.
-// Garde-fou fixe : un nombre absent de la réponse d'avant (« 2027 », « 40 % ») fait refuser la version simple.
+// Garde-fou fixe : un nombre (en chiffres ou en lettres) ou un nom propre absent de la réponse d'avant fait refuser la version simple.
 export { PLUS_SIMPLE };
 const RE_PLUS_SIMPLE = /^\s*(?:l[ée]o\s*[,:]\s*)?(?:peux-tu |tu peux )?(?:explique|r[ée]explique|redis)(?:[- ](?:le|la|les|moi|nous|[çc]a))*\s+(?:plus|encore plus)\s+simple(?:ment)?\s*(?:stp|svp|s.il te pla[iî]t)?\s*[.!?]*\s*$|^\s*(?:plus simple|en plus simple|simplifie(?:[- ](?:le|la|moi))?)\s*(?:stp|svp)?\s*[.!?]*\s*$/iu;
 export const veutPlusSimple = t => RE_PLUS_SIMPLE.test(String(t || ''));
 export const SIMPLE_SANS_CERVEAU = 'Pour réexpliquer plus simplement, il me faut un cerveau (local ou en ligne, gratuit). Dis « branche un cerveau en ligne » et je te montre.';
-export const SIMPLE_REFUSE = 'Je n’ai pas réussi à la simplifier sans risquer d’ajouter un chiffre qui n’était pas dans les sources. Voici la réponse d’avant :';
+export const SIMPLE_REFUSE = 'Je n’ai pas réussi à la simplifier sans risquer d’ajouter un chiffre ou un nom qui n’était pas dans les sources. Voici la réponse d’avant :';
+export const SIMPLE_ECHEC = 'Je n’ai pas réussi à la simplifier cette fois (mon cerveau n’a pas répondu). Voici la réponse d’avant :';
 const nombres = t => new Set((String(t).replace(/\[\d{1,2}\]/g, ' ').match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.')));
+// Nombres écrits en lettres (« deux mille vingt-sept », « quarante pour cent ») : refusés s'ils n'étaient pas dans la réponse d'avant.
+const EN_LETTRES = /(?<![\p{L}])(?:z[ée]ro|deux|trois|quatre|six|sept|huit|neuf|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cent|cents|mille|millions?|milliards?|pour ?cent|dizaines?|centaines?|milliers?)(?![\p{L}])/giu;
+const motsNombres = t => new Set((String(t).toLowerCase().match(EN_LETTRES) || []));
+// Noms propres : un mot à majuscule qui n'ouvre pas une phrase (« Elon », « Google »).
+const nomsPropres = t => new Set([...String(t).matchAll(/(?<![.!?:\n]\s|^)(?<=[\s(«"’'-])(\p{Lu}[\p{L}\p{N}-]+)/gmu)].map(m => m[1].toLowerCase()));
+const COURANTS = new Set(['léo', 'leo', 'ia', 'ai']);
 // dernier : le message de Léo d'avant ({ texte, sources: [{ n, titre, url, site, image? }] }).
 // Renvoie null s'il n'y a rien à simplifier (pas de réponse sourcée juste avant).
 export async function simplifier(dernier, { rediger } = {}) {
@@ -168,9 +175,12 @@ export async function simplifier(dernier, { rediger } = {}) {
 
 La réponse à simplifier :
 ${avant}`, { memoire: false });
-  if (!t) return { texte: SIMPLE_SANS_CERVEAU, humeur: 'question' };
-  const permis = nombres(avant);
-  const ajoutes = [...nombres(t)].filter(x => !permis.has(x) && x !== '5'); // « 5 ans » vient de la consigne
+  const garderAvant = () => { const f = finaliserReponse(avant, sources.map(({ n, ...x }) => x)); return f; };
+  if (!t) { const f = garderAvant(); return { texte: `${SIMPLE_ECHEC}\n\n${f.texte}`, humeur: 'desole', ...(f.sources?.length ? { sources: f.sources } : {}) }; }
+  // Garde-fou : aucun chiffre, nombre en lettres ni nom propre absent de la réponse d'avant (« 5 ans » vient de la consigne).
+  const tSansAge = t.replace(/5 ans/g, ' ');
+  const permis = nombres(avant), permisMots = motsNombres(avant), permisNoms = new Set([...nomsPropres(avant), ...[...String(avant).matchAll(/\p{Lu}[\p{L}\p{N}-]+/gu)].map(m => m[0].toLowerCase())]);
+  const ajoutes = [...[...nombres(tSansAge)].filter(x => !permis.has(x)), ...[...motsNombres(tSansAge)].filter(x => !permisMots.has(x)), ...[...nomsPropres(t)].filter(x => !permisNoms.has(x) && !COURANTS.has(x))];
   const garder = sources.map(({ n, ...x }) => x);
   if (ajoutes.length) { const f = finaliserReponse(avant, garder); return { texte: `${SIMPLE_REFUSE}\n\n${f.texte}`, humeur: 'desole', ...(f.sources?.length ? { sources: f.sources } : {}) }; }
   const f = finaliserReponse(t, garder);

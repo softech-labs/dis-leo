@@ -110,14 +110,17 @@ function ouvrirFlux(req, res, u, flux) {
   suivi.arreter = () => { suivi.fermer(); try { res.destroy(); } catch { /* déjà fermé */ } };
 }
 
-// Cache des images d'aperçu : 60 au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
+// Images d'aperçu : seulement celles des sources gardées par Léo (liste blanche de sources.mjs).
+// Cache : 60 au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
 const apercus = new Map();
 async function apercu(url) {
   if (!url || url.length > 2000) return null;
+  const S = await import('./sources.mjs');
+  if (!S.imageConnue(url)) return null; // seulement les images des sources que Léo a montrées (jamais un proxy ouvert)
   const c = apercus.get(url);
   if (c && Date.now() - c.t < (c.img ? 3_600_000 : 300_000)) return c.img;
   let img = null;
-  try { img = await (await import('./sources.mjs')).lireImage(url); } catch { img = null; }
+  try { img = await S.lireImage(url); } catch { img = null; }
   apercus.set(url, { img, t: Date.now() });
   if (apercus.size > 60) apercus.delete(apercus.keys().next().value);
   return img;
