@@ -97,7 +97,7 @@ test('LinkedIn : sans IA locale, un gabarit honnête (rien d’inventé), jamais
 
 test('Léo route les nouvelles demandes', async () => {
   assert.match((await repondre('teste ma skill ' + join(TMP, 'ma-skill'))).texte, /skill « facture-freelance »/);
-  assert.match((await repondre('chaque soir à 19h vérifie la santé du pc')).texte, /19h/);
+  assert.match((await repondre('chaque soir à 19h vérifie la santé du pc')).texte, /à 19 h/); // format plus lisible (« 19 h »)
   assert.match((await repondre('prépare moi un post linkdin')).texte, /brouillon/);
   assert.match((await repondre('Teste un MCP ou une skill')).texte, /banc d’essai/);
 });

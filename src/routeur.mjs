@@ -17,6 +17,7 @@ import { deviner } from './metiers.mjs';
 import { fournisseursCites } from './ia.mjs';
 import { estSouvenir } from './modules/rappels.mjs';
 import { estDemandeRoutine } from './modules/routines.mjs';
+import { RE_TACHES } from './taches.mjs';
 import { cartes } from './store.mjs';
 
 // Un mot-clé compte seulement en début de mot : « lent » n'est pas dans « excellent », « rang » pas dans « orange ».
@@ -114,10 +115,10 @@ export const AJOUTS = [
   /^\s*(?:remet[sz]?.{0,12}comme (?:c.?[ée]tait )?avant|d[ée]fai[st]\b|reviens? en arri[eè]re|annule (?:le |mon |ce )?rangement|annule (?:les |mes |l.)?(?:fichiers|mails|archivage))/i,
   // « fais-moi une présentation de mon projet » : la présentation animée.
   /^(?:fais|cr[ée]e|pr[ée]pare|g[ée]n[èe]re|montre)(?:-moi| moi)?\s+(?:une |la |ma |un )?(?:pr[ée]sentation|vid[ée]o de pr[ée]sentation|pitch|r[ée]cap)/i,
-  // « chaque matin à 7h : mails et offres » : une routine dite en clair (heure + fréquence).
-  /(?:chaque|tous les)\s+(?:matins?|jours?|soirs?|nuits?|semaines?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)\b.{0,40}\d{1,2}\s*(?:h|:)|\d{1,2}\s*(?:h|:)\d{0,2}.{0,20}(?:chaque|tous les)\s+(?:matins?|jours?|soirs?)/i,
-  // « montre mes tâches », « quelles sont mes tâches planifiées » : la liste des tâches (taches.mjs, RE_TACHES).
-  /^\s*(?:(?:montre|affiche|liste|donne|voir|vois)(?:[- ]moi)?\s+|quelles? sont\s+|c.est quoi\s+)?(?:mes|tes|les|nos) t[âa]ches(?:\s+(?:planifi[ée]es|programm[ée]es|en cours|[àa] valider|automatiques))?\s*[?.!]*\s*$/iu,
+  // Une routine dite en clair (« chaque matin à 7h : mails et offres ») : voir estDemandeRoutine dans estCommandeSure
+  // (il faut une étape connue ; « chaque lundi à 9h, arrose les plantes » part au cerveau, les garde-fous d'abord).
+  // « montre mes tâches », « quelles sont mes tâches planifiées » : la liste des tâches (une seule regex, dans taches.mjs).
+  RE_TACHES,
 ];
 // Les boutons que Léo propose lui-même (choix) : un clic n'attend pas le cerveau.
 export const BOUTONS = ['Installer sur mon PC', 'Comparer tous les cerveaux', 'De quoi as-tu besoin ?', 'L’extension n’est pas encore installée',
