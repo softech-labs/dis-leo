@@ -69,6 +69,8 @@ class Noeud {
   removeAttribute(k) { delete this.attrs[k]; }
   append(...k) { for (let x of k) { if (x == null || x === '') continue; if (typeof x === 'string') { const t = new Noeud('#t'); t._texte = x; x = t; } x.parent = this; this.children.push(x); } }
   replaceChildren(...k) { this.children = []; this.append(...k); }
+  appendChild(x) { this.append(x); return x; }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
   set textContent(t) { this.children = []; this._texte = String(t); }
   get textContent() { return this._texte + this.children.map(c => c.textContent).join(''); }
   tous() { const o = []; const f = n => { for (const c of n.children) { o.push(c); f(c); } }; f(this); return o; }
@@ -76,22 +78,23 @@ class Noeud {
   boutons() { return this.tous().filter(n => n.tag === 'button'); }
   focus() {}
 }
-function page({ taches, cartes = [] } = {}) {
-  const ids = {}, $ = s => (ids[s] ||= new Noeud('div')), appels = [], modes = [], envois = [], minuteries = [];
+function page({ taches, cartes = [], dom = {} } = {}) {
+  const ids = {}, $ = s => (ids[s] ||= new Noeud('div')), appels = [], modes = [], envois = [], minuteries = [], montrees = [];
   const onglets = ['planifiees', 'encours', 'valider'].map(o => { const b = new Noeud('button'); b.dataset.onglet = o; return b; });
   const ctx = {
     $, lesCartes: cartes, SESSION: null, fil: new Noeud('div'), String, Number, Array, Object, Math, Date, isNaN, Promise, JSON, encodeURIComponent,
-    document: { body: new Noeud('body'), createElement: t => new Noeud(t), querySelectorAll: s => (s.includes('role=tab') ? onglets : s.includes('.r-item') ? $('#listeRecents').boutons() : []) },
+    document: { body: new Noeud('body'), createElement: t => new Noeud(t), querySelector: s => dom[s] || null, querySelectorAll: s => (s.includes('role=tab') ? onglets : s.includes('.r-item') ? $('#listeRecents').boutons() : []) },
     el(t, a = {}, ...e) { const n = new Noeud(t); for (const [k, v] of Object.entries(a)) k.startsWith('on') ? (n[k] = v) : n.setAttribute(k, v); n.append(...e.filter(x => x !== '' && x != null)); return n; },
     api: async (c, b) => { appels.push([c, b]); const r = typeof taches === 'function' ? taches(c, b) : taches; if (r instanceof Error) throw r; return r; },
     mode: (m, d) => modes.push([m, d]), envoyer: m => envois.push(m), ouvrirSession() {}, ouvrirTiroir() {}, placerLion() {},
+    montrer: id => montrees.push(id), matchMedia: () => ({ matches: false }),
     quandLisible: () => '10:05', phraseDecisions: n => `${n} décision(s)`,
     MutationObserver: class { observe() {} }, setTimeout: f => (minuteries.push(f), 1), clearTimeout() {}, setInterval() {},
     addEventListener() {}, dispatchEvent() {}, Event: class {},
   };
   vm.createContext(ctx);
-  vm.runInContext(bloc + '\nthis.F={pageTaches,chargerTaches,ongletTaches,quandTache,comptesTaches,majCompteurs,majRecents};', ctx);
-  return { F: ctx.F, $, appels, modes, envois, onglets, minuteries, ctx };
+  vm.runInContext(bloc + '\nthis.F={pageTaches,chargerTaches,ongletTaches,quandTache,comptesTaches,majCompteurs,majRecents,puceVoirCarte,voirCarte,carteVisible,nomEtape};', ctx);
+  return { F: ctx.F, $, appels, modes, envois, onglets, minuteries, montrees, ctx };
 }
 const attendre = () => new Promise(r => setImmediate(r));
 const DONNEES = () => ({
@@ -112,8 +115,9 @@ test('tâches : « lun. 28 déc. 9 h », « 9 h 30 », rien si la date est cass�
   assert.equal(F.quandTache(undefined), '');
 });
 
-test('tâches : Planifiées, En cours, compteur = à valider + en cours', async () => {
-  const P = page({ taches: DONNEES() });
+test('tâches : Planifiées, En cours, compteur = à valider + en cours (comptés sur les cartes)', async () => {
+  const cartes = [{ statut: 'attente' }, { statut: 'attente' }, { statut: 'attente' }, { statut: 'attente' }, { statut: 'en-cours' }, { statut: 'plus-tard' }];
+  const P = page({ taches: DONNEES(), cartes });
   await P.F.pageTaches();
   assert.deepEqual(P.appels.map(a => a[0]), ['taches']);
   const lp = P.$('#listePlanifiees');
@@ -123,7 +127,9 @@ test('tâches : Planifiées, En cours, compteur = à valider + en cours', async 
   assert.deepEqual(lp.children[0].boutons().map(b => b.textContent), ['Pause', 'Supprimer', 'Garder']);
   assert.equal(lp.children[1].boutons().length, 0, 'un rappel se gère par sa carte : pas de Pause ni de Supprimer');
   assert.match(P.$('#listeEnCours').textContent, /Recherche bourse.*Depuis 10:05/);
-  assert.equal(P.$('#compteTaches').textContent, '5', '4 à valider + 1 en cours');
+  assert.equal(P.$('#compteTaches').textContent, '5', '4 cartes en attente + 1 carte en cours');
+  assert.equal(P.$('#nPlanifiees').textContent, '2', 'Planifiées vient de /api/taches');
+  assert.equal(P.$('#nEnCours').textContent, '1');
   assert.equal(P.$('#compteTaches').hidden, false);
   assert.equal(P.$('#nValider').textContent, '4');
   assert.equal(P.$('#bvDecisions').hidden, false);
@@ -195,4 +201,77 @@ test('récentes : titres affichés tels quels, la discussion ouverte est marqué
   assert.deepEqual(b.map(x => x.textContent), ['★<b>piège</b>', 'Bourse'], 'texte, jamais du HTML');
   assert.equal(b[1].getAttribute('aria-current'), 'page');
   assert.equal(b[0].getAttribute('aria-current'), null);
+});
+
+// ---------- Corrections du relecteur (étape 1) ----------
+test('compteurs : pas de minuterie à part, rafraichir() les met à jour à chaque lecture des cartes', () => {
+  assert.ok(!/setInterval\(/.test(bloc), 'plus de setInterval de 3 s dans la coque');
+  const raf = entre('async function rafraichir(){', '\nasync function choisir(');
+  const i = raf.indexOf('lesCartes=actives;'), j = raf.indexOf('majCompteurs()');
+  assert.ok(i >= 0 && j > i, 'majCompteurs() juste après la nouvelle liste de cartes');
+  assert.ok(j < raf.indexOf('if(e===empreinte)return actives;'), 'avant les sorties anticipées : chaque lecture met les compteurs à jour');
+  assert.ok(html.includes("setInterval(rafraichir,3000);"), 'rafraichir() tourne déjà toutes les 3 s');
+});
+
+test('compteurs : après un Oui ou un Non sur une carte, le badge baisse (même avec /api/taches)', async () => {
+  const P = page({ taches: DONNEES(), cartes: [{ statut: 'attente' }, { statut: 'attente' }, { statut: 'en-cours' }] });
+  await P.F.chargerTaches();
+  assert.equal(P.$('#compteTaches').textContent, '3');
+  assert.equal(P.$('#nValider').textContent, '2');
+  P.ctx.lesCartes = [{ statut: 'attente' }, { statut: 'en-cours' }]; // ce que rafraichir() relit après le Oui
+  P.F.majCompteurs();
+  assert.equal(P.$('#compteTaches').textContent, '2', 'le badge a baissé');
+  assert.equal(P.$('#nValider').textContent, '1');
+  assert.equal(P.$('#nPlanifiees').textContent, '2', 'Planifiées ne bouge pas');
+  P.ctx.lesCartes = [];
+  P.F.majCompteurs();
+  assert.equal(P.$('#compteTaches').hidden, true, 'plus rien : badge caché');
+  assert.equal(P.$('#bvDecisions').hidden, true);
+});
+
+test('étapes : le nom lisible (etapesNoms) s’il existe, sinon la clé', async () => {
+  const d = DONNEES();
+  d.planifiees[0].etapes = ['mails', 'emploi', 'linkedin'];
+  d.planifiees[0].etapesNoms = ['Trier mes mails', '', 42];
+  const P = page({ taches: d });
+  await P.F.pageTaches();
+  const ol = P.$('#listePlanifiees').children[0].tous().find(n => n.tag === 'ol');
+  assert.deepEqual(ol.children.map(li => li.textContent), ['Trier mes mails', 'emploi', 'linkedin'], 'nom vide ou pas du texte → la clé');
+  assert.equal(P.F.nomEtape({ etapes: [{ texte: 'Lire' }] }, { texte: 'Lire' }, 0), 'Lire', 'sans etapesNoms : comme avant');
+  assert.equal(P.F.nomEtape({ etapesNoms: 'pas une liste' }, 'mails', 0), 'mails');
+});
+
+test('carte sans bulle : invisible en discussion → puce « Voir la carte » qui ouvre À valider et la met en valeur', () => {
+  const P = page();
+  const puce = P.F.puceVoirCarte('c42');
+  assert.ok(puce, 'la carte n’est pas à l’écran : une puce est posée');
+  assert.equal(P.ctx.fil.children.at(-1), puce, 'sous la réponse de Léo');
+  const [bt] = puce.boutons();
+  assert.equal(bt.textContent, 'Voir la carte');
+  bt.onclick();
+  assert.deepEqual(P.modes.at(-1), ['taches', 'valider'], 'ouvre Tâches > À valider');
+  assert.ok(!P.ctx.fil.children.includes(puce), 'la puce part une fois utilisée');
+  P.ctx.document.querySelector = s => (s === '.carte[data-id="c42"]' ? { offsetParent: {} } : null); // la page s'est ouverte : la carte est là
+  P.minuteries.at(-1)();
+  assert.deepEqual(P.montrees, ['c42'], 'même mise en valeur qu’avant (montrer)');
+});
+
+test('carte sans bulle : déjà visible → pas de puce, montrer() comme avant ; carte rangée → au moins la liste', () => {
+  const P = page({ dom: { '.carte[data-id="c1"]': { offsetParent: {} } } });
+  assert.equal(P.F.puceVoirCarte('c1'), null);
+  assert.equal(P.F.puceVoirCarte(''), null, 'pas d’id : rien');
+  assert.equal(P.ctx.fil.children.length, 0);
+  const Q = page();
+  let defile = 0; Q.$('#cartes').scrollIntoView = () => defile++;
+  Q.F.voirCarte('masquee'); Q.minuteries.at(-1)();
+  assert.equal(Q.montrees.length, 0);
+  assert.equal(defile, 1, 'module masqué : on descend jusqu’aux cartes');
+  const d = entre('async function dire(', 'async function envoyer(');
+  assert.ok(d.startsWith('async function dire(texte,h=\'explique\',carte,choix,guide,sources,carteBulle){'), 'signature de dire() inchangée');
+  assert.ok(d.includes('if(carte&&!cb&&!puceVoirCarte(carte))montrer(carte);'), 'dire() pose la puce seulement sans carte de bulle');
+});
+
+test('mobile : au chargement, pas de focus sur la saisie sous 900 px', () => {
+  const f = entre('function mode(m,detail){', "\n$('#mNouvelle').onclick");
+  assert.ok(f.includes("if(discuter&&!matchMedia('(max-width:900px)').matches)$('#saisie').focus();"));
 });

@@ -92,7 +92,7 @@ test('cartes bulle : envoyer() envoie la carte et renvoie true seulement si le m
   assert.ok(env.includes('if(!m&&!pj.length)return false;') && env.includes("finit d’arriver.','question');return false}"), 'false quand rien ne part');
   assert.ok(/\n {2}return parti}\s*$/.test(env), 'parti à la fin');
   const d = entre('async function dire(', 'async function envoyer(');
-  assert.ok(d.indexOf('figerCartesBulle()') < d.indexOf("bulle('lion')") && d.includes('if(carte&&!cb)montrer(carte);'));
+  assert.ok(d.indexOf('figerCartesBulle()') < d.indexOf("bulle('lion')") && d.includes('if(carte&&!cb&&!puceVoirCarte(carte))montrer(carte);'), 'carte sans bulle : montrée si visible, sinon puce « Voir la carte »');
 });
 
 test('cartes bulle : carte normale → Oui / Non / Plus tard repartent par envoyer(texte, undefined, id)', async () => {
