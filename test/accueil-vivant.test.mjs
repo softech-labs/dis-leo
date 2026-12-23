@@ -47,8 +47,8 @@ test('accueil : la section, son titre accessible et le vrai #salut dedans', () =
 
 test('accueil : visible seulement sur l’accueil, mise à jour seulement si visible', () => {
   const i = html.indexOf('function mode(m,detail){'), m = html.slice(i, html.indexOf('\n$(', i));
-  assert.equal(m.split("$('#accueil').hidden=page;").length, 2, 'une seule instruction dans mode()');
-  assert.ok(m.includes('if(!page)accueilMaj();'));
+  assert.equal(m.split("$('#accueil').hidden=cacherScene;").length, 2, 'une seule instruction dans mode()');
+  assert.ok(m.includes('if(!cacherScene)accueilMaj();'));
   assert.ok(bloc.includes("api('bureau/journal?n=30')"), 'lit le journal du bureau');
   assert.match(bloc, /setInterval\(\(\)=>\{if\(!document\.hidden&&!\$\('#accueil'\)\.hidden\)accueilMaj\(\)\},20000\)/);
   assert.ok(!bloc.includes('accueilPhrase()},3000)'), 'plus de relecture toutes les 3 s : rafraichir() prévient l’accueil');
@@ -56,7 +56,8 @@ test('accueil : visible seulement sur l’accueil, mise à jour seulement si vis
   assert.ok(bloc.includes("lesCartes.filter(c=>c.statut==='attente'&&!masques.has(c.module))"), 'seules les cartes visibles comptent');
   assert.ok(bloc.includes("mode('agents')"), 'Entrer au bureau');
   assert.ok(bloc.includes("$('#cartes')?.scrollIntoView"), 'Décider maintenant');
-  assert.ok(bloc.includes("$('#b21Decider').onclick=()=>mode('taches','valider')"), 'Décider maintenant ouvre Tâches > À valider');
+  assert.ok(bloc.includes("$('#b21Decider').onclick=()=>{\n  mode('taches','valider');\n  $('#cartes')?.scrollIntoView("), 'Décider maintenant ouvre Tâches > À valider, puis descend aux cartes (bloc explicite)');
+  assert.ok(!bloc.includes("mode('taches','valider')||"), 'plus d’astuce avec ||');
   assert.ok(/catch\{\/\*/.test(bloc) && bloc.includes(".catch(()=>null)"), 'repli silencieux si le serveur ne répond pas');
 });
 

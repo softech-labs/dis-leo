@@ -1775,7 +1775,7 @@ async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){hum
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
   if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else if(x==='Voir mes tâches')mode('taches','planifiees');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
-  if(carte&&!cb)montrer(carte);}
+  if(carte&&!cb&&!puceVoirCarte(carte))montrer(carte);} // carte invisible (page Tâches fermée) → puce « Voir la carte »
 async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return false; // séance 26 : true seulement si le message est parti
   if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return false}
   if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();
@@ -1879,12 +1879,49 @@ $('#toutEffacer').onclick=(()=>{const b=$('#toutEffacer');return()=>{if(!b.datas
 $('#fPc').onsubmit=e=>{e.preventDefault();const d=$('#dossier').value.trim();if(!d){dire('Colle-moi le chemin du dossier d’abord.','question');return}envoyer('Nettoie '+d)};
 function mode(m,detail){if(m==='decider'){m='taches';detail='valider'}else if(m==='studio')m='agents'; // anciens noms : l'Accueil est devenu Tâches > À valider, le Bureau est dans le Studio
   const discuter=m==='discuter',taches=m==='taches',equip=m==='equip',proj=m==='projets',par=m==='parametres',ag=m==='agents',cl=m==='claude',reglages=par||equip||cl;
-  const onglet=taches?ongletTaches(detail):null,valider=onglet==='valider',page=onglet!=='encours'; // la scène du bureau en direct vit dans Tâches > En cours
-  document.body.classList.toggle('discuter',discuter);document.body.classList.toggle('sur-page',!discuter);
-  $('#mTaches').setAttribute('aria-pressed',taches);$('#mProjets').setAttribute('aria-pressed',proj);$('#mStudio').setAttribute('aria-pressed',ag);$('#mParam').setAttribute('aria-pressed',reglages);$('#oReglages').setAttribute('aria-pressed',par);$('#mEquip').setAttribute('aria-pressed',equip);$('#mClaude').setAttribute('aria-pressed',cl);$('#ongletsParam').hidden=!reglages;
-  $('#taches').hidden=!taches;$('#tValider').hidden=!valider;$('#agents').hidden=!ag;$('#claude').hidden=!cl;if(!cl&&typeof suiviClaude!=='undefined')clearTimeout(suiviClaude);if(!ag)clearTimeout(suiviMission);Direct.verifier();
-  $('#equip').hidden=!equip;$('#projets').hidden=!proj;$('#parametres').hidden=!par;$('#fPc').hidden=true;
-  $('#accueil').hidden=page;if(!page)accueilMaj();if(taches)pageTaches();if(equip)equipement();if(proj)pageProjets(detail);if(par)pageParametres(detail);if(ag)pageAgents(detail);if(cl)pageClaude();if(!discuter)scrollTo({top:0});fermerMenu();marquerRecent();setTimeout(placerLion,520);if(discuter)$('#saisie').focus();}
+  const onglet=taches?ongletTaches(detail):null;
+  const valider=onglet==='valider';
+  const cacherScene=onglet!=='encours'; // la scène du bureau en direct ne vit que dans Tâches > En cours
+  // Discussion ou page, jamais les deux.
+  document.body.classList.toggle('discuter',discuter);
+  document.body.classList.toggle('sur-page',!discuter);
+  // Le menu de gauche dit où l'on est.
+  $('#mTaches').setAttribute('aria-pressed',taches);
+  $('#mProjets').setAttribute('aria-pressed',proj);
+  $('#mStudio').setAttribute('aria-pressed',ag);
+  $('#mParam').setAttribute('aria-pressed',reglages);
+  $('#oReglages').setAttribute('aria-pressed',par);
+  $('#mEquip').setAttribute('aria-pressed',equip);
+  $('#mClaude').setAttribute('aria-pressed',cl);
+  $('#ongletsParam').hidden=!reglages;
+  // Une seule page visible.
+  $('#taches').hidden=!taches;
+  $('#tValider').hidden=!valider;
+  $('#agents').hidden=!ag;
+  $('#claude').hidden=!cl;
+  $('#equip').hidden=!equip;
+  $('#projets').hidden=!proj;
+  $('#parametres').hidden=!par;
+  $('#fPc').hidden=true;
+  $('#accueil').hidden=cacherScene;
+  // On arrête ce qui tourne pour une page fermée, on charge la page ouverte.
+  if(!cl&&typeof suiviClaude!=='undefined')clearTimeout(suiviClaude);
+  if(!ag)clearTimeout(suiviMission);
+  Direct.verifier();
+  if(!cacherScene)accueilMaj();
+  if(taches)pageTaches();
+  if(equip)equipement();
+  if(proj)pageProjets(detail);
+  if(par)pageParametres(detail);
+  if(ag)pageAgents(detail);
+  if(cl)pageClaude();
+  if(!discuter)scrollTo({top:0});
+  fermerMenu();
+  marquerRecent();
+  setTimeout(placerLion,520);
+  // Sur téléphone (900 px et moins), pas de focus automatique : il ouvrirait le clavier par-dessus l'écran.
+  if(discuter&&!matchMedia('(max-width:900px)').matches)$('#saisie').focus();
+}
 $('#mNouvelle').onclick=()=>{mode('discuter');nouvelleSession(false)};$('#bNouvelleMobile').onclick=$('#mNouvelle').onclick;$('#mTaches').onclick=()=>mode('taches');$('#mStudio').onclick=()=>mode('agents');
 $('#mEquip').onclick=()=>mode('equip');$('#mProjets').onclick=()=>mode('projets');$('#mClaude').onclick=()=>mode('claude');$('#mParam').onclick=()=>mode('parametres');$('#oReglages').onclick=()=>mode('parametres');
 
@@ -2968,7 +3005,8 @@ async function rafraichir(){
   $('#reseau').textContent=RESEAU[reseau];$('#point').className='point '+reseau;meteo(reseau);
   if(economies.appels){$('#eco').hidden=false;$('#eco').textContent=`≈ ${economies.jetonsEvites.toLocaleString('fr-FR')} jetons évités`}
   const actives=cartes.filter(c=>['attente','plus-tard','file','echec','en-cours','verifier'].includes(c.statut));
-  lesCartes=actives;try{outilsRecoit(cartes)}catch{} // séance 19 : le panneau « Outils proposés » du bureau suit les cartes
+  lesCartes=actives;try{majCompteurs()}catch{} // Léo collègue : les compteurs suivent les cartes à chaque lecture (avant les sorties anticipées : tous les chemins passent ici)
+  try{outilsRecoit(cartes)}catch{} // séance 19 : le panneau « Outils proposés » du bureau suit les cartes
   try{suivreVitrine()}catch{} // séance 20 : l'état de la vitrine, relu au plus toutes les 30 s
   for(const c of actives)if(c.statut==='en-cours'&&c.resultat?.travail&&!travauxSuivis.has(c.resultat.travail)){travauxSuivis.set(c.resultat.travail,{id:c.resultat.travail,statut:'en-cours',etape:'…',journal:[],carte:c.id});suivre();}
   const ia=actives.filter(c=>c.module==='ia'&&c.statut==='attente');
@@ -3051,9 +3089,11 @@ new MutationObserver(()=>{document.body.classList.toggle('doc-ouvert',!$('#visio
 let TACHES=null,ONGLET_TACHES=null;
 const TACHES_OK=d=>!!d&&typeof d==='object'&&!d.erreur&&Array.isArray(d.planifiees)&&Array.isArray(d.enCours)&&Array.isArray(d.aValider);
 const nbCartesAttente=()=>lesCartes.filter(c=>c.statut==='attente').length;
-function comptesTaches(){const c=TACHES&&TACHES.compte||{},n=(v,l)=>Number.isFinite(v)&&v>=0?v:l;
-  return TACHES?{planifiees:n(c.planifiees,TACHES.planifiees.length),enCours:n(c.enCours,TACHES.enCours.length),aValider:n(c.aValider,TACHES.aValider.length)}
-    :{planifiees:null,enCours:lesCartes.filter(x=>x.statut==='en-cours').length,aValider:nbCartesAttente()}} // ancien Léo sans /api/taches : on compte les cartes
+// À valider et En cours se comptent sur les cartes (lesCartes, relues toutes les 3 s par rafraichir()) : après un Oui ou un Non, le badge baisse tout de suite.
+// Planifiées vient de /api/taches (relu à l'ouverture de la page Tâches et après chaque réponse de Léo) ; sans cette route (ancien Léo) : rien.
+function comptesTaches(){const c=TACHES&&TACHES.compte||{};
+  const planifiees=TACHES?(Number.isFinite(c.planifiees)&&c.planifiees>=0?c.planifiees:TACHES.planifiees.length):null;
+  return{planifiees,enCours:lesCartes.filter(x=>x.statut==='en-cours').length,aValider:nbCartesAttente()}}
 function majCompteurs(){const c=comptesTaches(),total=c.aValider+c.enCours,b=$('#compteTaches');
   b.hidden=!total;b.textContent=total>99?'99+':String(total);b.setAttribute('aria-label',`${total} à voir`);
   const t=(id,v)=>{const z=$(id);z.textContent=v?String(v):''};t('#nPlanifiees',c.planifiees);t('#nEnCours',c.enCours);t('#nValider',c.aValider);
@@ -3071,12 +3111,15 @@ async function actionTache(t,action,ligne){const msg=ligne.querySelector('.t-msg
   const r=await api('taches/routine/'+encodeURIComponent(t.id)+'/'+action,action==='supprimer'?{confirme:true}:{}).catch(()=>null); // le serveur exige confirme:true pour supprimer
   if(!r||r.erreur){msg.textContent='Pas fait : '+(r&&typeof r.erreur==='string'?r.erreur:'Léo n’a pas répondu.');return}
   msg.textContent='';await pageTaches()}
+// Le nom lisible d'une étape (« Trier mes mails ») envoyé par le serveur dans t.etapesNoms ; sinon la clé (« mails »).
+function nomEtape(t,x,i){const n=Array.isArray(t.etapesNoms)?t.etapesNoms[i]:null;
+  if(typeof n==='string'&&n.trim())return n;return String(typeof x==='string'?x:x&&(x.texte||x.nom)||'')}
 function ligneTache(t){const prochaine=Array.isArray(t.prochaines)?quandTache(t.prochaines[0]):'';
   const li=el('li',{class:'t-ligne'+(t.actif===false?' pause':'')});
   const info=el('div',{class:'t-info'},el('b',{},String(t.nom||'Tâche')),el('span',{class:'t-type'},t.type==='rappel'?'Rappel':'Routine'),t.actif===false?el('span',{class:'t-type pause'},'En pause'):'',
     t.description?el('p',{},String(t.description)):'',
     el('small',{},t.actif===false?'En pause : Léo ne la fera pas tant que tu ne la reprends pas.':prochaine?'Prochaine fois : '+prochaine:'Prochaine fois : bientôt'),
-    Array.isArray(t.etapes)&&t.etapes.length?el('details',{},el('summary',{},`${t.etapes.length} étape${t.etapes.length>1?'s':''}`),el('ol',{},...t.etapes.map(x=>el('li',{},String(typeof x==='string'?x:x&&(x.texte||x.nom)||''))))):'');
+    Array.isArray(t.etapes)&&t.etapes.length?el('details',{},el('summary',{},`${t.etapes.length} étape${t.etapes.length>1?'s':''}`),el('ol',{},...t.etapes.map((x,i)=>el('li',{},nomEtape(t,x,i))))):'');
   const pause=el('button',{type:'button',class:'t-bouton'},t.actif===false?'Reprendre':'Pause');pause.onclick=()=>actionTache(t,t.actif===false?'reprendre':'pause',li);
   const sup=el('button',{type:'button',class:'t-bouton danger'},'Supprimer'),non=el('button',{type:'button',class:'t-bouton'},'Garder');non.hidden=true;
   const remettre=()=>{delete sup.dataset.arme;sup.textContent='Supprimer';non.hidden=true};
@@ -3089,7 +3132,18 @@ async function pageTaches(){const d=await chargerTaches();
   const lp=$('#listePlanifiees'),le=$('#listeEnCours');
   lp.replaceChildren(...(d&&d.planifiees.length?d.planifiees.map(ligneTache):[videTaches('Aucune tâche planifiée. Dis par exemple : « chaque lundi à 9 h, trie mes mails ».','Chaque lundi à 9 h, trie mes mails')]));
   le.replaceChildren(...(d&&d.enCours.length?d.enCours.map(x=>el('li',{class:'t-ligne'},el('div',{class:'t-info'},el('b',{},String(x.titre||'Travail en cours')),el('small',{},x.depuis&&!isNaN(new Date(x.depuis))?'Depuis '+quandLisible(x.depuis):'En cours')),el('span',{class:'t-pouls','aria-hidden':'true'}))):[videTaches('Rien ne tourne en ce moment. Ton équipe est juste en dessous.')]))}
-setInterval(()=>{if(!TACHES)majCompteurs()},3000); // sans /api/taches, le compteur suit les cartes lues toutes les 3 s
+// Une réponse liée à une carte qui n'est pas montrée sous la bulle : en discussion, Tâches > À valider est caché,
+// la carte est donc invisible. Léo propose alors « Voir la carte » au lieu de pointer dans le vide.
+function selCarte(id){return`.carte[data-id="${typeof CSS!=='undefined'&&CSS.escape?CSS.escape(String(id)):String(id).replace(/["\\]/g,'')}"]`}
+function carteVisible(id){const c=document.querySelector(selCarte(id));return!!(c&&c.offsetParent)}
+function voirCarte(id){mode('taches','valider');
+  setTimeout(()=>{if(carteVisible(id)){montrer(id);return}
+    $('#cartes')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})},80)} // carte rangée (module masqué) : on montre au moins la liste
+function puceVoirCarte(id){if(id==null||id===''||carteVisible(id))return null; // carte déjà à l'écran : montrer() fait comme avant
+  const b=el('div',{class:'puces',style:'padding:0 0 6px'});
+  const bt=el('button',{type:'button'},'Voir la carte');
+  bt.onclick=()=>{b.remove();voirCarte(id)};
+  b.append(bt);fil.appendChild(b);fil.scrollTop=1e9;return b}
 majBienvenue();
 /* ---- fin Léo collègue : la coque ---- */
 /* ---- Séance 21 : accueil vivant ---- */
@@ -3188,7 +3242,10 @@ async function accueilMaj(){try{const z=$('#accueil');if(!z||z.hidden||document.
     if(lignes){accueilRecent(lignes);ACCUEIL.etats=etatsAgents(lignes,Date.now())} // journal muet : on garde la liste et les états d'avant
     accueilScene(ACCUEIL.etats)}
   finally{if(tour===ACCUEIL.tour)ACCUEIL.enCours=0}}catch{/* serveur absent : on garde la scène telle quelle */}}
-$('#b21Decider').onclick=()=>mode('taches','valider')||$('#cartes')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+$('#b21Decider').onclick=()=>{
+  mode('taches','valider');
+  $('#cartes')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+};
 $('#b21Bureau').onclick=()=>mode('agents');
 setInterval(()=>{if(!document.hidden&&!$('#accueil').hidden)accueilMaj()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)accueilMaj()});

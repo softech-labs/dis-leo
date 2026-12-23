@@ -55,7 +55,12 @@ test('coque : mode() n’a pas changé de comportement', () => {
   const f = entre('function mode(m,detail){', '\n$(\'#mNouvelle\').onclick');
   for (const id of ['mTaches', 'mProjets', 'mStudio', 'mParam', 'oReglages', 'mEquip', 'mClaude']) assert.ok(f.includes(`$('#${id}').setAttribute('aria-pressed'`), `mode() met à jour #${id}`);
   assert.ok(f.includes("if(m==='decider'){m='taches';detail='valider'}else if(m==='studio')m='agents';"), 'les anciens noms mènent toujours quelque part');
-  assert.ok(f.includes("document.body.classList.toggle('discuter',discuter);document.body.classList.toggle('sur-page',!discuter);"), 'discussion ou page, jamais les deux');
+  assert.ok(f.includes("document.body.classList.toggle('discuter',discuter);\n  document.body.classList.toggle('sur-page',!discuter);"), 'discussion ou page, jamais les deux');
+  assert.ok(f.includes('const cacherScene=onglet!==\'encours\';') && !/\bpage=/.test(f), 'la variable dit ce qu’elle fait : cacherScene');
+  for (const l of f.split('\n').slice(1, -1)) if (/^\s{2}\$\('#/.test(l)) assert.ok(!/;\s*\$\(/.test(l.replace(/\/\/.*$/, '')), `une instruction par ligne : ${l.trim()}`);
+  // Sur téléphone, pas de focus automatique au chargement (il ouvrirait le clavier).
+  assert.ok(f.includes("if(discuter&&!matchMedia('(max-width:900px)').matches)$('#saisie').focus();"), 'pas de focus sous 900 px');
+  assert.ok(!f.includes("if(discuter)$('#saisie').focus()"), 'plus de focus sans condition');
   for (const id of ['equip', 'projets', 'parametres', 'agents', 'claude', 'taches']) assert.ok(f.includes(`$('#${id}').hidden=`), `mode() montre ou cache #${id}`);
   assert.ok(f.includes('fermerMenu();') && f.includes('marquerRecent();'), 'mode() referme le tiroir du téléphone et marque la discussion ouverte');
   assert.ok(html.includes("mode('discuter');majRecents();chargerTaches();"), 'au démarrage, la discussion est la maison');
@@ -134,10 +139,21 @@ test('coque : la visionneuse s’ouvre à droite et la page se resserre : la sai
   assert.ok(CSS.includes('@media (min-width:901px){.visionneuse,html body .visionneuse{top:14px;bottom:14px;left:auto;right:14px;width:var(--doc-l)}body.doc-ouvert .page{padding-right:calc(var(--doc-l) + 28px)}'), 'panneau droit + page resserrée');
   assert.ok(!html.includes('calc(100vw - 720px)') && !html.includes('body.discuter .visionneuse'), 'anciens calculs retirés');
   assert.ok(JS.includes("document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden)"), 'la page sait quand la visionneuse est ouverte');
+  // Choix : les chiffres sont LUS dans le CSS (largeur du panneau, marge à droite, retrait de la page), pas recopiés.
+  // Avant, l'écart était calculé avec 28 et 14 écrits en dur : il valait toujours 14 et ne testait rien.
+  // Maintenant, si quelqu'un réduit le retrait de la page ou décale le panneau, l'écart change et le test le voit.
+  const largeur = /--doc-l:min\((\d+)px,(\d+)vw\);/.exec(html), droite = /\.visionneuse,html body \.visionneuse\{[^}]*right:(\d+)px;width:var\(--doc-l\)\}/.exec(CSS);
+  const retrait = /body\.doc-ouvert \.page\{padding-right:calc\(var\(--doc-l\) \+ (\d+)px\)\}/.exec(CSS);
+  assert.ok(largeur && droite && retrait, 'largeur, marge droite et retrait lisibles dans le CSS');
+  const [maxDoc, vwDoc, marge, pad] = [+largeur[1], +largeur[2], +droite[1], +retrait[1]];
+  // La saisie vit dans .page (donc dans le retrait), la visionneuse en dehors ; aucune des deux zones de discussion n'est en position fixe.
+  const page = entre('<div class="page">', '<aside class="visionneuse"');
+  assert.ok(page.includes('id="fEcrire"') && page.includes('class="panneau"'), 'la saisie est dans la page qui se resserre');
+  assert.ok(!/\.(ecrire|panneau)\{[^}]*position:fixed/.test(html), 'la saisie suit la page (pas en position fixe)');
   for (const vw of [901, 1000, 1180, 1280, 1366, 1440, 1920]) for (const barre of [0, 15]) {
-    const menu = vw <= 1180 ? 84 : 256, doc = Math.min(720, vw * 0.44);
-    const bordDiscussion = vw - barre - (doc + 28), gaucheDoc = vw - barre - 14 - doc;
-    assert.ok(gaucheDoc - bordDiscussion >= 12, `${vw} px : la visionneuse touche la discussion`);
+    const menu = vw <= 1180 ? 84 : 256, doc = Math.min(maxDoc, vw * vwDoc / 100);
+    const bordDiscussion = vw - barre - (doc + pad), gaucheDoc = vw - barre - marge - doc;
+    assert.ok(gaucheDoc - bordDiscussion >= 12, `${vw} px : la visionneuse recouvre ou touche la discussion (écart ${gaucheDoc - bordDiscussion} px)`);
     assert.ok(bordDiscussion - menu >= 300, `${vw} px : discussion assez large (${bordDiscussion - menu})`);
     assert.ok(doc >= 390, `${vw} px : visionneuse assez large (${doc})`);
   }
