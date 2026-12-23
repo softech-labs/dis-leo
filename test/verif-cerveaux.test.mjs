@@ -138,3 +138,40 @@ test('adresseOllama : les formes courantes de OLLAMA_HOST', () => {
   assert.equal(I.adresseOllama('serveur.exemple.org:11434'), 'http://127.0.0.1:11434/v1');
   assert.equal(I.adresseOllama('n importe quoi ::'), 'http://127.0.0.1:11434/v1');
 });
+
+// Demande de l'utilisateur (23 déc.) : « Ollama est sur mon PC, mettons-le en première ligne ».
+test('en ligne en premier et Ollama allumé : la vérif propose « Mets Ollama en premier »', async () => {
+  remettre();
+  const r = await V.verifier(pc());
+  assert.ok(r.actions.includes('Mets Ollama en premier'));
+  regler('local');
+  const r2 = await V.verifier(pc());
+  assert.ok(!r2.actions.some(a => /en premier/.test(a)));
+});
+
+test('« Mets Ollama en premier » dans la discussion : Ollama passe devant, les cerveaux en ligne restent en secours', async () => {
+  remettre();
+  const { readFileSync } = await import('node:fs');
+  const D = await import('../src/discussion.mjs');
+  const r = await D.repondre('Mets Ollama en premier', { nouvelle: true, sansCartes: true });
+  assert.match(r.texte, /Ollama · qwen3:4b passe en premier/);
+  assert.match(r.texte, /OpenRouter/);
+  assert.equal(JSON.parse(readFileSync(join(DIR, 'config.json'), 'utf8')).ia.priorite, 'local');
+  assert.equal((await I.cerveau()).nom, 'Ollama');
+});
+
+test('« mets mon cerveau local en premier » alors qu’Ollama est éteint : c’est noté, et Léo dit comment l’allumer', async () => {
+  remettre(); ollama.etat = 'eteint';
+  const D = await import('../src/discussion.mjs');
+  const r = await D.repondre('mets mon cerveau local en premier', { nouvelle: true, sansCartes: true });
+  assert.match(r.texte, /passera en premier/);
+  assert.match(r.texte, /démarre Ollama/);
+  remettre(); await I.moteurLocal({ force: true });
+});
+
+test('Paramètres : l’ordre affiché suit la priorité, et le cerveau du PC a son bouton « Mettre en premier »', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../public/tableau.html', import.meta.url), 'utf8');
+  assert.match(html, /d\.reflexion\.priorite==='en-ligne'\?\[\.\.\.lig,\.\.\.loc\]:\[\.\.\.loc,\.\.\.lig\]/);
+  assert.match(html, /x\.local\?\{priorite:'local'\}/);
+});

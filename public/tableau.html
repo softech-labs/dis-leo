@@ -1987,9 +1987,10 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
     mini('Relecture :','autocritique',d.reflexion.autocritique,[['auto','Quand utile'],['toujours','Toujours'],['jamais','Jamais']]),
     mini('Cerveau d’abord :','priorite',d.reflexion.priorite,[['local','Sur mon PC (gratuit, privé)'],['en-ligne','En ligne (plus fort)']])));
   // IA
-  const branche=[...(d.ia.local?[{nom:`${d.ia.local.nom} · ${d.ia.local.modele}`,local:true}]:[]),...d.ia.enLigne.filter(x=>x.branche)];
+  const loc=d.ia.local?[{nom:`${d.ia.local.nom} · ${d.ia.local.modele}`,local:true}]:[],lig=d.ia.enLigne.filter(x=>x.branche);
+  const branche=d.reflexion.priorite==='en-ligne'?[...lig,...loc]:[...loc,...lig]; // l'ordre affiché = l'ordre réellement utilisé
   w.append(bloc('ia','Cerveaux (IA)','Les IA que Léo utilise pour comprendre et écrire. Il passe à la suivante si l’une est saturée.',
-    h3(`Branchés (${branche.length})`,'6px 0'),...(branche.length?branche.map((x,k)=>el('div',{class:'pp-ligne'},el('span',{class:'rang epingle'},String(k+1)),el('div',{class:'txt'},el('b',{},x.nom,k===0?' ':'',k===0?el('span',{class:'badge choix'},'Utilisé en premier'):''),el('small',{},x.local?'Sur ton PC : gratuit et privé':[x.modele,x.prix].filter(Boolean).join(' · '))),k>0&&!x.local?el('button',{onclick:async()=>{await api('reglages',{premier:x.id,priorite:'en-ligne'});pageParametres('ia')}},'Mettre en premier'):'')):[el('small',{},'Aucun pour l’instant.')]),
+    h3(`Branchés (${branche.length})`,'6px 0'),...(branche.length?branche.map((x,k)=>el('div',{class:'pp-ligne'},el('span',{class:'rang epingle'},String(k+1)),el('div',{class:'txt'},el('b',{},x.nom,k===0?' ':'',k===0?el('span',{class:'badge choix'},'Utilisé en premier'):''),el('small',{},x.local?'Sur ton PC : gratuit et privé':[x.modele,x.prix].filter(Boolean).join(' · '))),k>0?el('button',{onclick:async()=>{await api('reglages',x.local?{priorite:'local'}:{premier:x.id,priorite:'en-ligne'});pageParametres('ia')}},'Mettre en premier'):'')):[el('small',{},'Aucun pour l’instant.')]),
     h3('À brancher'),...d.ia.enLigne.filter(x=>!x.branche).map(x=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},x.nom),el('small',{},x.prix||'')),el('button',{onclick:()=>{mode('discuter');envoyer('branche '+x.id)}},'Brancher'))),
     el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>mode('equip')},'Comparer les prix'))));
   // Skills
