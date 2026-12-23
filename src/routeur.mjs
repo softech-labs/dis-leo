@@ -16,6 +16,7 @@ import { comprendre, INTENTIONS, normaliser } from './comprendre.mjs';
 import { deviner } from './metiers.mjs';
 import { fournisseursCites } from './ia.mjs';
 import { estSouvenir } from './modules/rappels.mjs';
+import { estDemandeRoutine } from './modules/routines.mjs';
 import { cartes } from './store.mjs';
 
 // Un mot-clé compte seulement en début de mot : « lent » n'est pas dans « excellent », « rang » pas dans « orange ».
@@ -115,10 +116,12 @@ export const AJOUTS = [
   /^(?:fais|cr[ée]e|pr[ée]pare|g[ée]n[èe]re|montre)(?:-moi| moi)?\s+(?:une |la |ma |un )?(?:pr[ée]sentation|vid[ée]o de pr[ée]sentation|pitch|r[ée]cap)/i,
   // « chaque matin à 7h : mails et offres » : une routine dite en clair (heure + fréquence).
   /(?:chaque|tous les)\s+(?:matins?|jours?|soirs?|nuits?|semaines?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)\b.{0,40}\d{1,2}\s*(?:h|:)|\d{1,2}\s*(?:h|:)\d{0,2}.{0,20}(?:chaque|tous les)\s+(?:matins?|jours?|soirs?)/i,
+  // « montre mes tâches », « quelles sont mes tâches planifiées » : la liste des tâches (taches.mjs, RE_TACHES).
+  /^\s*(?:(?:montre|affiche|liste|donne|voir|vois)(?:[- ]moi)?\s+|quelles? sont\s+|c.est quoi\s+)?(?:mes|tes|les|nos) t[âa]ches(?:\s+(?:planifi[ée]es|programm[ée]es|en cours|[àa] valider|automatiques))?\s*[?.!]*\s*$/iu,
 ];
 // Les boutons que Léo propose lui-même (choix) : un clic n'attend pas le cerveau.
 export const BOUTONS = ['Installer sur mon PC', 'Comparer tous les cerveaux', 'De quoi as-tu besoin ?', 'L’extension n’est pas encore installée',
-  'Ouvrir l’Équipement', 'Voir Léo dans Claude', 'Quel cerveau brancher ensuite ?', 'Combien coûtent les IA ?', 'Comment tester un MCP ?', 'Brancher Zapier', 'Comment me présenter à Léo ?'];
+  'Ouvrir l’Équipement', 'Voir Léo dans Claude', 'Quel cerveau brancher ensuite ?', 'Combien coûtent les IA ?', 'Comment tester un MCP ?', 'Brancher Zapier', 'Comment me présenter à Léo ?', 'Voir mes tâches'];
 // Retrouver un fichier : seulement quand la phrase parle bien d'un fichier (« où est la tour Eiffel ? » va au cerveau).
 export const CHERCHE_FICHIER = /^(je |j.)?(re)?cherche[rz]?\b|^(re)?trouve[rz]?\b|^o[uù] (est|sont|se trouve|j.?ai mis)\b|^(montre|affiche)[- ]moi (mon|ma|mes|le|la|les)\b|^j.?ai perdu\b|^cherche «/i;
 const MOT_FICHIER = /fichiers?|dossiers?|documents?|photos?|images?|vid[ée]os?|pdf|docx?|xlsx?|pptx?|zip|\bcv\b|«|\.[a-z0-9]{2,4}\b/i;
@@ -152,6 +155,8 @@ export function estCommandeSure(texte, { chemin } = {}) {
   // Une tâche de métier dite en commande (« dessine-moi un lion », « monte cette vidéo ») : Léo pilote ses outils.
   if ((VERBE_METIER.test(t) || /https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t)) && deviner(t)[0]) return true;
   try { if (estSouvenir(t)) return true; } catch {}
+  // « programme le tri de mes mails chaque matin », « tous les vendredis à 18h vérifie la santé du PC » : une routine.
+  if (estDemandeRoutine(t)) return true;
   const c = comprendre(t);
   return c.certitude === 'sur' && INSTANTANES.has(c.meilleure.id) && t.split(/\s+/).length <= 4;
 }

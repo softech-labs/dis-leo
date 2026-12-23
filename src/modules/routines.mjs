@@ -3,9 +3,13 @@
 // la routine se fait dès que Léo se réveille, le même jour.
 import { lireJson, ecrireJson, cartes } from '../store.mjs';
 import { noterErreur } from '../journal.mjs';
+import { prochaine } from './rappels.mjs';
 
 export const besoinReseau = false;
 const FICHIER = 'routines.json';
+// Plafond : au-delà de 20 routines, Léo refuse (trop de corvées automatiques à suivre).
+export const MAX_ROUTINES = 20;
+const PLAFOND = `Tu as déjà ${MAX_ROUTINES} tâches planifiées, c’est le maximum. Mets-en une en pause ou supprime-la dans « Mes tâches », puis redemande-moi.`;
 
 export const ETAPES = {
   mails: { nom: 'Trier mes nouveaux mails', module: 'mails' },
@@ -58,7 +62,7 @@ export function proposer({ nom = 'Routine du matin', heure, jours, etapes }, par
   if (!/^\d{2}:\d{2}$/.test(heure || '') || !etapes.length) throw new Error('Il faut une heure (ex. 07:30) et au moins une étape connue : ' + Object.keys(ETAPES).join(', '));
   jours = (jours || [1, 2, 3, 4, 5]).filter(x => x >= 1 && x <= 7);
   const r = { nom: String(nom).slice(0, 60), heure, jours, etapes };
-  return { module: 'routines', cle: `routine:${r.nom}:${heure}:${etapes.join(',')}`, titre: `Programmer « ${r.nom} »`, resume: `${decrire(r)} Léo prépare tout, tu décides le matin. Proposé par ${parQui}.`, details: etapes.map(e => '• ' + ETAPES[e].nom), donnees: { routine: r } };
+  return { module: 'routines', cle: `routine:${r.nom}:${heure}:${jours.join('')}:${etapes.join(',')}`, titre: `Programmer « ${r.nom} »`, resume: `${decrire(r)} Léo prépare tout, tu décides le matin. Proposé par ${parQui}.`, details: etapes.map(e => '• ' + ETAPES[e].nom), donnees: { routine: r } };
 }
 
 export async function preparer() {
@@ -69,7 +73,8 @@ export async function preparer() {
 export async function agir(carte) {
   const r = carte.donnees.routine;
   const l = liste().filter(x => x.nom !== r.nom);
-  l.push({ ...r, id: Date.now().toString(36), actif: true, derniere: null });
+  if (l.length >= MAX_ROUTINES) return { refuse: true, message: PLAFOND };
+  l.push({ ...r, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), actif: true, derniere: null });
   ecrire(l);
   return { message: `C’est programmé. ${decrire(r)} Garde Léo ouvert (ou lancé au démarrage de Windows).` };
 }
@@ -77,6 +82,69 @@ export async function agir(carte) {
 export function supprimer(nom) {
   const l = liste(); const reste = l.filter(x => x.nom.toLowerCase() !== String(nom).toLowerCase());
   ecrire(reste); return l.length - reste.length;
+}
+
+// ---------- Page « Tâches » (séance Léo collègue) ----------
+export const plafondAtteint = () => liste().length >= MAX_ROUTINES;
+export const messagePlafond = () => PLAFOND;
+
+// Les n prochaines fois où la routine tournera (dates ISO), après « apres ». Routine en pause : aucune.
+export function prochaines(r, n = 3, apres = new Date()) {
+  if (!r || r.actif === false || !/^\d{2}:\d{2}$/.test(r.heure || '') || !r.jours?.length) return [];
+  const [h, m] = r.heure.split(':').map(Number);
+  const res = []; let d = new Date(apres);
+  for (let i = 0; i < n; i++) {
+    d = prochaine(h, m, r.jours, d);
+    if (!d) break;
+    res.push(d.toISOString());
+  }
+  return res;
+}
+
+// « lundi 28 décembre à 9 h », « mardi 29 décembre à 7 h 30 » (heure du PC).
+export function dateTexte(iso) {
+  const d = new Date(iso);
+  const jour = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `${jour} à ${d.getHours()} h${d.getMinutes() ? ' ' + String(d.getMinutes()).padStart(2, '0') : ''}`;
+}
+
+// Un nom court tiré de la phrase : « Tri des mails du lundi », « Santé du PC du vendredi », « Routine du matin ».
+const NOMS = { mails: 'Tri des mails', emploi: 'Recherche d’offres', linkedin: 'Post LinkedIn', dev: 'Suivi des projets', sante: 'Santé du PC', rangement: 'Rangement des Téléchargements', boutique: 'Outils de Léo' };
+export function nomDe({ heure = '07:30', jours = [1, 2, 3, 4, 5], etapes = [] } = {}) {
+  const base = etapes.length === 1 ? NOMS[etapes[0]] || 'Routine' : 'Routine';
+  const h = Number(String(heure).slice(0, 2));
+  const moment = h < 12 ? 'du matin' : h < 17 ? 'de l’après-midi' : 'du soir';
+  if (jours.length === 1) return `${base} du ${Object.keys(JOURS)[jours[0] - 1]}`;
+  if (jours.length === 7) return `${base} ${moment}`;
+  if (jours.join() === '1,2,3,4,5') return base === 'Routine' ? `Routine ${moment}` : `${base} de la semaine`;
+  return base === 'Routine' ? `Routine ${moment}` : base;
+}
+
+// Une demande de routine dite en clair : une fréquence (« chaque lundi », « tous les matins »)
+// ET une heure, ou un verbe pour programmer ou agir (« programme », « trie », « vérifie »).
+// Un rappel (« rappelle-moi chaque lundi… ») et une question (« combien de mails chaque jour ? ») n'en sont pas.
+const FREQ = /(?<![\p{L}])(?:(?:chaque|tous les|toutes les)\s+(?:jours?|matins?|soirs?|nuits?|semaines?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)|en semaine|du lundi au vendredi)(?![\p{L}])/iu;
+const VERBE = /(?<![\p{L}])(?:programme[rsz]?|planifie[rsz]?|automatise[rsz]?|trie[rsz]?|v[ée]rifie[rsz]?|cherche[rsz]?|pr[ée]pare[rsz]?|range[rsz]?|surveille[rsz]?|fais|lance[rsz]?)(?![\p{L}])/iu;
+const QUESTION = /^\s*(?:combien|quel(?:le)?s?|pourquoi|comment|est-ce|qu['’]|que\s|o[uù]\s|qui\s|quand\s)/iu;
+export function estDemandeRoutine(texte) {
+  const t = String(texte || '').trim();
+  if (!FREQ.test(t) || /rappel/i.test(t) || QUESTION.test(t)) return false;
+  return /\d{1,2}\s*(?:h|:)/i.test(t) || VERBE.test(t);
+}
+
+// Mettre en pause (actif = false) ou reprendre (actif = true). null si l'id est inconnu.
+export function basculer(id, actif) {
+  const l = liste(); const r = l.find(x => x.id === id);
+  if (!r) return null;
+  r.actif = !!actif; ecrire(l);
+  return r;
+}
+
+// Supprimer une routine par son id (la page demande confirmation avant). true si elle existait.
+export function supprimerParId(id) {
+  const l = liste(); const reste = l.filter(x => x.id !== id);
+  if (reste.length === l.length) return false;
+  ecrire(reste); return true;
 }
 
 // Exécute une routine : chaque étape prépare ses cartes, puis Léo résume.
