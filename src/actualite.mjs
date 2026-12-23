@@ -45,8 +45,9 @@ const FAIBLE = re([
 const QUESTION = /\?\s*$|^\s*(?:qui|que|quoi|quel(?:le)?s?|quand|o[uù]|comment|combien|pourquoi|est-ce|y a-t-il|qu.est|c.est quoi|dis[- ]moi|donne[- ]moi|raconte[- ]moi|parle[- ]moi|explique[- ]moi|informe[- ]moi|fais[- ]moi le point|r[ée]sume|cherche|trouve|who|what|when|where|how|why|is|are|did|does|tell me|give me|any)(?![\p{L}])|(?:je veux|j.aimerais|je voudrais|je cherche) (?:savoir|conna[iî]tre|les|des|un point|le point)/iu;
 // Ses affaires à lui (« quoi de neuf dans mes mails ») : jamais sur le web.
 const A_MOI = re('mes|mon|ma|nos|notre|my|mine|our');
-// Ses affaires dans Léo (« ce qui m'attend sur le tableau aujourd'hui ») : Léo répond lui-même, sans le web.
-const PERSO = re('m.attend|me concerne|d[ée]pens\\p{L}*|budgets?|factures?|rapports?|soldes?|tableau|cartes?|d[ée]cisions?|rappels?|t[aâ]ches?|agenda|planning|emploi du temps|mails?|e-?mails?|courriels?|messages?|inbox|calendar|reminders?|tasks?');
+// Ses affaires dans Léo (« ce qui m'attend sur le tableau aujourd'hui ») et son PC (« état du disque en ce moment ? ») :
+// Léo répond lui-même, sans le web.
+const PERSO = re('m.attend|me concerne|d[ée]pens\\p{L}*|budgets?|factures?|rapports?|soldes?|tableau|cartes?|d[ée]cisions?|rappels?|t[aâ]ches?|agenda|planning|emploi du temps|mails?|e-?mails?|courriels?|messages?|inbox|calendar|reminders?|tasks?|routines?|disques?|stockage|(?:place|espace) libre|ram|m[ée]moire vive|processeur|cpu|batterie|t[ée]l[ée]chargements|corbeille|applis?|programmes? ouverts?|pc|ordi(?:nateur)?|disk space|battery');
 const SUR_MON_PC = re('(?:mon|ma|mes) (?:fichiers?|dossiers?|pc|ordi(?:nateur)?|disque)');
 // Une demande d'écriture ou d'action (« écris un poème sur 2026 », « trie les mails récents ») : ce n'est pas une question d'actualité.
 const ORDRE = /^\s*(?:[ée]cri[st]?|r[ée]dige|traduis|corrige|reformule|invente|imagine|calcule|range|trie|nettoie|supprime|efface|vide|d[ée]place|organise|cr[ée]e|programme|rappelle|planifie|envoie|publie|ouvre|lance|installe|montre|affiche|liste|exporte|fais|mets|bilan|sant[ée]|write|translate|draft|compose|create|remind|send|delete|open)(?![\p{L}])/iu;

@@ -168,8 +168,8 @@ export function lireBingRss(xml) {
   return out;
 }
 const MOTEURS_ACTU = [
-  async q => lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q, { recent: true })),
-  async q => lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q, { recent: true })),
+  // DuckDuckGo : la version « lite » seulement si la version HTML bloque (moins de requêtes, moins de pages anti-robot).
+  async q => { try { return lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q, { recent: true })); } catch { return lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q, { recent: true })); } },
   async q => {
     const r = await fetch(`https://www.bing.com/news/search?format=rss&q=${encodeURIComponent(q)}`, { headers: { 'User-Agent': 'Mozilla/5.0 DisLeo' }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`Bing Actualités a répondu ${r.status}`);
@@ -199,7 +199,7 @@ export function lireGoogleRss(xml) {
     const journal = decoder(champ('source'));
     const titre = decoder(champ('title'));
     const date = decoder(champ('pubDate'));
-    out.push({ titre, url, extrait: journal ? `${titre} (${journal})` : titre, ...(date ? { date } : {}) });
+    out.push({ titre, url, extrait: journal ? `${titre} (${journal})` : titre, ...(journal ? { journal: journal.slice(0, 60) } : {}), ...(date ? { date } : {}) });
   }
   return out;
 }
@@ -278,7 +278,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
           const k = r.url.replace(/[?#].*$/, '').replace(/\/$/, '');
           const date = lireDate(r.date, maintenant);
           // Un résultat que le moteur date de moins d'un mois passe devant.
-          if (!vus.has(k)) vus.set(k, { titre: r.titre, url: r.url, extrait: r.extrait || '', date, score: pertinence(`${r.titre} ${r.extrait}`, mots) + (estRecente(date, maintenant) ? 2 : 0) });
+          if (!vus.has(k)) vus.set(k, { titre: r.titre, url: r.url, extrait: r.extrait || '', date, ...(r.journal ? { journal: r.journal } : {}), score: pertinence(`${r.titre} ${r.extrait}`, mots) + (estRecente(date, maintenant) ? 2 : 0) });
           else vus.get(k).score += 1;
         }
       }
@@ -311,7 +311,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
 
 // Une source datée pour le cerveau : « (publié le 15 décembre 2026) » ou « (date non trouvée) » devant l'extrait.
 export function versSourcesActu(res) {
-  return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, date: x.dateTexte || null, ...(x.image ? { image: x.image } : {}), extrait: `(${x.dateTexte ? `publié le ${x.dateTexte}` : 'date non trouvée'}) ${(x.phrases || []).join(' ') || x.extrait || ''}`.trim() }));
+  return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, date: x.dateTexte || null, ...(x.image ? { image: x.image } : {}), ...(x.journal ? { journal: x.journal } : {}), extrait: `(${x.dateTexte ? `publié le ${x.dateTexte}` : 'date non trouvée'}) ${(x.phrases || []).join(' ') || x.extrait || ''}`.trim() }));
 }
 
 // Le message quand la recherche d'actualité ne donne rien de lisible : jamais une réponse de mémoire.

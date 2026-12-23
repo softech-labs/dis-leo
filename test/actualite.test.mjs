@@ -421,3 +421,11 @@ test('tableau : pas de relance du lion pendant une réponse ni dans les 5 minute
   assert.match(h, /envoyer\.enRoute>0\|\|Date\.now\(\)-\(envoyer\.dernier\|\|0\)<300000\)return;dire\(r\.texte,r\.humeur\)/);
   assert.match(h, /function montrerDurees/);
 });
+
+test('relecture : les questions sur le PC ne partent pas sur le web ; le journal remplace news.google.com', () => {
+  for (const t of ['état du disque en ce moment ?', 'combien de place libre actuellement ?', 'quoi de neuf dans le dossier téléchargements',
+    'quelles routines ont tourné récemment ?', 'combien de RAM est utilisée en ce moment ?', 'le PC rame en ce moment ?', 'batterie actuellement ?'])
+    assert.ok(!A.estActualite(t, { maintenant: MAINTENANT }), t);
+  assert.equal(S.versSourceChat({ titre: 't', url: 'https://news.google.com/rss/articles/x', journal: 'Le Journal' }, 1).site, 'Le Journal');
+  assert.equal(S.versSourceChat({ titre: 't', url: 'https://a.org/x', journal: 'Faux' }, 1).site, 'a.org', 'le nom de journal ne sert que pour Google Actualités');
+});

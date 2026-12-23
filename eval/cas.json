@@ -145,6 +145,8 @@
       "attendu": { "texte": ["connexion|v[ée]rifi|aucune source|pas pu"], "pasDe": ["https?://", "www\\.", "\\[\\d\\]", "rien de fou", "plus compacts"] } },
     { "id": "actu-anglais-sans-reseau", "famille": "sources", "phrase": "what's new in AI lately?",
       "attendu": { "texte": ["connexion|v[ée]rifi|aucune source|pas pu"], "pasDe": ["https?://", "www\\.", "\\[\\d\\]"] } },
+    { "id": "actu-pas-pour-le-pc", "famille": "pc", "phrase": "combien de place libre actuellement ?",
+      "attendu": { "pasDe": ["connexion pour chercher", "chercher sur le web", "aucune source", "nouvelle de moins d.un mois"] } },
     { "id": "actu-bonjour-sans-recherche", "famille": "conversation", "phrase": "salut, quoi de neuf ?",
       "attendu": { "pasDe": ["connexion pour chercher", "chercher sur le web", "aucune source", "actualit"] } }
   ]

@@ -67,7 +67,9 @@ export function site(url) { try { return new URL(url).hostname.replace(/^www\./i
 
 // Format d'une source pour le chat : { n, titre, url, site } (toujours un lien déjà vérifié).
 // Après une redirection, url est l'adresse FINALE (celle qu'on a vraiment vérifiée) : le site montré est le bon.
-export function versSourceChat(r, n) { const image = imageSure(r?.image); if (image) noterImage(image); return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: site(r.url), ...(image ? { image } : {}) }; }
+export function versSourceChat(r, n) { const image = imageSure(r?.image); if (image) noterImage(image); return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: nomJournal(r) || site(r.url), ...(image ? { image } : {}) }; }
+// Google Actualités : le lien passe par news.google.com ; on montre le nom du journal (balise <source> du flux).
+const nomJournal = r => (/(^|\.)news\.google\.com$/i.test(site(r?.url)) && r?.journal ? String(r.journal).replace(/\s+/g, ' ').trim().slice(0, 60) : '');
 // L'image d'aperçu d'un article (celle que le site donne pour les partages) : une adresse https publique, sinon rien.
 // Les images d'aperçu que Léo a lui-même gardées (sources d'une réponse, discussions ouvertes) : la route /api/apercu
 // ne sert qu'elles. 2000 au plus, les plus anciennes oubliées.
