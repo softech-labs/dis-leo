@@ -18,8 +18,8 @@
 //                           jamais à la 2e passe (après CHERCHER), et seulement un id de la liste.
 
 import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
-import { verifierSources, finaliserReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
-import { estActualite, requeteActualite, langue } from './actualite.mjs';
+import { verifierSources, finaliserReponse, nettoyerReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
+import { estActualite, requeteActualite, langue, PLUS_SIMPLE } from './actualite.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -141,6 +141,44 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   return { ...fin, choix, montrer, fiches: o.fiches };
 }
 
+// ---------- « Explique plus simplement » ----------
+// Sous une réponse sourcée (actualité), ce bouton refait la MÊME réponse avec des mots d'enfant de 5 ans et une comparaison
+// de la vie de tous les jours. Le cerveau ne reçoit que la réponse d'avant (pas le web) : aucun fait nouveau.
+// Garde-fou fixe : un nombre absent de la réponse d'avant (« 2027 », « 40 % ») fait refuser la version simple.
+export { PLUS_SIMPLE };
+const RE_PLUS_SIMPLE = /^\s*(?:l[ée]o\s*[,:]\s*)?(?:peux-tu |tu peux )?(?:explique|r[ée]explique|redis)(?:[- ](?:le|la|les|moi|nous|[çc]a))*\s+(?:plus|encore plus)\s+simple(?:ment)?\s*(?:stp|svp|s.il te pla[iî]t)?\s*[.!?]*\s*$|^\s*(?:plus simple|en plus simple|simplifie(?:[- ](?:le|la|moi))?)\s*(?:stp|svp)?\s*[.!?]*\s*$/iu;
+export const veutPlusSimple = t => RE_PLUS_SIMPLE.test(String(t || ''));
+export const SIMPLE_SANS_CERVEAU = 'Pour réexpliquer plus simplement, il me faut un cerveau (local ou en ligne, gratuit). Dis « branche un cerveau en ligne » et je te montre.';
+export const SIMPLE_REFUSE = 'Je n’ai pas réussi à la simplifier sans risquer d’ajouter un chiffre qui n’était pas dans les sources. Voici la réponse d’avant :';
+const nombres = t => new Set((String(t).replace(/\[\d{1,2}\]/g, ' ').match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.')));
+// dernier : le message de Léo d'avant ({ texte, sources: [{ n, titre, url, site, image? }] }).
+// Renvoie null s'il n'y a rien à simplifier (pas de réponse sourcée juste avant).
+export async function simplifier(dernier, { rediger } = {}) {
+  const sources = (Array.isArray(dernier?.sources) ? dernier.sources : []).filter(x => /^https?:\/\//i.test(String(x?.url || ''))).sort((a, b) => a.n - b.n);
+  if (!dernier?.texte || !sources.length) return null;
+  // Renvois renumérotés 1, 2, 3… dans l'ordre des sources (finaliserReponse numérote par position).
+  const vers = new Map(sources.map((x, k) => [String(x.n), k + 1]));
+  const avant = String(dernier.texte).replace(/\[(\d{1,2})\]/g, (m, n) => (vers.has(n) ? `[${vers.get(n)}]` : ''));
+  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', ...o });
+  const t = await rediger(`Réécris cette réponse pour un enfant de 5 ans, en français très simple.
+- Garde EXACTEMENT les mêmes faits, dans le même ordre, avec leurs renvois [1], [2]… N’ajoute aucun fait, aucun nom, aucun chiffre, aucune date qui n’est pas dans la réponse.
+- Phrases courtes, mots de tous les jours, explique les mots difficiles.
+- Ajoute UNE comparaison avec la vie de tous les jours (l’école, la cuisine, le marché, le foot…), présentée comme une image (« c’est un peu comme… »), pas comme un fait.
+- N’écris aucun lien. Pas de question à la fin.
+
+La réponse à simplifier :
+${avant}`, { memoire: false });
+  if (!t) return { texte: SIMPLE_SANS_CERVEAU, humeur: 'question' };
+  const permis = nombres(avant);
+  const ajoutes = [...nombres(t)].filter(x => !permis.has(x) && x !== '5'); // « 5 ans » vient de la consigne
+  const garder = sources.map(({ n, ...x }) => x);
+  if (ajoutes.length) { const f = finaliserReponse(avant, garder); return { texte: `${SIMPLE_REFUSE}\n\n${f.texte}`, humeur: 'desole', ...(f.sources?.length ? { sources: f.sources } : {}) }; }
+  const f = finaliserReponse(t, garder);
+  // Pas de renvoi gardé : le texte reste, avec les sources de la réponse d'avant (c'est la même réponse, simplifiée).
+  if (!f.sources?.length) return { texte: nettoyerReponse(t, garder), humeur: 'explique', sources: garder.map((x, k) => ({ ...x, n: k + 1 })) };
+  return { texte: f.texte, humeur: 'explique', sources: f.sources };
+}
+
 // L'échange en cours, pour que le cerveau sache de quoi on parle : les 8 derniers messages, coupés, secrets masqués.
 export function texteEchanges(messages, masquer = t => t) {
   return (Array.isArray(messages) ? messages : []).slice(-8)
@@ -230,8 +268,10 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     try { ok = nettoyerSources(await (verifier || verifierSources)(nettoyerSources(sources), { max: 5 }), 5); } catch { ok = []; }
     if (!ok.length) return { texte: R.texteSansActu(resActu), humeur: 'question' };
     const f = finaliserReponse(R.listeActu(ok), ok, { rechercheFaite: true });
-    return { texte: f.texte, humeur: 'explique', ...(f.sources?.length ? { sources: f.sources } : {}) };
+    return { texte: f.texte, humeur: 'explique', ...(f.sources?.length ? { sources: f.sources, choix: [PLUS_SIMPLE] } : {}) };
   }
+  // Actualité avec sources citées : le bouton « Explique plus simplement » (même contenu, mots simples).
+  if (actu) return { texte: r.texte, humeur: 'explique', choix: [...new Set([...r.choix.slice(0, 3), PLUS_SIMPLE])], sources: r.sources };
   // Séance 28 : le cerveau a choisi une action de Léo (discussion.mjs la lance avec ta phrase).
   if (r.action) return { action: r.action, texte: r.texte };
   // Mode rechercher : sans source vérifiée, Léo ne répond pas de mémoire (même si le cerveau a écrit quelque chose).

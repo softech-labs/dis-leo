@@ -11,6 +11,7 @@
 import { parleDeLeo, sansAppel } from './sources.mjs';
 
 export const JOURS_RECENT = 31;
+export const PLUS_SIMPLE = 'Explique plus simplement'; // le bouton sous une réponse d'actualité sourcée (reflexion.mjs)
 export const RIEN_DE_RECENT = 'Je n’ai trouvé aucune nouvelle de moins d’un mois que j’ai pu lire et vérifier sur ce sujet. Je préfère te le dire plutôt que de te répondre de mémoire : ma mémoire s’arrête à la date de mon entraînement. Tu peux préciser le sujet (un nom, un produit, un pays) ou réessayer dans un moment.';
 
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
@@ -142,6 +143,26 @@ export function dateDePage(html, url = '', maintenant = new Date()) {
   }
   const u = /\/(20\d\d)[/-](\d{1,2})[/-](\d{1,2})(?:[/-]|$)/.exec(String(url || ''));
   if (u) { const d = lireDate(`${u[1]}-${u[2].padStart(2, '0')}-${u[3].padStart(2, '0')}`, maintenant); if (d) return d; }
+  return null;
+}
+
+// L'image d'aperçu que la page donne pour les partages (og:image, twitter:image) : une adresse https complète, sinon null.
+// Elle n'est jamais recopiée : Léo la montre en petit, à côté du lien, chargée depuis le site par Léo lui-même.
+const NOMS_IMAGE = ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'];
+export function imageDePage(html, url = '') {
+  const h = String(html || '').slice(0, 300_000);
+  const trouvees = new Map();
+  for (const m of h.matchAll(/<meta\b[^>]{0,600}>/gi)) {
+    const attr = k => new RegExp(`\\b${k}\\s*=\\s*(["'])(.{0,2000}?)\\1`, 'i').exec(m[0])?.[2];
+    const nom = (attr('property') || attr('name') || '').toLowerCase();
+    if (NOMS_IMAGE.includes(nom) && !trouvees.has(nom)) trouvees.set(nom, attr('content'));
+  }
+  for (const nom of NOMS_IMAGE) {
+    const v = String(trouvees.get(nom) || '').replace(/&amp;/g, '&').trim();
+    if (!v) continue;
+    let abs; try { abs = new URL(v, url || undefined).href; } catch { continue; }
+    if (/^https:\/\//i.test(abs) && abs.length <= 2000) return abs;
+  }
   return null;
 }
 

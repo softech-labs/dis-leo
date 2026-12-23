@@ -51,7 +51,7 @@ test('sources : liens avec target _blank et rel noopener noreferrer', () => {
   assert.ok(!/rel:'noopener'[,}]/.test(bloc));
 });
 
-test('sources : protocole revérifié, 4 au plus, rien si vide (fonctions exécutées)', () => {
+test('sources : protocole revérifié, 5 au plus (actualité), rien si vide (fonctions exécutées)', () => {
   const code = fonction('urlSource') + '\n' + fonction('sourcesSures') + '\nreturn sourcesSures;';
   const sourcesSures = new Function(code)();
   assert.deepEqual(sourcesSures(undefined), []);
@@ -60,12 +60,15 @@ test('sources : protocole revérifié, 4 au plus, rien si vide (fonctions exécu
   const mauvais = ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', 'ftp://a.org', '//a.org', 'https://', 'file:///etc/passwd', 42, null];
   assert.deepEqual(sourcesSures(mauvais.map((url, i) => ({ n: i + 1, titre: 't', url }))), [], 'aucun lien douteux');
   const l = sourcesSures([1, 2, 3, 4, 5, 6].map(n => ({ n, titre: 'Titre ' + n, url: `https://www.exemple${n}.org/page`, site: n === 1 ? 'exemple1.org' : '' })));
-  assert.equal(l.length, 4, '4 sources au plus');
+  assert.equal(l.length, 5, '5 sources au plus (une réponse d’actualité en cite 5)');
   assert.deepEqual(l[0], { n: 1, titre: 'Titre 1', url: 'https://www.exemple1.org/page', site: 'exemple1.org' });
   assert.equal(l[1].site, 'exemple2.org', 'site déduit de l’adresse si absent');
   const mix = sourcesSures([{ n: 1, url: 'javascript:x' }, { n: 2, titre: 'Bon', url: 'http://ok.org' }, { n: 2, titre: 'Doublon', url: 'https://ok2.org' }]);
   assert.equal(mix.length, 1, 'mauvaise source ignorée, doublon de numéro ignoré');
   assert.equal(mix[0].url, 'http://ok.org/');
+  const img = sourcesSures([{ n: 1, url: 'https://a.org', image: 'https://a.org/i.jpg' }, { n: 2, url: 'https://b.org', image: 'http://b.org/i.jpg' }, { n: 3, url: 'https://c.org', image: 'javascript:x' }]);
+  assert.equal(img[0].image, 'https://a.org/i.jpg', 'image d’aperçu https gardée');
+  assert.ok(!('image' in img[1]) && !('image' in img[2]), 'image http ou douteuse ignorée');
   assert.ok(fonction('poserSources').includes('if(!l.length)return;'), 'rien affiché si aucune source sûre');
 });
 

@@ -247,3 +247,80 @@ test('synthese (sans cerveau) : une liste datée de 5 sources au plus, ou « rie
   const sansDate = await R.synthese('quoi de neuf en IA', { actualite: true, recentes: 0, resultats: [{ titre: 'Page IA', url: 'https://x.exemple.org/ia', dateTexte: null, phrases: ['Une phrase.'] }] }, { verifier: tout });
   assert.match(sansDate.texte, /\[1\] \(date non trouvée\) Page IA/);
 });
+
+// ---------- Images d'aperçu ----------
+const S = await import('../src/sources.mjs');
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+const faux = reponses => { let k = 0; return { qualite: async () => 'bonne', resoudre: async () => ['93.184.216.34'], requete: async () => reponses[Math.min(k++, reponses.length - 1)] }; };
+
+test('imageDePage : og:image ou twitter:image, adresse complète en https seulement', () => {
+  assert.equal(A.imageDePage('<meta content="https://cdn.exemple.org/a.jpg?w=1&amp;h=2" property="og:image">'), 'https://cdn.exemple.org/a.jpg?w=1&h=2');
+  assert.equal(A.imageDePage('<meta name="twitter:image" content="/img/b.png">', 'https://site.org/article'), 'https://site.org/img/b.png');
+  assert.equal(A.imageDePage('<meta property="og:image" content="http://site.org/c.jpg">'), null, 'http refusé');
+  assert.equal(A.imageDePage('<meta property="og:image" content="javascript:alert(1)">'), null);
+  assert.equal(A.imageDePage('<p>rien</p>'), null);
+});
+
+test('versSourceChat et sessions : l’image d’aperçu suit la source, jamais une adresse locale ou http', () => {
+  assert.equal(S.versSourceChat({ titre: 't', url: 'https://a.org/x', image: 'https://a.org/i.jpg' }, 1).image, 'https://a.org/i.jpg');
+  assert.ok(!('image' in S.versSourceChat({ titre: 't', url: 'https://a.org/x', image: 'https://127.0.0.1/i.jpg' }, 1)));
+  assert.ok(!('image' in S.versSourceChat({ titre: 't', url: 'https://a.org/x', image: 'http://a.org/i.jpg' }, 1)));
+  assert.ok(!('image' in S.versSourceChat({ titre: 't', url: 'https://a.org/x', image: 'https://intranet/i.jpg' }, 1)));
+});
+
+test('lireImage : seulement une vraie image (pas de SVG), 300 Ko au plus, jamais après une redirection vers http', async () => {
+  const ok = await S.lireImage('https://cdn.exemple.org/a.png', faux([{ statut: 200, corps: PNG, type: 'image/png' }]));
+  assert.equal(ok.type, 'image/png');
+  assert.equal(await S.lireImage('https://cdn.exemple.org/a.svg', faux([{ statut: 200, corps: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>'), type: 'image/svg+xml' }])), null);
+  assert.equal(await S.lireImage('https://cdn.exemple.org/gros.png', faux([{ statut: 200, corps: PNG, coupe: true, type: 'image/png' }])), null, 'image coupée à 300 Ko : refusée');
+  assert.equal(await S.lireImage('https://cdn.exemple.org/r.png', faux([{ statut: 302, location: 'http://cdn.exemple.org/r.png' }, { statut: 200, corps: PNG }])), null);
+  assert.equal(await S.lireImage('https://cdn.exemple.org/r.png', faux([{ statut: 302, location: 'https://10.0.0.1/r.png' }, { statut: 200, corps: PNG }])), null, 'redirection vers le réseau local : refusée');
+  assert.equal(await S.lireImage('https://192.168.1.2/a.png', faux([{ statut: 200, corps: PNG }])), null);
+  assert.equal(S.typeImage(Buffer.from('GIF89a' + 'x'.repeat(10))), 'image/gif');
+});
+
+test('API : /api/apercu exige le jeton et ne renvoie rien pour une adresse refusée', async () => {
+  const { demarrer } = await import('../src/serveur.mjs');
+  const { srv, jeton, url } = await demarrer({ port: 0, routines: false });
+  try {
+    const u = encodeURIComponent('https://intranet.local/a.png');
+    assert.equal((await fetch(`${url}/api/apercu?u=${u}`)).status, 403);
+    assert.equal((await fetch(`${url}/api/apercu?j=mauvais&u=${u}`)).status, 403);
+    assert.equal((await fetch(`${url}/api/apercu?j=${jeton}&u=${u}`)).status, 404);
+  } finally { srv.close(); }
+});
+
+// ---------- « Explique plus simplement » ----------
+const { simplifier, veutPlusSimple, PLUS_SIMPLE, SIMPLE_REFUSE } = await import('../src/reflexion.mjs');
+const DERNIER = { qui: 'lion', texte: '- 22 décembre 2026 : les agents deviennent plus autonomes [2].\n- 20 décembre 2026 : un modèle libre est sorti [4].',
+  sources: [{ n: 2, titre: 'Agents', url: 'https://b.exemple.org/evolution', site: 'b.exemple.org' }, { n: 4, titre: 'Modèle', url: 'https://a.exemple.org/ia', site: 'a.exemple.org', image: 'https://a.exemple.org/i.jpg' }] };
+
+test('veutPlusSimple : le bouton et les tournures proches', () => {
+  for (const t of [PLUS_SIMPLE, 'explique-le plus simplement', 'Léo, explique plus simple stp', 'plus simple', 'simplifie', 'réexplique plus simplement ?']) assert.ok(veutPlusSimple(t), t);
+  for (const t of ['explique-moi les fractions', 'comment simplifier une fraction ?', 'plus simple à installer ?']) assert.ok(!veutPlusSimple(t), t);
+});
+
+test('simplifier : mêmes faits, renvois renumérotés, sources gardées avec leur image', async () => {
+  let vu = '';
+  const r = await simplifier(DERNIER, { rediger: async c => { vu = c; return 'Le 22 décembre 2026, les robots-assistants apprennent à se débrouiller seuls [1]. C’est un peu comme un enfant qui apprend à faire son lit. Le 20 décembre 2026, un nouveau cerveau gratuit est sorti [2].'; } });
+  assert.match(vu, /autonomes \[1\]/);
+  assert.match(vu, /sorti \[2\]/);
+  assert.match(vu, /enfant de 5 ans/);
+  assert.match(vu, /N’ajoute aucun fait/);
+  assert.equal(r.sources.length, 2);
+  assert.equal(r.sources[1].image, 'https://a.exemple.org/i.jpg');
+  assert.match(r.texte, /comme un enfant/);
+});
+
+test('simplifier : un chiffre inventé fait refuser la version simple ; rien à simplifier → null', async () => {
+  const r = await simplifier(DERNIER, { rediger: async () => 'En 2027, 40 % des gens auront un robot [1].' });
+  assert.ok(r.texte.startsWith(SIMPLE_REFUSE));
+  assert.match(r.texte, /plus autonomes \[1\]/);
+  assert.equal(await simplifier({ texte: 'Bonjour', sources: [] }, { rediger: async () => 'x' }), null);
+});
+
+test('repondreLibre : une réponse d’actualité sourcée propose « Explique plus simplement »', async () => {
+  const r = await repondreLibre({ message: 'quoi de neuf en IA ?', moi: '', guide: '', decisions: [], idSession: null, maintenant: MAINTENANT,
+    chercherActu: async () => RES_ACTU, rediger: async () => '- 22 décembre 2026 : agents [1].', verifier: tout });
+  assert.ok(r.choix.includes(PLUS_SIMPLE));
+});

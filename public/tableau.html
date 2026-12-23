@@ -921,6 +921,8 @@ html[data-meteo=orage] #lion .sourcil.d{transform:rotate(12deg)}
 .sources-leo a{color:var(--vert2);font-weight:600;text-decoration:none;overflow-wrap:anywhere;padding:2px 0}
 .sources-leo a:hover{text-decoration:underline}
 .sources-leo .site{color:var(--doux);font-size:12px;overflow-wrap:anywhere}
+.sources-leo li.avec-apercu{display:grid;grid-template-columns:64px 1fr;column-gap:10px;align-items:center;padding:3px 0}
+.sources-leo li.avec-apercu .apercu{grid-row:span 2;width:64px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--ligne);background:var(--surface)}
 .msg .renvoi{color:var(--vert2);font-weight:600;font-size:.86em;text-decoration:none}
 .msg .renvoi:hover{text-decoration:underline}
 @media (max-width:560px){.sources-leo{max-width:100%}.sources-leo a{padding:4px 0}}
@@ -1455,15 +1457,20 @@ const fil=$('#fil');
 function urlSource(u){if(typeof u!=='string'||!/^https?:\/\//i.test(u.trim()))return null;
   try{const x=new URL(u.trim());return x.protocol==='https:'||x.protocol==='http:'?x:null}catch{return null}}
 function sourcesSures(sources){if(!Array.isArray(sources))return[];const l=[],vus=new Set();
-  for(const s of sources){if(l.length>=4)break;if(!s||typeof s!=='object')continue;const x=urlSource(s.url);if(!x)continue;
+  for(const s of sources){if(l.length>=5)break;if(!s||typeof s!=='object')continue;const x=urlSource(s.url);if(!x)continue;
     const n=Number.isInteger(s.n)&&s.n>0&&s.n<100?s.n:l.length+1;if(vus.has(n))continue;vus.add(n);
     const site=String(s.site||x.hostname.replace(/^www\./,'')).slice(0,60);
-    l.push({n,titre:String(s.titre||site).trim().slice(0,140)||site,url:x.href,site})}
+    const im=typeof s.image==='string'?urlSource(s.image):null;
+    l.push({n,titre:String(s.titre||site).trim().slice(0,140)||site,url:x.href,site,...(im&&im.protocol==='https:'?{image:im.href}:{})})}
   return l}
 function listeSources(l){
   const ol=el('ol',{});
   for(const s of l){const a=el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer',title:s.url});a.textContent=`[${s.n}] ${s.titre}`;
-    const site=el('span',{class:'site'});site.textContent=s.site;ol.append(el('li',{},a,site))}
+    const site=el('span',{class:'site'});site.textContent=s.site;const li=el('li',{},a,site);
+    // Image d'aperçu du site (actualité) : demandée à Léo, qui la lit lui-même ; le site de l'image ne voit pas ton navigateur.
+    if(s.image){const im=el('img',{class:'apercu',alt:'',loading:'lazy',decoding:'async',referrerpolicy:'no-referrer',src:`/api/apercu?j=${encodeURIComponent(JETON)}&u=${encodeURIComponent(s.image)}`});
+      im.onerror=()=>{im.remove();li.classList.remove('avec-apercu')};li.classList.add('avec-apercu');li.prepend(im)}
+    ol.append(li)}
   const t=el('p',{class:'titre'});t.textContent='Sources vérifiées';
   return el('div',{class:'sources-leo',role:'note','aria-label':'Sources vérifiées'},t,ol)}
 // Les renvois [n] du texte deviennent des liens vers la même source (texte simple sinon).

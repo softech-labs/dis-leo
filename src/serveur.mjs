@@ -110,6 +110,19 @@ function ouvrirFlux(req, res, u, flux) {
   suivi.arreter = () => { suivi.fermer(); try { res.destroy(); } catch { /* déjà fermé */ } };
 }
 
+// Cache des images d'aperçu : 60 au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
+const apercus = new Map();
+async function apercu(url) {
+  if (!url || url.length > 2000) return null;
+  const c = apercus.get(url);
+  if (c && Date.now() - c.t < (c.img ? 3_600_000 : 300_000)) return c.img;
+  let img = null;
+  try { img = await (await import('./sources.mjs')).lireImage(url); } catch { img = null; }
+  apercus.set(url, { img, t: Date.now() });
+  if (apercus.size > 60) apercus.delete(apercus.keys().next().value);
+  return img;
+}
+
 export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = routines } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
   // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
@@ -193,6 +206,15 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         }
         res.writeHead(200, { ...entetes, 'Content-Length': taille });
         return createReadStream(p).pipe(res);
+      }
+      // Image d'aperçu d'une source (actualité) : Léo la lit lui-même avec le garde-fou réseau (le site de l'image ne voit pas
+      // ton navigateur), puis la renvoie telle quelle. Seulement une vraie image (JPEG, PNG, GIF, WebP, AVIF), 300 Ko au plus.
+      if (req.method === 'GET' && u.pathname === '/api/apercu') {
+        if (u.searchParams.get('j') !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
+        const img = await apercu(u.searchParams.get('u') || '');
+        if (!img) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+        res.writeHead(200, { 'Content-Type': img.type, 'Content-Length': img.octets.length, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Referrer-Policy': 'no-referrer' });
+        return res.end(img.octets);
       }
       if (req.headers['x-mandat'] !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
       // Journal du bureau : les dernières lignes, et le suivi en direct.

@@ -13,7 +13,7 @@ import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
 import { lirePage, verifierSources, finaliserReponse, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
-import { dateDePage, lireDate, estRecente, dateFr, moisFr, moisEn, plusAncienne, RIEN_DE_RECENT } from './actualite.mjs';
+import { dateDePage, imageDePage, lireDate, estRecente, dateFr, moisFr, moisEn, plusAncienne, RIEN_DE_RECENT, PLUS_SIMPLE } from './actualite.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -258,6 +258,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
           const html = await lire(r.url, { echeanceMs });
           r.phrases = html ? extrairePhrases(html, mots, 6) : [];
           r.date = plusAncienne(dateDePage(html, r.url, maintenant), r.date); // la plus ancienne des deux : la plus prudente
+          r.image = imageDePage(html, r.url); // l'image d'aperçu du site (montrée en petit, jamais recopiée)
         } catch { r.phrases = []; }
       })),
       echeance,
@@ -274,7 +275,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
 
 // Une source datée pour le cerveau : « (publié le 15 décembre 2026) » ou « (date non trouvée) » devant l'extrait.
 export function versSourcesActu(res) {
-  return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, date: x.dateTexte || null, extrait: `(${x.dateTexte ? `publié le ${x.dateTexte}` : 'date non trouvée'}) ${(x.phrases || []).join(' ') || x.extrait || ''}`.trim() }));
+  return (res?.resultats || []).map(x => ({ titre: x.titre, url: x.url, date: x.dateTexte || null, ...(x.image ? { image: x.image } : {}), extrait: `(${x.dateTexte ? `publié le ${x.dateTexte}` : 'date non trouvée'}) ${(x.phrases || []).join(' ') || x.extrait || ''}`.trim() }));
 }
 
 // Le message quand la recherche d'actualité ne donne rien de lisible : jamais une réponse de mémoire.
@@ -339,7 +340,7 @@ async function syntheseActu(question, res, { redigerAvec, verifier, autorises })
   const bloc = verifiees.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${r.extrait}`).join('\n\n');
   if (await moteurLocal()) {
     const t = await redigerAvec(`${reglesActualite({ recentes: res.recentes })}Réponds en français à : « ${question} ». Cite les sources avec [n]. N’écris aucun lien.\n\n${bloc}`, { repli: null, memoire: false });
-    if (t) { const f = finaliserReponse(t, verifiees, { rechercheFaite: true, autorises }); if (f.sources?.length) return f; }
+    if (t) { const f = finaliserReponse(t, verifiees, { rechercheFaite: true, autorises }); if (f.sources?.length) return { ...f, choix: [PLUS_SIMPLE] }; }
   }
   return finaliserReponse(listeActu(verifiees), verifiees, { rechercheFaite: true });
 }

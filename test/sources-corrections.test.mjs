@@ -338,13 +338,13 @@ test('repondreLibre : « Léo, » en tête est retiré avant la recherche web', 
   assert.deepEqual(requetes, ['quel est le prix du riz à Yaoundé ?']);
 });
 
-test('constantes : MAX_CANDIDATS pour les résultats web, MAX_SOURCES pour les sessions', async () => {
+test('constantes : MAX_CANDIDATS pour les résultats web, MAX_SOURCES_ACTU pour les sessions', async () => {
   const fs = await import('node:fs');
   const rech = fs.readFileSync(new URL('../src/recherche.mjs', import.meta.url), 'utf8');
   assert.match(rech, /slice\(0, MAX_CANDIDATS\)/);
   assert.doesNotMatch(rech, /\.slice\(0, 6\)/);
   const sess = fs.readFileSync(new URL('../src/sessions.mjs', import.meta.url), 'utf8');
-  assert.match(sess, /slice\(0, MAX_SOURCES\)/);
+  assert.match(sess, /slice\(0, MAX_SOURCES_ACTU\)/);
   const sources = fs.readFileSync(new URL('../src/sources.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(sources, /s\?\.finale/, 'plus de clé inexistante');
 });

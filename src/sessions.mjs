@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { dossier } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { normaliser } from './comprendre.mjs';
-import { MAX_SOURCES } from './sources.mjs';
+import { MAX_SOURCES_ACTU, imageSure } from './sources.mjs';
 
 const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
 const lire = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
@@ -85,8 +85,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.carteVue) m.carteVue = extra.carteVue; // carte affichée sans être présentée (voir conversation.mjs)
   // Un petit résumé de la carte présentée, pour revoir la bulle dans l'historique : son titre et son module, rien d'autre.
   if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };
-  // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), MAX_SOURCES (4) au plus, pour les revoir au rechargement.
-  if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80) }));
+  // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), 5 au plus (une réponse d'actualité en cite 5), pour les revoir au rechargement.
+  if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES_ACTU).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80), ...(imageSure(x.image) ? { image: imageSure(x.image) } : {}) }));
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) {

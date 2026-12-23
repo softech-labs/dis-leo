@@ -25,6 +25,7 @@ export const DUREE_ECHEC_MS = 30_000;   // un échec passager (délai, connexion
 export const MAX_CACHE = 500;           // au-delà, les plus vieilles entrées sont oubliées
 export const TAILLE_PAGE = 300_000;     // une page lue pour la recherche : 300 Ko au plus
 export const MAX_CANDIDATS = 8, MAX_SOURCES = 4; // 8 liens essayés au plus, 4 gardés au plus
+export const MAX_SOURCES_ACTU = 5; // une réponse d'actualité cite jusqu'à 5 pages lues (actualite.mjs)
 export const RETIRE = '(lien retiré : je n’ai pas pu le vérifier)';
 // Les deux phrases honnêtes, écrites ici seulement (reflexion.mjs et recherche.mjs les reprennent).
 export const PRUDENCE = 'Je n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.';
@@ -66,7 +67,9 @@ export function site(url) { try { return new URL(url).hostname.replace(/^www\./i
 
 // Format d'une source pour le chat : { n, titre, url, site } (toujours un lien déjà vérifié).
 // Après une redirection, url est l'adresse FINALE (celle qu'on a vraiment vérifiée) : le site montré est le bon.
-export function versSourceChat(r, n) { return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: site(r.url) }; }
+export function versSourceChat(r, n) { const image = imageSure(r?.image); return { n, titre: String(r?.titre || site(r?.url) || 'Source').replace(/\s+/g, ' ').trim().slice(0, 160), url: r.url, site: site(r.url), ...(image ? { image } : {}) }; }
+// L'image d'aperçu d'un article (celle que le site donne pour les partages) : une adresse https publique, sinon rien.
+export function imageSure(u) { const s = String(u || '').trim(); return /^https:\/\//i.test(s) && s.length <= 2000 && !refusLien(s) ? s : null; }
 
 // Raison du refus d'un lien AVANT tout appel réseau (texte simple), ou null s'il peut être essayé.
 export function refusLien(lien) {
@@ -117,7 +120,7 @@ async function resoudreDns(hote) { return (await lookup(hote, { all: true })).ma
 
 // Requête réelle vers l'IP DÉJÀ vérifiée (pas de 2e résolution du nom), sans suivre les redirections.
 // lire = 0 : on s'arrête aux en-têtes (le corps n'est jamais lu). lire > 0 : on lit au plus « lire » octets.
-export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0 }) {
+export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0, binaire = false }) {
   const u = new URL(url), https = u.protocol === 'https:';
   const hote = u.hostname.replace(/^\[|\]$/g, '');
   return new Promise((ok, ko) => {
@@ -129,7 +132,7 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
       if (!lire) { res.destroy(); ok(reponse); return; } // abandon dès les en-têtes
       const morceaux = []; let taille = 0;
       res.on('data', m => { morceaux.push(m); taille += m.length; if (taille >= lire) res.destroy(); });
-      const fin = () => ok({ ...reponse, corps: Buffer.concat(morceaux).subarray(0, lire).toString('utf8') });
+      const fin = () => { const b = Buffer.concat(morceaux); ok({ ...reponse, coupe: b.length > lire, corps: binaire ? b.subarray(0, lire) : b.subarray(0, lire).toString('utf8') }); };
       res.on('end', fin); res.on('close', fin); res.on('error', fin);
     });
     req.on('timeout', () => req.destroy(new Error('délai dépassé')));
@@ -144,7 +147,7 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
 // Suit un lien à la main : chaque saut est revérifié (forme du lien, DNS, IP privée), 3 sauts au plus.
 // Le DNS et chaque requête sont bornés par le délai ; le tout par une échéance globale (15 s par défaut).
 // Renvoie { ok, statut, url (demandée), finale (adresse vraiment vérifiée), raison, corps? }.
-async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, delaiMs = DELAI_MS, echeanceMs = ECHEANCE_MS, maxSauts = MAX_SAUTS, lire = 0, methodes = ['HEAD', 'GET'] } = {}) {
+async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, delaiMs = DELAI_MS, echeanceMs = ECHEANCE_MS, maxSauts = MAX_SAUTS, lire = 0, binaire = false, methodes = ['HEAD', 'GET'] } = {}) {
   const echeance = Date.now() + echeanceMs;
   const reste = () => Math.min(delaiMs, echeance - Date.now());
   const DELAI = new Error('délai dépassé');
@@ -159,7 +162,7 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
     else { try { adresses = (await borne(resoudre(hote), reste(), DELAI)) || []; } catch { adresses = []; } }
     if (!adresses.length) return { ok: false, statut: 0, url, finale: courant, raison: 'site introuvable' };
     if (adresses.some(ipPrivee)) return { ok: false, statut: 0, url, finale: courant, raison: 'le lien mène vers ton ordinateur ou ton réseau local' };
-    const essai = methode => { const d = reste(); return d > 0 ? borne(requete({ url: courant, ip: adresses[0], methode, delaiMs: d, lire }), d, DELAI) : Promise.reject(DELAI); };
+    const essai = methode => { const d = reste(); return d > 0 ? borne(requete({ url: courant, ip: adresses[0], methode, delaiMs: d, lire, ...(binaire ? { binaire } : {}) }), d, DELAI) : Promise.reject(DELAI); };
     let r;
     try { r = await essai(methodes[0]); }
     catch {
@@ -178,7 +181,7 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
       continue;
     }
     const ok = r.statut >= 200 && r.statut < 300;
-    return { ok, statut: r.statut, url, finale: courant, raison: ok ? '' : `code ${r.statut}`, ...(lire ? { corps: r.corps || '' } : {}) };
+    return { ok, statut: r.statut, url, finale: courant, raison: ok ? '' : `code ${r.statut}`, ...(lire ? { corps: r.corps || '', type: r.type || '', coupe: !!r.coupe } : {}) };
   }
 }
 
@@ -247,6 +250,27 @@ export async function lirePage(url, opts = {}) {
   const r = await suivre(url, { delaiMs: 10_000, ...opts, lire: opts.taille ?? TAILLE_PAGE, methodes: ['GET'] });
   if (r.ok && opts.cache !== false) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); }
   return r.ok ? (r.corps || '') : '';
+}
+
+// L'image d'aperçu d'une source, lue par Léo lui-même (le site de l'image ne voit pas ton navigateur) :
+// https seulement, même garde-fou que lirePage (jamais ton ordinateur ni ton réseau local, redirections revérifiées),
+// 300 Ko au plus, et seulement une vraie image JPEG, PNG, GIF, WebP ou AVIF (jamais de SVG, qui peut contenir du code).
+// Renvoie { type, octets } ou null.
+export const TAILLE_IMAGE = 300_000;
+const SIGNATURES = [
+  ['image/jpeg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/png', b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ['image/gif', b => b.subarray(0, 4).toString('latin1') === 'GIF8'],
+  ['image/webp', b => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'],
+  ['image/avif', b => b.subarray(4, 12).toString('latin1') === 'ftypavif'],
+];
+export function typeImage(octets) { const b = Buffer.isBuffer(octets) ? octets : Buffer.alloc(0); return b.length >= 12 ? (SIGNATURES.find(([, t]) => t(b))?.[0] || null) : null; }
+export async function lireImage(url, opts = {}) {
+  if (!imageSure(url) || await horsLigne(opts)) return null;
+  const r = await suivre(url, { delaiMs: 8_000, echeanceMs: 10_000, ...opts, lire: TAILLE_IMAGE, binaire: true, methodes: ['GET'] });
+  if (!r.ok || r.coupe || !Buffer.isBuffer(r.corps) || !/^https:/i.test(String(r.finale || ''))) return null;
+  const type = typeImage(r.corps);
+  return type ? { type, octets: r.corps } : null;
 }
 
 // ---------- Nettoyer une réponse ----------
