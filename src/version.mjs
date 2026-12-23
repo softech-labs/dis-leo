@@ -12,4 +12,6 @@ export function dateDuCode() {
     return `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()} à ${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
   } catch { return null; }
 }
-export const texteVersion = () => { const d = dateDuCode(); return `Dis Léo ${VERSION}${d ? `\nCode du ${d}` : ''}`; };
+// La 1re ligne (« Dis Léo x.y.z ») reste seule sur la sortie normale : les scripts et la CI la comparent telle quelle.
+// La date part sur la sortie d'erreur : elle s'affiche dans la fenêtre, mais ne change pas ce que les scripts lisent.
+export const texteDateDuCode = () => { const d = dateDuCode(); return d ? `Code du ${d}` : ''; };
