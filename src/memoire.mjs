@@ -136,7 +136,7 @@ export function masquerSecrets(t) {
   return masquerMotsDePasse(t);
 }
 export function masquer(t) {
-  return masquerSecrets(String(t || '').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|[a-f0-9]{32}\.[\w]{8,})\b/gi, '[clé masquée]'));
+  return masquerSecrets(String(t || '').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|[a-f0-9]{32}\.[\w]{8,}|AIza[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|hf_\w{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,})\b/gi, '[clé masquée]'));
 }
 function score(cible, motsQ) { const m = new Set(mots(cible)); return motsQ.reduce((s, x) => s + (m.has(x) ? 1 : 0), 0); }
 export function rechercherConversations(question, max = 5) {
