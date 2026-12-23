@@ -183,6 +183,10 @@ export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cle
 // Tous les cerveaux en ligne branchés, dans l'ordre où Léo les essaie.
 // Tu peux imposer un cerveau précis pour une tâche (ex. Nemotron pour le code) : il passe en premier.
 export const TACHES = { general: 'tout', code: 'le code', ecriture: 'l’écriture (posts, messages, lettres)' };
+// « Mets Ollama en premier » : le cerveau de ton PC passe avant les cerveaux en ligne (qui restent en secours).
+export function localEnPremier() {
+  const c = lireJson('config.json', {}); c.ia = { ...(c.ia || {}), priorite: 'local' }; ecrireJson('config.json', c);
+}
 export function preferences() { return lireJson('config.json', {}).ia?.preferes || {}; }
 export function preferer(tache, fournisseurId, modele) {
   if (!TACHES[tache]) throw new Error('Tâche inconnue : general, code ou ecriture.');

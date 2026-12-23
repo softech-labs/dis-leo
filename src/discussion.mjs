@@ -730,6 +730,14 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       const V = await import('./verif.mjs'); const r = await V.verifier();
       return { texte: r.texte + (r.actions.length ? '\n\nJe peux régler ça pour toi :' : '\n\nTout est en ordre.'), choix: r.actions.slice(0, 4), humeur: r.actions.length ? 'explique' : 'joie' };
     }
+    // « Mets Ollama en premier » : le cerveau de ton PC passe avant les cerveaux en ligne.
+    if (/^(mets?|place|passe|utilise|prends)\b.{0,40}\b(ollama|lm studio|cerveau local|ia locale|mon pc|cerveau de mon pc|cerveau sur mon pc)\b.{0,30}(en premier|d.abord|en premi[eè]re (ligne|position))/i.test(t)) {
+      const I = await import('./ia.mjs'); I.localEnPremier();
+      const l = await I.moteurLocal({ force: true }); const secours = I.cerveauxEnLigne().map(m => m.nom);
+      return { texte: l && !l.enLigne
+        ? `C’est fait : ${l.nom} · ${l.modele} passe en premier. Il est gratuit et ta discussion reste sur ton PC.${secours.length ? ` S’il est éteint ou ne répond pas, je passe à ${[...new Set(secours)].join(' puis ')}.` : ''}`
+        : `C’est noté : ton cerveau sur le PC passera en premier. Il n’est pas allumé en ce moment${secours.length ? `, donc j’utilise ${secours[0]} en attendant` : ''}. Dis « démarre Ollama » pour l’allumer.`, humeur: 'joie' };
+    }
     const cx = /^(connecte|lance|ouvre|d[ée]marre|configure|branche)\s+(claude(?: code)?|codex|gemini(?: cli)?|ollama)\b/i.exec(t);
     if (cx) {
       const V = await import('./verif.mjs'); const q = /claude/i.test(cx[2]) ? 'claude' : /codex/i.test(cx[2]) ? 'codex' : /gemini/i.test(cx[2]) ? 'gemini' : 'ollama';

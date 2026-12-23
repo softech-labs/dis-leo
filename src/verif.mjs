@@ -52,6 +52,7 @@ export async function verifier({ lancer: lancerCmd = lancer, existe: existeCmd =
   const localPret = vus.some(m => m.modeles.length);
   const surPC = actuel && !actuel.enLigne && I.estLocale(actuel.url);
   if (actuel) lignes.push(`• Pour discuter, j’utilise d’abord : ${actuel.nom} · ${actuel.modele}${surPC ? ' (sur ton PC, gratuit et privé)' : localPret ? ' (« En ligne » est en premier dans Paramètres ; ton cerveau sur le PC sert de secours)' : ''}`);
+  if (actuel && !surPC && localPret) actions.push(`Mets ${vus.find(m => m.modeles.length).nom} en premier`);
   // 3. Agents qui travaillent dans le terminal.
   const H = homedir();
   if (await existeCmd('claude')) { const t = await lancerCmd('claude', ['-p', 'Réponds juste ok'], 45000); const co = t.ok && !/not logged in|please run \/login|invalid api key|authentication/i.test(t.sortie); lignes.push(`• Claude Code — installé · ${co ? '✅ connecté' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Claude Code'); }
