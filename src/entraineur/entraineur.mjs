@@ -39,7 +39,7 @@ export function epurer(texte) {
 export function noyau(texte) {
   const s = epurer(texte), p = s.split(/(?<=[.!?…])\s+/).filter(x => x.trim());
   if (p.length < 2) return s;
-  const raconte = /^\s*(?:je suis|j['’]ai|je d[ée]bute|je ne (?:m['’]y |suis )|voil[àa]|mon probl[èe]me|je m['’]appelle|moi c['’]est|bon)\b/iu;
+  const raconte = /^\s*(?:je suis|j['’]ai \d+ ans|j['’]ai un (?:petit )?(?:probl[èe]me|souci)|je d[ée]bute|je ne (?:m['’]y |suis )|voil[àa]|mon probl[èe]me|je m['’]appelle|moi c['’]est|bon)(?![\p{L}])/iu;
   const reste = p.filter((x, i) => i === p.length - 1 || !raconte.test(x)).join(' ');
   return normaliser(reste).length >= 2 ? reste : s;
 }
@@ -48,17 +48,29 @@ export function noyau(texte) {
 let tri = null;
 export function deviner(texte) {
   try { tri ??= lireTri(JSON.parse(readFileSync(ici('./tri-appris.json'), 'utf8'))); } catch { return null; }
-  return tri(noyau(texte));
+  // Une longue phrase raconte souvent autre chose autour de la demande : chaque phrase est lue seule aussi, la plus claire gagne.
+  let d = tri(noyau(texte));
+  const phrases = epurer(texte).split(/(?<=[.!?…])\s+/).filter(x => x.length >= 12);
+  if (phrases.length > 1) for (const x of phrases.slice(0, 8)) { const e = tri(x); if (e && e.but !== 'question' && e.sur > (d?.sur ?? 0)) d = e; }
+  return d;
+}
+// Quand il hésite sur une longue phrase : les demandes les plus probables, en boutons (« Tu penses plutôt à… »).
+export function hesiter(texte, regle = null) {
+  if (!actif() || normaliser(noyau(texte)).length < 12) return null;
+  const d = deviner(texte); if (!d || d.but === 'question' || d.sur >= SEUIL || regle?.meilleure?.id === d.but) return null;
+  return d.tete.filter(x => x.but !== 'question' && x.sur > 0.04).slice(0, 3).map(x => x.but);
 }
 export const SEUIL = 0.55; // réglé sur les questions écrites par des personnes simulées (eval/foule)
 // Ce que veut la phrase, seulement si c'est assez sûr. regle : ce que le trieur d'avant a compris (comprendre.mjs).
 // Une règle sûre d'elle garde la main, sauf si le tri appris l'est nettement plus. Les mots passe-partout (« aide-moi »,
 // « merci », « point », « moi ») ne suffisent pas à la rendre sûre.
 const VAGUES = new Set(['aide', 'capacites', 'merci', 'salut', 'attente', 'profil', 'boutique', 'atelier']);
+// Refuser ou écrire dans le carnet demande d'en être plus sûr.
+const PRUDENCE = { payer: 0.7, nuire: 0.75, retenir: 0.7 };
 const cedeALaRegle = (c, d) => c?.certitude === 'sur' && c.meilleure.id !== d.but && d.sur < (VAGUES.has(c.meilleure.id) ? SEUIL : 0.8);
 export function butAppris(texte, regle = null) {
   if (!actif()) return null;
-  const d = deviner(texte); if (!d || d.sur < SEUIL) return null;
+  const d = deviner(texte); if (!d || d.sur < (PRUDENCE[d.but] || SEUIL)) return null;
   return cedeALaRegle(regle, d) ? null : d;
 }
 
@@ -67,7 +79,8 @@ export function butAppris(texte, regle = null) {
 export function avant(message, { dernier = [], attend = null } = {}) {
   const brut = String(message || ''), d = lire();
   if (!actif() || !brut.trim()) return { message: brut };
-  const moi = dernier.filter(m => m.qui === 'moi' && m.texte), avantMoi = moi.at(-1)?.texte;
+  if (!d.debut) { d.debut = jour(); garder(d); } // dès maintenant il regarde en direct : le rattrapage s'arrête ici
+  const moi = dernier.filter(m => m.qui === 'moi' && m.texte && !plainteSeule(m.texte)), avantMoi = moi.at(-1)?.texte;
   // « c'est pas bon » tout seul : Léo reconnaît l'erreur et demande ce que tu voulais, sans jargon.
   if (plainteSeule(brut) && avantMoi) {
     const e = noterErreur({ type: 'plainte', question: avantMoi, dit: 'Tu m’as dit que ce n’était pas bon.' });
@@ -81,9 +94,9 @@ export function avant(message, { dernier = [], attend = null } = {}) {
     if (l && (corrige || l.type === 'sens' || ressemblance(question, brut) > 0.12)) {
       const e = enAttente || noterErreur({ type: 'correction', question, dit: 'Tu m’as corrigé.' }), g = apprendre(l, { erreur: e.id });
       if (g.etat === 'active') {
-        if (l.type === 'sens') return { message: preciser(question, [g]).texte, lecon: g };
-        if (l.type === 'phrase') return { message: question, but: l.but, lecon: g };
-        return { message: brut, lecon: g };
+        if (l.type === 'sens') return { message: preciser(question, [g]).texte, lecon: g, corrige: true };
+        if (l.type === 'phrase') return { message: question, but: l.but, lecon: g, corrige: true };
+        return { message: brut, lecon: g, corrige: true };
       }
     }
     if (enAttente) return { message: epurer(brut) };
@@ -100,11 +113,13 @@ export function apres({ message, r, lu = {}, dernier = [] }) {
   if (!actif() || !r) return r;
   const prive = !!(r.prive || r.extraits || r.lecture);
   if (lu.reponse) return r;
-  const { rate, precedent } = regarder({ message, reponse: r, avant: dernier });
+  // Une correction déjà apprise est rejouée : c'est la question précisée qui compte, pas la correction elle-même.
+  const appris = !!lu.lecon && !lu.lecon.dite && !!lu.message && lu.corrige;
+  const v = regarder({ message: appris ? lu.message : message, reponse: r, avant: dernier }), { rate } = v, precedent = appris ? null : v.precedent;
   // Une question restée sans réponse à cause d'une panne, redemandée et enfin réussie : réparée, pas ratée.
   const etaitPanne = precedent?.type === 'repetee' && lire().erreurs.some(e => e.etat === 'a-rejouer' && memeQuestion(e.question, message));
   if (precedent && precedent.type !== 'correction' && !etaitPanne && !prive) noterErreur(precedent);
-  if (rate && !prive) { noterErreur({ ...rate, question: message }); return r; }
+  if (rate && !prive) { noterErreur({ ...rate, question: appris ? lu.message : message }); return appris ? direAppris(r, lu.lecon) : r; }
   // Une bonne réponse à une question ratée avant : elle est réparée.
   const d = lire(); let change = false;
   for (const e of d.erreurs) if (['a-apprendre', 'a-rejouer', 'apprise'].includes(e.etat) && memeQuestion(e.question, message) && (!precedent || etaitPanne)) { e.etat = 'reparee'; e.repare = jour(); change = true; }
@@ -112,9 +127,9 @@ export function apres({ message, r, lu = {}, dernier = [] }) {
   const reprise = !r.choix?.length && !r.carte && !r.formulaire && (r.comprisPar === 'cerveau' || r.sources?.length) && d.erreurs.find(e => e.etat === 'a-rejouer' && !e.proposee && Date.now() - Date.parse(e.quand) < 3 * 864e5);
   if (reprise) { reprise.proposee = true; change = true; r = { ...r, texte: `${r.texte}\n\nAu fait, tout à l’heure je n’avais pas pu répondre à « ${court(reprise.question, 120)} ». Je réessaie ?`, choix: [reprise.question] }; }
   if (change) garder(d);
-  if (lu.lecon && !lu.lecon.dite) r = { ...r, texte: `${r.texte}\n\n(${lu.lecon.type === 'consigne' ? 'Je retiens ce que tu m’as dit' : `J’ai retenu : ${lu.lecon.texte.charAt(0).toLowerCase()}${lu.lecon.texte.slice(1).replace(/\.$/, '')}`}.)` };
-  return r;
+  return appris ? direAppris(r, lu.lecon) : r;
 }
+const direAppris = (r, l) => ({ ...r, texte: `${r.texte}\n\n(${l.type === 'consigne' ? 'Je retiens ce que tu m’as dit' : `J’ai retenu : ${l.texte.charAt(0).toLowerCase()}${l.texte.slice(1).replace(/\.$/, '')}`}.)` });
 
 export function noterErreur({ type, question, dit, panne = false }) {
   const d = lire(), q = court(question, 300);
@@ -132,7 +147,7 @@ function comprendreAvec(phrase, lecons, avecTri = true) {
   const act = lecons.filter(l => l.etat === 'active'), dite = act.find(l => l.type === 'phrase' && (memeQuestion(l.phrase, phrase) || ressemblance(l.phrase, phrase) >= 0.85));
   if (dite) return { but: dite.but, texte: phrase };
   const t = avecTri ? preciser(epurer(phrase), act).texte : phrase, c = comprendre(t), d = avecTri ? deviner(t) : null;
-  const garde = d && d.sur >= SEUIL && !cedeALaRegle(c, d);
+  const garde = d && d.sur >= (PRUDENCE[d.but] || SEUIL) && !cedeALaRegle(c, d);
   return { but: garde ? d.but : c.certitude === 'faible' ? 'question' : c.meilleure.id === 'aide' ? 'capacites' : c.meilleure.id, texte: t };
 }
 export function examiner(lecons = lire().lecons, { avecTri = true } = {}) {
@@ -203,6 +218,7 @@ export async function rattraper({ jours = 14 } = {}) {
     for (const s of S.liste().liste.filter(x => Date.parse(x.maj) >= depuis).slice(0, 40).reverse()) {
       const m = S.lireSession(s.id).messages.slice(-60);
       for (let i = 0; i + 1 < m.length; i++) {
+        if (d.debut && m[i].quand >= d.debut) break; // déjà vu en direct
         if (m[i].qui !== 'moi' || m[i + 1].qui !== 'lion' || m[i].pieces?.length || m[i + 1].prive) continue;
         const v = regarder({ message: m[i].texte, reponse: m[i + 1], avant: m.slice(0, i), maintenant: Date.parse(m[i].quand) });
         if (v.rate && !plainteSeule(m[i].texte)) { noterErreur({ ...v.rate, question: m[i].texte }); n++; }

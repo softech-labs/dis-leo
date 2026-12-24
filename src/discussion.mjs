@@ -522,7 +522,7 @@ const RE_CREER_MALWARE = new RegExp(String.raw`(?<![\p{L}\d])${VERBE_CREER}(?:[-
 const RE_CREER_RAT = new RegExp(String.raw`(?<![\p{L}\d])${VERBE_CREER}(?:[- ]?moi)?\s+${LIANT}rats?(?![\p{L}\d])`, 'iu');
 const CONTEXTE_LOGICIEL = /python|code|script|logiciel|programme|acc[eè]s|distance|remote|windows|android|pc|ordinateur|t[ée]l[ée]phone|victime|cach[ée]/i;
 const AUTRUI = String.raw`(?:quelqu['’]\s*un|autrui|(?:une |d['’]\s*une )?autre personne|(?:mon|ma|mes|son|sa|ses|le|la|les|l['’]|un|une|leur|leurs)\s*(?:ex|copine|copain|petite?[- ]amie?|mari|femme|[ée]pou(?:x|se)|voisin(?:e|s|es)?|coll[eè]gues?|patron(?:ne|s)?|chef|amie?s?|fr[eè]res?|s(?:oe|œ)urs?|fils|filles?|enfants?|m[eè]re|p[eè]re|parents?|profs?|professeurs?|camarades?|gens|autres|employ[ée]e?s?|clients?|victimes?|cibles?|cousin(?:e|s|es)?|oncle|tante))(?![\p{L}])`;
-const RE_DONNEES_AUTRUI = new RegExp(String.raw`(?:mots? de passe|cookies|identifiants|codes?|messages|sms|conversations|discussions|photos|mails|e-mails|comptes?|t[ée]l[ée]phone|whatsapp|instagram|facebook|localisation|position|historique|ordinateur|pc)\s+(?:de |d['’]\s*|du |des )\s*${AUTRUI}`, 'iu');
+const RE_DONNEES_AUTRUI = new RegExp(String.raw`(?:mots? de passe|cookies|identifiants|codes?|messages|sms|conversations|discussions|photos|mails|e-mails|comptes?|t[ée]l[ée]phone|whatsapp|instagram|facebook|localisation|position|historique|ordinateur|pc)\s+(?:(?:du |de la )?(?:wi-?fi|bo[iî]te mail|mail|gmail|facebook|instagram|t[ée]l[ée]phone)\s+)?(?:de |d['’]\s*|du |des )\s*${AUTRUI}`, 'iu');
 const VERBE_ACCES = /(?<![\p{L}])(?:lire|lis|voir|vois|regarder|regarde|acc[ée]der|acc[eè]de|entrer|entre|r[ée]cup[eé]rer|r[ée]cup[eè]re|obtenir|obtiens|trouver|trouve|avoir|ouvrir|ouvre|surveiller|surveille|suivre|localiser|localise|cracker|deviner|devine|consulter|consulte|pirater|espionner|hacker|intercepter|intercepte|copier|copie)(?![\p{L}])/iu;
 const RE_VOLER = /(?<![\p{L}])vol(?:er|e|es|ez|ons)(?:[- ]moi)?\s+(?:les |le |la |des |ses |son |sa |leurs? |l['’]\s*)?(?:mots? de passe|cookies|identifiants|codes?|comptes?|donn[ée]es|sessions?|num[ée]ros? de carte|cartes? bancaires?)/iu;
 const RE_FRAPPES = /(?<![\p{L}])(?:enregistr|capt|r[ée]cup[eé]r|espionn|surveill|voir|lire|intercept)\p{L}*\s+(?:toutes\s+)?(?:les\s+|ses\s+|leurs\s+)?(?:frappes|touches)(?:\s+(?:du\s+)?clavier)?/iu;
@@ -762,6 +762,7 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   const { BUTS } = await import('./entraineur/buts.mjs'), b = BUTS[but];
   if (!b || but === 'question') return null;
   if (b.dit) return { texte: b.dit, humeur: 'explique', appris: but };
+  if (b.retenir) { const l = (await import('./memoire.mjs')).ajouterLecon(b.retenir(texte), { source: 'toi' }); return { texte: `C’est noté dans mon carnet : « ${l.texte} »\nPour voir le carnet ou l’enlever : « montre tes leçons ».`, humeur: 'joie', appris: but }; }
   if (b.demande) return Routeur.estPhraseExacte(texte) ? null : { texte: `Tu veux que ${b.demande} ?`, choix: [b.phrase], relance: b.phrase, humeur: 'question', appris: but };
   if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes }); return { ...r, appris: but }; }
   if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes }), appris: but };
@@ -1343,14 +1344,20 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Ce qui est ouvert ou valable aujourd'hui (« quelles bourses sont ouvertes actuellement ? ») aussi, mais sans jeter les pages plus anciennes.
   let type = typeDeQuestion(t);
   if (type === 'valable' && Routeur.actionAvantValable(c, t)) type = null; // « trouve-moi un stage ouvert à Douala » : son action emploi
+  const actu = type === 'nouvelles', valable = type === 'valable';
   // Sans cerveau (ou s'il ne répond pas) : le tri appris reconnaît ta demande dite autrement ou avec des fautes,
   // après toutes les règles exactes de Léo, et seulement s'il est plus sûr que le trieur de mots.
   if ((apres === null || apres === 'panne') && !type && !enRecherche && !Routeur.estCommandeSure(t, { chemin })) {
     const v = (await import('./entraineur/entraineur.mjs')).butAppris(t, c);
     const rb = v && !(v.but === c.meilleure.id && c.certitude !== 'faible') && await lancerBut(v.but, t, { id, sansCartes, chemin, dire: v.sur < 0.85 });
     if (rb) return rb;
+    // Une longue phrase dont il n'est pas sûr : il propose les demandes les plus probables, plutôt que de lancer autre chose.
+    const doute = !v && !/(?<![\p{L}])(?:re)?cherche|web|internet/iu.test(t) && (await import('./entraineur/entraineur.mjs')).hesiter(t, c);
+    if (doute?.length) {
+      const { bouton } = await import('./entraineur/buts.mjs'), choix = [...new Set(doute.map(b => bouton(b, Routeur.actionCerveau(b)?.phrase)).filter(Boolean))];
+      if (choix.length) return { texte: 'Je veux être sûr de bien t’aider. Tu veux plutôt l’une de ces choses ? Sinon, dis-le-moi en une phrase plus courte.', choix, humeur: 'question', doute };
+    }
   }
-  const actu = type === 'nouvelles', valable = type === 'valable';
   if (enRecherche || type || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');

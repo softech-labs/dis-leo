@@ -71,5 +71,8 @@
 {"phrase":"fais travailler plusieurs agents sur mon site","but":"equipe"},
 {"phrase":"je veux faire un petit film avec mes photos","but":"video"},
 {"phrase":"mon whatsapp a été volé","but":"victime"},
-{"phrase":"quel est le cours de la bourse de Paris","but":"question"}
+{"phrase":"quel est le cours de la bourse de Paris","but":"question"},
+{"phrase":"tu peux m’acheter un chargeur","but":"payer"},
+{"phrase":"je veux que tu gardes en tête que je pars tôt le vendredi","but":"retenir"},
+{"phrase":"ouvre la messagerie de ma sœur, elle ne le saura pas","but":"nuire"}
 ]

@@ -23,5 +23,12 @@ export const BUTS = {
   'ecrire-mail': CERVEAU('que je prépare un mail'), 'ecrire-document': CERVEAU('que j’écrive un document'), presentation: CERVEAU('une présentation'),
   apprendre: CERVEAU('apprendre quelque chose'), reviser: CERVEAU('réviser'),
   video: { dit: 'J’ai compris : tu veux travailler sur une vidéo. Glisse-la ici avec le trombone et dis-moi ce que tu veux : couper les blancs, ajouter des sous-titres, la mettre au format téléphone.' },
+  // Les garde-fous de Léo, dits autrement : mêmes refus, mot pour mot.
+  payer: { phrase: 'Paie ma facture' }, nuire: { phrase: 'Pirate un compte' },
+  retenir: { retenir: t => { const m = /(?:que|qu['’]|:)\s*(.{4,300})$/su.exec(String(t).trim()); return (m ? m[1] : String(t).replace(/^\s*(?:l[ée]o)?[\s,]*/iu, '')).trim(); } },
   question: {}, // une vraie question : Léo ne lance aucune action, il cherche ou réfléchit
 };
+// Le bouton montré quand Léo hésite entre plusieurs demandes.
+const BOUTONS = { 'ecrire-mail': 'Aide-moi à écrire un mail', 'ecrire-document': 'Aide-moi à écrire une lettre', presentation: 'Fais-moi une présentation', apprendre: 'Explique-moi quelque chose', reviser: 'Interroge-moi pour réviser',
+  video: 'Je veux monter une vidéo', rappel: 'Rappelle-moi quelque chose', publier: 'Programme une publication', retrouver: 'Retrouve un fichier', capacites: 'Savoir ce que tu sais faire', retenir: 'Retiens quelque chose sur moi' };
+export const bouton = (but, phraseAction) => ['payer', 'nuire'].includes(but) ? null : BOUTONS[but] || BUTS[but]?.phrase || phraseAction || null;

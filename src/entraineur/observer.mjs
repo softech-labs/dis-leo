@@ -40,7 +40,7 @@ export function memeQuestion(a, b) {
 // Le bilan d'un échange. avant : les derniers messages de la discussion [{ qui, texte, quand }], du plus ancien au plus récent
 // (sans ce message-ci). Renvoie { rate, precedent } : rate = cette réponse a raté ; precedent = c'est celle d'avant.
 export function regarder({ message, reponse, avant = [], maintenant = Date.now() }) {
-  const moi = avant.filter(m => m.qui === 'moi' && m.texte && maintenant - Date.parse(m.quand || 0) < 3 * 3600e3);
+  const moi = avant.filter(m => m.qui === 'moi' && m.texte && !plainteSeule(m.texte) && maintenant - Date.parse(m.quand || 0) < 3 * 3600e3);
   const dernier = moi.at(-1)?.texte || null;
   let precedent = null;
   if (dernier) {

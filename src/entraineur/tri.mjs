@@ -86,12 +86,12 @@ function juge(buts, traits, W) {
     for (const [k, p] of SONS(texte)) { if (k !== 'biais') { total++; if (traits.has(k)) connus++; } if (traits.has(k)) for (let b = 0, o = traits.get(k) * B; b < B; b++) s[b] += W[o + b] * p; }
     if (!connus) return null;
     const m = Math.max(...s); let z = 0; for (let b = 0; b < B; b++) z += s[b] = Math.exp(s[b] - m);
-    const o = [...s].map((x, b) => [x / z, b]).sort((a, b) => b[0] - a[0]); return { but: buts[o[0][1]], sur: o[0][0], second: buts[o[1]?.[1]], ecart: o[0][0] - (o[1]?.[0] || 0), connu: connus / total }; };
+    const o = [...s].map((x, b) => [x / z, b]).sort((a, b) => b[0] - a[0]); return { but: buts[o[0][1]], sur: o[0][0], second: buts[o[1]?.[1]], ecart: o[0][0] - (o[1]?.[0] || 0), connu: connus / total, tete: o.slice(0, 4).map(([p, b]) => ({ but: buts[b], sur: p })) }; };
 }
 // Le tri appris est fabriqué une fois (npm run entrainer) et rangé en petit : un octet par poids. lireTri le relit au démarrage.
 export function ecrireTri(exemples, reglages) { const t = entrainerTri(exemples, { ...reglages, brut: true }); let max = 0; for (const x of t.W) max = Math.max(max, Math.abs(x)); const q = Int8Array.from(t.W, x => Math.round(x / max * 127));
   // Les morceaux qui ne pèsent presque rien sont enlevés.
-  const B = t.buts.length, gardes = t.cles.map((c, k) => [c, k]).filter(([, k]) => { for (let b = 0; b < B; b++) if (Math.abs(q[k * B + b]) > 1) return true; return false; });
+  const B = t.buts.length, gardes = t.cles.map((c, k) => [c, k]).filter(([, k]) => { for (let b = 0; b < B; b++) if (Math.abs(q[k * B + b]) > 3) return true; return false; });
   const out = new Int8Array(gardes.length * B); gardes.forEach(([, k], i) => out.set(q.subarray(k * B, k * B + B), i * B));
   return { version: 1, exemples: exemples.length, buts: t.buts, echelle: max / 127, cles: gardes.map(x => x[0]).join(' '), poids: Buffer.from(out.buffer).toString('base64') }; }
 export function lireTri(f) { const cles = f.cles.split(' '), B = f.buts.length, b = Buffer.from(f.poids, 'base64'), q = new Int8Array(b.buffer, b.byteOffset, b.length); if (q.length !== cles.length * B) throw new Error('Tri appris illisible.');

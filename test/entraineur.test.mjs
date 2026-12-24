@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'leo-entraineur-'));
 Object.assign(process.env, { DISLEO_DIR: dir, MANDAT_RESEAU: 'hors-ligne' });
+const vraiFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error('Réseau coupé.'); };
 const { ecrireJson, lireJson } = await import('../src/store.mjs');
 ecrireJson('config.json', { ia: { fournisseur: 'aucune' }, espaces: [dir] });
@@ -34,6 +35,8 @@ test('« c’est pas bon » : Léo reconnaît l’erreur, demande, puis refait a
   assert.match(b.texte, /je me suis trompé/); assert.ok(b.texte.includes(Q)); assert.ok(!('attendCorrection' in b));
   await repondre('je voulais les bourses d’études', { session: a.session });
   assert.equal(E.lire().lecons[0].type, 'sens'); assert.equal(E.lire().lecons[0].etat, 'active');
+  await E.rattraper(); // la page s'ouvre : ce qui a été vu en direct n'est pas compté deux fois
+  const l = E.lire().erreurs; assert.ok(!l.some(e => /pas bon|je voulais/.test(e.question)), JSON.stringify(l)); assert.ok(l.find(e => e.question === Q).fois <= 3);
 });
 test('les ratés sont notés tout seuls, et la question redemandée aussi', () => {
   neuf();
@@ -115,4 +118,14 @@ test('routes de la page : avis, leçon, pause, erreurs en mots simples', async (
   assert.equal((await appel('POST', 'entraineur/lecon', { id: b.lecon.id, action: 'retirer' })).lecons[0].etat, 'retiree');
   assert.equal((await appel('POST', 'entraineur/pause', { pause: true })).pause, true); await appel('POST', 'entraineur/pause', { pause: false });
   assert.match((await appel('POST', 'entraineur/avis', { erreurId: 'rien', attendu: 'xx yy' })).erreur, /retrouve plus/);
+});
+
+test('le vrai serveur laisse passer les routes de la page « Progrès de Léo »', async () => {
+  neuf(); const { demarrer } = await import('../src/serveur.mjs'), { srv, jeton, url } = await demarrer({ port: 0, routines: false });
+  try {
+    const base = url.replace(/\/$/, '');
+    const e = await (await vraiFetch(base + '/api/entraineur', { headers: { 'x-mandat': jeton } })).json();
+    assert.ok(Array.isArray(e.lecons) && e.examen.total === undefined && e.examen.maintenant.total > 50);
+    assert.equal((await vraiFetch(base + '/entraineur.js')).status, 200);
+  } finally { srv.close(); srv.closeAllConnections?.(); }
 });
