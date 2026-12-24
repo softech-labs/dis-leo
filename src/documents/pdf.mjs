@@ -1,11 +1,13 @@
 // Lire un PDF avec PDF.js (Mozilla, livré dans src/tiers/pdfjs) : le texte de chaque page, et l'image des pages scannées.
 import { fileURLToPath } from 'node:url';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { erreur } from './erreurs.mjs';
 
 const TIERS = join(dirname(fileURLToPath(import.meta.url)), '..', 'tiers', 'pdfjs');
 const PEU = 25; // moins de lettres que ça sur une page avec une image : c'est sûrement un scan
 export const MAX_PAGES = 3000, MAX_LETTRES = 8_000_000;
+// PDF.js refuse un dossier qui ne finit pas par « / » : sous Windows, « C:\\Léo\\ » faisait échouer TOUS les PDF.
+export const adresseDossier = d => d.replace(/\\/g, '/').replace(/\/*$/, '/');
 let lib = null;
 async function pdfjs() {
   if (lib) return lib;
@@ -17,7 +19,7 @@ async function pdfjs() {
 }
 export async function ouvrirPdf(octets) {
   const P = await pdfjs();
-  const tache = P.getDocument({ data: new Uint8Array(octets), wasmUrl: TIERS + sep, isEvalSupported: false, enableXfa: false, disableFontFace: true, useSystemFonts: false, stopAtErrors: false, verbosity: 0, maxImageSize: 60_000_000 });
+  const tache = P.getDocument({ data: new Uint8Array(octets), wasmUrl: adresseDossier(TIERS), isEvalSupported: false, enableXfa: false, disableFontFace: true, useSystemFonts: false, stopAtErrors: false, verbosity: 0, maxImageSize: 60_000_000 });
   try { return await tache.promise; }
   catch (e) { try { await tache.destroy(); } catch { /* déjà fermé */ } if (e?.name === 'PasswordException') throw erreur('protege'); throw Object.assign(erreur('abime'), { cause: e }); }
 }

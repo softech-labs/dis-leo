@@ -214,3 +214,8 @@ test('Les phrases d’erreur passent telles quelles : le masquage des mots de pa
   const { masquer } = await import('../src/memoire.mjs'), E = await import('../src/documents/erreurs.mjs');
   for (const t of Object.values(E.PHRASES)) { const p = `Je ne peux pas lire « a.pdf » : ${t}.`; assert.equal(masquer(p), p); }
 });
+
+test('Windows : le dossier donné à PDF.js finit toujours par « / », même écrit avec des « \\ »', async () => {
+  const { adresseDossier } = await import('../src/documents/pdf.mjs');
+  assert.equal(adresseDossier('C:\\Users\\a\\dis-leo\\src\\tiers\\pdfjs'), 'C:/Users/a/dis-leo/src/tiers/pdfjs/'); assert.equal(adresseDossier('/opt/leo/tiers/'), '/opt/leo/tiers/');
+});
