@@ -188,7 +188,17 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
     else { try { adresses = (await borne(resoudre(hote), reste(), DELAI)) || []; } catch { adresses = []; } }
     if (!adresses.length) return { ok: false, statut: 0, url, finale: courant, raison: 'site introuvable' };
     if (adresses.some(ipPrivee)) return { ok: false, statut: 0, url, finale: courant, raison: 'le lien mène vers ton ordinateur ou ton réseau local' };
-    const essai = methode => { const d = reste(); return d > 0 ? borne(requete({ url: courant, ip: adresses[0], methode, delaiMs: d, lire, ...(binaire ? { binaire } : {}) }), d, DELAI) : Promise.reject(DELAI); };
+    // Un site a souvent plusieurs adresses, dont une « IPv6 » que beaucoup de connexions n'acheminent pas. Avant, Léo n'essayait que la
+    // première : la page ne répondait jamais alors qu'elle s'ouvrait dans un navigateur. Les IPv4 d'abord, puis une autre adresse si la 1re se tait.
+    adresses = [...adresses].sort((a, b) => isIP(a) - isIP(b)).filter((ip, i, l) => i === 0 || i === 1 || (isIP(ip) === 6 && isIP(l[i - 1]) === 4)).slice(0, 3);
+    const essai = async methode => {
+      for (let i = 0; ; i++) {
+        const d = reste(); if (d <= 0) throw DELAI;
+        const derniere = i >= adresses.length - 1, part = derniere ? d : Math.max(Math.min(d, 1500), Math.min(d / 2, 5000));
+        try { return await borne(requete({ url: courant, ip: adresses[i], methode, delaiMs: part, lire, ...(binaire ? { binaire } : {}) }), part, DELAI); }
+        catch (e) { if (derniere) throw e; }
+      }
+    };
     let r;
     try { r = await essai(methodes[0]); }
     catch {
