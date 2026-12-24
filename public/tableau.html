@@ -1629,6 +1629,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 
 <script src="/rendu.js?v=1"></script>
 <script src="/dossier.js?v=1"></script>
+<script src="/entraineur.js?v=1"></script>
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
@@ -2097,6 +2098,7 @@ function bulle(qui,texte=''){
 async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){const bulleFlux=arguments[7]; // étape 2 : la bulle déjà remplie en direct (envoyer() la passe), sinon une nouvelle
   humeur(h,4000);parlerLeo(texte||'');figerCartesBulle();const bl=bulleFlux||bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
   const ba=typeof barreActions==='function'?barreActions(texte||''):null;if(ba)fil.appendChild(ba); // étape 2 : Copier, puis les puces de suite
+  if(ba&&typeof boutonsAvis==='function')boutonsAvis(ba,bl); // entraîneur : « Bonne réponse » / « Pas bon »
   const cb=carteBulle?poserCarteBulle(carteBulle):null;if(cb)choix=pucesRestantes(choix,carteBulle);
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
@@ -2164,7 +2166,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');fil.append(ba);if(typeof boutonsAvis==='function')boutonsAvis(ba,b);if(!ba.childElementCount)ba.remove()}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   if(typeof reglerDocuments==='function'){const d=s.conversation?.document;reglerDocuments(d&&Date.now()-d.quand<864e5&&Array.isArray(d.refs)?d.refs:[])} // séance 29
@@ -2508,7 +2510,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   const bloc=(id,titre,aide,...c)=>el('section',{class:'pp-bloc',id:'p-'+id},el('h2',{},titre),aide?el('p',{class:'aide'},aide):'',...c);
   const h3=(t,m='16px 0 6px')=>el('h3',{style:`font-size:14px;margin:${m}`},t);
   const w=el('div',{class:'pp'},el('h1',{},'Paramètres'),el('p',{class:'sous'},'Tout ce qui fait Léo : sa mémoire, sa façon de réfléchir, ses cerveaux, ses skills et tes comptes connectés.'),
-    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['voix','Ma voix'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
+    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['progres','Progrès de Léo'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['voix','Ma voix'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
   // Mémoire
   const lecons=el('div',{},...(d.memoire.lecons.length?d.memoire.lecons.map(l=>el('div',{class:'lecon'},el('span',{},l.texte,el('small',{},`${l.source==='correction'?'Correction':'Dicté'} · ${quandLisible(l.quand)}${l.fois>1?` · rappelé ${l.fois} fois`:''}${l.relue?` · relu ${l.relue} fois`:''}`)),el('button',{title:'Oublier','aria-label':'Oublier',onclick:async e=>{await fetch('/api/memoire/lecon/'+l.id,{method:'DELETE',headers:{'x-mandat':JETON}});e.target.closest('.lecon').remove()}},'×'))):[el('small',{},'Léo n’a encore rien retenu. Dis-lui « retiens que… ».')]));
   const ap=el('input',{placeholder:'Apprends quelque chose à Léo : « je facture toujours en FCFA »'});
@@ -2516,6 +2518,8 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
     el('div',{class:'stats'},el('div',{},el('b',{},String(d.memoire.lecons.length)),el('small',{},'choses retenues')),el('div',{},el('b',{},String(d.memoire.sessions)),el('small',{},'discussions gardées')),el('div',{},el('b',{},String(d.memoire.relues?.relues||0)),el('small',{},'réponses relues'))),
     el('form',{class:'champ',onsubmit:async e=>{e.preventDefault();if(!ap.value.trim())return;await api('memoire/lecon',{texte:ap.value});pageParametres('memoire')}},ap,el('button',{class:'btn vert'},'Retenir')),lecons,
     el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>{mode('discuter');ouvrirTiroir()}},'Voir mes discussions'))));
+  // Progrès de Léo : public/entraineur.js remplit la section
+  const progres=el('div',{});w.append(bloc('progres','Progrès de Léo','J’apprends de mes erreurs, sur ton PC. C’est toi qui décides ce que je garde.',progres));
   // Réflexion
   const seg=el('div',{class:'segments'},...REFLEXION.map(([v,t,a])=>el('button',{type:'button','aria-pressed':String(d.reflexion.mode===v),onclick:async()=>{await api('reglages',{reflexion:v});pageParametres('reflexion')}},el('b',{},t),el('small',{},a))));
   const mini=(lib,cle,val,opts)=>el('div',{class:'choix-mini'},lib,...opts.map(([v,t])=>el('button',{type:'button','aria-pressed':String(val===v),onclick:async()=>{await api('reglages',{[cle]:v});pageParametres('reflexion')}},t)));
@@ -2559,7 +2563,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   const journal=el('div',{},el('small',{},'Léo ouvre son journal…'));
   w.append(bloc('journal','Journal','Ici, Léo note les problèmes qu’il a rencontrés. Rien ne quitte ton PC.',journal));
   if(VERSION_LEO)w.append(el('p',{class:'version-leo'},'Dis Léo '+VERSION_LEO+(INSTANCE?.date?' · code du '+dateCode(INSTANCE.date):''),INSTANCE?.dossier?el('br'):'',INSTANCE?.dossier?'Dossier : '+INSTANCE.dossier:''));
-  z.append(w);pageJournal(journal);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
+  z.append(w);pageJournal(journal);if(typeof pageEntraineur==='function')pageEntraineur(progres);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
 function brancherVoie(v,co,c){co.querySelector('.depliant')?.remove();
   if(v.id==='zapier'){mode('discuter');envoyer('branche zapier');return}
   if(v.id==='direct'&&c.id==='gmail'){const d=el('div',{class:'depliant'});co.append(d);formBoiteMail(d);return}

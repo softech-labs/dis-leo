@@ -199,6 +199,7 @@ async function apercu(url) {
 }
 
 STATIQUES['/dossier.js'] = 'text/javascript; charset=utf-8'; // le dossier d'une recherche approfondie
+STATIQUES['/entraineur.js'] = 'text/javascript; charset=utf-8'; // les pouces du chat et la page « Progrès de Léo »
 STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
 
 // instance : la fiche de cette copie de Léo (version, date, dossier, empreinte… voir releve.mjs), donnée par bin/leo.mjs.
