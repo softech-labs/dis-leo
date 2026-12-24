@@ -1208,6 +1208,51 @@ html[data-theme=sombre] .t-ligne{border:1px solid var(--ligne)}
 @media (max-width:560px){.pastille .p-titre{max-width:42vw}.graphique-md{padding:8px}.code-md pre{font-size:12.5px}.tableau-md table{font-size:13px}}
 @media (prefers-reduced-motion:reduce){.msg.en-flux:empty::after,.msg.en-flux>:last-child::after,.etapes-leo,.etapes-leo *,.pastilles-leo,.pastille .p-bulle,.flux-stop{animation:none!important;transition:none!important}.etapes-leo.actif .etapes-resume{color:var(--encre);background:none}}
 /* fin Léo collègue étape 2 */
+/* Léo collègue étape 3 : fichiers de la discussion */
+/* Le bouton « Fichiers » dans l'en-tête, avec son petit compteur ; le panneau prend la place de la visionneuse (à droite, la saisie reste libre). */
+.barre-fil .b-fichiers{width:auto;padding:0 11px;gap:6px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:600}
+.barre-fil .b-fichiers[aria-expanded=true]{background:var(--vert-pale);color:var(--encre)}
+.f-compte{min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--vert);color:var(--sur-vert);font-size:11px;font-weight:800;line-height:18px;text-align:center}
+.fichiers-panneau{position:fixed;top:14px;bottom:14px;right:14px;width:var(--doc-l);z-index:40;background:var(--surface);border:1px solid var(--ligne);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden;animation:fEntre .35s var(--ressort) both}
+@keyframes fEntre{from{opacity:0;transform:translateX(18px)}}
+.f-tete{display:flex;align-items:flex-start;gap:8px;padding:14px 16px 10px}
+.f-tete div{flex:1;min-width:0}.f-tete h2{margin:0;font-size:16px}.f-tete small{color:var(--doux);font-size:12.5px}
+.f-fermer{min-height:36px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:10px;padding:0 12px;font-weight:600;cursor:pointer}
+.f-chercher{margin:0 16px 8px;border:1px solid var(--ligne-forte);background:var(--surface2);color:var(--encre);border-radius:12px;padding:10px 12px;font-size:14px}
+.f-chercher:focus{outline:2px solid var(--vert);outline-offset:1px}
+.f-liste{flex:1;overflow:auto;padding:2px 10px 14px}
+.f-groupe{margin:10px 6px 4px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--doux)}
+.f-groupe ul{list-style:none;margin:6px 0 0;padding:0;letter-spacing:0;text-transform:none;font-weight:400;font-size:14px;color:var(--encre)}
+.f-ligne{display:flex;gap:10px;align-items:flex-start;padding:10px 8px;border-radius:12px;transition:background .2s}
+.f-ligne:hover,.f-ligne:focus-within{background:var(--surface2)}
+.f-ico{flex:none;width:34px;height:40px;border-radius:8px;border:1px solid var(--ligne);background:linear-gradient(180deg,var(--vert-pale),var(--surface2));display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--vert)}
+.f-info,.f-info-bloc{flex:1;min-width:0}
+.f-titre{display:block;width:100%;border:0;background:none;padding:0;text-align:left;font:inherit;font-weight:700;color:var(--encre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.f-titre:hover{color:var(--vert)}
+.f-renommer{width:100%;border:1px solid var(--vert);border-radius:8px;padding:4px 8px;font:inherit;font-weight:700;background:var(--surface);color:var(--encre)}
+.f-meta{display:block;color:var(--doux);font-size:12.5px;margin-top:2px}
+.f-epingle{color:var(--vert);margin-right:4px}
+.f-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.f-actions button{min-height:32px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:9px;padding:3px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
+.f-actions button:hover{border-color:var(--vert)}
+.f-actions button[aria-pressed=true]{background:var(--vert-pale);border-color:var(--vert)}
+.f-actions .danger{color:var(--rouge)}.f-actions .danger[data-arme]{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.f-projets{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.f-projets button{min-height:30px;border:1px solid var(--ligne);background:var(--surface2);color:var(--encre);border-radius:99px;padding:3px 11px;font-size:12.5px;cursor:pointer}
+.f-projets button[aria-pressed=true]{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
+.f-msg{display:block;color:var(--rouge);font-size:12.5px}.f-msg:empty{display:none}
+.f-vide{margin:28px 16px;color:var(--doux);font-size:14px;line-height:1.55;text-align:center}
+.f-toast{display:flex;align-items:center;gap:10px;margin:0 12px 12px;padding:10px 14px;border-radius:12px;background:var(--encre);color:var(--fond);font-size:13.5px}
+.f-toast[hidden]{display:none}.f-toast span{flex:1}
+.f-toast button{border:0;background:none;color:var(--vert2);font-weight:700;cursor:pointer;padding:4px 6px}
+.carte-art .ca-texte{flex:1;min-width:0}
+.carte-art .ca-version{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--vert-pale);color:var(--encre);font-size:11px;font-weight:800;vertical-align:2px}
+.carte-art .ca-ouvrir{flex:none;min-height:34px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:10px;padding:0 12px;font-size:12.5px;font-weight:600;cursor:pointer}
+.carte-art .ca-ouvrir:hover{border-color:var(--vert)}
+.carte-art.ancienne{opacity:.7}
+@media (max-width:900px){.fichiers-panneau{inset:0;width:auto;border-radius:0;border:0;z-index:70}.barre-fil .b-fichiers .f-mot{display:none}}
+@media (prefers-reduced-motion:reduce){.fichiers-panneau{animation:none}}
+/* fin Léo collègue étape 3 */
 /* Séance 21 : accueil vivant */
 /* La grande scène du bureau en haut de l'accueil : décor fixe, vrais agents, vrai état (journal du bureau). */
 .accueil{--b21-m1:#f4f1ea;--b21-m2:#e6e1d6;--b21-c1:#bfe3f1;--b21-c2:#f6e8cf;--b21-c3:#f9d8b8;--b21-ville:#9fb9bf;--b21-cadre:#d9d2c4;--b21-s1:#cfa77c;--b21-s2:#9c7148;--b21-l1:rgba(255,247,230,.9);--b21-pot:#e8e3d9;--b21-jour:1;--b21-nuit:0;--b21-bois:#d2a674;--b21-bois2:#9c7248;--b21-ecran-off:#2c3a33;--b21-moniteur:#d8dde0;--b21-etiquette:rgba(255,255,255,.95);--b21-etiquette-txt:#15201a;margin:0 0 22px}
@@ -1438,6 +1483,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
       <span class="lion-place" id="lionPlace" aria-hidden="true"></span>
       <button id="bSessions" type="button" aria-label="Mes discussions" title="Mes discussions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg></button>
       <div class="titre" id="titreSession" title="Renommer la discussion">Nouvelle discussion</div>
+      <button id="bFichiers" class="b-fichiers" type="button" aria-label="Fichiers de cette discussion" title="Fichiers de cette discussion" aria-expanded="false" aria-controls="fichiers" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span class="f-mot">Fichiers</span><span class="f-compte" id="compteFichiers" hidden></span></button>
       <div class="neige-reglage"><button id="bNeige" type="button" aria-label="Régler la neige" title="La neige" aria-expanded="false" aria-controls="menuNeige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M9.5 4 12 6.4 14.5 4M9.5 20l2.5-2.4L14.5 20M3.6 10.5l3.4-.9-.9-3.4M20.4 13.5l-3.4.9.9 3.4M20.4 10.5l-3.4-.9.9-3.4M3.6 13.5l3.4.9-.9 3.4"/></svg></button>
         <div class="menu-neige" id="menuNeige" role="group" aria-label="La neige" hidden>
           <label><input type="radio" name="neige" value="ottawa"><span><b>Comme à Ottawa</b><small>S’il neige là-bas, il neige ici.</small></span></label>
@@ -1477,9 +1523,15 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 <aside class="visionneuse" id="visionneuse" aria-label="Document" hidden>
   <div class="v-tete"><div class="v-titre"><b id="vTitre">Document</b><small id="vInfo"></small></div>
     <div class="v-versions"><button type="button" id="vPrec" aria-label="Version précédente">‹</button><span id="vNum">v1</span><button type="button" id="vSuiv" aria-label="Version suivante">›</button></div>
-    <button type="button" id="vCopier">Copier</button><button type="button" id="vTelecharger">Télécharger</button><button type="button" class="vert" id="vEnregistrer">Enregistrer</button><button type="button" class="fermer" id="vFermer" aria-label="Fermer">×</button></div>
+    <button type="button" id="vFichiers" hidden>‹ Fichiers</button><button type="button" id="vCopier">Copier</button><button type="button" id="vTelecharger">Télécharger</button><button type="button" class="vert" id="vEnregistrer">Enregistrer</button><button type="button" class="fermer" id="vFermer" aria-label="Fermer">×</button></div>
   <div class="v-corps" id="vCorps"></div>
   <form class="v-modif" id="vModif"><input id="vDemande" placeholder="Demande un changement : « ajoute un tableau des coûts »…" aria-label="Demander une modification"><button>Modifier</button></form>
+</aside>
+<aside class="fichiers-panneau" id="fichiers" aria-labelledby="fTitre" hidden>
+  <div class="f-tete"><div><h2 id="fTitre">Fichiers de cette discussion</h2><small id="fSous"></small></div><button type="button" class="f-fermer" id="fFermer">Fermer</button></div>
+  <input class="f-chercher" id="fChercher" type="search" placeholder="Chercher dans les fichiers" aria-label="Chercher dans les fichiers" autocomplete="off">
+  <div class="f-liste" id="fListe"></div>
+  <div class="f-toast" id="fToast" role="status" hidden></div>
 </aside>
 <div id="lion" role="img" aria-label="Léo, le petit lion à crinière de nuages">
   <span class="bulle-pense">•••</span>
@@ -1969,7 +2021,7 @@ async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){con
     else bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer(guide.suite||'C’est fait')}},guide.suite||'C’est fait'));
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
-  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else if(x==='Voir mes tâches')mode('taches','planifiees');else envoyer(x)}},x)));(ba||fil).appendChild(b);fil.scrollTop=1e9;}
+  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else if(x==='Voir mes tâches')mode('taches','planifiees');else if(x==='Voir les fichiers')ouvrirFichiers();else envoyer(x)}},x)));(ba||fil).appendChild(b);fil.scrollTop=1e9;}
   if(ba&&!ba.childElementCount)ba.remove();
   if(carte&&!cb&&!puceVoirCarte(carte))montrer(carte);} // carte invisible (page Tâches fermée) → puce « Voir la carte »
 async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return false; // séance 26 : true seulement si le message est parti
@@ -1987,7 +2039,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   await rafraichir();if(typeof chargerTaches==='function')chargerTaches();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
-  if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id)}
+  if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id);if(typeof majFichiers==='function')majFichiers()}
   if(r.mission)setTimeout(()=>mode('agents',r.mission),700);
   if(r.ouvrirAgents)setTimeout(()=>mode('agents'),900);
   if(r.ouvrirParametres)setTimeout(()=>mode('parametres',r.ouvrirParametres),1200);
@@ -2024,9 +2076,9 @@ function afficherMessage(m){
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
-  s.messages.slice(debut).forEach(afficherMessage);
+  s.messages.slice(debut).forEach(afficherMessage);if(typeof majFichiers==='function')majFichiers();
   if(s.messages.length)fil.append(el('div',{class:'reprise'},'Je me souviens de tout : on reprend où on s’était arrêtés.'));fil.scrollTop=1e9}
-async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';reglerMode(null);fil.replaceChildren();fermerTiroir();
+async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';reglerMode(null);fil.replaceChildren();fermerTiroir();if(typeof majFichiers==='function')majFichiers();
   if(parler)dire('Nouvelle discussion. Je garde le souvenir des autres : si on reprend un ancien travail, pas besoin de tout me réexpliquer.','content')}
 function afficherSessionsTrouvees(l){const z=el('div',{class:'sessions-trouvees'},...l.map((x,i)=>el('button',{style:`animation-delay:${i*60}ms`,onclick:()=>ouvrirSession(x.id)},el('b',{},x.titre),el('small',{},quandLisible(x.maj)+(x.resume?' · '+x.resume.slice(0,110):'')))));fil.appendChild(z);fil.scrollTop=1e9}
 $('#bSessions').onclick=ouvrirTiroir;$('#bMicro').onclick=()=>basculerMicro();
@@ -2260,21 +2312,20 @@ function markdown(src){const l=String(src).replace(/\r/g,'').split('\n');let h='
     let c=[];while(i<l.length&&l[i].trim()&&!/^(#|```|\s*([-*]|\d+\.)\s|>|\s*\|)/.test(l[i]))c.push(l[i++]);h+=`<p>${enLigne(c.join(' '))}</p>`}
   return h}
 let ART=null,ART_V=0;
-async function ouvrirArtefact(id,version){const a=await api('artefacts/'+id);if(a.erreur){dire(a.erreur,'desole');return}ART=a;ART_V=version||a.versions.length;$('#vEnregistrer').hidden=false;$('#vModif').hidden=false;montrerArtefact();}
+async function ouvrirArtefact(id,version,depuisFichiers){const a=await api('artefacts/'+id);if(a.erreur){dire(a.erreur,'desole');return}if(typeof fermerFichiers==='function')fermerFichiers();$('#vFichiers').hidden=!depuisFichiers;ART=a;ART_V=version||a.versions.length;$('#vEnregistrer').hidden=false;$('#vModif').hidden=false;montrerArtefact();}
 function montrerArtefact(){const a=ART,v=a.versions[ART_V-1],z=$('#vCorps');$('#visionneuse').hidden=false;$('#vTitre').textContent=a.titre;
   $('#vInfo').textContent=(a.type==='html'?'Page HTML':'Document')+' · '+new Date(v.quand).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})+(v.consigne&&ART_V>1?' · « '+v.consigne.slice(0,60)+' »':'');
   $('#vNum').textContent=`v${ART_V}/${a.versions.length}`;$('#vPrec').disabled=ART_V<=1;$('#vSuiv').disabled=ART_V>=a.versions.length;
   $('#vEnregistrer').textContent=a.projet?'Enregistrer dans le projet':'Enregistrer';
   if(a.type==='html'){const f=el('iframe',{sandbox:'allow-scripts',title:a.titre});f.srcdoc=v.contenu;z.replaceChildren(f);z.style.padding='0'}
   else{z.style.padding='';z.innerHTML=`<article class="md">${markdown(v.contenu)}</article>`}}
-$('#vFermer').onclick=()=>{$('#visionneuse').hidden=true};
+$('#vFermer').onclick=()=>{$('#visionneuse').hidden=true;$('#vFichiers').hidden=true};
 $('#vPrec').onclick=()=>{if(ART_V>1){ART_V--;montrerArtefact()}};$('#vSuiv').onclick=()=>{if(ART_V<ART.versions.length){ART_V++;montrerArtefact()}};
 $('#vCopier').onclick=async e=>{try{await navigator.clipboard.writeText(ART.versions[ART_V-1].contenu);e.target.textContent='Copié ✓';setTimeout(()=>e.target.textContent='Copier',1500)}catch{}};
 $('#vTelecharger').onclick=()=>{const b=new Blob([ART.versions[ART_V-1].contenu],{type:ART.type==='html'?'text/html':'text/markdown'});const a=el('a',{href:URL.createObjectURL(b),download:ART.titre.replace(/[^\w\- ]+/g,'').trim()+(ART.type==='html'?'.html':'.md')});document.body.append(a);a.click();a.remove()};
 $('#vEnregistrer').onclick=async()=>{const r=await api('artefacts/'+ART.id+'/enregistrer',{version:ART_V});if(r.erreur){dire(r.erreur,'desole');return}dire(`Enregistré : ${r.chemin}`,'joie');afficherFichiers([{nom:r.chemin.split(/[\\/]/).pop(),chemin:r.chemin,type:'texte',taille:ART.versions[ART_V-1].contenu.length,modifie:Date.now(),dossier:r.chemin.replace(/[\\/][^\\/]+$/,'')}])};
 $('#vModif').onsubmit=e=>{e.preventDefault();const t=$('#vDemande').value.trim();if(!t||!ART?.id)return;$('#vDemande').value='';envoyer(`artefact ${ART.id} : ${t}`,`Modifie « ${ART.titre} » : ${t}`)};
-function carteArtefact(a){const c=el('div',{class:'carte-art',role:'button',tabindex:'0'},el('div',{class:'doc'},a.type==='html'?'HTML':'DOC'),el('div',{},el('b',{},a.titre),el('small',{},(a.versions>1?`Version ${a.versions} · `:'')+(a.apercu||'Cliquer pour ouvrir'))));
-  c.onclick=()=>ouvrirArtefact(a.id);c.onkeydown=e=>{if(e.key==='Enter')c.click()};fil.appendChild(c);fil.scrollTop=1e9}
+// carteArtefact : voir « Léo collègue étape 3 » (badge de version, bouton Ouvrir).
 
 /* ================= PROJETS ================= */
 const TYPE_ICO={logiciel:'</>',client:'€',video:'▶',etudes:'✎',general:'◆'};
@@ -3347,6 +3398,115 @@ function puceVoirCarte(id){if(id==null||id===''||carteVisible(id))return null; /
   b.append(bt);fil.appendChild(b);fil.scrollTop=1e9;return b}
 majBienvenue();
 /* ---- fin Léo collègue : la coque ---- */
+/* ---- Léo collègue étape 3 : fichiers de la discussion ---- */
+// Chaque discussion garde ses fichiers (plans, rapports, pages…) : GET /api/artefacts?session=ID&q=texte.
+// Le panneau prend la place de la visionneuse, à droite ; sur téléphone, il couvre l'écran avec un bouton Fermer.
+// Tout s'écrit avec el() et textContent : un titre ou un aperçu venu du serveur n'est jamais lu comme du HTML.
+const FICH={liste:[],compte:0,route:null,session:undefined,q:'',lu:0,projets:null,toastT:0};
+const CATS_FICH=[['document','Documents','DOC'],['page','Pages','WEB'],['tableau','Tableaux','TAB'],['code','Code','</>'],['animation','Animations','▶']];
+const catFichier=f=>CATS_FICH.some(c=>c[0]===f.categorie)?f.categorie:f.type==='html'?'page':'document';
+const quandFichier=f=>Date.parse(f&&(f.modifie||f.cree))||0;
+// « à l'instant », « il y a 5 min », « il y a 2 h », « hier », « le 12 déc. »
+function dateRelative(iso,maintenant=Date.now()){const t=Date.parse(iso);if(!iso||isNaN(t))return '';const s=Math.max(0,(maintenant-t)/1000);
+  if(s<60)return 'à l’instant';if(s<3600)return `il y a ${Math.floor(s/60)} min`;
+  const d=new Date(t),a=new Date(maintenant),h=new Date(maintenant-864e5);if(d.toDateString()===a.toDateString())return `il y a ${Math.floor(s/3600)} h`;
+  if(d.toDateString()===h.toDateString())return 'hier';return 'le '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}
+// Les épinglés d'abord, puis Documents, Pages, Tableaux, Code, Animations ; le plus récent en haut de chaque groupe.
+function rangerFichiers(l){const tri=a=>a.slice().sort((x,y)=>quandFichier(y)-quandFichier(x)),ok=(Array.isArray(l)?l:[]).filter(f=>f&&f.id!=null);
+  const g=[],ep=ok.filter(f=>f.epingle);if(ep.length)g.push({cle:'epingles',nom:'Épinglés',fichiers:tri(ep)});
+  for(const[c,nom]of CATS_FICH){const x=ok.filter(f=>!f.epingle&&catFichier(f)===c);if(x.length)g.push({cle:c,nom,fichiers:tri(x)})}return g}
+// Lit les fichiers de la discussion ouverte. Route absente (ancien Léo) ou pas de discussion : le bouton reste caché.
+async function chargerFichiers(){const n=++FICH.lu,s=SESSION;
+  if(!s){FICH.liste=[];FICH.compte=0;majBoutonFichiers();return FICH.liste}
+  const d=await api('artefacts?session='+encodeURIComponent(s)+(FICH.q?'&q='+encodeURIComponent(FICH.q):'')).catch(()=>null);
+  if(n!==FICH.lu)return FICH.liste; // une lecture plus récente est partie (autre discussion, autre recherche) : on ignore celle-ci
+  if(!d||typeof d!=='object'||d.erreur||!Array.isArray(d.fichiers)){FICH.route=false;FICH.liste=[];majBoutonFichiers();return FICH.liste}
+  FICH.route=true;FICH.liste=d.fichiers.filter(f=>f&&typeof f==='object');if(!FICH.q)FICH.compte=Number.isFinite(d.compte)&&d.compte>=0?d.compte:FICH.liste.length;
+  majBoutonFichiers();return FICH.liste}
+function majBoutonFichiers(){const b=$('#bFichiers'),c=$('#compteFichiers');if(!b)return;b.hidden=!FICH.route||!SESSION;
+  c.hidden=!FICH.compte;c.textContent=FICH.compte>99?'99+':String(FICH.compte||'');
+  b.setAttribute('aria-label',FICH.compte?`Fichiers de cette discussion (${FICH.compte})`:'Fichiers de cette discussion');
+  if(b.hidden&&!$('#fichiers').hidden)fermerFichiers()}
+// Après une réponse qui crée ou modifie un fichier, et quand on change de discussion.
+async function majFichiers(){if(FICH.session!==SESSION){FICH.session=SESSION;FICH.q='';const c=$('#fChercher');if(c)c.value=''}await chargerFichiers();if(!$('#fichiers').hidden)rendreFichiers()}
+function ouvrirFichiers(){const p=$('#fichiers');$('#visionneuse').hidden=true;p.hidden=false;$('#bFichiers').setAttribute('aria-expanded','true');
+  rendreFichiers();chargerFichiers().then(()=>{if(!p.hidden)rendreFichiers()});setTimeout(()=>$('#fChercher').focus(),60)}
+function fermerFichiers(){const p=$('#fichiers');if(p.hidden)return;p.hidden=true;$('#bFichiers').setAttribute('aria-expanded','false')}
+async function chercherFichiers(q){FICH.q=String(q||'').trim();await chargerFichiers();if(!$('#fichiers').hidden)rendreFichiers()}
+function rendreFichiers(){const z=$('#fListe'),n=FICH.compte;
+  $('#fSous').textContent=n?`${n} fichier${n>1?'s':''} créé${n>1?'s':''} ou modifié${n>1?'s':''} ici`:'Ce que Léo crée ou modifie ici';
+  const g=rangerFichiers(FICH.liste);
+  if(!g.length){z.replaceChildren(el('p',{class:'f-vide'},FICH.q?`Aucun fichier ne parle de « ${FICH.q} ».`:'Rien encore. Demande à Léo un plan, un rapport ou une page : ils apparaîtront ici.'));return}
+  z.replaceChildren(...g.map(x=>el('section',{class:'f-groupe','aria-label':x.nom},x.nom,el('ul',{},...x.fichiers.map(ligneFichier)))))}
+function ligneFichier(f){const cat=CATS_FICH.find(c=>c[0]===catFichier(f)),v=Number(f.versions)||1,titre=String(f.titre||'Sans titre');
+  const li=el('li',{class:'f-ligne'}),msg=el('small',{class:'f-msg',role:'status'});li.dataset.id=String(f.id);
+  const nom=el('button',{type:'button',class:'f-titre',title:titre},f.epingle?el('span',{class:'f-epingle','aria-label':'Épinglé'},'★'):'',titre);nom.onclick=()=>ouvrirFichier(f);
+  const pj=FICH.projets&&f.projet?FICH.projets.find(p=>String(p.id)===String(f.projet)):null;
+  const meta=el('small',{class:'f-meta'},[f.lien==='modifie'?'Modifié ici':'Créé ici',`${v} version${v>1?'s':''}`,dateRelative(f.modifie||f.cree),pj?'Projet : '+String(pj.nom):''].filter(Boolean).join(' · '));
+  const info=el('div',{class:'f-info'},nom,meta);
+  const b=(t,cl)=>el('button',{type:'button',class:cl||''},t);
+  const ouvrir=b('Ouvrir'),ren=b('Renommer'),ep=b(f.epingle?'Désépingler':'Épingler'),tel=b('Télécharger'),proj=b('Mettre dans un projet'),sup=b('Supprimer','danger'),garder=b('Garder');
+  ep.setAttribute('aria-pressed',String(!!f.epingle));proj.setAttribute('aria-expanded','false');garder.hidden=true;
+  ouvrir.onclick=()=>ouvrirFichier(f);ren.onclick=()=>renommerFichier(f,info,nom,msg);
+  ep.onclick=()=>actionFichier(f,'epingler',{epingle:!f.epingle},msg);
+  tel.onclick=()=>telechargerFichier(f,msg);proj.onclick=()=>choisirProjet(f,li,proj,msg);
+  const remettre=()=>{delete sup.dataset.arme;sup.textContent='Supprimer';garder.hidden=true};
+  sup.onclick=()=>{if(!sup.dataset.arme){sup.dataset.arme='1';sup.textContent='Oui, supprimer';garder.hidden=false;clearTimeout(sup.t);sup.t=setTimeout(remettre,6000);return}
+    clearTimeout(sup.t);remettre();supprimerFichier(f,msg)};
+  garder.onclick=()=>{clearTimeout(sup.t);remettre();sup.focus()};
+  li.append(el('span',{class:'f-ico','aria-hidden':'true'},cat[2]),el('div',{class:'f-info-bloc'},info,el('div',{class:'f-actions'},ouvrir,ren,ep,tel,proj,sup,garder),msg));return li}
+function ouvrirFichier(f){fermerFichiers();ouvrirArtefact(f.id,undefined,true)}
+// POST /api/artefacts/:id/<action> ; la liste est relue après chaque action réussie.
+async function actionFichier(f,action,corps,msg){if(msg)msg.textContent='';
+  const r=await api('artefacts/'+encodeURIComponent(f.id)+'/'+action,corps).catch(()=>null);
+  if(!r||r.erreur){if(msg)msg.textContent='Pas fait : '+(r&&typeof r.erreur==='string'?r.erreur:'Léo n’a pas répondu.');return null}
+  await majFichiers();return r}
+// Renommer en place : Entrée garde le nouveau nom, Échap (ou sortir du champ) le laisse comme avant. Le serveur nettoie le titre.
+function renommerFichier(f,info,nom,msg){if(info.querySelector('.f-renommer'))return;const avant=String(f.titre||'');
+  const inp=el('input',{class:'f-renommer','aria-label':'Nouveau nom du fichier',maxlength:'200'});inp.value=avant;nom.hidden=true;info.prepend?info.prepend(inp):info.append(inp);
+  let fini=false;const finir=()=>{fini=true;inp.remove();nom.hidden=false};
+  inp.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation?.();finir();nom.focus()}
+    else if(e.key==='Enter'){e.preventDefault();const t=inp.value;if(!t.trim()||t===avant){finir();return}finir();actionFichier(f,'renommer',{titre:t},msg)}};
+  inp.onblur=()=>{if(!fini)finir()};inp.focus();inp.select?.()}
+// Téléchargement : la page envoie le jeton dans l'en-tête (jamais dans l'adresse), puis le navigateur enregistre le fichier.
+function nomTelechargement(f,entete){const m=/filename\*=UTF-8''([^;]+)/i.exec(entete||'');if(m){try{return decodeURIComponent(m[1])}catch{}}
+  const base=String(f.titre||'fichier').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'fichier';
+  return base+(f.type==='html'?'.html':'.md')}
+async function telechargerFichier(f,msg,version){if(msg)msg.textContent='';
+  try{const r=await fetch('/api/artefacts/'+encodeURIComponent(f.id)+'/telecharger'+(version?'?version='+encodeURIComponent(version):''),{headers:{'x-mandat':JETON}});
+    if(!r.ok)throw new Error();const b=await r.blob(),u=URL.createObjectURL(b);
+    const a=el('a',{href:u,download:nomTelechargement(f,r.headers.get('content-disposition'))});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+  catch{if(msg)msg.textContent='Pas fait : le téléchargement n’a pas marché.';return false}}
+// Mettre dans un projet : la liste de tes projets (GET /api/projets, déjà utilisé par la page Projets), puis un choix.
+async function choisirProjet(f,li,bouton,msg){const vieux=li.querySelector('.f-projets');if(vieux){vieux.remove();bouton.setAttribute('aria-expanded','false');return}
+  if(!FICH.projets){const l=await api('projets').catch(()=>null);FICH.projets=Array.isArray(l)?l.filter(p=>p&&p.id!=null&&p.nom):null}
+  const l=FICH.projets||[],z=el('div',{class:'f-projets',role:'group','aria-label':'Choisir un projet'});
+  const choix=(id,t)=>{const x=el('button',{type:'button','aria-pressed':String(String(f.projet??'')===String(id??''))},t);x.onclick=()=>{z.remove();actionFichier(f,'projet',{projet:id},msg)};return x};
+  z.append(...l.map(p=>choix(p.id,String(p.nom))),f.projet?choix(null,'Sortir du projet'):'');
+  if(!l.length)z.append(el('small',{},'Aucun projet pour l’instant. Crée-en un dans Projets.'));
+  li.append(z);bouton.setAttribute('aria-expanded','true')}
+// Supprimer : le fichier part à la corbeille ; « Annuler » le remet pendant 8 secondes.
+async function supprimerFichier(f,msg){const r=await actionFichier(f,'supprimer',{confirme:true},msg);if(!r)return;
+  const t=$('#fToast'),annuler=el('button',{type:'button'},'Annuler');clearTimeout(FICH.toastT);
+  t.replaceChildren(el('span',{},'Fichier mis à la corbeille'),annuler);t.hidden=false;
+  annuler.onclick=async()=>{clearTimeout(FICH.toastT);t.hidden=true;const x=await api('artefacts/'+encodeURIComponent(f.id)+'/restaurer',{}).catch(()=>null);
+    if(!x||x.erreur){t.replaceChildren(el('span',{},'Pas pu remettre le fichier : regarde dans la corbeille.'));t.hidden=false;FICH.toastT=setTimeout(()=>{t.hidden=true},8000);return}await majFichiers()};
+  FICH.toastT=setTimeout(()=>{t.hidden=true},8000)}
+// La carte d'un fichier dans le fil : un badge « v2 » quand une nouvelle version arrive, et un vrai bouton Ouvrir.
+function carteArtefact(a){const v=Number(a.versions)||1,id=String(a.id);
+  for(const x of fil.querySelectorAll('.carte-art'))if(x.dataset.art===id)x.classList.add('ancienne'); // les cartes d'avant du même fichier pâlissent
+  const ouvrir=el('button',{type:'button',class:'ca-ouvrir','aria-label':'Ouvrir '+String(a.titre||'le fichier')},'Ouvrir');
+  const c=el('div',{class:'carte-art'},el('div',{class:'doc','aria-hidden':'true'},a.type==='html'?'HTML':'DOC'),
+    el('div',{class:'ca-texte'},el('b',{},String(a.titre||'Sans titre'),v>1?el('span',{class:'ca-version',title:'Nouvelle version'},'v'+v):''),el('small',{},String(a.apercu||'Cliquer pour ouvrir'))),ouvrir);
+  c.dataset.art=id;c.onclick=()=>ouvrirArtefact(a.id);ouvrir.onclick=e=>{e.stopPropagation?.();ouvrirArtefact(a.id)};fil.appendChild(c);fil.scrollTop=1e9;return c}
+$('#bFichiers').onclick=()=>$('#fichiers').hidden?ouvrirFichiers():fermerFichiers();
+$('#fFermer').onclick=()=>{fermerFichiers();$('#bFichiers').focus()};
+$('#vFichiers').onclick=()=>{$('#vFichiers').hidden=true;ouvrirFichiers()};
+{let t=0;$('#fChercher').oninput=e=>{clearTimeout(t);const q=e.target.value;t=setTimeout(()=>chercherFichiers(q),220)}}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#fichiers').hidden&&!e.defaultPrevented){fermerFichiers();$('#bFichiers').focus()}});
+// Le panneau occupe la place de la visionneuse : la discussion se resserre de la même façon.
+new MutationObserver(()=>{document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden||!$('#fichiers').hidden);setTimeout(placerLion,60)}).observe($('#fichiers'),{attributes:true,attributeFilter:['hidden']});
+/* ---- fin Léo collègue étape 3 ---- */
 /* ---- Neige vivante : la page dit à /neige.js où sont les boîtes, et quel temps il fait à Ottawa ---- */
 const NEIGE={choix:['ottawa','toujours','non'],climat:null,lu:0,enLecture:false,ko:false,calme:false};
 const neigeChoix=()=>{const c=pref('leo-neige');return NEIGE.choix.includes(c)?c:'ottawa'};
@@ -3392,7 +3552,7 @@ async function neigeMaj(){if(typeof Neige==='undefined')return;const choix=neige
   document.addEventListener('pointerdown',e=>{if(!m.hidden&&!e.target.closest('.neige-reglage'))fermer()});
   // Le curseur ne fait que passer : aucun clic n'est retenu, la page garde tout.
   const suivre=e=>{if(!document.body.classList.contains('neige-la'))return;const r=$('.panneau').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
-    if(x<0||y<0||x>r.width||y>r.height||e.target.closest?.('.visionneuse,.menu-neige,.liste-modes,dialog')){Neige.sortie();return}Neige.pointeur(x,y)};
+    if(x<0||y<0||x>r.width||y>r.height||e.target.closest?.('.visionneuse,.fichiers-panneau,.menu-neige,.liste-modes,dialog')){Neige.sortie();return}Neige.pointeur(x,y)};
   addEventListener('pointermove',suivre,{passive:true});document.documentElement.addEventListener('pointerleave',()=>typeof Neige!=='undefined'&&Neige.sortie());
   addEventListener('load',neigeMaj);new MutationObserver(neigeMaj).observe(document.body,{attributes:true,attributeFilter:['class']});
   new MutationObserver(neigeMaj).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
