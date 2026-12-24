@@ -141,6 +141,10 @@ test('remarques de l’avis extérieur : une leçon refusée n’efface pas la b
   assert.equal(BUTS.retenir.retenir('garde en mémoire que je suis gaucher'), 'je suis gaucher');
 });
 
+test('« J’ai 70 ans, je débute. Retiens que… » : le carnet garde seulement ce qu’il faut retenir', async () => {
+  neuf(); await repondre('J’ai 70 ans, je débute avec l’ordinateur. Retiens que je préfère les réponses courtes', { nouvelle: true });
+  const l = lireJson('lecons.json', []); assert.match(JSON.stringify(l), /réponses courtes/); assert.doesNotMatch(JSON.stringify(l), /70 ans/);
+});
 test('« quelles bourses d’études sont ouvertes en France ? » cherche, et ne répond pas « je ne te connais pas »', async () => {
   neuf(); for (const q of ['quelles bourses d’études sont ouvertes en France ?', 'quelles bourses sont ouvertes en France ?']) assert.match((await repondre(q, { nouvelle: true })).texte, /connexion|cherch|source/i, q);
 });

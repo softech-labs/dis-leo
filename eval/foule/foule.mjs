@@ -68,7 +68,7 @@ export async function lancerFoule({ personnes = 200, graine = 1, vrai = false, e
       const phrases = examen ? f.phrases.filter((_, i) => pourExamen(i)) : f.phrases;
       const dite = ecrites ? ecrites[n].phrase : ecrire(phrases[Math.floor(r() * phrases.length)], p, r);
       // Table rase entre deux personnes : ni carte, ni discussion, ni guide, ni mémoire de la précédente.
-      for (const x of ['cartes.json', 'conversations.json', 'lecons.json', 'deja-dit.json', 'entraineur.json']) rmSync(join(ETAT, x), { force: true });
+      for (const x of ['cartes.json', 'conversations.json', 'lecons.json', 'deja-dit.json', 'entraineur.json', 'projets.json']) rmSync(join(ETAT, x), { force: true });
       rmSync(join(ETAT, 'sessions'), { recursive: true, force: true }); writeFileSync(join(ETAT, 'config.json'), JSON.stringify(config)); try { Gd.arreter(); } catch {}
       let rep = null, erreur = null; const t0 = Date.now();
       try { rep = await Promise.race([repondre(dite, { nouvelle: true }), new Promise((_, ko) => setTimeout(() => ko(new Error('trop long')), vrai ? 400_000 : 20_000).unref())]); } catch (e) { erreur = String(e?.message || e).slice(0, 200); }

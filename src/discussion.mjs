@@ -699,7 +699,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   let En = null, lu = null, dernier = [];
   if (!rm && !rc) { try { En = await import('./entraineur/entraineur.mjs'); dernier = S.lireSession(id).messages.slice(-12); lu = En.avant(message, { dernier, attend: S.conversation(id).attendCorrection }); if (S.conversation(id).attendCorrection) S.majConversation(id, { attendCorrection: null }); } catch (e) { lu = null; noterErreur('entraineur', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
-  const d = rc || rm || lu?.reponse || lu?.lecon ? null : M.detecterLecon(lu?.message ?? message);
+  const d = rc || rm || lu?.reponse || lu?.lecon ? null : M.detecterLecon(lu?.message ?? message) || (lu && En.actif() ? M.detecterLecon(En.noyau(message)) : null); // « J'ai 70 ans, je débute. Retiens que… »
   let r;
   if (rm) r = rm;
   else if (rc) r = rc;

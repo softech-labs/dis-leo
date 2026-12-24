@@ -359,13 +359,15 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         } else if (!R.basculer(idRoutine, action === 'reprendre')) return json(404, { erreur: 'Routine introuvable.' });
         return json(200, { ok: true, ...T.toutes() });
       }
-      if (/^\/api\/(parametres|entraineur|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');
         try { return json(200, await P.enregistrer(req, decodeURIComponent(req.headers['x-nom'] || 'fichier'), String(req.headers['x-session'] || ''))); }
         catch (e) { return json(400, { erreur: e.message }); }
       }
+      // L'entraîneur : les pouces du chat et la page « Progrès de Léo » (api-parametres.mjs).
+      if (/^\/api\/entraineur(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Les discussions (sessions), comme dans ChatGPT ou Claude.
       if (u.pathname === '/api/sessions' || u.pathname.startsWith('/api/sessions/')) {
         const S = await import('./sessions.mjs');
