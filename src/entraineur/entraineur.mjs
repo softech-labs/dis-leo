@@ -54,6 +54,15 @@ export function deviner(texte) {
   if (phrases.length > 1) for (const x of phrases.slice(0, 8)) { const e = tri(x); if (e && e.but !== 'question' && e.sur > (d?.sur ?? 0)) d = e; }
   return d;
 }
+// Le cerveau du PC vient de rester muet (trop lent) : pendant dix minutes, une demande courte et très claire n'attend plus
+// deux minutes de plus. Le cerveau garde la première place dès qu'il répond, et pour tout le reste.
+let muetDepuis = 0;
+export const cerveauMuet = oui => { muetDepuis = oui ? Date.now() : 0; };
+export function sansAttendre(texte) {
+  if (!actif() || Date.now() - muetDepuis > 600_000) return null;
+  const n = noyau(texte), mots = n.split(/\s+/).length; if (mots < 2 || mots > 16 || /(?<![\p{L}])(?:et|puis|ensuite|sauf|mais|sinon|si)(?![\p{L}])/iu.test(n)) return null;
+  const d = deviner(texte), b = d && BUTS[d.but]; return d?.sur >= 0.85 && b?.action === 1 ? d : null;
+}
 // Quand il hésite sur une longue phrase : les demandes les plus probables, en boutons (« Tu penses plutôt à… »).
 export function hesiter(texte, regle = null) {
   if (!actif() || normaliser(noyau(texte)).length < 12) return null;

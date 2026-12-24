@@ -957,10 +957,15 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
   let apres = null, texteRouteur = '';
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
+  if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin })) {
+    const v = (await import('./entraineur/entraineur.mjs')).sansAttendre(brut), rb = v && await lancerBut(v.but, brut, { id, sansCartes, chemin, dire: true });
+    if (rb) return rb;
+  }
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
     const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
       .catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
     verifierArret(); // « Arrêter » : ni action, ni règle
+    (await import('./entraineur/entraineur.mjs')).cerveauMuet(!libre);
     if (libre?.action) {
       etape('action', 'Je m’en occupe…');
       const r = await lancerActionChoisie(libre.action, message, chemin);

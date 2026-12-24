@@ -148,3 +148,10 @@ test('« J’ai 70 ans, je débute. Retiens que… » : le carnet garde seulemen
 test('« quelles bourses d’études sont ouvertes en France ? » cherche, et ne répond pas « je ne te connais pas »', async () => {
   neuf(); for (const q of ['quelles bourses d’études sont ouvertes en France ?', 'quelles bourses sont ouvertes en France ?']) assert.match((await repondre(q, { nouvelle: true })).texte, /connexion|cherch|source/i, q);
 });
+
+test('cerveau trop lent : une demande courte et claire n’attend plus, le reste passe toujours par lui', () => {
+  neuf(); E.cerveauMuet(false); assert.equal(E.sansAttendre('range mes fichiers en désordre'), null, 'le cerveau décide d’abord');
+  E.cerveauMuet(true); assert.equal(E.sansAttendre('range mes fichiers en désordre')?.but, 'rangement');
+  assert.equal(E.sansAttendre('range mes fichiers et réponds à Paul'), null); assert.equal(E.sansAttendre('pourquoi le ciel est bleu'), null);
+  E.cerveauMuet(false); assert.equal(E.sansAttendre('range mes fichiers en désordre'), null);
+});
