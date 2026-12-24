@@ -44,6 +44,8 @@ const sessionsDe = a => [...new Set([a.session, ...(Array.isArray(a.sessions) ? 
 const modifieDe = a => a.modifie || a.versions?.at(-1)?.quand || a.cree;
 
 // Chaque version note la discussion qui l'a écrite. Un titre choisi à la main n'est plus écrasé.
+// session : la discussion en cours par défaut (une demande faite dans le chat). Un appel qui ne vient pas
+// d'une demande dans le chat (réunion, mission d'agents…) passe null : aucune discussion n'est marquée « Modifié ici ».
 export function nouvelleVersion(id, contenu, consigne = '', session = enCours()) {
   const a = lire(id); contenu = masquer(nettoyer(contenu));
   const t = new Date().toISOString();
@@ -65,14 +67,13 @@ export function categorie(a) {
   if (c.length && code / c.length >= 0.6) return 'code';
   return 'document';
 }
-const NOMS_CATEGORIE = { document: 'document', page: 'page', animation: 'animation', tableau: 'tableau', code: 'code' };
 
-// Ce que la page affiche. Jamais les identifiants des discussions : seulement leur nombre.
+// Ce que la page affiche. Jamais les identifiants des discussions.
 export const resume = a => {
   const dernier = String(a.versions.at(-1)?.contenu || '');
   return { id: a.id, titre: a.titre, type: a.type, versions: a.versions.length, projet: a.projet ?? null,
     apercu: (a.type === 'html' ? (a.meta?.scenes ? a.meta.scenes.map(x => x.titre).join(' · ') : 'Page animée') : dernier).replace(/[#*`>|_-]+/g, ' ').replace(/\s+/g, ' ').slice(0, 140),
-    cree: a.cree, modifie: modifieDe(a), sessions: sessionsDe(a).length, epingle: !!a.epingle, categorie: categorie(a), taille: dernier.length };
+    cree: a.cree, modifie: modifieDe(a), epingle: !!a.epingle, categorie: categorie(a) };
 };
 
 // Recherche simple, sans accents ni majuscules.
@@ -82,7 +83,6 @@ const tous = () => readdirSync(rep()).filter(x => x.endsWith('.json')).map(x => 
 // session : les artefacts créés OU modifiés par cette discussion, avec lien 'cree' ou 'modifie'.
 // q : tous les mots doivent être dans le titre ou la dernière version. Tri : épinglés d'abord, puis le plus récent.
 export function liste({ projet, session, q } = {}) {
-  purger();
   if (session != null && !SESSION_OK.test(String(session))) throw new Error('Discussion inconnue.');
   const motsQ = simple(q).split(/\s+/).filter(Boolean).slice(0, 10);
   return tous()
@@ -95,7 +95,8 @@ export function liste({ projet, session, q } = {}) {
 
 // Titre choisi à la main : texte simple, une ligne, 1 à 80 caractères.
 export function nettoyerTitre(titre) {
-  const t = String(titre ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[<>`*_#|]/g, '').replace(/\s+/g, ' ').trim();
+  if (typeof titre !== 'string') throw new Error('Donne un nom en texte.');
+  const t = titre.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[<>`*_#|]/g, '').replace(/\s+/g, ' ').trim();
   if (!t) throw new Error('Donne un titre.');
   if (t.length > 80) throw new Error('Titre trop long : 80 caractères au plus.');
   return t;
@@ -123,13 +124,30 @@ export function restaurer(id) {
   sauver(a); unlinkSync(fc(id));
   return resume(a);
 }
-export function corbeille() {
+// session : seulement les fichiers de cette discussion (créés ou modifiés ici).
+export function corbeille({ session } = {}) {
+  if (session != null && !SESSION_OK.test(String(session))) throw new Error('Discussion inconnue.');
+  purger(); // ce qui a plus de 30 jours part avant d'afficher la corbeille
   return readdirSync(repCorbeille()).filter(x => x.endsWith('.json') && ID_OK.test(x.slice(0, -5)))
     .map(x => { try { return JSON.parse(readFileSync(join(repCorbeille(), x), 'utf8')); } catch { return null; } })
     .filter(a => a && Array.isArray(a.versions) && a.versions.length)
+    .filter(a => !session || sessionsDe(a).includes(session))
     .sort((a, b) => String(b.supprime || '').localeCompare(String(a.supprime || '')))
-    .map(a => ({ ...resume(a), supprime: a.supprime || null }));
+    .map(a => ({ ...resume(a), supprime: a.supprime || null, partLe: dateDepart(a.supprime) }));
 }
+// Combien de fichiers attendent dans la corbeille (de cette discussion, ou de ce projet), sans rien retirer :
+// pour le lien « Corbeille (n) » du panneau. Ceux qui ont dépassé 30 jours ne comptent plus.
+export function compteCorbeille({ session, projet } = {}, maintenant = Date.now()) {
+  if (session != null && !SESSION_OK.test(String(session))) throw new Error('Discussion inconnue.');
+  let noms = []; try { noms = readdirSync(repCorbeille()); } catch { return 0; }
+  const limite = maintenant - CORBEILLE_JOURS * 864e5;
+  return noms.filter(x => x.endsWith('.json') && ID_OK.test(x.slice(0, -5)))
+    .map(x => { try { return JSON.parse(readFileSync(join(repCorbeille(), x), 'utf8')); } catch { return null; } })
+    .filter(a => a && Array.isArray(a.versions) && a.versions.length && !(Date.parse(a.supprime) < limite))
+    .filter(a => (!session || sessionsDe(a).includes(session)) && (!projet || a.projet === projet)).length;
+}
+// La date où un fichier de la corbeille partira pour de bon (30 jours après sa suppression).
+export function dateDepart(supprime) { const t = Date.parse(supprime); return Number.isNaN(t) ? null : new Date(t + CORBEILLE_JOURS * 864e5).toISOString(); }
 // Retire pour de bon ce qui est dans la corbeille depuis plus de 30 jours. Seulement des fichiers <id>.json de la corbeille.
 export function purger(maintenant = Date.now()) {
   let retires = 0, noms = [];
@@ -147,9 +165,18 @@ export function purger(maintenant = Date.now()) {
   return retires;
 }
 
+// Le nom du fichier en lettres simples (« Resume-ete.md ») : pour l'enregistrer sur le PC, et pour « filename »
+// des vieux logiciels qui ne lisent pas les accents.
 export function nomFichier(a) {
   if (/\bplan\b/i.test(a.titre)) return 'PLAN.md'; if (/readme/i.test(a.titre)) return 'README.md';
-  const base = a.titre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'document';
+  const base = a.titre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'document';
+  return base + (a.type === 'html' ? '.html' : '.md');
+}
+// Le vrai titre, accents compris (« Résumé été.md »), pour « filename* » du téléchargement.
+// Sans les signes interdits dans un nom de fichier (Windows compris).
+export function nomAffiche(a) {
+  if (/\bplan\b/i.test(a.titre) || /readme/i.test(a.titre)) return nomFichier(a);
+  const base = String(a.titre || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 80).trim() || 'document';
   return base + (a.type === 'html' ? '.html' : '.md');
 }
 
@@ -167,7 +194,7 @@ export function texteDiscussion(session, { max = 8 } = {}) {
   let l = [];
   try { l = session ? liste({ session }) : []; } catch { l = []; }
   if (!l.length) return 'Aucun fichier dans cette discussion pour l’instant. Demande par exemple : « écris-moi un plan pour mon projet ».';
-  const lignes = l.slice(0, max).map(x => `• ${x.epingle ? '📌 ' : ''}${x.titre} — ${NOMS_CATEGORIE[x.categorie] || 'document'}, ${x.versions} version${x.versions > 1 ? 's' : ''}${x.lien === 'modifie' ? ' (modifié ici)' : ''}`);
+  const lignes = l.slice(0, max).map(x => `• ${x.epingle ? '★ ' : ''}${x.titre} — ${x.categorie || 'document'}, ${x.versions} version${x.versions > 1 ? 's' : ''}${x.lien === 'modifie' ? ' (modifié ici)' : ''}`);
   const plus = l.length > max ? `\n… et ${l.length - max} autre(s).` : '';
   return `Fichiers de cette discussion (${l.length}) :\n${lignes.join('\n')}${plus}`;
 }

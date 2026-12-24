@@ -120,9 +120,10 @@ export const AJOUTS = [
   // Une routine dite en clair (« chaque matin à 7h : mails et offres ») : voir estDemandeRoutine dans estCommandeSure
   // (il faut une étape connue ; « chaque lundi à 9h, arrose les plantes » part au cerveau, les garde-fous d'abord).
   // « montre mes tâches », « quelles sont mes tâches planifiées » : la liste des tâches (une seule regex, dans taches.mjs).
-  RE_TACHES,
+  // Lue sans « Léo, » ni « stp » (début ou fin), comme dans discussion.mjs.
+  { test: t => RE_TACHES.test(sansPolitesse(t)) },
   // « montre les fichiers de cette discussion », « quels documents on a faits ici ? » : les fichiers de la discussion (artefacts.mjs).
-  // Lue sans « Léo, » ni « stp » devant, comme dans discussion.mjs.
+  // Lue sans « Léo, » ni « stp » (début ou fin), comme dans discussion.mjs.
   { test: t => RE_FICHIERS_DISCUSSION.test(sansPolitesse(t)) },
 ];
 // Les boutons que Léo propose lui-même (choix) : un clic n'attend pas le cerveau.

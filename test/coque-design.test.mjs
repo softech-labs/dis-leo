@@ -138,7 +138,8 @@ test('coque : la visionneuse s’ouvre à droite et la page se resserre : la sai
   assert.ok(html.includes('--doc-l:min(720px,44vw);'), 'largeur du panneau de droite');
   assert.ok(CSS.includes('@media (min-width:901px){.visionneuse,html body .visionneuse{top:14px;bottom:14px;left:auto;right:14px;width:var(--doc-l)}body.doc-ouvert .page{padding-right:calc(var(--doc-l) + 28px)}'), 'panneau droit + page resserrée');
   assert.ok(!html.includes('calc(100vw - 720px)') && !html.includes('body.discuter .visionneuse'), 'anciens calculs retirés');
-  assert.ok(JS.includes("document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden)"), 'la page sait quand la visionneuse est ouverte');
+  // Un seul observateur (Léo collègue étape 3) : visionneuse OU panneau Fichiers ; testé en vrai dans fichiers-discussion.test.mjs.
+  assert.ok(html.includes("document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden||!$('#fichiers').hidden)"), 'la page sait quand la visionneuse est ouverte');
   // Choix : les chiffres sont LUS dans le CSS (largeur du panneau, marge à droite, retrait de la page), pas recopiés.
   // Avant, l'écart était calculé avec 28 et 14 écrits en dur : il valait toujours 14 et ne testait rien.
   // Maintenant, si quelqu'un réduit le retrait de la page ou décale le panneau, l'écart change et le test le voit.

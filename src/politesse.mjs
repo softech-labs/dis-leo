@@ -12,4 +12,8 @@ export function debutPoli(texte) {
   const m = POLI.exec(s);
   return { reste: m ? s.slice(m[0].length) : s, poli: !!m };
 }
-export const sansPolitesse = t => debutPoli(t).reste;
+// « stp », « svp », « s'il te plaît » en fin de phrase (« montre les fichiers de cette discussion stp ? »).
+const FIN_POLIE = /[\s,;]*(?:stp|svp|s.il te pla[iî]t|s.il vous pla[iî]t)\s*([?.!]*)\s*$/iu;
+export const finPolie = t => { let s = String(t ?? ''), avant; do { avant = s; s = s.replace(FIN_POLIE, '$1'); } while (s !== avant); return s.trim(); };
+// La commande seule : sans l'appel, ni la politesse du début, ni celle de la fin.
+export const sansPolitesse = t => finPolie(debutPoli(t).reste);

@@ -342,7 +342,9 @@ test('correction 8 : au plafond, le chat accepte une routine qui remplace exacte
 });
 
 test('correction 9 : une seule regex « mes tâches », partagée par le routeur et taches.mjs', () => {
-  assert.ok(Ro.AJOUTS.includes(T.RE_TACHES));
+  // Le routeur lit RE_TACHES sans « Léo, » ni « stp » : même regex, la politesse en plus.
+  assert.ok(Ro.AJOUTS.some(x => x.test('Léo, montre mes tâches stp')));
+  assert.ok(!Ro.AJOUTS.some(x => x.test('stp')));
   const src = readFileSync(new URL('../src/routeur.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /\(\?:mes\|tes\|les\|nos\) t\[âa\]ches/, 'plus de copie dans routeur.mjs');
 });

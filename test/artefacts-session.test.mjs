@@ -40,9 +40,9 @@ test('Une version note sa discussion ; l’artefact garde ses discussions et sa 
   assert.equal(x.versions[1].session, s2);
   assert.deepEqual(x.sessions, [s1, s2]);
   assert.ok(x.modifie >= avant.modifie);
-  assert.equal(r.sessions, 2, 'le résumé donne le nombre, pas les identifiants');
-  assert.ok(!JSON.stringify(r).includes(s1) && !JSON.stringify(r).includes(s2));
-  for (const k of ['cree', 'modifie', 'epingle', 'categorie', 'taille']) assert.ok(k in r, k);
+  assert.ok(!JSON.stringify(r).includes(s1) && !JSON.stringify(r).includes(s2), 'le résumé ne donne aucun identifiant de discussion');
+  for (const k of ['cree', 'modifie', 'epingle', 'categorie']) assert.ok(k in r, k);
+  for (const k of ['sessions', 'taille']) assert.ok(!(k in r), `champ inutile : ${k}`);
   // Par défaut, la discussion en cours.
   S.activer(s1); A.nouvelleVersion(a.id, '# Plan du site\nv3');
   assert.equal(A.lire(a.id).versions[2].session, s1);
@@ -108,8 +108,11 @@ test('Corbeille : purge après 30 jours seulement, et seulement ses propres fich
   const x = JSON.parse(readFileSync(p, 'utf8')); x.supprime = new Date(Date.now() - 31 * 864e5).toISOString(); writeFileSync(p, JSON.stringify(x));
   const intrus = join(rep(), 'corbeille', 'note.txt'); writeFileSync(intrus, 'à garder');
   const ancienne = new Date(Date.now() - 60 * 864e5); utimesSync(intrus, ancienne, ancienne);
-  A.liste(); // la liste purge sans risque
+  A.liste({ q: 'vieux' });
+  assert.ok(existsSync(p), 'la liste ne purge plus : elle reste une simple lecture');
+  const vue = A.corbeille(); // la corbeille purge d'abord, puis montre ce qui reste
   assert.ok(!existsSync(p), 'plus de 30 jours : retiré');
+  assert.ok(!vue.some(x => x.id === vieux.id));
   assert.ok(existsSync(join(rep(), 'corbeille', recent.id + '.json')), 'récent : gardé');
   assert.ok(existsSync(intrus), 'un autre fichier n’est jamais touché');
   assert.equal(A.purger(Date.now() + 31 * 864e5), 1);
@@ -166,7 +169,13 @@ test('Téléchargement : pièce jointe, nom encodé, HTML jamais rendu, nosniff'
   let r = await appel('GET', `artefacts/${md.id}/telecharger?version=1`);
   assert.equal(r.code, 200); assert.equal(r.texte, '# Résumé été\nv1');
   assert.match(r.entetes['Content-Type'], /^text\/markdown/);
-  assert.match(r.entetes['Content-Disposition'], /^attachment; filename="Resume-ete\.md"; filename\*=UTF-8''Resume-ete\.md$/);
+  // filename en lettres simples pour les vieux logiciels, filename* avec le vrai titre et ses accents.
+  assert.equal(r.entetes['Content-Disposition'], "attachment; filename=\"Resume-ete.md\"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%C3%A9t%C3%A9.md");
+  assert.equal(decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(r.entetes['Content-Disposition'])[1]), 'Résumé été.md');
+  const bizarre = A.creer({ contenu: '# Devis : client/2026 "final"\nx' });
+  const cd = (await appel('GET', `artefacts/${bizarre.id}/telecharger`)).entetes['Content-Disposition'];
+  assert.equal(decodeURIComponent(/filename\*=UTF-8''(.+)$/.exec(cd)[1]), 'Devis client 2026 final.md', 'aucun signe interdit dans un nom de fichier');
+  assert.match(cd, /^attachment; filename="[\x20-\x7e]+";/);
   assert.equal(r.entetes['X-Content-Type-Options'], 'nosniff');
   assert.equal((await appel('GET', `artefacts/${md.id}/telecharger`)).texte, '# Résumé été\nv2');
   assert.equal((await appel('GET', `artefacts/${md.id}/telecharger?version=9`)).code, 400);
@@ -192,4 +201,97 @@ test('Dans le chat : « montre les fichiers de cette discussion » liste les fic
   assert.match(r.texte, /Plan de lancement — document, 1 version/);
   assert.doesNotMatch(r.texte, /ailleurs/);
   assert.deepEqual(r.choix, ['Voir les fichiers']);
+});
+
+// ---------- Corrections du testeur et du relecteur ----------
+test('Corbeille visible : par discussion, avec la date de départ (30 jours) ; Remettre la vide', async () => {
+  const s = S.creer({ activer: false }).id, autre = S.creer({ activer: false }).id;
+  const a = A.creer({ contenu: '# Brouillon à jeter\nx', session: s }), b = A.creer({ contenu: '# Ailleurs\nx', session: autre });
+  A.supprimer(a.id); A.supprimer(b.id);
+  let r = await appel('GET', `artefacts/corbeille?session=${s}`);
+  assert.equal(r.code, 200); assert.equal(r.data.jours, 30);
+  assert.deepEqual(r.data.fichiers.map(x => x.id), [a.id], 'seulement la corbeille de cette discussion');
+  const f = r.data.fichiers[0];
+  assert.equal(Date.parse(f.partLe) - Date.parse(f.supprime), 30 * 864e5, 'part pour de bon 30 jours après');
+  assert.ok(!JSON.stringify(r.data).includes(autre) && !JSON.stringify(r.data).includes(s), 'aucun identifiant de discussion');
+  r = await appel('GET', `artefacts?session=${s}`);
+  assert.equal(r.data.corbeille, 1, 'le lien « Corbeille (1) » sait combien il y en a');
+  assert.equal(A.compteCorbeille({ session: autre }), 1);
+  assert.equal((await appel('GET', 'artefacts/corbeille?session=../x')).data.erreur, 'Discussion inconnue.');
+  assert.equal((await appel('POST', `artefacts/${a.id}/restaurer`)).code, 200);
+  assert.equal((await appel('GET', `artefacts?session=${s}`)).data.corbeille, 0);
+  assert.equal((await appel('GET', `artefacts/corbeille?session=${s}`)).data.compte, 0);
+});
+
+test('Le compteur reste juste pendant une recherche : « total » compte tous les fichiers de la discussion', async () => {
+  const s = S.creer({ activer: false }).id;
+  A.creer({ contenu: '# Budget été\nx', session: s }); A.creer({ contenu: '# Plan\nx', session: s }); A.creer({ contenu: '# Note\nx', session: s });
+  const r = await appel('GET', `artefacts?session=${s}&q=budget`);
+  assert.equal(r.data.compte, 1); assert.equal(r.data.total, 3);
+  assert.equal((await appel('GET', `artefacts?session=${s}`)).data.total, 3);
+});
+
+test('nouvelleVersion : la discussion en cours par défaut ; null ne marque aucune discussion « Modifié ici »', () => {
+  const s1 = S.creer({ activer: false }).id, s2 = S.creer({ activer: false }).id;
+  const a = A.creer({ contenu: '# Compte rendu\nv1', session: s1 });
+  S.activer(s2);
+  A.nouvelleVersion(a.id, '# Compte rendu\nv2', 'Décision de la réunion', null);
+  assert.deepEqual(A.lire(a.id).sessions, [s1]);
+  assert.ok(!('session' in A.lire(a.id).versions[1]));
+  assert.ok(!A.liste({ session: s2 }).some(x => x.id === a.id), 'la discussion ouverte n’est pas marquée');
+  A.nouvelleVersion(a.id, '# Compte rendu\nv3', 'ajoute un point');
+  assert.equal(A.liste({ session: s2 }).find(x => x.id === a.id)?.lien, 'modifie', 'une demande dans le chat marque la discussion en cours');
+});
+
+test('Renommer : un nom qui n’est pas du texte est refusé (400 « Donne un nom en texte. »)', async () => {
+  const a = A.creer({ contenu: '# Garde mon nom\nx' });
+  for (const titre of [42, null, undefined, ['a'], { t: 'x' }, true]) {
+    const r = await appel('POST', `artefacts/${a.id}/renommer`, { titre });
+    assert.equal(r.code, 400, String(titre)); assert.equal(r.data.erreur, 'Donne un nom en texte.');
+  }
+  assert.throws(() => A.nettoyerTitre(12), /Donne un nom en texte/);
+  assert.equal(A.lire(a.id).titre, 'Garde mon nom');
+});
+
+test('GET /api/artefacts/:id : ni session, ni sessions, ni versions[].session ; la visionneuse a tout le reste', async () => {
+  const s1 = S.creer({ activer: false }).id, s2 = S.creer({ activer: false }).id;
+  const a = A.creer({ contenu: '# Visible\nv1', session: s1, consigne: 'écris' }); A.nouvelleVersion(a.id, '# Visible\nv2', 'change', s2);
+  const r = await appel('GET', `artefacts/${a.id}`);
+  assert.equal(r.code, 200);
+  assert.ok(!('session' in r.data) && !('sessions' in r.data));
+  assert.ok(r.data.versions.every(v => !('session' in v)));
+  assert.ok(!JSON.stringify(r.data).includes(s1) && !JSON.stringify(r.data).includes(s2));
+  assert.deepEqual(r.data.versions.map(v => v.contenu), ['# Visible\nv1', '# Visible\nv2']);
+  for (const k of ['id', 'titre', 'type']) assert.ok(k in r.data, k);
+  assert.ok(r.data.versions[1].quand && r.data.versions[1].consigne === 'change');
+  assert.equal((await appel('GET', 'artefacts/abcdef999999')).data.erreur, 'Artefact introuvable.');
+});
+
+test('Dans le chat : « Léo, … stp » est reconnu, pour les fichiers comme pour les tâches ; épinglé = ★ comme dans le panneau', async () => {
+  for (const p of ['Léo, montre-moi les fichiers de cette discussion stp', 'montre les fichiers de cette discussion s’il te plaît ?', 'Dis Léo, quels documents on a faits ici, svp', 'voir les fichiers stp'])
+    assert.ok(Ro.estCommandeSure(p), p);
+  for (const p of ['Léo, montre mes tâches stp', 'montre mes tâches s’il te plaît', 'quelles sont mes tâches planifiées svp ?'])
+    assert.ok(Ro.estCommandeSure(p), p);
+  assert.ok(!Ro.estCommandeSure('stp'), 'la politesse seule ne devient pas une commande');
+  const s = S.creer().id;
+  const a = A.creer({ contenu: '# Plan épinglé\nx', session: s }); A.epingler(a.id, true);
+  const r = await D.repondre('Léo, montre-moi les fichiers de cette discussion stp', { session: s });
+  assert.match(r.texte, /Fichiers de cette discussion \(1\)/);
+  assert.match(r.texte, /★ Plan épinglé — document/);
+  assert.doesNotMatch(r.texte, /\u{1F4CC}/u, 'pas d’émoji');
+  const t = await D.repondre('Léo, montre mes tâches stp', { session: s });
+  assert.deepEqual(t.choix, ['Voir mes tâches']);
+});
+
+test('Purge de la corbeille au démarrage du serveur (pas dans la liste)', async () => {
+  const v = A.creer({ contenu: '# Très vieux\nx' }); A.supprimer(v.id);
+  const p = join(rep(), 'corbeille', v.id + '.json');
+  const x = JSON.parse(readFileSync(p, 'utf8')); x.supprime = new Date(Date.now() - 40 * 864e5).toISOString(); writeFileSync(p, JSON.stringify(x));
+  A.liste(); assert.ok(existsSync(p), 'la liste ne touche pas à la corbeille');
+  const { demarrer } = await import('../src/serveur.mjs');
+  const { srv } = await demarrer({ port: 0, routines: false });
+  try {
+    for (let i = 0; i < 100 && existsSync(p); i++) await new Promise(r => setTimeout(r, 20));
+    assert.ok(!existsSync(p), 'retiré au démarrage');
+  } finally { await new Promise(r => srv.close(r)); }
 });

@@ -359,7 +359,7 @@ export async function relancerMission(id, envoi, { lancer = lancerMission, embau
   envoi = envoiValide(envoi);
   if (!envoi) throw new Error('Choisis : autoriser l’envoi ou tout garder sur ton PC.');
   if (r.embauche && r.agent) { const x = await embaucher({ texte: r.texte, agent: r.agent, envoi }); return x?.mission || x; }
-  return lancer(r.texte, { envoi });
+  return lancer(r.texte, { envoi, ...(r.session ? { session: r.session } : {}) });
 }
 
 export async function lancerMission(texte, opts = {}) {
@@ -368,11 +368,14 @@ export async function lancerMission(texte, opts = {}) {
   const v = await vue();
   const garde = await controleEnvoi(texte, envoi, v.equipe);
   if (garde) return garde; // rien ne démarre : pas d'id, pas de mission, pas de fiche
+  // opts.session : la discussion où tu as demandé la mission dans le chat (lue au départ, pas à la fin : tu as pu changer
+  // de discussion entre-temps). Lancée depuis l'onglet Agents ou un outil : aucune discussion, le livrable n'y est pas rangé.
+  const sessionDemande = typeof opts.session === 'string' && opts.session ? opts.session : null;
   const m = { id: randomUUID().slice(0, 10), texte: court(texte, 400), quand: new Date().toISOString(), statut: 'en-cours', envoi: envoi || 'auto', etapes: [], manquants: [], besoins: [], resultat: null, artefact: null };
   const { gardeSurPC, bloquer, envoyer } = gardeFou(m, rediger);
   if (opts.fiche) { m.fiche = opts.fiche; rattacherFiche(opts.fiche, m.id); }
   missions.set(m.id, m);
-  relances.set(m.id, { texte: String(texte), agent: opts.agent || null, competence: opts.competence || null, embauche: !!opts.fiche });
+  relances.set(m.id, { texte: String(texte), agent: opts.agent || null, competence: opts.competence || null, embauche: !!opts.fiche, session: sessionDemande });
   while (relances.size > MAX_RELANCES) relances.delete(relances.keys().next().value);
   // Un agent temporaire ne travaille que pour la mission de sa fiche : on écarte ceux des AUTRES fiches ouvertes.
   const autresTemp = new Set(etat().fiches.filter(f => f.statut === 'ouverte' && f.temporaire && f.id !== opts.fiche && f.agent?.id && f.agent.id !== opts.agent).map(f => f.agent.id));
@@ -477,7 +480,7 @@ export async function lancerMission(texte, opts = {}) {
       if (fini.length) {
         const rapport = await envoyer(`Assemble le travail de l'équipe en un livrable final clair et utilisable (Markdown, titre # en première ligne). Garde le concret, supprime les répétitions. N'ajoute aucun nom, contact ou chiffre qui ne vient pas du travail de l'équipe ; garde les « [à trouver] ».${m.besoins.length ? ` Ajoute une section « Ce qui a manqué à l'équipe » : ${m.besoins.map(b => `${b.agent} : ${b.manque}`).join(' ; ')}.` : ''} Termine par « Prochaines actions »${m.manquants.length ? ` (dont : ajouter ${m.manquants.map(x => x.nom).join(', ')} pour ${m.manquants.map(x => x.pour.toLowerCase()).join(', ')})` : ''}.\n\nMission : ${texte}\n\nTravail de l'équipe :${court(fil, 9000)}`, { repli: null, tache: 'redaction' }, { verifier: `${texte}\n${court(fil, 9000)}\n${m.besoins.map(b => b.manque).join('\n')}` });
         if (rapport == null && gardeSurPC(`${texte}\n${court(fil, 9000)}\n${m.besoins.map(b => b.manque).join('\n')}`)) { m.livrableBloque = true; m.attenteOui = true; }
-        if (rapport) { const A = await import('./artefacts.mjs'); const S = await import('./sessions.mjs'); const s = S.enCours(); m.artefact = A.creer({ contenu: rapport, session: s, projet: s ? S.projetDe(s) : null, consigne: texte }); }
+        if (rapport) { const A = await import('./artefacts.mjs'); const S = await import('./sessions.mjs'); const s = sessionDemande; m.artefact = A.creer({ contenu: rapport, session: s, projet: s ? S.projetDe(s) : null, consigne: texte }); }
       }
       const faites = m.etapes.filter(e => e.statut === 'fait').length, attente = m.etapes.filter(e => e.statut === 'oui-attendu').length;
       m.statut = faites ? 'fait' : m.attenteOui ? 'attente-oui' : 'echec';

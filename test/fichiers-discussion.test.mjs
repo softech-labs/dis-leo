@@ -41,9 +41,18 @@ class Noeud {
   click() { this.cliqué = (this.cliqué || 0) + 1; }
 }
 
-function page({ reponses = {}, session = 's1', fetchRep } = {}) {
-  const ids = {}, $ = s => (ids[s] ||= new Noeud('div')), appels = [], fetchs = [], ouverts = [], minuteries = [], ecouteurs = {};
-  for (const id of ['#fichiers', '#bFichiers', '#visionneuse', '#vFichiers', '#compteFichiers', '#fToast']) $(id).hidden = true;
+// Une fonction de la page, lue telle quelle (accolades équilibrées), pour l'exécuter avec le bloc.
+function fonction(nom) {
+  const i = html.indexOf(`function ${nom}(`); assert.ok(i >= 0, `fonction manquante : ${nom}`);
+  const debut = html.slice(i - 6, i) === 'async ' ? i - 6 : i;
+  let j = html.indexOf('{', html.indexOf(')', i)), n = 0;
+  for (; j < html.length; j++) { if (html[j] === '{') n++; else if (html[j] === '}' && --n === 0) break; }
+  return html.slice(debut, j + 1);
+}
+
+function page({ reponses = {}, session = 's1', fetchRep, extra = '' } = {}) {
+  const ids = {}, $ = s => (ids[s] ||= new Noeud('div')), appels = [], fetchs = [], ouverts = [], minuteries = [], ecouteurs = {}, observateurs = [], dits = [];
+  for (const id of ['#fichiers', '#bFichiers', '#visionneuse', '#vFichiers', '#compteFichiers', '#fToast', '#fPied']) $(id).hidden = true;
   const body = new Noeud('body');
   const ctx = {
     $, SESSION: session, fil: new Noeud('div'), JETON: 'j3t0n', String, Number, Array, Object, Math, Date, isNaN, Promise, JSON, encodeURIComponent, decodeURIComponent, Error,
@@ -53,12 +62,14 @@ function page({ reponses = {}, session = 's1', fetchRep } = {}) {
     fetch: async (u, o) => { fetchs.push([u, o]); return fetchRep ? fetchRep(u) : { ok: true, headers: { get: () => null }, blob: async () => ({ taille: 3 }) }; },
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
     ouvrirArtefact: (...a) => ouverts.push(a), placerLion() {},
-    MutationObserver: class { observe() {} }, setTimeout: (f, ms) => (minuteries.push([f, ms]), minuteries.length), clearTimeout() {},
+    MutationObserver: class { constructor(f) { this.f = f; this.cibles = []; observateurs.push(this); } observe(n, o) { this.cibles.push([n, o]); } },
+    ART: null, ART_V: 0, dire: (...a) => dits.push(a), garder() {}, reglerMode() {}, fermerTiroir() {}, afficherMessage() {}, montrerArtefact() {},
+    setTimeout: (f, ms) => (minuteries.push([f, ms]), minuteries.length), clearTimeout() {},
     addEventListener: (t, f) => { ecouteurs[t] = f; },
   };
   vm.createContext(ctx);
-  vm.runInContext(bloc + '\nthis.F={FICH,rangerFichiers,dateRelative,chargerFichiers,majFichiers,ouvrirFichiers,fermerFichiers,chercherFichiers,rendreFichiers,carteArtefact,nomTelechargement,telechargerFichier};', ctx);
-  return { F: ctx.F, $, appels, fetchs, ouverts, minuteries, ecouteurs, ctx, body };
+  vm.runInContext(bloc + '\n' + extra + '\nthis.F={FICH,rangerFichiers,dateRelative,datePartLe,chargerFichiers,majFichiers,ouvrirFichiers,fermerFichiers,chercherFichiers,rendreFichiers,carteArtefact,nomTelechargement,telechargerFichier,ouvrirCorbeille,majDocOuvert};', ctx);
+  return { F: ctx.F, $, appels, fetchs, ouverts, minuteries, ecouteurs, observateurs, dits, ctx, body };
 }
 const attendre = () => new Promise(r => setImmediate(r));
 const F1 = () => ({
@@ -93,13 +104,45 @@ test('fichiers : aucune écriture HTML brute, le jeton ne va jamais dans une adr
   assert.ok(!/[?&]j=/.test(bloc), 'téléchargement : jeton dans l’en-tête x-mandat');
 });
 
-test('fichiers : branchements dans la page (puce, réponse avec fichier, changement de discussion, visionneuse)', () => {
+test('fichiers : branchements de la puce et de la réponse avec fichier', () => {
+  // Ces deux lignes vivent au milieu de envoyer() / afficherReponse() : on vérifie qu'elles sont bien là.
   assert.ok(html.includes("else if(x==='Voir les fichiers')ouvrirFichiers();else envoyer(x)"), 'la puce « Voir les fichiers » ouvre le panneau');
   assert.ok(html.includes("if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id);if(typeof majFichiers==='function')majFichiers()}"), 'mise à jour après r.artefact');
-  assert.ok(html.includes("s.messages.slice(debut).forEach(afficherMessage);if(typeof majFichiers==='function')majFichiers();"), 'ouvrir une discussion relit ses fichiers');
-  assert.ok(/async function nouvelleSession[^\n]*majFichiers\(\)/.test(html), 'nouvelle discussion : la liste se vide');
-  assert.ok(html.includes("async function ouvrirArtefact(id,version,depuisFichiers)") && html.includes("$('#vFichiers').hidden=!depuisFichiers"), 'la visionneuse propose « ‹ Fichiers » pour revenir');
   assert.equal((html.match(/function carteArtefact\(/g) || []).length, 1, 'une seule carteArtefact');
+});
+
+test('fichiers : ouvrir une discussion (vraie ouvrirSession) relit ses fichiers et met le panneau à jour', async () => {
+  const P = page({ extra: fonction('ouvrirSession') + '\n' + fonction('nouvelleSession') + '\nthis.ouvrirSession=ouvrirSession;',
+    reponses: { 'sessions/s2': { id: 's2', titre: 'Mon site', messages: [{ qui: 'moi', texte: 'salut' }] }, artefacts: c => (c.includes('s2') ? F1() : { fichiers: [], compte: 0 }) } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  assert.equal(P.$('#compteFichiers').hidden, true);
+  await P.ctx.ouvrirSession('s2'); await attendre();
+  assert.equal(P.ctx.SESSION, 's2');
+  assert.ok(P.appels.some(a => a[0] === 'artefacts?session=s2'), 'la liste de la discussion ouverte est lue');
+  assert.equal(P.$('#compteFichiers').textContent, '4');
+  assert.equal(P.$('#fListe').querySelectorAll('.f-ligne').length, 4, 'le panneau ouvert montre les fichiers de s2');
+});
+
+test('fichiers : nouvelle discussion (vraie nouvelleSession) → plus de discussion, le bouton Fichiers se cache', async () => {
+  const P = page({ extra: fonction('nouvelleSession') + '\nthis.nouvelleSession=nouvelleSession;', reponses: { artefacts: F1() } });
+  await P.F.majFichiers();
+  assert.equal(P.$('#bFichiers').hidden, false);
+  P.F.ouvrirFichiers(); await attendre();
+  await P.ctx.nouvelleSession(false); await attendre();
+  assert.equal(P.ctx.SESSION, null);
+  assert.equal(P.$('#bFichiers').hidden, true, 'pas de discussion : pas de bouton');
+  assert.equal(P.$('#fichiers').hidden, true, 'le panneau se ferme avec');
+  assert.deepEqual(plat(P.F.FICH.liste), []);
+});
+
+test('fichiers : la visionneuse (vraie ouvrirArtefact) range le panneau et propose « ‹ Fichiers » seulement depuis le panneau', async () => {
+  const P = page({ extra: fonction('ouvrirArtefact') + '\nthis.ouvrirArtefact=ouvrirArtefact;', reponses: { 'artefacts/a1': { id: 'a1', titre: 'Plan', type: 'md', versions: [{ contenu: 'x' }, { contenu: 'y' }] }, artefacts: F1() } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  await P.ctx.ouvrirArtefact('a1', undefined, true);
+  assert.equal(P.$('#fichiers').hidden, true); assert.equal(P.$('#vFichiers').hidden, false);
+  assert.equal(P.ctx.ART_V, 2, 'la dernière version');
+  await P.ctx.ouvrirArtefact('a1');
+  assert.equal(P.$('#vFichiers').hidden, true, 'ouverte depuis le fil : pas de retour aux fichiers');
 });
 
 // ---------- Le vrai bloc, exécuté ----------
@@ -293,7 +336,7 @@ test('fichiers : Mettre dans un projet propose tes projets (GET /api/projets), p
   assert.deepEqual(z.boutons().map(b => b.textContent), ['Dis Léo', '<i>Client</i>']);
   await z.bouton('Dis Léo').onclick(); await attendre();
   assert.deepEqual(plat(P.appels.find(a => a[0] === 'artefacts/a1/projet')[1]), { projet: 'p1' });
-  assert.equal(P.appels.filter(a => a[0] === 'projets').length, 1, 'les projets sont lus une fois');
+  assert.equal(P.appels.filter(a => a[0] === 'projets').length, 1);
   const meta = P.$('#fListe').querySelectorAll('.f-ligne').find(l => l.dataset.id === 'a1').querySelector('.f-meta');
   assert.doesNotMatch(meta.textContent, /Projet/, 'le serveur n’a pas encore rangé le fichier dans la réponse de test');
 });
@@ -325,4 +368,110 @@ test('carte d’artéfact : badge « v2 » quand une nouvelle version arrive, bo
   assert.deepEqual(plat(P.ouverts.at(-1)), ['a1']); assert.equal(stop, 1);
   c2.onclick(); assert.equal(P.ouverts.length, 2, 'toute la carte reste cliquable à la souris');
   assert.equal(P.ctx.fil.children.length, 2);
+});
+
+// ---------- Corrections du testeur et du relecteur ----------
+test('projets : la liste est relue à chaque ouverture du choix (un projet créé entre-temps apparaît)', async () => {
+  let projets = [{ id: 'p1', nom: 'Dis Léo' }];
+  const P = page({ reponses: { 'artefacts?': F1(), projets: () => projets } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  const ligne = () => P.$('#fListe').querySelectorAll('.f-ligne').find(l => l.dataset.id === 'a1');
+  const bouton = ligne().bouton('Mettre dans un projet');
+  await bouton.onclick();
+  assert.deepEqual(ligne().querySelector('.f-projets').boutons().map(b => b.textContent), ['Dis Léo']);
+  await bouton.onclick(); // referme
+  projets = [{ id: 'p1', nom: 'Dis Léo' }, { id: 'p2', nom: 'Nouveau client' }];
+  await bouton.onclick();
+  assert.deepEqual(ligne().querySelector('.f-projets').boutons().map(b => b.textContent), ['Dis Léo', 'Nouveau client']);
+  assert.equal(P.appels.filter(a => a[0] === 'projets').length, 2);
+});
+
+test('corbeille : le lien « Corbeille (n) » en bas du panneau, la liste avec la date de départ, et « Remettre »', async () => {
+  let corbeille = [{ id: 'z1', titre: 'Vieux plan', categorie: 'document', supprime: '2026-12-20T10:00:00Z', partLe: '2027-01-19T10:00:00Z' }];
+  const P = page({ reponses: {
+    'artefacts?': () => ({ ...F1(), corbeille: corbeille.length }),
+    'artefacts/corbeille': () => ({ fichiers: corbeille, compte: corbeille.length }),
+    'artefacts/z1/restaurer': () => { corbeille = []; return { ok: true }; },
+  } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  assert.equal(P.$('#fPied').hidden, false, 'le lien est visible');
+  assert.equal(P.$('#fCorbeille').textContent, 'Corbeille (1)');
+  await P.$('#fCorbeille').onclick();
+  assert.equal(P.appels.find(a => a[0].startsWith('artefacts/corbeille'))[0], 'artefacts/corbeille?session=s1');
+  assert.equal(P.$('#fPied').hidden, true, 'dans la corbeille, le lien laisse la place au retour');
+  const l = P.$('#fListe').querySelector('.f-ligne');
+  assert.equal(l.dataset.id, 'z1');
+  assert.equal(l.querySelector('.f-titre').textContent, 'Vieux plan');
+  assert.match(l.querySelector('.f-part').textContent, /^Part pour de bon le 19 janvier$/);
+  await l.bouton('Remettre').onclick();
+  assert.ok(P.appels.some(a => a[0] === 'artefacts/z1/restaurer'));
+  assert.equal(P.$('#fListe').textContent, '‹ Retour aux fichiersLa corbeille est vide.');
+  P.$('#fListe').bouton('‹ Retour aux fichiers').onclick();
+  assert.equal(P.$('#fListe').querySelectorAll('.f-ligne').length, 4, 'retour aux fichiers');
+  assert.equal(P.$('#fPied').hidden, true, 'corbeille vide : pas de lien');
+  // date calculée quand le serveur ne la donne pas
+  assert.equal(P.F.datePartLe({ supprime: '2026-12-01T10:00:00Z' }, Date.parse('2026-12-02T10:00:00Z')), 'Part pour de bon le 31 décembre');
+  assert.equal(P.F.datePartLe({}), '');
+});
+
+test('corbeille : « Pas pu remettre le fichier : regarde dans la corbeille » ouvre vraiment la corbeille', async () => {
+  const P = page({ reponses: { 'artefacts?': () => ({ ...F1(), corbeille: 1 }), 'artefacts/a2/supprimer': { ok: true }, 'artefacts/a2/restaurer': { erreur: 'Cet artefact est déjà revenu.' },
+    'artefacts/corbeille': { fichiers: [{ id: 'a2', titre: 'Page d’accueil', categorie: 'page', supprime: '2026-12-24T10:00:00Z' }], compte: 1 } } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  const ligne = P.$('#fListe').querySelectorAll('.f-ligne').find(l => l.dataset.id === 'a2');
+  ligne.bouton('Supprimer').onclick(); ligne.bouton('Oui, supprimer').onclick(); await attendre(); await attendre();
+  const t = P.$('#fToast');
+  await t.bouton('Annuler').onclick();
+  assert.match(t.textContent, /^Pas pu remettre le fichier : regarde dans la corbeille\.Ouvrir la corbeille$/);
+  await t.bouton('Ouvrir la corbeille').onclick(); await attendre();
+  assert.equal(P.$('#fListe').querySelector('.f-ligne').dataset.id, 'a2', 'le fichier est bien dans la corbeille affichée');
+});
+
+test('compteur : pendant une recherche, le bouton garde le total de la discussion (même après une action)', async () => {
+  let total = 4;
+  const P = page({ reponses: { 'artefacts?': c => (c.includes('&q=') ? { fichiers: [F1().fichiers[0]], compte: 1, total } : { ...F1(), total }), 'artefacts/a1/epingler': () => { total = 3; return { ok: true }; } } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  await P.F.chercherFichiers('plan');
+  assert.equal(P.$('#compteFichiers').textContent, '4', 'la recherche ne change pas le compteur');
+  await P.$('#fListe').querySelector('.f-ligne').bouton('Épingler').onclick();
+  assert.equal(P.$('#compteFichiers').textContent, '3', 'après une action, le total relu (pas le nombre trouvé)');
+  // ancien serveur sans « total » : le compteur ne prend pas le nombre de la recherche
+  const Q = page({ reponses: { 'artefacts?': c => (c.includes('&q=') ? { fichiers: [], compte: 0 } : F1()) } });
+  await Q.F.majFichiers(); await Q.F.chercherFichiers('rien');
+  assert.equal(Q.$('#compteFichiers').textContent, '4');
+});
+
+test('visionneuse : « Télécharger » passe par /telecharger avec la version affichée et le nom du serveur', async () => {
+  const P = page({ fetchRep: () => ({ ok: true, headers: { get: () => "attachment; filename=\"Resume-ete.md\"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%C3%A9t%C3%A9.md" }, blob: async () => ({}) }) });
+  const telechargements = [];
+  P.body.append = function (...k) { for (const x of k) if (x.tag === 'a') telechargements.push(x.getAttribute('download')); Noeud.prototype.append.apply(this, k); };
+  P.ctx.ART = { id: 'a1', titre: 'Résumé été', type: 'md', versions: [{ contenu: 'v1' }, { contenu: 'v2' }] }; P.ctx.ART_V = 1;
+  await P.$('#vTelecharger').onclick(); await attendre();
+  const [u, o] = P.fetchs.at(-1);
+  assert.equal(u, '/api/artefacts/a1/telecharger?version=1', 'la version affichée, pas la dernière');
+  assert.deepEqual(plat(o), { headers: { 'x-mandat': 'j3t0n' } });
+  assert.deepEqual(telechargements, ['Résumé été.md'], 'le vrai titre, accents compris');
+  const Q = page({ fetchRep: () => ({ ok: false }) });
+  Q.ctx.ART = { id: 'a1', titre: 'x', versions: [{ contenu: 'v1' }] }; Q.ctx.ART_V = 1;
+  await Q.$('#vTelecharger').onclick();
+  assert.equal(Q.dits.length, 1, 'échec : Léo le dit');
+  const R = page(); await R.$('#vTelecharger').onclick(); assert.equal(R.fetchs.length, 0, 'rien d’ouvert : rien à télécharger');
+});
+
+test('un seul observateur « doc-ouvert » pour la visionneuse ET le panneau', () => {
+  const P = page();
+  assert.equal(P.observateurs.length, 1);
+  assert.deepEqual(P.observateurs[0].cibles.map(([n]) => n), [P.$('#visionneuse'), P.$('#fichiers')]);
+  const doc = () => P.body.classList.contains('doc-ouvert');
+  P.$('#visionneuse').hidden = false; P.observateurs[0].f(); assert.ok(doc(), 'visionneuse ouverte');
+  P.$('#visionneuse').hidden = true; P.$('#fichiers').hidden = false; P.observateurs[0].f(); assert.ok(doc(), 'panneau ouvert');
+  P.$('#fichiers').hidden = true; P.observateurs[0].f(); assert.ok(!doc(), 'les deux fermés');
+  assert.equal((html.match(/toggle\('doc-ouvert'/g) || []).length, 1, 'aucun autre observateur dans la page');
+});
+
+test('épinglé : le même signe ★ que dans le chat, sans émoji', async () => {
+  const P = page({ reponses: { artefacts: F1() } });
+  await P.F.majFichiers(); P.F.ouvrirFichiers(); await attendre();
+  assert.equal(P.$('#fListe').querySelector('.f-epingle').textContent, '★');
+  assert.ok(!/\p{Extended_Pictographic}\uFE0F?/u.test(bloc.replace(/[★▶]/g, '')), 'pas d’émoji dans le bloc');
 });

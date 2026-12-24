@@ -1245,6 +1245,12 @@ html[data-theme=sombre] .t-ligne{border:1px solid var(--ligne)}
 .f-toast{display:flex;align-items:center;gap:10px;margin:0 12px 12px;padding:10px 14px;border-radius:12px;background:var(--encre);color:var(--fond);font-size:13.5px}
 .f-toast[hidden]{display:none}.f-toast span{flex:1}
 .f-toast button{border:0;background:none;color:var(--vert2);font-weight:700;cursor:pointer;padding:4px 6px}
+.f-pied{display:flex;padding:6px 16px 12px;border-top:1px solid var(--ligne)}
+.f-pied[hidden]{display:none}
+.f-corbeille{border:0;background:none;color:var(--doux);font-size:12.5px;font-weight:600;padding:6px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.f-corbeille:hover{color:var(--vert)}
+.f-retour{margin:2px 6px 8px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:9px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer}
+.f-part{display:block;color:var(--doux);font-size:12.5px;margin-top:2px}
 .carte-art .ca-texte{flex:1;min-width:0}
 .carte-art .ca-version{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--vert-pale);color:var(--encre);font-size:11px;font-weight:800;vertical-align:2px}
 .carte-art .ca-ouvrir{flex:none;min-height:34px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:10px;padding:0 12px;font-size:12.5px;font-weight:600;cursor:pointer}
@@ -1531,6 +1537,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
   <div class="f-tete"><div><h2 id="fTitre">Fichiers de cette discussion</h2><small id="fSous"></small></div><button type="button" class="f-fermer" id="fFermer">Fermer</button></div>
   <input class="f-chercher" id="fChercher" type="search" placeholder="Chercher dans les fichiers" aria-label="Chercher dans les fichiers" autocomplete="off">
   <div class="f-liste" id="fListe"></div>
+  <div class="f-pied" id="fPied" hidden><button type="button" class="f-corbeille" id="fCorbeille">Corbeille</button></div>
   <div class="f-toast" id="fToast" role="status" hidden></div>
 </aside>
 <div id="lion" role="img" aria-label="Léo, le petit lion à crinière de nuages">
@@ -2322,7 +2329,7 @@ function montrerArtefact(){const a=ART,v=a.versions[ART_V-1],z=$('#vCorps');$('#
 $('#vFermer').onclick=()=>{$('#visionneuse').hidden=true;$('#vFichiers').hidden=true};
 $('#vPrec').onclick=()=>{if(ART_V>1){ART_V--;montrerArtefact()}};$('#vSuiv').onclick=()=>{if(ART_V<ART.versions.length){ART_V++;montrerArtefact()}};
 $('#vCopier').onclick=async e=>{try{await navigator.clipboard.writeText(ART.versions[ART_V-1].contenu);e.target.textContent='Copié ✓';setTimeout(()=>e.target.textContent='Copier',1500)}catch{}};
-$('#vTelecharger').onclick=()=>{const b=new Blob([ART.versions[ART_V-1].contenu],{type:ART.type==='html'?'text/html':'text/markdown'});const a=el('a',{href:URL.createObjectURL(b),download:ART.titre.replace(/[^\w\- ]+/g,'').trim()+(ART.type==='html'?'.html':'.md')});document.body.append(a);a.click();a.remove()};
+// vTelecharger : voir « Léo collègue étape 3 » (même chemin que le panneau Fichiers, avec la version affichée).
 $('#vEnregistrer').onclick=async()=>{const r=await api('artefacts/'+ART.id+'/enregistrer',{version:ART_V});if(r.erreur){dire(r.erreur,'desole');return}dire(`Enregistré : ${r.chemin}`,'joie');afficherFichiers([{nom:r.chemin.split(/[\\/]/).pop(),chemin:r.chemin,type:'texte',taille:ART.versions[ART_V-1].contenu.length,modifie:Date.now(),dossier:r.chemin.replace(/[\\/][^\\/]+$/,'')}])};
 $('#vModif').onsubmit=e=>{e.preventDefault();const t=$('#vDemande').value.trim();if(!t||!ART?.id)return;$('#vDemande').value='';envoyer(`artefact ${ART.id} : ${t}`,`Modifie « ${ART.titre} » : ${t}`)};
 // carteArtefact : voir « Léo collègue étape 3 » (badge de version, bouton Ouvrir).
@@ -3335,8 +3342,7 @@ function majBienvenue(){const b=$('#bienvenue');if(!b)return;const vide=!SESSION
 new MutationObserver(()=>{majBienvenue();marquerRecent()}).observe(fil,{childList:true});
 document.querySelectorAll('.bv-idee').forEach(b=>b.onclick=()=>envoyer(b.dataset.idee));
 $('#bvDecisions').onclick=()=>mode('taches','valider');
-// La visionneuse d'artéfact s'ouvre en panneau à droite : la discussion se resserre, la saisie reste visible.
-new MutationObserver(()=>{document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden);setTimeout(placerLion,60)}).observe($('#visionneuse'),{attributes:true,attributeFilter:['hidden']});
+// La visionneuse d'artéfact s'ouvre en panneau à droite : un seul observateur pour elle et le panneau Fichiers (voir « Léo collègue étape 3 »).
 // ---- Tâches : Planifiées / En cours / À valider ----
 let TACHES=null,ONGLET_TACHES=null;
 const TACHES_OK=d=>!!d&&typeof d==='object'&&!d.erreur&&Array.isArray(d.planifiees)&&Array.isArray(d.enCours)&&Array.isArray(d.aValider);
@@ -3402,7 +3408,7 @@ majBienvenue();
 // Chaque discussion garde ses fichiers (plans, rapports, pages…) : GET /api/artefacts?session=ID&q=texte.
 // Le panneau prend la place de la visionneuse, à droite ; sur téléphone, il couvre l'écran avec un bouton Fermer.
 // Tout s'écrit avec el() et textContent : un titre ou un aperçu venu du serveur n'est jamais lu comme du HTML.
-const FICH={liste:[],compte:0,route:null,session:undefined,q:'',lu:0,projets:null,toastT:0};
+const FICH={liste:[],compte:0,route:null,session:undefined,q:'',lu:0,projets:null,toastT:0,corbeille:0,poubelle:null,vue:'fichiers'};
 const CATS_FICH=[['document','Documents','DOC'],['page','Pages','WEB'],['tableau','Tableaux','TAB'],['code','Code','</>'],['animation','Animations','▶']];
 const catFichier=f=>CATS_FICH.some(c=>c[0]===f.categorie)?f.categorie:f.type==='html'?'page':'document';
 const quandFichier=f=>Date.parse(f&&(f.modifie||f.cree))||0;
@@ -3421,23 +3427,48 @@ async function chargerFichiers(){const n=++FICH.lu,s=SESSION;
   const d=await api('artefacts?session='+encodeURIComponent(s)+(FICH.q?'&q='+encodeURIComponent(FICH.q):'')).catch(()=>null);
   if(n!==FICH.lu)return FICH.liste; // une lecture plus récente est partie (autre discussion, autre recherche) : on ignore celle-ci
   if(!d||typeof d!=='object'||d.erreur||!Array.isArray(d.fichiers)){FICH.route=false;FICH.liste=[];majBoutonFichiers();return FICH.liste}
-  FICH.route=true;FICH.liste=d.fichiers.filter(f=>f&&typeof f==='object');if(!FICH.q)FICH.compte=Number.isFinite(d.compte)&&d.compte>=0?d.compte:FICH.liste.length;
+  FICH.route=true;FICH.liste=d.fichiers.filter(f=>f&&typeof f==='object');
+  // Le compteur du bouton compte TOUS les fichiers de la discussion, même pendant une recherche : « total » vient du serveur.
+  const nb=x=>Number.isFinite(x)&&x>=0;FICH.compte=nb(d.total)?d.total:!FICH.q?(nb(d.compte)?d.compte:FICH.liste.length):FICH.compte;
+  FICH.corbeille=nb(d.corbeille)?d.corbeille:0;
   majBoutonFichiers();return FICH.liste}
 function majBoutonFichiers(){const b=$('#bFichiers'),c=$('#compteFichiers');if(!b)return;b.hidden=!FICH.route||!SESSION;
   c.hidden=!FICH.compte;c.textContent=FICH.compte>99?'99+':String(FICH.compte||'');
   b.setAttribute('aria-label',FICH.compte?`Fichiers de cette discussion (${FICH.compte})`:'Fichiers de cette discussion');
+  const pied=$('#fPied');if(pied){pied.hidden=FICH.vue==='corbeille'||!FICH.corbeille;$('#fCorbeille').textContent=`Corbeille (${FICH.corbeille})`}
   if(b.hidden&&!$('#fichiers').hidden)fermerFichiers()}
 // Après une réponse qui crée ou modifie un fichier, et quand on change de discussion.
-async function majFichiers(){if(FICH.session!==SESSION){FICH.session=SESSION;FICH.q='';const c=$('#fChercher');if(c)c.value=''}await chargerFichiers();if(!$('#fichiers').hidden)rendreFichiers()}
-function ouvrirFichiers(){const p=$('#fichiers');$('#visionneuse').hidden=true;p.hidden=false;$('#bFichiers').setAttribute('aria-expanded','true');
+async function majFichiers(){if(FICH.session!==SESSION){FICH.session=SESSION;FICH.q='';FICH.vue='fichiers';FICH.poubelle=null;const c=$('#fChercher');if(c)c.value=''}await chargerFichiers();if(!$('#fichiers').hidden)rendreFichiers()}
+function montrerPanneau(){const p=$('#fichiers');$('#visionneuse').hidden=true;p.hidden=false;$('#bFichiers').setAttribute('aria-expanded','true');return p}
+function ouvrirFichiers(){FICH.vue='fichiers';const p=montrerPanneau();majBoutonFichiers();
   rendreFichiers();chargerFichiers().then(()=>{if(!p.hidden)rendreFichiers()});setTimeout(()=>$('#fChercher').focus(),60)}
 function fermerFichiers(){const p=$('#fichiers');if(p.hidden)return;p.hidden=true;$('#bFichiers').setAttribute('aria-expanded','false')}
 async function chercherFichiers(q){FICH.q=String(q||'').trim();await chargerFichiers();if(!$('#fichiers').hidden)rendreFichiers()}
-function rendreFichiers(){const z=$('#fListe'),n=FICH.compte;
+function rendreFichiers(){if(FICH.vue==='corbeille')return rendreCorbeille();const z=$('#fListe'),n=FICH.compte;
   $('#fSous').textContent=n?`${n} fichier${n>1?'s':''} créé${n>1?'s':''} ou modifié${n>1?'s':''} ici`:'Ce que Léo crée ou modifie ici';
   const g=rangerFichiers(FICH.liste);
   if(!g.length){z.replaceChildren(el('p',{class:'f-vide'},FICH.q?`Aucun fichier ne parle de « ${FICH.q} ».`:'Rien encore. Demande à Léo un plan, un rapport ou une page : ils apparaîtront ici.'));return}
   z.replaceChildren(...g.map(x=>el('section',{class:'f-groupe','aria-label':x.nom},x.nom,el('ul',{},...x.fichiers.map(ligneFichier)))))}
+// ---- La corbeille : les fichiers supprimés de cette discussion, gardés 30 jours, avec « Remettre » ----
+async function chargerCorbeille(){const s=SESSION;const d=await api('artefacts/corbeille'+(s?'?session='+encodeURIComponent(s):'')).catch(()=>null);
+  FICH.poubelle=d&&typeof d==='object'&&!d.erreur&&Array.isArray(d.fichiers)?d.fichiers.filter(f=>f&&f.id!=null):null;
+  if(FICH.poubelle)FICH.corbeille=FICH.poubelle.length;return FICH.poubelle}
+async function ouvrirCorbeille(){FICH.vue='corbeille';montrerPanneau();majBoutonFichiers();await chargerCorbeille();if(FICH.vue==='corbeille'){majBoutonFichiers();rendreFichiers()}}
+function fermerCorbeille(){FICH.vue='fichiers';majBoutonFichiers();rendreFichiers();$('#fChercher').focus()}
+// « Part pour de bon le 23 janvier » : 30 jours après la suppression (date donnée par le serveur, sinon calculée).
+function datePartLe(f,maintenant=Date.now()){let t=Date.parse(f&&f.partLe);if(isNaN(t)){const x=Date.parse(f&&f.supprime);if(isNaN(x))return '';t=x+30*864e5}
+  if(t-maintenant<864e5)return 'Part pour de bon aujourd’hui';return 'Part pour de bon le '+new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}
+function rendreCorbeille(){const z=$('#fListe'),l=FICH.poubelle,retour=el('button',{type:'button',class:'f-retour'},'‹ Retour aux fichiers');retour.onclick=fermerCorbeille;
+  $('#fSous').textContent='Les fichiers supprimés restent 30 jours, puis partent pour de bon.';
+  if(!l){z.replaceChildren(retour,el('p',{class:'f-vide'},'Léo n’a pas pu ouvrir la corbeille.'));return}
+  if(!l.length){z.replaceChildren(retour,el('p',{class:'f-vide'},'La corbeille est vide.'));return}
+  z.replaceChildren(retour,el('ul',{class:'f-groupe-corbeille'},...l.map(ligneCorbeille)))}
+function ligneCorbeille(f){const cat=CATS_FICH.find(c=>c[0]===catFichier(f)),titre=String(f.titre||'Sans titre');
+  const li=el('li',{class:'f-ligne'}),msg=el('small',{class:'f-msg',role:'status'}),remettre=el('button',{type:'button'},'Remettre');li.dataset.id=String(f.id);
+  remettre.onclick=async()=>{msg.textContent='';const r=await api('artefacts/'+encodeURIComponent(f.id)+'/restaurer',{}).catch(()=>null);
+    if(!r||r.erreur){msg.textContent='Pas fait : '+(r&&typeof r.erreur==='string'?r.erreur:'Léo n’a pas répondu.');return}
+    await chargerCorbeille();await chargerFichiers();rendreFichiers()};
+  li.append(el('span',{class:'f-ico','aria-hidden':'true'},cat[2]),el('div',{class:'f-info-bloc'},el('div',{class:'f-info'},el('b',{class:'f-titre',title:titre},titre),el('small',{class:'f-part'},datePartLe(f))),el('div',{class:'f-actions'},remettre),msg));return li}
 function ligneFichier(f){const cat=CATS_FICH.find(c=>c[0]===catFichier(f)),v=Number(f.versions)||1,titre=String(f.titre||'Sans titre');
   const li=el('li',{class:'f-ligne'}),msg=el('small',{class:'f-msg',role:'status'});li.dataset.id=String(f.id);
   const nom=el('button',{type:'button',class:'f-titre',title:titre},f.epingle?el('span',{class:'f-epingle','aria-label':'Épinglé'},'★'):'',titre);nom.onclick=()=>ouvrirFichier(f);
@@ -3479,7 +3510,7 @@ async function telechargerFichier(f,msg,version){if(msg)msg.textContent='';
   catch{if(msg)msg.textContent='Pas fait : le téléchargement n’a pas marché.';return false}}
 // Mettre dans un projet : la liste de tes projets (GET /api/projets, déjà utilisé par la page Projets), puis un choix.
 async function choisirProjet(f,li,bouton,msg){const vieux=li.querySelector('.f-projets');if(vieux){vieux.remove();bouton.setAttribute('aria-expanded','false');return}
-  if(!FICH.projets){const l=await api('projets').catch(()=>null);FICH.projets=Array.isArray(l)?l.filter(p=>p&&p.id!=null&&p.nom):null}
+  {const l=await api('projets').catch(()=>null);FICH.projets=Array.isArray(l)?l.filter(p=>p&&p.id!=null&&p.nom):null} // relue à chaque ouverture : un projet créé entre-temps apparaît
   const l=FICH.projets||[],z=el('div',{class:'f-projets',role:'group','aria-label':'Choisir un projet'});
   const choix=(id,t)=>{const x=el('button',{type:'button','aria-pressed':String(String(f.projet??'')===String(id??''))},t);x.onclick=()=>{z.remove();actionFichier(f,'projet',{projet:id},msg)};return x};
   z.append(...l.map(p=>choix(p.id,String(p.nom))),f.projet?choix(null,'Sortir du projet'):'');
@@ -3490,7 +3521,8 @@ async function supprimerFichier(f,msg){const r=await actionFichier(f,'supprimer'
   const t=$('#fToast'),annuler=el('button',{type:'button'},'Annuler');clearTimeout(FICH.toastT);
   t.replaceChildren(el('span',{},'Fichier mis à la corbeille'),annuler);t.hidden=false;
   annuler.onclick=async()=>{clearTimeout(FICH.toastT);t.hidden=true;const x=await api('artefacts/'+encodeURIComponent(f.id)+'/restaurer',{}).catch(()=>null);
-    if(!x||x.erreur){t.replaceChildren(el('span',{},'Pas pu remettre le fichier : regarde dans la corbeille.'));t.hidden=false;FICH.toastT=setTimeout(()=>{t.hidden=true},8000);return}await majFichiers()};
+    if(!x||x.erreur){const voir=el('button',{type:'button'},'Ouvrir la corbeille');voir.onclick=()=>{t.hidden=true;ouvrirCorbeille()};
+      t.replaceChildren(el('span',{},'Pas pu remettre le fichier : regarde dans la corbeille.'),voir);t.hidden=false;FICH.toastT=setTimeout(()=>{t.hidden=true},8000);await majFichiers();return}await majFichiers()};
   FICH.toastT=setTimeout(()=>{t.hidden=true},8000)}
 // La carte d'un fichier dans le fil : un badge « v2 » quand une nouvelle version arrive, et un vrai bouton Ouvrir.
 function carteArtefact(a){const v=Number(a.versions)||1,id=String(a.id);
@@ -3502,10 +3534,14 @@ function carteArtefact(a){const v=Number(a.versions)||1,id=String(a.id);
 $('#bFichiers').onclick=()=>$('#fichiers').hidden?ouvrirFichiers():fermerFichiers();
 $('#fFermer').onclick=()=>{fermerFichiers();$('#bFichiers').focus()};
 $('#vFichiers').onclick=()=>{$('#vFichiers').hidden=true;ouvrirFichiers()};
+$('#fCorbeille').onclick=ouvrirCorbeille;
+// La visionneuse télécharge par le même chemin que le panneau : le serveur donne le vrai nom (accents compris), la version affichée.
+$('#vTelecharger').onclick=async()=>{if(!ART)return;if(!await telechargerFichier(ART,null,ART_V)&&typeof dire==='function')dire('Le téléchargement n’a pas marché. Réessaie.','desole')};
 {let t=0;$('#fChercher').oninput=e=>{clearTimeout(t);const q=e.target.value;t=setTimeout(()=>chercherFichiers(q),220)}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#fichiers').hidden&&!e.defaultPrevented){fermerFichiers();$('#bFichiers').focus()}});
-// Le panneau occupe la place de la visionneuse : la discussion se resserre de la même façon.
-new MutationObserver(()=>{document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden||!$('#fichiers').hidden);setTimeout(placerLion,60)}).observe($('#fichiers'),{attributes:true,attributeFilter:['hidden']});
+// Visionneuse OU panneau Fichiers ouvert : la discussion se resserre. Un seul observateur regarde les deux.
+function majDocOuvert(){document.body.classList.toggle('doc-ouvert',!$('#visionneuse').hidden||!$('#fichiers').hidden);setTimeout(placerLion,60)}
+{const o=new MutationObserver(majDocOuvert);for(const x of ['#visionneuse','#fichiers'])o.observe($(x),{attributes:true,attributeFilter:['hidden']})}
 /* ---- fin Léo collègue étape 3 ---- */
 /* ---- Neige vivante : la page dit à /neige.js où sont les boîtes, et quel temps il fait à Ottawa ---- */
 const NEIGE={choix:['ottawa','toujours','non'],climat:null,lu:0,enLecture:false,ko:false,calme:false};
