@@ -42,7 +42,7 @@ async function lire({ chemin, nom }) {
   if (quoi === 'diapos') return (await import('./diapos.mjs')).lireDiapos(zip);
   if (quoi === 'tableur') {
     // Vérifie d'abord que l'archive ne se déplie pas à l'infini (SheetJS n'a pas de plafond).
-    if (zip) { for (const n of zip.noms) if (/\.(?:xml|rels|bin)$/i.test(n)) zip.lire(n); }
+    if (zip) { for (const n of zip.noms) zip.verifier(n); }
     return (await import('./tableur.mjs')).lireTableur(b);
   }
   if (quoi === 'csv') return (await import('./tableur.mjs')).lireCsv((await import('./texte.mjs')).decoderTexte(b), nom);

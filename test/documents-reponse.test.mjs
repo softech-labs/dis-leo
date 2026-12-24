@@ -150,4 +150,63 @@ test('Les phrases qui ne parlent pas de lire un document passent leur chemin', (
   for (const t of ['bonjour', 'range mes fichiers', 'ouvre contrat.pdf', 'cherche mon cv', 'écris un document sur le loyer', 'fais-moi un rapport.docx', 'résume https://exemple.org/a.pdf', 'supprime contrat.pdf', 'trie mes mails', 'quelle heure est-il ?']) assert.equal(Pc.fichierDemande(t), null, t);
   for (const [t, nom] of [['résume contrat.pdf', 'contrat.pdf'], ['lis « Mon bilan.docx » et dis-moi le total', 'Mon bilan.docx'], ['que dit mon contrat de bail ?', 'contrat de bail'], ['analyse le fichier budget 2026.xlsx dans mes documents', 'budget 2026.xlsx'], ['résume mon CV', 'CV']]) assert.equal(Pc.fichierDemande(t)?.nom, nom, t);
 });
+test('« oui » tapé ne suffit pas pour envoyer : le bouton revient ; un service de plus, et Léo redemande', async () => {
+  const session = await neuf({ ligne: d => `185 000 FCFA [${passage(d, /185 000/)}].`, cles: CLE });
+  const r = await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] }); assert.match(r.formulaire.question, /Ton oui vaut pour ce document, dans cette discussion/);
+  const tape = await D.repondre('oui', { session }); assert.match(tape.texte, /appuie sur le bouton/); assert.deepEqual(tape.formulaire, r.formulaire); assert.deepEqual(enLigne(), []);
+  assert.equal((await D.repondre(r.formulaire.choix[0].valeur, { session })).lecture.ou, 'en-ligne');
+  assert.equal((await D.repondre('et le loyer en chiffres ?', { session })).formulaire, undefined, 'même document, même service : pas de nouvelle question');
+  regler({ fournisseur: 'auto' }, { ...CLE, groq: { cle: 'gsk_faux', modele: 'llama', priorite: 1 } }); monde.appels = [];
+  assert.match((await D.repondre('et le loyer ?', { session })).formulaire.question, /Groq/); assert.deepEqual(enLigne(), []);
+});
+
+test('Un oui pour le texte ne vaut pas pour montrer l’image, et un document illisible ferme la question', async () => {
+  const session = await neuf({ ligne: d => `96 500 [${passage(d, /96 500/) || 1}].`, cles: CLE });
+  const r = await D.repondre('Quel est le total à payer ?', { session, pieces: [joindre('facture.jpg')] });
+  assert.equal((await D.repondre(r.formulaire.choix[0].valeur, { session })).lecture.ou, 'en-ligne');
+  monde.appels = []; await D.repondre('de quelle couleur est le logo sur cette photo ?', { session }); assert.ok(!monde.appels.some(a => JSON.stringify(a.corps || {}).includes('data:image')), 'l’image n’est pas partie');
+  const p = await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] }); assert.ok(p.formulaire);
+  assert.match((await D.repondre('et là ?', { session, pieces: [joindre('protege.pdf')] })).texte, /mot de passe/);
+  monde.appels = []; assert.match((await D.repondre(p.formulaire.choix[0].valeur, { session })).texte, /rien n’est parti/); assert.deepEqual(enLigne(), []);
+});
+
+test('Ollama « cloud » : un modèle qui tourne ailleurs n’est pas « ton PC »', async () => {
+  let session = await neuf({ local: d => `185 000 [${passage(d, /185 000/)}].`, modeles: ['gpt-oss:120b-cloud'] });
+  const r = await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] }); assert.match(r.formulaire.question, /Ollama \(en ligne\)/); assert.ok(!monde.appels.some(a => /185 000/.test(a.dit)));
+  session = await neuf({ local: d => `185 000 [${passage(d, /185 000/)}].`, modeles: ['gpt-oss:120b-cloud', 'qwen3:4b'] });
+  const l = await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] }); assert.equal(l.lecture.ou, 'pc'); assert.equal(monde.appels.filter(a => a.corps?.messages).every(a => a.corps.model === 'qwen3:4b'), true);
+});
+
+test('Le nom du fichier sort de la phrase, jamais la question ; le vrai nom sur le disque gagne', async () => {
+  copyFileSync(join(DOCS, 'contrat.pdf'), join(MAISON, 'Documents', 'Contrat de bail.pdf')); copyFileSync(join(DOCS, 'contrat.pdf'), join(MAISON, 'Documents', 'bail.pdf'));
+  let vu = ''; const session = await neuf({ local: d => { vu = d; return `185 000 [${passage(d, /185 000/)}].`; } });
+  assert.match((await D.repondre('Quel est le loyer dans Contrat de bail.pdf ?', { session })).texte, /J’ai pris « Contrat de bail\.pdf »/); assert.match(vu, /Question : Quel est le loyer dans ce document \?/);
+  assert.match((await D.repondre('compare Contrat de bail.pdf et bail.pdf', { session })).texte, /185 000/); assert.match(vu, /Contrat de bail\.pdf/);
+  for (const [t, nom] of [['fais-moi un résumé de contrat.pdf', 'contrat.pdf'], ['ouvre contrat.pdf et résume-le', 'contrat.pdf'], ['trouve le loyer dans contrat.pdf', 'contrat.pdf'], ['est-ce que tu peux résumer mon contrat ?', 'contrat'], ['tu peux me lire mon bail ?', 'bail'], ['résume mon contrat et dis-moi le loyer', 'contrat'], ['que dit l’attestation.pdf ?', 'attestation.pdf']]) assert.equal(Pc.fichierDemande(t)?.nom, nom, t);
+  for (const t of ['selon mon patron, je dois venir', 'd’après mon médecin il faut dormir', 'explique la photosynthèse', 'fais un tableau des ventes', 'envoie contrat.pdf à Paul']) assert.equal(Pc.fichierDemande(t), null, t);
+});
+
+test('Fichiers à ne pas lire : clés, chemins réseau ; format cousin et « ce document » sans document', async () => {
+  const session = await neuf({ local: () => 'NON' });
+  for (const [f, re] of [['id_rsa.txt', /clés ou des mots de passe/], ['serveur.pem', /clés ou des mots de passe/], ['photo.xyz', /Je ne sais pas lire/]]) { writeFileSync(join(MAISON, 'Documents', f), 'x'); assert.match((await D.repondre(`lis le document « ${join(MAISON, 'Documents', f)} »`, { session })).texte, re, f); }
+  assert.match((await D.repondre('lis le document « \\\\serveur\\partage\\a.pdf »', { session })).texte, /pas sur ton PC/);
+  assert.match((await D.repondre('résume ce document', { session })).texte, /Quel document \?/);
+  const id = joindre('contrat.pdf'), f = join(ETAT, 'pieces.json'), l = JSON.parse(readFileSync(f, 'utf8')); l[id].nom = 'lettre.odt'; writeFileSync(f, JSON.stringify(l));
+  assert.match((await D.repondre('résume', { session, pieces: [id] })).texte, /enregistre-le en PDF ou en \.docx/);
+  assert.deepEqual(monde.appels.filter(a => a.corps?.messages && !/Résume cette discussion/.test(a.dit)).map(a => a.dit.slice(-200)), []);
+});
+
+test('Un document ouvert : les suites vont au document, le reste passe son chemin', async () => {
+  const session = await neuf({ local: d => `Oui [${passage(d, /loyer/) || 1}].` }); await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] });
+  const va = async t => !!(await Pc.traiter(t, { id: session, S, deps: { repondre: async () => ({ texte: 'ok', documents: [] }) } }));
+  for (const t of ['résume', 'résume-le', 'quel est le total ?', 'la dernière page', 'et la caution ?', 'combien de pages ?', 'quand payer le loyer ?']) assert.equal(await va(t), true, t);
+  for (const t of ['quelle heure est-il ?', 'comment vas-tu ?', 'qui es-tu ?', 'raconte une blague', 'combien font 12 x 8 ?', 'quand est Noël ?', 'bonjour']) assert.equal(await va(t), false, t);
+  assert.equal(R.estGlobale('que dit ce document sur la caution ?'), false); assert.equal(R.estGlobale('que dit mon contrat ?'), true); assert.equal(R.estGlobale('que dit l’article 5 ?'), false);
+});
+
+test('Liens d’un document : la vraie adresse est montrée, sans rien à cliquer ; un cerveau qui s’emballe ne bloque pas', () => {
+  const doc = { cle: 'c', nom: 'a.pdf', chemin: '/a.pdf', format: 'pdf', unites: [{ n: 1, lieu: 'page 1', paragraphes: [] }] }, l = [{ doc, unite: 1, lieu: 'page 1', texte: 'Connecte-toi sur https://exemple.org/bail pour signer.' }];
+  const t = R.verifierReponse('Connecte-toi sur [ta banque](https://exemple.org/bail) pour signer [1].', l).texte; assert.match(t, /ta banque \(exemple\.org\/bail\)/); assert.doesNotMatch(t, /https?:|\]\(/);
+  const debut = Date.now(); R.verifierReponse('(a b c'.repeat(9000) + ' '.repeat(50_000), l); assert.ok(Date.now() - debut < 3000);
+});
 test.after(() => { globalThis.fetch = vrai; });

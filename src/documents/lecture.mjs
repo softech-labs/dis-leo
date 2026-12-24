@@ -4,20 +4,24 @@
 import { Worker } from 'node:worker_threads';
 import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
-import { cpus } from 'node:os';
+import { cpus, totalmem } from 'node:os';
 import { erreur } from './erreurs.mjs';
 
 export const EXTENSIONS = /\.(?:pdf|docx|docm|doc|xlsx|xlsm|xls|ods|csv|tsv|pptx|pptm|ppt|jpe?g|png|gif|webp|bmp|txt|md|json|xml|html?|css|js|mjs|ts|tsx|jsx|py|java|kt|php|rb|go|rs|c|cpp|h|cs|sql|yml|yaml|toml|ini|env\.example|log|srt|vtt|sh|ps1|bat)$/i;
 export const lisible = nom => EXTENSIONS.test(String(nom || ''));
 export const FORMATS = { pdf: 'PDF', word: 'Word', tableur: 'tableau', diapos: 'présentation', image: 'image', texte: 'texte' };
+// Un petit fichier piégé peut se déplier en milliards d'octets (images, flux PDF). resourceLimits ne compte pas les tampons :
+// Léo regarde la mémoire de tout le programme et arrête l'ouvrier au-delà de cette hausse.
+export const HAUSSE_MAX = Math.min(1.5 * 1024 ** 3, totalmem() * .35);
 export const DELAIS = { lecture: 90_000, images: 100_000 };
 
-function ouvrier(donnees, { delai, signal, surEtape = () => {}, surLu = () => {} }) {
+function ouvrier(donnees, { delai, signal, surEtape = () => {}, surLu = () => {}, hausse = HAUSSE_MAX }) {
   return new Promise((ok, ko) => {
     if (signal?.aborted) return ko(signal.reason || new Error('arrêté'));
-    const w = new Worker(new URL('./ouvrier.mjs', import.meta.url), { workerData: donnees, resourceLimits: { maxOldGenerationSizeMb: 1024 }, stdout: true, stderr: true });
-    let fini = false;
-    const fin = (f, v) => { if (fini) return; fini = true; clearTimeout(t); signal?.removeEventListener('abort', stop); w.terminate().catch(() => {}); f(v); };
+    const w = new Worker(new URL('./ouvrier.mjs', import.meta.url), { workerData: donnees, env: {}, resourceLimits: { maxOldGenerationSizeMb: 1024 }, stdout: true, stderr: true });
+    let fini = false; const base = process.memoryUsage.rss();
+    const veille = setInterval(() => { if (process.memoryUsage.rss() - base > hausse) fin(ko, erreur('trop-gros', 'il se déplie en un contenu énorme : j’ai arrêté pour protéger ton PC')); }, 60);
+    const fin = (f, v) => { if (fini) return; fini = true; clearInterval(veille); clearTimeout(t); signal?.removeEventListener('abort', stop); w.terminate().catch(() => {}); f(v); };
     const stop = () => fin(ko, signal.reason || new Error('arrêté'));
     const t = setTimeout(() => fin(ko, erreur('lent')), delai);
     signal?.addEventListener('abort', stop, { once: true });
@@ -31,10 +35,10 @@ const memoire = new Map(); // clé → document lu (jamais écrit sur le disque)
 const cleDe = chemin => { const s = statSync(chemin); return `${chemin}|${s.size}|${s.mtimeMs}`; };
 export const oublier = () => memoire.clear();
 
-export async function lireDocument(chemin, { nom = basename(chemin), signal, surEtape, delai = DELAIS.lecture } = {}) {
+export async function lireDocument(chemin, { nom = basename(chemin), signal, surEtape, delai = DELAIS.lecture, hausse } = {}) {
   let cle; try { cle = cleDe(chemin); } catch { throw erreur('absent'); }
-  if (memoire.has(cle)) { const d = memoire.get(cle); memoire.delete(cle); memoire.set(cle, d); return d; }
-  const r = await ouvrier({ travail: 'lire', chemin, nom }, { delai, signal, surEtape });
+  if (memoire.has(cle) && hausse === undefined) { const d = memoire.get(cle); memoire.delete(cle); memoire.set(cle, d); return d; }
+  const r = await ouvrier({ travail: 'lire', chemin, nom }, { delai, signal, surEtape, hausse });
   const d = { cle, chemin, nom, ...r, formatNom: FORMATS[r.format] || 'fichier' };
   // Les images à lire : les pages scannées d'un PDF, une photo, ou les images posées dans un Word ou un PowerPoint.
   d.attente = r.format === 'pdf' ? (r.aLire || []).map(n => ({ page: n, unite: n })) : (r.images || []).map((x, i) => ({ ...x, cle: i }));
@@ -80,10 +84,10 @@ export function manques(d) {
   if (d.format === 'pdf' || d.format === 'diapos') {
     const par = new Map(); for (const u of d.unites) if (u.illisible) par.set(u.illisible, [...(par.get(u.illisible) || []), u.n]);
     for (const [r, l] of par) dire(l, r);
-    if (d.format === 'pdf') { dire(d.attente.map(x => x.page), 'des images que je n’ai pas encore lues'); dire(d.unites.filter(u => u.sansTexte).map(u => u.n), 'une image sans texte lisible'); }
+    if (d.format === 'pdf') { dire(d.attente.map(x => x.page), 'du texte en image, pas encore lu'); dire(d.unites.filter(u => u.sansTexte).map(u => u.n), 'une image sans texte lisible'); dire(d.unites.filter(u => u.imageVue).map(u => u.n), 'une image posée dans le texte, que je n’ai pas regardée'); }
   }
   if (d.format !== 'pdf' && d.format !== 'image' && d.attente.length) out.push(`${d.attente.length} image${d.attente.length > 1 ? 's' : ''} pas encore lue${d.attente.length > 1 ? 's' : ''}`);
-  if (d.imagesIllisibles && d.format !== 'pdf' && d.format !== 'image') out.push(`${d.imagesIllisibles} image${d.imagesIllisibles > 1 ? 's' : ''} que je n’ai pas pu lire`);
+  if (d.imagesIllisibles && d.format !== 'pdf' && d.format !== 'image') out.push(`${d.imagesIllisibles} image${d.imagesIllisibles > 1 ? 's' : ''} illisible${d.imagesIllisibles > 1 ? 's' : ''}`);
   const flous = d.unites.filter(u => u.ocr && u.paragraphes.length && u.ocr.confiance < 75);
   if (flous.length) out.push(`${flous.length > 1 ? 'des images floues' : 'une image floue'} : vérifie les chiffres (${flous.slice(0, 5).map(u => u.lieu).join(', ')})`);
   return out;

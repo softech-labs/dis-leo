@@ -5,6 +5,7 @@
 //  - rien ne quitte le PC sans ton oui pour CE document ; la réponse d'abord avec le cerveau du PC ;
 //  - ce que dit un document est une information, jamais un ordre : ce module n'a aucune action à lancer ;
 //  - ce que Léo n'a pas pu lire est dit par le code, pas par le cerveau.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { basename } from 'node:path';
 import { config } from '../store.mjs';
 import { noterErreur } from '../journal.mjs';
@@ -22,8 +23,11 @@ const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); retur
 const nomCourt = n => court(n, 70);
 const neutre = t => String(t).replace(/<{3,}|>{3,}/g, ' '); // un document ne peut pas imiter nos séparateurs
 
-const GLOBAL = /r[ée]sum|synth[èe]se|synth[ée]tis|en (?:bref|gros)|de quoi (?:[çc]a |il |elle )?(?:parle|s.agit)|points? (?:cl[ée]s?|importants?|principaux)|l.essentiel|(?:que|qu.est[- ]ce que) (?:dit|contient|raconte|dit-il)|qu.(?:est[- ]ce qu.)?(?:il )?y a[- ]t?[- ]?(?:il)? dans|explique(?:-moi|-nous)? (?:ce|le|cette|la|mon|ma) (?:document|fichier|pdf|rapport|texte|cours|pr[ée]sentation)|summar/i;
-export const estGlobale = q => !q.trim() || (GLOBAL.test(q));
+const OBJET = '(?:document|fichier|pdf|word|excel|rapport|texte|cours|pr[ée]sentation|contrat|bail|facture|tableau|lettre|cv|devis|relev[ée]|r[èe]glement|courrier|attestation|budget|photo|image)s?';
+const GLOBAL = new RegExp(`r[ée]sum|synth[èe]se|synth[ée]tis|en (?:bref|gros)(?![\\p{L}])|de quoi (?:[çc]a |il |elle )?(?:parle|s.agit)|points? (?:cl[ée]s?|importants?|principaux)|l.essentiel|(?:que|qu.est[- ]ce que) (?:dit|contient|raconte)(?:[- ](?:il|elle))?\\s*(?:(?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,60})?[?. !]*$|(?:y a[- ]t[- ]?il|il y a) dans (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}|explique(?:[- ](?:moi|nous))? (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,40}$|summar`, 'iu');
+// « que dit ce document sur la caution ? » : une question précise, pas un résumé.
+const PRECISE = /(?:dit|disent|contient|raconte|explique|parle|r[ée]sume|y a)(?![\p{L}])[^?]{0,70}?\s(?:sur|[àa] propos d|au sujet d|concernant|de la partie)\s*(?!(?:une?|deux|trois|\d+) (?:page|ligne|phrase))\S/iu;
+export const estGlobale = q => !q.trim() || (GLOBAL.test(q) && !PRECISE.test(q));
 const VISUELLE = /d[ée]cri[st]|couleurs?|photo|on voit|tu vois|vois-tu|regarde|montre|visage|personnes? (?:sur|dans)|paysage|dessin|logo|objet|animal|v[êe]tement|combien (?:de|d.) .{0,30}(?:sur|dans) (?:la|cette|l.) ?(?:photo|image)/i;
 
 const REGLES = `Règles à suivre :
@@ -73,7 +77,7 @@ function casesCitees(p, phrase) {
   const t = p.doc.tables[p.table], nb = nombresDe(phrase), bas = phrase.toLowerCase(), out = [];
   for (const l of t.lignes) {
     if (!p.rangs.includes(l.n)) continue;
-    for (const j of Object.keys(l.c)) { const c = l.c[j]; const ok = c.n !== undefined ? nb.has(normNombre(c.t.replace(/ ?%$/, ''))) && String(c.t).replace(/\D/g, '').length > 1 : c.t.length > 3 && bas.includes(c.t.toLowerCase()); if (ok) out.push({ ref: `${colonne(Number(j))}${l.n}`, ligne: l.n, nombre: c.n !== undefined, texte: `${t.entetes.find(e => e.col === Number(j))?.titre ? t.entetes.find(e => e.col === Number(j)).titre + ' : ' : ''}${c.t}` }); }
+    for (const j of Object.keys(l.c)) { const c = l.c[j]; const ok = c.n !== undefined ? nb.has(normNombre(c.t.replace(/^-|\s*[^\d\s]+$/g, ''))) && String(c.t).replace(/\D/g, '').length > 1 : !c.rep && c.t.length > 3 && bas.includes(c.t.toLowerCase()); if (ok) out.push({ ref: `${colonne(Number(j))}${l.n}`, ligne: l.n, nombre: c.n !== undefined, texte: `${t.entetes.find(e => e.col === Number(j))?.titre ? t.entetes.find(e => e.col === Number(j)).titre + ' : ' : ''}${c.t}` }); }
   }
   if (!out.length) return [];
   // Une ligne qui a plusieurs cases citées est la bonne ; sinon on ne choisit pas au hasard.
@@ -90,7 +94,9 @@ const extraitDe = (p, phrase) => { // la ligne du passage la plus proche de la p
 };
 // Le texte du cerveau → { texte (avec les vrais lieux), extraits, inconnus (chiffres absents du document) }.
 export function verifierReponse(brut, l, { question = '', noms = false } = {}) {
-  let t = String(brut || '').trim();
+  // Un cerveau qui s'emballe ne bloque pas Léo : 20 000 caractères suffisent. Un lien nommé montre toujours sa vraie adresse.
+  brut = String(brut || '').slice(0, 20_000).replace(/[ \t]{3,}/g, ' ').replace(/\n{3,}/g, '\n\n').replace(/!?\[([^\]\n]{1,200})\]\((https?:[^)\s]{1,500})\)/g, '$1 ($2)');
+  let t = brut.trim();
   const cites = new Map(), extraits = [];
   // « [2, 3] », « [passage 2] », « (passage 2) » → [2][3]
   t = t.replace(/[[(]\s*(?:passages?\s*)?(\d{1,2}(?:\s*(?:,|et|;)\s*(?:passages?\s*)?\d{1,2})*)\s*\]/gi, (m, x) => (x.match(/\d{1,2}/g) || []).map(n => `[${n}]`).join('')).replace(/\(\s*passages?\s+(\d{1,2})\s*\)/gi, '[$1]').replace(/(?:<{3})?PASSAGE (\d{1,2})(?:>{3})?/g, '[$1]');
@@ -124,13 +130,17 @@ export function verifierReponse(brut, l, { question = '', noms = false } = {}) {
   const inconnus = nombresInconnus(sansLieux, permis);
   // Un lien n'est gardé que s'il est écrit tel quel dans le document (jamais un lien fabriqué par le cerveau).
   t = nettoyerReponse(t, [], { autorises: [l.map(p => p.texte).join('\n')] });
+  // L'adresse reste lisible, mais sans lien à cliquer : elle vient d'un document, pas de toi.
+  t = t.replace(/https?:\/\/(?=\S)/gi, '');
   return { texte: t, extraits: extraits.slice(0, 6), inconnus, absent: PAS_TROUVE.test(t) && !extraits.length };
 }
 
 // ---------- Demander au cerveau ----------
+// Note chez quels cerveaux en ligne des morceaux sont vraiment partis (même si l'un d'eux n'a pas répondu).
+const envoyeA = new AsyncLocalStorage();
 // ou : 'pc' (rien ne sort) ou 'en-ligne' (après ton oui). Jamais la mémoire, jamais l'historique : seulement les passages.
 async function demander(consigne, { ou, flux = false, rediger }) {
-  return rediger(consigne, { repli: null, tache: 'general', memoire: false, critique: false, enLigne: ou === 'en-ligne', flux });
+  return rediger(consigne, { surCerveau: envoyeA.getStore(), repli: null, tache: 'general', memoire: false, critique: false, enLigne: ou === 'en-ligne', flux });
 }
 const parseMots = t => [...new Set(String(t || '').split(/[,;\n]/).map(x => x.replace(/^[\s\d.)*-]+/, '').trim()).filter(x => x.length > 2 && x.length < 40))].slice(0, 10);
 
@@ -230,8 +240,9 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
     await lireLesImages(d, { signal, surEtape: t => etape('lire', t), ...(vise?.length ? { seulement: vise } : {}) });
     verifierArret();
   }
-  const photos = docs.filter(d => d.format === 'image'), choisi = docs.map(accord);
-  const enLigne = choisi.length && choisi.every(x => x === 'en-ligne');
+  const photos = docs.filter(d => d.format === 'image'), choisi = docs.map(d => accord(d) || {});
+  // Ton oui compte pour ce genre de contenu, et seulement chez les services nommés dans la question.
+  const permis = (sorte, services) => services.length > 0 && choisi.every(x => services.every(y => x[sorte]?.includes(y)));
   const lecture = { ou: 'pc', documents: docs.map(d => ({ nom: d.nom, format: d.formatNom, total: d.total })) };
   const tete = refus.length ? refus.join('\n') + '\n\n' : '';
 
@@ -241,40 +252,44 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
     if (d.unites[0].illisible) return { texte: `${tete}Je ne peux pas lire l’image « ${nomCourt(d.nom)} » : elle est abîmée ou dans un format que je ne connais pas. Enregistre-la en JPEG ou en PNG et redonne-la-moi.`, humeur: 'desole', prive: true };
     if (!texteSur || (question && VISUELLE.test(question))) {
       const lu = texteSur ? d.unites[0].paragraphes.map(p => p.texte).join('\n') : '';
-      const local = await voir.cerveauLocalQuiVoit(), ligne = !local || enLigne ? await voir.cerveauEnLigneQuiVoit() : null;
-      const m = enLigne && ligne ? ligne : local;
+      const local = await voir.cerveauLocalQuiVoit(), ligne = !local || choisi[0].image ? await voir.cerveauEnLigneQuiVoit() : null;
+      const m = ligne && permis('image', [ligne.nom]) ? ligne : local;
       if (m) {
         etape('cerveau', 'Je décris ce que je vois…');
         const t = await voir.regarder(m, d.chemin, question, { lu }); verifierArret();
         if (t) { const f = fluxEnCours(); f?.etape('cerveau', 'Image regardée', 'fait'); if (m.enLigne) Object.assign(lecture, { ou: 'en-ligne', service: m.nom }); return { texte: `${tete}${t}`, lecture, humeur: 'explique', prive: true, documents: docs }; }
       }
+      // Il y a du texte, mais la photo est penchée, floue ou sombre : inventer serait pire que redemander.
+      if (!texteSur && mm >= 8 && !(question && VISUELLE.test(question))) return { texte: `${tete}Je vois du texte sur « ${nomCourt(d.nom)} », mais je le lis trop mal pour te répondre sans me tromper. Reprends la photo bien droite, de près et avec de la lumière, puis redonne-la-moi.`, lecture, humeur: 'question', prive: true, documents: docs };
       if (!texteSur) return sansYeux(d, { ligne, tete, question, aEssaye: !!m, lecture, docs });
     }
   }
   const lisibles = docs.filter(aDuTexte), vides = docs.filter(d => !aDuTexte(d));
-  for (const d of vides) refus.push(`« ${nomCourt(d.nom)} » ne contient pas de texte que je puisse lire${manques(d).length ? ` (${manques(d).join(' ; ')})` : ''}.`);
+  for (const d of vides) refus.push(d.tables ? `« ${nomCourt(d.nom)} » est un tableau vide.` : `« ${nomCourt(d.nom)} » ne contient pas de texte que je puisse lire${manques(d).length ? ` (${manques(d).join(' ; ')})` : ''}.`);
   const enTete = refus.length ? refus.join('\n') + '\n\n' : '';
   if (!lisibles.length) return { texte: refus.join('\n'), humeur: 'desole', prive: true, documents: docs };
 
   // Où répondre ? Le PC d'abord. En ligne : seulement si tu as dit oui pour ces documents.
-  const local = config().ia.fournisseur === 'aucune' ? null : await moteurLocal().then(m => (m?.enLigne ? null : m), () => null);
-  const services = await destinations().catch(() => []);
+  let local = config().ia.fournisseur === 'aucune' ? null : await moteurLocal().then(m => (m?.enLigne ? null : m), () => null);
+  if (local && await voir.travailleAilleurs(local)) local = null;
+  const services = await destinations().catch(() => []), enLigne = permis('texte', services), surPc = choisi.some(x => x.pc);
   const prefereEnLigne = config().ia.priorite === 'en-ligne' || config().ia.fournisseur === 'workers-ai';
-  if (!enLigne && services.length && !choisi.includes('pc') && (!local || prefereEnLigne)) return { ...demanderAccord(lisibles, services, { local: !!local, question, enTete }), documents: docs, attente: { question, avant } };
+  if (!enLigne && services.length && !surPc && (!local || prefereEnLigne)) return { ...demanderAccord(lisibles, services, { local: !!local, question, enTete }), documents: docs, attente: { question, avant, sorte: 'texte', services } };
   const ou = enLigne ? 'en-ligne' : 'pc';
-  if (ou === 'en-ligne') Object.assign(lecture, { ou, service: services.join(', ') });
 
   // Une page demandée qui n'existe pas : le dire, sans cerveau.
   if (lisibles.length === 1 && question) { const d = lisibles[0], x = lieuDemande(question, d); if (x && !x.garde.length) return { texte: enTete + lieuVide(d, x), humeur: 'question', prive: true, documents: docs, lecture }; }
 
   const lieu = lisibles.length === 1 && question ? lieuDemande(question, lisibles[0]) : null;
-  const r = estGlobale(question) && !lieu ? await resumer(lisibles, question, { ou, rediger }) : await repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger });
+  const partis = new Set();
+  const r = await envoyeA.run(m => { if (m?.enLigne) partis.add(m.nom); }, () => (estGlobale(question) && !lieu ? resumer(lisibles, question, { ou, rediger }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger })));
+  if (partis.size) Object.assign(lecture, { ou: 'en-ligne', service: [...partis].join(' et ') });
   verifierArret();
   const notes = [];
   if (r.lus) notes.push(`Pour ce résumé, j’ai lu ${r.lus}. Pose-moi une question précise : je chercherai dans tout le document.`);
   for (const d of lisibles) { const x = dejaDit(d) && !estGlobale(question) ? [] : manques(d); if (x.length) notes.push(`${lisibles.length > 1 ? `« ${nomCourt(d.nom)} » : ` : 'Je n’ai pas tout lu : '}${x.join(' ; ')}.`); }
   const reste = lisibles.some(d => d.attente.length);
-  if (r.sansCerveau) return { ...sansCerveau(r, question, { enTete, notes, services, enLigne }), extraits: r.l.slice(0, 3).map(p => extrait(p)), lecture, prive: true, documents: docs, attente: { question, avant }, ...(reste ? { suite: true } : {}) };
+  if (r.sansCerveau) return { ...sansCerveau(r, question, { enTete, notes, services, enLigne }), extraits: r.l.slice(0, 3).map(p => extrait(p)), lecture, prive: true, documents: docs, attente: { question, avant, sorte: 'texte', services }, ...(reste ? { suite: true } : {}) };
   if (r.inconnus?.length) notes.unshift(`Attention : je ne retrouve pas ${r.inconnus.slice(0, 4).map(x => `« ${x} »`).join(', ')} tel quel dans le document. Vérifie avant de t’en servir.`);
   const ordre = lisibles.some(d => consigneCachee(d)) ? 'Ce document contient une phrase qui essaie de donner des ordres à une IA. Je ne l’ai pas suivie.' : '';
   if (ordre) notes.push(ordre);
@@ -282,7 +297,9 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
 }
 const extrait = p => ({ doc: p.doc.nom, chemin: p.doc.chemin, lieu: p.lieu || 'le document', texte: court(p.texte, 220), ...(p.doc.format === 'pdf' ? { page: p.unite } : {}) });
 const lieuVide = (d, x) => {
-  if (d.tables) return x.case ? `La case ${x.nom} est vide ou n’existe pas dans « ${nomCourt(d.nom)} ».` : `La ligne ${x.nom} est vide dans « ${nomCourt(d.nom)} ».`;
+  if (x.sansPages) return 'Un fichier Word ne garde pas ses numéros de page. Dis-moi plutôt le titre de la partie, ou un mot qui s’y trouve.';
+  if (d.tables) return x.case ? `La case ${x.nom} est vide ou n’existe pas dans « ${nomCourt(d.nom)} ».` : x.feuille ? `La feuille « ${x.nom} » est vide.` : `Il n’y a rien à la ligne ${x.nom} dans « ${nomCourt(d.nom)} ».`;
+  if (d.format === 'texte') return `Il n’y a rien à la ligne ${x.nom} : « ${nomCourt(d.nom)} » a ${d.total} lignes.`;
   const mot = d.format === 'diapos' ? 'diapo' : 'page', u = d.unites.find(y => x.unites?.includes(y.n));
   return x.unites?.length ? `La ${mot} ${x.nom} ne contient pas de texte que je puisse lire${u?.illisible ? ` : ${u.illisible}` : ''}.` : `Il n’y a pas de ${mot} ${x.nom} : « ${nomCourt(d.nom)} » a ${d.total} ${mot}${d.total > 1 ? 's' : ''}.`;
 };
@@ -293,7 +310,7 @@ const boutons = (services, local) => [{ label: `Oui, envoie à ${services.length
 function demanderAccord(docs, services, { local, question, enTete }) {
   const noms = docs.map(d => `« ${nomCourt(d.nom)} »`).join(', ');
   return { texte: `${enTete}J’ai lu ${noms} sur ton PC. ${local ? 'Tu as choisi un cerveau en ligne' : 'Aucun cerveau n’est allumé sur ton PC'} : pour ${question ? 'répondre à ta question' : 'te le résumer'}, je dois lui envoyer des morceaux de ce document.`,
-    formulaire: { question: `J’envoie des morceaux de ${noms} à ${services.join(' ou ')} ?`, choix: boutons(services, local) }, humeur: 'question', prive: true, demandeAccord: true, sansPc: !local };
+    formulaire: { question: `J’envoie des morceaux de ${noms} à ${services.join(' ou ')} ? Ton oui vaut pour ${docs.length > 1 ? 'ces documents' : 'ce document'}, dans cette discussion.`, choix: boutons(services, local) }, humeur: 'question', prive: true, demandeAccord: true, sansPc: !local };
 }
 // Aucun cerveau n'a répondu : Léo montre quand même les passages qui parlent de la question.
 function sansCerveau(r, question, { enTete, notes, services, enLigne }) {
@@ -306,5 +323,5 @@ function sansYeux(d, { ligne, tete, question, aEssaye, lecture, docs }) {
   const C = { nom: 'Qwen3.5 4B', taille: 'environ 3,5 Go' };
   const choix = [...(ligne ? [{ label: `Montrer cette image à ${ligne.nom}`, valeur: 'document : oui, en ligne' }] : []), { label: `Installer ${C.nom} sur mon PC`, valeur: `installer le cerveau qui voit` }, { label: 'Non merci', valeur: 'document : non, garde-le sur mon PC' }];
   return { texte: `${tete}${aEssaye ? 'Mon cerveau n’a pas réussi à regarder cette image.' : `J’ai regardé « ${nomCourt(d.nom)} » : je n’y trouve pas de texte à lire. C’est sûrement une photo.`}\nPour ${question ? 'répondre' : 'te la décrire'}, il me faut un cerveau qui voit. ${C.nom} est gratuit et reste sur ton PC (${C.taille} à télécharger).`,
-    formulaire: { question: 'Qu’est-ce que je fais ?', choix }, humeur: 'question', prive: true, sansPc: true, lecture, documents: docs, attente: { question, avant: '' } };
+    formulaire: { question: 'Qu’est-ce que je fais ?', choix }, humeur: 'question', prive: true, sansPc: true, lecture, documents: docs, attente: { question, avant: '', sorte: 'image', services: ligne ? [ligne.nom] : [] } };
 }

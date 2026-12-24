@@ -56,6 +56,8 @@ const ACTIONS = {
   // Séance 29 : le cerveau a compris qu'on parle d'un document du PC.
   document: async t => {
     const S = await import('./sessions.mjs');
+    let ou = null; try { ou = S.lireSession(S.enCours()).origine; } catch { /* discussion neuve */ }
+    if (ou === 'navigateur') return { texte: 'Depuis la petite fenêtre de ton navigateur, je ne lis pas les fichiers de ton PC. Demande-le-moi dans Dis Léo.', humeur: 'question' };
     return await (await import('./documents/parcours.mjs')).traiter(/^lis un document de mon pc$/i.test(t.trim()) ? '' : t, { id: S.enCours(), S, force: true })
       || { texte: 'Quel document ? Donne-moi son nom, ou joins-le ici avec le trombone.', humeur: 'question' };
   },

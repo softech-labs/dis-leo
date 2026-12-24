@@ -13,6 +13,11 @@ export const CONSEIL = { id: 'qwen35-4b', nom: 'Qwen3.5 4B', modele: 'qwen3.5:4b
 const NOMS_QUI_VOIENT = /qwen3\.[56]|qwen(?:2|2\.5|3)-?vl|gemma-?[34](?!.*\b(?:270m|1b)\b)|llava|bakllava|moondream|minicpm-v|llama-?4|llama-?3\.2-vision|granite.*vision|pixtral|mistral-small-?3\.[1-9]|kimi-k2\.[5-9]|kimi-k3|internvl|glm-4\.\d+v|(?:^|[-_/:])vl(?:[-_:]|$)|vision/i;
 const signal = ms => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms); };
 
+// Ollama peut servir de porte à un modèle qui tourne chez un service en ligne (« cloud »), même sous un autre nom : il le dit.
+export async function travailleAilleurs(moteur) {
+  if (moteur?.nom !== 'Ollama') return false;
+  try { const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: moteur.modele }), signal: AbortSignal.timeout(2500) }); const x = r.ok ? await r.json() : null; return !!(x?.remote_host || x?.remote_model); } catch { return false; }
+}
 let vus = null; // { t, m } : le cerveau local qui voit, gardé une minute
 export const oublierVue = () => { vus = null; };
 export async function cerveauLocalQuiVoit() {
@@ -26,7 +31,7 @@ export async function cerveauLocalQuiVoit() {
       for (const nom of noms) {
         try {
           const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: nom }), signal: AbortSignal.timeout(2500) });
-          const c = r.ok ? (await r.json()).capabilities : null;
+          const x = r.ok ? await r.json() : null, c = x?.capabilities; if (x?.remote_host || x?.remote_model) continue; // un modèle « cloud » : l'image partirait
           if (Array.isArray(c) ? c.includes('vision') : NOMS_QUI_VOIENT.test(nom)) { ok = nom; break; }
         } catch { /* modèle suivant */ }
       }

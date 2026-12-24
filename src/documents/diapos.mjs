@@ -38,8 +38,9 @@ export function lireDiapos(zip) {
   const rel = relations(zip, 'ppt/presentation.xml'), ordre = [];
   parcourir(zip.texte('ppt/presentation.xml'), { ouvre(nom, a) { if (nom === 'sldId') { const r = rel.get(a('*:id')); if (r && zip.a(r.cible)) ordre.push(r.cible); } } });
   const liste = ordre.length ? ordre : zip.noms.filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => Number(/\d+/.exec(a)) - Number(/\d+/.exec(b)));
-  const unites = [], images = [], avertissements = []; let graphiques = 0;
-  liste.forEach((nom, i) => {
+  const unites = [], images = [], avertissements = []; let graphiques = 0, lettres = 0;
+  liste.slice(0, 3000).forEach((nom, i) => {
+    if (lettres > 3_000_000) return;
     const u = { n: i + 1, lieu: `diapo ${i + 1}`, titre: '', paragraphes: [] };
     try {
       const d = texteDiapo(zip.texte(nom)), r = relations(zip, nom);
@@ -50,8 +51,8 @@ export function lireDiapos(zip) {
       if (notes && zip.a(notes.cible)) { const t = texteDiapo(zip.texte(notes.cible)).lignes.filter(x => !/^(?:\d{1,4}|<.{1,10}>|‹.{1,10}›)$/.test(x)).join('\n'); if (t) u.paragraphes.push({ n: u.paragraphes.length + 1, texte: `Notes de l’orateur : ${t}` }); }
       for (const id of d.images) { const x = r.get(id); if (x && zip.a(x.cible)) images.push({ nom: x.cible, lieu: `image de la diapo ${i + 1}`, unite: i + 1 }); }
     } catch (e) { if (e?.code === 'protege' || e?.code === 'trop-gros') throw e; u.illisible = 'abîmée'; }
-    unites.push(u);
+    unites.push(u); lettres += u.paragraphes.reduce((t, p) => t + p.texte.length, 0); if (lettres > 3_000_000) avertissements.push(`présentation énorme : j’ai lu jusqu’à la diapo ${i + 1} sur ${liste.length}`);
   });
-  if (graphiques) avertissements.push(`${graphiques} graphique${graphiques > 1 ? 's' : ''} que je n’ai pas lu${graphiques > 1 ? 's' : ''}`);
+  if (graphiques) avertissements.push(`${graphiques} graphique${graphiques > 1 ? 's' : ''}`);
   return { format: 'diapos', total: unites.length, unites, images, avertissements };
 }

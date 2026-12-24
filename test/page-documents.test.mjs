@@ -88,6 +88,11 @@ test('documents : « Voir » ouvre le PDF à la bonne page dans un nouvel onglet
   await c.onclick();
   assert.deepEqual(plat(P.journal.api), [['fichier/ouvrir', { chemin: '/d/v.xlsx' }]]);
   assert.equal(P.journal.dire[0][0], 'Fichier introuvable.');
+  // Un script, une page web ou un fichier Office avec macros ne se lance jamais d'ici : seulement son dossier.
+  for (const nom of ['a.bat', 'a.ps1', 'a.sh', 'a.xlsm', 'a.docm', 'a.pptm', 'a.html', 'a.js']) {
+    const Q = page({}), [d] = Q.poser({ extraits: [ext(nom, 'ligne 1', 't', { chemin: '/d/' + nom })] }).trouver('lu-voir');
+    assert.equal(d.texte, 'Voir le dossier', nom); await d.onclick(); assert.deepEqual(plat(Q.journal.api), [['fichier/montrer', { chemin: '/d/' + nom }]]);
+  }
 });
 
 test('documents : la page ne dit jamais « rien n’est parti » sans que le moteur l’ait dit', () => {

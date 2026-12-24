@@ -13,4 +13,10 @@ couper(req('child_process'), ['spawn', 'spawnSync', 'exec', 'execSync', 'execFil
 req('worker_threads').Worker = refus('un autre fil');
 const ECRIRE = ['writeFile', 'appendFile', 'unlink', 'rename', 'rm', 'rmdir', 'mkdir', 'copyFile', 'cp', 'truncate', 'symlink', 'link', 'chmod', 'chown', 'utimes'], fs = req('fs');
 couper(fs, [...ECRIRE.flatMap(n => [n, n + 'Sync']), 'createWriteStream', 'write', 'writeSync'], 'écrire sur le disque'); couper(fs.promises, ECRIRE, 'écrire sur le disque');
+couper(fs, ['writev', 'writevSync', 'mkdtemp', 'mkdtempSync', 'ftruncate', 'ftruncateSync'], 'écrire sur le disque'); couper(fs.promises, ['mkdtemp'], 'écrire sur le disque');
+// Ouvrir un fichier : seulement pour le lire (Node s'en sert lui-même pour lire un fichier).
+for (const [o, n] of [[fs, 'open'], [fs, 'openSync'], [fs.promises, 'open']]) { const vrai = o[n]; o[n] = function (chemin, mode, ...suite) { if (!(mode === undefined || typeof mode === 'function' || mode === 'r' || mode === 0)) throw new Error('Bloqué pendant la lecture d’un document : écrire sur le disque'); return vrai.call(this, chemin, mode, ...suite); }; }
+req('child_process').ChildProcess.prototype.spawn = refus('un programme');
+const dns = req('dns'); for (const o of [dns, dns.promises]) couper(o, Object.keys(o).filter(n => /^(?:lookup|resolve|reverse)/.test(n)), 'internet'); dns.Resolver.prototype.resolve = refus('internet');
+for (const n of ['binding', '_linkedBinding', 'dlopen']) { try { Object.defineProperty(process, n, { value: refus('un accès interne'), configurable: false, writable: false }); } catch { /* absent */ } }
 syncBuiltinESMExports();

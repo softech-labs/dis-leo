@@ -38,15 +38,20 @@ export function passages(d) {
   (d.tables || []).forEach((f, k) => {
     if (!f.lignes.length) return;
     const nom = `feuille « ${f.feuille} »${f.cachee ? ' (cachée)' : ''}`, quoi = d.csv ? 'tableau' : nom;
-    const cols = f.entetes.filter(e => e.titre).map(e => `${colonne(e.col)} = ${e.titre}`).join(' ; ');
+    const titres = l => f.entetes.filter(e => e.titre && (!l || l.has(e.col))).map(e => `${colonne(e.col)} = ${e.titre}`).join(' ; '), cols = titres(f.entetes.length > 40 ? new Set(f.entetes.slice(0, 40).map(e => e.col)) : null);
     const calculs = texteCalculs(f); if (calculs) out.push({ unite: k + 1, lieu: `${quoi}, calculs`, titre: f.feuille, texte: calculs, calculs: true });
     let l = [], t = 0;
     const poserLignes = () => { if (!l.length) return; const a = l[0].n, b = l.at(-1).n; out.push({ unite: k + 1, table: k, lieu: `${quoi}, ${a === b ? `ligne ${a}` : `lignes ${a} à ${b}`}`, titre: f.feuille, entete: cols ? `Colonnes : ${cols}` : '', texte: l.map(x => x.texte).join('\n'), rangs: l.map(x => x.n) }); l = []; t = 0; };
     for (const r of f.lignes) {
       if (r.n === f.ligneEntete && f.lignes.length > 1) continue;
-      const texte = `ligne ${r.n} : ${Object.keys(r.c).map(j => `${colonne(Number(j))}${r.n} ${r.c[j].t}`).join(' | ')}`;
+      const cases = Object.keys(r.c).map(j => [Number(j), `${colonne(Number(j))}${r.n} ${r.c[j].t}`]), texte = `ligne ${r.n} : ${cases.map(x => x[1]).join(' | ')}`;
       if (t && t + texte.length > TAILLE) poserLignes();
-      l.push({ n: r.n, texte: texte.slice(0, 1500) }); t += texte.length;
+      if (texte.length > TAILLE * 1.5) { // une ligne très large : plusieurs passages, chacun avec ses colonnes
+        let b = [], k2 = 0; const poserBout = () => { if (b.length) out.push({ unite: k + 1, table: k, lieu: `${quoi}, ligne ${r.n}`, titre: f.feuille, entete: `Colonnes : ${titres(new Set(b.map(x => x[0])))}`, texte: `ligne ${r.n} : ${b.map(x => x[1]).join(' | ')}`, rangs: [r.n] }); b = []; k2 = 0; };
+        for (const [j, x] of cases) for (const [i, y] of (x.length > TAILLE ? decouper(x) : [x]).entries()) { if (k2 && k2 + y.length > TAILLE) poserBout(); b.push([j, i ? `(suite de ${colonne(j)}${r.n}) ${y}` : y]); k2 += y.length; }
+        poserBout(); continue;
+      }
+      l.push({ n: r.n, texte }); t += texte.length;
     }
     poserLignes();
   });
@@ -59,28 +64,54 @@ function decouper(t) {
   if (r) out.push(r); return out;
 }
 
-// « page 3 », « pages 2 à 5 », « diapo 4 », « la feuille Ventes », « la case B12 », « ligne 8 » : le lieu demandé, ou null.
+// « page 3 », « p. 45 », « pages 2 à 5 », « pages 4, 7 et 9 », « les 10 premières pages », « l'avant-dernière page » → { nom, liste } ou null.
+const RANGS = ['premi', 'deuxi', 'troisi', 'quatri', 'cinqui', 'sixi', 'septi', 'huiti', 'neuvi', 'dixi'], PETITS = ['un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
+const enTexte = l => l.length > 1 && l.every((x, i) => !i || x === l[i - 1] + 1) ? `${l[0]} à ${l.at(-1)}` : l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : `${l[0]}`;
+const suite = (a, b) => { const x = Math.min(a, b), y = Math.min(Math.max(a, b), x + 4999); return Array.from({ length: y - x + 1 }, (_, i) => x + i); };
+export function pagesDemandees(q, u, total) {
+  const dire = l => l.length ? { nom: enTexte(l), liste: l } : null; let m;
+  if ((m = new RegExp(`(?:(\\d{1,4}|${PETITS.join('|')}) )?(premier|dernier)e?s (?:(\\d{1,4}|${PETITS.join('|')}) )?(?:${u})(?![\\p{L}])`, 'u').exec(q))) {
+    const x = m[1] || m[3], n = Math.min(total, x ? Number(x) || PETITS.indexOf(x) + 1 : 3); return dire(m[2] === 'premier' ? suite(1, n) : suite(total - n + 1, total));
+  }
+  if (new RegExp(`avant[- ]derniere? (?:${u})(?![\\p{L}])`, 'u').test(q)) return dire([Math.max(1, total - 1)]);
+  if (new RegExp(`derniere? (?:${u})(?![\\p{L}])`, 'u').test(q)) return dire([total]);
+  if ((m = new RegExp(`(?:(\\d{1,4}) ?(?:ere?|re|e|eme|nde)|(${RANGS.join('|')})e(?:re|me)?|(seconde)) (?:${u})(?![\\p{L}])`, 'u').exec(q))) return dire([m[1] ? Number(m[1]) : m[3] ? 2 : RANGS.indexOf(m[2]) + 1]);
+  if ((m = new RegExp(`(?<![\\p{L}])(?:${u}|p\\.|pp\\.)\\s*(?:n[°o]?\\s*)?(\\d{1,4})(?!\\d)(?:\\s*(?:a|au|-|–|jusqu a)\\s*(?:la\\s+)?(?:${u})?\\s*(\\d{1,4})(?!\\d))?((?:\\s*(?:,|et|ou|&)\\s*(?:la\\s+)?(?:${u})?\\s*\\d{1,4}(?!\\d))*)`, 'u').exec(q))) {
+    if (m[2]) return dire(suite(Number(m[1]), Number(m[2])));
+    if (!/^(?:pages|diapos|diapositives|slides|p)(?![\p{L}])/u.test(m[0])) return dire([Number(m[1])]); // « page 45 et 3 témoins »
+    return dire([...new Set([Number(m[1]), ...(m[3].match(/\d+/g) || []).map(Number)])].sort((a, b) => a - b));
+  }
+  return null;
+}
+// Le lieu demandé : une page, une diapo, « la feuille Ventes », « la case B12 », « lignes 2 à 5 ». Sinon null.
 export function lieuDemande(question, d) {
   const q = plat(question), l = passages(d);
   const u = d.format === 'diapos' ? 'diapos?|diapositives?|slides?|pages?' : 'pages?';
   if (d.format === 'pdf' || d.format === 'diapos') {
-    const m = new RegExp(`(?:${u})\\s*(?:n[°o]?\\s*)?(\\d{1,4})(?:\\s*(?:a|-|et|au)\\s*(\\d{1,4}))?`).exec(q);
-    if (m) { const a = Number(m[1]), b = Number(m[2] || m[1]); return { nom: m[2] ? `${a} à ${b}` : `${a}`, garde: l.filter(p => { const x = d.unites.find(y => y.n === p.unite), n = x?.apres || p.unite; return n >= a && n <= b; }), unites: d.unites.filter(x => x.n >= a && x.n <= b && !x.apres).map(x => x.n) }; }
-    if (/derniere (?:page|diapo)/.test(q)) { const n = d.total; return { nom: String(n), garde: l.filter(p => p.unite === n), unites: [n] }; }
+    const x = pagesDemandees(q, u, d.total);
+    if (x) { const s = new Set(x.liste); return { nom: x.nom, plusieurs: x.liste.length > 1, garde: l.filter(p => s.has(d.unites.find(y => y.n === p.unite)?.apres || p.unite)), unites: d.unites.filter(y => s.has(y.n) && !y.apres).map(y => y.n) }; }
   }
+  if (d.format === 'word') { // Word ne range pas ses pages : seuls le début et la fin ont un sens
+    const x = pagesDemandees(q, u, 1000);
+    if (x && l.length) return x.liste[0] === 1 ? { nom: 'début', garde: l.slice(0, 4) } : x.liste.at(-1) === 1000 ? { nom: 'fin', garde: l.slice(-4) } : mots(q.replace(/\d+/g, ' ')).length ? null : { nom: x.nom, sansPages: true, garde: [] };
+  }
+  const rangs = /(?<![\p{L}])lignes? (\d{1,6})(?:\s*(a|au|-|–|et|,)\s*(?:la ligne )?(\d{1,6}))?/u.exec(q), lu = rangs && (rangs[3] ? (/^(?:et|,)$/.test(rangs[2]) ? [Number(rangs[1]), Number(rangs[3])] : suite(Number(rangs[1]), Number(rangs[3]))) : [Number(rangs[1])]);
   if (d.tables) {
-    const c = /(?:case|cellule)s?\s*([a-z]{1,3})\s?(\d{1,6})(?!\d)/.exec(q);
-    if (c) { const r = Number(c[2]); return { nom: `${c[1].toUpperCase()}${r}`, case: [c[1].toUpperCase(), r], garde: l.filter(p => p.rangs?.includes(r) || d.tables[p.unite - 1]?.ligneEntete === r) }; }
-    const f = d.tables.map((t, k) => [plat(t.feuille).trim(), k + 1]).filter(([n]) => n.length > 1 && new RegExp(`(?:feuille|onglet)\\s+["«]?\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(q))[0];
-    if (f) return { nom: f[0], garde: l.filter(p => p.unite === f[1]) };
-    const n = /lignes?\s*(\d{1,6})/.exec(q); if (n) return { nom: n[1], garde: l.filter(p => p.rangs?.includes(Number(n[1]))) };
+    const c = /(?:case|cellule)s?\s*([a-z]{1,3})\s?(\d{1,6})(?!\d)/.exec(q) || /(?<![\p{L}\d])([a-z]{1,2})(\d{1,5})(?![\p{L}\d])/u.exec(/\b[A-Z]{1,2}\d{1,5}\b/.test(question) ? plat(/\b[A-Z]{1,2}\d{1,5}\b/.exec(question)[0]) : '');
+    const f = d.tables.map((t, k) => [plat(t.feuille).trim(), k + 1]).filter(([n]) => n.length > 1 && new RegExp(`(?:feuille|onglet)\\s+["«]?\\s*${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(q));
+    const ici = p => !f.length || f.some(x => x[1] === p.unite);
+    const dite = /(?:case|cellule)/.test(q);
+    if (c) { const r = Number(c[2]), ref = `${c[1].toUpperCase()}${r}`; const garde = l.filter(p => ici(p) && p.rangs?.includes(r) && new RegExp(`(?<![\\p{L}\\d])${ref} `, 'u').test(p.texte)); if (dite || garde.length) return { nom: ref, case: [c[1].toUpperCase(), r], garde }; }
+    if (lu) { const s = new Set(lu); return { nom: enTexte(lu), garde: l.filter(p => ici(p) && p.rangs?.some(x => s.has(x))) }; }
+    if (f.length) return { nom: d.tables[f[0][1] - 1].feuille, feuille: true, garde: l.filter(ici) };
   }
+  if (d.format === 'texte' && lu) { const s = new Set(lu); return { nom: enTexte(lu), garde: l.filter(p => p.lignes?.some(x => s.has(x.n))) }; }
   return null;
 }
 
 // Les notes BM25 des passages pour une question. Un mot de 5 lettres ou plus compte aussi par son début (« paie » / « paiement »).
 export function noter(d, question) {
-  const l = passages(d), q = [...new Set(mots(question))], N = l.length || 1, moyenne = l.reduce((t, p) => t + p.long, 0) / N;
+  const l = passages(d), q = [...new Set(mots(String(question).slice(0, 4000)))].slice(0, 40), N = l.length || 1, moyenne = l.reduce((t, p) => t + p.long, 0) / N;
   const trouves = new Set(), notes = l.map(p => ({ p, note: 0 }));
   for (const m of q) {
     const f = l.map(p => { let v = p.freq.get(m) || 0; if (!v && m.length >= 4 && !/\d/.test(m)) for (const [x, k] of p.freq) if (x.length >= 4 && (x.startsWith(m) || m.startsWith(x))) v = Math.max(v, k * .6); return v; });

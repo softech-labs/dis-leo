@@ -21,7 +21,8 @@ export function ouvrirZip(octets, { maxEntree = MAX_ENTREE, maxTotal = MAX_TOTAL
     const drapeaux = b.readUInt16LE(p + 8), methode = b.readUInt16LE(p + 10), compresse = b.readUInt32LE(p + 20), taille = b.readUInt32LE(p + 24);
     const ln = b.readUInt16LE(p + 28), le = b.readUInt16LE(p + 30), lc = b.readUInt16LE(p + 32), debut = b.readUInt32LE(p + 42);
     const nom = b.toString('utf8', p + 46, p + 46 + ln).replace(/\\/g, '/').replace(/^\/+/, '');
-    if (!table.has(nom)) table.set(nom, { drapeaux, methode, compresse, taille, debut });
+    if (table.has(nom)) throw erreur('abime'); // deux fichiers du même nom : chaque logiciel lirait le sien
+    table.set(nom, { drapeaux, methode, compresse, taille, debut });
     p += 46 + ln + le + lc;
   }
   let total = 0;
@@ -42,7 +43,9 @@ export function ouvrirZip(octets, { maxEntree = MAX_ENTREE, maxTotal = MAX_TOTAL
     if (r.length > maxEntree || total > maxTotal) throw erreur('trop-gros');
     return r;
   };
-  return { noms: [...table.keys()], a: nom => table.has(nom), lire, texte: nom => { const r = lire(nom); return r ? r.toString('utf8').replace(/^\ufeff/, '') : null; } };
+  // Déplie pour mesurer, sans garder (images comprises) : une archive piégée est refusée avant qu'un autre lecteur l'ouvre.
+  const verifier = nom => { lire(nom); };
+  return { noms: [...table.keys()], verifier, a: nom => table.has(nom), lire, texte: nom => { const r = lire(nom); return r ? r.toString('utf8').replace(/^\ufeff/, '') : null; } };
 }
 
 // Le fichier qui relie un morceau (diapo, document) à ses images et ses notes : rId → { type, cible }.

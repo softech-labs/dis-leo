@@ -1996,8 +1996,10 @@ function extraitsSurs(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='
   chemin:typeof x.chemin==='string'?x.chemin:'',page:Number.isInteger(x.page)&&x.page>0?x.page:0}))}
 // « Voir » si le navigateur sait l'afficher (PDF à la bonne page, image, texte), sinon « Ouvrir » avec le logiciel du PC.
 function boutonExtrait(x){if(!x.chemin)return null;const quoi=[x.doc,x.lieu].filter(Boolean).join(', '),type=typeDeNom(x.chemin);
-  if(type==='autre'){const b=el('button',{type:'button',class:'lu-voir','aria-label':'Ouvrir '+quoi},'Ouvrir');
-    b.onclick=async()=>{const r=await api('fichier/ouvrir',{chemin:x.chemin}).catch(()=>({erreur:'Je n’arrive pas à ouvrir ce fichier.'}));if(r?.erreur)dire(r.erreur,'desole')};return b}
+  // Un fichier qui peut lancer quelque chose (script, Office avec macros, page web) ne s'ouvre jamais d'ici : Léo montre son dossier.
+  const sur=/\.(?:docx?|xlsx?|pptx?|ods|odt|odp|bmp|tsv)$/i.test(x.chemin),agit=!sur&&(type==='autre'||/\.(?:html?|svg|xml|js|mjs|ts|py)$/i.test(x.chemin));
+  if(type==='autre'||agit){const mot=agit?'Voir le dossier':'Ouvrir',b=el('button',{type:'button',class:'lu-voir','aria-label':(agit?'Voir le dossier de ':'Ouvrir ')+quoi},mot);
+    b.onclick=async()=>{const r=await api(agit?'fichier/montrer':'fichier/ouvrir',{chemin:x.chemin}).catch(()=>({erreur:'Je n’arrive pas à ouvrir ce fichier.'}));if(r?.erreur)dire(r.erreur,'desole')};return b}
   return el('a',{class:'lu-voir',href:lienFichier(x.chemin)+(type==='pdf'&&x.page?'#page='+x.page:''),target:'_blank',rel:'noopener noreferrer','aria-label':'Voir '+quoi+' (nouvel onglet)'},'Voir')}
 function phraseLecture(l){if(!l||typeof l!=='object')return '';if(l.ou==='pc')return 'Lu sur ton PC, rien n’est parti en ligne.';if(l.ou!=='en-ligne')return '';
   return `Des morceaux de ${l.documents?.length>1?'ces documents':'ce document'} sont partis chez ${String(l.service||'un cerveau en ligne').slice(0,120)}, avec ton accord.`}

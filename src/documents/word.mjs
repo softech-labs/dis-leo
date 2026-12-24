@@ -4,6 +4,7 @@ import { parcourir } from './xml.mjs';
 import { relations } from './zip.mjs';
 import { erreur } from './erreurs.mjs';
 
+const MAX_LETTRES = 3_000_000;
 const TITRE = /^(?:heading|titre|title|überschrift|título)\s*\d*$/i;
 // Un titre écrit à la main, sans style : « Article 3 – Durée », « CHAPITRE II ».
 const TITRE_ECRIT = /^(?:article|chapitre|section|partie|annexe|titre|chapter|part|appendix)\s+(?:\d{1,3}|[ivxlc]{1,6})(?![\p{L}\d])/iu;
@@ -26,7 +27,8 @@ export function paragraphes(xml, stylesTitre = new Set()) {
   parcourir(xml, {
     ouvre(nom, a, vide) {
       if (saute) { if (!vide) saute++; return; }
-      if (nom === 'Fallback') { if (!vide) saute = 1; return; } // la même zone de texte, écrite une 2e fois pour les vieux Word
+      if (nom === 'Fallback' || nom === 'moveFrom' || nom === 'del') { // et le texte supprimé ou déplacé ailleurs (suivi des modifications)
+        if (!vide) saute = 1; return; } // la même zone de texte, écrite une 2e fois pour les vieux Word
       if (nom === 'p') { if (p) pile.push(p); p = { texte: '', titre: false, images: [], gras: 0, lettres: 0, liste: false }; }
       else if (nom === 'r') run = { gras: false, cache: false };
       else if (nom === 'b' && run) run.gras = !/^(?:0|false)$/.test(a('val') || '');
@@ -73,10 +75,10 @@ export function lireWord(zip) {
   const principal = zip.noms.find(n => /^word\/document\d*\.xml$/.test(n)); if (!principal) throw erreur('abime');
   const st = styles(zip), rel = relations(zip, principal), unites = [], images = [], avertissements = [];
   const l = paragraphes(zip.texte(principal), st);
-  let u = null, k = 0;
+  let u = null, k = 0, lettres = 0;
   const partie = titre => { u = { n: unites.length + 1, lieu: titre ? `« ${titre.slice(0, 80)} »` : 'début du document', titre: titre || '', paragraphes: [] }; unites.push(u); };
   for (const p of l) {
-    k++;
+    k++; if ((lettres += p.texte.length) > MAX_LETTRES) { avertissements.push(`document énorme : j’ai lu jusqu’au paragraphe ${k} sur ${l.length}`); break; }
     if (p.titre) partie(p.texte); else if (!u) partie('');
     if (p.texte) u.paragraphes.push({ n: k, texte: p.texte });
     for (const id of p.images) { const r = rel.get(id); if (r && zip.a(r.cible)) images.push({ nom: r.cible, lieu: `image du paragraphe ${k}`, unite: u.n }); }
@@ -88,6 +90,6 @@ export function lireWord(zip) {
     const t = paragraphes(zip.texte(nom)).map(p => p.texte).filter(Boolean).join('\n');
     if (t && !vus.has(t)) { vus.add(t); unites.push({ n: unites.length + 1, lieu: /header/.test(nom) ? 'en-tête de page' : 'pied de page', titre: '', paragraphes: [{ n: 1, texte: t }] }); }
   }
-  if (l.graphiques) avertissements.push(`${l.graphiques} graphique${l.graphiques > 1 ? 's' : ''} que je n’ai pas lu${l.graphiques > 1 ? 's' : ''}`);
+  if (l.graphiques) avertissements.push(`${l.graphiques} graphique${l.graphiques > 1 ? 's' : ''}`);
   return { format: 'word', total: k, unites: unites.filter(x => x.paragraphes.length), images, avertissements };
 }

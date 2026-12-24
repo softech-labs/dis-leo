@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -40,7 +41,7 @@ test('PDF : chaque page garde son texte et son numéro, l’original ne change p
 test('PDF scanné : les pages sont des images, lues sur le PC, même une page couchée', async () => {
   const d = await lire('scan.pdf');
   assert.deepEqual(d.attente.map(x => x.page), [1, 2]);
-  assert.match(L.manques(d).join(' '), /les pages 1 et 2 : des images que je n’ai pas encore lues/);
+  assert.match(L.manques(d).join(' '), /les pages 1 et 2 : du texte en image, pas encore lu/);
   await L.lireLesImages(d);
   assert.match(tout(d)[0], /Total à payer : 96 500 FCFA/); assert.match(tout(d)[1], /Pénalité de retard : 2 % par mois/);
   assert.deepEqual(L.manques(d), []);
@@ -153,4 +154,51 @@ test('Bibliothèques livrées : fichiers officiels, jamais modifiés, licences p
   assert.ok(Object.keys(attendu).length >= 8);
   for (const [f, h] of Object.entries(attendu)) assert.equal(createHash('sha256').update(readFileSync(join(T, ...f.split('/')))).digest('hex'), h, f);
   const notice = readFileSync(join(ICI, '..', 'NOTICE'), 'utf8'); for (const n of ['PDF.js', 'SheetJS', 'Tesseract']) assert.ok(notice.includes(n), n);
+});
+
+test('Tableaux tordus : cases fusionnées, années en titre, « Total » vrai ou faux, tableaux empilés, durées', async () => {
+  const X = createRequire(import.meta.url)('../src/tiers/sheetjs/xlsx.full.min.js'), wb = X.utils.book_new();
+  const a = X.utils.aoa_to_sheet([['Région', 'Client', 2024, 2025], ['Nord', 'Awa', 10, 20], [null, 'Total Energies', 5, 5], [null, 'Paul', 1, 2], ['Total Nord', null, 16, 27], ['Sud', 'Léa', 4, 3], ['Total général', null, 20, 30]]); a['!merges'] = [{ s: { r: 1, c: 0 }, e: { r: 3, c: 0 } }];
+  const b = X.utils.aoa_to_sheet([['Produit', 'Prix'], ['Pain', 200], ['Lait', 700], [], ['Dépense', 'Montant'], ['Loyer', 1000], ['Eau', '300'], ['Taxi', 50]]);
+  const c = X.utils.aoa_to_sheet([['Jour', 'Heures', 'Taux'], ['lundi', 1.5625, .1], ['mardi', .5, .155]]); for (const x of ['B2', 'B3']) c[x].z = '[h]:mm'; for (const x of ['C2', 'C3']) c[x].z = '0.0%';
+  const large = Array.from({ length: 120 }, (_, i) => `valeur numéro ${i}`), e = X.utils.aoa_to_sheet([large.map((_, i) => `Titre ${i}`), large, large]);
+  for (const [f, n] of [[a, 'Ventes'], [b, 'Mixte'], [c, 'Temps'], [e, 'Large'], [X.utils.aoa_to_sheet([]), 'Vide']]) X.utils.book_append_sheet(wb, f, n);
+  const f = join(TMP, 'tordu.xlsx'); writeFileSync(f, X.write(wb, { type: 'buffer', bookType: 'xlsx' })); const d = await L.lireDocument(f), t = n => d.tables.filter(x => x.feuille === n).map(x => T.texteCalculs(x));
+  assert.match(t('Ventes')[0], /4 lignes de données/); assert.match(t('Ventes')[0], /Colonne C \(2024\) : 4 nombres, total 20,/); assert.match(t('Ventes')[0], /Colonne D \(2025\) : 4 nombres, total 30,/);
+  assert.match(P.choisir(d, 'combien pour la région Nord ?', 2500).pris.find(x => /Région = Nord/.test(x.texte)).texte, /Colonne C \(2024\) : 3 nombres, total 16,/);
+  assert.equal(t('Mixte').length, 2); assert.match(t('Mixte')[0], /total 900/); assert.match(t('Mixte')[1], /total 1 050.*1 case non comptée, écrite comme du texte \(B7\)/);
+  assert.match(t('Temps')[0], /Colonne B \(Heures\) : 2 nombres, total 49 h 30/); assert.match(t('Temps')[0], /moyenne 12,75 %/);
+  const k = P.lieuDemande('que contient la case DP2 de la feuille Large ?', d); assert.equal(k.garde.length, 1); assert.match(k.garde[0].texte, /DP2 valeur numéro 119/); assert.match(k.garde[0].entete, /DP = Titre 119/);
+  assert.deepEqual(P.lieuDemande('la feuille Vide', d), { nom: 'Vide', feuille: true, garde: [] }); assert.equal(P.lieuDemande('le T1 2025', d), null);
+});
+
+test('CSV : nombres à l’anglaise, colonne unique, lignes « Total » ; Awa n’est pas Awa Ndiaye', () => {
+  const calculs = c => T.texteCalculs(T.lireCsv(c).tables[0]);
+  assert.match(calculs('Nom,Montant\nA,"1,200.50"\nB,"12,300.00"\n'), /total 13 500,5,/); assert.match(calculs('Nom,Montant\nA,"12,300"\nB,"1,200"\n'), /total 13 500,/);
+  assert.match(calculs('Prix\n12,50\n13,50\n'), /Colonne A \(Prix\) : 2 nombres, total 26,/); assert.match(calculs('Nom;Prix\na;1.200,50\nb;2,5\n'), /total 1 203,/); assert.match(calculs('Nom;Prix\na;1 200 FCFA\nb;300 FCFA\n'), /total 1 500,/);
+  assert.match(calculs('Année;Ventes\n2024;5\n2025;6\n'), /Colonne A \(Année\) : de 2024 à 2025\n/);
+  const d = { nom: 'v.csv', format: 'tableur', unites: [], ...T.lireCsv('Vendeur;Montant\nAwa;10\nAwa Ndiaye;20\nAwa Ndiaye;30\n') };
+  const l = P.choisir(d, 'combien pour Awa Ndiaye ?', 2500).pris.filter(x => /seulement les lignes/.test(x.texte)); assert.equal(l.length, 1); assert.match(l[0].texte, /total 50/);
+});
+
+test('Les pages demandées avec des mots de tous les jours', () => {
+  for (const [q, l] of [['l avant-derniere page', [119]], ['la premiere page', [1]], ['1ere page', [1]], ['p. 45', [45]], ['les 3 premieres pages', [1, 2, 3]], ['pages 4, 7 et 9', [4, 7, 9]], ['de la page 10 a la page 12', [10, 11, 12]], ['la 2e page', [2]], ['page 45 et 3 temoins', [45]]]) assert.deepEqual(P.pagesDemandees(q, 'pages?', 120)?.liste, l, q);
+  assert.equal(P.pagesDemandees('combien de pages', 'pages?', 120), null);
+});
+
+// Un petit PDF écrit à la main : une page, une ligne de texte, un champ rempli et une case cochée.
+const pdfFormulaire = () => {
+  const o = ['<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R 6 0 R]/DA(/F 10 Tf)/DR<</Font<</F 7 0 R>>>>>>>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 400]/Contents 4 0 R/Resources<</Font<</F 7 0 R>>>>/Annots[5 0 R 6 0 R]>>',
+    '<</Length 52>>stream\nBT /F 12 Tf 40 350 Td (Demande de logement) Tj ET     \nendstream', '<</Type/Annot/Subtype/Widget/FT/Tx/T(Nom du locataire)/V(Awa Ndiaye)/Rect[40 300 200 320]/P 3 0 R>>', '<</Type/Annot/Subtype/Widget/FT/Btn/T(Garage)/V/Oui/AS/Oui/Rect[40 260 60 280]/P 3 0 R/AP<</N<</Oui 8 0 R>>>>>>', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>', '<</Type/XObject/Subtype/Form/BBox[0 0 20 20]/Length 0>>stream\n\nendstream'];
+  let t = '%PDF-1.4\n'; const pos = []; o.forEach((x, i) => { pos.push(t.length); t += `${i + 1} 0 obj${x}endobj\n`; }); const debut = t.length;
+  return Buffer.from(`${t}xref\n0 ${o.length + 1}\n0000000000 65535 f \n${pos.map(p => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size ${o.length + 1}/Root 1 0 R>>\nstartxref\n${debut}\n%%EOF`, 'latin1');
+};
+test('PDF : les champs remplis d’un formulaire sont lus ; Word : ses pages n’ont pas de numéro', async () => {
+  const f = join(TMP, 'formulaire.pdf'); writeFileSync(f, pdfFormulaire()); const t = tout(await L.lireDocument(f))[0]; assert.match(t, /Demande de logement/); assert.match(t, /Champ rempli « Nom du locataire » : Awa Ndiaye/); assert.match(t, /« Garage » : coché/);
+  const w = await lire('reglement.docx'); assert.equal(P.lieuDemande('la page 3', w).sansPages, true); assert.ok(P.lieuDemande('la première page', w).garde.length); assert.equal(P.lieuDemande('que dit la page 3 sur le yoga ?', w), null);
+});
+
+test('Un fichier qui se déplie trop : Léo arrête la lecture et reste vivant ; un zip avec deux fichiers du même nom est refusé', async () => {
+  await assert.rejects(L.lireDocument(join(DOCS, 'ventes.xlsx'), { nom: 'ventes.xlsx', hausse: -1e12 }), e => e.code === 'trop-gros');
+  const b = zip({ 'a.xml': Buffer.from('un'), 'b.xml': Buffer.from('deux') }), faux = Buffer.from(b.toString('latin1').replaceAll('b.xml', 'a.xml'), 'latin1'); assert.throws(() => ouvrirZip(faux), e => e.code === 'abime');
 });
