@@ -62,6 +62,20 @@ export async function envoyerDirect(m, messages, { stream = false, signal, max }
   return new Response(r.body.pipeThrough(versSSE), { headers: { 'Content-Type': 'text/event-stream' } });
 }
 
+// Le cerveau s'est arrêté au milieu (sa longueur est limitée) : ce qui est déjà écrit reste bon. La dernière phrase coupée est retirée.
+export function lireCases(brut, champs) {
+  const t = String(brut || ''); try { return JSON.parse(t); } catch { /* coupé : on lit case par case */ }
+  const o = {}, chaine = '"((?:[^"\\\\]|\\\\.)*)', texte = (s, finie) => { let x; try { x = JSON.parse(`"${s.replace(/\\(?:u[\da-f]{0,3})?$/i, '')}"`); } catch { return ''; } return finie ? x : x.slice(0, Math.max(x.lastIndexOf('.'), x.lastIndexOf('!'), x.lastIndexOf(']')) + 1); };
+  for (const [k, v] of Object.entries(champs)) {
+    if (v.type === 'array') {
+      const debut = new RegExp(`"${k}"\\s*:\\s*\\[`).exec(t); if (!debut) { o[k] = []; continue; }
+      o[k] = []; let reste = t.slice(debut.index + debut[0].length), m;
+      while ((m = new RegExp(`^[\\s,]*${chaine}("?)`).exec(reste))) { const x = texte(m[1], !!m[2]); if (x) o[k].push(x); reste = reste.slice(m[0].length); if (!m[2]) break; }
+    } else { const m = new RegExp(`"${k}"\\s*:\\s*${chaine}("?)`).exec(t); o[k] = m ? texte(m[1], !!m[2]) : ''; }
+  }
+  return Object.values(o).some(x => x.length) ? o : null;
+}
+
 // Une réponse rangée dans des cases (champs) : { … } ou null. Le cerveau du PC passe par la forme imposée ; un autre cerveau reçoit la même
 // demande en mots, et son JSON est lu avec prudence. ou : 'local', 'en-ligne' ou null (ton ordre habituel).
 export async function remplir(consigne, champs, { ou = null, max = 260, delaiMs = 60_000, systeme = '' } = {}) {
@@ -77,7 +91,7 @@ export async function remplir(consigne, champs, { ou = null, max = 260, delaiMs 
     const s = signalEnCours(), signal = s ? AbortSignal.any([s, AbortSignal.timeout(delaiMs)]) : AbortSignal.timeout(delaiMs);
     try {
       const r = await generer(local, [{ role: 'system', content: systeme || I.REGLE_SYSTEME }, { role: 'user', content: consigne }], forme(champs), { max, signal });
-      if (r.ok) return verifier(JSON.parse((await r.json()).response));
+      if (r.ok) return verifier(lireCases((await r.json()).response, champs));
     } catch { verifierArret(); }
     return null;
   }

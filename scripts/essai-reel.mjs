@@ -1,7 +1,7 @@
 // Essai réel : un Léo tout neuf, dans un dossier à part, avec le vrai web et le vrai cerveau local s'il est là.
 // On lui parle comme un utilisateur, dans l'ordre, et on montre exactement ce qu'il répond.
 // Usage : node scripts/essai-reel.mjs ["question 1" "question 2" …]
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const QUESTIONS = process.argv.length > 2 ? process.argv.slice(2) : [
   'regarde les bourses encore ouvertes en Belgique',
+  '@couper', // une vraie coupure : Windows bloque la sortie de Léo sur internet
   'regarde les bourses encore ouvertes en Belgique',
+  '@retablir',
   'la connexion est disponible',
   'utilise ollama pour répondre : regarde les bourses encore ouvertes en Belgique',
   'et au Canada ?',
@@ -25,7 +27,12 @@ let jeton = '';
 for (let i = 0; i < 60 && !jeton; i++) { await new Promise(ok => setTimeout(ok, 500)); try { jeton = /const JETON='([0-9a-f]+)'/.exec(await (await fetch(base)).text())?.[1] || ''; } catch { /* pas encore prêt */ } }
 if (!jeton) { console.error('Léo n’a pas démarré.'); leo.kill(); process.exit(1); }
 let session = null;
+// Couper et remettre internet pour ce programme seulement (essai sous Windows, sur une machine jetable) ; le PC lui-même (127.0.0.1) reste joignable.
+const regle = (...a) => { if (process.platform !== 'win32') return console.log('  (coupure essayée seulement sous Windows)'); const r = spawnSync('netsh', ['advfirewall', 'firewall', ...a], { encoding: 'utf8' }); console.log(' ', String(r.stdout).trim()); };
+const couper = () => regle('add', 'rule', 'name=essai-leo', 'dir=out', 'action=block', `program=${process.execPath}`, 'enable=yes'), retablir = () => regle('delete', 'rule', 'name=essai-leo');
+try { const r = await fetch('https://html.duckduckgo.com/html/?q=bourse', { signal: AbortSignal.timeout(8000) }); const t = await r.text(); console.log(`DuckDuckGo, depuis cette machine : code ${r.status}${/anomaly|challenge/i.test(t) || r.status !== 200 ? ' (il refuse Léo)' : ''}`); } catch (e) { console.log('DuckDuckGo, depuis cette machine : pas de réponse', e.message); }
 for (const [k, message] of QUESTIONS.entries()) {
+  if (message === '@couper' || message === '@retablir') { console.log(`\n[essai] internet ${message === '@couper' ? 'coupé' : 'remis'} pour Léo`); (message === '@couper' ? couper : retablir)(); await new Promise(ok => setTimeout(ok, 1500)); continue; }
   console.log(`\n${'='.repeat(100)}\nTOI (${k + 1}) : ${message}\n${'-'.repeat(100)}`);
   const t0 = Date.now(), s = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(5) + ' s';
   const r = await fetch(`${base}/api/discuter/flux`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-mandat': jeton, Origin: base }, body: JSON.stringify({ message, session }) });

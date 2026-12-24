@@ -255,6 +255,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   // (la relecture pourrait effacer la ligne ACTION, et elle double le temps de réponse).
   let critiqueRouteur = false;
   if (actions) { try { critiqueRouteur = (await import('./store.mjs')).config().ia?.reflexion === 'approfondie'; } catch {} }
+  const chercherDonne = chercher;
   chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
   const chercherMasque = async q => chercher(M.masquer(q)); // une clé collée par erreur ne part pas en recherche
   if (moi === undefined) { try { moi = (await import('./profil.mjs')).texteProfil(); } catch { moi = ''; } }
@@ -317,6 +318,14 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     return { ...f, humeur: citees?.length ? 'explique' : 'question', durees: temps, ...(citees?.length ? { sources: citees } : {}) };
   };
   if (type === 'valable') return repondreSurValable(requeteValable(message));
+  // Une vraie question, et seulement un petit cerveau sur le PC pour y répondre : Léo lit des pages d'abord (sens.mjs, approfondie.mjs), un seul tour.
+  if (!type && !mode && !redigerDonne && !chercherDonne && !SUR_MON_PC.test(message) && !parleDeLeo(message) && (await import('./sens.mjs')).questionDuMonde(sansAppel(message) || message)) {
+    const Ap = await import('./approfondie.mjs'), { comprendre } = await import('./comprendre.mjs'), c = comprendre(message);
+    if ((c.certitude === 'faible' || ['capacites', 'aide', 'salut', 'merci'].includes(c.meilleure?.id)) && (await Ap.lesCerveaux((await import('./ia.mjs')).cerveauImpose()).catch(() => ({}))).ou === 'local') {
+      const r = await Ap.repondreApprofondi({ message: M.masquer(message), sujet: (await import('./sens.mjs')).sansFormule(sansAppel(message) || message), ouverture: false, tours: 1, masquer: M.masquer, ...(maintenant ? { maintenant } : {}) });
+      if (r && !r.sansDossier && r.dossier) return r; // rien trouvé, ou pas de connexion : le cerveau répond seul, comme avant
+    }
+  }
   let actualite = '', resActu = null;
   const durees = {}; // temps de chaque étape d'une réponse d'actualité (montré en petit sous la réponse)
   if (actu) {

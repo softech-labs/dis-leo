@@ -6,7 +6,7 @@
 import { plat } from './validite.mjs';
 
 const VIDES = new Set('avec dans pour sans sous vers chez plus moins tres tout tous toute toutes votre vous nous leur leurs notre cette ces cet son ses mais donc quand comment pourquoi quel quelle quels quelles aussi entre apres avant depuis pendant etre avoir fait faire peut peuvent sont est ete etait seront sera selon autre autres meme voir lire site page pages accueil menu guide liste info infos facebook reddit youtube linkedin instagram wikipedia officiel from with that this your what which when where have will they them about more most best also into than then there their http https janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre'.split(' '));
-const racine = m => m.replace(/(?:es|s|x)$/, '');
+const racine = m => m.replace(/[sx]$/, '').replace(/e$/, '');
 const termes = (t, exclus) => (plat(t).match(/[a-z]{4,}/g) || []).map(racine).filter(m => m.length >= 4 && !VIDES.has(m) && !exclus.has(m));
 
 // Range les résultats par sujet. Renvoie les groupes, du plus fourni au plus petit : [{ rangs: [indices], mots: [mots propres au groupe], part }].
@@ -29,7 +29,8 @@ export function grouper(resultats, mots = []) {
   return paquets.map(p => {
     const dans = new Map(); for (const i of p) for (const m of docs[i].keys()) dans.set(m, (dans.get(m) || 0) + 1);
     const propres = [...dans].filter(([, x]) => x >= Math.max(2, p.length * 0.3)).map(([m, x]) => [m, x / p.length - (df.get(m) - x) / Math.max(1, n - p.length)]).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([m]) => m);
-    return { rangs: p, mots: propres, part: p.length / n };
+    const vers = q => { let x = 0; for (const a of p) for (const b of q) x += sim[a][b]; return x / (p.length * q.length); };
+    return { rangs: p, mots: propres, part: p.length / n, vers };
   });
 }
 const SEUIL = 0.075;
@@ -44,7 +45,7 @@ const langueDe = l => { const t = plat(l.map(r => r.titre).join(' ')), n = re =>
 // Deux sens possibles ? Le deuxième groupe doit être sérieux (4 pages, une sur cinq) et ne pas être le même sujet dans une autre langue.
 export function doute(groupes, resultats) {
   const [a, b] = groupes; if (!a || !b || b.rangs.length < 4 || b.part < 0.2) return null;
-  const pages = g => g.rangs.map(i => resultats[i]); if (langueDe(pages(a)) !== langueDe(pages(b))) return null;
+  const pages = g => g.rangs.map(i => resultats[i]); if (langueDe(pages(a)) !== langueDe(pages(b)) || a.vers(b.rangs) > 0.04) return null;
   return b;
 }
 // Le groupe qui va avec ce que dit le cerveau (son sens, ses recherches). Il ne peut choisir qu'un sens que des pages montrent vraiment.
@@ -102,4 +103,17 @@ const CONSIGNE = new RegExp(`^\\s*(?:(?:stp|l[ée]o|ok|alors|et)[\\s,]+)*(?:(?:u
 export function consigneCerveau(brut) {
   const m = CONSIGNE.exec(String(brut || '')); if (!m) return null;
   return { ou: /en ligne|openrouter|nvidia|groq|gemini|deepseek|gemma/i.test(m[1]) ? 'en-ligne' : 'local', question: (m[2] || '').trim() };
+}
+
+// ---------- Une vraie question sur le monde, posée à un petit cerveau ----------
+// « comment savoir si un avocat est mûr » : le cerveau du PC répondait de mémoire, sur le métier d'avocat. Un petit modèle ne sait pas assez
+// de choses pour ça : Léo va lire des pages, et répond avec elles. Jamais pour ce qui parle de Léo, de toi, d'un calcul ou d'un moment difficile.
+const DEMANDE = /^\s*(?:(?:stp|l[ée]o|alors|bonjour|salut|dis-moi|(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver))[\s,:]+)*(?:comment|pourquoi|quand|o[uù]|qui|combien|quel(?:le)?s?|(?:c|qu)[’' ]?est[ -](?:quoi|ce qu)|est-ce qu|faut-il|peut-on|doit-on|[àa] quoi|(?:je |on )?(?:re)?cherche|j[’']ai besoin d|trouve[rz]?(?:-moi)?)(?![\p{L}])/iu;
+const PAS_LE_MONDE = /(?<![\p{L}-])(?:tu|toi|te|t[’']\p{L}+|tes?|ta|ton|me|moi|m[’']\p{L}+|mes|mon|ma|l[ée]o|suicid\p{L}*|mourir|blague|po[èe]me|r[ée]sum\p{L}*|tradui\p{L}*|\d+\s*(?:[x*+/÷-]|fois|plus|moins|divis\p{L}*)\s*\d+)(?![\p{L}])/iu;
+// « je cherche un avocat à Yaoundé » → « avocat à Yaoundé » : ce qu'on taperait dans un moteur.
+export const sansFormule = t => String(t || '').replace(/^\s*(?:(?:stp|alors|bonjour|salut)[\s,]+)*(?:(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver)|dis-moi|trouve[rz]?(?:-moi)?|(?:je |on )?(?:re)?cherche|j[’']ai besoin)(?![\p{L}])\s*(?:(?:une?|des?|du|d[’'])(?:\s+|(?<=[’'])))*/iu, '').replace(/\s*\?\s*$/, '').trim() || t;
+export function questionDuMonde(t) {
+  const q = String(t || '').trim(), corps = q.replace(DEMANDE, ' ');
+  if (q.length > 200 || /\n|```/.test(q) || corps === q || PAS_LE_MONDE.test(corps)) return false;
+  return new Set((plat(corps).match(/[a-z0-9]{3,}/g) || []).filter(m => m.length > 3 && !VIDES.has(m))).size >= (/est[ -](?:quoi|ce qu)/i.test(q) ? 1 : 2);
 }
