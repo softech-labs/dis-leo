@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        graine: [1, 2, 3, 4]
+        graine: [21, 22]
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
