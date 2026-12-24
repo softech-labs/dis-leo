@@ -23,7 +23,7 @@ import * as vitrine from './vitrine.mjs';
 
 const PAGE = fileURLToPath(new URL('../public/tableau.html', import.meta.url));
 // Fichiers publics (icône de Léo, manifeste pour l'écran d'accueil du téléphone)
-const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png', '/archivo-latin.woff2': 'font/woff2', '/archivo-latin-ext.woff2': 'font/woff2', '/claude-bureau.js': 'text/javascript; charset=utf-8', '/claude-page.js': 'text/javascript; charset=utf-8', '/neige.js': 'text/javascript; charset=utf-8' };
+const STATIQUES = { '/icone.svg': 'image/svg+xml', '/icone-192.png': 'image/png', '/icone-512.png': 'image/png', '/icone-180.png': 'image/png', '/manifest.webmanifest': 'application/manifest+json', '/favicon.ico': 'image/png', '/archivo-latin.woff2': 'font/woff2', '/archivo-latin-ext.woff2': 'font/woff2', '/claude-bureau.js': 'text/javascript; charset=utf-8', '/claude-page.js': 'text/javascript; charset=utf-8' };
 
 function corps(req) {
   return new Promise((ok, ko) => {
@@ -126,6 +126,8 @@ async function apercu(url) {
   if (apercus.size > 60) apercus.delete(apercus.keys().next().value);
   return img;
 }
+
+STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
 
 export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = routines } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
@@ -284,6 +286,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
       }
 
       if (req.method === 'POST' && u.pathname === '/api/extension/code') return json(200, { code: ext.nouveauCode(), appareils: ext.appareils() });
+      if (req.method === 'GET' && u.pathname === '/api/climat') return json(200, await climat()); // le temps à Ottawa, pour la neige de l'accueil
       if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
       if (req.method === 'GET' && u.pathname === '/api/etat') { try { retirerPerimees(); } catch {} }
       if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { version: VERSION, reseau: await qualite(), cartes: cartes(), economies: economies(), publics: PUBLICS });
@@ -296,7 +299,6 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
       if (req.method === 'POST' && u.pathname === '/api/discuter') { const b = await corps(req); return json(200, await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte) })); }
-      if (req.method === 'GET' && u.pathname === '/api/climat') return json(200, await climat()); // le temps à Ottawa, pour la neige de l'accueil
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
       if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
       if (req.method === 'GET' && u.pathname === '/api/tarifs-ia') {

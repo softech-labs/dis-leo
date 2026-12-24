@@ -148,5 +148,5 @@ test('page : la neige ne prend jamais un clic et reste derrière les panneaux', 
   const css = html.slice(html.indexOf('/* ---- Neige vivante (dessinée'), html.indexOf('/* ---- fin Neige vivante ---- */'));
   assert.match(css, /\.neige\{[^}]*pointer-events:none/); assert.match(css, /\.neige\{[^}]*z-index:2/); assert.match(html, /<canvas class="neige" id="neige" aria-hidden="true">/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.neige/); assert.match(bloc, /reduit\}/); assert.doesNotMatch(bloc, /innerHTML|preventDefault/);
-  assert.match(html, /<script src="\/neige\.js\?v=\d+"><\/script>/); assert.match(lire('src/serveur.mjs'), /'\/neige\.js': 'text\/javascript/);
+  assert.match(html, /<script src="\/neige\.js\?v=\d+"><\/script>/); assert.match(lire('src/serveur.mjs'), /STATIQUES\['\/neige\.js'\] = 'text\/javascript/);
 });
