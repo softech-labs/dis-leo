@@ -54,7 +54,7 @@ function lireJson(nom, defaut) {
 
 function ecrireJson(nom, valeur) {
   const f = join(dossier(), nom);
-  const tmp = f + '.tmp';
+  const tmp = `${f}.${process.pid}.tmp`; // un nom par Léo : deux lancements au même instant (double-clic) se volaient le même fichier
   writeFileSync(tmp, JSON.stringify(valeur, null, 2));
   renameSync(tmp, f); // écriture atomique : pas de fichier à moitié écrit
 }

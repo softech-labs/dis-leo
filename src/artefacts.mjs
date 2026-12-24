@@ -18,7 +18,7 @@ const valider = id => { if (!ID_OK.test(String(id))) throw new Error('Artefact i
 const f = id => join(rep(), valider(id) + '.json');
 const fc = id => join(repCorbeille(), valider(id) + '.json');
 // Écriture sûre : un fichier à moitié écrit ne remplace jamais le bon.
-const ecrire = (chemin, a) => { writeFileSync(chemin + '.tmp', JSON.stringify(a)); renameSync(chemin + '.tmp', chemin); };
+const ecrire = (chemin, a) => { const t = `${chemin}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(a)); renameSync(t, chemin); };
 const sauver = a => ecrire(f(a.id), a);
 // Une discussion : même forme que dans sessions.mjs.
 export const SESSION_OK = /^[\w-]{6,40}$/;
