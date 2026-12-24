@@ -3,7 +3,13 @@
 // Ce qui marche, mesuré le 24 décembre 2026 avec le vrai modèle : lui donner sa phase de réflexion déjà fermée, et lui imposer la forme
 // de la réponse (du JSON, vérifié par Ollama lui-même). Un conseil sort alors en 30 secondes au lieu de ne pas sortir en 90.
 // Tout reste sur le PC : l'adresse est celle de ton Ollama, rien d'autre n'est appelé.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { signalEnCours, verifierArret } from './flux.mjs';
+
+// « utilise ollama pour répondre : … » : le cerveau choisi vaut pour toute cette réponse, et pour elle seule.
+const CHOIX = new AsyncLocalStorage();
+export const avecCerveau = (ou, fn) => CHOIX.run(ou, fn);
+export const cerveauImpose = () => CHOIX.getStore() || null;
 
 export const sansSilence = m => !m?.enLigne && /^qwen3:4b$|^qwen3.*thinking/i.test(String(m?.modele || '')) && /:\d+\/v1$/.test(String(m?.url || ''));
 const T = { type: 'string' };

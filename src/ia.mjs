@@ -4,10 +4,10 @@
 //   workers-ai : quota gratuit quotidien Cloudflare (PC éteint possible)
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { noterErreur, estErreurReseau } from './journal.mjs';
-import { sansSilence, envoyerDirect } from './cerveau-direct.mjs';
 import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
+import { sansSilence, envoyerDirect, cerveauImpose } from './cerveau-direct.mjs';
+export { avecCerveau, cerveauImpose } from './cerveau-direct.mjs';
 
 // Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
 const signalPour = (ms = 120_000) => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : undefined; };
@@ -442,10 +442,6 @@ export async function moteurLocal({ force = false, attente = 1500 } = {}) {
 // la réponse du chat le demandent (jamais un JSON, un mail ou un résumé).
 // ou : 'local' = seulement le cerveau du PC, 'en-ligne' = seulement ceux en ligne (recherche approfondie, ton choix) ; null = l'ordre habituel.
 // maxJetons : longueur maximale de la réponse. delaiMs : temps maximal EN TOUT ; au-delà, repli (un cerveau trop lent ne fait pas attendre).
-// « utilise ollama pour répondre : … » : le cerveau choisi vaut pour toute cette réponse, et pour elle seule.
-const CHOIX = new AsyncLocalStorage();
-export const avecCerveau = (ou, fn) => CHOIX.run(ou, fn);
-export const cerveauImpose = () => CHOIX.getStore() || null;
 export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   ou ??= cerveauImpose();
