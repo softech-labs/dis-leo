@@ -14,9 +14,14 @@ const NOMS_QUI_VOIENT = /qwen3\.[56]|qwen(?:2|2\.5|3)-?vl|gemma-?[34](?!.*\b(?:2
 const signal = ms => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms); };
 
 // Ollama peut servir de porte à un modèle qui tourne chez un service en ligne (« cloud »), même sous un autre nom : il le dit.
+// Sans réponse claire (deux essais), Léo ne parie pas : il fait comme si le modèle était en ligne, et demande.
 export async function travailleAilleurs(moteur) {
   if (moteur?.nom !== 'Ollama') return false;
-  try { const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: moteur.modele }), signal: AbortSignal.timeout(2500) }); const x = r.ok ? await r.json() : null; return !!(x?.remote_host || x?.remote_model); } catch { return false; }
+  for (const ms of [2500, 8000]) try {
+    const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: moteur.modele }), signal: signal(ms) });
+    if (r.ok) { const x = await r.json(); return !!(x?.remote_host || x?.remote_model); }
+  } catch (e) { if (estArret(e)) throw e; /* occupé : un 2e essai */ }
+  return true;
 }
 let vus = null; // { t, m } : le cerveau local qui voit, gardé une minute
 export const oublierVue = () => { vus = null; };

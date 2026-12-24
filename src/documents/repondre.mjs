@@ -47,9 +47,10 @@ const RESUME_DEFAUT = 'Dis en une phrase ce qu’est ce document, puis ses 3 à 
 
 // ---------- Vérifier la réponse du cerveau ----------
 const normNombre = x => x.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.').replace(/\.0+$|(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+const PETITS_NOMBRES = ['une?', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'];
 // « 1 200,50 », « 1.200 », « 185 000 », « 15/02/2027 » → les nombres d'un texte, écrits d'une seule façon.
 export const nombresDe = t => {
-  const s = new Set();
+  const s = new Set(); PETITS_NOMBRES.forEach((x, i) => { if (new RegExp(`(?<![\\p{L}])${x}(?![\\p{L}])`, 'iu').test(t)) s.add(String(i + 1)); }); // « trois mois » dans le document, « 3 mois » dans la réponse
   for (const m of String(t).matchAll(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)*/g)) {
     const x = m[0]; s.add(normNombre(x));
     if (/^\d{1,3}(?:[.,]\d{3})+$/.test(x)) s.add(x.replace(/[.,]/g, '')); // 1,200 ou 1.200 : aussi 1200
@@ -60,7 +61,7 @@ export const nombresDe = t => {
 };
 // Les nombres de la réponse qui ne sont nulle part dans les passages (tels qu'écrits par le cerveau, sans doublon).
 const nombresInconnus = (t, permis) => [...new Set((String(t).match(/\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)*/g) || []).filter(x => {
-  if (x.replace(/\D/g, '').length < 2) return false;
+  if (x.replace(/\D/g, '').length < 2 && !new RegExp(`(?<![\\d.,])${x}\\s?(?:%|€|mois|ans?|ann[ée]es?|jours?|semaines?|heures?|euros?|f\\s?cfa|francs?|personnes?|kg)(?![\\p{L}])`, 'iu').test(t)) return false; // « 9 mois », « 5 % » : vérifiés aussi
   const formes = [normNombre(x), ...(/^\d{1,3}(?:[.,]\d{3})+$/.test(x) ? [x.replace(/[.,]/g, '')] : []), ...(/^0\d$/.test(x) ? [x.slice(1)] : [])];
   return !formes.some(f => permis.has(f));
 }))];
@@ -140,7 +141,7 @@ export function verifierReponse(brut, l, { question = '', noms = false } = {}) {
 const envoyeA = new AsyncLocalStorage();
 // ou : 'pc' (rien ne sort) ou 'en-ligne' (après ton oui). Jamais la mémoire, jamais l'historique : seulement les passages.
 async function demander(consigne, { ou, flux = false, rediger }) {
-  return rediger(consigne, { surCerveau: envoyeA.getStore(), repli: null, tache: 'general', memoire: false, critique: false, enLigne: ou === 'en-ligne', flux });
+  return rediger(consigne, { ...envoyeA.getStore(), repli: null, tache: 'general', memoire: false, critique: false, enLigne: ou === 'en-ligne', flux });
 }
 const parseMots = t => [...new Set(String(t || '').split(/[,;\n]/).map(x => x.replace(/^[\s\d.)*-]+/, '').trim()).filter(x => x.length > 2 && x.length < 40))].slice(0, 10);
 
@@ -282,7 +283,9 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
 
   const lieu = lisibles.length === 1 && question ? lieuDemande(question, lisibles[0]) : null;
   const partis = new Set();
-  const r = await envoyeA.run(m => { if (m?.enLigne) partis.add(m.nom); }, () => (estGlobale(question) && !lieu ? resumer(lisibles, question, { ou, rediger }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger })));
+  const garde = { surCerveau: m => { if (m?.enLigne) partis.add(m.nom); }, permis: m => (m.enLigne ? ou === 'en-ligne' && services.includes(m.nom) : !!local) };
+  if (ou === 'pc' && !local) rediger = async () => null; // aucun cerveau sûr sur le PC : personne ne reçoit rien
+  const r = await envoyeA.run(garde, () => (estGlobale(question) && !lieu ? resumer(lisibles, question, { ou, rediger }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger })));
   if (partis.size) Object.assign(lecture, { ou: 'en-ligne', service: [...partis].join(' et ') });
   verifierArret();
   const notes = [];

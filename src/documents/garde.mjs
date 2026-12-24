@@ -11,12 +11,17 @@ for (const m of ['http', 'https']) couper(req(m), ['request', 'get', 'createServ
 couper(req('http2'), ['connect', 'createServer'], 'internet'); couper(req('dgram'), ['createSocket'], 'internet');
 couper(req('child_process'), ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork'], 'un programme');
 req('worker_threads').Worker = refus('un autre fil');
-const ECRIRE = ['writeFile', 'appendFile', 'unlink', 'rename', 'rm', 'rmdir', 'mkdir', 'copyFile', 'cp', 'truncate', 'symlink', 'link', 'chmod', 'chown', 'utimes'], fs = req('fs');
-couper(fs, [...ECRIRE.flatMap(n => [n, n + 'Sync']), 'createWriteStream', 'write', 'writeSync'], 'écrire sur le disque'); couper(fs.promises, ECRIRE, 'écrire sur le disque');
-couper(fs, ['writev', 'writevSync', 'mkdtemp', 'mkdtempSync', 'ftruncate', 'ftruncateSync'], 'écrire sur le disque'); couper(fs.promises, ['mkdtemp'], 'écrire sur le disque');
+// Le disque : seulement ce qui lit. Toute autre fonction de fs (écrire, renommer, supprimer, droits…) est coupée, même une nouvelle.
+const LIRE = /^(?:read|stat|lstat|fstat|statfs|exists|access|open|close|realpath|opendir|glob|createReadStream|ReadStream|FileReadStream|Stats|Dirent|Dir$|BigIntStats|_|constants|promises)/, fs = req('fs');
+for (const o of [fs, fs.promises]) couper(o, Object.keys(o).filter(n => !LIRE.test(n)), 'écrire sur le disque');
 // Ouvrir un fichier : seulement pour le lire (Node s'en sert lui-même pour lire un fichier).
 for (const [o, n] of [[fs, 'open'], [fs, 'openSync'], [fs.promises, 'open']]) { const vrai = o[n]; o[n] = function (chemin, mode, ...suite) { if (!(mode === undefined || typeof mode === 'function' || mode === 'r' || mode === 0)) throw new Error('Bloqué pendant la lecture d’un document : écrire sur le disque'); return vrai.call(this, chemin, mode, ...suite); }; }
 req('child_process').ChildProcess.prototype.spawn = refus('un programme');
 const dns = req('dns'); for (const o of [dns, dns.promises]) couper(o, Object.keys(o).filter(n => /^(?:lookup|resolve|reverse)/.test(n)), 'internet'); dns.Resolver.prototype.resolve = refus('internet');
 for (const n of ['binding', '_linkedBinding', 'dlopen']) { try { Object.defineProperty(process, n, { value: refus('un accès interne'), configurable: false, writable: false }); } catch { /* absent */ } }
+// Les autres portes de Node : un port ouvert, un instantané écrit, une base de données, un signal à un autre programme.
+req('net').Server.prototype.listen = refus('internet'); couper(req('inspector'), ['open', 'Session'], 'un accès interne');
+couper(req('v8'), ['writeHeapSnapshot', 'setHeapSnapshotNearHeapLimit', 'startCpuProfile', 'setFlagsFromString'], 'écrire sur le disque'); couper(process.report, ['writeReport'], 'écrire sur le disque');
+couper(process, ['kill', 'chdir', 'execve'], 'un programme');
+try { const s = req('node:sqlite'); couper(s, ['DatabaseSync', 'backup'], 'écrire sur le disque'); } catch { /* ce Node n'en a pas */ }
 syncBuiltinESMExports();

@@ -704,7 +704,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   try { const { verifier } = await import('./critique.mjs'); const v = verifier(r?.texte, { francais: false });
     if (!v.texte || /undefined|NaN|\[object Object\]/.test(v.texte)) r = { ...r, texte: 'Je me suis embrouillé en préparant ma réponse. Peux-tu reformuler ta demande ?', humeur: 'desole' };
     else r = { ...r, texte: v.texte }; } catch {}
-  try { M.noter(message, r?.texte); } catch {}
+  try { M.noter(message, r?.prive ? S.motPrive(r) : r?.texte); } catch {} // une réponse tirée d'un document ne va jamais dans la mémoire
   try {
     if (!r?.cle) return r;
     const m = lireJson(MEMOIRE, {}); const avant = m[r.cle];

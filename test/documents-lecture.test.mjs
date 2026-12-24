@@ -181,6 +181,13 @@ test('CSV : nombres à l’anglaise, colonne unique, lignes « Total » ; Awa n�
   const l = P.choisir(d, 'combien pour Awa Ndiaye ?', 2500).pris.filter(x => /seulement les lignes/.test(x.texte)); assert.equal(l.length, 1); assert.match(l[0].texte, /total 50/);
 });
 
+test('Tableaux : points de milliers, négatifs de comptable, erreurs Excel, moyennes et totaux sans nom', () => {
+  const calculs = c => T.texteCalculs(T.lireCsv(c).tables[0]);
+  assert.match(calculs('Nom;Prix\na;1.250\nb;12.500\nc;3.000\n'), /total 16 750,/); assert.match(calculs('Nom;Poids\na;1.250\nb;12.500\n'), /pas de calcul, car « 1\.250 » peut se lire de deux façons/);
+  assert.match(calculs('Nom;Solde\na;(150,00)\nb;50-\nc;300,00\n'), /3 nombres, total 100,/); assert.match(calculs('Nom;Montant\na;10\nb;#DIV/0!\nc;20\n'), /total 30,.*1 case sans nombre, non comptée \(B3 #DIV\/0!\)/);
+  assert.match(calculs('Nom;Montant\na;10\nb;20\nMoyenne;15\n'), /sans la ligne de total ou de moyenne 4\).*\n.*total 30,/); assert.match(calculs('Nom;Montant\na;50\nb;100\n;150\n'), /total 150,/);
+});
+
 test('Les pages demandées avec des mots de tous les jours', () => {
   for (const [q, l] of [['l avant-derniere page', [119]], ['la premiere page', [1]], ['1ere page', [1]], ['p. 45', [45]], ['les 3 premieres pages', [1, 2, 3]], ['pages 4, 7 et 9', [4, 7, 9]], ['de la page 10 a la page 12', [10, 11, 12]], ['la 2e page', [2]], ['page 45 et 3 temoins', [45]]]) assert.deepEqual(P.pagesDemandees(q, 'pages?', 120)?.liste, l, q);
   assert.equal(P.pagesDemandees('combien de pages', 'pages?', 120), null);
@@ -201,4 +208,9 @@ test('PDF : les champs remplis d’un formulaire sont lus ; Word : ses pages n�
 test('Un fichier qui se déplie trop : Léo arrête la lecture et reste vivant ; un zip avec deux fichiers du même nom est refusé', async () => {
   await assert.rejects(L.lireDocument(join(DOCS, 'ventes.xlsx'), { nom: 'ventes.xlsx', hausse: -1e12 }), e => e.code === 'trop-gros');
   const b = zip({ 'a.xml': Buffer.from('un'), 'b.xml': Buffer.from('deux') }), faux = Buffer.from(b.toString('latin1').replaceAll('b.xml', 'a.xml'), 'latin1'); assert.throws(() => ouvrirZip(faux), e => e.code === 'abime');
+});
+
+test('Les phrases d’erreur passent telles quelles : le masquage des mots de passe n’y touche pas', async () => {
+  const { masquer } = await import('../src/memoire.mjs'), E = await import('../src/documents/erreurs.mjs');
+  for (const t of Object.values(E.PHRASES)) { const p = `Je ne peux pas lire « a.pdf » : ${t}.`; assert.equal(masquer(p), p); }
 });

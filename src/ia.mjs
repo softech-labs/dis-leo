@@ -383,7 +383,9 @@ async function sonder(c, attente) {
     const { ia } = config();
     // Ollama propose aussi des modèles « cloud » : ils tournent chez Ollama, pas sur ton PC. Léo garde ceux du PC ;
     // s'il n'y a que du cloud (ou si tu l'as choisi), ce moteur compte comme un service en ligne.
-    const nuage = x => /[-:]cloud$/i.test(x), ici = modeles.filter(x => !nuage(x));
+    let ailleurs = new Set(); // un modèle cloud peut porter un autre nom : Ollama dit lui-même où chaque modèle tourne
+    if (c.nom === 'Ollama') try { const t = await fetch(c.url.replace(/\/v1$/, '/api/tags'), { signal: AbortSignal.timeout(attente) }); if (t.ok) ailleurs = new Set(((await t.json()).models || []).filter(x => x.remote_host || x.remote_model).flatMap(x => [x.name, x.model])); } catch { /* vieil Ollama : le nom décide */ }
+    const nuage = x => /[-:]cloud$/i.test(x) || ailleurs.has(x), ici = modeles.filter(x => !nuage(x));
     const choisi = ia.modele && (ici.find(x => x.includes(ia.modele)) || modeles.find(x => x.includes(ia.modele)));
     if (c.nom === 'Ollama' && modeles.length && (choisi ? nuage(choisi) : !ici.length)) return { ...c, nom: 'Ollama (en ligne)', modeles, modele: choisi || modeles[0], enLigne: true, nuage: true };
     if (c.nom === 'Ollama') modeles.splice(0, modeles.length, ...ici);
@@ -417,10 +419,11 @@ export async function moteurLocal({ force = false, attente = 1500 } = {}) {
 
 // enLigne : false = seulement le moteur local (aucun cerveau en ligne, pas de Cloudflare) : rien ne quitte le PC.
 // memoire : true = le contexte mémoire va à tous ; 'local' = seulement au moteur local (un cerveau en ligne ne le reçoit pas) ; false = jamais.
+// permis(m) : si donné, seuls les cerveaux pour lesquels il répond vrai reçoivent la consigne (documents : ceux que tu as acceptés).
 // flux : true = si une réponse vivante est en cours (/api/discuter/flux, voir flux.mjs), le texte part vers la page
 // au fil de l'eau (phrases entières, nettoyées). Sans flux en cours, rien ne change. Seuls les appels qui écrivent
 // la réponse du chat le demandent (jamais un JSON, un mail ou un résumé).
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, surCerveau = null } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, surCerveau = null, permis = null } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
@@ -445,7 +448,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       // Un agent précis de l'équipe : son cerveau passe en premier (les autres restent en secours).
       if (fournisseur) chaine = [...chaine.filter(m => m?.id === fournisseur), ...chaine.filter(m => m?.id !== fournisseur)];
       // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
-      const essais = chaine.filter(Boolean).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
+      const essais = chaine.filter(m => m && (!permis || permis(m))).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
         try {
           verifierArret();
@@ -487,7 +490,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       }
     }
     verifierArret();
-    if (enLigne && ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
+    if (enLigne && (!permis || permis({ nom: 'Cloudflare Workers AI', enLigne: true })) && ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
       const modele = ia.modele || '@cf/qwen/qwen3-30b-a3b-fp8'; surCerveau?.({ nom: 'Cloudflare Workers AI', enLigne: true });
       const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ia.compte}/ai/run/${modele}`, {
         method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },

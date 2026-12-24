@@ -28,7 +28,7 @@ const etat = (S, id) => { const d = S.conversation(id).document; return d && Dat
 
 // ---------- Trouver le fichier nommé dans la phrase ----------
 const EXT = 'pdf|docx?|docm|xlsx?|xlsm|ods|csv|tsv|pptx?|pptm|jpe?g|png|webp|gif|bmp|txt|md';
-const NOM_FICHIER = new RegExp(`(?:«\\s*([^»\\n]{1,160}?\\.(?:${EXT}))\\s*»|"([^"\\n]{1,160}?\\.(?:${EXT}))"|((?:[a-z]:\\\\|/|~/)[^\\n"«»*?<>|]{1,300}?\\.(?:${EXT}))(?![\\p{L}\\d])|([^\\s"«»:*?<>|\\\\/][^\\n"«»:*?<>|\\\\/]{0,120}?\\.(?:${EXT}))(?![\\p{L}\\d]))`, 'iu');
+const NOM_FICHIER = new RegExp(`(?:«\\s*([^»\\n]{1,320}?\\.(?:${EXT}))\\s*»|"([^"\\n]{1,320}?\\.(?:${EXT}))"|((?:(?<![a-z\\d])[a-z]:[\\\\/]|(?<![\\p{L}\\d.:/])/|~/)[^\\n"«»*?<>|]{1,300}?\\.(?:${EXT}))(?![\\p{L}\\d])|([^\\s"«»:*?<>|\\\\/][^\\n"«»:*?<>|\\\\/]{0,120}?\\.(?:${EXT}))(?![\\p{L}\\d]))`, 'iu');
 const GENRES = 'fichiers?|documents?|pdf|word|excel|tableaux?|tableurs?|powerpoint|pr[ée]sentations?|diapos?|cv|contrats?|factures?|relev[ée]s?|devis|rapports?|bail|baux|lettres?|cours|scans?|photos?|images?|fiches? de paie|bulletins?|budgets?|attestations?|certificats?|courriers?|quittances?|re[çc]us?|statuts|r[èe]glements?';
 const POLI = '(?:l[ée]o\\s*[,:]?\\s*)?(?:(?:stp|svp|s.il te pla[iî]t)\\s*,?\\s*)?(?:(?:est[- ]ce que )?tu (?:peux|pourrais|veux bien) |peux[- ]tu |pourrais[- ]tu |j.aimerais que tu |je veux que tu |je voudrais que tu )?(?:me |m.|nous )?';
 const VERBE = '(?:lis(?:es)?|lire|relis|relire|r[ée]sume[rsz]?|analyse[rsz]?|parcours|parcourir|[ée]tudie[rs]?|explique[rsz]?)(?:[- ](?:moi|nous))?\\s+';
@@ -36,7 +36,8 @@ const UN_RESUME = '(?:fais|faire|donne[rs]?|[ée]cris|[ée]crire|pr[ée]pare[rs]
 const LIRE = new RegExp(`^\\s*${POLI}(?:${VERBE}|${UN_RESUME})(?:(le|la|l.|mon|ma|mes|les|notre|nos)\\s*)?((?:${GENRES})(?![\\p{L}])[^?!\\n]*)`, 'iu');
 const DANS = new RegExp(`(?:que dit|que disent|que contient|qu.y a[- ]t[- ]il dans|qu.est[- ]ce qu.il y a dans|de quoi parle|cherche dans|regarde dans|d.apr[èe]s|selon|dans)\\s+(?:mon|ma|mes|le|la|l.|les|notre|nos)\\s*((?:${GENRES})(?![\\p{L}])[^?!\\n,]*)`, 'iu');
 const AVEC_FICHIER = new RegExp(`^\\s*${POLI}(?:${UN_RESUME}|ouvre\\s[^\\n]*\\.(?:${EXT})\\S*\\s*(?:et|puis)\\s+(?:r[ée]sume|lis|dis|explique|analyse|donne)|(?:trouve|cherche|retrouve|montre|affiche|donne|compare)[- \\s][^\\n]*\\b(?:dans|de|selon|d.apr[èe]s)\\s[^\\n]*\\.(?:${EXT})(?![\\p{L}\\d]))`, 'iu');
-const PAS_LIRE = new RegExp(`^\\s*${POLI}(?:ouvr(?:e|ir)|montre|affiche|cherche(?! dans)|retrouve|trouve|o[uù] |range|classe|d[ée]place|supprime|efface|renomme|envoie|joins|[ée]cri[st]|r[ée]dige|cr[ée]e|fais|pr[ée]pare|g[ée]n[èe]re|programme|publie|poste|t[ée]l[ée]charge|convertis|compresse|monte|retiens)(?![\\p{L}])`, 'iu');
+const ORDRES = 'range|classe|d[ée]place|supprime|efface|renomme|envoie|joins|[ée]cri[st]|r[ée]dige|cr[ée]e|fais|pr[ée]pare|g[ée]n[èe]re|programme|planifie|publie|poste|partage|t[ée]l[ée]charge|convertis|compresse|monte|retiens|rappelle|ajoute|note|imprime|corrige|installe|lance|d[ée]marre|arr[êe]te|appelle|code|dessine|traduis';
+const PAS_LIRE = new RegExp(`^\\s*${POLI}(?:ouvr(?:e|ir)|montre|affiche|cherche(?! dans)|retrouve|trouve|o[uù] |${ORDRES})(?![\\p{L}])`, 'iu');
 // « résume ce document » sans aucun document ouvert.
 const SANS_DOC = new RegExp(`^\\s*${POLI}(?:${VERBE}|${UN_RESUME})(?:(?:ce|cet|cette|ces|mon|ma|mes|le|la|les|l.)\\s*)?(?:documents?|fichiers?|pdf|word|excel|powerpoint|tableau|scans?|images?|photos?)\\s*(?:s.il te pla[iî]t|stp|svp)?\\s*[.!?]*$`, 'iu');
 const MOTS_LIEU = /\s*(?:dans|sur)\s+(?:mes|mon|ma|le|la|les)?\s*(?:t[ée]l[ée]chargements?|downloads?|documents|bureau|images|photos|vid[ée]os|musique|pc|ordi(?:nateur)?)(?![\p{L}]).*$/iu;
@@ -49,7 +50,7 @@ const enDocument = (t, morceau) => t.replace(morceau, '\u0000').replace(/(?:(?<!
 // essais : « quel est le loyer dans Contrat de bail.pdf » : le nom est-il « bail.pdf » ou « Contrat de bail.pdf » ? Le disque tranche.
 function nomme(m, t) {
   const brut = (m[1] || m[2] || m[3] || m[4]).trim();
-  if (m[3]) return { nom: basename(brut.replace(/\\/g, '/')), chemin: brut.replace(/^~(?=[\\/])/, homedir()), question: enDocument(t, m[3]), sur: true };
+  if (m[3] || /^(?:[a-z]:[\\/]|[\\/]|~[\\/])/i.test(brut)) return { nom: basename(brut.replace(/\\/g, '/')), chemin: brut.replace(/^~(?=[\\/])/, homedir()), question: enDocument(t, m[3] || m[0]), sur: true };
   const ext = extname(brut).toLowerCase();
   if (!m[4]) return { nom: brut, ext, question: enDocument(t, m[0]), sur: true };
   const noms = [brut]; LIAISON.lastIndex = 0;
@@ -57,10 +58,14 @@ function nomme(m, t) {
   const essais = [...new Set(noms)].map(nom => ({ nom, question: enDocument(t, nom) }));
   return { ...essais.at(-1), ext, sur: true, essais };
 }
+// Un nom de fichier ne suffit pas : la phrase demande de le lire (« résume… », « dans… », « que dit… ») ou pose une question dessus.
+const COMMENT = /^\s*(?:comment|c.est quoi (?:un|une|des)|qu.est[- ]ce qu.un|pourquoi|(?:quelle est la )?diff[ée]rence entre)(?![\p{L}])/iu;
+const DEMANDE_LECTURE = new RegExp(`^\\s*${POLI}(?:${VERBE}|${UN_RESUME}|compare[rz]?\\s|traduis\\s)|(?:que dit|que disent|contient|parle|regarde|dans|selon|d.apr[èe]s)\\s`, 'iu');
 export function fichierDemande(message) {
-  const t = String(message || '').normalize('NFC').trim();
-  if (/https?:\/\//i.test(t) || (PAS_LIRE.test(t) && !AVEC_FICHIER.test(t))) return null;
-  const tous = [...t.matchAll(new RegExp(NOM_FICHIER.source, 'giu'))];
+  const t = String(message || '').normalize('NFC').slice(0, 1500).replace(/\s+/g, ' ').trim();
+  if (/https?:\/\//i.test(t) || COMMENT.test(t) || (PAS_LIRE.test(t) && !AVEC_FICHIER.test(t))) return null;
+  const tous = [...t.matchAll(new RegExp(NOM_FICHIER.source, 'giu'))].filter(m => !/(?:^|\s)\.\w+$/.test(m[1] || m[2] || m[3] || m[4]));
+  if (tous.length && !/^\s*(?:[:,]|$)/.test(tous[0].index ? 'x' : t.slice(tous[0][0].length)) && !DEMANDE_LECTURE.test(t.slice(0, tous[0].index + tous[0][0].length)) && !AVEC_FICHIER.test(t) && !/\?\s*$/.test(t)) return null;
   if (tous.length > 1) { const l = tous.slice(0, 5).map(m => nomme(m, t)); return { nom: l.map(x => x.nom).join(', '), ext: l[0].ext, question: t, sur: true, plusieurs: l }; }
   if (tous.length) return nomme(tous[0], t);
   const l = LIRE.exec(t), nettoyer = x => x.replace(MOTS_LIEU, '').replace(APRES_NOM, '').trim(), sansNom = x => !x.replace(GENERIQUES, ' ').replace(/[^\p{L}\d]/gu, '');
@@ -109,7 +114,7 @@ async function trouver(f, F) {
 // Renvoie la réponse du chat, ou null : ce message ne parle pas d'un document (les autres parcours prennent la suite).
 // navigateur : la petite fenêtre du navigateur ne lit jamais un fichier du PC (la page web ouverte n'est pas à toi).
 export async function traiter(message, { jointes = [], id, S, sansCartes = false, navigateur = false, force = false, deps = {} } = {}) {
-  const t = String(message || '').trim();
+  const t = String(message || '').replace(/[ \t\u00a0]{2,}/g, ' ').trim();
   if (sansCartes || navigateur) return null;
   if (jointes.length) {
     const docs = jointes.filter(p => lisible(p.nom)); if (AUTRE_ACTION.test(t)) return null;
@@ -139,7 +144,7 @@ export async function traiter(message, { jointes = [], id, S, sansCartes = false
     const oui = bouton ? /^oui/i.test(bouton[2]) : attend && dernier?.prive && NON.test(t) ? false : null;
     if (oui === true) return lancer({ refs: e.refs, question: e.attente.question, avant: e.attente.avant, id, S, deps, accord: { sorte: e.attente.sorte || 'texte', services: e.attente.services || [] } });
     if (oui === false) return e.sansPc ? garderSurPc(id, S, e) : lancer({ refs: e.refs, question: e.attente.question, avant: e.attente.avant, id, S, deps, accord: 'pc' });
-    if (new RegExp(`^${SUITE}[.!]*$`, 'i').test(t)) return lancer({ refs: e.refs, question: e.question || '', id, S, deps });
+    if (new RegExp(`^${SUITE}[.!]*$`, 'i').test(t) || /^(?:lis|continue)(?: la)? suite[.!]*$/i.test(t) && dernier?.prive) return lancer({ refs: e.refs, question: e.question || '', id, S, deps });
     if (veutPlusSimple(t) && dernier?.prive) return lancer({ refs: e.refs, question: `${e.question || RESUME} (réponds comme à un enfant de 5 ans, avec des mots très simples)`, id, S, deps });
     if (new RegExp(`^${RESUME}[.!]*$`, 'i').test(t)) return lancer({ refs: e.refs, question: RESUME, id, S, deps });
     // « résume mon tableau de ventes » alors qu'un autre document est ouvert : Léo cherche d'abord ce fichier-là.
@@ -152,15 +157,23 @@ export async function traiter(message, { jointes = [], id, S, sansCartes = false
   return f ? lireDuPc(f, { id, S, deps, force }) : null;
 }
 
-const REFERENCE = /(?<![\p{L}])(?:(?:ce|le|du|au|mon|cette|la|ces|les|des) (?:document|fichier|pdf|word|excel|tableau|feuille|pr[ée]sentation|diapo|contrat|facture|page|photo|image|texte)s?|dedans|l[àa]-dedans|pages? \d+|diapos? \d+|case [a-z]{1,3}\d+|lignes? \d+|feuille \S+|(?:derni[èe]re|premi[èe]re|1[èe]?re) (?:page|diapo|ligne|colonne))(?![\p{L}])/iu;
+const CHOSES = 'document|fichier|pdf|word|excel|tableau|feuille|pr[ée]sentation|diapo|contrat|facture|page|photo|image|texte';
+const REFERENCE = new RegExp(`(?<![\\p{L}])(?:(?:ce|le|du|au|mon|cette|la) (?:${CHOSES})(?![\\p{L}])|(?:ces|les|des) (?:${CHOSES})s(?=\\s*(?:[?.!]|$|du |de la |dans ))|dedans|l[àa]-dedans|pages? \\d+|diapos? \\d+|case [a-z]{1,3}\\d+|lignes? \\d+|feuille \\S+|(?:derni[èe]re|premi[èe]re|1[èe]?re) (?:page|diapo|ligne|colonne)|(?:paragraphe|article|clause|chapitre|annexe) (?:\\d+|[ivx]+(?![\\p{L}]))|(?:premi[èe]re?|deuxi[èe]me|second|troisi[èe]me|quatri[èe]me|dernier|derni[èe]re) (?:paragraphe|article|clause|chapitre|partie|section|annexe))(?![\\p{L}])`, 'iu');
+// Juste après une réponse tirée du document : une question courte qui continue (« qui est le locataire ? », « dis-moi le préavis »).
+const CONTINUE = /^\s*(?:et |mais |alors )?(?:qui (?:est|sont|a|doit|paie|signe)|(?:y a[- ]t[- ]il|il y a)|peut[- ]on|puis[- ]je|je peux|faut[- ]il|dois[- ]je|c.est (?:quoi|quand|combien|o[uù])|dis[- ](?:moi|nous)|donne(?:[- ]moi)?|quel(?:le)?s? (?:est|sont)|combien (?:co[ûu]te|de)|quand|jusqu.[àa] quand|o[uù]|explique)(?![\p{L}])/iu;
 const QUESTION = /\?\s*$|^\s*(?:et |mais |qui|que |qu.|quoi|quels?|quelles?|quand|o[uù]|combien|comment|pourquoi|est[- ]ce|y a|a[- ]t|il y a|donne|liste|cite|explique|trouve|calcule|compare)/i;
 // Une demande qui porte sur tout le document sans le nommer : « résume », « le total ? », « combien de pages ? ».
-const SUR_TOUT = /^\s*(?:(?:et|alors|maintenant|ok|stp)\s+)?(?:(?:r[ée]sume|synth[ée]tise|relis|traduis)(?:[- ](?:le|la|les|moi|tout)){0,2}\s*(?:en [^?]{1,30})?[.!?\s]*$|(?:fais|donne)(?:[- ]moi)?\s+(?:un|le)\s+(?:petit |court )?r[ée]sum[ée]\s*[.!?\s]*$|(?:quel(?:le)? est |donne(?:[- ]moi)? |calcule )?(?:le |la )?(?:total|somme|moyenne|maximum|minimum)(?![\p{L}])|combien (?:de|d.) ?(?:pages?|lignes?|colonnes?|feuilles?|diapos?)|quelles? (?:colonnes?|feuilles?))/iu;
+const SUR_TOUT = /^\s*(?:(?:et|alors|maintenant|ok|stp)\s+)?(?:(?:r[ée]sume|synth[ée]tise|relis|traduis)(?:[- ](?:le|la|les|moi|tout)){0,2}\s*(?:en [^?]{1,30})?[.!?\s]*$|(?:fais|donne)(?:[- ]moi)?\s+(?:un|le)\s+(?:petit |court )?r[ée]sum[ée]\s*[.!?\s]*$|(?:quel(?:le)? est |donne(?:[- ]moi)? |calcule )?(?:le |la )?(?:total|somme|moyenne|maximum|minimum)(?:\s+(?:g[ée]n[ée]rale?|ht|ttc|[àa] payer|de la colonne [^?]{1,40}|du (?:tableau|document|mois)))?\s*[.!?\s]*$|combien (?:de|d.) ?(?:pages?|lignes?|colonnes?|feuilles?|diapos?)(?:\s+(?:y a[- ]t[- ]il|il y a|au total|en tout|dedans))?\s*[.!?\s]*$|quelles? (?:colonnes?|feuilles?))/iu;
+const ORDRE = new RegExp(`^\\s*${POLI}(?:${ORDRES})(?![\\p{L}])`, 'iu');
 // Rien à voir avec un document, même quand il est ouvert : l'heure, Léo lui-même, une blague, un calcul.
 const AILLEURS = /quelle heure|quel jour (?:on|est|sommes)|(?:quelle|la) date (?:d.aujourd|du jour|on)|m[ée]t[ée]o|quel temps (?:fait|il)|comment (?:tu |vas|ça va|[çc]a va|allez)|^\s*[çc]a va|qui es[- ]tu|(?:tu es|t.es) qui|comment tu t.appelles|que (?:sais|peux)[- ]tu faire|blague|histoire dr[ôo]le|^\s*(?:combien (?:fait|font)|calcule)?\s*[\d\s.,+\-*/x×÷()%=?]+$/iu;
 const estLui = (nom, e) => { const m = nom.toLowerCase().split(/[^\p{L}\d]+/u).filter(x => x.length > 3); return e.refs.some(r => m.length && m.every(x => r.nom.toLowerCase().includes(x))); };
+// Un nom propre au milieu de la phrase (« le président du Cameroun ») : il faut qu'il soit dans le document (vérifié plus bas).
+const nomsPropres = t => (t.match(/(?<=\s(?:l.|d.)?)\p{Lu}[\p{L}-]{2,}/gu) || []);
 async function parleDuDocument(t, e, dernier, mode) {
   const suit = !!dernier?.prive; // la dernière réponse venait du document
+  // « rappelle-moi de payer la facture », « cherche la facture EDF sur mon PC » : un ordre pour Léo, pas une question sur le document.
+  if (ORDRE.test(t) && !(suit && /^\s*(?:traduis|note)/i.test(t) && REFERENCE.test(t)) || /(?:sur|dans) (?:mon|ton|le) (?:pc|ordi|disque)|sur (?:internet|le web|google|instagram|facebook|tiktok|linkedin)|page (?:web|internet|facebook)|(?:mon|ton|mes) (?:site|projet|jetons?|compte)/i.test(t)) return false;
   if (suit && SUR_TOUT.test(t)) return true;
   if (estCommandeSure(t) || PAS_LIRE.test(t) && !REFERENCE.test(t) || AUTRE_ACTION.test(t)) return false;
   if (/^\s*(?:[ée]cri[st]|r[ée]dige|cr[ée]e|fais|pr[ée]pare|ouvre|range|envoie)(?![\p{L}])/iu.test(t)) return false;
@@ -168,8 +181,11 @@ async function parleDuDocument(t, e, dernier, mode) {
   if (AILLEURS.test(t)) return false;
   const autre = fichierDemande(t); if (autre?.ext || autre?.chemin) return false; // un autre fichier est nommé
   if (REFERENCE.test(t)) return true;
-  if (mode || !QUESTION.test(t) || estActualite(t)) return false;
-  const et = /^\s*et\s/i.test(t); if (suit && et) return true; // « et le dépôt ? »
+  const nomSeul = suit && /^\s*(?:le |la |les |l.)\S+(?:\s+\S+){0,3}\s*\??$/i.test(t); // « le loyer »
+  if (mode || !(QUESTION.test(t) || nomSeul || CONTINUE.test(t)) || estActualite(t)) return false;
+  const et = /^\s*et\s/i.test(t), nouveau = nomsPropres(t).length > 0;
+  if (suit && et && !/^\s*et\s+(?:toi|moi|vous|nous|eux|demain|hier|aujourd|ce soir|apr[èe]s|si|alors|sinon|maintenant)(?![\p{L}])/iu.test(t)) return true; // « et le dépôt ? »
+  if (suit && !nouveau && t.split(/\s+/).length <= 7 && CONTINUE.test(t)) return true;
   if (!suit && !et) return false;
   // Sinon : les mots de la question sont-ils vraiment dans le document ?
   try { for (const r of e.refs) { const d = await lireDocument(r.chemin, { nom: r.nom }); if (suit && lieuDemande(t, d)) return true; const n = noterPassages(d, t); if (n.mots.length && n.couverture >= .5) return true; } } catch { /* document disparu */ }

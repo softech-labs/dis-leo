@@ -23,7 +23,8 @@ globalThis.fetch = async (url, o = {}) => {
   monde.appels.push({ ou: local ? 'pc' : 'ligne', url, dit, corps });
   if (local && monde.local) {
     if (url.endsWith('/models')) return json({ data: (monde.modeles || ['qwen3:4b']).map(id => ({ id })) });
-    if (url.endsWith('/api/show')) return json({ capabilities: (monde.voient || []).includes(corps.model) ? ['completion', 'vision'] : ['completion'] });
+    if (url.endsWith('/api/tags')) return monde.tagsMuets ? json({}, 404) : json({ models: (monde.modeles || ['qwen3:4b']).map(name => ({ name, ...((monde.ailleurs || []).includes(name) ? { remote_host: 'https://ollama.com' } : {}) })) });
+    if (url.endsWith('/api/show')) return json({ ...((monde.ailleurs || []).includes(corps.model) ? { remote_host: 'https://ollama.com' } : {}), capabilities: (monde.voient || []).includes(corps.model) ? ['completion', 'vision'] : ['completion'] });
     if (url.endsWith('/chat/completions')) return json({ choices: [{ message: { content: monde.local(dit, corps) } }] });
   }
   if (url.startsWith(LIGNE) && monde.ligne) { if (url.endsWith('/models')) return json({ data: [{ id: 'google/gemma-4-31b-it:free', architecture: { input_modalities: ['text', 'image'] } }] }); if (url.endsWith('/chat/completions')) return json({ choices: [{ message: { content: monde.ligne(dit, corps) } }] }); }
@@ -208,5 +209,36 @@ test('Liens d’un document : la vraie adresse est montrée, sans rien à clique
   const doc = { cle: 'c', nom: 'a.pdf', chemin: '/a.pdf', format: 'pdf', unites: [{ n: 1, lieu: 'page 1', paragraphes: [] }] }, l = [{ doc, unite: 1, lieu: 'page 1', texte: 'Connecte-toi sur https://exemple.org/bail pour signer.' }];
   const t = R.verifierReponse('Connecte-toi sur [ta banque](https://exemple.org/bail) pour signer [1].', l).texte; assert.match(t, /ta banque \(exemple\.org\/bail\)/); assert.doesNotMatch(t, /https?:|\]\(/);
   const debut = Date.now(); R.verifierReponse('(a b c'.repeat(9000) + ' '.repeat(50_000), l); assert.ok(Date.now() - debut < 3000);
+});
+test('Relecture : la réponse passée par le cerveau n’entre pas dans la mémoire ; un modèle cloud renommé ne reçoit rien', async () => {
+  copyFileSync(join(DOCS, 'contrat.pdf'), join(MAISON, 'Documents', 'accord.pdf')); const M = await import('../src/memoire.mjs');
+  let session = await neuf({ local: d => (/PASSAGE/.test(d) ? `Le loyer est de 185 000 FCFA [${passage(d, /185 000/)}].` : 'ACTION: document') });
+  await D.repondre('jette un œil à mon document accord stp', { session });
+  assert.doesNotMatch(readdirSync(ETAT).filter(f => /conversations|echanges|memoire/.test(f)).map(f => readFileSync(join(ETAT, f), 'utf8')).join(''), /185 000/); void M;
+  // Ollama dit que « mon-modele » tourne chez un service en ligne : aucun passage ne part sans accord.
+  for (const partout of [true, false]) {
+    session = await neuf({ local: () => 'NON', modeles: ['mon-modele'], ailleurs: ['mon-modele'], tagsMuets: !partout });
+    const r = await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] }); assert.equal(monde.appels.some(a => /185 000/.test(a.dit)), false, `tags ${partout}`);
+    if (partout) assert.match(r.formulaire.question, /Ollama \(en ligne\)/);
+  }
+  // Un oui pour OpenRouter ne vaut pas pour l'autre moteur.
+  session = await neuf({ local: () => 'NON', modeles: ['mon-modele'], ailleurs: ['mon-modele'], tagsMuets: true, cles: CLE, ligne: d => `185 000 [${passage(d, /185 000/)}].` });
+  const r = await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] }), o = await D.repondre(r.formulaire.choix[0].valeur, { session });
+  assert.equal(o.lecture.service, 'OpenRouter'); assert.equal(monde.appels.some(a => a.ou === 'pc' && /185 000/.test(a.dit)), false);
+});
+
+test('Relecture : un document ouvert ne vole pas les autres demandes ; un nom de fichier seul ne bloque rien', async () => {
+  const session = await neuf({ local: d => `Oui [${passage(d, /loyer/) || 1}].` }); await D.repondre('Quel est le loyer ?', { session, pieces: [joindre('contrat.pdf')] });
+  const va = async t => !!(await Pc.traiter(t, { id: session, S, deps: { repondre: async () => ({ texte: 'ok', documents: [] }) } }));
+  for (const t of ['rappelle-moi demain à 9h de payer la facture', 'publie la photo sur Instagram', 'imprime le document', 'cherche la facture EDF sur mon PC', 'et toi ?', 'et demain ?', 'le total de mes jetons ?', 'combien de lignes a mon projet ?', 'résume cette page web', 'explique-moi les images Docker', 'qui est le président du Cameroun ?']) assert.equal(await va(t), false, t);
+  for (const t of ['qui est le locataire ?', 'peut-on sous-louer ?', 'dis-moi le préavis', 'le loyer', 'y a-t-il des pénalités ?', 'lis la suite', 'explique le deuxième paragraphe']) assert.equal(await va(t), true, t);
+  for (const t of ['corrige ce mail : Bonjour, ci-joint mon cv.pdf, merci', 'rappelle-moi de signer contrat.pdf demain', 'comment convertir un .docx en .pdf ?', 'c’est quoi un fichier robots.txt ?', 'j’ai mis cv.pdf dans le dossier']) assert.equal(Pc.fichierDemande(t), null, t);
+  assert.equal(Pc.fichierDemande('résume "C:\\Users\\x\\Documents\\Mon bail.pdf"').chemin, 'C:\\Users\\x\\Documents\\Mon bail.pdf'); assert.equal(Pc.fichierDemande('résume D:/perso/bail.pdf').chemin, 'D:/perso/bail.pdf');
+  const debut = Date.now(); Pc.fichierDemande('résume mon contrat' + ' '.repeat(7900) + 'x'); assert.ok(Date.now() - debut < 500);
+});
+
+test('Un chiffre inventé, même seul, est signalé quand il compte (« 9 mois », « 5 % »)', () => {
+  const doc = { cle: 'c', nom: 'a.pdf', chemin: '/a.pdf', format: 'pdf', unites: [{ n: 1, lieu: 'page 1', paragraphes: [] }] }, l = [{ doc, unite: 1, lieu: 'page 1', texte: 'Le bail dure trois mois. Le taux est fixé.' }];
+  assert.deepEqual(R.verifierReponse('Le bail dure 9 mois [1].', l).inconnus, ['9']); assert.deepEqual(R.verifierReponse('Le taux est de 5 % [1].', l).inconnus, ['5']); assert.deepEqual(R.verifierReponse('Le bail dure 3 mois [1].', l).inconnus, []);
 });
 test.after(() => { globalThis.fetch = vrai; });

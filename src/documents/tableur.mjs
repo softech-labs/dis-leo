@@ -42,17 +42,22 @@ const estEntete = (l, suite) => {
   const v = Object.entries(l.c); if (v.length < 2 || !suite || !v.every(([, x]) => x.n === undefined || annee(x))) return false;
   const ans = v.filter(([, x]) => annee(x)); return !ans.length || ans.every(([j]) => suite.c[j]?.n !== undefined && !annee(suite.c[j]));
 };
+const MOYENNE = /^(?:moyennes?|average|mean|m[ée]diane|maximum|minimum|report|solde (?:initial|final|pr[ée]c[ée]dent|report[ée]|au .*)|[ée]cart[- ]type)\s*(?:g[ée]n[ée]rale?|du mois|de la colonne)?\s*:?$/iu;
 const TOTAL = /^(?:sous[- ]?total|total|totaux|somme|cumul|grand total|sub[- ]?total)(?![\p{L}])/iu;
 const TOTAL_SUR = /^(?:sous[- ]?|grand |sub[- ]?)?(?:total|totaux|somme|cumul)\s*(?:g[ée]n[ée]ral|global|ht|ttc|tva|annuel|mensuel|trimestriel|(?:du |de la |de l.|des |de )?(?:mois|ann[ée]e|an|semaine|trimestre|semestre|p[ée]riode|jour|page|tableau|colonne)(?: de .*| d.*)?|(?:de |d.)?(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)|q[1-4]|t[1-4]|(?:19|20)\d\d)?(?:\s*(?:19|20)\d\d)?\s*(?:\([^)]*\))?\s*:?$/iu;
 // Les lignes « Total » : par leurs mots, ou par le calcul (« Total Nord » est un total si son montant est la somme des lignes
 // juste au-dessus ; « Total Energies » est un client).
 function lignesTotal(lignes) {
   const out = new Set(); let depuis = [];
+  const somme = (l, tous) => { const nb = Object.entries(l.c).filter(([, x]) => x.n !== undefined && !x.pct), bon = ([j, x]) => { const s = depuis.reduce((t, y) => t + (y.c[j]?.n || 0), 0); return x.n && Math.abs(s - x.n) <= Math.abs(x.n) * 1e-6 + .006; }; return depuis.length > 1 && nb.length > 0 && (tous ? nb.every(bon) : nb.some(bon)); };
+  const aTexte = l => Object.values(l.c).some(x => x.n === undefined);
   for (const l of lignes) {
+    if (Object.values(l.c).some(x => x.n === undefined && MOYENNE.test(x.t))) { out.add(l.n); continue; }
+    // Une ligne sans aucun mot, égale à la somme des lignes au-dessus (qui, elles, ont des mots) : un total oublié d'être nommé.
+    if (!aTexte(l) && depuis.every(aTexte) && somme(l, true)) { out.add(l.n); depuis = []; continue; }
     const mot = Object.values(l.c).find(x => x.n === undefined && TOTAL.test(x.t));
     if (mot && !TOTAL_SUR.test(mot.t)) {
-      const nb = Object.entries(l.c).filter(([, x]) => x.n !== undefined && !x.pct);
-      if (depuis.length > 1 && nb.some(([j, x]) => { const s = depuis.reduce((t, y) => t + (y.c[j]?.n || 0), 0); return x.n && Math.abs(s - x.n) <= Math.abs(x.n) * 1e-6 + .006; })) { out.add(l.n); depuis = []; continue; }
+      if (somme(l, false)) { out.add(l.n); depuis = []; continue; }
     } else if (mot) { out.add(l.n); depuis = []; continue; }
     depuis.push(l);
   }
@@ -116,20 +121,27 @@ export function lireTableur(octets) {
 // ---------- CSV ----------
 const NOMBRE = /^[-+]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?$/;
 const MONNAIE = /\s*(?:€|\$|£|f\s?cfa|xaf|xof|fcfa|eur|usd|cad|%)\s*$/i;
+const ARGENT = /f\s?cfa|xaf|xof|prix|montant|total|salaire|solde|loyer|co[ûu]t|prime|vente|achat|d[ée]pense|recette|paiement|budget|€|\$|euros?|francs?/i;
 // Comment les nombres sont écrits dans une colonne : « 1,200.50 » (anglais), « 1.200,50 » (points pour les milliers), ou à la française.
-function facon(valeurs, sep) {
-  const v = valeurs.map(x => x.replace(MONNAIE, '').replace(/^[$€£]\s*/, '')).filter(x => /^[-+]?[\d.,]*\d$/.test(x));
+// « 1.250 » partout : 1 250 ou 1,25 ? Une colonne d'argent : 1 250. Sinon Léo ne calcule pas, et le dit ('ambigu').
+function facon(valeurs, sep, titre = '') {
+  const v = valeurs.map(x => x.replace(MONNAIE, '').replace(/^[-+(]?\s*[$€£]?\s*/, '').replace(/[-)]$/, '')).filter(x => /^[\d.,]*\d$/.test(x));
   if (v.some(x => /\d,\d{3}(?:,\d{3})*\.\d+$|\d,\d{3},\d{3}$/.test(x))) return 'en';
   if (v.some(x => /\d\.\d{3}(?:\.\d{3})*,\d+$|\d\.\d{3}\.\d{3}$/.test(x))) return 'points';
-  const virgules = v.filter(x => x.includes(','));
-  return sep === ',' && virgules.length && virgules.every(x => /^[-+]?[1-9]\d{0,2},\d{3}$/.test(x)) ? 'en' : 'fr';
+  const milliers = c => { const l = v.filter(x => x.includes(c)); return l.length && l.every(x => /^[1-9]\d{0,2}[.,]\d{3}$/.test(x)); }, argent = ARGENT.test(titre) || valeurs.some(x => /f\s?cfa|xaf|xof/i.test(x));
+  if (milliers(',') && !v.some(x => x.includes('.'))) return sep === ',' || argent ? 'en' : 'ambigu';
+  if (milliers('.')) return argent || v.some(x => /,\d{1,2}$/.test(x)) ? 'points' : 'ambigu';
+  return 'fr';
 }
 function nombreDe(v, f) {
-  const pct = /%\s*$/.test(v); let x = v.replace(MONNAIE, '').replace(/^([-+]?)\s*[$€£]\s*/, '$1');
+  if (f === 'ambigu' && /[.,]/.test(v)) return null;
+  const pct = /%\s*\)?$/.test(v); let x = v, moins = false;
+  if (/^\(.*\d.*\)$/.test(x)) { x = x.slice(1, -1).trim(); moins = true; } // (150,00) : un négatif de comptable
+  x = x.replace(MONNAIE, '').replace(/^([-+]?)\s*[$€£]\s*/, '$1'); if (/^\d.*\d-$|^\d-$/.test(x)) { x = x.slice(0, -1); moins = true; } // 50-
   if (f === 'en' && /^[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(x)) x = x.replace(/,/g, '');
   else if (f === 'points' && /^[-+]?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(x)) x = x.replace(/\./g, '');
   if (!NOMBRE.test(x) || /^[-+]?0\d/.test(x) || x.replace(/\D/g, '').length > 15) return null;
-  const n = Number(x.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')); return pct ? { n: n / 100, pct } : { n };
+  const n = Number(x.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')) * (moins ? -1 : 1); return pct ? { n: n / 100, pct } : { n };
 }
 export function lireCsv(texte, nom = 'tableau') {
   const debut = texte.slice(0, 5000), compte = s => debut.split('\n').slice(0, 10).reduce((t, l) => t + l.split(s).length - 1, 0);
@@ -157,9 +169,9 @@ export function lireCsv(texte, nom = 'tableau') {
   if (!coupe && (champ || l.length)) finLigne();
   // Les nombres, colonne par colonne : une même colonne est écrite d'une seule façon.
   const cols = new Map(); for (const x of lignes) for (const [j, v] of Object.entries(x.c)) if (/\d/.test(v.t) && v.t.length < 40) (cols.get(j) || cols.set(j, []).get(j)).push(v);
-  const facons = new Map([...cols].map(([j, v]) => [j, facon(v.slice(0, 5000).map(x => x.t), sep)])), partout = [...facons.values()].includes('en') ? 'en' : null;
+  const titre = j => lignes.slice(0, 15).map(x => x.c[j]?.t).find(x => x && !/\d/.test(x)) || '', facons = new Map([...cols].map(([j, v]) => [j, facon(v.slice(0, 5000).map(x => x.t), sep, titre(j))])), partout = [...facons.values()].includes('en') ? 'en' : null;
   for (const [j, l2] of cols) { const f = facons.get(j) === 'fr' && partout && sep === ',' ? partout : facons.get(j); for (const x of l2) { const n = nombreDe(x.t, f); if (n) Object.assign(x, n); } }
-  return { format: 'tableur', csv: true, total: 1, tables: separer(nom, lignes), unites: [], images: [], avertissements: coupe ? [`tableau très long : j’ai lu les ${nombreFr(lignes.length)} premières lignes`] : [] };
+  return { format: 'tableur', csv: true, total: 1, tables: separer(nom, lignes).map(t => ({ ...t, ambigus: [...facons].filter(([, f]) => f === 'ambigu').map(([j]) => Number(j)) })), unites: [], images: [], avertissements: coupe ? [`tableau très long : j’ai lu les ${nombreFr(lignes.length)} premières lignes`] : [] };
 }
 
 // ---------- Calculs faits par le code ----------
@@ -169,23 +181,24 @@ const SANS_SOMME = /^(?:ann[ée]es?|year|n[°ºo]\.?|num[ée]ros?|id|code(?: pos
 export function calculer(t, lignes = corps(t)) {
   const out = [];
   for (const { col, titre } of t.entetes) {
-    let k = 0, somme = 0, min = Infinity, max = -Infinity, autres = 0, lmin = 0, lmax = 0, pct = false, h = false, ans = true; const texte = [];
-    for (const l of lignes) { const x = l.c[col]; if (!x) continue; if (x.n === undefined) { autres++; if (nombreDe(x.t, 'fr')) texte.push(`${colonne(col)}${l.n}`); continue; } k++; somme += x.n; pct ||= !!x.pct; h ||= !!x.h; ans &&= annee(x); if (x.n < min) { min = x.n; lmin = l.n; } if (x.n > max) { max = x.n; lmax = l.n; } }
+    let k = 0, somme = 0, min = Infinity, max = -Infinity, autres = 0, lmin = 0, lmax = 0, pct = false, h = false, ans = true; const texte = [], sans = [];
+    for (const l of lignes) { const x = l.c[col]; if (!x) continue; if (x.n === undefined) { autres++; if (nombreDe(x.t, 'fr')) texte.push(`${colonne(col)}${l.n}`); else if (!/^[-–—]+$/.test(x.t)) sans.push(`${colonne(col)}${l.n} ${x.t.slice(0, 20)}`); continue; } k++; somme += x.n; pct ||= !!x.pct; h ||= !!x.h; ans &&= annee(x); if (x.n < min) { min = x.n; lmin = l.n; } if (x.n > max) { max = x.n; lmax = l.n; } }
     if (!k || autres > k) continue;
-    out.push({ col, titre, k, somme, min, max, lmin, lmax, moyenne: somme / k, pct, h, texte, sansSomme: SANS_SOMME.test(titre) || (ans && k > 1 && !/\d/.test(titre)) });
+    out.push({ col, titre, k, somme, min, max, lmin, lmax, moyenne: somme / k, pct, h, texte, sans, sansSomme: SANS_SOMME.test(titre) || (ans && k > 1 && !/\d/.test(titre)) });
   }
   return out;
 }
 const phraseCalcul = (t, r) => {
   const v = x => r.pct ? nombreFr(Math.round(x * 1e4) / 100) + ' %' : r.h ? duree(x) : nombreFr(x), c = colonne(r.col), nom = `Colonne ${c}${r.titre ? ` (${r.titre})` : ''}`;
   const oubli = r.texte.length ? ` ; attention, ${r.texte.length} case${r.texte.length > 1 ? 's' : ''} non comptée${r.texte.length > 1 ? 's' : ''}, écrite${r.texte.length > 1 ? 's' : ''} comme du texte (${r.texte.slice(0, 5).join(', ')}${r.texte.length > 5 ? '…' : ''})` : '';
+  const vides = r.sans.length ? ` ; ${r.sans.length} case${r.sans.length > 1 ? 's' : ''} sans nombre, non comptée${r.sans.length > 1 ? 's' : ''} (${r.sans.slice(0, 3).join(', ')}${r.sans.length > 3 ? '…' : ''})` : '';
   if (r.sansSomme) return `${nom} : de ${r.titre && /^\d+$/.test(String(r.min)) ? r.min : v(r.min)} à ${/^\d+$/.test(String(r.max)) ? r.max : v(r.max)}`;
-  return `${nom} : ${r.k} nombre${r.k > 1 ? 's' : ''}, ${r.pct ? '' : `total ${v(r.somme)}, `}moyenne ${r.pct || r.h ? v(r.moyenne) : v(Math.round(r.moyenne * 100) / 100)}, plus petit ${v(r.min)} (case ${c}${r.lmin}), plus grand ${v(r.max)} (case ${c}${r.lmax})${oubli}`;
+  return `${nom} : ${r.k} nombre${r.k > 1 ? 's' : ''}, ${r.pct ? '' : `total ${v(r.somme)}, `}moyenne ${r.pct || r.h ? v(r.moyenne) : v(Math.round(r.moyenne * 100) / 100)}, plus petit ${v(r.min)} (case ${c}${r.lmin}), plus grand ${v(r.max)} (case ${c}${r.lmax})${oubli}${vides}`;
 };
 export function texteCalculs(t) {
   const l = corps(t); if (l.length < 2) return '';
-  const r = calculer(t, l).slice(0, 12);
-  return r.length ? `Calculs exacts faits par Léo sur la feuille « ${t.feuille} » (lignes ${l[0].n} à ${l.at(-1).n}, ${l.length} lignes de données, lignes « Total » non comptées) :\n${r.map(x => phraseCalcul(t, x)).join('\n')}` : '';
+  const r = calculer(t, l).slice(0, 12), exclues = [...t.totaux], flou = (t.ambigus || []).filter(j => l.some(x => x.c[j])).map(j => `Colonne ${colonne(j)} : pas de calcul, car « ${l.find(x => /[.,]/.test(x.c[j]?.t || ''))?.c[j].t || ''} » peut se lire de deux façons (milliers ou virgule).`);
+  return r.length || flou.length ? `Calculs exacts faits par Léo sur la feuille « ${t.feuille} » (lignes ${l[0].n} à ${l.at(-1).n}, ${l.length} lignes de données${exclues.length ? `, sans ${exclues.length > 1 ? 'les lignes' : 'la ligne'} de total ou de moyenne ${exclues.slice(0, 6).join(', ')}${exclues.length > 6 ? '…' : ''}` : ''}) :\n${[...r.map(x => phraseCalcul(t, x)), ...flou].join('\n')}` : '';
 }
 // « Combien a vendu Awa ? » : une valeur de texte du tableau citée dans la question → les calculs sur ces lignes seulement.
 export function calculsFiltres(t, contient) {

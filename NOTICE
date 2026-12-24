@@ -104,4 +104,5 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
      Apache-2.0 : src/tiers/tesseract/
      https://github.com/naptha/tesseract.js-core
      Avec le modèle français fra.traineddata (4.0.0_best_int, du projet
-     tessdata, licence Apache-2.0 ; paquet npm @tesseract.js-data/fra).
+     tessdata, licence Apache-2.0 ; paquet npm @tesseract.js-data/fra, dont
+     l'emballage est marqué MIT).
