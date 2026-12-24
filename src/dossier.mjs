@@ -128,7 +128,7 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
     mots1 += t.length;
     for (const ph of phrases(b.texte)) {
       const p = plat(ph); rang++;
-      if (p.length < 14 || p.split(/\s+/).length < 4 || !/[a-z]{3}/.test(p) || /:$/.test(p)) continue; // « Voici les critères : » n'est pas un fait
+      if (p.length < 14 || p.split(/\s+/).length < 4 || !/[a-z]{3}/.test(p) || /[:?]$/.test(p)) continue; // « Voici les critères : », « Êtes-vous diplômé ? » : pas des faits
       const noms = paysDans(ph);
       if (noms.length >= 5) for (const c of noms) (/non elig|exclu|not elig|ne sont pas/.test(p) ? exclus : eligibles).add(c);
       else if (noms.length && /non elig|pas elig|exclu|not elig/.test(p)) for (const c of noms) exclus.add(c);
@@ -251,7 +251,7 @@ const memeJour = (a, b) => a && b && a.toISOString().slice(0, 10) === b.toISOStr
 function faireFiche(g, { ouverture, maintenant, profil, mots = [] }) {
   const officiels = g.filter(b => b.page.officiel), tete = g.find(b => b.page.officiel && !b.liste) || g.find(b => b.page.marque && !b.liste) || g.find(b => !b.liste) || g[0];
   const clarte = b => Math.min(3, b.j.size) * 10 - Math.max(0, b.nom.length - 30) / 5 + (b.page.officiel ? 4 : 0) - (b.nom.length > 100 ? 20 : 0);
-  const nom = court([...g].sort((a, b) => clarte(b) - clarte(a))[0].nom.replace(/\s*[:–-]\s*(?:postul|comment|guide|tout savoir|how to).*$/iu, ''), 90);
+  const nom = court([...g].sort((a, b) => clarte(b) - clarte(a))[0].nom.replace(/^\s*(?:faq\s*[:–-]?\s*|\d{1,2}[.)]\s+)(\S)(?=\S{2})/iu, (m, l) => l.toUpperCase()).replace(/\s*[:–-]\s*(?:postul|comment|guide|tout savoir|how to).*$/iu, ''), 90);
   const f = { nom, conditions: [], attention: [], points: [], pourToi: [], lienPage: tete.page, pagesVues: g.map(b => b.page) };
   const prendre = (k, n) => { const l = []; for (const b of [...officiels, ...g.filter(x => !x.page.officiel)]) for (const x of b.infos[k]) if (l.length < 12 && !l.some(y => proche(y.texte, x.texte))) l.push({ ...x, page: b.page, note: x.note + (b.page.officiel ? 2 : 0) }); return l.sort((a, b) => b.note - a.note).slice(0, n); };
   const manque = [];

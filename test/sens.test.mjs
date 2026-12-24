@@ -89,3 +89,8 @@ test('ce qu’on taperait dans un moteur', () => {
   assert.equal(S.sansFormule('j’ai besoin d’un plombier à Douala'), 'plombier à Douala');
   assert.equal(S.sansFormule('comment savoir si un avocat est mûr'), 'comment savoir si un avocat est mûr');
 });
+
+test('le même sens dit deux fois n’est pas un doute', () => {
+  assert.equal(S.memeSens('les offres d’études financées par des fonds publics ou privés en Belgique', 'les offres d’études financées par des fonds privés'), true);
+  assert.equal(S.memeSens('une aide pour étudier', 'le marché des actions'), false);
+});

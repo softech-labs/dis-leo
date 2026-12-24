@@ -51,6 +51,8 @@ export function doute(groupes, resultats, demande = '') {
   return b;
 }
 // Le groupe qui va avec ce que dit le cerveau (son sens, ses recherches). Il ne peut choisir qu'un sens que des pages montrent vraiment.
+// « des aides publiques ou privées » et « des aides privées » : le même sens, dit deux fois. Il n'y a pas de doute à montrer.
+export function memeSens(a, b) { const x = mots4(a), y = mots4(b); if (!x.size || !y.size) return true; return [...y].filter(m => x.has(m)).length / Math.min(x.size, y.size) >= 0.5; }
 export function groupeDe(texte, groupes) {
   const t = new Set((plat(texte).match(/[a-z]{4,}/g) || []).map(racine)); let mieux = null, note = 0;
   for (const g of groupes.slice(0, 3)) { if (g.part < 0.15) continue; const n = g.mots.filter(m => t.has(m)).length; if (n > note) { note = n; mieux = g; } }
