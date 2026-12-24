@@ -49,6 +49,10 @@ test('internet coupé puis revenu : les moteurs resservent tout de suite', async
   await assert.rejects(L.chercherLibre('x', { moteurs: m })); coupe = false;
   assert.equal((await L.chercherLibre('x', { moteurs: m })).length, 1);
 });
+test('un moteur muet alors que les autres répondent est laissé une minute : on ne l’attend pas à chaque fois', async () => {
+  const muet = { id: 'exa', nom: 'exa', vus: 0, async chercher() { this.vus++; throw new TypeError('fetch failed'); } }, m = [muet, bon('you')];
+  for (let i = 0; i < 4; i++) await L.chercherLibre('x', { moteurs: m }); assert.equal(muet.vus, 1);
+});
 test('un code secret tapé par erreur est masqué avant tout moteur, quel que soit le chemin', async t => {
   const vrai = globalThis.fetch, corps = []; t.after(() => { globalThis.fetch = vrai; });
   globalThis.fetch = async (u, o) => { corps.push(decodeURIComponent(String(u)) + String(o?.body || '')); return new Response('non', { status: 403 }); };

@@ -50,7 +50,7 @@ export const REPOS_REFUS_MS = 600_000, REPOS_PANNE_MS = 60_000;
 export function oublierRepos() { repos.clear(); tour = 0; }
 export const moteursReposes = () => LIBRES.filter(m => (repos.get(m.id) || 0) > Date.now()).map(m => m.id);
 
-async function essayer(m, q, noter) {
+async function essayer(m, q, noter, muets = []) {
   try {
     const l = (await m.chercher(q)).filter(r => /^https?:\/\//i.test(r.url)).slice(0, 12);
     noter({ moteur: m.nom, etat: l.length ? 'ok' : 'vide', n: l.length });
@@ -60,6 +60,7 @@ async function essayer(m, q, noter) {
     const refus = [401, 402, 403, 429].includes(e?.statut);
     // Pas de réponse du tout : c'est peut-être TA connexion. Le moteur n'y est pour rien, il pourra resservir dès qu'elle revient.
     if (e?.statut || /illisible|refusé/.test(e?.message)) repos.set(m.id, Date.now() + (refus ? (e.attente ? Math.min(e.attente * 1000, 3_600_000) : REPOS_REFUS_MS) : REPOS_PANNE_MS));
+    else muets.push(m.id);
     noter({ moteur: m.nom, etat: refus ? 'bloque' : 'panne', n: 0 });
     return [];
   }
@@ -69,10 +70,11 @@ async function essayer(m, q, noter) {
 // Aucun moteur n'a répondu : erreur (ce n'est pas « rien trouvé »).
 export async function chercherLibre(q, { noter = () => {}, ensemble = 2, moteurs = LIBRES } = {}) {
   const k = tour++ % moteurs.length, ordre = [...moteurs.slice(k), ...moteurs.slice(0, k)].filter(m => (repos.get(m.id) || 0) <= Date.now());
-  const file = [...ordre], lots = []; let repondu = 0;
+  const file = [...ordre], lots = [], muets = []; let repondu = 0;
   const n = x => { if (x.etat === 'ok' || x.etat === 'vide') repondu++; noter(x); };
-  await Promise.all(Array.from({ length: Math.min(ensemble, file.length) }, async () => { while (file.length) { const m = file.shift(), l = await essayer(m, q, n); if (l.length) { lots.push(l.map(r => ({ ...r, par: m.nom }))); return; } } }));
+  await Promise.all(Array.from({ length: Math.min(ensemble, file.length) }, async () => { while (file.length) { const m = file.shift(), l = await essayer(m, q, n, muets); if (l.length) { lots.push(l.map(r => ({ ...r, par: m.nom }))); return; } } }));
   if (!repondu) throw new Error('Aucun moteur de recherche n’a répondu.');
+  for (const id of muets) repos.set(id, Date.now() + REPOS_PANNE_MS); // les autres ont répondu : ta connexion marche, c'est lui qui se tait. On ne l'attend pas à chaque recherche.
   const out = []; for (let i = 0; i < 12; i++) for (const l of lots) if (l[i]) out.push(l[i]);
   return out;
 }
