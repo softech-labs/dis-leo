@@ -94,8 +94,9 @@ const Neige = (() => {
 
   // Les niveaux de dessin : on descend d'un cran si le PC peine, sans jamais remonter tout seul.
   const NIVEAUX = [{ dpr: 1.75, flocons: 1 }, { dpr: 1.25, flocons: .8 }, { dpr: 1, flocons: .6 }, { dpr: .7, flocons: .4 }];
-  function prochainNiveau(niveau, ms) { // ms = durée moyenne d'une image
-    if (niveau >= NIVEAUX.length) return niveau;
+  // cadence = durée d'une image quand c'est l'écran (ou l'économie d'énergie) qui va lentement, pas le PC.
+  function prochainNiveau(niveau, ms, cadence = 0) { // ms = durée d'une image
+    if (niveau >= NIVEAUX.length || ms < cadence * 1.25) return niveau;
     if (niveau === NIVEAUX.length - 1) return ms > 60 ? NIVEAUX.length : niveau; // dernier recours : décor immobile
     return ms > 60 ? NIVEAUX.length - 1 : ms > 24 ? niveau + 1 : niveau;
   }
@@ -226,7 +227,7 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
   let cv, gl, P = {}, forme = {}, lot, points, tex1 = null, grilles = new Map();
   let L = 0, H = 0, dpr = 1, niveau = 0, sol = null, rebords = [], textes = [], boites = [], forma = null, colonne = null;
   let reglage = { tombe: true, force: .7, vent: .2, nuit: false, reduit: false }, marche = false, raf = 0, avant = 0, temps = 0, voile = 0, nuit = 0, rafale = 0;
-  let flocons = [], poudre = [], grumeaux = [], tombes = [], bonshommes = [], moyenne = 16, rythme = [], depuis = 0, reveil = 0, glisse = 25, surNiveau = null, fixeNiveau = false;
+  let flocons = [], poudre = [], grumeaux = [], tombes = [], bonshommes = [], moyenne = 16, rythme = [], depuis = 0, cadence = 0, essai = null, dort = 0, reveil = 0, glisse = 25, surNiveau = null, fixeNiveau = false;
   const souris = { x: -1e4, y: -1e4, vx: 0, vy: 0, t: 0, dedans: false };
   const mesures = { images: 0, js: 0, debut: 0 };
 
@@ -267,13 +268,18 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
   // ---------- La page : où sont les boîtes, les textes et la place libre ----------
   // plan = { largeur, hauteur, saisie:{x,y,l,h,r}, cartes:[…], textes:[…], colonne:{x,l,bas} } (pixels, dans le cadre du canvas)
   function placer(plan) {
-    const dejaL = L, dejaH = H; L = plan.largeur; H = plan.hauteur; if (L < 50 || H < 50) return;
-    const partSol = sol ? null : .9;
+    if (!(plan.largeur >= 50 && plan.hauteur >= 50)) return;
+    const dejaL = L, dejaH = H; L = plan.largeur; H = plan.hauteur;
     if (L !== dejaL || H !== dejaH || !sol) {
-      const bande = borne(H * .2, 96, 168), profond = (bande + 34) / SIN, ancien = sol;
-      sol = new Tas({ x: -30, large: L + 60, profond, pas: 8, rangs: Math.round(profond / 8) + 1, max: 34, sol: true, pente: .5 });
-      sol.y = H - bande; sol.recul = new Float32Array(sol.nx); sol.but = new Float32Array(sol.nx); sol.reculChange = true;
-      sol.remplir(partSol ?? .9); oublier(ancien); bonshommes = []; tombes = []; grumeaux = []; reveil = temps + 2.2;
+      const bande = borne(H * .2, 96, 168), ancien = sol, meme = ancien && L === dejaL && Math.abs(bande - ancien.bande) < 30;
+      if (!meme) { // la fenêtre a changé de largeur : le sol neuf garde les traces de l'ancien
+        const profond = (bande + 34) / SIN; sol = new Tas({ x: -30, large: L + 60, profond, pas: 8, rangs: Math.round(profond / 8) + 1, max: 34, sol: true, pente: .5 });
+        sol.bande = bande; sol.recul = new Float32Array(sol.nx); sol.but = new Float32Array(sol.nx); sol.reculChange = true; sol.remplir(.9);
+        if (ancien) { for (let j = 0; j < sol.nz; j++) for (let i = 0; i < sol.nx; i++) { const x = sol.x + i * sol.dx, z = j * sol.dz; if (x <= ancien.x + ancien.large && z <= ancien.profond) sol.h[j * sol.nx + i] = ancien.hauteur(x, z); } oublier(ancien); }
+        else reveil = temps + 2.2;
+      }
+      sol.y = H - sol.bande;
+      if (ancien) { const d = (ancien === sol ? dejaH - H : dejaH - ancien.bande - sol.y) / COS; for (const b of bonshommes) { b.y = b.y.map(y => y + d); for (const q of b.parts) q.p[1] += d; } for (const o of [...tombes, ...grumeaux]) o.p[1] += d; }
       redimensionner();
     }
     // Un rebord par boîte. Une boîte qui n'a pas bougé garde sa neige.
@@ -327,6 +333,7 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
       if (t >= 1) { q.etat = 'pose'; q.r = q.plein; q.p = [b.x, b.y[i], b.z]; if (i) { b.vPenche += b.cote * .5; poudrer(b.x, b.y[i] - q.r * .8, b.z + q.r * .5, 9, 40); } else sol.poser(b.x, b.z + 4, q.r * 1.5, 9000 * b.k); }
     });
     // Il se balance quand tu le frôles.
+    if (reglage.reduit) b.penche = b.vPenche = 0;
     b.vPenche += (-b.penche * 60 - b.vPenche * 5) * dt; b.penche = borne(b.penche + b.vPenche * dt, -.22, .22);
   }
   const complet = b => b.parts.every(q => q.etat === 'pose');
@@ -361,6 +368,7 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
     poudrer(p[0], p[1], p[2], 26, r * 3.2, vx * .22, vy * .12);
   }
   function casser(b, quelle, vx, vy) {
+    if (reglage.reduit) { bonshommes = bonshommes.filter(x => x !== b); reveil = temps + 14; return; } // mouvement réduit : il disparaît d'un coup
     const objets = accessoires(b); let choc = quelle.i;
     for (const q of b.parts) { if (q.etat === 'attente') continue; const p = placePart(b, q);
       if (q.i === choc) eclater(p, q.r, vx, vy);
@@ -424,13 +432,13 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
       if (fin) sorties.push(f); }
     for (const f of sorties) if (flocons.length > n) flocons.splice(flocons.indexOf(f), 1); else nouveauFlocon(f, false);
     if (reglage.tombe && !fige()) { for (const t of rebords) t.recharger(dt, 46 / borne(reglage.force, .3, 1.2)); sol && sol.recharger(dt, 60 / borne(reglage.force, .3, 1.2)); }
-    if (sol) { let b = false; for (let i = 0; i < sol.nx; i++) { const d = sol.but[i] - sol.recul[i]; if (Math.abs(d) > .3) { sol.recul[i] += d * Math.min(1, dt * 5); b = true; } } if (b) sol.reculChange = true; }
-    for (const t of [sol, ...rebords]) if (t) t.ebouler();
+    if (sol) { let b = false; for (let i = 0; i < sol.nx; i++) { const d = sol.but[i] - sol.recul[i]; if (Math.abs(d) > .3) { sol.recul[i] += d * (reglage.reduit ? 1 : Math.min(1, dt * 5)); b = true; } } if (b) sol.reculChange = true; }
+    for (const t of [sol, ...rebords]) if (t) do t.ebouler(); while (reglage.reduit && t.agite > 0);
     // De temps en temps, un paquet trop lourd glisse tout seul de la barre.
     glisse -= dt; const barre = rebords.find(t => t.cle === 'saisie');
     if (glisse < 0 && reglage.tombe && !fige()) { glisse = hasard(22, 45); if (barre && barre.hauteur(barre.x + barre.large / 2, barre.profond / 2) > 9) { const x = barre.x + hasard(.1, .9) * barre.large, vol = racleLarge(barre, x, hasard(20, 34)); for (let i = 0; i < Math.min(9, vol / 500); i++) grumeau(x + hasard(-22, 22), -(barre.y - 7) / COS + barre.profond * SIN / COS, barre.profond + 3, hasard(-14, 14), hasard(0, 30), hasard(20, 60), hasard(1.6, 5), 1); poudrer(x, -(barre.y - 5) / COS + barre.profond * SIN / COS, barre.profond, 8, 30); } }
     // Les bonshommes se forment, l'un après l'autre, là où la place est libre.
-    if (fige()) { flocons = []; for (const p of places) if (!bonshommes.some(b => b.cote === p.cote) && temps > reveil - 2.2) nouveauBonhomme(p, true); }
+    if (fige()) { flocons = []; for (const p of places) if (!bonshommes.some(b => b.cote === p.cote) && !tombes.some(o => Math.abs(o.p[0] - p.x) < 120) && temps > reveil - 2.2) nouveauBonhomme(p, true); }
     else if (temps > reveil && !bonshommes.some(b => !complet(b))) { const p = places.find(p => !bonshommes.some(b => b.cote === p.cote) && !tombes.some(o => Math.abs(o.p[0] - p.x) < 120)); if (p) { nouveauBonhomme(p); reveil = temps + 13; } }
     for (const b of bonshommes) animerBonhomme(b, dt);
     chutes(dt);
@@ -490,17 +498,28 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
   const animee = () => (reglage.tombe && !fige()) || voile < 1 || Math.abs(nuit - (reglage.nuit ? 1 : 0)) > .01 || poudre.length || grumeaux.length || flocons.length || tombes.some(o => !o.repos || o.vie < 1.3) || [sol, ...rebords].some(t => t && (t.agite > 0 || t.change || t.reculChange)) || bonshommes.some(b => b.t < FINI + 2 || Math.abs(b.penche) + Math.abs(b.vPenche) > .002);
   function boucle(t) {
     raf = 0; if (!marche || document.hidden) return;
-    if (avant && t - avant < 13) { raf = requestAnimationFrame(boucle); return; } // jamais plus de 75 images par seconde
+    if (avant && t - avant < 11) { raf = requestAnimationFrame(boucle); return; } // jamais plus de 90 images par seconde
     const ecart = avant ? t - avant : 16, dt = borne(ecart / 1000, .001, .05); avant = t; const j0 = performance.now();
     if (reglage.reduit) { voile = 1; nuit = reglage.nuit ? 1 : 0; }
     avancer(dt); dessiner(); mesures.images++; mesures.js += performance.now() - j0;
     if (rythme.length < 240) rythme.push(ecart); // toutes les 1,5 s, on regarde l'image du milieu : un à-coup isolé ne compte pas
-    if (t - depuis > 1500 && rythme.length > 3) { moyenne = rythme.sort((a, b) => a - b)[rythme.length >> 1]; rythme = []; depuis = t; const n = fixeNiveau ? niveau : prochainNiveau(niveau, moyenne); if (n !== niveau) { niveau = n; redimensionner(); surNiveau?.(niveau); } }
+    if (t - depuis > 1500 && rythme.length > 3) { moyenne = rythme.sort((a, b) => a - b)[rythme.length >> 1]; rythme = []; depuis = t; 
+      let n = niveau;
+      if (!fixeNiveau) {
+        if (essai && moyenne > essai.ms * .85 && moyenne < 45) { cadence = moyenne; n = essai.niveau; essai = null; } // alléger n'a rien changé : c'est la cadence de l'écran, on remonte
+        else { n = prochainNiveau(niveau, moyenne, cadence); essai = n !== niveau ? { ms: moyenne, niveau } : null; }
+      }
+      if (n !== niveau) { niveau = n; redimensionner(); dessiner(); surNiveau?.(niveau); }
+    }
     if (animee()) raf = requestAnimationFrame(boucle);
-    else { avant = 0; clearTimeout(boucle.tard); const attente = tombes.length ? Math.min(...tombes.map(o => o.vie)) - 1.2 : places.length > bonshommes.length ? reveil - temps : 0; // on dort jusqu'au prochain événement
-      if (attente > 0 || places.length > bonshommes.length) boucle.tard = setTimeout(() => { if (!marche) return; const d = Math.max(0, attente); temps += d; tombes.forEach(o => o.vie -= d); reveiller(); }, Math.max(50, attente * 1000)); }
+    else { // on dort jusqu'au prochain événement : un débris qui s'efface, un bonhomme à refaire
+      avant = 0; dort = performance.now(); clearTimeout(boucle.tard); const attentes = tombes.map(o => o.vie - 1.2); if (places.length > bonshommes.length) attentes.push(reveil - temps);
+      if (attentes.length) boucle.tard = setTimeout(reveiller, Math.max(50, Math.min(...attentes) * 1000));
+    }
   }
-  function reveiller() { if (marche && !raf && !document.hidden) { avant = 0; rythme = []; depuis = performance.now(); raf = requestAnimationFrame(boucle); } }
+  // Le temps dormi compte (les débris finissent par disparaître), mais une seule fois.
+  function rattraper() { if (!dort) return; const d = Math.max(0, (performance.now() - dort) / 1000); dort = 0; temps += d; for (const o of tombes) o.vie -= d; }
+  function reveiller() { clearTimeout(boucle.tard); if (marche && !raf && !document.hidden && gl && !gl.isContextLost()) { rattraper(); avant = 0; rythme = []; depuis = performance.now(); raf = requestAnimationFrame(boucle); } }
 
   // ---------- Ce que la page utilise ----------
   // Rend false si ce navigateur ne sait pas dessiner en WebGL 2.
@@ -512,7 +531,7 @@ void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p),a;
     if (!marche) { marche = true; voile = 0; reveiller(); }
     return true;
   }
-  function arreter() { marche = false; cancelAnimationFrame(raf); raf = 0; clearTimeout(boucle.tard); souris.dedans = false; if (gl && !gl.isContextLost()) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
+  function arreter() { marche = false; dort = 0; cancelAnimationFrame(raf); raf = 0; clearTimeout(boucle.tard); souris.dedans = false; if (gl && !gl.isContextLost()) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
   function regler(o) { Object.assign(reglage, o); reveiller(); }
   function pointeur(x, y, quand = performance.now()) { if (!marche || !sol) return; curseur(x, y, quand); souris.vif = temps; }
   function sortie() { souris.dedans = false; souris.x = souris.y = -1e4; }

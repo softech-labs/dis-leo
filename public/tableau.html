@@ -1059,6 +1059,8 @@ body.neige-non #bNeige svg{opacity:.45}
 .menu-neige b{display:block;font-weight:650;line-height:1.3}
 .menu-neige small,.menu-neige p{color:var(--doux);font-size:12.5px;line-height:1.4}
 .menu-neige p{margin:4px 0 0;padding:8px 10px 4px;border-top:1px solid var(--ligne)}
+@media (max-width:1180px){body.menu-neige-ouvert #lion{opacity:0;pointer-events:none;transition:opacity .2s}}
+@media (max-width:900px){.neige-reglage{position:static}.menu-neige{right:16px;top:calc(100% - 2px)}}
 @media (prefers-reduced-motion:reduce){.neige,.panneau::before{transition:none!important}}
 /* ---- fin Neige vivante ---- */
 /* Léo : grand devant son ciel quand la discussion est vide, petit avatar dans la barre sinon, discret sur les autres pages. */
@@ -1516,12 +1518,12 @@ function appliquerTheme(){const lu=pref('leo-theme'),choix=THEMES.includes(lu)?l
   const bt=$('#theme');if(bt){const nom=Object.hasOwn(NOM_THEME,choix)?NOM_THEME[choix]:'Auto';bt.textContent=nom;bt.title='Thème : '+nom+' (cliquer pour changer)';bt.setAttribute('aria-label','Thème : '+nom);}}
 function meteo(reseau=reseauActuel){reseauActuel=reseau;const m=moment();m.noel=ilNeige(m.noel);
   const couv=reseau==='hors-ligne'?.93:reseau==='lente'?.68:.40;
-  Ciel.regler({couv,nuit:m.nuit,chaud:m.chaud,pluie:reseau==='hors-ligne'?1:0,neige:m.noel&&reseau!=='hors-ligne'?1:0,sx:m.sx,sy:m.sy});
-  const ciel=m.noel&&reseau!=='hors-ligne'?'Il neige':reseau==='hors-ligne'?'Pluie':reseau==='lente'?'Nuageux':m.nuit>.5?'Nuit étoilée':m.chaud>.5?(new Date().getHours()<12?'Lever du soleil':'Coucher du soleil'):'Ciel dégagé';
+  Ciel.regler({couv,nuit:m.nuit,chaud:m.chaud,pluie:reseau==='hors-ligne'&&!m.noel?1:0,neige:m.noel?1:0,sx:m.sx,sy:m.sy});
+  const ciel=m.noel?'Il neige':reseau==='hors-ligne'?'Pluie':reseau==='lente'?'Nuageux':m.nuit>.5?'Nuit étoilée':m.chaud>.5?(new Date().getHours()<12?'Lever du soleil':'Coucher du soleil'):'Ciel dégagé';
   const conn={bonne:'connexion stable',lente:'connexion lente',['hors-ligne']:'hors ligne, j’attends'}[reseau];
   $('#reseau').textContent=`${ciel} · ${conn}`;appliquerTheme();
   document.documentElement.dataset.meteo=reseau==='hors-ligne'?'orage':reseau==='lente'?'nuage':'clair';
-  if(typeof Gouttes!=='undefined')Gouttes.regler(reseau==='hors-ligne'?'orage':m.noel?'neige':reseau==='lente'?'nuage':'');
+  if(typeof Gouttes!=='undefined')Gouttes.regler(m.noel?'neige':reseau==='hors-ligne'?'orage':reseau==='lente'?'nuage':'');
   lion.dataset.ciel=m.nuit>.5?'nuit':m.chaud>.5?'chaud':'jour';}
 function salut(){const h=new Date().getHours();const s=$('#salut');if(!s)return;
   s.firstChild.textContent=h<5?'Bonne nuit':h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir';}
@@ -3187,7 +3189,7 @@ function neigePhrase(choix,c){if(NEIGE.ko)return'Ce navigateur ne sait pas dessi
   const t=c.temperature===null||c.temperature===undefined?'':` (${String(c.temperature).replace('-','−')} °C)`;
   if(c.etat==='inconnu')return'Météo d’Ottawa pas joignable : je suis la saison.';
   return c.etat==='neige'?`Il neige à Ottawa${t}.`:c.etat==='froid'?`Il gèle à Ottawa${t}, sans neige qui tombe : le décor reste blanc.`:`Pas de neige à Ottawa${t}.`}
-function neigeInfo(){const z=$('#neigeInfo'),choix=neigeChoix(),c=NEIGE.climat,t=neigePhrase(choix,c);z.hidden=!t&&!(NEIGE.calme&&choix!=='non');z.replaceChildren(t);
+function neigeInfo(){const z=$('#neigeInfo'),choix=neigeChoix(),c=NEIGE.climat,t=neigePhrase(choix,c),vu=JSON.stringify([choix,t,NEIGE.calme]);if(vu===NEIGE.vu)return;NEIGE.vu=vu;z.hidden=!t&&!(NEIGE.calme&&choix!=='non');z.replaceChildren(t);
   if(choix==='ottawa'&&c&&c.etat!=='inconnu'&&c.source?.lien)z.append(' Source des données : ',el('a',{href:c.source.lien,target:'_blank',rel:'noopener noreferrer'},c.source.nom),'.');
   if(NEIGE.calme&&choix!=='non')z.append((t?' ':'')+'Pour ne pas ralentir ton PC, la neige reste posée sans tomber.');
   document.querySelectorAll('#menuNeige input').forEach(i=>i.checked=i.value===choix);document.body.classList.toggle('neige-non',choix==='non')}
@@ -3211,8 +3213,9 @@ async function neigeMaj(){if(typeof Neige==='undefined')return;const choix=neige
     if(!la){if(Neige.demarrer($('#neige'),{surNiveau:n=>{NEIGE.calme=n>=Neige.calcul.NIVEAUX.length;neigeInfo()}})){document.body.classList.add('neige-la');neigePlanVu='';neigePlacer(true)}else NEIGE.ko=true}}
   else if(la){document.body.classList.remove('neige-la');setTimeout(()=>{if(!document.body.classList.contains('neige-la'))Neige.arreter()},reduit?0:750)}
   neigeInfo()}
-{const b=$('#bNeige'),m=$('#menuNeige'),fermer=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
-  b.onclick=()=>{m.hidden=!m.hidden;b.setAttribute('aria-expanded',String(!m.hidden));if(!m.hidden){neigeInfo();m.querySelector('input:checked')?.focus()}};
+{const b=$('#bNeige'),m=$('#menuNeige'),fermer=()=>{m.hidden=true;b.setAttribute('aria-expanded','false');document.body.classList.remove('menu-neige-ouvert')};
+  b.onclick=()=>{if(!m.hidden)fermer();else{m.hidden=false;b.setAttribute('aria-expanded','true');document.body.classList.add('menu-neige-ouvert');neigeInfo();m.querySelector('input:checked')?.focus()}};
+  $('.neige-reglage').addEventListener('focusout',e=>{if(e.relatedTarget&&!e.relatedTarget.closest('.neige-reglage'))fermer()});
   m.onchange=e=>{garder('leo-neige',e.target.value);neigeMaj();meteo()};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden){fermer();b.focus()}});
   document.addEventListener('pointerdown',e=>{if(!m.hidden&&!e.target.closest('.neige-reglage'))fermer()});

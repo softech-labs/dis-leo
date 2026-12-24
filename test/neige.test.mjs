@@ -46,6 +46,48 @@ test('neige : le dessin s’allège si le PC peine, et finit immobile plutôt qu
   assert.equal(prochainNiveau(0, 16), 0); assert.equal(prochainNiveau(0, 30), 1); assert.equal(prochainNiveau(0, 200), NIVEAUX.length - 1);
   assert.equal(prochainNiveau(NIVEAUX.length - 1, 40), NIVEAUX.length - 1); assert.equal(prochainNiveau(NIVEAUX.length - 1, 90), NIVEAUX.length); assert.equal(prochainNiveau(NIVEAUX.length, 500), NIVEAUX.length);
 });
+test('neige : un écran à 30 images par seconde n’est pas un PC lent', () => {
+  assert.equal(prochainNiveau(0, 33.3, 33.3), 0); assert.equal(prochainNiveau(0, 60, 33.3), 1, 'mais un vrai ralentissement compte toujours');
+});
+// Le vrai moteur, avec un faux dessin et un temps commandé à la main.
+function moteurFaux(reduit = false) {
+  let t = 1000, suite = [], minuteries = [], images = 0;
+  const gl = new Proxy({ isContextLost: () => false, getShaderParameter: () => true, getProgramParameter: () => 0, getActiveUniform: () => ({ name: 'x' }), clear: () => { images++; } }, { get: (o, k) => k in o ? o[k] : /^[A-Z]/.test(String(k)) ? 1 : () => ({}) });
+  const cv = { width: 0, height: 0, getContext: () => gl, addEventListener() {} };
+  const s = vm.createContext({ console, Math, performance: { now: () => t }, window: { devicePixelRatio: 1 }, document: { hidden: false, addEventListener() {} },
+    requestAnimationFrame: f => (suite.push(f), suite.length), cancelAnimationFrame: () => { suite = []; }, clearTimeout: id => { minuteries = minuteries.filter(m => m.id !== id); }, setTimeout: (f, ms) => { const id = Math.random(); minuteries.push({ id, f, a: t + ms }); return id; } });
+  vm.runInContext(moteur, s); const N = s.Neige; assert.equal(N.demarrer(cv), true); N.regler({ tombe: !reduit, reduit });
+  const plan = (l = 1100, h = 768) => ({ largeur: l, hauteur: h, saisie: { x: (l - 760) / 2, y: h - 79, l: 760, h: 62, r: 24 }, cartes: [], textes: [], colonne: { x: (l - 760) / 2, l: 760, bas: 500 } });
+  N.placer(plan());
+  const passer = (sec, pas = 16.7) => { const fin = t + sec * 1000; while (t < fin) { t += pas; for (const m of minuteries.filter(m => m.a <= t)) { minuteries = minuteries.filter(x => x !== m); m.f(); } const q = suite; suite = []; for (const f of q) f(t); } };
+  return { N, plan, passer, get images() { return images; }, get maintenant() { return t; } };
+}
+const casser = (m, b) => { const [x, y] = b.ecran[0]; for (let i = 0; i <= 6; i++) m.N.pointeur(x - 60 + i * 20, y, m.maintenant + i * 16); };
+test('neige : deux bonshommes se forment, un coup de curseur en casse un, il se refait', () => {
+  const m = moteurFaux(); m.passer(27); assert.equal(m.N.etat().bonshommes.filter(b => b.complet).length, 2);
+  casser(m, m.N.etat().bonshommes[0]); assert.equal(m.N.etat().bonshommes.length, 1); assert.ok(m.N.etat().grumeaux > 5);
+  m.passer(45); assert.equal(m.N.etat().bonshommes.length, 2);
+});
+test('neige : changer la taille de la fenêtre garde les bonshommes et la neige', () => {
+  const m = moteurFaux(); m.passer(27); const v = m.N.etat().tas[0].volume;
+  m.N.placer(m.plan(1100, 700)); assert.equal(m.N.etat().bonshommes.length, 2); m.N.placer(m.plan(1300, 700)); assert.equal(m.N.etat().bonshommes.length, 2);
+  m.N.placer(m.plan(0, 0)); m.passer(1); assert.equal(m.N.etat().bonshommes.length, 2); assert.ok(m.N.etat().tas[0].volume > v * .9);
+  for (const b of m.N.etat().bonshommes) assert.ok(b.ecran[0][1] > 540 && b.ecran[0][1] < 690, 'toujours posé sur le sol');
+});
+test('neige : à 30 ou 80 images par seconde le dessin reste net ; un PC lent finit immobile', () => {
+  for (const pas of [33.4, 12.5, 16.7, 8.33]) { const m = moteurFaux(); m.passer(14, pas); assert.equal(m.N.etat().niveau, 0, pas + ' ms'); }
+  const lent = moteurFaux(); lent.passer(12, 200); assert.equal(lent.N.etat().niveau, NIVEAUX.length); assert.equal(lent.N.etat().flocons, 0); assert.equal(lent.N.etat().boucle, false);
+});
+test('neige : mouvement réduit, rien ne vole et la boucle s’arrête', () => {
+  const m = moteurFaux(true); m.passer(3); const e = m.N.etat(); assert.equal(e.flocons, 0); assert.equal(e.boucle, false); assert.equal(e.bonshommes.length, 2);
+  casser(m, e.bonshommes[0]); m.passer(.2); assert.equal(m.N.etat().boucle, false); assert.equal(m.N.etat().grumeaux, 0); assert.equal(m.N.etat().bonshommes.length, 1);
+  const n = m.images; m.passer(8); assert.ok(m.images - n < 5, 'il dort');
+});
+test('neige : le temps dormi ne compte qu’une fois', () => {
+  const m = moteurFaux(true); m.passer(3); m.N.regler({}); m.passer(.02); const t0 = m.maintenant, a = m.N.etat().temps; casser(m, m.N.etat().bonshommes[0]);
+  for (let i = 0; i < 40; i++) { m.passer(.5); m.N.regler({}); } const reel = (m.maintenant - t0) / 1000, ecoule = m.N.etat().temps - a;
+  assert.ok(ecoule <= reel + .5, `${ecoule} s comptées pour ${reel} s`);
+});
 test('neige : le moteur ne parle à aucun site', () => assert.doesNotMatch(moteur, /fetch\(|XMLHttpRequest|WebSocket|https?:\/\//));
 
 // ---------- Le climat ----------
@@ -102,6 +144,7 @@ test('page : la phrase dit le temps à Ottawa et la source', () => {
   assert.match(p.neigePhrase('ottawa', { etat: 'inconnu' }), /pas joignable/); assert.equal(p.neigePhrase('non', { etat: 'neige' }), ''); assert.match(bloc, /Source des données/);
 });
 test('page : la neige ne prend jamais un clic et reste derrière les panneaux', () => {
+  assert.match(html, /const ciel=m\.noel\?'Il neige'/, 'jamais « Pluie » au menu quand il neige à l’accueil');
   const css = html.slice(html.indexOf('/* ---- Neige vivante (dessinée'), html.indexOf('/* ---- fin Neige vivante ---- */'));
   assert.match(css, /\.neige\{[^}]*pointer-events:none/); assert.match(css, /\.neige\{[^}]*z-index:2/); assert.match(html, /<canvas class="neige" id="neige" aria-hidden="true">/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.neige/); assert.match(bloc, /reduit\}/); assert.doesNotMatch(bloc, /innerHTML|preventDefault/);
