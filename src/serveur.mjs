@@ -200,9 +200,13 @@ STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accu
 // instance : la fiche de cette copie de Léo (version, date, dossier, empreinte… voir releve.mjs), donnée par bin/leo.mjs.
 // surArret : appelé quand Léo a été éteint par POST /api/arreter (bin/leo.mjs y termine le programme).
 export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = routines, instance = null, surArret = null } = {}) {
-  if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
-  // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
-  const arreterVitrine = avecVitrine ? vitrine.demarrerVitrine() : () => {};
+  // Les routines et la vitrine ne démarrent qu'une fois le port à nous : jamais deux Léo qui préparent les mêmes rappels.
+  let arreterVitrine = () => {};
+  const auTravail = () => {
+    if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
+    // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
+    if (avecVitrine) arreterVitrine = vitrine.demarrerVitrine();
+  };
   const jeton = randomBytes(24).toString('hex');
   const cle = cleMcp();
   const sessionMcp = creerSession();
@@ -212,13 +216,15 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   let eteint = false;
   const srv = createServer(async (req, res) => {
     const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
+    let travail = null;
     try {
       const u = new URL(req.url, 'http://127.0.0.1');
       if (eteint) { res.setHeader('Connection', 'close'); return json(503, { erreur: 'Léo s’éteint.' }); }
       const porteMcp = u.pathname === '/mcp' || u.pathname.startsWith('/mcp/');
       if (!porteMcp && !demandeLocale(req)) return json(403, { erreur: 'Le tableau de Léo ne s’ouvre que sur ce PC.' });
-      const travail = nomDemande(req.method, u.pathname);
-      if (travail) { demandes.set(req, travail); res.once('close', () => demandes.delete(req)); }
+      // Noté jusqu'à la fin du travail, même si la page est fermée entre-temps ; un envoi interrompu, lui, ne compte plus.
+      travail = nomDemande(req.method, u.pathname);
+      if (travail) { demandes.set(req, travail); req.once('close', () => { if (!req.complete) demandes.delete(req); }); }
       if (req.method === 'GET' && u.pathname === '/') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' blob:" });
         return res.end(readFileSync(PAGE, 'utf8').replace('__JETON__', jeton));
@@ -308,7 +314,8 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         const occupe = await occupations(demandes.values());
         if (occupe.length && !force) return json(409, { occupe });
         eteint = true;
-        res.once('close', () => { eteindre(occupe.length > 0); });
+        // Même si celui qui demande est déjà parti : on s'éteint, sinon Léo garderait le port sans plus répondre.
+        if (res.destroyed) eteindre(occupe.length > 0); else res.once('close', () => { eteindre(occupe.length > 0); });
         res.setHeader('Connection', 'close');
         return json(200, { ok: true });
       }
@@ -409,7 +416,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
       // Seulement les vraies pannes : pas les erreurs de saisie prévues (« Projet introuvable. »…).
       if (estPanne(e)) noterErreur('serveur', e, { details: { methode: req.method, route: String(req.url || '').split('?')[0].slice(0, 120) } });
       return json(400, { erreur: String(e.message || e) });
-    }
+    } finally { if (travail) demandes.delete(req); }
   });
   // Un suivi en direct ne se termine jamais tout seul : à l'arrêt du serveur, on les ferme pour que srv.close() aboutisse.
   const fermerServeur = srv.close.bind(srv);
@@ -426,5 +433,5 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
   // Corbeille des fichiers : ce qui y dort depuis plus de 30 jours part pour de bon (aussi à chaque ouverture de la corbeille).
   import('./artefacts.mjs').then(m => m.purger()).catch(() => { /* on réessaiera au prochain démarrage */ });
-  return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
+  return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => { auTravail(); ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` }); }); });
 }

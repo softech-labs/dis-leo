@@ -21,48 +21,64 @@ async function ouvrirPage(url) {
   if (!(await ouvrir(url)).ouvert) console.log(`Je n’ai pas pu ouvrir ton navigateur : copie cette adresse : ${url}`);
 }
 
+// La commande à taper, avec le port quand ce n'est pas celui d'habitude.
+const commande = (port, cmd) => port === 4747 ? cmd : process.platform === 'win32' ? `$env:PORT=${port}; ${cmd}` : `PORT=${port} ${cmd}`;
+
 // « leo tableau » : ouvre toujours la version qu'on vient de lancer (voir src/releve.mjs).
 async function tableau(port) {
   const R = await import('../src/releve.mjs');
-  const moi = R.fiche();
+  const moi = R.fiche(), adresse = `http://127.0.0.1:${port}`;
+  // Léo ne s'ouvre pas : on dit pourquoi, aussi dans une page quand il a été lancé par l'icône (sans fenêtre).
+  const renoncer = async (page, titre, lignes) => {
+    console.log([titre, ...lignes].join('\n  - '));
+    if (!page && process.env.MANDAT_OUVRIR && !sansNavigateur) { page = await R.pageAttente(); await ouvrirPage(page.url); }
+    if (page) await Promise.race([page.finir({ titre, lignes, fin: true }, 20000), new Promise(r => setTimeout(r, 20000))]);
+    process.exit(1);
+  };
   for (let essai = 1; ; essai++) {
     const p = await R.prendreLaPlace({ port, moi, dire: t => console.log(t), ouvrir: sansNavigateur ? null : ouvrirPage });
-    const adresse = `http://127.0.0.1:${port}`;
-    // La page d'attente, si elle est ouverte, part toute seule sur Léo : pas besoin d'un deuxième onglet.
-    const montrer = async () => { if (p.page) { p.page.dire({ url: adresse }); p.page.fermer(); } else await ouvrirPage(adresse); };
-    const lue = () => p.page && new Promise(r => setTimeout(r, 3000)); // le temps que la page d'attente lise la nouvelle
-    if (p.etat === 'deja') { console.log(`Léo tourne déjà, dans cette même version (${R.decrire(moi)}) : ${adresse}`); await montrer(); return lue(); }
-    if (p.etat === 'abandon') { console.log('L’ancien Léo tourne toujours : je n’ai rien ouvert. Éteins-le, puis relance Léo.'); await lue(); process.exit(1); }
+    if (p.etat === 'deja') {
+      console.log(`Léo tourne déjà, dans cette même version (${R.decrire(moi)}) : ${adresse}`);
+      // La page d'attente, si elle est ouverte, part toute seule sur Léo : pas besoin d'un deuxième onglet.
+      if (p.page) return Promise.race([p.page.finir({ url: adresse }, 90000), new Promise(r => setTimeout(r, 90000))]).then(() => {});
+      return ouvrirPage(adresse);
+    }
+    if (p.etat === 'abandon') return renoncer(p.page, 'L’ancien Léo tourne toujours : je n’ai rien ouvert.', ['Éteins-le, puis relance Léo.']);
+    if (p.etat === 'muet') return renoncer(p.page, `Quelque chose tient la place de Léo (le port ${port}) mais ne répond pas : peut-être un ancien Léo bloqué.`, ['Redémarre ton PC, puis relance Léo.']);
     if (p.etat === 'libre') {
       try {
         (await import('../src/journal.mjs')).brancherProcessus(); // les pannes imprévues vont dans le journal
         const remplace = p.remplace ? { version: p.remplace.version, date: p.remplace.date, plusRecente: R.plusRecente(p.remplace, moi) } : null;
         const { url } = await demarrer({ port, instance: { ...moi, remplace }, surArret: () => { console.log('Léo est éteint.'); process.exit(0); } });
-        console.log(`Tableau ouvert : ${url} (${R.decrire(moi)}). Pour éteindre Léo : leo arreter`);
+        console.log(`Tableau ouvert : ${url} (${R.decrire(moi)}). Pour éteindre Léo : ${commande(port, 'leo arreter')}`);
         if (remplace?.plusRecente) console.log(`Attention : le Léo que je viens de remplacer était plus récent (${R.decrire(p.remplace)}).`);
-        if (p.page || p.remplace || process.env.MANDAT_OUVRIR) await montrer();
+        if (p.page) p.page.finir({ url: adresse });
+        else if (p.remplace || process.env.MANDAT_OUVRIR) await ouvrirPage(adresse);
         return;
       } catch (e) {
         if (e.code !== 'EADDRINUSE') throw e;
-        if (essai < 4) { p.page?.fermer(0); continue; } // un autre Léo a démarré au même moment : on regarde à nouveau qui est là
+        if (essai < 4) { p.page?.finir({ titre: 'Léo arrive…', fin: true }, 1000); continue; } // un autre Léo a démarré au même moment : on regarde à nouveau qui est là
       }
     }
-    const astuce = process.platform === 'win32' ? '$env:PORT=4748; leo tableau' : 'PORT=4748 leo tableau';
-    console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : ${astuce}`);
-    process.exit(1);
+    return renoncer(p.page, `Le port ${port} est pris par un autre programme.`, [`Lance Léo sur un autre port : ${commande(4748, 'leo tableau')}`]);
   }
 }
 
 // « leo arreter » : éteint Léo pour de vrai (fermer la page ne suffit pas).
 async function arreter(port, force) {
   const R = await import('../src/releve.mjs');
-  const vu = await R.quiRepond(port);
-  if (!vu?.leo) { console.log(vu?.muet ? 'Léo ne répond pas pour l’instant : réessaie dans un moment.' : 'Léo est déjà éteint.'); process.exitCode = vu?.muet ? 1 : 0; return; }
-  const r = await R.eteindreLeo(port, vu, { force });
-  if (r.etat === 'arrete') return console.log(`Léo est éteint (${R.decrire(vu.fiche)}). Pour le rallumer : l’icône « Dis Léo » ou leo tableau`);
-  process.exitCode = 1;
-  if (r.etat === 'occupe') console.log(`Léo travaille encore : ${r.occupe.join(' ; ')}.\nAttends qu’il finisse, ou coupe ce travail avec : leo arreter --maintenant`);
-  else console.log(`Je n’ai pas le droit d’éteindre ce Léo : il a sûrement été lancé en administrateur.\n${R.etapesRefus(r.pid).map(e => '  - ' + e).join('\n')}`);
+  for (let essai = 1; ; essai++) {
+    const vu = await R.quiRepond(port);
+    if (!vu?.leo && !vu?.muet) return console.log(`Aucun Léo n’est allumé sur le port ${port}.`);
+    const r = vu.leo ? await R.eteindreLeo(port, vu, { force }) : { etat: 'change' };
+    if (r.etat === 'arrete') return console.log(`Léo est éteint (${R.decrire(vu.fiche)}). Pour le rallumer : l’icône « Dis Léo » ou leo tableau`);
+    if (r.etat === 'change' && essai < 4) { await new Promise(ok => setTimeout(ok, 1000)); continue; }
+    process.exitCode = 1;
+    if (r.etat === 'occupe') console.log(`Léo travaille encore : ${r.occupe.join(' ; ')}.\nAttends qu’il finisse, ou coupe ce travail avec : ${commande(port, 'leo arreter --maintenant')}`);
+    else if (r.etat === 'change') console.log('Léo ne répond pas pour l’instant. Réessaie dans un moment ; si ça recommence, redémarre ton PC.');
+    else console.log(`Je n’ai pas le droit d’éteindre ce Léo : il a sûrement été lancé en administrateur.\n${R.etapesRefus(r.pid).map(e => '  - ' + e).join('\n')}`);
+    return;
+  }
 }
 
 const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.

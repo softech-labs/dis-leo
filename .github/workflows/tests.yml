@@ -212,10 +212,16 @@ jobs:
           Set-Content $ancien "require('http').createServer((q, r) => { if (q.url !== '/') { r.writeHead(404, { 'Content-Type': 'application/json' }); return r.end('{}'); } r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end('<title>Dis L\u00e9o</title><script>const JETON=\'' + 'a'.repeat(48) + '\';</script>'); }).listen(4747, '127.0.0.1');" -Encoding ASCII
           $admin = Start-Process $nodeExe -ArgumentList ('"' + $ancien + '"') -WindowStyle Hidden -PassThru
           Start-Sleep -Seconds 2
-          $journal = Join-Path $env:RUNNER_TEMP 'releve-sans-droits.txt'
-          $cmd = Join-Path $env:RUNNER_TEMP 'sans-droits.cmd'
+          $public = Join-Path $env:PUBLIC 'disleo-ci'
+          New-Item -ItemType Directory -Force $public, $env:DISLEO_DIR | Out-Null
+          icacls $public /grant '*S-1-1-0:(OI)(CI)F' /T /Q | Out-Null
+          icacls $env:DISLEO_DIR /grant '*S-1-1-0:(OI)(CI)F' /T /Q | Out-Null
+          icacls $dossier /grant '*S-1-1-0:(OI)(CI)RX' /T /Q | Out-Null
+          $journal = Join-Path $public 'releve-sans-droits.txt'
+          $cmd = Join-Path $public 'sans-droits.cmd'
           Set-Content $cmd "@echo off`r`nset MANDAT_SANS_NAVIGATEUR=1`r`nset MANDAT_RESEAU=hors-ligne`r`nset DISLEO_DIR=$env:DISLEO_DIR`r`n`"$nodeExe`" `"$app\bin\leo.mjs`" tableau > `"$journal`" 2>&1" -Encoding ASCII
           runas /trustlevel:0x20000 "cmd /c $cmd"
+          Write-Host "runas : code $LASTEXITCODE"
           $texte = ''
           for ($i = 0; $i -lt 60 -and $texte -notmatch 'Stop-Process -Id|Tableau ouvert'; $i++) { Start-Sleep -Milliseconds 500; if (Test-Path $journal) { $texte = [string](Get-Content $journal -Raw -Encoding UTF8) } }
           Write-Host "Leo sans droits dit :`n$texte"

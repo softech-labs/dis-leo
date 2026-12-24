@@ -3744,16 +3744,17 @@ function avisPlusAncienne(i,r,cle){const win=/Win/i.test(navigator.platform||nav
 // Un autre Léo a pris la place : cette page est l'ancienne. Elle se recharge seule, sauf si un texte est commencé.
 function pagePerimee(){if(PERIMEE)return;PERIMEE=true;
   let recent=false;try{recent=Date.now()-Number(sessionStorage.getItem('leo-recharge')||0)<30000;sessionStorage.setItem('leo-recharge',String(Date.now()))}catch{recent=true}
-  const enTrain=[...document.querySelectorAll('textarea,input:not([type]),input[type=text]')].some(x=>!x.readOnly&&x.value.trim());
+  $('.leo-eteint')?.remove();
+  const enTrain=[...document.querySelectorAll('textarea,input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range])')].some(x=>!x.readOnly&&x.value&&x.value!==x.defaultValue);
   if(!enTrain&&!recent){location.reload();return}
   avisLeo(el('b',{},'Léo a redémarré'),el('p',{},'Cette page montre l’ancienne version. Copie ton texte si tu en as commencé un, puis recharge.'),el('div',{},el('button',{type:'button',class:'vert',onclick:()=>location.reload()},'Recharger la page')))}
 function eteindreLeo(){const force=!!eteindreLeo.occupe,b=el('button',{type:'button',class:'vert'},force?'Couper et éteindre':'Éteindre');
-  const a=avisLeo(el('b',{},force?'Léo travaille encore':'Éteindre Léo ?'),el('p',{},force?'Si tu l’éteins maintenant, ceci sera coupé :':'Tes discussions sont gardées. Tes routines et tes rappels attendront que tu le rallumes.'),
+  const a=avisLeo(el('b',{},force?'Léo travaille encore':'Éteindre Léo ?'),el('p',{},force?'Si tu l’éteins maintenant, ceci sera coupé :':'Tes discussions sont gardées. Tes rappels attendront que tu le rallumes ; une routine prévue pendant ce temps peut être sautée.'),
     force?el('ul',{},...eteindreLeo.occupe.map(x=>el('li',{},x))):'',el('div',{},b,el('button',{type:'button',onclick:()=>a.remove()},force?'Laisser finir':'Annuler')));
   eteindreLeo.occupe=null;b.focus();
   b.onclick=async()=>{b.disabled=true;let r=null;try{r=await api('arreter',{force})}catch{}
     if(r?.occupe){eteindreLeo.occupe=r.occupe;eteindreLeo();return}
-    if(!r?.ok){a.replaceChildren(el('b',{},'Léo n’a pas pu s’éteindre'),el('p',{},'Dans PowerShell ou un terminal, tape : leo arreter'),el('div',{},el('button',{type:'button',onclick:()=>a.remove()},'Fermer')));return}
+    if(!r?.ok){a.replaceChildren(el('b',{},'Léo n’a pas pu s’éteindre'),el('p',{},'Dans PowerShell ou un terminal, tape : '+(location.port==='4747'?'':/Win/i.test(navigator.platform)?'$env:PORT='+location.port+'; ':'PORT='+location.port+' ')+'leo arreter'),el('div',{},el('button',{type:'button',onclick:()=>a.remove()},'Fermer')));return}
     a.remove();const e=el('div',{class:'leo-eteint',role:'status'},el('div',{},el('h1',{},'Léo est éteint'),el('p',{},'Tu peux fermer cette page. Pour le rallumer : l’icône « Dis Léo », ou la commande leo tableau.')));document.body.append(e)}}
 $('#bEteindre').onclick=()=>eteindreLeo();
 lireInstance();

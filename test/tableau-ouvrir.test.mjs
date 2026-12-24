@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, existsSync, readFileSync, rmSync, chmodSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, existsSync, readFileSync, realpathSync, rmSync, chmodSync, cpSync } from 'node:fs';
 import { join, dirname, delimiter } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ const lances = [];
 let TMP, COPIE;
 
 before(() => {
-  TMP = mkdtempSync(join(tmpdir(), 'leo-releve-'));
+  TMP = realpathSync(mkdtempSync(join(tmpdir(), 'leo-releve-'))); // sur Mac, le dossier temporaire est un lien
   if (!windows) for (const nom of ['open', 'xdg-open']) {
     const f = join(TMP, nom);
     writeFileSync(f, '#!/bin/sh\nprintf "%s" "$1" > "$LEO_TEMOIN"\n');
@@ -88,7 +88,7 @@ test('un autre Léo tourne : la version lancée prend sa place, l’ancien s’�
   assert.equal(await neuf.fin, 0);
   const rien = leo(RACINE, port, ['arreter']);
   assert.equal(await rien.fin, 0);
-  assert.match(rien.sortie(), /déjà éteint/);
+  assert.match(rien.sortie(), /Aucun Léo n’est allumé sur le port \d+/);
 });
 
 // Un Léo d'avant la relève : même page (titre et jeton), mais aucune route pour l'éteindre.
@@ -117,6 +117,52 @@ test('un Léo d’avant cette version (sans route d’arrêt) : arrêté par son
   assert.equal(voisin.p.exitCode, null, 'l’autre programme node tourne toujours');
   assert.equal(voisin.p.signalCode, null);
   assert.equal((await (await session(port)).instance()).pid, neuf.p.pid);
+});
+
+test('double-clic sur l’icône : deux lancements en même temps, un seul Léo reste et il n’est pas arrêté par l’autre', { timeout: 120000 }, async () => {
+  const port = await portLibre();
+  const vieux = await ancien(port);
+  const deux = [leo(RACINE, port), leo(RACINE, port)];
+  await jusqua(() => deux.some(l => /Léo tourne déjà/.test(l.sortie())) && deux.some(l => /Tableau ouvert/.test(l.sortie())), () => deux.map(l => l.sortie()).join('\n--\n'));
+  assert.ok(await vieux.fin);
+  const gagnant = deux.find(l => /Tableau ouvert/.test(l.sortie()));
+  await attendre(1500);
+  assert.equal(gagnant.p.exitCode, null, gagnant.sortie()); assert.equal(gagnant.p.signalCode, null);
+  assert.equal((await (await session(port)).instance()).pid, gagnant.p.pid);
+  for (const l of deux) assert.doesNotMatch(l.sortie(), /administrateur/);
+});
+
+test('le numéro trouvé n’est plus celui de ce Léo : on n’arrête personne', { timeout: 60000 }, async () => {
+  const R = await import('../src/releve.mjs');
+  const port = await portLibre(), l = await ancien(port), vu = await R.quiRepond(port); let arrets = 0;
+  // Pendant qu'on cherchait son numéro, un autre Léo a pris la place : le jeton n'est plus le même.
+  const r = await R.eteindreLeo(port, { ...vu, jeton: 'b'.repeat(48) }, { programme: async (_, voulu) => { if (voulu) arrets++; return { etat: 'trouve', pid: l.p.pid }; } });
+  assert.deepEqual([r.etat, arrets], ['change', 0]);
+});
+
+test('missions d’un ancien Léo : lues dans le journal du bureau, sans croire une mission oubliée', async () => {
+  const { missionsOuvertes } = await import('../src/releve.mjs');
+  const t = new Date(1e12).toISOString(), vieux = new Date(1e12 - 2 * 3_600_000).toISOString();
+  assert.deepEqual(missionsOuvertes([
+    { n: 4, t, quoi: 'claude-debut', mission: 'c', texte: 'Corriger' }, { n: 1, t: vieux, quoi: 'mission-debut', mission: 'z', texte: 'Coupée avant' },
+    { n: 2, t, quoi: 'mission-debut', mission: 'a', texte: 'Devis' }, { n: 3, t, quoi: 'mission-fin', mission: 'a' }], 1e12), ['mission de Claude Code : Corriger']);
+  assert.deepEqual(missionsOuvertes(undefined), []);
+});
+
+test('page fermée pendant une action : elle compte encore comme un travail, et un envoi interrompu ne bloque pas', { timeout: 60000 }, async () => {
+  const { demarrer } = await import('../src/serveur.mjs');
+  const { srv, url, jeton } = await demarrer({ port: 0, routines: false });
+  const occupe = async () => (await (await fetch(url + '/api/instance', { headers: { 'x-mandat': jeton } })).json()).occupe;
+  try {
+    // Un envoi jamais terminé (corps promis, pas envoyé) : compté tant qu'il est là, oublié dès qu'il est coupé.
+    const { request } = await import('node:http');
+    const q = request(url + '/api/discuter', { method: 'POST', headers: { 'x-mandat': jeton, 'Content-Length': 50 } }); q.on('error', () => {}); q.write('{');
+    await jusqua(async () => (await occupe()).includes('Léo écrit une réponse'), 'compté', 5000);
+    q.destroy();
+    await jusqua(async () => !(await occupe()).length, 'oublié', 5000);
+    const code = readFileSync(join(RACINE, 'src', 'serveur.mjs'), 'utf8');
+    assert.ok(code.includes('finally { if (travail) demandes.delete(req); }'), 'une action commencée compte jusqu’à sa vraie fin');
+  } finally { srv.close(); srv.closeAllConnections(); }
 });
 
 test('un ancien Léo qui travaille : rien n’est coupé, on le dit, puis la place est prise à la fin du travail', { timeout: 120000 }, async () => {
@@ -191,7 +237,7 @@ test('arrêt refusé (Léo lancé en administrateur) : l’ancien n’est pas ou
   const R = await import('../src/releve.mjs');
   const port = await portLibre(), vieux = await ancien(port), dits = [], pages = [];
   let essais = 0;
-  const attente = R.prendreLaPlace({ port, moi: { empreinte: 'neuf', donnees: 'd' }, pas: 100, dire: t => dits.push(t), ouvrir: async u => { pages.push(u); }, tuer: async () => { essais++; return { etat: 'refus', pid: vieux.p.pid }; } });
+  const attente = R.prendreLaPlace({ port, moi: { empreinte: 'neuf', donnees: 'd' }, pas: 100, dire: t => dits.push(t), ouvrir: async u => { pages.push(u); }, programme: async (_, voulu) => { if (voulu) essais++; return { etat: voulu ? 'refus' : 'trouve', pid: vieux.p.pid }; } });
   await jusqua(() => dits.length, 'le message');
   assert.match(dits[0], /pas le droit de l’arrêter/); assert.match(dits[0], new RegExp(`${windows ? 'Stop-Process -Id' : 'sudo kill'} ${vieux.p.pid}`));
   assert.equal(pages.length, 1); assert.notEqual(new URL(pages[0]).port, String(port), 'la page ouverte n’est pas l’ancien Léo');
@@ -202,7 +248,7 @@ test('arrêt refusé (Léo lancé en administrateur) : l’ancien n’est pas ou
   assert.match(etat.titre, /ne veut pas s’éteindre/); assert.ok(etat.lignes.some(l => l.includes(String(vieux.p.pid))));
   await attendre(500); assert.equal(essais, 1, 'un seul essai : on n’insiste pas'); assert.equal(dits.length, 1, 'dit une seule fois');
   vieux.p.kill('SIGKILL');
-  const r = await attente; assert.equal(r.etat, 'libre'); r.page.fermer(0);
+  const r = await attente; assert.equal(r.etat, 'libre'); r.page.finir({ fin: true }, 1);
   assert.deepEqual(R.etapesRefus(12, 'win32').at(-1), 'Tape cette commande, puis Entrée : Stop-Process -Id 12 -Force');
 });
 
@@ -214,7 +260,7 @@ test('« Passer maintenant » coupe le travail et prend la place', { timeout: 60
   const j = /J='([0-9a-f]{48})'/.exec(await (await fetch(url)).text())[1];
   await attendre(400); assert.equal(vieux.p.exitCode, null, 'pas coupé sans ton clic');
   await fetch(url + 'maintenant', { method: 'POST', headers: { 'x-mandat': j } });
-  const r = await attente; assert.equal(r.etat, 'libre'); r.page.fermer(0);
+  const r = await attente; assert.equal(r.etat, 'libre'); r.page.finir({ fin: true }, 1);
   assert.ok(await vieux.fin);
 });
 
