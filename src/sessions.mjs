@@ -10,11 +10,12 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { dossier } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { normaliser } from './comprendre.mjs';
+import { dossierSain, toutesFiches } from './dossier.mjs';
 import { MAX_SOURCES_ACTU, imageSure, noterImage } from './sources.mjs';
 
 const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
 const lire = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
-const ecrire = (f, v) => { writeFileSync(f + '.tmp', JSON.stringify(v, null, 1)); renameSync(f + '.tmp', f); };
+const ecrire = (f, v) => { const t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(v, null, 1)); renameSync(t, f); };
 const INDEX = () => join(rep(), 'index.json');
 const fichier = id => { if (!/^[\w-]{6,40}$/.test(String(id))) throw new Error('Session inconnue.'); return join(rep(), id + '.json'); };
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -41,7 +42,7 @@ export function lireSession(id) {
   const f = fichier(id); if (!existsSync(f)) throw new Error('Cette discussion n’existe plus.');
   const s = lire(f, null);
   // Les images d'aperçu des sources de cette discussion redeviennent montrables (route /api/apercu, liste blanche).
-  for (const m of s?.messages || []) for (const x of m?.sources || []) if (x?.image) noterImage(x.image);
+  for (const m of s?.messages || []) for (const x of [...(m?.sources || []), ...(m?.dossier?.sources || []), ...toutesFiches(m?.dossier)]) if (x?.image) noterImage(x.image);
   return s;
 }
 export function activer(id) { const s = lireSession(id); const i = index(); i.courante = s.id; sauverIndex(i); return s; }
@@ -98,6 +99,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };
   // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), 5 au plus (une réponse d'actualité en cite 5), pour les revoir au rechargement.
   if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES_ACTU).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80), ...(imageSure(x.image) ? { image: imageSure(x.image) } : {}) }));
+  // Le dossier d'une recherche approfondie : borné et nettoyé (dossierSain), pour le revoir au rechargement.
+  if (extra.dossier) { const d = dossierSain(extra.dossier); if (d?.groupes.length) m.dossier = d; }
   // Séance 29 : une réponse tirée d'un document (prive), les lignes du document montrées dessous, et où il a été lu.
   if (extra.prive) m.prive = true;
   if (Array.isArray(extra.extraits) && extra.extraits.length) m.extraits = extra.extraits.slice(0, 6).map(x => ({ doc: court(String(x.doc || ''), 120), lieu: court(String(x.lieu || ''), 160), texte: court(masquer(String(x.texte || '')), 240), ...(x.chemin ? { chemin: String(x.chemin) } : {}), ...(Number(x.page) ? { page: Number(x.page) } : {}) }));

@@ -117,6 +117,7 @@ function ouvrirFlux(req, res, u, flux) {
 // contrôle d'hôte que /api/discuter, mais la réponse arrive en Server-Sent Events :
 //   event: etape    data: {"id":"web","texte":"Je cherche sur le web…","etat":"en-cours"|"fait"}  (même id = même ligne)
 //   event: morceau  data: {"texte":"…"}   (phrases entières, déjà nettoyées : clés masquées, liens et lignes d'outils retirés)
+//   event: dossier  data: le dossier d'une recherche approfondie (dossier.mjs), renvoyé en entier à chaque enrichissement
 //   event: efface   data: {}              (le cerveau recommence : la page efface le texte reçu jusque-là)
 //   event: fin      data: <exactement le JSON que /api/discuter aurait renvoyé> (la page l'affiche À LA PLACE du texte en flux)
 //   event: erreur   data: {"erreur":"…"}
@@ -160,6 +161,7 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
     signal: ctrl.signal,
     surEtape: e => ecrire(evenement('etape', e)),
     surMorceau: t => { texteEnvoye = true; ecrire(evenement('morceau', { texte: t })); },
+    surDossier: d => ecrire(evenement('dossier', d)),
     surEfface: () => { texteEnvoye = false; ecrire(evenement('efface', {})); },
   };
   try {
@@ -180,7 +182,7 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
 }
 
 // Images d'aperçu : seulement celles des sources gardées par Léo (liste blanche de sources.mjs).
-// Cache : 60 au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
+// Cache : 60 images et 20 Mo au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
 const apercus = new Map();
 async function apercu(url) {
   if (!url || url.length > 2000) return null;
@@ -191,10 +193,12 @@ async function apercu(url) {
   let img = null;
   try { img = await S.lireImage(url); } catch { img = null; }
   apercus.set(url, { img, t: Date.now() });
-  if (apercus.size > 60) apercus.delete(apercus.keys().next().value);
+  let poids = 0; for (const x of apercus.values()) poids += x.img?.octets?.length || 0;
+  for (const [u, x] of apercus) { if (apercus.size <= 60 && poids <= 20_000_000) break; poids -= x.img?.octets?.length || 0; apercus.delete(u); }
   return img;
 }
 
+STATIQUES['/dossier.js'] = 'text/javascript; charset=utf-8'; // le dossier d'une recherche approfondie
 STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
 
 // instance : la fiche de cette copie de Léo (version, date, dossier, empreinte… voir releve.mjs), donnée par bin/leo.mjs.
@@ -296,7 +300,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         return createReadStream(p).pipe(res);
       }
       // Image d'aperçu d'une source (actualité) : Léo la lit lui-même avec le garde-fou réseau (le site de l'image ne voit pas
-      // ton navigateur), puis la renvoie telle quelle. Seulement une vraie image (JPEG, PNG, GIF, WebP, AVIF), 300 Ko au plus.
+      // ton navigateur), puis la renvoie telle quelle. Seulement une vraie image (JPEG, PNG, GIF, WebP, AVIF), 900 Ko au plus.
       if (req.method === 'GET' && u.pathname === '/api/apercu') {
         if (u.searchParams.get('j') !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
         const img = await apercu(u.searchParams.get('u') || '');

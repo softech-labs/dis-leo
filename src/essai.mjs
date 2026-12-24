@@ -64,6 +64,7 @@ export function decider({ url, methode = 'GET', entetes = {} } = {}, { bases = [
   if (h === 'lite.duckduckgo.com' && m === 'POST' && chemin === '/lite') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'fr.wikipedia.org' && m === 'GET' && chemin === '/w/api.php') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'api.search.brave.com' && m === 'GET' && chemin === '/res/v1/web/search') return { ok: true, type: 'recherche', raison: '' };
+  if (h === 'ollama.com' && m === 'POST' && chemin === '/api/web_search') return { ok: true, type: 'recherche', raison: '' };
   if (m === 'GET' && ((h === 'www.gstatic.com' && chemin === '/generate_204') || (h === 'cloudflare.com' && chemin === '/cdn-cgi/trace'))) return { ok: true, type: 'sonde', raison: '' };
   // 3. Tout le reste : seulement LIRE une page publique.
   if (nomLocal(h)) return { ok: false, type: 'bloque', raison: 'ton ordinateur ou ton réseau local' };
@@ -79,7 +80,7 @@ export function decider({ url, methode = 'GET', entetes = {} } = {}, { bases = [
 // La même règle pour une connexion brute (net.Socket) : on ne connaît que l'hôte et la porte.
 // Permis : les cerveaux (hôte et porte de leur adresse), les services de cerveau, de recherche et de sonde (porte 443),
 // et les sites publics en 80 ou 443 que decider laisserait lire. Bloqués : courriel, tubes locaux, tout le reste.
-const SERVICES_PERMIS = new Set(['api.cloudflare.com', 'html.duckduckgo.com', 'lite.duckduckgo.com', 'api.search.brave.com', 'www.gstatic.com', 'cloudflare.com']);
+const SERVICES_PERMIS = new Set(['api.cloudflare.com', 'html.duckduckgo.com', 'lite.duckduckgo.com', 'api.search.brave.com', 'ollama.com', 'www.gstatic.com', 'cloudflare.com']);
 export function deciderConnexion({ hote, port, chemin } = {}, { bases = [] } = {}) {
   if (chemin) return { ok: false, type: 'bloque', raison: 'connexion locale (tube)' };
   const h = String(hote || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');

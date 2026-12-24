@@ -436,7 +436,7 @@ test('correction 6 : entrées bornées avant reunir(), erreurs séparées (400 i
   assert.ok(!texte.data.points.includes('Point loin'));
   assert.deepEqual((await appel(async () => ({ sujet: { piege: 1 }, points: 'Un\nDeux' }))).data.points, ['Un', 'Deux']);
   assert.deepEqual(await appel(async () => { throw new SyntaxError('Unexpected token'); }), { code: 400, data: { erreur: 'Demande illisible.' } });
-  mkdirSync(ici('reunions.json.tmp')); // l'écriture de reunions.json échoue : panne pendant la réunion
+  mkdirSync(ici(`reunions.json.${process.pid}.tmp`)); // l'écriture de reunions.json échoue : panne pendant la réunion
   try { assert.deepEqual(await appel(async () => ({})), { code: 500, data: { erreur: 'La réunion n’a pas pu se tenir.' } }); }
-  finally { rmSync(ici('reunions.json.tmp'), { recursive: true, force: true }); }
+  finally { rmSync(ici(`reunions.json.${process.pid}.tmp`), { recursive: true, force: true }); }
 });
