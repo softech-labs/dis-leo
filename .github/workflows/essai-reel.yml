@@ -51,4 +51,5 @@ jobs:
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          node scripts/essai-reel.mjs
+          if (Test-Path scripts/essai-cerveau.mjs) { node scripts/essai-cerveau.mjs }
+          if ('${{ github.event.head_commit.message }}' -notmatch 'cerveau seul') { node scripts/essai-reel.mjs }
