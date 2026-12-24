@@ -1,7 +1,8 @@
 // Routes de l'écran Paramètres, des Projets, des Artefacts, des Skills et des Connecteurs.
 import { config, lireJson, ecrireJson } from './store.mjs';
 
-export async function router(req, u, json, corps) {
+// brut(code, entetes, texte) : une réponse qui n'est pas du JSON (téléchargement d'un artefact).
+export async function router(req, u, json, corps, brut = null) {
   const p = u.pathname, m = req.method, morceaux = p.split('/').slice(2); // ['parametres'] …
   const [zone, id, action] = morceaux;
   try {
@@ -148,6 +149,39 @@ export async function router(req, u, json, corps) {
     // ---------- Artefacts ----------
     if (zone === 'artefacts') {
       const A = await import('./artefacts.mjs');
+      // Étape 3 de « Léo collègue » : les fichiers d'une discussion, la recherche, la corbeille. Erreurs : textes fixes.
+      const FIXES = ['Artefact inconnu.', 'Artefact introuvable.', 'Discussion inconnue.', 'Donne un titre.', 'Titre trop long : 80 caractères au plus.',
+        'Projet introuvable.', 'Cet artefact n’est pas dans la corbeille.', 'Cet artefact est déjà revenu.'];
+      const erreur = x => json(400, { erreur: FIXES.includes(x?.message) ? x.message : 'Demande illisible.' });
+      const lireCorps = async () => { try { const b = await corps(req); return b && typeof b === 'object' ? b : {}; } catch { throw new Error('Demande illisible.'); } };
+      try {
+        if (!id && m === 'GET') {
+          const session = u.searchParams.get('session') || undefined, q = (u.searchParams.get('q') || '').slice(0, 200), projet = u.searchParams.get('projet') || undefined;
+          const fichiers = A.liste({ session, q, projet }); return json(200, { fichiers, compte: fichiers.length });
+        }
+        if (id === 'corbeille' && !action && m === 'GET') { const fichiers = A.corbeille(); return json(200, { fichiers, compte: fichiers.length }); }
+        if (id && action === 'renommer' && m === 'POST') { const b = await lireCorps(); return json(200, A.renommer(id, b.titre)); }
+        if (id && action === 'epingler' && m === 'POST') { const b = await lireCorps(); return json(200, A.epingler(id, b.epingle === true)); }
+        if (id && action === 'projet' && m === 'POST') { const b = await lireCorps(); return json(200, A.mettreDansProjet(id, b.projet ?? null)); }
+        if (id && action === 'supprimer' && m === 'POST') {
+          const b = await lireCorps(); A.lire(id);
+          if (b.confirme !== true) return json(400, { erreur: 'Confirme d’abord la suppression.' });
+          return json(200, A.supprimer(id));
+        }
+        if (id && action === 'restaurer' && m === 'POST') return json(200, A.restaurer(id));
+        // Téléchargement : toujours en pièce jointe, une page HTML n'est jamais affichée ici (text/plain + nosniff).
+        if (id && action === 'telecharger' && m === 'GET') {
+          const a = A.lire(id), v = u.searchParams.get('version');
+          const n = v == null || v === '' ? a.versions.length : /^\d{1,4}$/.test(v) ? Number(v) : NaN;
+          if (!(n >= 1 && n <= a.versions.length)) return json(400, { erreur: 'Version introuvable.' });
+          const nom = A.nomFichier(a), ascii = nom.replace(/[^\x20-\x7e]|["\\;]/g, '_');
+          const entetes = { 'Content-Type': a.type === 'html' ? 'text/plain; charset=utf-8' : 'text/markdown; charset=utf-8',
+            'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(nom)}`,
+            'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'no-store' };
+          if (!brut) return json(500, { erreur: 'Téléchargement impossible.' });
+          return brut(200, entetes, a.versions[n - 1].contenu);
+        }
+      } catch (x) { return erreur(x); }
       if (id && !action && m === 'GET') return json(200, A.lire(id));
       if (id && action === 'enregistrer' && m === 'POST') {
         const a = A.lire(id), b = await corps(req);
