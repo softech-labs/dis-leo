@@ -25,9 +25,10 @@ test('sources : repères uniques, bloc dans la discussion, CSS dans la feuille d
 
 test('sources : r.sources passe à dire(), et les messages relus gardent leurs sources', () => {
   // Séance 26 : dire() reçoit aussi la carte de la bulle (r.carteBulle), après les sources.
-  assert.ok(html.includes('await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);'));
+  // Étape 2 « Léo collègue » : en 8e, la bulle déjà remplie en direct (flux.bulle), sinon undefined.
+  assert.ok(html.includes('await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);'));
   assert.ok(html.includes("async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){"));
-  assert.ok(html.includes("const bl=bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);"), 'sources posées après l’écriture du texte');
+  assert.ok(html.includes("const bl=bulleFlux||bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);"), 'sources posées après l’écriture du texte');
   const am = html.slice(html.indexOf('function afficherMessage('), html.indexOf('async function ouvrirSession('));
   assert.ok(am.includes('poserSources(b,m.sources)'), 'historique : sources du message stocké');
 });

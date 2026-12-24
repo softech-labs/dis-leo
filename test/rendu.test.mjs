@@ -38,6 +38,7 @@ class Noeud {
   get textContent() { return this._texte + this.childNodes.map(c => c.textContent).join(''); }
   tous() { const o = []; const f = n => { for (const c of n.childNodes) { o.push(c); f(c); } }; f(this); return o; }
   par(tag) { return this.tous().filter(n => n.tag === tag); }
+  querySelector(s) { assert.ok(/^\.[\w-]+$/.test(s), `sélecteur non pris en charge : ${s}`); return this.parClasse(s.slice(1))[0] || null; }
   parClasse(c) { return this.tous().filter(n => n._cls.has(c)); }
 }
 const document = { createElement: t => new Noeud(t), createElementNS: (ns, t) => new Noeud(t, ns), createTextNode: t => { const n = new Noeud('#text'); n._texte = String(t); return n; } };
@@ -133,6 +134,29 @@ test('markdown : renvois [1] repérés, puis reliés aux sources (http seulement
   assert.equal(apres[2].tag, 'span', 'source inconnue : texte');
 });
 
+test('markdown : texte piégé de 60 000 caractères analysé en moins de 200 ms (pas de retour arrière catastrophique)', () => {
+  // Avant : « *a » répété 20 000 fois prenait 1,5 s (chaque « * » sans fermeture relisait tout le reste).
+  const pieges = [' *a', ' _a', '__a ', '**a ', '~~a ', '`a', '``a`', '[a](', '[a](b', 'https://a.b/ ', '*a**b~~c`d_e', '\\*a'];
+  for (const p of pieges) {
+    const t = p.repeat(Math.ceil(60000 / p.length)).slice(0, 60000);
+    const d = performance.now();
+    md(t);
+    const ms = performance.now() - d;
+    assert.ok(ms < 200, `« ${p} » × ${t.length} : ${ms.toFixed(0)} ms`);
+  }
+});
+
+test('markdown : cas limites du lecteur en ligne (mêmes résultats qu’avant)', () => {
+  const p = t => md(t).children[0];
+  assert.equal(p('a__b__').par('em')[0].textContent, 'b', '« __ » collé à un mot : pas de gras, puis _b_ en italique (comme avant)');
+  assert.equal(p('x ``a` y').par('code')[0].textContent, 'a', 'suite de ` coupée : le code prend la bonne longueur');
+  assert.equal(p('``un ` dedans``').par('code')[0].textContent, 'un ` dedans');
+  assert.equal(p('***a***').par('strong')[0].textContent, '*a');
+  assert.equal(p('*pas fermé').textContent, '*pas fermé');
+  assert.equal(p('\\*pas italique*').par('em').length, 0, 'étoile échappée');
+  assert.equal(p('a * b * c').par('em').length, 0, 'étoiles entourées d’espaces : du texte');
+});
+
 test('markdown en direct : le texte qui grossit garde les blocs déjà finis (pas de clignotement)', () => {
   const b = new Noeud('div');
   R.rendreMarkdown('# Titre\n\nPremier paragraphe.\n\nDeu', b, { enDirect: true });
@@ -175,11 +199,8 @@ test('rendreEnDirect : vider() (événement « efface ») repart d’une bulle v
   assert.equal(b.textContent, 'Deuxième essai.');
 });
 
-test('page : l’événement « efface » du serveur vide la bulle en direct', () => {
-  assert.match(html, /\['etape','morceau','efface','fin','erreur'\]/);
-  assert.match(html, /ev==='efface'\)\{texte='';u\.direct\.vider\(\)\}/);
-});
-
+// Gardé sur le texte du code : vérifier que le serveur sert /rendu.js demanderait de le démarrer, et src/ appartient
+// à une autre tâche. Note : HEAD /rendu.js répond 404 (dépend du serveur, pas de cette page).
 test('serveur : /rendu.js est bien servi', () => {
   assert.match(lire('src/serveur.mjs'), /'\/rendu\.js': 'text\/javascript; charset=utf-8'/);
 });
@@ -306,34 +327,62 @@ test('flux : rendre false arrête la lecture et ferme le lecteur', async () => {
 });
 
 // ---------- tableau.html : envoyer() lit le vrai flux, ou repart par l'ancien chemin ----------
-function pageEnvoi({ fetch, api = async () => ({ texte: 'Ancien chemin.', humeur: 'content' }) }) {
-  const journal = { api: [], dire: [], fetch: [], humeurs: [] };
+// Le vrai code de la page (el, bulle, parler, dire si demandé, le bloc du flux, envoyer) est exécuté dans node:vm.
+function pageEnvoi({ fetch, api = async () => ({ texte: 'Ancien chemin.', humeur: 'content' }), vraiDire = false }) {
+  const journal = { api: [], dire: [], fetch: [], humeurs: [], modes: [], voix: [] };
   const fil = new Noeud('div');
   Object.assign(fil, { scrollTop: 0, scrollHeight: 100, clientHeight: 100 });
   const champ = { value: '', textContent: '' };
   const lion = new Noeud('div'), bouche = new Noeud('path');
   const ctx = vm.createContext({
-    document, URL, TextDecoder, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Object, Array, String, console,
+    document, URL, TextDecoder, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, Promise, JSON, Object, Array, String, Math, console,
     navigator: { clipboard: { writeText: async () => {} } },
     fil, lion, bouche, reduit: true, JETON: 'jeton-test', BOUCHES: ['a', 'b', 'c', 'd', 'e'], VOY: /a/, VOY2: /e/, VOY3: /o/,
     enAttenteJointes: () => [], joints: [], bullePieces() {}, masquer: t => t, $: () => champ, viderJointes() {},
     humeur: h => journal.humeurs.push(h), travailEnCours: () => () => { journal.fini = (journal.fini || 0) + 1; }, SESSION: null, garder() {}, rafraichir: async () => {},
-    afficherFichiers() {}, afficherSessionsTrouvees() {}, carteArtefact() {}, ouvrirArtefact() {}, mode() {}, illus: () => null, formulaire() {}, chantier() {}, reglerMode() {}, figerCartesBulle() {},
-    dire: async (...a) => { journal.dire.push(a); },
+    afficherFichiers() {}, afficherSessionsTrouvees() {}, carteArtefact() {}, ouvrirArtefact() {}, mode() {}, illus: () => null, formulaire() {}, chantier() {},
+    reglerMode: m => journal.modes.push(m), figerCartesBulle() {},
+    parlerLeo: t => journal.voix.push(t), poserSources() {}, poserCarteBulle: () => null, pucesRestantes: c => c, puceVoirCarte: () => true, montrer() {},
     api: async (c, corps) => { journal.api.push([c, corps]); return api(c, corps); },
     fetch: async (url, o) => { journal.fetch.push([url, o]); return fetch(url, o); },
   });
   vm.runInContext(RENDU, ctx);
-  vm.runInContext([ligne('function el('), entre('function bulle(qui,texte', '\nasync function dire('),
+  vm.runInContext([ligne('function el('), entre('function parler(el,texte){', '\n// La météo de Léo'), entre('function bulle(qui,texte', '\nasync function dire('),
+    vraiDire ? entre('async function dire(', '\nasync function envoyer(') : '',
     entre('/* ---- Léo collègue étape 2 : réponses vivantes ---- */', '/* ---- fin Léo collègue étape 2 ---- */'),
     entre('async function envoyer(', '/* ================= SESSIONS DE DISCUSSION'), 'globalThis.envoyer=envoyer;globalThis.bulle=bulle;'].join('\n'), ctx);
-  return Object.assign(ctx, { journal });
+  if (vraiDire) vm.runInContext('globalThis.vraiDire=dire;', ctx);
+  ctx.dire = async (...a) => { journal.dire.push(a); if (vraiDire) return ctx.vraiDire(...a); };
+  return Object.assign(ctx, { journal, champ });
 }
-const reponseFlux = (paquets, opts = {}) => async (url, o) => ({ ok: true, status: 200, headers: { get: k => (k.toLowerCase() === 'content-type' ? 'text/event-stream; charset=utf-8' : null) }, body: { getReader: () => (opts.lecteur ? opts.lecteur(o) : lecteur(paquets)) } });
+const enTete = { get: k => (k.toLowerCase() === 'content-type' ? 'text/event-stream; charset=utf-8' : null) };
+const reponseFlux = (paquets, opts = {}) => async (url, o) => ({ ok: true, status: 200, headers: enTete, body: { getReader: () => (opts.lecteur ? opts.lecteur(o) : lecteur(paquets)) } });
 const ev = (nom, d) => `event: ${nom}\ndata: ${JSON.stringify(d)}\n\n`;
+const bulleLion = P => P.fil.children.find(n => n.classList.contains('lion'));
+// Lecteur qui donne ses paquets puis attend : on le libère à la main (fin, coupure) ou avec le bouton Arrêter.
+function lecteurEnAttente(paquets) {
+  const l = paquets.map(p => enc.encode(p));
+  let lacher, attente;
+  const pret = new Promise(r => { attente = r; });
+  return {
+    pret, // résolu quand tous les paquets sont lus
+    lecteur: o => ({
+      async read() {
+        if (l.length) return { done: false, value: l.shift() };
+        attente();
+        return new Promise((oui, non) => {
+          lacher = x => (x instanceof Error ? non(x) : oui(x ? { done: false, value: enc.encode(x) } : { done: true }));
+          o.signal.addEventListener('abort', () => non(Object.assign(new Error('arrêté'), { name: 'AbortError' })));
+        });
+      },
+      async cancel() {},
+    }),
+    lacher: x => lacher(x),
+  };
+}
 
-test('envoyer() : étape → morceaux → fin ; le texte officiel de « fin » remplace le texte en flux', async () => {
-  const fin = { texte: 'Voici **le vrai** texte [1].', humeur: 'joie', sources: [{ n: 1, url: 'https://a.org', titre: 'A' }], choix: ['Explique plus simplement'] };
+test('envoyer() : étape → morceaux → fin ; le texte officiel de « fin » remplace le texte en flux, dans la même bulle', async () => {
+  const fin = { texte: 'Voici **le vrai** texte [1].', humeur: 'joie', mode: 'rechercher', sources: [{ n: 1, url: 'https://a.org', titre: 'A' }], choix: ['Explique plus simplement'] };
   const P = pageEnvoi({ fetch: reponseFlux([': ping\n\n', ev('etape', { texte: 'Je cherche sur le web…', etat: 'en-cours' }), ev('etape', { texte: 'J’ai lu 5 pages', etat: 'fait' }), ev('morceau', { texte: 'Voici ' }), ev('morceau', { texte: 'le brouillon' }), ev('fin', fin)]) });
   assert.equal(await P.envoyer('Quoi de neuf en bourse ?'), true);
   assert.equal(P.journal.api.length, 0, 'pas d’ancien chemin quand le flux marche');
@@ -343,73 +392,224 @@ test('envoyer() : étape → morceaux → fin ; le texte officiel de « fin » r
   assert.equal(o.headers['x-mandat'], 'jeton-test', 'même jeton que api()');
   assert.equal(JSON.parse(o.body).message, 'Quoi de neuf en bourse ?');
   assert.ok(o.signal, 'coupable par le bouton Arrêter');
+  const b = bulleLion(P);
   assert.deepEqual(P.journal.dire[0].slice(0, 7), [fin.texte, 'joie', undefined, fin.choix, undefined, fin.sources, undefined], 'dire() reçoit le JSON de « fin »');
+  assert.equal(P.journal.dire[0][7], b, 'la bulle du flux est passée à dire() (pas de variable globale)');
+  assert.deepEqual(P.journal.modes, ['rechercher'], 'le mode vient du moteur');
   const etapes = P.fil.parClasse('etapes-leo')[0];
   assert.ok(etapes.classList.contains('replie'), 'les étapes se sont repliées');
   assert.equal(etapes.parClasse('etapes-resume')[0].textContent, '1 étape ✓');
-  const b = P.fil.children.find(n => n.classList.contains('lion'));
   assert.equal(P.fil.children.find(n => n.classList.contains('moi')).textContent, 'Quoi de neuf en bourse ?', 'ta bulle d’abord');
   assert.equal(b.textContent, 'Voici le brouillon', 'le flux a rempli la bulle');
   assert.equal(b.dataset.flux, 'fini');
-  assert.equal(P.bulle('lion'), b, 'dire() reprend la même bulle (pas de seconde bulle)');
-  assert.equal(P.bulle.attente, null);
+  assert.notEqual(P.bulle('lion'), b, 'bulle() ne rend plus jamais la bulle d’un autre');
+  assert.equal(P.bulle.attente, undefined, 'plus de bulle.attente');
   assert.equal(P.fil.parClasse('flux-stop').length, 0, 'le bouton Arrêter disparaît à la fin');
   assert.ok(P.journal.fini >= 1, '« Léo réfléchit… » enlevé');
 });
 
-test('envoyer() : route absente (404) ou réseau coupé avant le 1er événement → ancien chemin api(\'discuter\')', async () => {
-  for (const fetch of [async () => ({ ok: false, status: 404, headers: { get: () => 'application/json' } }), async () => { throw new TypeError('réseau'); },
-    async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, body: {} }), reponseFlux([': ping\n\n'])]) {
+test('envoyer() : avec le vrai dire(), le texte officiel s’écrit dans la bulle du flux (markdown), sans seconde bulle', async () => {
+  const P = pageEnvoi({ vraiDire: true, fetch: reponseFlux([ev('morceau', { texte: 'brouillon' }), ev('fin', { texte: 'Le **vrai** texte, assez long pour avoir Copier.', choix: ['Encore'] })]) });
+  await P.envoyer('Salut');
+  const lions = P.fil.parClasse('lion');
+  assert.equal(lions.length, 1, 'une seule bulle de Léo');
+  assert.equal(lions[0].par('strong')[0].textContent, 'vrai');
+  assert.equal(lions[0].dataset.flux, undefined, 'parler() a repris la bulle tout de suite');
+  assert.ok(!lions[0].classList.contains('en-flux'));
+  const ba = P.fil.parClasse('actions-leo')[0] || P.fil.children.find(n => n.par('button').some(x => x.textContent === 'Copier'));
+  assert.ok(ba, 'barre Copier posée');
+  assert.ok(ba.par('button').some(x => x.textContent === 'Encore'), 'les puces vont dans la barre, après Copier');
+});
+
+test('envoyer() : le flux n’a pas démarré (404, 429, réseau, pas text/event-stream) → ancien chemin api(\'discuter\')', async () => {
+  for (const fetch of [async () => ({ ok: false, status: 404, headers: { get: () => 'application/json' } }), async () => ({ ok: false, status: 429, headers: { get: () => 'application/json' } }),
+    async () => { throw new TypeError('réseau'); }, async () => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, body: {} })]) {
     const P = pageEnvoi({ fetch });
     assert.equal(await P.envoyer('Bonjour'), true);
     assert.equal(P.journal.api.length, 1);
     assert.equal(P.journal.api[0][0], 'discuter');
     assert.equal(P.journal.dire[0][0], 'Ancien chemin.');
+    assert.equal(P.journal.dire[0][7], undefined, 'pas de bulle de flux');
     assert.equal(P.fil.parClasse('lion').length, 0, 'aucune bulle de flux laissée');
   }
   const Q = pageEnvoi({ fetch: async () => ({ ok: false, status: 404, headers: { get: () => '' } }), api: async () => { throw new Error('moteur éteint'); } });
   assert.equal(await Q.envoyer('Bonjour'), false, 'les deux chemins en panne : rien n’est parti');
 });
 
-test('envoyer() : événement « erreur » → message d’erreur, rien n’est parti', async () => {
-  const P = pageEnvoi({ fetch: reponseFlux([ev('etape', { texte: 'Je réfléchis', etat: 'en-cours' }), ev('erreur', { erreur: 'Le cerveau ne répond pas.' })]) });
+test('envoyer() : flux ouvert (200 text/event-stream) puis coupé sans « fin » → JAMAIS de second envoi', async () => {
+  // Rien reçu (seulement un ping), ou un début de réponse : la question est déjà chez le serveur.
+  for (const paquets of [[': ping\n\n'], [], [ev('etape', { texte: 'Je cherche', etat: 'en-cours' }), ev('morceau', { texte: 'Texte piégé venu d’une page web' })]]) {
+    const P = pageEnvoi({ fetch: reponseFlux(paquets) });
+    assert.equal(await P.envoyer('Bonjour'), true, 'le message est parti (le serveur l’a reçu)');
+    assert.equal(P.journal.api.length, 0, 'pas de double envoi');
+    assert.equal(P.journal.fetch.length, 1);
+    assert.equal(P.journal.dire[0][0], 'La connexion s’est coupée. Regarde l’historique avant de redemander.');
+    assert.equal(P.journal.dire[0][1], 'desole');
+    assert.deepEqual(P.journal.modes, [], 'réponse fabriquée par la page : la pastille de mode ne bouge pas');
+    const b = bulleLion(P);
+    if (b) { assert.equal(b.textContent, '', 'le texte non vérifié est retiré de la bulle'); assert.equal(P.journal.dire[0][7], b); }
+    else assert.equal(P.journal.dire[0][7], undefined, 'rien d’affiché : dire() fera sa bulle');
+  }
+});
+
+test('envoyer() : événement « erreur » → seulement le message d’erreur (texte reçu retiré), rien n’est parti', async () => {
+  const P = pageEnvoi({ fetch: reponseFlux([ev('etape', { texte: 'Je réfléchis', etat: 'en-cours' }), ev('morceau', { texte: 'Début pas vérifié' }), ev('erreur', { erreur: 'Le cerveau ne répond pas.' })]) });
   assert.equal(await P.envoyer('Salut'), false);
   assert.equal(P.journal.api.length, 0, 'pas de double envoi après un début de flux');
   assert.equal(P.journal.dire[0][0], 'Le cerveau ne répond pas.');
   assert.equal(P.journal.dire[0][1], 'desole');
+  assert.equal(bulleLion(P).textContent, '', 'le début non vérifié a disparu');
+  assert.deepEqual(P.journal.modes, []);
 });
 
-test('envoyer() : le bouton Arrêter coupe le flux et garde ce qui est déjà écrit', async () => {
-  let cliquer;
-  const lent = o => {
-    const paquets = [enc.encode(ev('morceau', { texte: 'Début de réponse' }))];
-    return { async read() {
-      if (paquets.length) return { done: false, value: paquets.shift() };
-      return new Promise((_, non) => { o.signal.addEventListener('abort', () => non(Object.assign(new Error('arrêté'), { name: 'AbortError' }))); cliquer(); });
-    }, async cancel() {} };
-  };
-  const P = pageEnvoi({ fetch: reponseFlux(null, { lecteur: lent }) });
-  cliquer = () => { const stop = P.fil.parClasse('flux-stop')[0]; assert.equal(stop.textContent, 'Arrêter'); stop.onclick(); };
-  assert.equal(await P.envoyer('Raconte'), true);
+test('envoyer() : Arrêter coupe le flux, retire le texte non vérifié, « D’accord, j’arrête. », mode inchangé', async () => {
+  const L = lecteurEnAttente([ev('morceau', { texte: 'Début de réponse (action annulée)' })]);
+  const P = pageEnvoi({ fetch: reponseFlux(null, { lecteur: L.lecteur }) });
+  const envoi = P.envoyer('Raconte');
+  await L.pret;
+  const stop = P.fil.parClasse('flux-stop')[0];
+  assert.equal(stop.textContent, 'Arrêter');
+  stop.onclick();
+  assert.equal(await envoi, true);
   assert.equal(P.journal.api.length, 0);
-  assert.match(P.journal.dire[0][0], /^Début de réponse\n\n_\(Arrêté à ta demande\.\)_$/);
+  assert.equal(P.journal.dire[0][0], 'D’accord, j’arrête.');
+  assert.equal(bulleLion(P).textContent, '');
+  assert.equal(P.journal.dire[0][7], bulleLion(P));
+  assert.deepEqual(P.journal.modes, [], 'pas de reglerMode : la pastille ne repasse pas à « normal »');
   assert.equal(P.fil.parClasse('flux-stop').length, 0);
 });
 
-test('tableau.html : parler() ne refait pas de faux streaming sur une bulle venue du flux ; historique et dire() en markdown sûr', () => {
-  const p = entre('function parler(el,texte){', '\n// La météo de Léo');
-  assert.ok(p.includes("if(el.dataset&&el.dataset.flux==='fini'){") && p.includes('return Promise.resolve()}'), 'bulle du flux : texte officiel tout de suite');
-  assert.ok(p.includes("if(md)rendreMarkdown(texte.slice(0,i),el,{enDirect:i<texte.length});else el.textContent=texte.slice(0,i);"), 'sans flux : markdown pendant l’écriture, texte brut si rendu.js manque');
-  const am = entre('function afficherMessage(', 'async function ouvrirSession(');
-  assert.ok(am.includes("if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);poserSources(b,m.sources);"));
-  const d = entre('async function dire(', 'async function envoyer(');
-  assert.ok(d.includes("const ba=typeof barreActions==='function'?barreActions(texte||''):null;") && d.includes('(ba||fil).appendChild(b)'), 'Copier puis les puces');
-  assert.ok(entre('function relierRenvois(', '\n// Le temps').includes("if(b.classList?.contains('md')&&typeof relierRenvoisMd==='function'){relierRenvoisMd(b,par);return}"));
-  const bloc = entre('/* ---- Léo collègue étape 2 : réponses vivantes ---- */', '/* ---- fin Léo collègue étape 2 ---- */');
-  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(bloc.split('\n').filter(l => !l.trim().startsWith('//')).join('\n')));
-  assert.ok(bloc.includes('rep.body.getReader()') && !bloc.includes('EventSource'), 'lecture par getReader()');
+test('envoyer() : « efface » vide la bulle, le texte repart de zéro', async () => {
+  const L = lecteurEnAttente([ev('morceau', { texte: 'Premier essai' }), ev('efface', {}), ev('morceau', { texte: 'Second essai' })]);
+  const P = pageEnvoi({ fetch: reponseFlux(null, { lecteur: L.lecteur }) });
+  const envoi = P.envoyer('Salut');
+  await L.pret;
+  await new Promise(r => setTimeout(r, 30)); // une image : la bulle se dessine
+  assert.equal(bulleLion(P).textContent, 'Second essai');
+  L.lacher(ev('fin', { texte: 'Second essai.' }));
+  await envoi;
+  assert.equal(P.journal.dire[0][0], 'Second essai.');
 });
 
+test('envoyer() : pendant un flux, un 2e message attend dans la saisie ; une routine ne prend pas la bulle', async () => {
+  const L = lecteurEnAttente([ev('morceau', { texte: 'Je rédige' })]);
+  const P = pageEnvoi({ vraiDire: true, fetch: reponseFlux(null, { lecteur: L.lecteur }) });
+  const envoi = P.envoyer('Premier');
+  await L.pret;
+  const b = bulleLion(P);
+  P.champ.value = 'Deuxième question';
+  assert.equal(await P.envoyer('Deuxième question'), false, 'le 2e message ne part pas pendant le direct');
+  assert.equal(P.champ.value, 'Deuxième question', 'il reste dans la saisie');
+  assert.equal(P.journal.fetch.length, 1, 'aucune 2e requête');
+  assert.equal(P.fil.parClasse('moi').length, 1, 'pas de 2e bulle « moi »');
+  assert.ok(P.fil.parClasse('flux-stop')[0].classList.contains('flux-attends'), 'le bouton Arrêter se signale');
+  // Notification de routine pendant le direct : dire() sans bulle de flux → sa propre bulle.
+  await P.dire('Léo a fait ta routine.', 'joie');
+  const routine = P.fil.parClasse('lion').find(n => n !== b);
+  assert.ok(routine, 'la routine a sa bulle');
+  assert.equal(routine.textContent, 'Léo a fait ta routine.');
+  L.lacher(ev('fin', { texte: 'Réponse au premier.' }));
+  assert.equal(await envoi, true);
+  assert.equal(b.textContent, 'Réponse au premier.', 'le texte officiel va dans SA bulle');
+  assert.equal(routine.textContent, 'Léo a fait ta routine.', 'la bulle de la routine est intacte');
+  // Le direct est fini : on peut renvoyer.
+  P.fetch = reponseFlux([ev('fin', { texte: 'Réponse au deuxième.' })]);
+  assert.equal(await P.envoyer('Deuxième question'), true);
+});
+
+// ---------- parler() : l'ancien chemin (routines, relance, réponse sans flux) ----------
+function pageParler({ md = true, reduit = false } = {}) {
+  const minuteries = [], dessins = [];
+  const fil = new Noeud('div');
+  const ctx = vm.createContext({
+    document, fil, lion: new Noeud('div'), bouche: new Noeud('path'), reduit, BOUCHES: ['a', 'b', 'c', 'd', 'e'], VOY: /a/, VOY2: /e/, VOY3: /o/, humeur() {}, Promise, Math,
+    setInterval: f => { minuteries.push(f); return minuteries.length; }, clearInterval: id => { minuteries[id - 1] = null; },
+  });
+  if (md) ctx.rendreMarkdown = (t, el, o) => { dessins.push([t, !!o?.enDirect]); R.rendreMarkdown(t, el, o); };
+  vm.runInContext(entre('function parler(el,texte){', '\n// La météo de Léo') + '\nglobalThis.parler=parler;', ctx);
+  const tourner = () => { let n = 0; while (minuteries.some(Boolean) && n < 100000) { minuteries.forEach(f => f && f()); n++; } return n; };
+  return { ctx, dessins, tourner };
+}
+
+test('parler() : le markdown se redessine au plus tous les 6 tics, à chaque fin de ligne, et à la fin', async () => {
+  const P = pageParler();
+  const texte = 'a'.repeat(120);
+  const b = new Noeud('div');
+  const fini = P.ctx.parler(b, texte);
+  const tics = P.tourner();
+  await fini;
+  assert.equal(tics, 60);
+  assert.equal(P.dessins.length, 10, '60 tics → 10 dessins (pas 60)');
+  assert.deepEqual(P.dessins.at(-1), [texte, false], 'le dernier dessin a tout le texte');
+  const Q = pageParler();
+  const lignes = 'ab\ncd\nef\n**fin**';
+  const c = new Noeud('div');
+  const f2 = Q.ctx.parler(c, lignes);
+  Q.tourner();
+  await f2;
+  // 2 caractères par tic : dessin quand un tic passe un retour à la ligne (tics 2, 3, 5), au 6e tic, puis à la fin.
+  assert.deepEqual(Q.dessins.map(d => d[0]), ['ab\nc', 'ab\ncd\n', 'ab\ncd\nef\n*', 'ab\ncd\nef\n**f', lignes], 'à chaque fin de ligne, au 6e tic, puis la fin');
+  assert.equal(c.par('strong')[0].textContent, 'fin');
+});
+
+test('parler() : bulle venue du flux → texte officiel tout de suite ; sans rendu.js → texte brut', async () => {
+  const P = pageParler();
+  const b = new Noeud('div');
+  b.dataset.flux = 'fini'; b.classList.add('en-flux');
+  await P.ctx.parler(b, 'Le **vrai** texte');
+  assert.equal(P.tourner(), 0, 'pas de faux streaming');
+  assert.equal(b.par('strong')[0].textContent, 'vrai');
+  assert.equal(b.dataset.flux, undefined);
+  assert.ok(!b.classList.contains('en-flux'));
+  const Q = pageParler({ md: false, reduit: true });
+  const c = new Noeud('div');
+  const f = Q.ctx.parler(c, 'Du **texte**');
+  Q.tourner();
+  await f;
+  assert.equal(c.textContent, 'Du **texte**', 'texte brut, jamais du HTML');
+});
+
+test('afficherMessage() et relierRenvois() : l’historique passe par le markdown sûr et les renvois de rendu.js', () => {
+  const fil = new Noeud('div');
+  const vus = [];
+  const ctx = vm.createContext({ document, fil, masquer: t => t, bullePieces() {}, carteBulleFigee() {}, afficherFichiers() {}, carteArtefact() {}, Map, String,
+    poserSources: (b, s) => vus.push(['sources', b, s]) });
+  vm.runInContext(RENDU, ctx);
+  ctx.relierRenvoisMd = (b, par) => vus.push(['md', b, [...par.keys()]]); // espion posé après rendu.js
+  vm.runInContext([ligne('function el('), entre('function bulle(qui,texte', '\nasync function dire('), entre('function afficherMessage(', 'async function ouvrirSession('),
+    entre('function relierRenvois(', '\n// Le temps'), 'globalThis.afficherMessage=afficherMessage;globalThis.relierRenvois=relierRenvois;'].join('\n'), ctx);
+  ctx.afficherMessage({ qui: 'lion', texte: 'Un **mot** [1] et assez de texte pour Copier.', sources: [{ n: 1 }] });
+  const b = fil.children[0];
+  assert.equal(b.par('strong')[0].textContent, 'mot');
+  assert.equal(vus[0][0], 'sources');
+  assert.ok(fil.children[1].par('button').some(x => x.textContent === 'Copier'), 'barre Copier dans l’historique');
+  ctx.relierRenvois(b, [{ n: 1, url: 'https://a.org' }]);
+  assert.deepEqual(vus[1].slice(0, 1).concat([vus[1][2]]), ['md', ['1']], 'bulle markdown : renvois reliés par rendu.js');
+});
+
+test('voix : les blocs de code (dont ```graphique) ne sont pas lus à voix haute', () => {
+  const texteAVoix = new Function(entre('function texteAVoix(t){', '\nfunction arreterMaVoix(') + '\nreturn texteAVoix;')();
+  const t = 'Voici le graphique :\n```graphique\n{"type":"barres","valeurs":[{"nom":"A","valeur":3}]}\n```\nEt du code :\n```js\nconst a = 1;\n```\nFin.';
+  assert.equal(texteAVoix(t), 'Voici le graphique : Et du code : Fin.');
+  assert.equal(texteAVoix('Un `petit` mot'), 'Un petit mot', 'le code en ligne reste lu');
+  const dits = [];
+  class SpeechSynthesisUtterance { constructor(x) { dits.push(x); } }
+  const ctx = vm.createContext({ voixLeo: true, String, window: { speechSynthesis: {} }, speechSynthesis: { cancel() {}, getVoices: () => [], speak() {} }, SpeechSynthesisUtterance });
+  vm.runInContext(ligne('function lireAVoixHaute(t){') + '\n' + ligne("  const u=new SpeechSynthesisUtterance(x)") + '\nglobalThis.lire=lireAVoixHaute;', ctx);
+  ctx.lire(t);
+  assert.equal(dits[0].replace(/\s+/g, ' '), 'Voici le graphique : Et du code : Fin.');
+  ctx.lire('```graphique\n{"a":1}\n```');
+  assert.equal(dits.length, 1, 'rien à lire : rien n’est dit');
+});
+
+// Vérifications sur le texte du fichier : seulement ce qu'un test de comportement ne peut pas voir sans navigateur.
+test('tableau.html : aucun HTML brut dans le bloc du flux (sûreté, vérifiée sur le texte du code)', () => {
+  const bloc = entre('/* ---- Léo collègue étape 2 : réponses vivantes ---- */', '/* ---- fin Léo collègue étape 2 ---- */');
+  assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(bloc.split('\n').filter(l => !l.trim().startsWith('//')).join('\n')));
+  assert.ok(!/bulle\.attente/.test(html), 'plus de variable globale pour la bulle du flux');
+});
+
+// Le CSS ne se teste pas sans navigateur : on vérifie le texte de la feuille de style.
 test('style : vert / gris seulement, mouvement réduit respecté, mobile prévu', () => {
   const css = entre('/* Léo collègue étape 2 : réponses vivantes (markdown', '/* fin Léo collègue étape 2 */');
   assert.ok(!/violet|purple|magenta|fuchsia|yellow|jaune|gold/i.test(css));
