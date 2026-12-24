@@ -368,20 +368,19 @@ Le champ « reponse » donne la réponse en une phrase. Le champ « points » do
 
 ${faitsPour(d, { max: 2200 })}
 ${moi ? `\nCe que la personne est : ${moi}\n` : ''}
-La personne demande : « ${court(question, 300)} ». Elle voit déjà la liste. Donne-lui ton conseil en la tutoyant (tu, ton, ta), jamais « vous », seulement avec ces faits, sans rien supposer sur elle, et mets le numéro de la source, comme [1], à la fin de chaque phrase. Une phrase courte par idée.
+La personne demande : « ${court(question, 300)} ». Elle voit déjà la liste${premiere ? `, et Léo lui dit de commencer par « ${premiere.nom} » : ton conseil parle d’elle` : ''}. L’argent cité est donné à la personne, elle ne le paie pas. Donne-lui ton conseil en la tutoyant (tu, ton, ta), jamais « vous », seulement avec ces faits, sans rien supposer sur elle, et mets le numéro de la source, comme [1], à la fin de chaque phrase. Une phrase courte par idée.
 
-Le champ « commencer » donne ${premiere ? `la raison de commencer par « ${premiere.nom} » : ce qu’elle paie, pour qui, jusqu’à quand` : 'la piste à choisir en premier et la raison'}, en une phrase complète. Le champ « preparer » donne deux ou trois choses à préparer maintenant. Le champ « piege » donne l’erreur à éviter.`,
-  { commencer: D.TEXTE, preparer: D.liste(2, 3), piege: D.TEXTE }, { ou: 'local', max: 340, delaiMs });
+Le champ « preparer » donne deux ou trois choses à préparer maintenant. Le champ « piege » donne l’erreur à éviter.`,
+  { preparer: D.liste(2, 3), piege: D.TEXTE }, { ou: 'local', max: 260, delaiMs });
   if (!o) return '';
   // Une phrase sans numéro qui cite une piste par son nom reçoit le numéro de cette piste ; sinon elle reste telle quelle.
   const numero = f => (d.sources || []).findIndex(s => s.url === f.lien.url) + 1;
   const citer = t => { t = court(t, 330).replace(/\(\s*(?:[àa] faire|[àa] surveiller|conditions?|montant)\s*(?:dans\s*)?(\[\d+\])\s*\)/giu, '$1').replace(/\s*\[(\d+)\](?=\s*[.!]?$)/, ' [$1]'); if (/\[\d+\]/.test(t)) return t; const j = jetonsNom(t), f = fiches.find(x => { const n = [...jetonsNom(x.nom)]; return n.length && n.filter(y => j.has(y)).length >= Math.min(2, n.length); }); const n = (f && numero(f)) || parFait(t); return n ? `${t} [${n}]` : t; };
+  // « Par où commencer » est écrit par le code, juste au-dessus : le petit cerveau y a mis « tu paies 10 020 € » pour une bourse qui les DONNE (essai réel).
   // Chaque phrase est vérifiée seule : une phrase fausse part, les autres restent.
-  const sure = t => { if (!t || !String(t).trim()) return ''; const x = citer(t), faux = avisFidele(x, question, d, pages, maintenant); if (faux) noter(faux); return faux ? '' : x; };
-  // « Bourse X [1] » tout seul : la phrase au-dessus le dit déjà.
-  const plus = t => [...jetonsNom(t.replace(/\[\d+\]/g, ''))].filter(m => !premiere || !jetonsNom(premiere.nom).has(m)).length >= 2 ? t : '';
-  const commencer = plus(sure(o.commencer)), preparer = o.preparer.map(sure).filter(Boolean), piege = sure(o.piege);
-  return [commencer && `**Par où commencer :** ${commencer}`, preparer.length && `**À préparer maintenant :**\n${preparer.map(x => `- ${x}`).join('\n')}`, piege && `**Le piège à éviter :** ${piege}`].filter(Boolean).join('\n\n');
+  const sure = t => { if (!t || !String(t).trim()) return ''; const x = citer(t), faux = (/(?<!\p{L})tu (?:paies|paieras|dois payer|payes)(?!\p{L})/iu.test(x) && !faits.some(f => /pay|frais|regle/.test(plat(f.texte))) ? 'argent à l’envers' : null) || avisFidele(x, question, d, pages, maintenant); if (faux) noter(faux); return faux ? '' : x; };
+  const preparer = o.preparer.map(sure).filter(Boolean), piege = sure(o.piege);
+  return [preparer.length && `**À préparer maintenant :**\n${preparer.map(x => `- ${x}`).join('\n')}`, piege && `**Le piège à éviter :** ${piege}`].filter(Boolean).join('\n\n');
 }
 export async function ecrireAvis(question, d, { pages = [], profil = null, maintenant = new Date(), choix = null, rediger = null, cerveaux = null } = {}) {
   const c = cerveaux || await lesCerveaux(choix); if (!c.ou && !rediger) return { texte: '', ou: null, ms: 0, cerveaux: c };
@@ -441,8 +440,9 @@ export async function repondreApprofondi({ message, sujet, ouverture, avant = []
   if (r.sens?.autre) { f.texte = `J’ai compris ${r.sens.compris}.\n\n${f.texte}`; f.choix = [`${AUTRE_SENS}${r.sens.autre}`.slice(0, 80), ...(f.choix || [])]; f.reprise = { ...reprise, autre: `${r.sens.autre} ${r.sens.mots}`.trim().slice(0, 120) }; }
   return f;
 }
+export const PETIT_CERVEAU = 'Ce conseil est écrit par le petit cerveau de ton PC, il peut se tromper. Les cartes, elles, viennent directement des pages.';
 function mettreEnForme(d, intro, avis, { durees, raison } = {}) {
-  const texte = [d.genre === 'ouverture' || !avis.texte ? intro : '', avis.texte, !avis.texte && raison === 'lent' ? CONSEIL_SANS_IA.lent : '', ''].filter(Boolean).join('\n\n');
+  const texte = [d.genre === 'ouverture' || !avis.texte ? intro : '', avis.texte, avis.texte && avis.ou === 'local' ? PETIT_CERVEAU : '', !avis.texte && raison === 'lent' ? CONSEIL_SANS_IA.lent : '', ''].filter(Boolean).join('\n\n');
   const f = finaliserReponse(texte, d.sources.map(({ n, ...s }) => s), {});
   const autre = avis.cerveaux?.local && avis.cerveaux?.ligne ? (avis.ou === 'local' ? AVIS_EN_LIGNE : AVIS_LOCAL) : null;
   return { texte: f.texte, humeur: 'explique', choix: [...(autre ? [autre] : []), ...(avis.texte ? [PLUS_SIMPLE] : [])], ...(f.sources?.length ? { sources: f.sources } : {}), dossier: d, durees };

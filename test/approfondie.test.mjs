@@ -444,8 +444,8 @@ test('Les mouchards d’une adresse sont retirés, le reste ne bouge pas', () =>
 });
 test('Le conseil du cerveau est vérifié phrase par phrase : la phrase fausse part, les autres restent', async () => {
   const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w), refus = [];
-  const avis = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, noter: x => refus.push(x), remplir: async () => ({ commencer: 'La bourse Koralia, ouverte jusqu’au 28 février 2027.', preparer: ['Ton diplôme de licence reconnu.', 'Une caution de 9 999 €.'], piege: '' }) });
-  assert.match(avis, /Koralia, ouverte jusqu’au 28 février 2027\. \[1\]/); assert.match(avis, /diplôme de licence reconnu\. \[1\]/, 'la source du fait est retrouvée');
+  const avis = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, noter: x => refus.push(x), remplir: async () => ({ preparer: ['Un dossier pour la bourse Koralia, avant le 28 février 2027.', 'Ton diplôme de licence reconnu.', 'Une caution de 9 999 €.', 'Tu paies 1 150 € par mois.'], piege: '' }) });
+  assert.match(avis, /Koralia, avant le 28 février 2027\. \[1\]/); assert.doesNotMatch(avis, /Tu paies/, 'une bourse donne de l’argent, elle n’en prend pas'); assert.match(avis, /diplôme de licence reconnu\. \[1\]/, 'la source du fait est retrouvée');
   assert.doesNotMatch(avis, /9 999|piège/); assert.match(refus.join(), /absent des faits/);
 });
 test('Une vraie panne d’internet, puis « la connexion est disponible » : Léo reprend la question tout seul', async t => {
@@ -473,11 +473,11 @@ test('La carte « Commence par » porte le nom de ce qui est demandé, et le cer
   const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w); let vu = '';
   await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async c => { vu = c; return null; } }); assert.match(vu, /commencer par « Bourse Koralia/); assert.match(vu, /jamais « vous »/);
 });
-test('« FAQ », « 4. » : pas dans le nom d’une bourse ; un conseil qui répète seulement le nom est retiré', async () => {
+test('« FAQ », « 4. » : pas dans le nom d’une bourse ; les étiquettes recopiées par le cerveau sont retirées', async () => {
   const f = fiches(assembler([infos('https://k.exemple/faq', page('FAQ bourses Koralia', `${REMPLIR}<p>Date limite de candidature : 5 février 2027.</p>`))])); assert.equal(f[0].nom, 'Bourses Koralia');
   const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w);
-  const t = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async () => ({ commencer: 'Bourse Koralia 2027-2028 [1]', preparer: ['Ton diplôme de licence (à faire [1])'], piege: '' }) });
-  assert.doesNotMatch(t, /Par où commencer|à faire/); assert.match(t, /- Ton diplôme de licence \[1\]/);
+  const t = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async () => ({ preparer: ['Ton diplôme de licence (à faire [1])'], piege: '' }) });
+  assert.doesNotMatch(t, /à faire/); assert.match(t, /- Ton diplôme de licence \[1\]/);
 });
 test('Question générale : la réponse courte du cerveau du PC, vérifiée', async () => {
   const d = { genre: 'general', groupes: [{ id: 'lire', fiches: [{ nom: 'Avocat mûr', lien: { url: 'https://a.exemple' }, conditions: [], attention: [], points: [{ texte: 'L’avocat est mûr s’il est souple.', n: 1 }], sources: [1] }] }], sources: [{ n: 1, url: 'https://a.exemple' }] };
