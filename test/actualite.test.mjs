@@ -269,11 +269,11 @@ test('versSourceChat et sessions : l’image d’aperçu suit la source, jamais 
   assert.ok(!('image' in S.versSourceChat({ titre: 't', url: 'https://a.org/x', image: 'https://intranet/i.jpg' }, 1)));
 });
 
-test('lireImage : seulement une vraie image (pas de SVG), 300 Ko au plus, jamais après une redirection vers http', async () => {
+test('lireImage : seulement une vraie image (pas de SVG), 900 Ko au plus, jamais après une redirection vers http', async () => {
   const ok = await S.lireImage('https://cdn.exemple.org/a.png', faux([{ statut: 200, corps: PNG, type: 'image/png' }]));
   assert.equal(ok.type, 'image/png');
   assert.equal(await S.lireImage('https://cdn.exemple.org/a.svg', faux([{ statut: 200, corps: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>'), type: 'image/svg+xml' }])), null);
-  assert.equal(await S.lireImage('https://cdn.exemple.org/gros.png', faux([{ statut: 200, corps: PNG, coupe: true, type: 'image/png' }])), null, 'image coupée à 300 Ko : refusée');
+  assert.equal(await S.lireImage('https://cdn.exemple.org/gros.png', faux([{ statut: 200, corps: PNG, coupe: true, type: 'image/png' }])), null, 'image coupée à 900 Ko : refusée');
   assert.equal(await S.lireImage('https://cdn.exemple.org/r.png', faux([{ statut: 302, location: 'http://cdn.exemple.org/r.png' }, { statut: 200, corps: PNG }])), null);
   assert.equal(await S.lireImage('https://cdn.exemple.org/r.png', faux([{ statut: 302, location: 'https://10.0.0.1/r.png' }, { statut: 200, corps: PNG }])), null, 'redirection vers le réseau local : refusée');
   assert.equal(await S.lireImage('https://192.168.1.2/a.png', faux([{ statut: 200, corps: PNG }])), null);

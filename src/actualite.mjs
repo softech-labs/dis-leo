@@ -117,14 +117,16 @@ const AFFIRME = /(?<![\p{L}])(?:est|sont|[ée]tait|sera|seront|c.est|is|are|was)
 export function typeDeQuestion(texte, { maintenant = new Date() } = {}) {
   const t = sansAppel(texte).trim();
   if (t.length < 4 || t.length > 600) return null;
-  if (ORDRE.test(t) || A_MOI.test(t) || PERSO.test(t) || SUR_MON_PC.test(t) || parleDeLeo(t)) return null;
+  // « Montre-moi les concours ouverts » : montrer, c'est chercher, quand il s'agit de ce qui est ouvert dans le monde.
+  const montrer = /^\s*(?:montre|affiche|liste)(?![\p{L}])/iu.test(t) && ETAT.test(t) && !OBJET_PC.test(t) && !/^\s*\p{L}+(?:[- ]moi)?\s+(?:l[ea]s?|toutes les|tous les)?\s*(?:applications|projets|connexions|comptes|programmes)(?![\p{L}])/iu.test(t);
+  if ((ORDRE.test(t) && !montrer) || A_MOI.test(t) || PERSO.test(t) || SUR_MON_PC.test(t) || parleDeLeo(t)) return null;
   if (BAVARDAGE.test(t)) return null;
   // « qu'est-ce que tu as fait récemment ? », « dernière version de Léo ? » : une question sur Léo, pas sur le monde.
   if (A_TOI.test(t.replace(DEMANDE_A_TOI, ' '))) return null;
   const etat = (ETAT.test(t) || (langue(t) === 'en' && ETAT_EN.test(t))) && !OBJET_PC.test(t) && !ORDRE_LEO.test(t) && !/^\s*(?:pourquoi|why)(?![\p{L}])/iu.test(t);
   // « récemment j'ai acheté un PC », « qu'est-ce que j'ai dépensé ce mois-ci ? » : il parle de lui. Seul « je veux savoir… » demande une info.
   if (JE.test(t) && !DEMANDE_INFO.test(t) && !(etat && DEMANDE_JE.test(t))) return null;
-  const question = QUESTION.test(t.replace(SALUT, '').replace(/^[\s,!.]+/, '')) || (etat && DEMANDE_JE.test(t));
+  const question = montrer || QUESTION.test(t.replace(SALUT, '').replace(/^[\s,!.]+/, '')) || (etat && DEMANDE_JE.test(t));
   // Une salutation ou un merci en tête (« bonjour, il fait beau aujourd'hui ? ») : seulement avec une vraie demande.
   if (SALUT.test(t) && !etat && !(question && FORT.test(t))) return null;
   if (NOUVELLE_DITE.test(t)) return 'nouvelles';
@@ -164,7 +166,8 @@ export function requeteActualite(texte) {
 
 // Même idée pour ce qui est valable : on garde « ouvertes » (le moteur s'en sert), on retire l'habillage et « en ce moment ».
 const BRUIT_VALABLE = [
-  /(?:est-ce que |est-ce qu.)/giu, /qu[’']est-ce qu[ie’'] ?/giu, /(?:peux-tu|tu peux|pourrais-tu|tu pourrais)(?: me)?(?: dire| trouver| donner| chercher)?/giu, /tu (?:sais|connais)/giu, /(?<![\p{L}])(?:je peux|puis-je|peut-on|can (?:i|we))(?= (?:encore|toujours|still))/giu,
+  /(?<![\p{L}])est[- ]ce qu(?:e(?![\p{L}])|[’' ])\s*(?:il|elle|on|y)?(?: y)?(?: a(?: encore| toujours)?(?: des| une?| du| de la)?(?![\p{L}]))?/giu,
+  /^\s*(?:(?:alors|bon|ok|stp|et)[\s,]+)*(?:regarde[rz]?|montre[rz]?|v[ée]rifie[rz]?|liste[rz]?|trouve[rz]?|cherche[rz]?|recherche[rz]?|donne[rz]?|dis|vois|voir)(?:[- ](?:moi|nous|voir))?(?: (?:s.il y a|si|quoi comme))?(?= )/iu, /qu[’']est-ce qu[ie’'] ?/giu, /(?:peux-tu|tu peux|pourrais-tu|tu pourrais)(?: me)?(?: dire| trouver| donner| chercher)?/giu, /tu (?:sais|connais)/giu, /(?<![\p{L}])(?:je peux|puis-je|peut-on|can (?:i|we))(?= (?:encore|toujours|still))/giu,
   /(?:dis|donne|trouve|cherche|parle|explique|informe)[- ]moi/giu, /(?<![\p{L}])(?:je (?:cherche|veux|voudrais)(?: savoir| conna[iî]tre)?|j[’']aimerais(?: savoir| conna[iî]tre)?|j[’']ai besoin d[e’'])(?![\p{L}])/giu,
   /(?<![\p{L}])quel(?:le)?s? (?:sont|est|[ée]taient) (?:les |la |le |l[’'])?/giu, /(?<![\p{L}])quel(?:le)?s?(?! temps)(?![\p{L}])/giu, /(?<![\p{L}])y a-t-il(?: encore)?(?: des| une?)?(?![\p{L}])/giu, /(?<![\p{L}])il y a (?:quoi comme |des )?/giu,
   /en ce moment(?: m[êe]me)?|actuellement|aujourd[’']?hui|(?<![\p{L}])maintenant(?![\p{L}])|[àa] l[’']heure actuelle|ces jours-ci/giu, /(?<![\p{L}])(?:sont|est)(?= (?:encore |toujours )?(?:ouvert|ferm|en vigueur|valable|valide))/giu,
@@ -185,7 +188,7 @@ export const langue = texte => (FR.test(sansAppel(texte)) ? 'fr' : 'en');
 
 // ---------- Dates ----------
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-export const dateFr = d => `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+export const dateFr = d => `${d.getDate() === 1 ? '1er' : d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
 export const moisFr = d => `${MOIS[d.getMonth()]} ${d.getFullYear()}`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const moisEn = d => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;

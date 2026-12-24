@@ -86,6 +86,14 @@ Give Léo a file with the paperclip (or drop it on the page) and ask your questi
 - **Reading always happens on your PC.** With Ollama the answer is written there too. With an online model, Léo asks first, with a button, before sending pieces of the document.
 - **A document never gives Léo orders**: hidden instructions are reported, not followed.
 
+## Deep research
+
+For scholarships, competitions, calls, grants, enrolments… (or when you say "recherche approfondie sur…"), Léo searches in several rounds: it reads, notes what is missing (deadline, amount, conditions, official site), follows the links and searches again, PDFs included. At most 18 pages, about a minute. Leads appear as they are found, and **Arrêter** keeps what is already there.
+
+You get an ordered file: best lead first, then open, opening soon, to confirm, closed. Each card has the page's own image, the status, days left, amount, conditions and first thing to do, and every fact points to its page. The "official site" badge is only for recognised addresses. Conditions are compared with your profile **on your PC**: your profile never goes into a search or to an online model. Facts are read by code; your model only writes the short advice.
+
+DuckDuckGo often blocks assistants. Léo asks gently, stops for 10 minutes when refused, and tells you. For a sturdier search with nothing to install, say "branche la recherche Ollama" (free with a free Ollama account; the key stays on your PC).
+
 ## For developers
 
 ### Getting started

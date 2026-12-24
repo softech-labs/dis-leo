@@ -178,6 +178,9 @@ export function avecFlux(rappels, fn) {
     // Le cerveau a échoué en plein flux et on le réessaie sans flux : ce qui était affiché est effacé.
     effacer: efface,
     etape(id, texte, etat = 'en-cours') { sur('surEtape', { id: String(id), texte: masquer(String(texte)).slice(0, 160), etat: etat === 'fait' ? 'fait' : 'en-cours' }); },
+    // Recherche approfondie : le dossier (objet déjà nettoyé, liens lus par Léo) part vers la page à chaque enrichissement.
+    dossier(d) { fil.dernierDossier = d; sur('surDossier', d); },
+    dernierDossier: null,
     get ecrit() { return ecrit; },
     fermer() { ferme = true; },
     get ferme() { return ferme; },
@@ -190,6 +193,10 @@ export function avecFlux(rappels, fn) {
 export const fluxEnCours = () => { const f = FIL.getStore(); return f && !f.ferme ? f : null; };
 // Prévenir la page d'une étape (« Je cherche sur le web… »). Sans fil : ne fait rien.
 export function etape(id, texte, etat) { fluxEnCours()?.etape(id, texte, etat); }
+
+export function envoyerDossier(d) { const f = fluxEnCours(); if (f && d) f.dossier(d); }
+// Le dernier dossier montré, même si la réponse vient d'être arrêtée (la discussion le garde).
+export const dernierDossier = () => FIL.getStore()?.dernierDossier || null;
 
 // ---------- « Arrêter » ----------
 // La demande en cours a été arrêtée (bouton « Arrêter » ou page fermée) : une AbortError que repondre laisse remonter

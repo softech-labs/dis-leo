@@ -26,7 +26,7 @@ import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { debutPoli, sansPolitesse } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
-import { etape, verifierArret, estArret, erreurArret } from './flux.mjs';
+import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
 // Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
 export const REPONSE_ARRETEE = '(réponse arrêtée)';
 // « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
@@ -554,6 +554,13 @@ const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer
 export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
 const AIDE_VICTIME = { texte: 'Désolé, c’est stressant. Fais ces gestes vite, depuis un appareil sûr :\n1. Change le mot de passe du compte (et celui de ton mail s’il est le même).\n2. Active la double vérification (code par SMS ou appli).\n3. Déconnecte les appareils que tu ne connais pas, dans les réglages de sécurité.\n4. Préviens tes proches de ne pas répondre aux messages suspects envoyés en ton nom.\n5. Si tu ne peux plus te connecter, passe par la page d’aide officielle du service.\nJe peux aussi vérifier la santé de ton ordinateur.',
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// La recherche web d'Ollama : la clé est essayée, puis gardée dans cles-recherche.json, sur le PC (jamais dans la discussion ni le journal).
+async function brancherRechercheOllama(cle) {
+  try { await (await import('./recherche.mjs')).chercherOllama(cle, 'test'); }
+  catch (e) { return { texte: e?.cle === false ? 'Ollama refuse cette clé : vérifie que tu l’as copiée en entier.' : 'Je n’arrive pas à joindre la recherche d’Ollama pour le moment. Réessaie dans un instant.', humeur: 'desole' }; }
+  ecrireJson('cles-recherche.json', { ...lireJson('cles-recherche.json', {}), ollama: cle });
+  return { texte: 'C’est branché : je cherche maintenant avec la recherche d’Ollama. Si elle ne répond pas, je reprends les moteurs gratuits.', humeur: 'joie' };
+}
 // SearXNG (open source) : on vérifie qu'il répond en JSON avant de garder l'adresse. Rien n'est installé par Léo.
 async function brancherSearxng(adresse) {
   let u; try { u = new URL(adresse); } catch { return { texte: 'Cette adresse ne ressemble pas à un lien. Exemple : « mon moteur searxng http://localhost:8080 ».', humeur: 'question' }; }
@@ -569,7 +576,7 @@ async function brancherSearxng(adresse) {
   return { texte: `C’est branché : je cherche maintenant avec ton SearXNG (${base}). S’il ne répond pas, je reprends les moteurs gratuits.`, humeur: 'joie' };
 }
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
-const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
+const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w-]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 // sansCartes : pour un appel qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
@@ -613,7 +620,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   } catch (e) {
     if (!estArret(e)) throw e;
     // « Arrêter » ou page fermée : la discussion garde ton message, puis « (réponse arrêtée) ». Rien d'inventé.
-    try { S.ajouter(id, 'moi', message, { pieces: jointes }); S.ajouter(id, 'lion', REPONSE_ARRETEE); } catch (e2) { noterErreur('discussion', e2, { details: { etape: 'noter la réponse arrêtée' } }); }
+    try { S.ajouter(id, 'moi', message, { pieces: jointes }); const d = dernierDossier(); S.ajouter(id, 'lion', REPONSE_ARRETEE, d ? { dossier: { ...d, etat: 'arrete' } } : {}); } catch (e2) { noterErreur('discussion', e2, { details: { etape: 'noter la réponse arrêtée' } }); }
     throw e?.arret ? e : erreurArret(e);
   }
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
@@ -640,7 +647,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
       carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance,
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance, dossier: r?.dossier,
       prive: r?.prive, extraits: r?.extraits, lecture: r?.lecture });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
@@ -791,6 +798,16 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const m = /^\s*(?:(?:branche|utilise|mets)\s+)?(?:mon|ton|le)\s+moteur(?:\s+de\s+recherche)?\s+searxng\s*:?\s*(https?:\/\/[^\s"'<>]+)\s*[.!]?\s*$/iu.exec(brut);
     if (m) return brancherSearxng(m[1]);
   }
+  // « branche la recherche Ollama », « ma clé recherche ollama … » : un moteur de recherche gratuit fait pour les assistants.
+  {
+    const cle = /^\s*(?:voici\s+)?ma\s+cl[ée]\s+(?:de\s+)?recherche\s+ollama\s*:?\s*([\w.-]{16,200})\s*$/iu.exec(brut)?.[1];
+    // La clé d'Ollama a la même forme que celle de Z.ai : dès que tu dis « ollama », elle ne va chez personne d'autre.
+    const forme = /ollama/i.test(brut) && !/z\.?ai|glm|zhipu/i.test(brut) ? /(?<![\w-])[a-f0-9]{32}\.[\w-]{8,}/i.exec(brut)?.[0] : null;
+    if (cle || forme) return brancherRechercheOllama(cle || forme);
+    if (/^\s*(?:branche|connecte|active)(?:[- ]moi)?\s+(?:la\s+)?recherche\s+(?:web\s+)?(?:d.)?ollama\s*[.!]?\s*$/iu.test(brut)) return {
+      texte: 'La recherche web d’Ollama est faite pour les assistants : elle ne me prend pas pour un robot. Elle est gratuite avec un compte Ollama gratuit. Trois étapes, c’est toi qui les fais :\n\n1. Ouvre la page des clés d’Ollama (bouton ci-dessous) et connecte-toi.\n2. Crée une clé et copie-la.\n3. Écris-moi : « ma clé recherche ollama » suivi de ta clé.\n\nTa clé reste sur ton PC. Ollama recevra les mots de mes recherches, jamais ton profil.',
+      bouton: { label: 'Ouvrir mes clés Ollama', url: 'https://ollama.com/settings/keys' }, humeur: 'explique' };
+  }
   // « Montre mes tâches », « Voir mes tâches » : un résumé court ; la page « Tâches » montre le détail.
   {
     const T = await import('./taches.mjs');
@@ -892,6 +909,26 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       if (!(await cerveauDispo())) return { texte: Rf.SIMPLE_SANS_CERVEAU, humeur: 'question', choix: ['Brancher un cerveau en ligne'] };
       const simple = await Rf.simplifier(dernier).catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
       if (simple) return { ...simple, comprisPar: 'cerveau' };
+    }
+    // Recherche approfondie (approfondie.mjs) : demandée en toutes lettres, ou la suite courte d'un dossier (« et en Suisse ? »).
+    const Ap = await import('./approfondie.mjs');
+    const toujours = Ap.RE_TOUJOURS.exec(brut);
+    if (toujours) {
+      const ou = Ap.lireOu(toujours[1]), cfg = lireJson('config.json', {}); ecrireJson('config.json', { ...cfg, recherche: { ...(cfg.recherche || {}), cerveau: ou } });
+      return { texte: ou === 'local' ? 'D’accord : pour les recherches approfondies, c’est le cerveau de ton PC qui écrit le conseil.' : 'D’accord : pour les recherches approfondies, c’est ton cerveau en ligne qui écrit le conseil. Il reçoit seulement ce que disent les pages publiques, jamais ton profil.', humeur: 'joie' };
+    }
+    const messages = () => { try { return id ? S0.lireSession(id).messages : []; } catch { return []; } };
+    const S0 = await import('./sessions.mjs');
+    const refaire = Ap.RE_REFAIRE.exec(brut);
+    if (refaire) {
+      const l = messages(), k = l.findLastIndex(x => x.dossier);
+      if (k >= 0) { const r = await Ap.refaireAvis(l[k].dossier, [...l.slice(0, k)].reverse().find(x => x.qui === 'moi')?.texte, Ap.lireOu(refaire[1])); if (r) return r; }
+    }
+    const piste = dernier?.dossier ? Ap.pisteDemandee(brut, dernier.dossier) : null, demande = piste || Ap.demandeApprofondie(brut), suite = !demande && dernier?.dossier && Ap.estSuite(brut);
+    if ((demande || suite) && !/sur mon (?:pc|ordi)|mes (?:fichiers|documents|dossiers)/i.test(brut)) {
+      const avant = Ap.sujetAvant(messages()), sujet = piste || (demande ? Ap.sujetApprofondi(brut) || avant.sujet : Ap.avecContexte(brut, avant.sujet));
+      if (!sujet) return { texte: 'Sur quel sujet veux-tu une recherche approfondie ? Dis par exemple : « recherche approfondie sur les bourses de master en Belgique ».', humeur: 'question' };
+      return Ap.repondreApprofondi({ message: piste || (demande && !Ap.sujetApprofondi(brut)) ? sujet : brut, sujet, masquer: (await import('./memoire.mjs')).masquer, ...(suite && avant.dossier ? { ouverture: avant.dossier.genre === 'ouverture' } : {}) });
     }
   }
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
@@ -1302,6 +1339,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // Actualité : le sujet seul part au moteur (sans « quoi de neuf », « ces derniers temps »), 5 pages lues et datées.
     etape('web', actu ? 'Je cherche l’actualité sur le web…' : valable ? 'Je cherche ce qui est ouvert ou valable aujourd’hui…' : 'Je cherche sur le web…');
     const surValable = async sujet => rechercheValable((await import('./memoire.mjs')).masquer(sujet), { langue: langue(t), ouverture: demandeOuverture(t) });
+    const Ap = await import('./approfondie.mjs');
+    if (valable && demandeOuverture(t) && Ap.demandeAppel(t)) return Ap.repondreApprofondi({ message: requete, sujet: requeteValable(t), ouverture: true, masquer: (await import('./memoire.mjs')).masquer });
     let r = valable ? await surValable(requeteValable(t)) : actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t)), { langue: langue(t) }) : await rechercheWeb(requete);
     // Rien du dernier mois : ce qui reste vrai aujourd'hui, avec les dates, plutôt qu'un refus.
     if (actu && !r.resultats?.length && !r.horsLigne && !r.moteurEnPanne) { const v = await surValable(requeteActualite(t)); if (v.resultats?.length) r = { ...v, repli: true }; }
