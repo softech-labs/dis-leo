@@ -139,11 +139,12 @@ test('vue : la meilleure en tête, liens exacts, image par /api/apercu, renvois 
   assert.equal(img.getAttribute('src'), '/api/apercu?j=jeton%2Ftest&u=' + encodeURIComponent('https://www.wbi.be/a.jpg?x=1&y=2'));
   assert.deepEqual([img.getAttribute('loading'), img.getAttribute('referrerpolicy'), img.getAttribute('alt')], ['lazy', 'no-referrer', '']);
   img.onload(); assert.ok(img.classList.contains('la'), 'fondu à l’arrivée');
-  img.onerror(); assert.equal(c.par('img').length, 0, 'image cassée : enlevée');
+  img.onerror(); assert.equal(c.par('img').length, 0, 'image cassée : enlevée'); assert.ok(c.classList.contains('sans-photo'), 'carte resserrée, pas de grand vide');
   assert.equal(c.parClasse('dos-tuile')[0].textContent, 'wbi.be', 'il reste le nom du site');
   const toi = c.parClasse('dos-toi')[0];
   assert.ok(toi.textContent.includes('Pour toi') && toi.textContent.includes('comparé sur ton PC'));
-  assert.deepEqual(toi.par('li').map(x => x.className), ['bon', 'pas-bon']);
+  assert.deepEqual(toi.par('li').map(x => x.className), ['pas-bon', 'bon'], 'l’obstacle d’abord');
+  assert.equal(c.parClasse('dos-faits')[0].parClasse('dos-toi').length, 1, 'visible sans ouvrir les détails');
   const cond = c.parClasse('dos-dedans')[0].parClasse('dos-renvoi')[0];
   assert.deepEqual([cond.textContent, cond.getAttribute('href'), cond.getAttribute('rel')], ['2', 'https://www.wbi.be/postuler', 'noopener noreferrer']);
   const ferme = n.parClasse('g-ferme')[0];

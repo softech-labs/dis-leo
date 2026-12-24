@@ -203,7 +203,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
   }).filter(Boolean);
   const ids = new Set(); for (const f of fiches) { let k = f.id, i = 2; while (ids.has(k)) k = `${f.id}-${i++}`; ids.add(f.id = k); }
   const tete = fiches[0] && (!ouverture || ['ouvert', 'bientot'].includes(fiches[0].statut)) && !fiches[0].pourToi.some(x => x.bon === false) ? fiches[0] : null; if (tete) tete.meilleur = true;
-  const TITRES = ouverture ? [['ouvert', 'Ouvert maintenant'], ['bientot', 'Bientôt ouvert'], ['a-confirmer', 'À confirmer'], ['ferme', 'Fermé']] : [['lire', 'À lire en premier'], ['plus', 'Pour aller plus loin']];
+  const TITRES = ouverture ? [['ouvert', 'Ouvert maintenant'], ['bientot', 'Bientôt ouvert'], ['a-confirmer', 'À confirmer'], ['ferme', 'Fermé']] : [['lire', 'À lire'], ['plus', 'Pour aller plus loin']];
   const classe = ouverture ? f => f.statut : f => (fiches.indexOf(f) < 4 ? 'lire' : 'plus');
   const manques = [];
   if (profil && !/master|licence|bachelor|dipl[ôo]m|bac ?\+|doctorat|ing[ée]nieur/iu.test([profil.role, profil.resume, profil.experience, profil.etudes, ...(profil.notes || [])].join(' ')) && fiches.some(f => f.conditions.some(c => /diplom|degree|bachelor/.test(plat(c.texte))))) manques.push('Ton dernier diplôme et son année : dis-les-moi (« retiens que j’ai… »), je les comparerai avec les conditions, sur ton PC.');
@@ -289,7 +289,8 @@ export function essentiel(d, { maintenant = new Date() } = {}) {
   if (d.genre === 'ouverture') {
     const o = l.filter(f => f.statut === 'ouvert').length, q = dateFr(maintenant);
     if (!o) return `**Au ${q}, je n’ai trouvé aucune piste ouverte avec une date limite sûre.** ${b.statut === 'bientot' ? `La plus proche : **${b.nom}**, ${b.statutTexte}${src}.` : `La plus sérieuse à vérifier : **${b.nom}** (${b.statutTexte})${src}.`}`;
-    return `**Au ${q}, j’ai trouvé ${o} piste${o > 1 ? 's' : ''} ouverte${o > 1 ? 's' : ''}.** ${b.meilleur ? 'Commence par' : 'À regarder'} **${b.nom}** : ${b.statutTexte}${src}.${b.faire ? ` À faire : ${minuscule(court(b.faire.texte, 160)).replace(/[.…\s]*$/, '')} [${b.faire.n}].` : ''}`;
+    const non = l.filter(f => f.statut === 'ouvert' && f.pourToi?.some(x => x.bon === false)).length;
+    return `**Au ${q}, j’ai trouvé ${o} piste${o > 1 ? 's' : ''} ouverte${o > 1 ? 's' : ''}.** ${non && o > 1 ? `Attention : ${non === 1 ? 'une d’elles ne correspond' : `${non} d’elles ne correspondent`} pas à ton profil (c’est marqué dessus). ` : ''}${b.meilleur ? 'Commence par' : 'À regarder'} **${b.nom}** : ${b.statutTexte}${src}.${b.faire ? ` À faire : ${minuscule(court(b.faire.texte, 160)).replace(/[.…\s]*$/, '')} [${b.faire.n}].` : ''}`;
   }
   const pts = l.slice(0, 4).map(f => f.points[0] && `- ${court(f.points[0].texte, 240)} [${f.points[0].n}]`).filter(Boolean);
   return `**Voici ce que disent les pages que j’ai lues.**\n\n${pts.join('\n')}`;

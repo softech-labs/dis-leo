@@ -2521,7 +2521,8 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   const mini=(lib,cle,val,opts)=>el('div',{class:'choix-mini'},lib,...opts.map(([v,t])=>el('button',{type:'button','aria-pressed':String(val===v),onclick:async()=>{await api('reglages',{[cle]:v});pageParametres('reflexion')}},t)));
   w.append(bloc('reflexion','Capacité de réflexion','Plus Léo réfléchit, meilleure est la réponse, mais plus elle prend de temps et de jetons.',seg,
     mini('Relecture :','autocritique',d.reflexion.autocritique,[['auto','Quand utile'],['toujours','Toujours'],['jamais','Jamais']]),
-    mini('Cerveau d’abord :','priorite',d.reflexion.priorite,[['local','Sur mon PC (gratuit, privé)'],['en-ligne','En ligne (plus fort)']])));
+    mini('Cerveau d’abord :','priorite',d.reflexion.priorite,[['local','Sur mon PC (gratuit, privé)'],['en-ligne','En ligne (plus fort)']]),
+    mini('Avis des recherches approfondies :','recherche',d.reflexion.recherche,[['auto','Comme le cerveau d’abord'],['local','Sur mon PC'],['en-ligne','En ligne (plus rapide)']])));
   // IA
   const loc=d.ia.local?[{nom:`${d.ia.local.nom} · ${d.ia.local.modele}`,local:true}]:[],lig=d.ia.enLigne.filter(x=>x.branche);
   const branche=d.reflexion.priorite==='en-ligne'?[...lig,...loc]:[...loc,...lig]; // l'ordre affiché = l'ordre réellement utilisé

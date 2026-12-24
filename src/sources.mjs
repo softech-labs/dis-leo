@@ -279,11 +279,21 @@ export async function lirePage(url, opts = {}) {
   return r.ok ? (r.corps || '') : '';
 }
 
+// Un PDF public (guide de candidature, règlement…), avec le même garde-fou réseau : 6 Mo au plus. Renvoie les octets ou null.
+export const TAILLE_PDF = 6_000_000;
+export async function lirePdfWeb(url, opts = {}) {
+  if (await horsLigne(opts)) return null;
+  const r = await suivre(url, { delaiMs: 12_000, ...opts, lire: TAILLE_PDF, binaire: true, methodes: ['GET'] });
+  if (!r.ok || r.coupe || !Buffer.isBuffer(r.corps) || r.corps.subarray(0, 1024).indexOf('%PDF') < 0) return null;
+  if (opts.cache !== false) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); }
+  return r.corps;
+}
+
 // L'image d'aperçu d'une source, lue par Léo lui-même (le site de l'image ne voit pas ton navigateur) :
 // https seulement (à chaque redirection aussi), même garde-fou que lirePage (jamais ton ordinateur ni ton réseau local, redirections revérifiées),
-// 300 Ko et 4000 × 4000 au plus, et seulement une vraie image JPEG, PNG, GIF, WebP ou AVIF (jamais de SVG, qui peut contenir du code).
+// 900 Ko et 4000 × 4000 au plus, et seulement une vraie image JPEG, PNG, GIF, WebP ou AVIF (jamais de SVG, qui peut contenir du code).
 // Renvoie { type, octets } ou null.
-export const TAILLE_IMAGE = 300_000;
+export const TAILLE_IMAGE = 900_000; // beaucoup d'images d'aperçu font 300 à 800 Ko
 const SIGNATURES = [
   ['image/jpeg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
   ['image/png', b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
@@ -313,7 +323,7 @@ export function dimensions(b, type) {
       }
     }
   } catch { /* en-tête trop court */ }
-  return null; // AVIF ou en-tête illisible : la taille du fichier (300 Ko) reste le plafond
+  return null; // AVIF ou en-tête illisible : la taille du fichier (900 Ko) reste le plafond
 }
 export function typeImage(octets) { const b = Buffer.isBuffer(octets) ? octets : Buffer.alloc(0); return b.length >= 12 ? (SIGNATURES.find(([, t]) => t(b))?.[0] || null) : null; }
 export async function lireImage(url, opts = {}) {

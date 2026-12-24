@@ -8,7 +8,7 @@
 // Politesse : une seule requête DuckDuckGo à la fois, deux pages au plus par site et par tour, un site qui refuse les robots est
 // respecté (il est donné dans « À ouvrir toi-même »), jamais contourné.
 import { moteurWeb, motsCles, reposDdg, raisonVide, texteNonLues } from './recherche.mjs';
-import { lirePage, verifierSources, versSourceChat, finaliserReponse, entites, site as nomSite, refusLien, imageSure, noterImage, sansAppel, HORS_LIGNE_WEB } from './sources.mjs';
+import { lirePage, lirePdfWeb, verifierSources, versSourceChat, finaliserReponse, entites, site as nomSite, refusLien, imageSure, noterImage, sansAppel, HORS_LIGNE_WEB } from './sources.mjs';
 import { estOfficiel, estPageRobot, lireExtrait, contredit, statutPage, anciennEdition, plat } from './validite.mjs';
 import { dateFr, langue as langueDe, requeteValable, requeteActualite, typeDeQuestion, demandeOuverture, PLUS_SIMPLE } from './actualite.mjs';
 import { lireInfos, assembler, essentiel, faitsPour, dossierSain, toutesFiches, paysDans, nomPays, jetonsNom } from './dossier.mjs';
@@ -77,26 +77,47 @@ export function noteLien(l, page, { mots = [], pistes = [] } = {}) {
   const vise = pistes.some(p => p.jetons.length && p.jetons.filter(x => j.has(x)).length >= Math.min(2, p.jetons.length));
   let s = Math.min(3, n) + (vise ? 3 : 0) + (estOfficiel(l.url) ? 3 : 0) + (dehors ? 1 : 0) + (/candidat|postul|appel|site officiel|conditions|eligib|bourse|apply|official|call|scholarship|admission/.test(t) ? 2 : 0) + (/officiel|official/.test(t) ? 2 : 0);
   if (new URL(l.url).pathname.length < 2) s -= 2;
-  if (/\.pdf(?:$|\?)/i.test(l.url)) s -= 6; // les PDF : séance « lire tes documents »
+  if (/\.pdf(?:$|\?)/i.test(l.url)) s -= 1; // un PDF est plus long à lire : à égalité, la page passe devant
   if (anciennEdition(`${l.texte} ${u}`)) s -= 4;
   return n || vise ? s : 0;
+}
+
+// Un PDF public (souvent LE guide officiel) : lu par le lecteur de documents de la séance 29, dans son processus à part,
+// puis rendu comme une page simple. Le fichier temporaire est effacé tout de suite.
+async function pdfEnPage(url, titre, { echeanceMs = 12_000 } = {}) {
+  const octets = await lirePdfWeb(url, { echeanceMs }); if (!octets) return '';
+  const [{ mkdtemp, writeFile, rm }, { tmpdir }, { join }, L] = [await import('node:fs/promises'), await import('node:os'), await import('node:path'), await import('./documents/lecture.mjs')];
+  const d = await mkdtemp(join(tmpdir(), 'leo-pdf-'));
+  try {
+    const f = join(d, 'page.pdf'); await writeFile(f, octets);
+    const doc = await L.lireDocument(f, { nom: 'page.pdf', delai: echeanceMs, ...(signalEnCours() ? { signal: signalEnCours() } : {}) });
+    const ech = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `<html><head><title>${ech(titre || 'Document PDF')}</title></head><body>${doc.unites.slice(0, 40).flatMap(u => u.paragraphes).map(p => `<p>${ech(typeof p === 'string' ? p : p?.texte || '')}</p>`).join('')}</body></html>`;
+  } finally { await rm(d, { recursive: true, force: true }).catch(() => {}); }
+}
+
+// « bourses ouvertes en belgique » → « Bourses ouvertes en Belgique » (le titre du dossier ; les recherches, elles, gardent tes mots).
+export function beauSujet(s) {
+  let t = String(s || '');
+  for (const p of paysDans(t).map(nomPays)) t = t.replace(new RegExp(`(?<!\\p{L})${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`, 'giu'), p);
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 // ---------- Les tours ----------
 // Tout est remplaçable pour les tests : moteur(q, opts), lire(url, opts), planifier(sujet) → texte, verifier(liste).
 // surDossier(d) : appelé à chaque fois que le dossier s'enrichit. signal : « Arrêter ».
-export async function rechercheApprofondie(sujet, { ouverture = true, langue = 'fr', maintenant = new Date(), profil = null, moteur = moteurWeb, lire = lirePage, verifier = verifierSources, planifier = null, surDossier = () => {}, budgetMs = BUDGET_MS, tours = TOURS_MAX, attenteMaj = 700 } = {}) {
+export async function rechercheApprofondie(sujet, { ouverture = true, langue = 'fr', maintenant = new Date(), profil = null, moteur = moteurWeb, lire = lirePage, verifier = verifierSources, lirePdf = pdfEnPage, planifier = null, surDossier = () => {}, budgetMs = BUDGET_MS, tours = TOURS_MAX, attenteMaj = 700 } = {}) {
   if ((await qualite()) === 'hors-ligne') return { horsLigne: true, dossier: null };
   const t0 = Date.now(), fin = t0 + budgetMs, reste = () => fin - Date.now();
   const mots = motsSujet(sujet), etats = [], vus = new Map(), lues = [], refusees = [], deja = new Set(), faites = new Set();
   const designes = new Map(); // adresses qu'une page d'un AUTRE site appelle « site officiel », « appel officiel »
-  let recherches = 0, trouves = 0, tour = 0, dossier = null, derniere = 0;
+  let nbPdf = 0, recherches = 0, trouves = 0, tour = 0, dossier = null, derniere = 0;
   // Le plan du cerveau se prépare pendant que le premier tour lit déjà des pages : il ne coûte pas d'attente.
   let plan = []; const planPret = planifier ? Promise.race([Promise.resolve().then(() => planifier(consignePlan(sujet, ouverture))), new Promise(ok => setTimeout(ok, PLAN_MS, '').unref?.())]).then(t => { plan = lirePlan(t, { mots }); }, () => {}) : null;
 
   const construire = (etat = 'en-cours') => {
     const a = assembler(lues, { sujet, mots, ouverture, maintenant, profil });
-    dossier = { v: 1, sujet: sujet.charAt(0).toUpperCase() + sujet.slice(1), date: dateFr(maintenant), genre: ouverture ? 'ouverture' : 'general', etat, groupes: a.groupes, manques: a.manques,
+    dossier = { v: 1, sujet: beauSujet(sujet), date: dateFr(maintenant), genre: ouverture ? 'ouverture' : 'general', etat, groupes: a.groupes, manques: a.manques,
       sources: a.pages.map((p, k) => ({ ...versSourceChat({ titre: p.titre || p.titreMoteur, url: p.url, image: p.image }, k + 1), ...(p.officiel ? { officiel: true } : {}) })),
       aOuvrir: refusees.filter(x => x.officiel || x.score >= 3).sort((x, y) => y.officiel - x.officiel || y.score - x.score).filter((x, i, l) => l.findIndex(y => y.site === x.site) === i).slice(0, 3).map(x => ({ titre: x.titre, site: x.site, url: x.url, raison: x.raison, dit: x.extrait })),
       bilan: { tours: tour, recherches, pages: lues.length, sites: new Set(lues.map(p => p.site)).size, secondes: Math.round((Date.now() - t0) / 1000) } };
@@ -141,14 +162,14 @@ export async function rechercheApprofondie(sujet, { ouverture = true, langue = '
     etape(`lire${tour}`, `Je lis ${choix.length} page${choix.length > 1 ? 's' : ''} : ${noms.slice(0, 3).join(', ')}${noms.length > 3 ? '…' : ''}`);
     let ok = 0; const delai = Math.max(2000, Math.min(12_000, reste()));
     let minuteur; const echeance = new Promise(r => { minuteur = setTimeout(r, delai); });
-    let ferme = false;
+    let ferme = false; const fin0 = Date.now() + delai;
     await Promise.race([echeance, Promise.all(choix.map(async r => {
       deja.add(cleUrl(r.url)); r.etat = 'muette';
       try {
-        let v = null; const html = await lire(r.url, { echeanceMs: delai, taille: TAILLE, noter: x => { v = x; } });
+        let v = null, html = await lire(r.url, { echeanceMs: delai, taille: TAILLE, noter: x => { v = x; } });
         if (ferme) return;
         if (!html) { r.etat = [404, 410].includes(v?.statut) ? 'disparue' : [401, 403, 429, 503].includes(v?.statut) ? 'refus' : 'muette'; return; }
-        if (/^\s*%PDF/.test(html)) { r.etat = 'pdf'; return; }
+        if (/^\s*%PDF/.test(html)) { r.etat = 'pdf'; html = nbPdf++ < 3 && !ferme ? await lirePdf(v?.finale || r.url, r.titre, { echeanceMs: Math.max(1000, fin0 - Date.now()) }).catch(() => '') : ''; if (!html || ferme) return; }
         if (estPageRobot(html)) { r.etat = 'refus'; return; }
         const p = lireInfos(html, v?.finale || r.url, { mots, maintenant, langue, titre: r.titre, extrait: r.extrait });
         if (designes.has(cleUrl(r.url)) || designes.has(cleUrl(p.url))) p.officiel = true;
@@ -156,7 +177,7 @@ export async function rechercheApprofondie(sujet, { ouverture = true, langue = '
         r.etat = 'lue'; if (!lues.some(x => cleUrl(x.url) === cleUrl(p.url))) { lues.push(p); ok++; montrer(); }
       } catch { /* reste « muette » */ }
     }))]).finally(() => { ferme = true; clearTimeout(minuteur); });
-    for (const r of choix) if (['refus', 'pdf', 'vide', 'muette'].includes(r.etat)) refusees.push({ ...r, site: nomSite(r.url), raison: { refus: 'ce site refuse les robots', pdf: 'c’est un PDF, je ne le lis pas encore ici', vide: 'cette page ne s’affiche que dans un navigateur', muette: 'ce site ne m’a pas répondu' }[r.etat] });
+    for (const r of choix) if (['refus', 'pdf', 'vide', 'muette'].includes(r.etat)) refusees.push({ ...r, site: nomSite(r.url), raison: { refus: 'ce site refuse les robots', pdf: 'je n’ai pas pu lire ce PDF', vide: 'cette page ne s’affiche que dans un navigateur', muette: 'ce site ne m’a pas répondu' }[r.etat] });
     etape(`lire${tour}`, `${ok} page${ok > 1 ? 's' : ''} lue${ok > 1 ? 's' : ''} sur ${choix.length}`, 'fait');
     return ok;
   };

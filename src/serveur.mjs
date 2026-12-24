@@ -182,7 +182,7 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
 }
 
 // Images d'aperçu : seulement celles des sources gardées par Léo (liste blanche de sources.mjs).
-// Cache : 60 au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
+// Cache : 60 images et 20 Mo au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
 const apercus = new Map();
 async function apercu(url) {
   if (!url || url.length > 2000) return null;
@@ -193,7 +193,8 @@ async function apercu(url) {
   let img = null;
   try { img = await S.lireImage(url); } catch { img = null; }
   apercus.set(url, { img, t: Date.now() });
-  if (apercus.size > 60) apercus.delete(apercus.keys().next().value);
+  let poids = 0; for (const x of apercus.values()) poids += x.img?.octets?.length || 0;
+  for (const [u, x] of apercus) { if (apercus.size <= 60 && poids <= 20_000_000) break; poids -= x.img?.octets?.length || 0; apercus.delete(u); }
   return img;
 }
 
@@ -299,7 +300,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         return createReadStream(p).pipe(res);
       }
       // Image d'aperçu d'une source (actualité) : Léo la lit lui-même avec le garde-fou réseau (le site de l'image ne voit pas
-      // ton navigateur), puis la renvoie telle quelle. Seulement une vraie image (JPEG, PNG, GIF, WebP, AVIF), 300 Ko au plus.
+      // ton navigateur), puis la renvoie telle quelle. Seulement une vraie image (JPEG, PNG, GIF, WebP, AVIF), 900 Ko au plus.
       if (req.method === 'GET' && u.pathname === '/api/apercu') {
         if (u.searchParams.get('j') !== jeton) return json(403, { erreur: 'Jeton de session manquant' });
         const img = await apercu(u.searchParams.get('u') || '');

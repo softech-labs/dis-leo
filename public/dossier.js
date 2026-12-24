@@ -168,7 +168,7 @@
       img = i;
       // Le nom du site reste dessous : si l'image manque ou se casse, on voit une tuile sobre, jamais une icône cassée.
       i.onload = () => i.classList.add('la');
-      i.onerror = () => { i.remove(); if (img === i) img = null; };
+      i.onerror = () => { i.remove(); if (img === i) img = null; noeud.classList.add('sans-photo'); };
       const jeton = typeof JETON === 'string' ? JETON : '';
       for (const [k, v] of [['alt', ''], ['loading', 'lazy'], ['decoding', 'async'], ['referrerpolicy', 'no-referrer'], ['src', `/api/apercu?j=${encodeURIComponent(jeton)}&u=${encodeURIComponent(url)}`]]) i.setAttribute(k, v);
       nomSite.after(i);
@@ -187,8 +187,9 @@
       empreinte = neuve;
       noeud.classList.toggle('sans-lien', !f.lien);
       noeud.classList.toggle('dos-ferme', f.statut === 'ferme');
-      noeud.classList.toggle('sans-photo', !f.image);
       poserPhoto(f.image);
+      noeud.classList.toggle('sans-photo', !img);
+      noeud.classList.toggle('sans-statut', !f.statut);
       nomSite.textContent = f.lien ? f.lien.site : f.lieu || f.nom;
       // Pastille : l'état, et combien de jours il reste.
       const reste = f.jours == null ? '' : f.statut === 'ouvert' ? (f.jours === 0 ? 'dernier jour' : `encore ${pluriel(f.jours, 'jour', 'jours')}`) : f.statut === 'bientot' && f.jours > 0 ? `dans ${pluriel(f.jours, 'jour', 'jours')}` : '';
@@ -212,18 +213,19 @@
       const quand = reste ? f.statutTexte.replace(/\s*\((?:encore|dans|plus que)[^)]*\)\s*$/i, '') : f.statutTexte; // déjà dit dans la pastille
       if (quand && quand.toLowerCase() !== (STATUTS[f.statut] || '').toLowerCase()) vus.push(h('p', 'dos-quand', majuscule(quand)));
       if (f.montant) { const p = phraseEn('p', 'dos-montant', f.montant, par); p.prepend(h('span', 'vh', 'Montant : ')); vus.push(p); }
+      // Ce qui te concerne se voit tout de suite, l'obstacle d'abord : pas besoin d'ouvrir les détails pour savoir qu'une piste n'est pas pour toi.
+      const toi = [...f.pourToi].sort((x, y) => x.bon - y.bon), toiVus = toi.slice(0, grande ? 3 : 2);
+      const ligneToi = x => { const li = h('li', x.bon ? 'bon' : 'pas-bon'); li.append(icone(x.bon ? 'oui' : 'attention'), h('span', 'vh', x.bon ? 'Ça va : ' : 'Attention : '), h('span', '', x.texte)); return li; };
+      if (toiVus.length) { const z = bloc('Pour toi', toiVus.map(ligneToi), 'dos-toi'); z.children[0].append(h('small', '', 'comparé sur ton PC')); vus.push(z); }
       if (enTete.length) { const ul = h('ul', 'dos-points'); ul.append(...enTete.map(x => phraseEn('li', '', x, par))); vus.push(ul); }
+      if (d.genre !== 'general' && f.statut !== 'ferme' && !f.montant && !f.conditions.length) vus.push(h('p', 'dos-vide', 'Montant et conditions : pas trouvés. À vérifier sur la page.'));
       if (grande && f.faire) { const p = phraseEn('p', 'dos-faire', f.faire, par); p.prepend(h('b', '', 'À faire d’abord : ')); vus.push(p); }
       faits.hidden = !vus.length;
       faits.replaceChildren(...vus);
       // Le reste, replié.
       const suite = [], points = f.points.slice(enTete.length);
       const lignes = l => l.map(x => phraseEn('li', '', x, par));
-      if (f.pourToi.length) {
-        const z = bloc('Pour toi', f.pourToi.map(x => { const li = h('li', x.bon ? 'bon' : 'pas-bon'); li.append(icone(x.bon ? 'oui' : 'attention'), h('span', 'vh', x.bon ? 'Ça va : ' : 'Attention : '), h('span', '', x.texte)); return li; }), 'dos-toi');
-        z.children[0].append(h('small', '', 'comparé sur ton PC'));
-        suite.push(z);
-      }
+      if (toi.length > toiVus.length) suite.push(bloc('Pour toi', toi.slice(toiVus.length).map(ligneToi), 'dos-toi'));
       if (f.conditions.length) suite.push(bloc('Conditions', lignes(f.conditions)));
       if (f.attention.length) suite.push(bloc('À surveiller', lignes(f.attention)));
       if (points.length) suite.push(bloc('À savoir', lignes(points)));
@@ -460,6 +462,7 @@
 .dos-renvoi::before{content:"";position:absolute;inset:-5px -2px}
 .dos-renvoi:is(:hover,:focus-visible){background:var(--vert);color:var(--sur-vert)}
 .dos-faits{display:grid;gap:5px;margin-top:9px}
+.dos-vide{color:var(--doux);font-size:13.5px}
 .dos-montant{font-size:15.5px;font-weight:700}
 .dos-points,.dos-bloc ul{display:grid;gap:5px}
 .dossier-leo :is(.dos-points,.dos-bloc:not(.dos-toi) ul,.dos-autre ul)>li{position:relative;padding-left:15px}
@@ -474,8 +477,10 @@
 .dos-plus:not([open]){width:max-content;max-width:100%}
 .dos-dedans{display:grid;gap:14px;padding:8px 0 6px;font-size:14px}
 .dos-bloc h6{margin-bottom:5px;font-size:13px;font-weight:700}
-.dos-bloc h6 small{margin-left:8px;font-size:12px;font-weight:450;color:var(--doux)}
 .dos-toi{padding:10px 12px;border-radius:10px;background:var(--surface2)}
+.dos-bloc h6 small{margin-left:8px;font-size:12px;font-weight:450;color:var(--doux)}
+.dos-faits>.dos-toi{margin-top:4px;font-size:14px}
+.dos-toi .pas-bon{font-weight:650}
 .dos-toi li{display:flex;gap:8px}
 .dos-toi .dos-ico{margin-top:.22em;color:var(--doux)}
 .dos-toi .bon .dos-ico{color:var(--vert)}
@@ -483,7 +488,11 @@
 .dos-fouiller:active{transform:scale(.97)}
 .dos-ferme :is(.dos-image img,.dos-tuile){filter:grayscale(1)}
 .dos-grande>.dos-image{aspect-ratio:16/9}
-.sans-photo>.dos-image{aspect-ratio:auto;height:96px}
+.dossier-leo .sans-photo>.dos-image{display:block;aspect-ratio:auto;height:auto;min-height:0;padding:12px 15px 0;background:none;border:0}
+.sans-photo .dos-statut{position:static}
+.sans-photo:not(.sans-statut) .dos-tuile{display:none}
+.sans-photo.sans-statut>.dos-image{display:none}
+.sans-photo.sans-statut .dos-corps{padding-top:15px}
 .dos-grande .dos-nom{font-size:19px;line-height:1.25}
 .dos-grande .dos-montant{font-size:17px}
 .dos-grande .dos-faire{margin-top:3px;max-width:70ch}
@@ -513,10 +522,10 @@
 .dos-grille:has(.dos-plus[open]){align-items:start}
 .dos-grille>.dos-carte:only-child{grid-column:1/-1;flex-direction:row}
 .dos-grille>.dos-carte:only-child>.dos-image{width:38%;aspect-ratio:auto;min-height:170px;border-bottom:0;border-right:1px solid var(--ligne)}
-.dos-grande>.dos-image{aspect-ratio:12/5}
-.dos-grille>.sans-photo:not(:only-child)>.dos-image{aspect-ratio:2/1;height:auto}
-.dos-grille>.sans-photo:only-child>.dos-image{height:auto}
-.dos-grande.sans-photo>.dos-image{aspect-ratio:auto}
+.dos-grande>.dos-image{aspect-ratio:3/1}
+.dossier-leo .dos-grande.sans-photo>.dos-image{padding:16px 20px 0}
+.dos-grille>.dos-carte.sans-photo:only-child{flex-direction:column}
+.dossier-leo .dos-grille>.sans-photo:only-child>.dos-image{width:auto;min-height:0;border:0}
 .dos-grande>.dos-corps{padding:17px 20px 14px}
 .dos-grande .dos-nom{font-size:22px}
 }
