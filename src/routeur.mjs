@@ -18,6 +18,8 @@ import { fournisseursCites } from './ia.mjs';
 import { estSouvenir } from './modules/rappels.mjs';
 import { estDemandeRoutine } from './modules/routines.mjs';
 import { RE_TACHES } from './taches.mjs';
+import { RE_FICHIERS_DISCUSSION } from './artefacts.mjs';
+import { sansPolitesse } from './politesse.mjs';
 import { cartes } from './store.mjs';
 
 // Un mot-clé compte seulement en début de mot : « lent » n'est pas dans « excellent », « rang » pas dans « orange ».
@@ -118,11 +120,15 @@ export const AJOUTS = [
   // Une routine dite en clair (« chaque matin à 7h : mails et offres ») : voir estDemandeRoutine dans estCommandeSure
   // (il faut une étape connue ; « chaque lundi à 9h, arrose les plantes » part au cerveau, les garde-fous d'abord).
   // « montre mes tâches », « quelles sont mes tâches planifiées » : la liste des tâches (une seule regex, dans taches.mjs).
-  RE_TACHES,
+  // Lue sans « Léo, » ni « stp » (début ou fin), comme dans discussion.mjs.
+  { test: t => RE_TACHES.test(sansPolitesse(t)) },
+  // « montre les fichiers de cette discussion », « quels documents on a faits ici ? » : les fichiers de la discussion (artefacts.mjs).
+  // Lue sans « Léo, » ni « stp » (début ou fin), comme dans discussion.mjs.
+  { test: t => RE_FICHIERS_DISCUSSION.test(sansPolitesse(t)) },
 ];
 // Les boutons que Léo propose lui-même (choix) : un clic n'attend pas le cerveau.
 export const BOUTONS = ['Installer sur mon PC', 'Comparer tous les cerveaux', 'De quoi as-tu besoin ?', 'L’extension n’est pas encore installée',
-  'Ouvrir l’Équipement', 'Voir Léo dans Claude', 'Quel cerveau brancher ensuite ?', 'Combien coûtent les IA ?', 'Comment tester un MCP ?', 'Brancher Zapier', 'Comment me présenter à Léo ?', 'Voir mes tâches'];
+  'Ouvrir l’Équipement', 'Voir Léo dans Claude', 'Quel cerveau brancher ensuite ?', 'Combien coûtent les IA ?', 'Comment tester un MCP ?', 'Brancher Zapier', 'Comment me présenter à Léo ?', 'Voir mes tâches', 'Voir les fichiers'];
 // Retrouver un fichier : seulement quand la phrase parle bien d'un fichier (« où est la tour Eiffel ? » va au cerveau).
 export const CHERCHE_FICHIER = /^(je |j.)?(re)?cherche[rz]?\b|^(re)?trouve[rz]?\b|^o[uù] (est|sont|se trouve|j.?ai mis)\b|^(montre|affiche)[- ]moi (mon|ma|mes|le|la|les)\b|^j.?ai perdu\b|^cherche «/i;
 const MOT_FICHIER = /fichiers?|dossiers?|documents?|photos?|images?|vid[ée]os?|pdf|docx?|xlsx?|pptx?|zip|\bcv\b|«|\.[a-z0-9]{2,4}\b/i;

@@ -295,3 +295,19 @@ test('lisibilité : le garde-fou est une fabrique à part et lancerMission reste
   const fin = lignes.findIndex((l, i) => i > debut && l === '}');
   assert.ok(debut > 0 && fin - debut + 1 < 140, `lancerMission : ${fin - debut + 1} lignes`);
 });
+
+test('mission : le livrable n’est rangé que dans la discussion où tu l’as demandée, jamais dans celle ouverte à la fin', async () => {
+  const Se = await import('../src/sessions.mjs'), A = await import('../src/artefacts.mjs');
+  plan = [{ titre: 'Écrire le texte', competence: 'redaction', consigne: 'écris le texte' }];
+  try {
+    const ouverte = Se.creer().id; // la discussion ouverte quand la mission finit
+    const m1 = await finDe((await Ag.lancerMission('écris un texte de bienvenue pour mon appli', { agent: 'cerveau-groq', competence: 'redaction', envoi: 'oui' })).id);
+    assert.ok(m1.artefact, m1.phase);
+    assert.deepEqual(A.lire(m1.artefact.id).sessions, [], 'lancée depuis l’onglet Agents : aucune discussion marquée');
+    assert.ok(!A.liste({ session: ouverte }).some(x => x.id === m1.artefact.id));
+    const demande = Se.creer({ activer: false }).id;
+    const m2 = await finDe((await Ag.lancerMission('écris un texte de bienvenue pour mon appli', { agent: 'cerveau-groq', competence: 'redaction', envoi: 'oui', session: demande })).id);
+    assert.ok(m2.artefact, m2.phase);
+    assert.deepEqual(A.lire(m2.artefact.id).sessions, [demande], 'demandée dans le chat : rangée dans cette discussion-là');
+  } finally { plan = null; }
+});

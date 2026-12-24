@@ -24,7 +24,7 @@ import { rapportNonLu as rapportRoutine, estDemandeRoutine, estQuestion as estQu
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
-import { debutPoli } from './politesse.mjs';
+import { debutPoli, sansPolitesse } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret } from './flux.mjs';
 // Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
@@ -776,7 +776,12 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   // « Montre mes tâches », « Voir mes tâches » : un résumé court ; la page « Tâches » montre le détail.
   {
     const T = await import('./taches.mjs');
-    if (T.RE_TACHES.test(debutPoli(brut).reste)) return { texte: T.resumeTexte(), choix: ['Voir mes tâches'], humeur: 'explique' };
+    if (T.RE_TACHES.test(sansPolitesse(brut))) return { texte: T.resumeTexte(), choix: ['Voir mes tâches'], humeur: 'explique' };
+  }
+  // « Montre les fichiers de cette discussion », « Voir les fichiers » : la liste courte ; le panneau Fichiers montre le détail.
+  {
+    const A = await import('./artefacts.mjs');
+    if (A.RE_FICHIERS_DISCUSSION.test(sansPolitesse(brut))) { const S = await import('./sessions.mjs'); return { texte: A.texteDiscussion(S.enCours()), choix: ['Voir les fichiers'], humeur: 'explique' }; }
   }
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
   {
@@ -1027,7 +1032,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const mi = /^(?:lance une mission|confie(?:-le)? [àa] (?:l.)?[ée]quipe|mission|fais travailler (?:les|tes) agents(?: sur)?|utilise (?:des|les|plusieurs|tes) agents (?:pour)?)\s*:?\s*([\s\S]{6,})$/i.exec(t);
     if (mi) {
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour diriger une équipe d’agents, il me faut au moins un cerveau branché (gratuit : NVIDIA ou Groq).', humeur: 'explique' };
-      const Ag = await import('./agents.mjs'); const m = await Ag.lancerMission(mi[1]);
+      const Ag = await import('./agents.mjs'), S = await import('./sessions.mjs'); const m = await Ag.lancerMission(mi[1], { session: S.enCours() });
       // Garde-fou (séance 16) : la demande contient des données personnelles, rien n'est parti.
       if (m.statut === 'oui-attendu') return { texte: `Ta demande contient ${(await import('./donnees-perso.mjs')).resume(m.perso)}. Je n’envoie rien de personnel en ligne (${m.services.join(', ')}) sans ton oui : relance la mission depuis l’onglet Agents en choisissant d’autoriser l’envoi ou de tout garder sur ton PC.`, ouvrirAgents: true, humeur: 'explique' };
       return { texte: 'Je réunis l’équipe. Regarde le schéma : je découpe la mission, je donne chaque tâche à l’agent le plus adapté, puis j’assemble.', mission: m.id, humeur: 'reflechit' };

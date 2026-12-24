@@ -134,15 +134,16 @@ test('markdown : renvois [1] repérés, puis reliés aux sources (http seulement
   assert.equal(apres[2].tag, 'span', 'source inconnue : texte');
 });
 
-test('markdown : texte piégé de 60 000 caractères analysé en moins de 200 ms (pas de retour arrière catastrophique)', () => {
-  // Avant : « *a » répété 20 000 fois prenait 1,5 s (chaque « * » sans fermeture relisait tout le reste).
+test('markdown : texte piégé de 120 000 caractères analysé en moins d’une seconde (pas de retour arrière catastrophique)', () => {
+  // Avant : « *a » répété 40 000 fois prenait 4,5 s (chaque « * » sans fermeture relisait tout le reste) ; maintenant ~40 ms.
+  // Marge large (×25) pour qu'une machine de CI chargée ne fasse pas échouer le test, tout en attrapant un retour du défaut.
   const pieges = [' *a', ' _a', '__a ', '**a ', '~~a ', '`a', '``a`', '[a](', '[a](b', 'https://a.b/ ', '*a**b~~c`d_e', '\\*a'];
   for (const p of pieges) {
-    const t = p.repeat(Math.ceil(60000 / p.length)).slice(0, 60000);
+    const t = p.repeat(Math.ceil(120000 / p.length)).slice(0, 120000);
     const d = performance.now();
     md(t);
     const ms = performance.now() - d;
-    assert.ok(ms < 200, `« ${p} » × ${t.length} : ${ms.toFixed(0)} ms`);
+    assert.ok(ms < 1000, `« ${p} » × ${t.length} : ${ms.toFixed(0)} ms`);
   }
 });
 

@@ -376,7 +376,7 @@ export async function repondre(carte, reponse, deps = {}) {
     if (r.questions.every(x => x?.reponse)) r.statut = 'close';
     noter({ qui: 'toi', nom: 'Toi', quoi: 'reunion-reponse', statut: reponse, texte: `${reponse === 'oui' ? 'Oui' : 'Non'} : ${q.titre}` });
     if (r.artefact?.id && A) {
-      try { A.nouvelleVersion(r.artefact.id, compteRendu(r), 'Décision de la réunion'); }
+      try { A.nouvelleVersion(r.artefact.id, compteRendu(r), 'Décision de la réunion', null); } // pas une demande du chat : aucune discussion marquée
       catch { /* compte rendu disparu : la réponse est quand même gardée */ }
     }
     garder(toutes);

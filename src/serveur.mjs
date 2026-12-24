@@ -324,7 +324,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         } else if (!R.basculer(idRoutine, action === 'reprendre')) return json(404, { erreur: 'Routine introuvable.' });
         return json(200, { ok: true, ...T.toutes() });
       }
-      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');
@@ -394,5 +394,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   const fermerServeur = srv.close.bind(srv);
   srv.close = cb => { for (const f of [...flux, ...fluxDiscussion]) f.arreter(); arreterVitrine(); return fermerServeur(cb); };
   import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
+  // Corbeille des fichiers : ce qui y dort depuis plus de 30 jours part pour de bon (aussi à chaque ouverture de la corbeille).
+  import('./artefacts.mjs').then(m => m.purger()).catch(() => { /* on réessaiera au prochain démarrage */ });
   return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
 }

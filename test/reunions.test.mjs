@@ -219,8 +219,12 @@ test('carte réunion : à part (jamais dans « Tout accepter »), et cascade ne 
 
 test('decider oui : l’agent rejoint l’équipe, la réponse est notée, le compte rendu a une nouvelle version', async () => {
   const avant = B.lire({ n: 200 }).at(-1)?.n || 0;
+  // Une discussion est ouverte pendant que tu réponds depuis la carte : elle n'a rien à voir avec la réunion.
+  const Se = await import('../src/sessions.mjs'), ouverte = Se.creer().id;
   const id = premiere.questions.find(q => q.agent.id === 'clay').carte;
   const c = await M.decider(id, 'oui');
+  assert.ok(!A.liste({ session: ouverte }).some(x => x.id === premiere.artefact.id), 'la discussion ouverte n’est pas marquée « Modifié ici »');
+  assert.ok(!A.lire(premiere.artefact.id).sessions?.includes(ouverte));
   assert.equal(c.statut, 'fait', JSON.stringify(c));
   assert.equal(c.resultat.message, 'Clay rejoint l’équipe.');
   assert.ok(lireAgents().equipe.includes('clay'));
