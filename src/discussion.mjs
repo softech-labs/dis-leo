@@ -762,8 +762,7 @@ async function lancerActionChoisie(idAction, message, chemin) {
 }
 // apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
-// dejaReprise : cette phrase est déjà la question d'avant, reprise par Léo. Elle ne peut pas relancer une autre reprise (sinon il tourne sans fin).
-async function repondreBrut(message, { id, sansCartes = false, dejaReprise = false } = {}) {
+async function repondreBrut(message, { id, sansCartes = false } = {}) {
   message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
@@ -909,11 +908,12 @@ async function repondreBrut(message, { id, sansCartes = false, dejaReprise = fal
   // « oui » tapé juste après « Je refais ? » ou « Tu veux dire … ? » (un seul bouton) : comme un clic sur ce bouton.
   {
     let dernier = null; try { dernier = id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'lion') : null; } catch {}
+    // Une phrase déjà reprise par Léo ne peut pas lancer une autre reprise : il tournerait sans fin (« Réessaie », « Réessaie »).
+    const Se = await import('./sens.mjs'), ApS = await import('./approfondie.mjs'), dejaReprise = Se.dejaReprise();
     const relance = !dejaReprise && Routeur.ouiPourRelance(brut, dernier);
-    const reprendre = async q => { const r = await repondreBrut(q, { id, sansCartes, dejaReprise: true }); return r && !r.reprise ? { ...r, questionReprise: q } : r; };
-    if (relance) return repondreBrut(relance, { id, sansCartes, dejaReprise: true });
+    const reprendre = async q => { const r = await Se.uneReprise(() => repondreBrut(q, { id, sansCartes })); return r && !r.reprise ? { ...r, questionReprise: q } : r; };
+    if (relance) return Se.uneReprise(() => repondreBrut(relance, { id, sansCartes }));
     // La suite d'une recherche (sens.mjs) : « la connexion est disponible », « réessaie », l'autre sens d'un mot, « utilise ollama pour répondre : … ».
-    const Se = await import('./sens.mjs'), ApS = await import('./approfondie.mjs');
     const consigne = !dejaReprise && Se.consigneCerveau(brut);
     if (consigne) {
       let q = consigne.question || dernier?.reprise?.question; try { q ||= id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'moi')?.texte : ''; } catch {}

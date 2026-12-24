@@ -3,6 +3,7 @@
 //   1. Les pages que les moteurs trouvent avec TES mots : elles se rangent toutes seules par sujet (vocabulaire commun). Sans cerveau, ça suffit déjà.
 //   2. Le cerveau, s'il répond : il lit ta phrase, l'échange juste avant et les titres trouvés, puis dit le bon sens et réécrit ta demande.
 //   3. Le doute se montre : Léo dit ce qu'il a compris et propose l'autre sens sur un bouton.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { plat } from './validite.mjs';
 import { lieuConnu } from './dossier.mjs';
 
@@ -91,6 +92,9 @@ const ABANDON = /(?<![\p{L}])(?:laisse|tant pis|pas grave|plus tard|stop|arr[eê
 // Ce dont Léo parle quand une recherche rate. Le message d'avant compte aussi : on répond avec les mots de l'autre.
 const PANNE = 'connexion connecte internet reseau wifi donnees mobiles marche fonctionne revenue retabli disponible repare';
 const mots4 = t => new Set((plat(t).match(/[a-z]{4,}/g) || []).map(racine));
+// Une seule reprise par message, même au bout de plusieurs appels.
+const REPRISE = new AsyncLocalStorage();
+export const uneReprise = fn => REPRISE.run(true, fn), dejaReprise = () => REPRISE.getStore() === true;
 // Renvoie true (reprendre la question d'avant) ou false. sur : Léo a reconnu à coup sûr une de ses actions. ouiNon : 'oui' | 'non' | null.
 export async function estRelance(brut, dernier, { sur = false, ouiNon = null, remplir } = {}) {
   if (!dernier?.reprise) return false; const t = String(brut || '').trim();
