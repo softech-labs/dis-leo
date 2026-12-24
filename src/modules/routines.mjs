@@ -229,10 +229,10 @@ export function aFaire(maintenant = new Date()) {
   return liste().filter(r => r.actif && r.jours.includes(jourSemaine(maintenant)) && r.heure <= hm && r.derniere !== aujourdhui(maintenant));
 }
 
-let minuteur = null;
+let minuteur = null, occupe = false;
+export const planificateurOccupe = () => occupe; // pour prévenir avant d'éteindre Léo
 export function demarrerPlanificateur(intervalle = 60000) {
   if (minuteur) return;
-  let occupe = false;
   const tic = async () => { if (occupe) return; occupe = true; try { for (const r of aFaire()) await lancer(r); await (await import('./messages.mjs')).echeances(); } catch (e) { noterErreur('routines', e); } finally { occupe = false; } };
   minuteur = setInterval(tic, intervalle); minuteur.unref?.();
   setTimeout(tic, 5000).unref?.();

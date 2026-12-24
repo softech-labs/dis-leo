@@ -89,7 +89,8 @@ leo tableau       # opens the board at http://127.0.0.1:4747
 
 | Command | What it does |
 | --- | --- |
-| `leo tableau` | Opens the decision board (default command) |
+| `leo tableau` | Opens the decision board (default command). Another Léo still running is replaced by the version you launch |
+| `leo arreter [--maintenant]` | Really turns Léo off (closing the page is not enough). `--maintenant`: even if it is working |
 | `leo pc <folder>` | Looks for duplicates and big forgotten files |
 | `leo emploi [keyword]` | Looks for job offers matching your profile |
 | `leo mails` | Groups your Gmail inbox by sender |

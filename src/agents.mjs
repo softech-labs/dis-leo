@@ -248,6 +248,7 @@ const missions = new Map();
 const relances = new Map();
 const MAX_RELANCES = 30;
 const DEMARRAGE = Date.now(); // une fiche ouverte avant ce moment appartient à une session de Léo qui est fermée
+export const missionsEnCours = () => [...missions.values()].filter(m => m.statut === 'en-cours'); // pour prévenir avant d'éteindre Léo
 export const lireMission = id => missions.get(id) || etat().missions.find(m => m.id === id);
 const court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 

@@ -7,3 +7,5 @@
 *.png binary
 *.ico binary
 *.woff2 binary
+# L'archive de GitHub (celle qu'installe install.ps1) y écrit la date exacte et le numéro du code : voir src/version.mjs.
+src/date-code.txt export-subst
