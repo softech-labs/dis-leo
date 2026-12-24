@@ -397,7 +397,8 @@
           etape('J’essaie le résultat', 'Laisse ce que la page te donne dans Téléchargements. Je passe le même examen, et je garde le meilleur des deux cerveaux.', essayer));
         const resultat = b.avant && b.apres ? h('p', 'ent-ecart', `Ancien cerveau : ${b.avant.ok} sur ${b.avant.total}. Nouveau : ${b.apres.ok} sur ${b.apres.total}.`) : null;
         const dit = b.texte || choisir({ garde: 'Mon nouveau cerveau est meilleur : je le garde.', refuse: 'Mon ancien cerveau reste meilleur : je le garde.', 'en-test': 'J’essaie mon nouveau cerveau…', pret: 'J’ai assez d’exemples : on peut y aller.' }, b.etat, 'Plus tu acceptes d’exemples, mieux je te comprends.');
-        return [h('p', 'ent-doux', dit), resultat, haut, etapes];
+        const avant = b.etat === 'garde' ? bouton('discret', 'Reprendre mon cerveau d’avant', () => agir('cerveau', avant, '/cerveau', { revenir: true }), 'cerveau:revenir') : null;
+        return [h('p', 'ent-doux', dit), resultat, avant, haut, etapes];
       });
 
       poser('reglages', [d.pause, badge], () => {

@@ -1,0 +1,37 @@
+# Essai réel de l'atelier (entrainement/) : un petit cerveau libre apprend 24 exemples, devient un fichier, revient dans Ollama, passe l'examen.
+# C'est le même chemin que dans la page gratuite Colab, avec un cerveau plus petit. Aucun secret, aucune clé, rien n'est publié.
+name: Essai de l'atelier
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/agent-entraineur-*']
+
+permissions:
+  contents: read
+
+jobs:
+  atelier:
+    if: contains(github.event.head_commit.message, '[atelier]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Outils (Unsloth, sans carte graphique)
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          venv/bin/pip install -q unsloth gguf
+      - run: node scripts/essai-atelier.mjs exemples essai
+      - run: cd entrainement && LEO_ESSAI=1 ../venv/bin/python entrainer.py "$(ls ../essai/exemples-leo-*.jsonl)" --sortie ../essai
+      - name: Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > /tmp/ollama.log 2>&1 &) ; sleep 5
+          ollama pull qwen3:0.6b | tail -1
+      - run: node scripts/essai-atelier.mjs retour essai

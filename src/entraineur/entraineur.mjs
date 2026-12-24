@@ -20,7 +20,7 @@ const court = (t, n) => { t = masquer(String(t || '')).replace(/\s+/g, ' ').trim
 const ici = n => new URL(n, import.meta.url);
 const vide = () => ({ pause: false, erreurs: [], lecons: [], exemples: [], historique: [] });
 export const lire = () => ({ ...vide(), ...lireJson(FICHIER, {}) });
-const garder = d => { d.erreurs = d.erreurs.slice(0, MAX.erreurs); d.lecons = d.lecons.filter((l, i) => l.etat === 'active' || i < 40).slice(0, MAX.lecons); d.exemples = d.exemples.slice(0, MAX.exemples); d.historique = d.historique.slice(-MAX.historique); ecrireJson(FICHIER, d); return d; };
+export const garder = d => { d.erreurs = d.erreurs.slice(0, MAX.erreurs); d.lecons = d.lecons.filter((l, i) => l.etat === 'active' || i < 40).slice(0, MAX.lecons); d.exemples = d.exemples.slice(0, MAX.exemples); d.historique = d.historique.slice(-MAX.historique); ecrireJson(FICHIER, d); return d; };
 export const actif = () => process.env.LEO_ENTRAINEUR !== '0' && !lire().pause;
 const id = () => randomUUID().slice(0, 8), jour = () => new Date().toISOString();
 
