@@ -1,6 +1,7 @@
 // Séance 29 : lire PDF, Word, Excel, PowerPoint, CSV et images, avec de vrais fichiers (test/documents/, fabriqués pour l'essai).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { createRequire } from 'node:module';
@@ -124,7 +125,7 @@ test('Fichiers piégés : bombe zip, faux chemins, XML piégé', async () => {
   writeFileSync(join(TMP, 'liens.docx'), zip({ 'word/document.xml': Buffer.from(doc), 'word/_rels/document.xml.rels': Buffer.from(rels) }));
   const d = await L.lireDocument(join(TMP, 'liens.docx')); assert.equal(d.attente.length, 0); assert.equal(tout(d)[0], 'Bonjour <b> &lt; &pirate;');
   // Dix mille balises jamais fermées : lu en un instant.
-  const t0 = Date.now(); let n = 0; X.parcourir('<a b="'.repeat(200_000), { ouvre: () => n++ }); X.parcourir('<a>'.repeat(300_000), { ouvre: () => n++ }); assert.ok(Date.now() - t0 < 3000); assert.ok(n >= 300_000);
+  dansLeTemps(() => { let n = 0; X.parcourir('<a b="'.repeat(200_000), { ouvre: () => n++ }); X.parcourir('<a>'.repeat(300_000), { ouvre: () => n++ }); assert.ok(n >= 300_000); }, 3000, 'balises jamais fermées');
   assert.throws(() => ouvrirZip(Buffer.from('PK rien')), { code: 'abime' });
 });
 

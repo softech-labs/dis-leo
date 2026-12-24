@@ -333,6 +333,9 @@ jobs:
   # au rouge pour rien. Donc il ne tourne que là où il sert : sur une PR qui touche à l'installation
   # (install.sh, bin/, package.json, ce fichier), ou à la main (« Run workflow »). Jamais sur main :
   # le même code a déjà passé ce test dans sa PR.
+  # Mac Intel (macos-15-intel) et pas macos-latest : ce sont les Mac « arm64 » qui manquent chez GitHub
+  # (« Due to capacity constraints, jobs targeting macOS arm64 runners… »). install.sh est un script sh, le même
+  # sur les deux. GitHub garde cette machine jusqu'en août 2027 : ensuite, revenir à macos-latest.
   changements:
     name: Fichiers changés
     if: github.event_name == 'pull_request'
@@ -360,7 +363,7 @@ jobs:
     name: install.sh · macOS
     needs: changements
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changements.outputs.mac == 'true') }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

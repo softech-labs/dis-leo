@@ -106,3 +106,14 @@ test('verdict : fichiers en commun ou chemin à la Linux → averti mais pas blo
   assert.match(v.avertissements[1], /PR n° 18 .*src\/discussion\.mjs.*retestée/);
   assert.match(v.avertissements[2], /path\.join/);
 });
+
+test('tests : pas de limite de temps courte sur un seul essai (PR n° 36 : une machine figée 1,1 s, un calcul de 0,2 ms jugé trop lent)', () => {
+  const trouves = [];
+  for (const e of readdirSync(join(RACINE, 'test')).filter(n => n.endsWith('.test.mjs'))) {
+    const code = readFileSync(join(RACINE, 'test', e), 'utf8');
+    for (const m of code.matchAll(/(?:Date|performance)\.now\(\)\s*-\s*[\w.]+\s*<=?\s*([\d_]+)/g)) {
+      if (Number(m[1].replace(/_/g, '')) < 1500) trouves.push(`${e} : « ${m[0]} »`);
+    }
+  }
+  assert.deepEqual(trouves, [], 'utilise dansLeTemps (test/aide-vitesse.mjs) : même limite, plusieurs essais');
+});

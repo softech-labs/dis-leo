@@ -3,6 +3,7 @@
 // les fiches de formation, et la détection reste rapide même sur un texte piégé.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, rmSync } from 'node:fs';
 import { join, delimiter } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -103,8 +104,7 @@ test('détection : 200 Ko de textes piégés analysés en moins de 200 ms chacun
   D.detecter('échauffement jean@gmail.com');
   for (const [nom, t] of Object.entries(pieges)) {
     assert.ok(t.length >= 200000, nom);
-    const t0 = performance.now(); D.detecter(t); const ms = performance.now() - t0;
-    assert.ok(ms < 200, `${nom} : ${ms.toFixed(0)} ms`);
+    dansLeTemps(() => { D.detecter(t); }, 200, nom);
   }
   // Une donnée au milieu d'un très long texte est trouvée quand même (lecture par morceaux).
   assert.deepEqual(ids('bla '.repeat(30000) + 'écris à jean@gmail.com ' + 'bla '.repeat(30000)), ['email']);

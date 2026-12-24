@@ -3,6 +3,7 @@
 // avec un petit faux DOM ; puis le vrai envoyer() / discuterEnFlux() de tableau.html lit un faux flux.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -140,10 +141,7 @@ test('markdown : texte piégé de 120 000 caractères analysé en moins d’une 
   const pieges = [' *a', ' _a', '__a ', '**a ', '~~a ', '`a', '``a`', '[a](', '[a](b', 'https://a.b/ ', '*a**b~~c`d_e', '\\*a'];
   for (const p of pieges) {
     const t = p.repeat(Math.ceil(120000 / p.length)).slice(0, 120000);
-    const d = performance.now();
-    md(t);
-    const ms = performance.now() - d;
-    assert.ok(ms < 1000, `« ${p} » × ${t.length} : ${ms.toFixed(0)} ms`);
+    dansLeTemps(() => { md(t); }, 1000, `« ${p} » × ${t.length}`);
   }
 });
 

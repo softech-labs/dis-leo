@@ -2,6 +2,7 @@
 // et répond avec des faits datés et leurs liens. Aucun réseau : moteur, pages et cerveau sont simulés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -97,9 +98,7 @@ test('lireBingRss : adresse réelle de l’article, date gardée, liens Bing et 
   assert.equal(l.length, 1);
   assert.equal(l[0].url, 'https://exemple.org/ia/modele');
   assert.match(l[0].date, /21 Dec 2026/);
-  const debut = Date.now();
-  assert.deepEqual(R.lireBingRss('<item><title>x'.repeat(30_000)), [], 'un flux piégé (sans fin d’article) ne bloque rien');
-  assert.ok(Date.now() - debut < 500, 'lu vite');
+  dansLeTemps(() => assert.deepEqual(R.lireBingRss('<item><title>x'.repeat(30_000)), [], 'un flux piégé (sans fin d’article) ne bloque rien'), 500, 'flux piégé');
 });
 
 // Un faux moteur : 6 résultats, dont un que le moteur date de 2025 et une page qui se révèle vieille à la lecture.

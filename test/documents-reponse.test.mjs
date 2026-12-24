@@ -2,6 +2,7 @@
 // De bout en bout avec repondre() de la discussion, un faux Ollama et un faux cerveau en ligne (aucun réseau).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -208,7 +209,7 @@ test('Un document ouvert : les suites vont au document, le reste passe son chemi
 test('Liens d’un document : la vraie adresse est montrée, sans rien à cliquer ; un cerveau qui s’emballe ne bloque pas', () => {
   const doc = { cle: 'c', nom: 'a.pdf', chemin: '/a.pdf', format: 'pdf', unites: [{ n: 1, lieu: 'page 1', paragraphes: [] }] }, l = [{ doc, unite: 1, lieu: 'page 1', texte: 'Connecte-toi sur https://exemple.org/bail pour signer.' }];
   const t = R.verifierReponse('Connecte-toi sur [ta banque](https://exemple.org/bail) pour signer [1].', l).texte; assert.match(t, /ta banque \(exemple\.org\/bail\)/); assert.doesNotMatch(t, /https?:|\]\(/);
-  const debut = Date.now(); R.verifierReponse('(a b c'.repeat(9000) + ' '.repeat(50_000), l); assert.ok(Date.now() - debut < 3000);
+  dansLeTemps(() => { R.verifierReponse('(a b c'.repeat(9000) + ' '.repeat(50_000), l); }, 3000, 'réponse qui s’emballe');
 });
 test('Relecture : la réponse passée par le cerveau n’entre pas dans la mémoire ; un modèle cloud renommé ne reçoit rien', async () => {
   copyFileSync(join(DOCS, 'contrat.pdf'), join(MAISON, 'Documents', 'accord.pdf')); const M = await import('../src/memoire.mjs');
@@ -234,7 +235,7 @@ test('Relecture : un document ouvert ne vole pas les autres demandes ; un nom de
   for (const t of ['qui est le locataire ?', 'peut-on sous-louer ?', 'dis-moi le préavis', 'le loyer', 'y a-t-il des pénalités ?', 'lis la suite', 'explique le deuxième paragraphe']) assert.equal(await va(t), true, t);
   for (const t of ['corrige ce mail : Bonjour, ci-joint mon cv.pdf, merci', 'rappelle-moi de signer contrat.pdf demain', 'comment convertir un .docx en .pdf ?', 'c’est quoi un fichier robots.txt ?', 'j’ai mis cv.pdf dans le dossier']) assert.equal(Pc.fichierDemande(t), null, t);
   assert.equal(Pc.fichierDemande('résume "C:\\Users\\x\\Documents\\Mon bail.pdf"').chemin, 'C:\\Users\\x\\Documents\\Mon bail.pdf'); assert.equal(Pc.fichierDemande('résume D:/perso/bail.pdf').chemin, 'D:/perso/bail.pdf');
-  const debut = Date.now(); Pc.fichierDemande('résume mon contrat' + ' '.repeat(7900) + 'x'); assert.ok(Date.now() - debut < 500);
+  dansLeTemps(() => { Pc.fichierDemande('résume mon contrat' + ' '.repeat(7900) + 'x'); }, 500, 'demande pleine d’espaces');
 });
 
 test('« combien de pages ? » : le code répond sans cerveau', async () => {

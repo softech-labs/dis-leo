@@ -2,6 +2,7 @@
 // Faux secrets uniquement : aucun n'est réel.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -86,7 +87,6 @@ test('masquer cache tout le secret, pas seulement le mot qui suit', () => {
 
 test('masquer reste rapide sur un texte piégé (pas de blocage)', () => {
   for (const piege of ['mdp:' + ' '.repeat(100000), 'mdp '.repeat(25000), 'mot de passe "' + ' '.repeat(100000), '1 '.repeat(50000), 'pin «'.repeat(20000), 'FR76' + ' AAAA'.repeat(25000)]) {
-    const t0 = performance.now(); masquer(piege);
-    assert.ok(performance.now() - t0 < 500, `trop lent sur un texte de ${piege.length} caractères`);
+    dansLeTemps(() => { masquer(piege); }, 500, `texte de ${piege.length} caractères (« ${piege.slice(0, 12)}… »)`);
   }
 });
