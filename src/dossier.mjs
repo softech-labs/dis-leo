@@ -14,6 +14,9 @@ const net = t => entites(String(t ?? '')).replace(/https?:\/\/\S+/gi, ' ').repla
 const court = (t, n) => { t = net(t); if (t.length <= n) return t; const c = t.slice(0, n - 1); return `${c.slice(0, Math.max(n * 0.6, c.lastIndexOf(' '))).trimEnd()}…`; };
 const minuscule = s => s.charAt(0).toLowerCase() + s.slice(1);
 
+// L'adresse sans ses mouchards (« fbclid », « utm_… ») : c'est la même page, en plus propre.
+export const sansMouchard = u => { try { const x = new URL(u); let n = 0; for (const k of [...x.searchParams.keys()]) if (/^(?:utm_|fbclid|gclid|brid|igshid|mc_|_hs|srsltid|yclid|msclkid)/i.test(k)) { x.searchParams.delete(k); n++; } return n ? x.href : u; } catch { return u; } };
+
 // ---------- Pays ----------
 const CODES = 'AF AL DZ AD AO AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI KH CM CA CV CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM DE GH GR GT GN GW GY HT HN HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MR MU MX MD MC MN ME MA MZ MM NA NP NL NZ NI NE NG MK NO OM PK PS PA PG PY PE PH PL PT QA RO RU RW SN RS SC SL SG SK SI SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TT TN TR TM UG UA AE GB US UY UZ VE VN YE ZM ZW'.split(' ');
 const AUTRES = { rdc: 'CD', 'republique democratique du congo': 'CD', 'dr congo': 'CD', "cote d'ivoire": 'CI', 'ivory coast': 'CI', 'etats-unis': 'US', 'united states': 'US', usa: 'US', 'royaume-uni': 'GB', 'viet nam': 'VN', vietnam: 'VN', palestine: 'PS', 'pays-bas': 'NL', 'coree du sud': 'KR', 'wallonie': 'BE', 'flandre': 'BE', 'quebec': 'CA', 'ontario': 'CA' };
@@ -24,6 +27,10 @@ const PAYS = new Map(Object.entries(AUTRES));
 for (const l of [NOMS_FR, new Intl.DisplayNames(['en'], { type: 'region' })]) for (const c of CODES) { const n = platPays(l.of(c)).replace(/\s*\(.*\)/, ''); if (n.length > 3) PAYS.set(n, c); }
 const RE_PAYS = new RegExp(`(?<![\\p{L}-])(${[...PAYS.keys()].sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'gu');
 export const paysDans = t => [...new Set([...platPays(String(t || '').slice(0, 60_000)).matchAll(RE_PAYS)].map(m => PAYS.get(m[1])))];
+export const lieuConnu = m => { const p = platPays(m).replace(/^[dl]'/, ''); return PAYS.has(p) || p in VILLES || !!ADJ.find(([re]) => re.test(p)); };
+// « universités allemandes », « UK », « à Londres » : la page parle bien de ce pays, sans écrire son nom.
+const ADJ = Object.entries({ FR: 'francais\\w*|french|metropole', BE: 'belges?|belgian|flamand\\w*|flemish|wallon\\w*|bruxell\\w*|brussels', DE: 'allemand\\w*|german|berlin|munich', GB: 'britanni\\w*|british|uk|england|angleterre|anglais\\w*|ecoss\\w*|scotland|wales|great britain|grande-bretagne|londres|london', US: 'americain\\w*|american|u\\.?s\\.?a?|new york', CA: 'canadien\\w*|canadian|quebec\\w*|ontario|montreal|ottawa|toronto', CH: 'suisses?|swiss|geneve|lausanne|zurich', IT: 'italien\\w*|italian|rome|milan', ES: 'espagnol\\w*|spanish|madrid', NL: 'neerlandais\\w*|hollandais\\w*|dutch|amsterdam', CN: 'chinois\\w*|chinese|pekin', JP: 'japonais\\w*|japanese|tokyo', CM: 'camerounais\\w*|cameroonian|yaounde|douala', SN: 'senegalais\\w*|dakar', CI: 'ivoirien\\w*|abidjan', MA: 'marocain\\w*|moroccan|rabat', TN: 'tunisien\\w*|tunis', DZ: 'algerien\\w*', BJ: 'beninois\\w*', TG: 'togolais\\w*', GA: 'gabonais\\w*', TR: 'turcs?|turques?|turkish|istanbul' }).map(([c, r]) => [new RegExp(`(?<![a-z])(?:${r})(?![a-z])`), c]);
+const lieuxDans = t => { const p = platPays(String(t || '').slice(0, 60_000)); return [...paysDans(t), ...ADJ.filter(([re]) => re.test(p)).map(([, c]) => c), ...Object.entries(VILLES).filter(([v]) => new RegExp(`(?<![a-z])${v}(?![a-z])`).test(p)).map(([, c]) => c)]; };
 export const nomPays = c => { try { return NOMS_FR.of(c); } catch { return c; } };
 // Le pays de l'utilisateur, d'après SON profil (ville, rôle, présentation). null si on ne sait pas : Léo ne devine pas.
 export function paysProfil(p = {}) {
@@ -98,6 +105,7 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
   const date = dateDePage(html, url, maintenant), image = imagePage(html, url), liens = liensDePage(html, url);
   for (const b of ['script', 'style', 'svg', 'noscript']) html = sansBloc(html, b); // le code d'abord : ce qui compte tient alors dans la limite de lecture
   html = html.slice(0, 300_000);
+  url = sansMouchard(url);
   const v = lirePageValable(html, { mots, maintenant, langue, titre });
   // Le nom : le titre de l'onglet, ou le grand titre de la page s'il en dit plus (« Bourse MASTER IN – Wallonie-Bruxelles International (WBI) »).
   const h1 = nomPropre(entites((/<h1\b[^<>]{0,1000}>([\s\S]{1,600}?)<\/h1/i.exec(html)?.[1] || '').replace(/<[^<>]{0,1000}>/g, ' '))).trim(), marque = nomSite(url).split('.').slice(-2)[0];
@@ -140,7 +148,7 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
     }
   }
   viderPays();
-  const fin = new URL(url).hostname.split('.').at(-1).toUpperCase(), lieux = new Set(paysDans(`${nomPage} ${titre} ${extrait} ${textes.join(' ')}`)); lieux.add(fin === 'UK' ? 'GB' : fin); // les pays dont parle la page, et celui de son adresse (« .cm »)
+  const fin = new URL(url).hostname.split('.').at(-1).toUpperCase(), lieux = new Set(lieuxDans(`${nomPage} ${titre} ${extrait} ${textes.join(' ')}`)); if (fin === 'UK' || CODES.includes(fin)) lieux.add(fin === 'UK' ? 'GB' : fin); // les pays dont parle la page, et celui de son adresse (« .cm »)
   const corps = plat(`${nomPage} ${[...parNom.keys()].join(' ')} ${v.passages.join(' ')}`);
   return { url, titre: nomPage, titreMoteur: net(titre), site: nomSite(url), officiel: estOfficiel(url), date, image, liens, extrait: net(extrait), longueur: mots1,
     elements: v.elements, dit: v.dit, statutPage: statutPage(v), passages: v.passages, infos: tout, parNom, eligibles, exclus, lieux,
@@ -179,8 +187,8 @@ function liensAvecJetons(liens, jSujet) {
 const rangPage = p => (p.officiel ? 2 : p.marque ? 1 : 0);
 export function assembler(pages, { sujet = '', mots = [], ouverture = true, maintenant = new Date(), profil = null, max = 12 } = {}) {
   const jSujet = new Set(mots), brouillons = [];
-  // Tu as nommé un pays : une page qui n'en parle nulle part répond à autre chose (« concours police Cameroun » → les concours français).
-  const voulus = paysDans(sujet); if (voulus.length) pages = pages.filter(p => !p.lieux || voulus.some(c => p.lieux.has(c)));
+  // Tu as nommé un pays : une page qui parle d'un AUTRE pays et jamais du tien répond à autre chose (« concours police Cameroun » → les concours français).
+  const voulus = paysDans(sujet); if (voulus.length) pages = pages.filter(p => !p.lieux?.size || voulus.some(c => p.lieux.has(c)));
   // Une phrase recopiée sur plusieurs pages d'un même site (« Téléchargez notre application ») est un habillage, pas un fait de la bourse.
   const parSite = new Map(); for (const p of pages) { const s = parSite.get(p.site) || new Map(); for (const k of ['attention', 'faire']) for (const t of new Set(p.infos[k].map(x => x.texte))) s.set(t, (s.get(t) || 0) + 1); parSite.set(p.site, s); }
   const sansHabillage = p => { const s = parSite.get(p.site), f = l => l.filter(x => (s.get(x.texte) || 0) < 2); return { ...p.infos, attention: f(p.infos.attention), faire: f(p.infos.faire) }; };
@@ -212,7 +220,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
   // Un même site (hors site officiel) ne remplit pas toute la réponse : trois pistes au plus, le reste vient d'ailleurs.
   if (ouverture) { const n = new Map(); fiches = fiches.filter(f => { const s = f.lienPage.site; if (f.lienPage.officiel) return true; n.set(s, (n.get(s) || 0) + 1); return n.get(s) <= 3; }); }
   // La même image sur plusieurs cartes : le logo du site ou une vignette au hasard, pas une photo de la bourse.
-  { const n = new Map(); for (const f of fiches) if (f.image) { const k = f.image.replace(/^.*(?:%2F|\/)([^/?&%]{8,})(?:[?&].*)?$/i, '$1'); f._img = k; n.set(k, (n.get(k) || 0) + 1); } for (const f of fiches) { if (n.get(f._img) > 1) delete f.image; delete f._img; } }
+  { const n = new Map(); for (const f of fiches) if (f.image) { const k = f.image; f._img = k; n.set(k, (n.get(k) || 0) + 1); } for (const f of fiches) { if (n.get(f._img) > 1) delete f.image; delete f._img; } }
   const quota = { ouvert: 8, bientot: 4, 'a-confirmer': 4, ferme: 3 }, compte = {};
   if (ouverture) fiches = fiches.filter(f => (compte[f.statut] = (compte[f.statut] || 0) + 1) <= quota[f.statut]);
   else fiches = fiches.slice(0, 8);
@@ -281,7 +289,7 @@ function faireFiche(g, { ouverture, maintenant, profil }) {
   f.attention = f.attention.filter(x => !f.conditions.some(c => proche(c.texte, x.texte)));
   if (ouverture) { if (!f.montant) manque.push('montant'); if (!f.conditions.length) manque.push('conditions'); if (!officiels.length && !g.some(b => b.page.marque)) manque.push('officiel'); }
   f.image = g.map(b => b.page).sort((a, b) => (b === f.lienPage) - (a === f.lienPage) || b.officiel - a.officiel).find(p => p.image)?.image || undefined;
-  const lieu = paysDans(nom)[0] || (g.length === 1 || !g[0].liste ? paysDans(f.lienPage.titre)[0] : null); if (lieu) f.lieu = nomPays(lieu);
+  const lieu = paysDans(nom)[0] || (!g[0].liste ? paysDans(f.lienPage.titre)[0] : null); if (lieu) f.lieu = nomPays(lieu);
   f.pourToi = comparer(g, f, profil, maintenant);
   if (ouverture && !f.pourToi.length && domainesDe(nom).length) note -= 8; // réservée à un domaine et profil inconnu : une bourse pour tous passe devant
   note += (officiels.length ? 15 : g.some(b => b.page.marque) ? 8 : 0) + (f.montant ? 4 : 0) + (f.conditions.length ? 4 : 0) + (f.faire ? 2 : 0) + Math.min(6, (g.length - 1) * 3) + f.pourToi.reduce((s, x) => s + (x.bon ? 8 : -45), 0);

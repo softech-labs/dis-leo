@@ -28,7 +28,7 @@ for (let i = 0; i < 60 && !jeton; i++) { await new Promise(ok => setTimeout(ok, 
 if (!jeton) { console.error('Léo n’a pas démarré.'); leo.kill(); process.exit(1); }
 let session = null;
 // Couper et remettre internet pour ce programme seulement (essai sous Windows, sur une machine jetable) ; le PC lui-même (127.0.0.1) reste joignable.
-const regle = (...a) => { if (process.platform !== 'win32') return console.log('  (coupure essayée seulement sous Windows)'); const r = spawnSync('netsh', ['advfirewall', 'firewall', ...a], { encoding: 'utf8' }); console.log(' ', String(r.stdout).trim()); };
+const regle = (...a) => { if (process.platform !== 'win32' || !process.env.CI) return console.log('  (coupure essayée seulement sur la machine jetable de GitHub)'); const r = spawnSync('netsh', ['advfirewall', 'firewall', ...a], { encoding: 'utf8' }); console.log(' ', String(r.stdout).trim()); };
 const couper = () => regle('add', 'rule', 'name=essai-leo', 'dir=out', 'action=block', `program=${process.execPath}`, 'enable=yes'), retablir = () => regle('delete', 'rule', 'name=essai-leo');
 try { const r = await fetch('https://html.duckduckgo.com/html/?q=bourse', { signal: AbortSignal.timeout(8000) }); const t = await r.text(); console.log(`DuckDuckGo, depuis cette machine : code ${r.status}${/anomaly|challenge/i.test(t) || r.status !== 200 ? ' (il refuse Léo)' : ''}`); } catch (e) { console.log('DuckDuckGo, depuis cette machine : pas de réponse', e.message); }
 for (const [k, message] of QUESTIONS.entries()) {

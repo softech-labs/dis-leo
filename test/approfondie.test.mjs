@@ -413,13 +413,19 @@ test('Une bourse dont le PAIEMENT peut être suspendu n’est pas fermée, et sa
   const [f] = fiches(assembler([p])); assert.equal(f.statut, 'ouvert'); assert.match(f.statutTexte, /31 mars 2027/);
   const ferme = infos('https://b.exemple/x', page('Bourse Beta', `${REMPLIR}<p>L’appel à candidatures est suspendu.</p>`)); assert.equal(fiches(assembler([ferme]))[0].statut, 'ferme');
 });
-test('Tu nommes un pays : une page qui n’en parle nulle part ne répond pas, même officielle', () => {
+test('Tu nommes un pays : une page qui parle seulement d’un autre pays ne répond pas, même officielle', () => {
   const q = 'concours police Cameroun', mots = A.motsSujet(q), i = (u, h) => D.lireInfos(h, u, { mots, maintenant: MAINTENANT });
-  const autre = i('https://concours.gouv.test/calendrier', page('Concours de la police', '<h3>Concours Gardien Alpha</h3><p>Date limite d’inscription : 14 janvier 2027.</p><h3>Concours Officier Beta</h3><p>Date limite d’inscription : 20 janvier 2027.</p>'));
+  const autre = i('https://concours.gouv.test/calendrier', page('Concours de la police en France', '<h3>Concours Gardien Alpha</h3><p>Date limite d’inscription : 14 janvier 2027.</p><h3>Concours Officier Beta</h3><p>Date limite d’inscription : 20 janvier 2027.</p>'));
   const bon = i('https://police.exemple/concours', page('Concours de police au Cameroun', '<p>Le concours de la police est ouvert. Date limite d’inscription : 12 février 2027.</p>'));
   const parAdresse = i('https://police-nationale.cm/concours', page('Concours de la police 2027', '<p>Le concours de la police est ouvert. Date limite d’inscription : 12 février 2027.</p>'));
   assert.deepEqual(fiches(D.assembler([autre, bon], { sujet: q, mots, maintenant: MAINTENANT })).map(f => f.lien.site), ['police.exemple']);
   assert.equal(fiches(D.assembler([parAdresse], { sujet: q, mots, maintenant: MAINTENANT })).length, 1, 'l’adresse en « .cm » suffit');
+});
+test('Un pays dit autrement (« UK », « universités allemandes ») n’est pas pris pour un autre pays', () => {
+  for (const [q, texte] of [['bourses au Royaume-Uni', 'Study at any UK university. Une bourse ouverte aux étudiants du Cameroun et du Sénégal.'], ['bourses en Allemagne', 'Une bourse dans une université allemande, à Berlin, pour les étudiants du Cameroun.'], ['bourses aux États-Unis', 'Une bourse dans une université américaine pour les étudiants du Cameroun.']]) {
+    const mots = A.motsSujet(q), p = D.lireInfos(page('Bourse Zorane', `<p>${texte}</p><p>Date limite de candidature à la bourse : 2 mars 2027.</p>`), 'https://zorane.test/x', { mots, maintenant: MAINTENANT });
+    assert.equal(fiches(D.assembler([p], { sujet: q, mots, maintenant: MAINTENANT })).length, 1, q);
+  }
 });
 test('Un seul site ne remplit pas la réponse, et la même vignette n’est pas mise sur toutes les cartes', () => {
   const noms = ['Alphane', 'Betulia', 'Cyrane', 'Doriane', 'Elverna', 'Falbane'];
@@ -448,6 +454,13 @@ test('Une vraie panne d’internet, puis « la connexion est disponible » : Lé
   assert.match(a.texte, /Wi-Fi ou tes données mobiles/); assert.ok(a.choix.includes(A.REESSAYER)); assert.equal(a.reprise.echec, true);
   process.env.MANDAT_RESEAU = 'bonne'; // la connexion revient (les moteurs, eux, sont simulés en panne : on regarde quelle question part)
   const b = await dire('la connexion est disponible'); assert.equal(b.reprise.question, 'regarde les bourses encore ouvertes en Belgique');
+});
+test('« Réessaie », encore « Réessaie » : Léo ne tourne jamais sans fin, et garde la première question', { timeout: 60_000 }, async t => {
+  const Di = await import('../src/discussion.mjs'); process.env.MANDAT_RESEAU = 'hors-ligne'; t.after(() => { process.env.MANDAT_RESEAU = 'bonne'; });
+  for (const q of ['quoi de neuf en IA ces derniers temps ?', 'dernières nouvelles internet mobile', 'regarde les bourses encore ouvertes en Belgique']) {
+    const { id } = S.creer(); let r = await Di.repondre(q, { session: id });
+    for (const suite of ['Réessaie', 'Réessaie', 'la connexion est disponible']) { r = await Di.repondre(suite, { session: id }); assert.equal(r.reprise?.question, q, `${q} / ${suite}`); assert.equal(r.questionReprise, undefined); }
+  }
 });
 test('Aucun message d’échec ne contient un mot d’informaticien', () => {
   const JARGON = /DuckDuckGo|moteur|robot|Ollama|cl[ée] |API|quota|serveur|PowerShell|HTTP|\b(?:403|429)\b|requ[êe]te|URL/i;

@@ -4,6 +4,7 @@
 //   2. Le cerveau, s'il répond : il lit ta phrase, l'échange juste avant et les titres trouvés, puis dit le bon sens et réécrit ta demande.
 //   3. Le doute se montre : Léo dit ce qu'il a compris et propose l'autre sens sur un bouton.
 import { plat } from './validite.mjs';
+import { lieuConnu } from './dossier.mjs';
 
 const VIDES = new Set('avec dans pour sans sous vers chez plus moins tres tout tous toute toutes votre vous nous leur leurs notre cette ces cet son ses mais donc quand comment pourquoi quel quelle quels quelles aussi entre apres avant depuis pendant etre avoir fait faire peut peuvent sont est ete etait seront sera selon autre autres meme voir lire site page pages accueil menu guide liste info infos facebook reddit youtube linkedin instagram wikipedia officiel from with that this your what which when where have will they them about more most best also into than then there their http https janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre'.split(' '));
 const racine = m => m.replace(/[sx]$/, '').replace(/e$/, '');
@@ -43,7 +44,8 @@ export function nomGroupe(g, resultats, max = 3) {
 }
 const langueDe = l => { const t = plat(l.map(r => r.titre).join(' ')), n = re => (t.match(re) || []).length; return n(/\b(?:the|of|for|and|to|how|best|with|in)\b/g) > n(/\b(?:le|la|les|des|de|du|pour|et|un|une|en|au)\b/g) ? 'en' : 'fr'; };
 // Deux sens possibles ? Le deuxième groupe doit être sérieux (4 pages, une sur cinq) et ne pas être le même sujet dans une autre langue.
-export function doute(groupes, resultats) {
+export function doute(groupes, resultats, demande = '') {
+  if (/(?<![\p{L}])(?:compar\p{L}*|ou|vs|versus|entre|diff[ée]rences?)(?![\p{L}])/iu.test(demande)) return null; // « iphone ou samsung » : deux sujets voulus, pas deux sens
   const [a, b] = groupes; if (!a || !b || b.rangs.length < 4 || b.part < 0.2) return null;
   const pages = g => g.rangs.map(i => resultats[i]); if (langueDe(pages(a)) !== langueDe(pages(b)) || a.vers(b.rangs) > 0.04) return null;
   return b;
@@ -73,9 +75,11 @@ Le champ « demande » réécrit ce que la personne veut, en une phrase complèt
   { mot: D.TEXTE, sens: D.TEXTE, autre: D.TEXTE, demande: D.TEXTE, recherches: D.liste(3, 3) }, { ou, max: 230, delaiMs });
   if (!r) return null;
   const propre = (t, n) => court(String(t).replace(/https?:\S+|[<>[\]*_`|#]/g, ' '), n);
+  // Une recherche part sur internet : un mot qui n'est que dans la discussion (un prénom, une maladie…) n'a pas le droit d'y être.
+  const permis = mots4(`${message} ${titres.join(' ')}`), prives = mots4(echanges), fuite = x => [...mots4(x)].some(m => prives.has(m) && !permis.has(m));
   // Le mot annoncé doit vraiment être dans l'échange : un petit cerveau invente parfois une ambiguïté.
-  const mot = propre(r.mot, 40), vrai = mot && plat(`${message} ${echanges}`).includes(racine(plat(mot)));
-  return { mot: vrai ? mot : '', sens: vrai ? propre(r.sens, 80) : '', autre: vrai ? propre(r.autre, 80) : '', demande: propre(r.demande, 200), recherches: r.recherches.map(x => propre(x, 110)).filter(Boolean) };
+  const mot = propre(r.mot, 40), vrai = mot && !lieuConnu(mot) && plat(`${message} ${echanges}`).includes(racine(plat(mot)));
+  return { mot: vrai ? mot : '', sens: vrai ? propre(r.sens, 80) : '', autre: vrai ? propre(r.autre, 80) : '', demande: propre(r.demande, 200), recherches: r.recherches.map(x => propre(x, 110)).filter(x => x && !fuite(x)) };
 }
 
 // ---------- La suite de la discussion ----------
@@ -108,12 +112,21 @@ export function consigneCerveau(brut) {
 // ---------- Une vraie question sur le monde, posée à un petit cerveau ----------
 // « comment savoir si un avocat est mûr » : le cerveau du PC répondait de mémoire, sur le métier d'avocat. Un petit modèle ne sait pas assez
 // de choses pour ça : Léo va lire des pages, et répond avec elles. Jamais pour ce qui parle de Léo, de toi, d'un calcul ou d'un moment difficile.
-const DEMANDE = /^\s*(?:(?:stp|l[ée]o|alors|bonjour|salut|dis-moi|(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver))[\s,:]+)*(?:comment|pourquoi|quand|o[uù]|qui|combien|quel(?:le)?s?|(?:c|qu)[’' ]?est[ -](?:quoi|ce qu)|est-ce qu|faut-il|peut-on|doit-on|[àa] quoi|(?:je |on )?(?:re)?cherche|j[’']ai besoin d|trouve[rz]?(?:-moi)?)(?![\p{L}])/iu;
-const PAS_LE_MONDE = /(?<![\p{L}-])(?:tu|toi|te|t[’']\p{L}+|tes?|ta|ton|me|moi|m[’']\p{L}+|mes|mon|ma|l[ée]o|suicid\p{L}*|mourir|blague|po[èe]me|r[ée]sum\p{L}*|tradui\p{L}*|\d+\s*(?:[x*+/÷-]|fois|plus|moins|divis\p{L}*)\s*\d+)(?![\p{L}])/iu;
+const DEMANDE = /^\s*(?:(?:stp|l[ée]o|alors|bonjour|salut|dis-moi|(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver))[\s,:]+)*(?:comment|pourquoi|quand|o[uù]|qui|combien|quel(?:le)?s?|(?:c|qu)[’' ]?est[ -](?:quoi|ce que|ce qu(?=[’']))|est-ce que|est-ce qu(?=[’'])|faut-il|peut-on|doit-on|[àa] quoi|(?:je |on )?(?:re)?cherche|j[’']ai besoin de?|trouve[rz]?(?:-moi)?)(?![\p{L}])/iu;
+const PAS_LE_MONDE = /(?<![\p{L}-])(?:tu|toi|te|t[’']\p{L}+|tes?|ta|ton|l[ée]o|blague|po[èe]me|r[ée]sum\p{L}*|tradui\p{L}*|\d+\s*(?:[x*+/÷-]|fois|plus|moins|divis\p{L}*)\s*\d+)(?![\p{L}])/iu;
+// Un moment difficile : jamais une recherche, même proposée.
+const DETRESSE = /(?<![\p{L}])(?:suicid\p{L}*|mourir|dispara[iî]tre|en finir|(?:se|me) (?:pendre|tuer|faire (?:du )?mal|mutiler)|plus envie|envie de rien|tout perdu)(?![\p{L}])/iu;
+// Ta vie ou celle de quelqu'un : la phrase entière partirait chez un moteur de recherche. Léo ne l'envoie pas tout seul : il répond avec le
+// cerveau du PC, et propose un bouton. Dans le doute, c'est privé (un mot de famille, un prénom, « je », la santé intime, l'argent dû…).
+const PERSO = /(?<![\p{L}])(?:je|j[’']\p{L}+|me|moi|m[’']\p{L}+|mes|mon|ma|nous|notre|nos|papa|maman|m[èe]re|p[èe]re|parents?|fr[èe]re|s(?:oe|œ)ur|fils|fille|enfants?|mari|[ée]pou\p{L}*|copain|copine|conjoint\p{L}*|voisin\p{L}*|patron\p{L}*|coll[èe]gues?|amie?s?|chef|famille|monsieur|madame|habite|gagne|adresse|num[ée]ro|mot de passe|s[ée]roposi\p{L}*|vih|sida|chlamydia|mst|ist|cancer|d[ée]press\p{L}*|enceinte|grossesse|avort\p{L}*|sexe|sexuel\p{L}*|drogue|alcooli\p{L}*|divorc\p{L}*|s[ée]paration|licenci\p{L}*|dettes?|prison|plainte|viol\p{L}*|agress\p{L}*|harc[èe]l\p{L}*|tromp\p{L}*|quitt\p{L}*|homosexuel\p{L}*|gay|lesbienne|h[ée]patite|psycholog\p{L}*)(?![\p{L}])/iu;
+const nomPropre = q => [...q.matchAll(/(?<=\S\s+[«"(]?|[’'])\p{Lu}[\p{Ll}\p{M}][\p{L}\p{M}’'-]*/gu)].some(m => !lieuConnu(m[0]));
 // « je cherche un avocat à Yaoundé » → « avocat à Yaoundé » : ce qu'on taperait dans un moteur.
 export const sansFormule = t => String(t || '').replace(/^\s*(?:(?:stp|alors|bonjour|salut)[\s,]+)*(?:(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver)|dis-moi|trouve[rz]?(?:-moi)?|(?:je |on )?(?:re)?cherche|j[’']ai besoin)(?![\p{L}])\s*(?:(?:une?|des?|du|d[’'])(?:\s+|(?<=[’'])))*/iu, '').replace(/\s*\?\s*$/, '').trim() || t;
+// 'oui' : à lire sur le web ; 'demander' : ça parle de toi ou de quelqu'un, un bouton suffit ; '' : pas une question sur le monde.
 export function questionDuMonde(t) {
   const q = String(t || '').trim(), corps = q.replace(DEMANDE, ' ');
-  if (q.length > 200 || /\n|```/.test(q) || corps === q || PAS_LE_MONDE.test(corps)) return false;
-  return new Set((plat(corps).match(/[a-z0-9]{3,}/g) || []).filter(m => m.length > 3 && !VIDES.has(m))).size >= (/est[ -](?:quoi|ce qu)/i.test(q) ? 1 : 2);
+  if (q.length > 200 || /\n|```/.test(q) || corps === q || PAS_LE_MONDE.test(corps) || DETRESSE.test(q)) return '';
+  if (new Set((plat(corps).match(/[a-z0-9]{3,}/g) || []).filter(m => m.length > 3 && !VIDES.has(m))).size < (/est[ -](?:quoi|ce qu)/i.test(q) ? 1 : 2)) return '';
+  return PERSO.test(corps) || nomPropre(q) ? 'demander' : 'oui';
 }
+export const CHERCHER_WEB = 'Cherche ça sur le web';

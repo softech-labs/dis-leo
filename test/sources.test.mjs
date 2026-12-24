@@ -254,3 +254,13 @@ test('Séance 24 : la discussion garde les sources vérifiées (http(s) seulemen
   const m = Se.lireSession(id).messages.at(-1);
   assert.deepEqual(m.sources, [{ n: 1, titre: 'Doc', url: 'https://exemple.org/a', site: 'exemple.org' }]);
 });
+
+test('Un site à plusieurs adresses : une page qui arrive lentement garde tout son temps, une adresse muette laisse la place', async () => {
+  const vues = [], resoudre = async () => ['93.184.215.14', '93.184.215.15'];
+  const html = '<p>' + 'contenu '.repeat(50) + '</p>';
+  const lente = async ({ ip, surReponse }) => { vues.push(ip); surReponse(); await new Promise(ok => setTimeout(ok, 1900)); return { statut: 200, type: 'text/html', location: null, corps: html, coupe: false }; };
+  assert.equal(await S.lirePage('https://lente.exemple/a', { resoudre, requete: lente, echeanceMs: 3000, qualite: async () => 'bonne', cache: false }), html); assert.deepEqual(vues, ['93.184.215.14']);
+  vues.length = 0;
+  const muette = async ({ ip }) => { vues.push(ip); if (ip.endsWith('.14')) await new Promise(ok => setTimeout(ok, 2900)); return { statut: 200, type: 'text/html', location: null, corps: html, coupe: false }; };
+  assert.equal(await S.lirePage('https://muette.exemple/a', { resoudre, requete: muette, echeanceMs: 3000, qualite: async () => 'bonne', cache: false }), html); assert.deepEqual(vues, ['93.184.215.14', '93.184.215.15']);
+});

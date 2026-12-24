@@ -4,7 +4,7 @@
 // Sans connexion : il le dit et cherche en local. Résultats mis en cache (la même recherche ne coûte qu'une fois).
 // Sources vérifiables : les pages sont lues avec le garde-fou réseau (jamais ton ordinateur ni ton réseau local,
 // 300 Ko au plus) et la synthèse ne cite que des liens vérifiés (voir sources.mjs).
-import { signalEnCours, erreurArret, estArret } from './flux.mjs';
+import { verifierArret, signalEnCours, erreurArret, estArret } from './flux.mjs';
 import { chercherLibre } from './moteurs-libres.mjs';
 import { readdir, stat, readFile } from 'node:fs/promises';
 import { join, relative, extname, basename } from 'node:path';
@@ -23,7 +23,7 @@ const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.j
 const VIDES = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'et', 'ou', 'a', 'au', 'aux', 'en', 'pour', 'sur', 'dans', 'par', 'avec', 'que', 'qui', 'quoi', 'est', 'sont', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'cherche', 'recherche', 'trouve', 'moi', 'me', 'stp', 'the', 'of', 'to', 'and', 'in', 'what', 'how']);
 
 const cache = new Map();
-const enCache = (cle, ms, fn) => { const c = cache.get(cle); if (c && Date.now() - c.t < ms) return c.v; const v = fn(); cache.set(cle, { v, t: Date.now() }); return v; };
+const enCache = (cle, ms, fn) => { const c = cache.get(cle); if (c && Date.now() - c.t < ms) return c.v; const v = fn(); cache.set(cle, { v, t: Date.now() }); Promise.resolve(v).catch(() => { if (cache.get(cle)?.v === v) cache.delete(cle); }); return v; };
 
 export function motsCles(question) { return [...new Set(normaliser(question).filter(m => m.length > 1 && !VIDES.has(m)))]; }
 const pertinence = (texte, mots) => { const t = normaliser(texte).join(' '); return mots.reduce((s, m) => s + (t.includes(m) ? 1 : 0), 0); };
@@ -79,6 +79,8 @@ function decoder(s) { return entites(String(s).replace(/<[^>]+>/g, ' ')).replace
 // poli (recherche approfondie) : DuckDuckGo est interrogé une requête à la fois ; s'il bloque, Léo n'insiste pas pendant 10 minutes.
 // cles : les mots importants seuls, pour Wikipédia (elle veut TOUS les mots de la phrase, donc « regarde les bourses… » ne donnait rien).
 export async function moteurWeb(q, { recent = false, large = false, poli = false, cles = '', encyclopedie = true, noter = () => {} } = {}) {
+  // Une clé collée par erreur ne part jamais, quel que soit le chemin qui mène ici.
+  try { const { masquer } = await import('./memoire.mjs'); q = masquer(q); cles = masquer(cles); } catch { /* sans carnet */ }
   const r = config().recherche || {};
   const cleOllama = !recent && cleRechercheOllama();
   const suivi = (moteur, f) => f().then(l => { noter({ moteur, etat: l.length ? 'ok' : 'vide', n: l.length }); return l; }, e => { noter({ moteur, etat: e?.bloque || /bloque/.test(String(e?.message)) ? 'bloque' : 'panne', n: 0 }); throw e; });
@@ -286,7 +288,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
           if (!vus.has(cle)) vus.set(cle, { ...r, score: pertinence(r.titre + ' ' + r.extrait, mots) });
           else vus.get(cle).score += 1; // trouvé par plusieurs formulations : plus fiable
         }
-      } catch { pannes++; /* une formulation qui échoue n'arrête pas les autres */ }
+      } catch { verifierArret(); pannes++; /* une formulation qui échoue n'arrête pas les autres */ }
     }
     // Tous les moteurs ont échoué à chaque formulation : ce n'est pas « rien trouvé », c'est « pas pu chercher ».
     if (pannes && !vus.size) return { mots, formulations, resultats: [], moteurEnPanne: true, t: Date.now() };
@@ -304,7 +306,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
     ]).finally(() => clearTimeout(minuteur));
     return { mots, formulations, resultats };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheWeb(question, { pages, lire, echeanceMs }); } // une panne n'est gardée qu'une minute
+  if (res.moteurEnPanne && Date.now() - res.t > 10_000) { cache.delete(cle); return rechercheWeb(question, { pages, lire, echeanceMs }); } // une panne n'est gardée que 10 secondes : « Réessaie » doit vraiment réessayer
   return res;
 }
 
@@ -325,6 +327,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
     let pannes = 0;
     // Les deux formulations en même temps : la recherche dure le temps du moteur le plus lent, pas la somme.
     const lots = await Promise.allSettled(formulations.map(q => moteur(q, { recent: true })));
+    verifierArret(); // « Arrêter » n'est pas une panne : rien n'est gardé
     for (const lot of lots) {
       if (lot.status === 'rejected') { pannes++; continue; }
       {
@@ -364,7 +367,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
     const resultats = recentes.map(r => ({ ...r, phrases: r.phrases || [], dateTexte: dateFr(r.date) }));
     return { mots, formulations, resultats, recentes: recentes.length, anciennes, sansDate, actualite: true, t: Date.now() };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue }); }
+  if (res.moteurEnPanne && Date.now() - res.t > 10_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue }); }
   return res;
 }
 
@@ -387,6 +390,7 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
     const vus = new Map();
     const etats = [];
     const lots = await Promise.allSettled(formulations.map(q => moteur(q, { large: true, encyclopedie: !ouverture, cles: mots.slice(0, 4).join(' '), noter: x => etats.push(x) })));
+    verifierArret(); // « Arrêter » n'est pas une panne : rien n'est gardé
     const pannes = lots.filter(l => l.status === 'rejected').length;
     const trouves = lots.flatMap(l => (l.status === 'fulfilled' && l.value) || []).filter(r => /^https?:\/\//i.test(String(r?.url || '')));
     // Hors sujet : au moins deux mots du sujet (« bourse » seul ramène la Bourse de Paris). Un seul suffit sur un site qui a déjà
@@ -439,7 +443,7 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
     const resultats = lues.sort((a, b) => poids(b) - poids(a)).filter(r => !ouverture || r.statutPage !== 'ferme' || ++fermees <= 2).slice(0, 5);
     return { valable: true, ouverture, mots, formulations, resultats, nonLues: parSite(nonLues), etats, trouves: trouves.length, t: Date.now() };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheValable(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue, ouverture }); }
+  if (res.moteurEnPanne && Date.now() - res.t > 10_000) { cache.delete(cle); return rechercheValable(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue, ouverture }); }
   return res;
 }
 // Une ligne par site, celle qui dit le plus (« clôturé », une date) ; trois sites au plus, l'officiel d'abord.
@@ -592,7 +596,7 @@ Puis 3 points (4 au plus), du plus important au moins important. Chaque point : 
 // autorises : textes TAPÉS PAR TOI dont les liens restent permis (sans devenir des sources). Rien par défaut :
 // une question écrite par une IA (mission, outil MCP) ne doit pas pouvoir faire passer un lien inventé.
 export { AUCUNE_SOURCE };
-export const MOTEUR_EN_PANNE = 'La recherche n’a pas marché cette fois. Ce n’est pas ta question, c’est la recherche elle-même. Redemande-moi dans une minute.';
+export const MOTEUR_EN_PANNE = 'La recherche n’a pas marché cette fois. Ce n’est pas ta question, c’est la recherche elle-même. Redemande-moi dans un instant.';
 export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.valable) return repondreValable(res, { verifier, repli: !!res.repli, maintenant: res.maintenant || new Date(), ecrire: await moteurLocal() ? async (regles, sources) => {
     const t = await redigerAvec(`${regles}Réponds en français à : « ${question} ». Cite les sources avec [n]. N’écris aucun lien.\n\n${sources.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${r.extrait}`).join('\n\n')}`, { repli: null, memoire: false });

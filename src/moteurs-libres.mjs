@@ -58,7 +58,8 @@ async function essayer(m, q, noter) {
   } catch (e) {
     if (signalEnCours()?.aborted) throw e;
     const refus = [401, 402, 403, 429].includes(e?.statut);
-    repos.set(m.id, Date.now() + (refus ? (e.attente ? Math.min(e.attente * 1000, 3_600_000) : REPOS_REFUS_MS) : REPOS_PANNE_MS));
+    // Pas de réponse du tout : c'est peut-être TA connexion. Le moteur n'y est pour rien, il pourra resservir dès qu'elle revient.
+    if (e?.statut || /illisible|refusé/.test(e?.message)) repos.set(m.id, Date.now() + (refus ? (e.attente ? Math.min(e.attente * 1000, 3_600_000) : REPOS_REFUS_MS) : REPOS_PANNE_MS));
     noter({ moteur: m.nom, etat: refus ? 'bloque' : 'panne', n: 0 });
     return [];
   }

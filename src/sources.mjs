@@ -145,7 +145,7 @@ async function resoudreDns(hote) { return (await lookup(hote, { all: true })).ma
 
 // Requête réelle vers l'IP DÉJÀ vérifiée (pas de 2e résolution du nom), sans suivre les redirections.
 // lire = 0 : on s'arrête aux en-têtes (le corps n'est jamais lu). lire > 0 : on lit au plus « lire » octets.
-export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0, binaire = false }) {
+export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0, binaire = false, connexionMs = 0, surReponse = () => {} }) {
   const entetes = binaire ? { ...ENTETES, Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9' } : ENTETES;
   const u = new URL(url), https = u.protocol === 'https:';
   const hote = u.hostname.replace(/^\[|\]$/g, '');
@@ -154,6 +154,7 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
       hostname: hote, port: u.port || (https ? 443 : 80), path: u.pathname + u.search, method: methode,
       ...(https && !isIP(hote) ? { servername: hote } : {}), lookup: lookupFixe(ip), agent: false, headers: entetes, timeout: delaiMs,
     }, res => {
+      clearTimeout(attente); surReponse();
       const reponse = { statut: res.statusCode || 0, location: res.headers.location || null, type: String(res.headers['content-type'] || '') };
       if (!lire) { res.destroy(); ok(reponse); return; } // abandon dès les en-têtes
       const morceaux = []; let taille = 0;
@@ -163,6 +164,7 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
     });
     req.on('timeout', () => req.destroy(new Error('délai dépassé')));
     // Délai maximum, même si le serveur répond au goutte-à-goutte.
+    const attente = connexionMs ? setTimeout(() => req.destroy(new Error('délai dépassé')), connexionMs) : null; attente?.unref?.();
     const limite = setTimeout(() => req.destroy(new Error('délai dépassé')), delaiMs); limite.unref?.();
     req.on('close', () => clearTimeout(limite));
     req.on('error', ko);
@@ -195,8 +197,10 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
       for (let i = 0; ; i++) {
         const d = reste(); if (d <= 0) throw DELAI;
         const derniere = i >= adresses.length - 1, part = derniere ? d : Math.max(Math.min(d, 1500), Math.min(d / 2, 5000));
-        try { return await borne(requete({ url: courant, ip: adresses[i], methode, delaiMs: part, lire, ...(binaire ? { binaire } : {}) }), part, DELAI); }
-        catch (e) { if (derniere) throw e; }
+        // « part » ne compte que jusqu'au début de la réponse : une page qui arrive lentement garde tout son temps.
+        let commence = false, minuteur; const muette = new Promise((_, ko) => { minuteur = setTimeout(() => { if (!commence) ko(DELAI); }, part); });
+        try { return await Promise.race([muette, borne(requete({ url: courant, ip: adresses[i], methode, delaiMs: d, connexionMs: part, surReponse: () => { commence = true; }, lire, ...(binaire ? { binaire } : {}) }), d, DELAI)]); }
+        catch (e) { if (derniere) throw e; } finally { clearTimeout(minuteur); }
       }
     };
     let r;

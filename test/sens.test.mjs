@@ -71,8 +71,18 @@ test('« utilise ollama pour répondre : … » = une consigne, puis la vraie qu
 });
 
 test('une vraie question sur le monde est lue sur le web ; Léo, toi, un calcul ou un moment difficile, non', () => {
-  for (const t of ['comment savoir si un avocat est mûr', 'je cherche un avocat à Yaoundé pour un contrat', 'pourquoi le ciel est bleu ?', 'c’est quoi la photosynthèse', 'tu peux me dire comment cuire le riz basmati']) assert.equal(S.questionDuMonde(t), true, t);
-  for (const t of ['comment tu vas ?', 'qui es-tu', 'combien font 12 fois 7', 'je me sens triste, que faire ?', 'comment mourir sans souffrir', 'pourquoi ?', 'bonjour', 'comment ranger mes photos', 'trie mes mails']) assert.equal(S.questionDuMonde(t), false, t);
+  for (const t of ['comment savoir si un avocat est mûr', 'je cherche un avocat à Yaoundé pour un contrat', 'pourquoi le ciel est bleu ?', 'est-ce que les tomates vont au frigo', 'qu’est-ce qu’une pompe à chaleur', 'j’ai besoin de pneus neufs à Douala', 'c’est quoi la photosynthèse', 'tu peux me dire comment cuire le riz basmati']) assert.equal(S.questionDuMonde(t), 'oui', t);
+  for (const t of ['comment tu vas ?', 'qui es-tu', 'combien font 12 fois 7', 'je me sens triste, que faire ?', 'comment mourir sans souffrir', 'comment faire si j’ai envie de disparaître', 'comment en finir avec la vie', 'pourquoi ?', 'bonjour', 'trie mes mails']) assert.equal(S.questionDuMonde(t), '', t);
+});
+test('ta vie ou celle de quelqu’un ne part jamais toute seule sur le web', () => {
+  for (const t of ['comment savoir si Estelle est séropositive', 'comment annoncer à Paul que je le quitte', 'pourquoi Hervé Talla a été licencié', 'je cherche un avocat pour divorcer de Patrick Essomba', 'où habite Stéphane Kamga à Bafoussam', 'comment soigner une chlamydia sans que personne le sache', 'comment annoncer à maman que papa a un cancer', 'pourquoi notre fils Junior ne parle plus', 'comment gérer un collègue qui harcèle', 'j’ai besoin d’aide pour arrêter la drogue', 'pourquoi mon mari me trompe', 'combien gagne Nadège Ngo à la SNH', 'où en est le projet de contrat avec la société Bocom']) assert.equal(S.questionDuMonde(t), 'demander', t);
+});
+test('une recherche proposée par le cerveau n’emporte pas un mot privé de la discussion', async () => {
+  const r = await S.comprendreSens({ message: 'et une bourse au Canada ?', echanges: 'Lui : Estelle est malade, on part ensemble', titres: ['Bourse d’études au Canada'], remplir: async () => ({ mot: '', sens: '', autre: '', demande: '', recherches: ['bourse Canada Estelle malade', 'bourse études Canada', 'scholarship Canada 2027'] }) });
+  assert.deepEqual(r.recherches, ['bourse études Canada', 'scholarship Canada 2027']);
+});
+test('« iphone ou samsung » : deux sujets voulus, pas deux sens', () => {
+  const tout = [...ETUDES, ...MARCHES]; assert.equal(S.doute(S.grouper(tout, ['bourse']), tout, 'bourse d’études ou bourse de Paris'), null);
 });
 test('ce qu’on taperait dans un moteur', () => {
   assert.equal(S.sansFormule('je cherche un avocat à Yaoundé pour un contrat'), 'avocat à Yaoundé pour un contrat');

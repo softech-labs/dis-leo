@@ -44,6 +44,25 @@ test('aucun moteur ne répond : une erreur, pas « rien trouvé »', async () =>
   await assert.rejects(L.chercherLibre('x', { moteurs: [refuse('a'), refuse('b', 500)] }), /Aucun moteur/);
 });
 
+test('internet coupé puis revenu : les moteurs resservent tout de suite', async () => {
+  let coupe = true; const m = [{ id: 'exa', nom: 'exa', chercher: async () => { if (coupe) throw new TypeError('fetch failed'); return [page('exa', 1)]; } }];
+  await assert.rejects(L.chercherLibre('x', { moteurs: m })); coupe = false;
+  assert.equal((await L.chercherLibre('x', { moteurs: m })).length, 1);
+});
+test('un code secret tapé par erreur est masqué avant tout moteur, quel que soit le chemin', async t => {
+  const vrai = globalThis.fetch, corps = []; t.after(() => { globalThis.fetch = vrai; });
+  globalThis.fetch = async (u, o) => { corps.push(decodeURIComponent(String(u)) + String(o?.body || '')); return new Response('non', { status: 403 }); };
+  await R.moteurWeb('banque en ligne, mon code pin est 1234').catch(() => {});
+  assert.ok(corps.length); assert.ok(corps.join().includes('banque en ligne')); assert.ok(!corps.join().includes('1234'));
+});
+test('« Arrêter » n’est pas gardé comme une panne', async t => {
+  const F = await import('../src/flux.mjs'), vrai = globalThis.fetch; t.after(() => { globalThis.fetch = vrai; });
+  let n = 0; globalThis.fetch = async (u, o) => { n++; return new Promise((_, ko) => o?.signal?.addEventListener('abort', () => ko(o.signal.reason), { once: true })); };
+  const c = new AbortController(); setTimeout(() => c.abort(), 50);
+  await F.avecFlux({ emettre: () => {}, signal: c.signal }, () => R.rechercheWeb('une question arrêtée')).catch(() => {});
+  globalThis.fetch = async () => { n = -1; return new Response('non', { status: 403 }); };
+  await R.rechercheWeb('une question arrêtée'); assert.equal(n, -1, 'la même question repart vraiment');
+});
 test('des adresses qui ne sont pas des pages web sont jetées', async () => {
   const l = await L.chercherLibre('x', { moteurs: [{ id: 'a', nom: 'a', chercher: async () => [{ titre: 't', url: 'javascript:alert(1)' }, { titre: 'f', url: 'file:///c:/x' }, page('a', 1)] }] });
   assert.deepEqual(l.map(r => r.url), ['https://a.exemple/1']);
