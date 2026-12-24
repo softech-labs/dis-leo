@@ -249,6 +249,7 @@ async function guidePour(message, mode = null) {
 export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, chercherValable, verifier, maintenant, actualitePermise = true } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   // flux : true = la réponse s'écrit en direct si la page la suit (/api/discuter/flux) ; sinon rien ne change.
+  const redigerDonne = rediger;
   rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', flux: true, ...o });
   // Séance 28 : l'appel « routeur » (avec les actions) se fait sans auto-critique, sauf en réflexion approfondie
   // (la relecture pourrait effacer la ligne ACTION, et elle double le temps de réponse).
@@ -290,6 +291,12 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   const actu = type === 'nouvelles';
   const repondreSurValable = async (sujet, { repli = false } = {}) => {
     const R = await import('./recherche.mjs'), quand = maintenant || new Date(), temps = {};
+    // Ce qui est ouvert (bourses, concours, appels…) : une recherche en plusieurs tours et un dossier classé (approfondie.mjs).
+    // chercherValable donné (tests, autre usage) : la recherche courte d'avant.
+    if (!chercherValable && !repli && (demandeOuverture(message) || demandeOuverture(sujet))) {
+      const Ap = await import('./approfondie.mjs');
+      return Ap.repondreApprofondi({ message: M.masquer(message), sujet, ouverture: true, masquer: M.masquer, ...(maintenant ? { maintenant } : {}), ...(verifier ? { verifier } : {}), ...(redigerDonne ? { rediger: redigerDonne } : {}) });
+    }
     chercherValable ??= async (q, o = {}) => R.rechercheValable(q, { ...o, maintenant: quand });
     const t0 = Date.now();
     etape('web', repli ? 'Rien de récent : je cherche ce qui est valable aujourd’hui…' : 'Je cherche ce qui est ouvert ou valable aujourd’hui…');

@@ -13,7 +13,7 @@ import { entites } from './sources.mjs';
 
 const JOUR = 86_400_000;
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
-const plat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const plat = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // ---------- Dates ----------
 const NUM_MOIS = { janvier: 0, janv: 0, jan: 0, january: 0, fevrier: 1, fevr: 1, fev: 1, february: 1, feb: 1, mars: 2, march: 2, mar: 2, avril: 3, avr: 3, april: 3, apr: 3,
@@ -113,7 +113,7 @@ export function ditParLaPage(texte) {
 const jour = d => Math.floor(d.getTime() / JOUR);
 const aujourdhui = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / JOUR);
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const ecrire = d => `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+const ecrire = d => `${d.getUTCDate() === 1 ? '1er' : d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 export const joursRestants = (d, maintenant = new Date()) => jour(d) - aujourdhui(maintenant);
 // La date limite décide (le jour même est encore ouvert), puis l'ouverture. Sans date, une page qui dit « ouvert » reste à
 // confirmer : elle peut être vieille. Une page qui dit « clôturé » est crue.
@@ -130,7 +130,7 @@ export function statut({ ouverture = null, limite = null, dit = null, reprise = 
 
 // ---------- Une page ----------
 // Retire les blocs qui ne sont pas du contenu. En une passe (indexOf) : une page piégée ne peut pas ralentir Léo.
-function sansBloc(html, balise) {
+export function sansBloc(html, balise) {
   const bas = html.toLowerCase(), ouvre = `<${balise}`, ferme = `</${balise}`;
   let out = '', i = 0;
   for (;;) {
@@ -169,12 +169,12 @@ export function estPageRobot(html) {
 }
 
 // Un titre de rubrique ne nomme rien : on prend alors le titre de la page.
-const RUBRIQUE = /^(?:(?:les |nos |quelles? sont les )?(?:dates?|calendrier|echeances?|delais?|deadlines?|important dates|key dates|timeline|comment|how to|conditions?|candidatures?|applications?|inscriptions?|procedure|documents?|en bref|resume|informations?|a propos|ouverture|cloture|faq|questions?|quand|when|toutes? les|liste)(?![a-z]))/;
+export const RUBRIQUE = /^(?:(?:les |nos |quelles? sont les )?(?:dates?|calendrier|echeances?|delais?|deadlines?|important dates|key dates|timeline|comment|how to|conditions?|candidatures?|applications?|inscriptions?|procedure|documents?|en bref|resume|informations?|a propos|ouverture|cloture|faq|questions?|quand|when|toutes? les|liste)(?![a-z]))/;
 const CONDITIONS = /(?<![a-z])(?:conditions?|eligib\w*|criteres?|nationalite\w*|ressortissants?|diplomes?|niveau|ages?|moins de \d+ ans|montant|allocation|bourse complete|frais|documents? (?:requis|a fournir)|gratuit\w*|horaires?|lundi|prix|tarifs?|taux|en vigueur|requirements?|citizens?|degree|covers?|opening hours|monday)(?![a-z])/;
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 // Jamais de mise en forme venue d'une page, ni de quoi imiter la ligne « Calculé par Léo ».
 const sansImitation = t => String(t || '').replace(/calcul[ée]e?s? par l[ée]o/giu, ' ');
-const nomPropre = t => court(sansImitation(t).replace(/[[\]*_`<>|#→;]/g, ' '), 130);
+export const nomPropre = t => court(sansImitation(t).replace(/[[\]*_`<>|#→;]/g, ' '), 130);
 
 // mots : les mots du sujet, sans accents (pour choisir les passages utiles).
 // Renvoie { elements: [{ nom, ouverture, limite, statut }], dit, passages: [texte], titre }.

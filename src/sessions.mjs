@@ -10,6 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { dossier } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { normaliser } from './comprendre.mjs';
+import { dossierSain, toutesFiches } from './dossier.mjs';
 import { MAX_SOURCES_ACTU, imageSure, noterImage } from './sources.mjs';
 
 const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
@@ -41,7 +42,7 @@ export function lireSession(id) {
   const f = fichier(id); if (!existsSync(f)) throw new Error('Cette discussion n’existe plus.');
   const s = lire(f, null);
   // Les images d'aperçu des sources de cette discussion redeviennent montrables (route /api/apercu, liste blanche).
-  for (const m of s?.messages || []) for (const x of m?.sources || []) if (x?.image) noterImage(x.image);
+  for (const m of s?.messages || []) for (const x of [...(m?.sources || []), ...(m?.dossier?.sources || []), ...toutesFiches(m?.dossier)]) if (x?.image) noterImage(x.image);
   return s;
 }
 export function activer(id) { const s = lireSession(id); const i = index(); i.courante = s.id; sauverIndex(i); return s; }
@@ -93,6 +94,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };
   // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), 5 au plus (une réponse d'actualité en cite 5), pour les revoir au rechargement.
   if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES_ACTU).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80), ...(imageSure(x.image) ? { image: imageSure(x.image) } : {}) }));
+  // Le dossier d'une recherche approfondie : borné et nettoyé (dossierSain), pour le revoir au rechargement.
+  if (extra.dossier) { const d = dossierSain(extra.dossier); if (d?.groupes.length) m.dossier = d; }
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) {

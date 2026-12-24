@@ -1580,6 +1580,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 </div>
 
 <script src="/rendu.js?v=1"></script>
+<script src="/dossier.js?v=1"></script>
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
@@ -1992,19 +1993,23 @@ async function discuterEnFlux(corps,debut,flux={}){
     fil.append(etapes.noeud,b,stop);fil.scrollTop=1e9;
     let suivre=true;const direct=rendreEnDirect(b,()=>{if(suivre)fil.scrollTop=1e9});
     ui={etapes,b,stop,direct,bouche:boucheEnDirect(),suivre:v=>{suivre=v}};return ui};
-  const recevoir=(ev,data)=>{if(!['etape','morceau','efface','fin','erreur'].includes(ev))return;let d;try{d=JSON.parse(data)}catch{return}
+  const recevoir=(ev,data)=>{if(!['etape','morceau','efface','dossier','fin','erreur'].includes(ev))return;let d;try{d=JSON.parse(data)}catch{return}
     const u=monter();
     if(ev==='etape')u.etapes.ajouter(d);
     else if(ev==='morceau'){const t=typeof d?.texte==='string'?d.texte:'';if(!t)return;if(!texte){u.etapes.replier();humeur('explique',4000)}
-      u.suivre(enBas());texte+=t;u.direct.ajouter(t);u.bouche.suivre(t)}
+      u.suivre(!flux.dossier&&enBas());texte+=t;u.direct.ajouter(t);u.bouche.suivre(t)}
     else if(ev==='efface'){texte='';u.direct.vider()} // le cerveau recommence (après une recherche, ou cerveau suivant)
+    else if(ev==='dossier'){if(typeof dossierEnDirect==='function'){flux.dossier=dossierEnDirect(fil,u.b,d,flux.dossier);if(flux.dossier)u.suivre(false)}} // recherche approfondie : les pistes déjà vérifiées, sous la bulle
     else if(ev==='fin'){fin=d&&typeof d==='object'&&!Array.isArray(d)?d:{texte};return false}
     else{erreur=String(d?.erreur||'Une erreur est survenue.').slice(0,300);return false}};
   try{await lireFluxSSE(rep.body.getReader(),recevoir)}catch{/* coupé : Arrêter ou réseau, traité plus bas */}
   let r;
   if(fin)r=fin;
   else{flux.sansFin=true; // réponse fabriquée par la page : pas de mode, le texte en direct est retiré
-    r=erreur?{erreur,humeur:'desole'}:arrete?{texte:'D’accord, j’arrête.',humeur:'content'}:{texte:'La connexion s’est coupée. Regarde l’historique avant de redemander.',humeur:'desole'}}
+    // Le dossier, lui, reste : il ne contient que des liens déjà vérifiés par le moteur (s'il est vide, on l'enlève).
+    if(flux.dossier){if(flux.dossier.vide){flux.dossier.noeud.remove();flux.dossier=null}else flux.dossier.arreter()}
+    const garde=flux.dossier?' Je te laisse ce que j’avais trouvé.':'';
+    r=erreur?{erreur,humeur:'desole'}:arrete?{texte:'D’accord, j’arrête.'+garde,humeur:'content'}:{texte:'La connexion s’est coupée.'+garde+' Regarde l’historique avant de redemander.',humeur:'desole'}}
   if(!ui){if(debut)debut();return r} // flux ouvert mais rien reçu : dire() pose le message dans une nouvelle bulle
   try{ui.bouche.stop();ui.stop.remove();ui.etapes.terminer();if(!ui.etapes.nombre)ui.etapes.noeud.remove();
     ui.b.removeAttribute('aria-busy');ui.direct.terminer(fin?texte:'')}catch{ui.b.replaceChildren()} // au pire : bulle vide, dire() y pose le texte
@@ -2043,7 +2048,9 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   envoyer.enRoute=(envoyer.enRoute||0)+1;envoyer.dernier=Date.now();const r=await (enDirect?discuterEnFlux(corps,fini,flux).catch(()=>flux.demarre?{erreur:'La réponse s’est coupée. Regarde l’historique avant de redemander.',humeur:'desole'}:null):Promise.resolve(null)).then(x=>x||api('discuter',corps)).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}}).finally(()=>{envoyer.enRoute=Math.max(0,(envoyer.enRoute||1)-1);envoyer.dernier=Date.now()});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
   if(!flux.sansFin){if(parti)reglerMode(r.mode);} // séance 27 : le mode de la discussion (absent = normal) ; réponse fabriquée par la page (Arrêter, coupure) : le mode ne bouge pas
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
-  await rafraichir();if(typeof chargerTaches==='function')chargerTaches();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
+  const dossier=r.dossier&&typeof dossierSur==='function'?dossierSur(r.dossier):null;if(dossier)r.sources=undefined; // les sources sont déjà dans le dossier
+  await rafraichir();if(typeof chargerTaches==='function')chargerTaches();const lecture=flux.dossier?fil.scrollTop:null;await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
+  if(dossier||flux.dossier){const b=flux.bulle||[...fil.querySelectorAll('.msg.lion')].pop();if(b)dossierFinal(fil,b,dossier,{vue:flux.dossier,haut:lecture})}
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id);if(typeof majFichiers==='function')majFichiers()}
@@ -2079,7 +2086,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);poserSources(b,m.sources);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));

@@ -12,7 +12,7 @@ export async function router(req, u, json, corps, brut = null) {
       const c = config();
       return json(200, {
         memoire: { lecons: M.lecons().slice(0, 100), sessions: S.liste().liste.length, echanges: M.conversations().length, relues: Cr.stats() },
-        reflexion: { mode: c.ia?.reflexion || 'equilibree', autocritique: c.ia?.autocritique || 'auto', priorite: c.ia?.priorite || 'local' },
+        reflexion: { mode: c.ia?.reflexion || 'equilibree', autocritique: c.ia?.autocritique || 'auto', priorite: c.ia?.priorite || 'local', recherche: c.recherche?.cerveau || 'auto' },
         ia: await I.etatCerveaux(), skills: K.vue(), connecteurs: C.vue(), profil: { metiers: c.profil?.metiers || [], nom: c.profil?.nom || '' },
       });
     }
@@ -21,6 +21,7 @@ export async function router(req, u, json, corps, brut = null) {
       if (['rapide', 'equilibree', 'approfondie'].includes(b.reflexion)) c.ia.reflexion = b.reflexion;
       if (['auto', 'toujours', 'jamais'].includes(b.autocritique)) c.ia.autocritique = b.autocritique;
       if (['local', 'en-ligne'].includes(b.priorite)) c.ia.priorite = b.priorite;
+      if (['auto', 'local', 'en-ligne'].includes(b.recherche)) { c.recherche = { ...(c.recherche || {}) }; if (b.recherche === 'auto') delete c.recherche.cerveau; else c.recherche.cerveau = b.recherche; }
       if (['auto', 'gratuit', 'claude'].includes(b.moteurAgents)) c.agents = { ...(c.agents || {}), moteur: b.moteurAgents };
       if (b.premier) { const I = await import('./ia.mjs'); I.mettreEnPremier(String(b.premier)); }
       // « Ma voix » (séance 22) : liste blanche { active, profil, port } ; tout autre champ est ignoré.

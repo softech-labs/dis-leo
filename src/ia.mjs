@@ -121,18 +121,30 @@ const messagesPour = consigne => [{ role: 'system', content: REGLE_SYSTEME }, { 
 export function sansReflexionCachee(m, reflexion) {
   return reflexion !== 'approfondie' && !m?.enLigne && estLocale(String(m?.url || '')) && /qwen3|qwq|deepseek-r1|magistral/i.test(String(m?.modele || ''));
 }
+// « qwen3:4b » chez Ollama est la version « Thinking » : elle ne sait PAS répondre sans réfléchir d'abord (sa fiche le dit :
+// « supports only thinking mode »), et « /no_think » n'y change rien. Sa jumelle « qwen3:4b-instruct » (même taille, gratuite)
+// répond tout de suite : si elle est installée, Léo la prend.
+export const penseToujours = modele => /^qwen3:4b$|(?:^|[-:/])thinking(?:[-:]|$)|deepseek-r1|(?:^|\/)qwq/i.test(String(modele || ''));
+// « think » n'est pas compris par l'adresse compatible OpenAI d'Ollama ; « reasoning_effort: none » l'est (docs.ollama.com/api/openai-compatibility).
+// Un moteur plus ancien peut refuser ce mot (400) : on redemande alors sans lui.
+async function envoyer(m, consigne, extra, signal) {
+  const r = await fetch(m.url + '/chat/completions', { ...demande(m, consigne, extra), signal });
+  if (r.status !== 400 || !sansReflexionCachee(m, reflexionReglee())) return r;
+  try { await r.body?.cancel(); } catch { /* déjà fermé */ }
+  return fetch(m.url + '/chat/completions', { ...demande(m, consigne, extra, true), signal });
+}
+const reflexionReglee = () => { try { return config().ia?.reflexion || 'equilibree'; } catch { return 'equilibree'; } };
 // La demande envoyée au cerveau (la même avec ou sans flux, à « stream » près).
-function demande(m, consigne, extra = {}) {
-  let reflexion = 'equilibree'; try { reflexion = config().ia?.reflexion || reflexion; } catch {}
-  const direct = sansReflexionCachee(m, reflexion);
+function demande(m, consigne, extra = {}, ancien = false) {
+  const direct = sansReflexionCachee(m, reflexionReglee());
   const messages = messagesPour(direct && /qwen3/i.test(m.modele) ? `${consigne}\n/no_think` : consigne);
   return {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(m.cle ? { Authorization: `Bearer ${m.cle}`, 'HTTP-Referer': 'https://dis-leo.local', 'X-Title': 'Dis Leo' } : {}) },
-    body: JSON.stringify({ model: m.modele, messages, temperature: 0.4, ...(direct ? { think: false } : {}), ...extra }),
+    body: JSON.stringify({ model: m.modele, messages, temperature: 0.4, ...(direct ? { think: false, ...(ancien ? {} : { reasoning_effort: 'none' }) } : {}), ...(m.maxJetons && !penseToujours(m.modele) ? { max_tokens: m.maxJetons } : {}), ...extra }),
   };
 }
 async function appeler(m, consigne, { signal } = {}) {
-  return fetch(m.url + '/chat/completions', { ...demande(m, consigne), signal: signal || AbortSignal.timeout(120_000) });
+  return envoyer(m, consigne, {}, signal || AbortSignal.timeout(120_000));
 }
 
 // Une réponse « comme fetch » faite à partir d'un texte déjà lu (pour que rediger lise pareil avec ou sans flux).
@@ -160,9 +172,10 @@ export async function appelerFlux(m, consigne, { signal, surMorceau = () => {}, 
   const toutAuPlus = delai(total, 'Réponse trop longue');
   const relancer = () => { clearTimeout(minuteur); minuteur = delai(silence, 'Le cerveau s’est tu'); };
   let recu = '', morceaux = 0;
+  const finAu = Date.now() + total;
   const repli = async () => {
     if (signal?.aborted) throw signal.reason || new Error('Annulé');
-    const r = await appeler(m, consigne, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : undefined });
+    const r = await appeler(m, consigne, { signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(Math.max(1000, Math.min(120_000, finAu - Date.now())))]) });
     if (!r.ok) return r; // rediger lit le statut et passe au suivant
     const t = (await r.json().catch(() => ({})))?.choices?.[0]?.message?.content || '';
     if (t) surMorceau(t);
@@ -170,7 +183,7 @@ export async function appelerFlux(m, consigne, { signal, surMorceau = () => {}, 
   };
   try {
     let r;
-    try { r = await fetch(m.url + '/chat/completions', { ...demande(m, consigne, { stream: true }), signal: ctrl.signal }); }
+    try { r = await envoyer(m, consigne, { stream: true }, ctrl.signal); }
     catch (e) { if (signal?.aborted) throw e; if (expire) return echec(504, expire); return await repli(); }
     const type = String(r.headers?.get?.('content-type') || '');
     if (!r.ok || !r.body || !/text\/event-stream/i.test(type)) {
@@ -382,7 +395,7 @@ async function sonder(c, attente) {
     const { ia } = config();
     const prefere = ia.modele && modeles.find(x => x.includes(ia.modele));
     // Un moteur configuré hors de ton PC (autre adresse que 127.0.0.1 / localhost / ::1) est « en ligne ».
-    return { ...c, modeles, modele: prefere || modeles.find(x => /qwen/i.test(x)) || modeles[0], ...(estLocale(c.url) ? {} : { enLigne: true }) };
+    return { ...c, modeles, modele: prefere || modeles.find(x => /qwen/i.test(x) && !penseToujours(x)) || modeles.find(x => /qwen/i.test(x)) || modeles[0], ...(estLocale(c.url) ? {} : { enLigne: true }) };
   } catch { return null; /* pas lancé ou trop lent */ }
 }
 
@@ -413,7 +426,9 @@ export async function moteurLocal({ force = false, attente = 1500 } = {}) {
 // flux : true = si une réponse vivante est en cours (/api/discuter/flux, voir flux.mjs), le texte part vers la page
 // au fil de l'eau (phrases entières, nettoyées). Sans flux en cours, rien ne change. Seuls les appels qui écrivent
 // la réponse du chat le demandent (jamais un JSON, un mail ou un résumé).
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false } = {}) {
+// ou : 'local' = seulement le cerveau du PC, 'en-ligne' = seulement ceux en ligne (recherche approfondie, ton choix) ; null = l'ordre habituel.
+// maxJetons : longueur maximale de la réponse. delaiMs : temps maximal EN TOUT ; au-delà, repli (un cerveau trop lent ne fait pas attendre).
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, maxJetons = 0, delaiMs = 0 } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
@@ -431,15 +446,19 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   const pour = m => m?.enLigne ? consigneEnLigne : consigneLocale;
   try {
     if (ia.fournisseur !== 'workers-ai' || !enLigne) {
-      let local = await moteurLocal();
+      let local = ou === 'en-ligne' ? null : await moteurLocal();
+      if (ou === 'en-ligne') { const m = await moteurLocal(); if (m?.enLigne) local = m; } // un moteur configuré hors du PC est « en ligne »
+      if (ou === 'local') enLigne = false;
       if (!enLigne && local?.enLigne) local = null; // enLigne:false : un moteur configuré hors du PC ne compte pas
       const ligne = enLigne ? cerveauxEnLigne(tache) : []; // enLigne:false : aucun cerveau en ligne
       let chaine = ia.priorite === 'en-ligne' ? [...ligne, local] : [local, ...ligne];
       // Un agent précis de l'équipe : son cerveau passe en premier (les autres restent en secours).
       if (fournisseur) chaine = [...chaine.filter(m => m?.id === fournisseur), ...chaine.filter(m => m?.id !== fournisseur)];
       // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
-      const essais = chaine.filter(Boolean).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
+      const limite = delaiMs ? Date.now() + delaiMs : 0;
+      const essais = chaine.filter(Boolean).map(m => (maxJetons ? { ...m, maxJetons } : m)).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
+        const reste = limite ? limite - Date.now() : 0; if (limite && reste < 1000) return repli;
         try {
           verifierArret();
           const consigneM = pour(m);
@@ -447,8 +466,9 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
           if (fil) {
             fil.passe(); // un nouvel essai : ce qu'un cerveau précédent avait commencé à écrire est effacé
             fil.etape('cerveau', 'J’écris la réponse…');
-            r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t) });
+            r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t), ...(limite ? { delais: { premier: reste, silence: Math.min(reste, FLUX_SILENCE_MS), total: reste } } : {}) });
             fil.finPasse();
+            if (!r.ok && limite && Date.now() >= limite - 500) { fil.effacer(); return repli; } // temps écoulé : ce qui était commencé est effacé
             if (!r.ok && r.coupe) {
               // Coupé en plein flux : on redemande une fois au même cerveau, sans flux. La page efface ce qu'elle
               // avait, puis reçoit le texte entier d'un coup (jamais de morceau vide).
@@ -457,7 +477,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
               const t2 = r2.ok ? String((await r2.json().catch(() => ({})))?.choices?.[0]?.message?.content || '') : '';
               if (sansPensee(t2).trim()) { fil.effacer(); fil.toutDunCoup(t2); r = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: t2 } }] }) }; }
             }
-          } else r = await appeler(m, consigneM, { signal: signalPour() });
+          } else r = await appeler(m, consigneM, { signal: signalPour(limite ? reste : undefined) || (limite ? AbortSignal.timeout(reste) : undefined) });
           if (r.ok) {
             const t = sansPensee((await r.json()).choices?.[0]?.message?.content).trim();
             if (!t) continue;

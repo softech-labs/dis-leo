@@ -274,7 +274,7 @@ export async function verifierSources(liste, opts = {}) {
 export async function lirePage(url, opts = {}) {
   if (await horsLigne(opts)) return '';
   const r = await suivre(url, { delaiMs: 10_000, ...opts, lire: opts.taille ?? TAILLE_PAGE, methodes: ['GET'] });
-  opts.noter?.({ ok: r.ok, statut: r.statut }); // pour savoir pourquoi une page n'a pas pu être lue (validite.mjs : un site qui refuse les robots)
+  opts.noter?.({ ok: r.ok, statut: r.statut, finale: r.finale }); // pour savoir pourquoi une page n'a pas pu être lue (validite.mjs : un site qui refuse les robots)
   if (r.ok && opts.cache !== false) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); }
   return r.ok ? (r.corps || '') : '';
 }

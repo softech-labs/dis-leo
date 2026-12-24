@@ -7,7 +7,7 @@
 import { readdir, stat, readFile } from 'node:fs/promises';
 import { join, relative, extname, basename } from 'node:path';
 import { espaces } from './espaces.mjs';
-import { config } from './store.mjs';
+import { config, lireJson } from './store.mjs';
 import { qualite } from './reseau.mjs';
 import { normaliser } from './comprendre.mjs';
 import { CORBEILLES } from './corbeille.mjs';
@@ -73,12 +73,18 @@ function decoder(s) { return entites(String(s).replace(/<[^>]+>/g, ' ')).replace
 // recent : questions d'actualité (actualite.mjs). SearXNG en catégorie « actualités » du dernier mois, DuckDuckGo limité au
 // dernier mois, puis Bing Actualités et Google Actualités (flux RSS gratuits, datés). Pas de Wikipédia : une encyclopédie n'est pas une actualité.
 // large : ce qui est valable aujourd'hui (rechercheValable) : DuckDuckGo et Wikipédia en même temps, sans filtre de date.
-export async function moteurWeb(q, { recent = false, large = false } = {}) {
+// noter({ moteur, etat: 'ok' | 'vide' | 'bloque' | 'panne', n }) : ce que chaque moteur a vraiment répondu (pour dire la vraie raison d'un échec).
+// poli (recherche approfondie) : DuckDuckGo est interrogé une requête à la fois ; s'il bloque, Léo n'insiste pas pendant 10 minutes.
+// cles : les mots importants seuls, pour Wikipédia (elle veut TOUS les mots de la phrase, donc « regarde les bourses… » ne donnait rien).
+export async function moteurWeb(q, { recent = false, large = false, poli = false, cles = '', noter = () => {} } = {}) {
   const r = config().recherche || {};
+  const cleOllama = !recent && cleRechercheOllama();
+  const suivi = (moteur, f) => f().then(l => { noter({ moteur, etat: l.length ? 'ok' : 'vide', n: l.length }); return l; }, e => { noter({ moteur, etat: e?.bloque || /bloque/.test(String(e?.message)) ? 'bloque' : 'panne', n: 0 }); throw e; });
   if (r.searxng) { // ton propre moteur SearXNG (open source, gratuit, sans pistage) ; en panne : les moteurs gratuits prennent le relais
-    try { const l = await chercherSearxng(r.searxng, q, { recent }); if (l.length) return l; } catch {}
+    try { const l = await suivi('SearXNG', () => chercherSearxng(r.searxng, q, { recent })); if (l.length) return l; } catch {}
     if (recent) { try { const l = await chercherSearxng(r.searxng, q); if (l.length) return l; } catch {} } // pas d'actualité : sa recherche normale
   }
+  if (cleOllama) { try { const l = await suivi('Ollama', () => chercherOllama(cleOllama, q)); if (l.length) return l; } catch {} } // en panne ou quota du jour atteint : les moteurs gratuits prennent le relais
   if (r.brave && process.env.BRAVE_API_KEY) { // offre gratuite de Brave Search (clé personnelle)
     const j = await (await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}${recent ? '&freshness=pm' : ''}`, { headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY }, signal: AbortSignal.timeout(12000) })).json();
     return (j.web?.results || []).map(x => ({ titre: x.title, url: x.url, extrait: decoder(x.description || ''), ...(x.page_age ? { date: x.page_age } : {}) }));
@@ -93,7 +99,7 @@ export async function moteurWeb(q, { recent = false, large = false } = {}) {
     return lots.flatMap(l => (l.status === 'fulfilled' ? l.value : []));
   }
   if (large) {
-    const lots = await Promise.allSettled([ddgOuLite(q), MOTEURS_GRATUITS[2](q)]);
+    const lots = await Promise.allSettled([suivi('DuckDuckGo', () => (poli ? ddgPoli(q) : ddgOuLite(q))), suivi('Wikipédia', () => MOTEURS_GRATUITS[2](cles || q))]);
     if (lots.every(l => l.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
     return lots.flatMap((l, i) => (l.status === 'fulfilled' ? l.value.map(x => (i ? { ...x, encyclopedie: true } : x)) : []));
   }
@@ -115,6 +121,17 @@ export async function chercherSearxng(base, q, { recent = false } = {}) {
   const j = await r.json();
   if (!Array.isArray(j?.results)) throw new Error('ce n’est pas un SearXNG');
   return j.results.filter(x => /^https?:\/\//i.test(String(x.url || ''))).map(x => ({ titre: x.title, url: x.url, extrait: x.content || '', ...(x.publishedDate ? { date: x.publishedDate } : {}) }));
+}
+
+// Recherche web d'Ollama (docs.ollama.com/capabilities/web-search) : faite pour les assistants, gratuite avec un compte Ollama gratuit.
+// La clé est créée par toi sur ollama.com ; elle reste sur ton PC (cles-recherche.json) et ne sert qu'à ce service.
+export const cleRechercheOllama = () => { try { return lireJson('cles-recherche.json', {}).ollama || null; } catch { return null; } };
+export async function chercherOllama(cle, q) {
+  const r = await fetch('https://ollama.com/api/web_search', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cle}` }, body: JSON.stringify({ query: q, max_results: 10 }), signal: AbortSignal.timeout(12000) });
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Ollama refuse cette clé'), { cle: false });
+  if (!r.ok) throw new Error(`La recherche Ollama a répondu ${r.status}`);
+  const j = await r.json();
+  return (Array.isArray(j?.results) ? j.results : []).filter(x => /^https?:\/\//i.test(String(x?.url || ''))).map(x => ({ titre: decoder(x.title || ''), url: x.url, extrait: decoder(x.content || '').slice(0, 600) }));
 }
 
 const ENTETES_DDG = { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 DisLeo' };
@@ -145,6 +162,24 @@ async function pageDdg(url, q, { recent = false } = {}) {
   return html;
 }
 const ddgOuLite = async q => { try { const l = lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)); if (l.length) return l; } catch {} return lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q)); };
+// Recherche approfondie : 9 requêtes d'un coup, c'est exactement ce qui fait bloquer. Une à la fois, avec une pause entre deux ;
+// et quand DuckDuckGo dit « tu es un robot », on le respecte : plus aucune demande pendant 10 minutes.
+export const PAUSE_DDG_MS = 1200, REPOS_DDG_MS = 600_000;
+const ddg = { file: Promise.resolve(), repos: 0, dernier: 0 };
+export const reposDdg = () => (ddg.repos > Date.now() ? new Date(ddg.repos) : null);
+export function oublierReposDdg() { ddg.repos = 0; ddg.dernier = 0; }
+const bloque = () => Object.assign(new Error('DuckDuckGo bloque la recherche'), { bloque: true });
+function ddgPoli(q) {
+  const tour = ddg.file.then(async () => {
+    if (reposDdg()) throw bloque();
+    const attente = ddg.dernier + PAUSE_DDG_MS - Date.now(); if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
+    try { return lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)); }
+    catch (e) { if (/bloque/.test(String(e?.message))) ddg.repos = Date.now() + REPOS_DDG_MS; throw e; }
+    finally { ddg.dernier = Date.now(); }
+  });
+  ddg.file = tour.catch(() => {});
+  return tour;
+}
 const MOTEURS_GRATUITS = [
   async q => lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)),
   async q => lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q)),
@@ -338,7 +373,8 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
     const annee = maintenant.getFullYear() + (ouverture && maintenant.getMonth() >= 8 ? 1 : 0), en = langue === 'en';
     const formulations = [...new Set([sujet, `${sujet} ${ouverture ? (en ? 'deadline ' : 'date limite ') : ''}${annee}`, `${sujet} ${en ? 'official site' : 'site officiel'}`])];
     const vus = new Map();
-    const lots = await Promise.allSettled(formulations.map(q => moteur(q, { large: true })));
+    const etats = [];
+    const lots = await Promise.allSettled(formulations.map(q => moteur(q, { large: true, cles: mots.slice(0, 4).join(' '), noter: x => etats.push(x) })));
     const pannes = lots.filter(l => l.status === 'rejected').length;
     const trouves = lots.flatMap(l => (l.status === 'fulfilled' && l.value) || []).filter(r => /^https?:\/\//i.test(String(r?.url || '')));
     // Hors sujet : au moins deux mots du sujet (« bourse » seul ramène la Bourse de Paris). Un seul suffit sur un site qui a déjà
@@ -389,7 +425,7 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
     function fraicheur(d) { const j = d ? (maintenant - d) / 86_400_000 : null; return j === null ? 0 : j <= 31 ? 5 : j <= 366 ? 3 : j <= 730 ? 0 : -4; }
     let fermees = 0;
     const resultats = lues.sort((a, b) => poids(b) - poids(a)).filter(r => !ouverture || r.statutPage !== 'ferme' || ++fermees <= 2).slice(0, 5);
-    return { valable: true, ouverture, mots, formulations, resultats, nonLues: parSite(nonLues), t: Date.now() };
+    return { valable: true, ouverture, mots, formulations, resultats, nonLues: parSite(nonLues), etats, trouves: trouves.length, t: Date.now() };
   });
   if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheValable(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue, ouverture }); }
   return res;
@@ -459,7 +495,19 @@ export function texteSansValable(res) {
   if (res?.horsLigne) return `${HORS_LIGNE_WEB} Pour savoir ce qui est ouvert ou valable aujourd’hui, je ne veux pas te répondre de mémoire : elle peut être dépassée.`;
   if (res?.moteurEnPanne) return MOTEUR_EN_PANNE;
   const autres = texteNonLues(res?.nonLues);
-  return autres ? `Je n’ai pas pu ouvrir les pages qui parlent de ce sujet, alors rien n’est vérifié ici. Voici où regarder.\n\n${autres}` : RIEN_DE_VALABLE;
+  if (autres) return `Je n’ai pas pu ouvrir les pages qui parlent de ce sujet, alors rien n’est vérifié ici. Voici où regarder.\n\n${autres}`;
+  const raison = raisonVide(res?.etats, res?.trouves);
+  return raison ? `Je n’ai aucune page vérifiée à te montrer, et voici pourquoi : ${raison}\n\nJe ne te réponds pas de mémoire : elle peut être dépassée.` : RIEN_DE_VALABLE;
+}
+// La vraie raison d'une recherche vide, d'après ce que les moteurs ont répondu. Avant, DuckDuckGo qui bloque et Wikipédia qui n'a rien
+// donnaient « je n'ai trouvé aucune page » : c'était faux, la recherche n'avait pas eu lieu.
+export function raisonVide(etats = [], trouves = 0) {
+  const par = new Map(); for (const e of etats || []) { const x = par.get(e.moteur) || { n: 0 }; x.n += e.n; x[e.etat] = true; par.set(e.moteur, x); }
+  const muets = [...par].filter(([, x]) => !x.n);
+  const bloques = muets.filter(([, x]) => x.bloque).map(([m]) => m), pannes = muets.filter(([, x]) => !x.bloque && x.panne).map(([m]) => m), vides = muets.filter(([, x]) => !x.bloque && !x.panne).map(([m]) => m);
+  if (!bloques.length && !pannes.length) return trouves ? `les ${trouves} résultats reçus ne parlaient pas vraiment de ce sujet. Donne-moi un nom, un pays ou un niveau, et je recommence.` : '';
+  const et = l => l.join(' et ');
+  return [bloques.length ? `${et(bloques)} m’a pris pour un robot et a refusé ma recherche` : '', pannes.length ? `${et(pannes)} n’a pas répondu` : '', vides.length ? `${et(vides)} n’a rien sur cette phrase` : ''].filter(Boolean).join(', ') + '. Ta question n’y est pour rien : réessaie dans 10 minutes, ou donne-moi un moteur qui accepte les assistants (gratuit) : dis « branche la recherche Ollama ».';
 }
 export const PAS_OFFICIEL = 'Je n’ai pas reconnu de site officiel parmi ces pages : vérifie la date sur le site de l’organisme avant d’envoyer ton dossier.';
 export const AVANT_REPLI = 'Rien de moins d’un mois sur ce sujet. Voici ce que j’ai trouvé de plus ancien, avec les dates.';

@@ -116,6 +116,7 @@ function ouvrirFlux(req, res, u, flux) {
 // contrôle d'hôte que /api/discuter, mais la réponse arrive en Server-Sent Events :
 //   event: etape    data: {"id":"web","texte":"Je cherche sur le web…","etat":"en-cours"|"fait"}  (même id = même ligne)
 //   event: morceau  data: {"texte":"…"}   (phrases entières, déjà nettoyées : clés masquées, liens et lignes d'outils retirés)
+//   event: dossier  data: le dossier d'une recherche approfondie (dossier.mjs), renvoyé en entier à chaque enrichissement
 //   event: efface   data: {}              (le cerveau recommence : la page efface le texte reçu jusque-là)
 //   event: fin      data: <exactement le JSON que /api/discuter aurait renvoyé> (la page l'affiche À LA PLACE du texte en flux)
 //   event: erreur   data: {"erreur":"…"}
@@ -159,6 +160,7 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
     signal: ctrl.signal,
     surEtape: e => ecrire(evenement('etape', e)),
     surMorceau: t => { texteEnvoye = true; ecrire(evenement('morceau', { texte: t })); },
+    surDossier: d => ecrire(evenement('dossier', d)),
     surEfface: () => { texteEnvoye = false; ecrire(evenement('efface', {})); },
   };
   try {
@@ -194,6 +196,7 @@ async function apercu(url) {
   return img;
 }
 
+STATIQUES['/dossier.js'] = 'text/javascript; charset=utf-8'; // le dossier d'une recherche approfondie
 STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
 
 export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = routines } = {}) {
