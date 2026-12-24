@@ -421,9 +421,15 @@ jobs:
           $p = Start-Process $f -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
           if (-not $p.WaitForExit(300000)) { throw 'Installateur bloque.' }
           $o = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
-          & $o --version
-          & $o pull qwen3:4b 2>&1 | Select-Object -Last 1
-          & $o list
+          # L installateur ouvre l appli : on attend qu elle reponde avant de telecharger le modele.
+          $pret = $false
+          for ($i = 1; $i -le 90 -and -not $pret; $i++) { Start-Sleep 1; try { $pret = (Invoke-WebRequest 'http://127.0.0.1:11434/api/version' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch {} }
+          Write-Host "Ollama repond apres $i s : $pret"
+          $ErrorActionPreference = 'Continue'
+          if (-not $pret) { $s = Start-Process $o -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Start-Sleep 10 }
+          cmd /c "`"$o`" pull qwen3:4b >nul 2>&1"
+          cmd /c "`"$o`" list 2>&1"
+          exit $LASTEXITCODE
       - name: Ollama ferme, la page de Leo s'ouvre
         shell: powershell
         run: |
@@ -435,3 +441,9 @@ jobs:
         run: |
           Get-Process 'ollama app', 'ollama', 'llama-server' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           node scripts/essai-ollama.mjs
+      - name: Journaux d'Ollama
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          Get-Process | Where-Object { $_.Name -match 'ollama|llama' } | Format-Table Name, Id, StartTime
+          foreach ($f in Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Ollama\*.log')) { Write-Host "=== $($f.Name)"; Get-Content $f -Tail 40 }

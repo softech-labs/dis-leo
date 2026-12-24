@@ -29,7 +29,7 @@ const lancer = (exe, args) => new Promise(ok => { try { const p = lancerSansShel
 // « ollama list » ouvre lui-même l'appli Ollama, cachée, quand elle est fermée (Windows et macOS) : pas de fenêtre noire à garder.
 // → 'allume' (il répond), 'absent' (pas installé ici), 'ferme' (installé, mais il ne s'ouvre pas).
 let rate = 0, reveil = null; // un réveil raté n'est pas retenté pendant une minute, sauf si tu le demandes ; un seul réveil à la fois
-export async function reveillerOllama({ outils = {}, force = false, delai = 20_000, pas = 500 } = {}) {
+export async function reveillerOllama({ outils = {}, force = false, delai = 45_000, pas = 500 } = {}) {
   const { chemin = cheminOllama, executer = lancer, regarder = () => ia.moteursLocaux({ attente: 3000 }) } = outils;
   verifierArret();
   // Les tests automatiques n'ouvrent jamais un vrai programme sur le PC de celui qui les lance.
@@ -48,12 +48,12 @@ export async function reveillerOllama({ outils = {}, force = false, delai = 20_0
   return r;
 }
 async function ouvrir({ exe, executer, regarder, delai, pas }) {
-  const fin = Date.now() + delai; let fini = false, apres = null;
-  executer(exe, ['list']).catch(() => {}).finally(() => { fini = true; });
+  const debut = Date.now(); let fin = debut + delai;
+  // Le vrai Ollama peut mettre plus de 10 secondes à s'ouvrir, et la commande abandonne après 5 : on continue de le guetter.
+  // Refusée tout de suite, en revanche (appli introuvable) : 5 secondes de plus suffisent.
+  executer(exe, ['list']).catch(() => false).then(ok => { if (!ok && Date.now() - debut < 3000) fin = Math.min(fin, Date.now() + 5000); });
   while (Date.now() < fin) {
     if ((await regarder()).some(m => m.nom.startsWith('Ollama'))) { rate = 0; return 'allume'; }
-    // La commande est finie et rien ne vient : encore 5 secondes (un PC lent), pas plus.
-    if (fini) { apres ??= Date.now(); if (Date.now() - apres > 5000) break; }
     await dormir(pas);
   }
   rate = Date.now();
