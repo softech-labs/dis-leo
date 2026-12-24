@@ -51,7 +51,7 @@ const FAIBLES = new RegExp(`${B}(?:jusqu.?(?:au|a|en)|au plus tard(?: le)?|avant
 const DEBUT = new RegExp(`${B}(?:ouvert(?:e|s|es|ure)?|ouvr\\w+|a partir du|a compter du|des le|debut\\w*|lancement|depuis le|opens?|opening|opened|starting|starts?|from|since)${E}`, 'gu');
 const DEPOT = /candidat|dossier|postul|inscri|depot|depos|soumis|soumettre|demande|appel|apply|applic|submi|regist|enrol|ouvert|(?<![a-z])open/;
 // Une date de résultats, de cours, de contrat, d'âge, de publication… n'est jamais une date limite.
-const AUTRE_DATE = /resultat|entretien|(?<![a-z])cours(?![a-z])|rentree|contrat|diplom|(?<![a-z])ans(?![a-z])|laureat|selection|(?<![a-z])publi|mis a jour|sejour|travaux|passeport|naissance|(?<![a-z])ne(?:e|s)? (?:le|avant|apres)|(?<![a-z])results?|notif|decision|announc|annonc|graduat|degree|interview|(?<![a-z])classes|semester|born|updated|posted|course/;
+const AUTRE_DATE = /resultat|entretien|(?<![a-z])cours(?![a-z])|rentree|contrat|diplom|(?<![a-z])ans(?![a-z])|laureat|selection|(?<![a-z])publi|mis a jour|sejour|travaux|passeport|naissance|(?<![a-z])ne(?:e|s)? (?:le|avant|apres)|(?<![a-z])results?|notif|decision|announc|annonc|graduat|degree|interview|(?<![a-z])classes|semester|born|updated|posted|course|versement|versee?s?(?![a-z])|paiement|payment|(?<![a-z])paid|duree|duration|valable|(?<![a-z])valid(?![a-z])/;
 const FERME_ETAT = /(?<![a-z])(?:ferme(?:e|s|es)?|closed|suspendue?s?|indisponibles?|en travaux)(?![a-z])/;
 const dernier = (re, t) => { let r = null; for (const m of t.matchAll(re)) r = m; return r; };
 // Renvoie [{ genre: 'limite' | 'ouverture' | 'reprise', date, sur }]. « reprise » : fermé jusqu'à cette date.
@@ -99,7 +99,7 @@ function retirer(out, d) { if (d && out.at(-1)?.de === d) out.pop(); }
 
 // La page le dit sans date : « l'appel est clôturé », « candidatures closes », « applications are now open ».
 const CHOSE = '(?:appels?(?: [\\w-]+){0,4}|candidatures?|inscriptions?|depots?|sessions?|concours|bourses?(?: [\\w-]+){0,3}|applications?|registrations?|call(?: for \\w+)?|submissions?|position|offre|offer|scholarships?)';
-const FERME_DIT = new RegExp(`${B}(?:${CHOSE} (?:(?:est|sont|is|are|has|have|now|desormais|actuellement|currently|been) ){0,3}(?:clotur(?:e|ee|es|ees)|clos(?:e|es|ed)?(?! (?:on|at|in|by))|ferme(?:e|s|es)?|termine(?:e|s|es)?|expire(?:e|s|d)?)|no longer (?:accepting|open|available)|n.est plus (?:ouvert|disponible|possible)|ne sont plus (?:ouvert|accept|disponible)|date limite (?:est )?(?:depassee|passee)|cloturees?)${E}`, 'u');
+const FERME_DIT = new RegExp(`${B}(?:${CHOSE} (?:(?:est|sont|is|are|has|have|now|desormais|actuellement|currently|been) ){0,3}(?:clotur(?:e|ee|es|ees)|clos(?:e|es|ed)?(?! (?:on|at|in|by))|ferme(?:e|s|es)?|termine(?:e|s|es)?|expire(?:e|s|d)?)|no longer (?:accepting|open|available)|n.est plus (?:ouvert|disponible|possible)|ne sont plus (?:ouvert|accept|disponible)|date limite (?:est )?(?:depassee|passee)|(?:est|sont|a ete|ont ete|is|are|been) (?:annule|epuise|suspendu|supprime|reporte sine die|cancel)\\w*|n.est plus valable|ne sont plus valables|places? epuisees?|budget (?:epuise|consomme)|cloturees?)${E}`, 'u');
 const OUVERT_DIT = new RegExp(`${B}(?:${CHOSE} (?:(?:est|sont|is|are|now|desormais|actuellement|officiellement|currently|encore|toujours|still) ){0,3}(?:ouvert(?:e|s|es)?|open)|accepting applications|ouvert(?:e|es)? aux candidatures)${E}`, 'u');
 const NEGATION = new RegExp(`${B}(?:pas encore|not yet|pas|not|n.est|ne sont)${E}[^.]{0,40}$`, 'u');
 export function ditParLaPage(texte) {

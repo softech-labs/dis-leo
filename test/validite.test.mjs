@@ -225,7 +225,7 @@ test('jamais « ouvert » pour une date de résultats, de cours, de contrat, de 
     '<table><tr><th>Bourse</th><th>Clôture</th><th>Résultats</th></tr><tr><td>Bourse A</td><td>30/11/2026</td><td>28/02/2027</td></tr></table>',
     '<p>Le musée est fermé du 1er novembre 2026 au 31 mars 2027.</p>', '<p>Fermé pour travaux jusqu’au 15 mars 2027</p>', '<p>Closed until March 15, 2027</p>', '<p>Service suspendu jusqu’au 30 juin 2027.</p>',
     '<p>Les cours ont lieu du 1er décembre 2026 au 30 juin 2027.</p>', '<p>Applicants must have graduated by August 31, 2027.</p>', '<p>Avoir moins de 35 ans avant le 31 décembre 2027.</p>',
-    '<p>By John Smith | December 24, 2026</p><p>Deadline: March 1, 2026</p>', '<p>Les cours débutent le 1 septembre 2027.</p>', '<p>Le séjour doit se terminer au plus tard le 31 décembre 2027.</p>',
+    '<p>By John Smith | December 24, 2026</p><p>Deadline: March 1, 2026</p>', '<p>Les cours débutent le 1 septembre 2027.</p>', '<p>L’appel est annulé ; la date limite prévue au 15 février 2027 n’est plus valable.</p>', '<p>Bourse demandée et accordée, versement jusqu’au 30 juin 2027.</p>', '<p>Le séjour doit se terminer au plus tard le 31 décembre 2027.</p>',
   ]) assert.ok(!etats(h).includes('ouvert'), `${h} → ${JSON.stringify(page(h).elements)}`);
   assert.deepEqual(etats('<p>Le musée est fermé du 1er novembre 2026 au 31 mars 2027.</p>'), ['ferme']);
   assert.match(V.phraseStatut(page('<p>Fermé pour travaux jusqu’au 15 mars 2027</p>').elements[0], MAINTENANT), /fermé jusqu’au 15 mars 2027/);
