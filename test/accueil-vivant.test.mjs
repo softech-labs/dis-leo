@@ -47,8 +47,8 @@ test('accueil : la section, son titre accessible et le vrai #salut dedans', () =
 
 test('accueil : visible seulement sur l’accueil, mise à jour seulement si visible', () => {
   const i = html.indexOf('function mode(m,detail){'), m = html.slice(i, html.indexOf('\n$(', i));
-  assert.equal(m.split("$('#accueil').hidden=page;").length, 2, 'une seule instruction dans mode()');
-  assert.ok(m.includes('if(!page)accueilMaj();'));
+  assert.equal(m.split("$('#accueil').hidden=cacherScene;").length, 2, 'une seule instruction dans mode()');
+  assert.ok(m.includes('if(!cacherScene)accueilMaj();'));
   assert.ok(bloc.includes("api('bureau/journal?n=30')"), 'lit le journal du bureau');
   assert.match(bloc, /setInterval\(\(\)=>\{if\(!document\.hidden&&!\$\('#accueil'\)\.hidden\)accueilMaj\(\)\},20000\)/);
   assert.ok(!bloc.includes('accueilPhrase()},3000)'), 'plus de relecture toutes les 3 s : rafraichir() prévient l’accueil');
@@ -56,6 +56,8 @@ test('accueil : visible seulement sur l’accueil, mise à jour seulement si vis
   assert.ok(bloc.includes("lesCartes.filter(c=>c.statut==='attente'&&!masques.has(c.module))"), 'seules les cartes visibles comptent');
   assert.ok(bloc.includes("mode('agents')"), 'Entrer au bureau');
   assert.ok(bloc.includes("$('#cartes')?.scrollIntoView"), 'Décider maintenant');
+  assert.ok(bloc.includes("$('#b21Decider').onclick=()=>{\n  mode('taches','valider');\n  $('#cartes')?.scrollIntoView("), 'Décider maintenant ouvre Tâches > À valider, puis descend aux cartes (bloc explicite)');
+  assert.ok(!bloc.includes("mode('taches','valider')||"), 'plus d’astuce avec ||');
   assert.ok(/catch\{\/\*/.test(bloc) && bloc.includes(".catch(()=>null)"), 'repli silencieux si le serveur ne répond pas');
 });
 
@@ -105,10 +107,11 @@ test('accueil : lisible sur le voile vert (PC et téléphone)', () => {
   assert.ok(css.includes('.accueil .b21-voile{background:linear-gradient(180deg,rgba(14,58,37,.9) 0,rgba(14,58,37,.7) 55%,rgba(14,58,37,0) 78%)}'));
 });
 
-test('accueil : écran moyen et mode Discuter, le texte ne touche plus les postes', () => {
+test('accueil : écran moyen, le texte ne touche plus les postes (la scène ne vit plus à côté de la discussion)', () => {
   const moyen = css.slice(css.indexOf('@media (min-width:901px) and (max-width:1180px){'));
-  const discuter = css.slice(css.indexOf('@media (min-width:901px){\n  body.discuter'));
-  for (const [z, p] of [[moyen, '.accueil '], [discuter, 'body.discuter .accueil ']]) {
+  // Léo collègue : la discussion et les pages ne s'affichent plus côte à côte → plus de règle « body.discuter .accueil »
+  assert.ok(!css.includes('body.discuter .accueil'), 'plus de scène resserrée à côté de la discussion');
+  for (const [z, p] of [[moyen, '.accueil ']]) {
     const bloc = z.slice(0, z.indexOf('\n}'));
     assert.ok(bloc.includes(`${p}.b21-texte{width:min(300px,40%)}`), `${p}: texte plus court`);
     assert.ok(bloc.includes(`${p}.b21-poste.p1{left:60%}`) && bloc.includes(`${p}.b21-poste.p2{left:71%}`) && bloc.includes(`${p}.b21-poste.p3{left:82%}`), `${p}: postes décalés`);
