@@ -61,7 +61,7 @@ Il avertit si une autre PR ouverte touche les mêmes fichiers, ou si un test éc
 - on fusionne **une PR à la fois**, et on attend que les tests de `main` soient verts avant la suivante (les PR n° 16 et 17 fusionnées à 19 secondes d'écart ont mis `main` au rouge) ;
 - après chaque fusion, la PR suivante qui touche les mêmes fichiers est remise à jour avec `main` et retestée avant d'être fusionnée.
 
-**macOS** : les Mac « arm64 » de GitHub manquent souvent, et la PR passait au rouge pour rien. Le test macOS tourne donc sur un Mac Intel (`macos-15-intel`, gardé par GitHub jusqu'en août 2027), et seulement sur une PR qui touche à l'installation (`install.sh`, `bin/`, `package.json`, la CI), ou à la main. S'il est quand même annulé faute de Mac (« not acquired by Runner »), ce n'est pas le code : on le relance une fois, puis on le note dans la PR.
+**macOS** : les Mac « arm64 » de GitHub manquent souvent, et la PR passait au rouge pour rien. Le test macOS tourne donc sur un Mac Intel (`macos-15-intel`, gardé par GitHub jusqu'en août 2027), et seulement sur une PR qui touche à l'installation (`install.sh`, `bin/`, `package.json`, `.github/workflows/macos.yml`), ou à la main. S'il est quand même annulé faute de Mac (« not acquired by Runner »), ce n'est pas le code : on le relance une fois, puis on le note dans la PR.
 
 **Tests de vitesse** : les machines de GitHub se figent parfois plus d'une seconde (PR n° 24 et 36). Un test « ce calcul ne bloque pas » passe par `dansLeTemps` (`test/aide-vitesse.mjs`) : même limite, plusieurs essais. Un test refuse les limites courtes mesurées une seule fois.
 
