@@ -323,8 +323,10 @@ test('popup : la discussion en cours vaut pour toute la réponse, puis on revien
 
 test('serveur : /api/discuter passe carte ; /api/ext/discuter passe session et carte, sans sansCartes', () => {
   const src = readFileSync(new URL('../src/serveur.mjs', import.meta.url), 'utf8');
-  const ligne = src.split('\n').find(l => l.includes("u.pathname === '/api/discuter'"));
-  assert.match(ligne, /carteVisee: idCarte\(b\.carte\)/);
+  // /api/discuter et /api/discuter/flux lisent leurs arguments avec argsDiscuter (une seule copie).
+  const debutD = src.indexOf("u.pathname === '/api/discuter')");
+  assert.match(src.slice(debutD, debutD + 300), /repondre\(\.\.\.argsDiscuter\(b\)\)/);
+  assert.match(src.split('\n').find(l => l.includes('const argsDiscuter')), /carteVisee: idCarte\(b\?\.carte\)/);
   const debut = src.indexOf("u.pathname === '/api/ext/discuter'");
   const bloc = src.slice(debut, src.indexOf('\n        }', debut));
   assert.match(bloc, /\/\^\[\\w-\]\{1,20\}\$\/\.test\(b\.session\)/);

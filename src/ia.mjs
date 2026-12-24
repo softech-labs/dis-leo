@@ -5,7 +5,10 @@
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
 import { noterErreur, estErreurReseau } from './journal.mjs';
-import { lecteurSSE, fluxEnCours } from './flux.mjs';
+import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
+
+// Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
+const signalPour = (ms = 120_000) => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : undefined; };
 
 // Pour le journal : un problème de réseau devient un message clair en français.
 const pourJournal = e => estErreurReseau(e) ? new Error('Pas de connexion à l’IA (réseau)') : e;
@@ -134,7 +137,8 @@ async function appeler(m, consigne, { signal } = {}) {
 
 // Une réponse « comme fetch » faite à partir d'un texte déjà lu (pour que rediger lise pareil avec ou sans flux).
 const reponseTexte = (texte, enFlux) => ({ ok: true, status: 200, enFlux, json: async () => ({ choices: [{ message: { content: texte } }] }), text: async () => texte });
-const echec = (status, raison) => ({ ok: false, status, enFlux: true, json: async () => ({ error: { message: raison } }), text: async () => JSON.stringify({ error: { message: raison } }) });
+// coupe : true = le cerveau s'est arrêté en plein flux, après des morceaux déjà affichés (rediger le réessaie une fois sans flux).
+const echec = (status, raison, coupe = false) => ({ ok: false, status, enFlux: true, coupe, json: async () => ({ error: { message: raison } }), text: async () => JSON.stringify({ error: { message: raison } }) });
 // Attentes du flux : 2 minutes pour le 1er morceau (un cerveau local qui se charge), 60 s de silence au plus ensuite,
 // 5 minutes en tout.
 export const FLUX_PREMIER_MS = 120_000, FLUX_SILENCE_MS = 60_000, FLUX_TOTAL_MS = 300_000;
@@ -142,8 +146,8 @@ export const FLUX_PREMIER_MS = 120_000, FLUX_SILENCE_MS = 60_000, FLUX_TOTAL_MS 
 // Comme appeler(), mais le texte arrive au fil de l'eau : surMorceau(texte) pour chaque bout reçu.
 // signal : annule tout (la page s'est fermée). Renvoie le même résultat final qu'appeler() (r.ok, r.json(), r.text()).
 // Repli : si le cerveau refuse le flux (réponse JSON normale, erreur) ou échoue avant le 1er morceau, on refait
-// un appel normal et le texte entier part en un seul morceau. Une erreur APRÈS le 1er morceau : r.ok = false
-// (rediger passe au cerveau suivant ; la page efface ce qui était affiché).
+// un appel normal et le texte entier part en un seul morceau. Une erreur APRÈS le 1er morceau : r.ok = false, r.coupe = true
+// (rediger réessaie une fois ce cerveau sans flux, puis passe au suivant ; la page efface ce qui était affiché).
 export async function appelerFlux(m, consigne, { signal, surMorceau = () => {}, delais = {} } = {}) {
   const { premier = FLUX_PREMIER_MS, silence = FLUX_SILENCE_MS, total = FLUX_TOTAL_MS } = delais;
   const ctrl = new AbortController();
@@ -199,9 +203,9 @@ export async function appelerFlux(m, consigne, { signal, surMorceau = () => {}, 
       if (signal?.aborted) throw e;
       if (expire) return echec(504, expire);
       if (!morceaux) return await repli();
-      return echec(502, String(e?.message || e));
+      return echec(502, String(e?.message || e), true);
     }
-    if (fin?.erreur) { if (!morceaux) return await repli(); return echec(502, fin.erreur); }
+    if (fin?.erreur) { if (!morceaux) return await repli(); return echec(502, fin.erreur, true); }
     if (!morceaux) return await repli(); // flux vide : on redemande normalement
     return reponseTexte(recu, true);
   } finally { clearTimeout(minuteur); clearTimeout(toutAuPlus); signal?.removeEventListener('abort', couper); try { ctrl.abort(); } catch { /* fini */ } }
@@ -410,6 +414,7 @@ export async function moteurLocal({ force = false, attente = 1500 } = {}) {
 // au fil de l'eau (phrases entières, nettoyées). Sans flux en cours, rien ne change. Seuls les appels qui écrivent
 // la réponse du chat le demandent (jamais un JSON, un mail ou un résumé).
 export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false } = {}) {
+  verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
@@ -436,16 +441,25 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       const essais = chaine.filter(Boolean).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
         try {
+          verifierArret();
           const consigneM = pour(m);
           let r;
           if (fil) {
             fil.passe(); // un nouvel essai : ce qu'un cerveau précédent avait commencé à écrire est effacé
-            fil.etape('cerveau', `J’écris la réponse${m.nom ? ` (${m.nom})` : ''}…`);
+            fil.etape('cerveau', 'J’écris la réponse…');
             r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t) });
             fil.finPasse();
-          } else r = await appeler(m, consigneM);
+            if (!r.ok && r.coupe) {
+              // Coupé en plein flux : on redemande une fois au même cerveau, sans flux. La page efface ce qu'elle
+              // avait, puis reçoit le texte entier d'un coup (jamais de morceau vide).
+              verifierArret();
+              const r2 = await appeler(m, consigneM, { signal: signalPour() });
+              const t2 = r2.ok ? String((await r2.json().catch(() => ({})))?.choices?.[0]?.message?.content || '') : '';
+              if (sansPensee(t2).trim()) { fil.effacer(); fil.toutDunCoup(t2); r = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: t2 } }] }) }; }
+            }
+          } else r = await appeler(m, consigneM, { signal: signalPour() });
           if (r.ok) {
-            const t = (await r.json()).choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+            const t = sansPensee((await r.json()).choices?.[0]?.message?.content).trim();
             if (!t) continue;
             fil?.etape('cerveau', 'Réponse écrite', 'fait');
             if (!critique) return t;
@@ -453,25 +467,30 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
             const { relire } = await import('./critique.mjs');
             const { lecons } = await import('./memoire.mjs');
             fil?.etape('relire', 'Je relis ma réponse…');
-            const relu = await relire(t, consigneM, async p => { const r2 = await appeler(m, p); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: memoire === true || (memoire === 'local' && !m.enLigne) ? lecons() : [] }); // pas de mémoire (ou mémoire « locale » vers un cerveau en ligne) : pas de leçons
+            const relu = await relire(t, consigneM, async p => { const r2 = await appeler(m, p, { signal: signalPour() }); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: memoire === true || (memoire === 'local' && !m.enLigne) ? lecons() : [] }); // pas de mémoire (ou mémoire « locale » vers un cerveau en ligne) : pas de leçons
+            verifierArret(); // arrêté pendant la relecture : la réponse n'a pas été vue
             fil?.etape('relire', 'Réponse relue', 'fait');
             return relu;
           }
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
         } catch (e) {
-          if (fil?.signal?.aborted) return repli; // la page s'est fermée : on n'essaie pas les autres cerveaux
+          if (estArret(e)) throw e?.arret ? e : erreurArret(e); // « Arrêter » ou page fermée : ni autre cerveau, ni repli
           noterErreur('ia', pourJournal(e), { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */
         }
       }
     }
+    verifierArret();
     if (enLigne && ia.fournisseur === 'workers-ai' && ia.compte && process.env.CLOUDFLARE_API_TOKEN) {
       const modele = ia.modele || '@cf/qwen/qwen3-30b-a3b-fp8';
       const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${ia.compte}/ai/run/${modele}`, {
         method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-        body: JSON.stringify({ messages: messagesPour(consigneEnLigne) }),
+        body: JSON.stringify({ messages: messagesPour(consigneEnLigne) }), signal: signalPour(),
       });
       if (r.ok) return (await r.json()).result?.response?.trim() || repli;
     }
-  } catch (e) { noterErreur('ia', pourJournal(e)); /* hors ligne ou mal configuré : repli sans IA */ }
+  } catch (e) {
+    if (estArret(e)) throw e?.arret ? e : erreurArret(e);
+    noterErreur('ia', pourJournal(e)); /* hors ligne ou mal configuré : repli sans IA */
+  }
   return repli;
 }
