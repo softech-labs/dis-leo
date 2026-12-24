@@ -207,11 +207,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "leo arreter en echec : $sortie" }
           if (Get-NetTCPConnection -LocalPort 4747 -State Listen -ErrorAction SilentlyContinue) { throw 'Le port 4747 est encore pris apres leo arreter.' }
           if (Get-Process -Id $f.pid -ErrorAction SilentlyContinue) { throw 'Leo tourne encore apres leo arreter.' }
-          # 3. Le cas administrateur : l'ancien Leo a les droits du runner, le nouveau est lance sans (runas /trustlevel).
+          # 3. Le cas administrateur : l'ancien Leo tourne avec les droits du systeme, le nouveau est lance sans (runas /trustlevel).
           $ancien = Join-Path $env:RUNNER_TEMP 'ancien-leo.js'
           Set-Content $ancien "require('http').createServer((q, r) => { if (q.url !== '/') { r.writeHead(404, { 'Content-Type': 'application/json' }); return r.end('{}'); } r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end('<title>Dis L\u00e9o</title><script>const JETON=\'' + 'a'.repeat(48) + '\';</script>'); }).listen(4747, '127.0.0.1');" -Encoding ASCII
-          $admin = Start-Process $nodeExe -ArgumentList ('"' + $ancien + '"') -WindowStyle Hidden -PassThru
-          Start-Sleep -Seconds 2
+          $action = New-ScheduledTaskAction -Execute $nodeExe -Argument ('"' + $ancien + '"')
+          Register-ScheduledTask -TaskName 'leo-ci-systeme' -Action $action -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+          Start-ScheduledTask -TaskName 'leo-ci-systeme'
+          $ecoute = $null
+          for ($i = 0; $i -lt 40 -and -not $ecoute; $i++) { Start-Sleep -Milliseconds 500; $ecoute = Get-NetTCPConnection -LocalPort 4747 -State Listen -ErrorAction SilentlyContinue }
+          if (-not $ecoute) { throw 'L ancien Leo (systeme) n a pas demarre.' }
+          $admin = Get-Process -Id $ecoute.OwningProcess
           $public = Join-Path $env:PUBLIC 'disleo-ci'
           New-Item -ItemType Directory -Force $public, $env:DISLEO_DIR | Out-Null
           icacls $public /grant '*S-1-1-0:(OI)(CI)F' /T /Q | Out-Null
@@ -226,9 +231,10 @@ jobs:
           for ($i = 0; $i -lt 60 -and $texte -notmatch 'Stop-Process -Id|Tableau ouvert'; $i++) { Start-Sleep -Milliseconds 500; if (Test-Path $journal) { $texte = [string](Get-Content $journal -Raw -Encoding UTF8) } }
           Write-Host "Leo sans droits dit :`n$texte"
           if ($texte -notmatch "Stop-Process -Id $($admin.Id) -Force") { throw 'La commande exacte pour arreter l ancien Leo n est pas donnee.' }
-          if ($admin.HasExited) { throw 'L ancien Leo a ete arrete : le cas administrateur n est pas teste.' }
+          if (-not (Get-Process -Id $admin.Id -ErrorAction SilentlyContinue)) { throw 'L ancien Leo a ete arrete : le cas administrateur n est pas teste.' }
           # On suit la consigne : le nouveau Leo s'ouvre alors tout seul.
           Stop-Process -Id $admin.Id -Force
+          Unregister-ScheduledTask -TaskName 'leo-ci-systeme' -Confirm:$false
           $f = $null
           for ($i = 0; $i -lt 60 -and -not $f; $i++) { Start-Sleep -Milliseconds 500; $f = Fiche-Leo }
           if (-not $f -or $f.dossier -ne $app) { throw 'Le nouveau Leo ne s est pas ouvert apres l arret de l ancien.' }
