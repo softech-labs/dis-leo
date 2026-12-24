@@ -251,6 +251,7 @@ test('Un conseil qui invente une date ou un montant est refusé ; un lien invent
 test('Un petit montant inventé (moins de 100) est refusé aussi', async () => {
   const { dossier: d, pages } = await chercher(web({ [OFFICIEL]: PAGE_KORALIA }, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]));
   assert.ok(A.avisFidele('Prévois 75 € de frais de dossier pour Koralia [1].', SUJET, d, pages, MAINTENANT), '« 75 € » n’est dans aucune page');
+  assert.ok(A.avisFidele('C’est réservé aux moins de 25 ans [1].', SUJET, d, pages, MAINTENANT), 'un âge inventé aussi');
 });
 
 test('Cerveau en panne, muet ou absent : le dossier sort quand même, sans conseil', async () => {

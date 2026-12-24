@@ -1,0 +1,41 @@
+{
+  "seance": "Recherche approfondie",
+  "date": "2026-12-24",
+  "sujet": "Léo cherche en plusieurs tours, va jusqu'aux sites officiels et rend un dossier rangé avec des cartes à image cliquable",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Chercher en plusieurs tours : lire, noter ce qui manque (date, montant, conditions, site officiel), suivre les liens, chercher encore, puis s'arrêter.",
+        "Les faits sont lus par le code et citent leur page. Le cerveau écrit seulement le conseil, et il est refusé s'il invente une date ou un montant.",
+        "Un moteur qui bloque n'est pas « rien trouvé » : dire la vraie raison, et ne plus insister pendant 10 minutes.",
+        "Le profil sert à comparer sur le PC. Il n'entre jamais dans une recherche."
+      ],
+      "piege": "Envoyer la phrase telle quelle au moteur : « regarde les bourses encore ouvertes » ne trouve rien. On cherche le sujet, avec l'année et « date limite ».",
+      "exemple": "« Regarde les bourses encore ouvertes en Belgique » : un dossier, la meilleure piste d'abord, avec sa date, son montant et son lien exact."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "« Site officiel » écrit par un blog ne prouve rien : l'écusson est réservé aux adresses reconnues.",
+        "Des frais à payer ne sont jamais présentés comme le montant d'une bourse.",
+        "Chronométrer les règles de lecture sur des pages piégées : 27 cases vides gelaient Léo 9 secondes."
+      ],
+      "piege": "Croire qu'une page « clé en main » est sûre parce qu'un autre site la recommande.",
+      "exemple": "Un faux site d'inscription demande 150 € de frais : Léo le lit, sans écusson, et met les frais dans « À surveiller »."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Après un dossier, essayer les phrases de tous les jours : « au revoir », « et merci », « et rappelle-moi demain » ne sont pas des recherches.",
+        "Essayer Arrêter quand un moteur ne répond pas du tout.",
+        "Vérifier dans un vrai navigateur, au téléphone et en sombre, avec des images qui manquent."
+      ],
+      "piege": "Ne tester que des bourses : une pharmacie « ouverte » n'a pas besoin d'un dossier.",
+      "exemple": "« La Bourse de Paris est ouverte ? » : recherche courte, pas de dossier de bourses d'études."
+    }
+  ]
+}

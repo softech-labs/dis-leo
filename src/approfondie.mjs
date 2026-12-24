@@ -274,10 +274,12 @@ ${f}
 Sa question : ${question}`;
 }
 // Un nombre d'au moins trois chiffres (montant, année) écrit par le cerveau doit être dans les faits.
-// Un petit nombre collé à une monnaie (« 75 € ») aussi.
-const grands = t => new Set((String(t).replace(/\[\d+\]/g, ' ').replace(/(\d)[ \u00a0\u202f.,](?=\d{3}(?!\d))/g, '$1').match(/\d{3,}|\d+(?=\s?(?:€|\$|£|euros?|eur|dollars?|usd|cad|f\s?cfa|francs?)(?![\p{L}]))|(?<=[€$£]\s?)\d+/giu) || []));
+// Un petit nombre collé à une monnaie (« 75 € »), ou à une condition (« moins de 25 ans », « 14/20 », « 60 crédits »), aussi.
+const grands = t => new Set((String(t).replace(/\[\d+\]/g, ' ').replace(/(\d)[ \u00a0\u202f.,](?=\d{3}(?!\d))/g, '$1').match(/\d{3,}|\d+(?=\s?(?:€|\$|£|euros?|eur|dollars?|usd|cad|f\s?cfa|francs?|ans|cr[ée]dits?|places?|points?)(?![\p{L}])|\s?(?:%|\/\s?20(?!\d)))|(?<=[€$£]\s?)\d+/giu) || []));
 export function avisFidele(texte, question, d, pages = [], maintenant = new Date()) {
-  const permis = grands(`${faitsPour(d, { max: 20_000 })} ${question} ${maintenant.getFullYear()} ${maintenant.getFullYear() + 1}`);
+  const LETTRES = { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10 }; // « cinq ans » dans la page, « 5 ans » dans le conseil : la même chose
+  const faits = faitsPour(d, { max: 20_000 }).replace(/(?<![\p{L}])(deux|trois|quatre|cinq|six|sept|huit|neuf|dix)(?=\s)/giu, m => LETTRES[m.toLowerCase()]);
+  const permis = grands(`${faits} ${question} ${maintenant.getFullYear()} ${maintenant.getFullYear() + 1}`);
   for (const n of grands(texte)) if (!permis.has(n)) return `nombre absent des faits : ${n}`;
   if (d.genre !== 'ouverture') return null;
   const sources = pages.map(p => ({ titre: p.titre, extrait: [p.extrait, ...p.passages, ...['montant', 'conditions', 'attention', 'faire'].flatMap(k => p.infos[k].map(x => x.texte))].join(' '), elements: p.elements, statutPage: p.statutPage }));

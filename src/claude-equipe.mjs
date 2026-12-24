@@ -217,7 +217,7 @@ export async function abandonner(id) {
 export function fichesSeances(dossier = join(RACINE, 'formations')) {
   const f = {};
   if (!existsSync(dossier)) return f;
-  for (const n of readdirSync(dossier).filter(x => /^seance-\d+\.json$/.test(x)).sort().reverse()) { // la plus récente d'abord
+  for (const n of readdirSync(dossier).filter(x => /^seance-\d+[a-z]?\.json$/.test(x)).sort().reverse()) { // la plus récente d'abord
     let j; try { j = JSON.parse(readFileSync(join(dossier, n), 'utf8')); } catch { continue; }
     for (const x of j.formations || []) {
       if (!x?.agent || !Array.isArray(x.regles)) continue;
