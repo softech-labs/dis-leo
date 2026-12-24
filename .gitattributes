@@ -1,5 +1,9 @@
 # Fins de ligne : toujours LF dans le dépôt, même sous Windows.
 * text=auto eol=lf
+# Bibliothèques livrées telles quelles : jamais modifiées (un test vérifie leur empreinte).
+src/tiers/** -text -diff linguist-vendored
+# Documents d'essai (PDF, Word, Excel…) : des fichiers binaires.
+test/documents/** binary
 *.sh text eol=lf
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
@@ -7,9 +11,3 @@
 *.png binary
 *.ico binary
 *.woff2 binary
-*.gz binary
-*.wasm binary
-# Bibliothèques livrées telles quelles : jamais modifiées (test/tiers.test.mjs vérifie leur empreinte).
-src/tiers/** -text -diff linguist-vendored
-# Documents d'essai (PDF, Word, Excel…) : des fichiers binaires.
-test/documents/** binary
