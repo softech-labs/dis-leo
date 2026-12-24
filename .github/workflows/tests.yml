@@ -160,6 +160,78 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
           if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
           Write-Host "Installateur sans Node (Node telecharge et verifie, leo version = $version) : OK"
+      # Windows : lancer Leo ouvre toujours la version lancee, pour de vrai, avec le lanceur de l'icone (leo.vbs).
+      #  1) un autre Leo (autre dossier, autre code) tient le port 4747 : il s'eteint, le Leo installe prend sa place ;
+      #  2) leo.cmd arreter l'eteint pour de vrai ;
+      #  3) un ancien Leo lance avec plus de droits (administrateur) : un Leo sans ces droits ne peut pas l'arreter,
+      #     il le dit avec la commande exacte et n'ouvre pas l'ancien.
+      - name: Relève Windows (la version lancée remplace l'ancienne, leo arreter, cas administrateur)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'disleo-source-releve'
+          $zip = Join-Path $env:RUNNER_TEMP 'disleo-source-releve.zip'
+          git archive --format=zip -o $zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'git archive a echoue.' }
+          Expand-Archive $zip $source -Force
+          if ((Get-Content (Join-Path $source 'src\date-code.txt') -Raw) -notmatch '^\d{9,11} [0-9a-f]{4,40}') { throw 'L archive ne porte pas la date exacte du code.' }
+          $dossier = Join-Path $env:RUNNER_TEMP 'disleo-releve'
+          powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Installateur en echec (code $LASTEXITCODE)." }
+          Add-Content (Join-Path $source 'public\neige.js') '// une autre version' -Encoding ASCII
+          $env:DISLEO_DIR = Join-Path $env:RUNNER_TEMP 'disleo-releve-donnees'
+          $env:MANDAT_RESEAU = 'hors-ligne'
+          $nodeExe = (Get-Command node).Source
+          function Fiche-Leo {
+            try {
+              $page = (Invoke-WebRequest 'http://127.0.0.1:4747/' -UseBasicParsing -TimeoutSec 5).Content
+              if ($page -notmatch "const JETON='([0-9a-f]{48})'") { return $null }
+              return Invoke-RestMethod 'http://127.0.0.1:4747/api/instance' -Headers @{ 'x-mandat' = $Matches[1] } -TimeoutSec 10
+            } catch { return $null }
+          }
+          $env:MANDAT_SANS_NAVIGATEUR = '1'
+          $vieux = Start-Process $nodeExe -ArgumentList ('"' + (Join-Path $source 'bin\leo.mjs') + '" tableau') -WorkingDirectory $source -WindowStyle Hidden -PassThru
+          $f = $null
+          for ($i = 0; $i -lt 60 -and -not $f; $i++) { Start-Sleep -Milliseconds 500; $f = Fiche-Leo }
+          if (-not $f -or $f.pid -ne $vieux.Id) { throw 'Le premier Leo ne repond pas sur 4747.' }
+          # 1. Le lanceur de l'icone (sans ouvrir de navigateur) : le Leo installe prend la place.
+          Start-Process "$env:SystemRoot\System32\wscript.exe" -ArgumentList ('"' + (Join-Path $dossier 'leo.vbs') + '" demarrage')
+          $app = Join-Path $dossier 'app'
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; $f = Fiche-Leo; if ($f -and $f.pid -ne $vieux.Id) { break } }
+          if (-not $f -or $f.pid -eq $vieux.Id) { throw 'L ancien Leo est toujours la.' }
+          if ($f.dossier -ne $app) { throw "Ce n est pas le Leo installe qui repond : $($f.dossier)" }
+          if (-not $vieux.WaitForExit(10000)) { throw 'L ancien Leo tourne encore.' }
+          # 2. leo arreter.
+          $sortie = & (Join-Path $dossier 'bin\leo.cmd') arreter | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "leo arreter en echec : $sortie" }
+          if (Get-NetTCPConnection -LocalPort 4747 -State Listen -ErrorAction SilentlyContinue) { throw 'Le port 4747 est encore pris apres leo arreter.' }
+          if (Get-Process -Id $f.pid -ErrorAction SilentlyContinue) { throw 'Leo tourne encore apres leo arreter.' }
+          # 3. Le cas administrateur : l'ancien Leo a les droits du runner, le nouveau est lance sans (runas /trustlevel).
+          $ancien = Join-Path $env:RUNNER_TEMP 'ancien-leo.js'
+          Set-Content $ancien "require('http').createServer((q, r) => { if (q.url !== '/') { r.writeHead(404, { 'Content-Type': 'application/json' }); return r.end('{}'); } r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end('<title>Dis L\u00e9o</title><script>const JETON=\'' + 'a'.repeat(48) + '\';</script>'); }).listen(4747, '127.0.0.1');" -Encoding ASCII
+          $admin = Start-Process $nodeExe -ArgumentList ('"' + $ancien + '"') -WindowStyle Hidden -PassThru
+          Start-Sleep -Seconds 2
+          $journal = Join-Path $env:RUNNER_TEMP 'releve-sans-droits.txt'
+          $cmd = Join-Path $env:RUNNER_TEMP 'sans-droits.cmd'
+          Set-Content $cmd "@echo off`r`nset MANDAT_SANS_NAVIGATEUR=1`r`nset MANDAT_RESEAU=hors-ligne`r`nset DISLEO_DIR=$env:DISLEO_DIR`r`n`"$nodeExe`" `"$app\bin\leo.mjs`" tableau > `"$journal`" 2>&1" -Encoding ASCII
+          runas /trustlevel:0x20000 "cmd /c $cmd"
+          $texte = ''
+          for ($i = 0; $i -lt 60 -and $texte -notmatch 'Stop-Process -Id|Tableau ouvert'; $i++) { Start-Sleep -Milliseconds 500; if (Test-Path $journal) { $texte = [string](Get-Content $journal -Raw -Encoding UTF8) } }
+          Write-Host "Leo sans droits dit :`n$texte"
+          if ($texte -notmatch "Stop-Process -Id $($admin.Id) -Force") { throw 'La commande exacte pour arreter l ancien Leo n est pas donnee.' }
+          if ($admin.HasExited) { throw 'L ancien Leo a ete arrete : le cas administrateur n est pas teste.' }
+          # On suit la consigne : le nouveau Leo s'ouvre alors tout seul.
+          Stop-Process -Id $admin.Id -Force
+          $f = $null
+          for ($i = 0; $i -lt 60 -and -not $f; $i++) { Start-Sleep -Milliseconds 500; $f = Fiche-Leo }
+          if (-not $f -or $f.dossier -ne $app) { throw 'Le nouveau Leo ne s est pas ouvert apres l arret de l ancien.' }
+          & (Join-Path $dossier 'bin\leo.cmd') arreter
+          if ($LASTEXITCODE -ne 0) { throw 'leo arreter en echec a la fin.' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'desinstaller.ps1') -Silencieux
+          if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
+          Write-Host 'Releve Windows : OK'
+          exit 0
       # Windows : les garde-fous pour de vrai. L'installateur lance sur le dossier personnel lui-meme doit refuser
       # (code non nul) sans rien creer ni supprimer dans le profil ; le desinstallateur pose dans un dossier qui
       # n'est pas une installation de Leo doit refuser (code non nul) sans rien supprimer.

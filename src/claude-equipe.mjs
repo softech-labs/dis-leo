@@ -39,7 +39,7 @@ const git = (cwd, ...a) => exec('git', ['-c', 'core.quotepath=false', ...a], { c
 // ---------- État : Claude Code installé ? connecté (abonnement ou API) ? ----------
 // On garde en mémoire seulement un « connecté » (10 min). Un échec n'est jamais gardé :
 // après un /login, la prochaine ouverture de l'onglet revérifie tout de suite.
-let cacheEtat = null, enCours = null;
+let cacheEtat = null, verifEnCours = null;
 const PAS_CONNECTE = /not logged in|please run \/login|invalid api key|oauth token|authentication[_ ]error|unauthorized/i;
 
 // Première ligne utile de la sortie, sans rien qui ressemble à une clé.
@@ -78,14 +78,14 @@ export function redirection(env = process.env) {
 
 export async function etat(forcer = false, lancer = exec) {
   if (cacheEtat && cacheEtat.connecte && !forcer && Date.now() - cacheEtat.le < 10 * 60e3) return cacheEtat;
-  if (enCours) return enCours; // une seule vérification à la fois
-  enCours = (async () => {
+  if (verifEnCours) return verifEnCours; // une seule vérification à la fois
+  verifEnCours = (async () => {
     const v = await lancer('claude', ['--version'], { ms: 20000 });
     const t = v.ok ? await lancer('claude', ['-p', ...argsModele()], { entree: 'Réponds juste : ok', ms: 60000 }) : { ok: false, sortie: '' };
     cacheEtat = { installe: v.ok, version: v.ok ? v.sortie.split(/\s/)[0] : '', ...lireEtat(v, t), le: Date.now() };
     return cacheEtat;
-  })().finally(() => { enCours = null; });
-  return enCours;
+  })().finally(() => { verifEnCours = null; });
+  return verifEnCours;
 }
 
 // ---------- L'équipe de Claude (sous-agents d'un dépôt) ----------
@@ -128,6 +128,7 @@ function lireFlux(m, texte) {
   }
   if (m.evenements.length > 80) m.evenements = m.evenements.slice(-80);
 }
+export const enCours = () => [...missions.values()].filter(m => m.statut === 'en-cours').map(m => ({ id: m.id, texte: m.texte })); // pour prévenir avant d'éteindre Léo
 export const lire = id => { const m = missions.get(id); return m ? resume(m) : null; };
 
 // ---------- Confier une mission ----------

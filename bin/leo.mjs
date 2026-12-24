@@ -13,14 +13,62 @@ import { VERSION, texteDateDuCode } from '../src/version.mjs';
 
 const [cmd = 'tableau', ...args] = process.argv.slice(2);
 
-// Léo tourne-t-il déjà sur ce port ? (sa page d'accueil répond « Dis Léo »)
-async function leoTourne(port) {
-  try { return /Dis L[ée]o/.test(await (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) })).text()); } catch { return false; }
+const sansNavigateur = !!process.env.MANDAT_SANS_NAVIGATEUR;
+// Ouvre une adresse dans le navigateur de l'utilisateur ; le dit si ça n'a pas marché.
+async function ouvrirPage(url) {
+  if (sansNavigateur) return;
+  const { ouvrir } = await import('../src/navigateur.mjs');
+  if (!(await ouvrir(url)).ouvert) console.log(`Je n’ai pas pu ouvrir ton navigateur : copie cette adresse : ${url}`);
+}
+
+// « leo tableau » : ouvre toujours la version qu'on vient de lancer (voir src/releve.mjs).
+async function tableau(port) {
+  const R = await import('../src/releve.mjs');
+  const moi = R.fiche();
+  for (let essai = 1; ; essai++) {
+    const p = await R.prendreLaPlace({ port, moi, dire: t => console.log(t), ouvrir: sansNavigateur ? null : ouvrirPage });
+    const adresse = `http://127.0.0.1:${port}`;
+    // La page d'attente, si elle est ouverte, part toute seule sur Léo : pas besoin d'un deuxième onglet.
+    const montrer = async () => { if (p.page) { p.page.dire({ url: adresse }); p.page.fermer(); } else await ouvrirPage(adresse); };
+    const lue = () => p.page && new Promise(r => setTimeout(r, 3000)); // le temps que la page d'attente lise la nouvelle
+    if (p.etat === 'deja') { console.log(`Léo tourne déjà, dans cette même version (${R.decrire(moi)}) : ${adresse}`); await montrer(); return lue(); }
+    if (p.etat === 'abandon') { console.log('L’ancien Léo tourne toujours : je n’ai rien ouvert. Éteins-le, puis relance Léo.'); await lue(); process.exit(1); }
+    if (p.etat === 'libre') {
+      try {
+        (await import('../src/journal.mjs')).brancherProcessus(); // les pannes imprévues vont dans le journal
+        const remplace = p.remplace ? { version: p.remplace.version, date: p.remplace.date, plusRecente: R.plusRecente(p.remplace, moi) } : null;
+        const { url } = await demarrer({ port, instance: { ...moi, remplace }, surArret: () => { console.log('Léo est éteint.'); process.exit(0); } });
+        console.log(`Tableau ouvert : ${url} (${R.decrire(moi)}). Pour éteindre Léo : leo arreter`);
+        if (remplace?.plusRecente) console.log(`Attention : le Léo que je viens de remplacer était plus récent (${R.decrire(p.remplace)}).`);
+        if (p.page || p.remplace || process.env.MANDAT_OUVRIR) await montrer();
+        return;
+      } catch (e) {
+        if (e.code !== 'EADDRINUSE') throw e;
+        if (essai < 4) { p.page?.fermer(0); continue; } // un autre Léo a démarré au même moment : on regarde à nouveau qui est là
+      }
+    }
+    const astuce = process.platform === 'win32' ? '$env:PORT=4748; leo tableau' : 'PORT=4748 leo tableau';
+    console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : ${astuce}`);
+    process.exit(1);
+  }
+}
+
+// « leo arreter » : éteint Léo pour de vrai (fermer la page ne suffit pas).
+async function arreter(port, force) {
+  const R = await import('../src/releve.mjs');
+  const vu = await R.quiRepond(port);
+  if (!vu?.leo) { console.log(vu?.muet ? 'Léo ne répond pas pour l’instant : réessaie dans un moment.' : 'Léo est déjà éteint.'); process.exitCode = vu?.muet ? 1 : 0; return; }
+  const r = await R.eteindreLeo(port, vu, { force });
+  if (r.etat === 'arrete') return console.log(`Léo est éteint (${R.decrire(vu.fiche)}). Pour le rallumer : l’icône « Dis Léo » ou leo tableau`);
+  process.exitCode = 1;
+  if (r.etat === 'occupe') console.log(`Léo travaille encore : ${r.occupe.join(' ; ')}.\nAttends qu’il finisse, ou coupe ce travail avec : leo arreter --maintenant`);
+  else console.log(`Je n’ai pas le droit d’éteindre ce Léo : il a sûrement été lancé en administrateur.\n${R.etapesRefus(r.pid).map(e => '  - ' + e).join('\n')}`);
 }
 
 const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
 
-  leo tableau                 ouvre le tableau de décisions (http://127.0.0.1:4747)
+  leo tableau                 ouvre le tableau de décisions (http://127.0.0.1:4747) ; remplace un autre Léo encore allumé
+  leo arreter [--maintenant]  éteint Léo pour de vrai (--maintenant : même s'il travaille)
   leo pc <dossier>            cherche doublons et gros fichiers oubliés
   leo emploi [mot-clé]        cherche des offres selon ton profil
   leo mails                   regroupe ta boîte Gmail par expéditeur
@@ -45,32 +93,9 @@ try {
   // crée config.json au premier lancement (pas pour version ni nettoyer-secrets, qui ne créent pas config.json)
   if (!voirVersion && cmd !== 'nettoyer-secrets') config();
   if (voirVersion) { console.log(`Dis Léo ${VERSION}`); const d = texteDateDuCode(); if (d) console.error(d); }
-  else if (cmd === 'tableau') {
-    const port = Number(process.env.PORT) || 4747;
-    // Léo tourne déjà (lancé au démarrage, ou dans une autre fenêtre) : on ouvre juste la page.
-    if (await leoTourne(port)) {
-      console.log(`Léo tourne déjà : http://127.0.0.1:${port} (je l’ouvre dans ton navigateur).`);
-      const adresse = `http://127.0.0.1:${port}`;
-      if (process.env.MANDAT_SANS_NAVIGATEUR) { /* on n'ouvre rien */ }
-      else if (process.platform === 'win32') (await import('node:child_process')).execFile('cmd', ['/c', 'start', '', adresse], { windowsHide: true }, () => {});
-      else { // macOS, Linux : le même ouvreur que le reste de Léo (open / xdg-open)
-        const { ouvrir } = await import('../src/navigateur.mjs');
-        if (!(await ouvrir(adresse)).ouvert) console.log('Je n’ai pas pu ouvrir ton navigateur : copie l’adresse ci-dessus.');
-      }
-    } else {
-      try {
-        (await import('../src/journal.mjs')).brancherProcessus(); // les pannes imprévues vont dans le journal
-        const { url } = await demarrer({ port });
-        console.log(`Tableau ouvert : ${url}`);
-        if (process.env.MANDAT_OUVRIR && !process.env.MANDAT_SANS_NAVIGATEUR) { const { ouvrir } = await import('../src/navigateur.mjs'); ouvrir(url); }
-      } catch (e) {
-        if (e.code !== 'EADDRINUSE') throw e;
-        const astuce = process.platform === 'win32' ? '$env:PORT=4748; leo tableau' : 'PORT=4748 leo tableau';
-        console.log(`Le port ${port} est pris par un autre programme. Lance Léo sur un autre port : ${astuce}`);
-        process.exit(1);
-      }
-    }
-  } else if (cmd === 'pc') console.log((await preparer('pc', { dossier: args[0] })).message);
+  else if (cmd === 'tableau') await tableau(Number(process.env.PORT) || 4747);
+  else if (cmd === 'arreter' || cmd === 'arrêter') await arreter(Number(process.env.PORT) || 4747, args.includes('--maintenant'));
+  else if (cmd === 'pc') console.log((await preparer('pc', { dossier: args[0] })).message);
   else if (cmd === 'emploi') console.log((await preparer('emploi', { motCle: args.join(' ') || undefined })).message);
   else if (cmd === 'mails') console.log((await preparer('mails')).message);
   else if (cmd === 'connecter-gmail') { await connecter({ ouvrir: u => console.log('Ouvre ce lien pour autoriser Léo :\n' + u) }); console.log('Gmail connecté.'); }
@@ -81,7 +106,8 @@ try {
   else if (cmd === 'nettoyer-secrets') {
     const { nettoyerSecrets } = await import('../src/nettoyage.mjs');
     const oui = args.includes('--oui');
-    if (oui && await leoTourne(Number(process.env.PORT) || 4747)) { console.log('Ferme d’abord Léo, puis relance la commande.'); process.exitCode = 1; }
+    const la = oui ? await (await import('../src/releve.mjs')).quiRepond(Number(process.env.PORT) || 4747) : null;
+    if (la?.leo || la?.muet) { console.log('Éteins d’abord Léo (leo arreter), puis relance la commande.'); process.exitCode = 1; }
     else {
       const r = nettoyerSecrets({ appliquer: oui });
       for (const f of r.fichiers) console.log(`  ${f.fichier} : ${f.nbChainesModifiees} texte(s) ${oui ? 'nettoyé(s)' : 'à nettoyer'}`);

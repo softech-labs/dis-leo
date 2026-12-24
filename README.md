@@ -127,7 +127,8 @@ leo tableau       # ouvre le tableau sur http://127.0.0.1:4747
 
 | Commande | Ce qu'elle fait |
 | --- | --- |
-| `leo tableau` | Ouvre le tableau de décisions (commande par défaut) |
+| `leo tableau` | Ouvre le tableau de décisions (commande par défaut). Un autre Léo encore allumé est remplacé par la version que tu lances |
+| `leo arreter [--maintenant]` | Éteint Léo pour de vrai (fermer la page ne suffit pas). `--maintenant` : même s'il travaille |
 | `leo pc <dossier>` | Cherche les doublons et les gros fichiers oubliés |
 | `leo emploi [mot-clé]` | Cherche des offres selon ton profil |
 | `leo mails` | Regroupe ta boîte Gmail par expéditeur |
