@@ -229,11 +229,15 @@ test('Pour de vrai : un « ollama » installé au bon endroit est lancé, son ap
   await neuf({ allume: false }); const win = process.platform === 'win32', rep = win ? join(process.env.LOCALAPPDATA, 'Programs', 'Ollama') : join(TMP, 'bin'); mkdirSync(rep, { recursive: true });
   const exe = join(rep, win ? 'ollama.exe' : 'ollama'); copyFileSync(process.execPath, exe); if (!win) (await import('node:fs')).chmodSync(exe, 0o755);
   const appli = join(TMP, 'appli.cjs'); writeFileSync(appli, `require('http').createServer((q,r)=>{r.setHeader('Content-Type','application/json');if(q.url==='/fin'){r.end('{}');setTimeout(()=>process.exit(),50);return}r.end(JSON.stringify({data:[{id:'qwen3:4b'}],models:[{name:'qwen3:4b'}]}))}).listen(${port},'127.0.0.1');setTimeout(()=>process.exit(),40000)`);
-  writeFileSync(join(MAISON, 'list'), `require('child_process').spawn(${JSON.stringify(process.execPath)},[${JSON.stringify(appli)}],{detached:true,stdio:'inherit',windowsHide:true}).unref()`);
-  const env = { PATH: process.env.PATH, ctx: process.env.NODE_TEST_CONTEXT }; if (!win) process.env.PATH = `${rep}:${env.PATH}`; delete process.env.NODE_TEST_CONTEXT; const debut = Date.now();
+  writeFileSync(join(MAISON, 'list'), `const p=require('path');if(!String(process.env.PATH).split(p.delimiter).some(d=>p.resolve(d).toLowerCase()===p.dirname(process.execPath).toLowerCase()))process.exit(1);require('child_process').spawn(${JSON.stringify(process.execPath)},[${JSON.stringify(appli)}],{detached:true,stdio:'inherit',windowsHide:true}).unref()`);
+  const env = { PATH: process.env.PATH, ctx: process.env.NODE_TEST_CONTEXT }; if (!win) process.env.PATH = `${rep}:${env.PATH}`; // Windows : son dossier n'est PAS dans le PATH de Léo, il doit l'ajouter delete process.env.NODE_TEST_CONTEXT; const debut = Date.now();
   try {
     assert.equal(P.cheminOllama().toLowerCase(), exe.toLowerCase());
     assert.equal(await P.reveillerOllama({ force: true }), 'allume'); const ms = Date.now() - debut; t.diagnostic(`ouvert en ${ms} ms (${process.platform})`); assert.ok(ms < 14_000, `${ms} ms`);
     assert.equal((await P.cerveauDuPc()).local?.modele, 'qwen3:4b');
   } finally { if (env.ctx) process.env.NODE_TEST_CONTEXT = env.ctx; process.env.PATH = env.PATH; await vrai(`http://127.0.0.1:${port}/fin`).catch(() => {}); }
+});
+
+test('Le dossier d’Ollama est ajouté au PATH de la commande, quel que soit le nom de la variable (Path sous Windows)', () => {
+  const e = P.envOllama(join(TMP, 'Ollama', 'ollama.exe'), { Path: 'ancien', X: '1' }, ';'); assert.deepEqual(e, { Path: `${join(TMP, 'Ollama')};ancien`, X: '1' });
 });

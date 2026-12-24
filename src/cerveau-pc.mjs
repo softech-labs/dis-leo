@@ -2,7 +2,7 @@
 // Avant, Léo confondait tout : un Ollama fermé, lent ou occupé devenait « aucun cerveau n'est allumé », et il proposait
 // d'envoyer le document en ligne. Ici il regarde vraiment, ouvre Ollama s'il est installé mais fermé, et dit ce qui se passe.
 import { existsSync } from 'node:fs';
-import { join, isAbsolute, delimiter, win32 } from 'node:path';
+import { join, dirname, isAbsolute, delimiter, win32 } from 'node:path';
 import { homedir } from 'node:os';
 import * as ia from './ia.mjs';
 import { config } from './store.mjs';
@@ -25,7 +25,10 @@ export function cheminOllama({ env = process.env, plateforme = process.platform,
 }
 
 // Sans attendre ses sorties : l'appli Ollama, lancée par cette commande, les garderait ouvertes tant qu'elle tourne.
-const lancer = (exe, args) => new Promise(ok => { try { const p = lancerSansShell(exe, args, { windowsHide: true, stdio: 'ignore', cwd: homedir() }); p.once('error', () => ok(false)); p.once('exit', code => ok(code === 0)); p.unref?.(); } catch { ok(false); } });
+// Son dossier est mis dans le PATH : l'appli Ollama y cherche « ollama » pour allumer son serveur. Sans lui (Léo lancé avant
+// l'installation d'Ollama), l'appli s'ouvre mais rien ne répond, sans aucun message (vu avec le vrai Ollama 0.40 sous Windows).
+export const envOllama = (exe, env = process.env, sep = delimiter) => { const cle = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH'; return { ...env, [cle]: [dirname(exe), env[cle]].filter(Boolean).join(sep) }; };
+const lancer = (exe, args) => new Promise(ok => { try { const p = lancerSansShell(exe, args, { windowsHide: true, stdio: 'ignore', cwd: homedir(), env: envOllama(exe) }); p.once('error', () => ok(false)); p.once('exit', code => ok(code === 0)); p.unref?.(); } catch { ok(false); } });
 // « ollama list » ouvre lui-même l'appli Ollama, cachée, quand elle est fermée (Windows et macOS) : pas de fenêtre noire à garder.
 // → 'allume' (il répond), 'absent' (pas installé ici), 'ferme' (installé, mais il ne s'ouvre pas).
 let rate = 0, reveil = null; // un réveil raté n'est pas retenté pendant une minute, sauf si tu le demandes ; un seul réveil à la fois
