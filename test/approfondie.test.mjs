@@ -466,3 +466,15 @@ test('Aucun message d’échec ne contient un mot d’informaticien', () => {
   const JARGON = /DuckDuckGo|moteur|robot|Ollama|cl[ée] |API|quota|serveur|PowerShell|HTTP|\b(?:403|429)\b|requ[êe]te|URL/i;
   for (const t of [A.SANS_INTERNET, A.NON_OUVERTES, A.rienTrouve({ refusees: [] }, 'x').texte, A.rienTrouve({ refusees: [], panne: true }, 'x').texte]) assert.doesNotMatch(t, JARGON);
 });
+
+test('La carte « Commence par » porte le nom de ce qui est demandé, et le cerveau conseille la même', async () => {
+  const prog = infos('https://univ.exemple/programme', page('Gouvernance et Développement', `${REMPLIR}<p>Date limite de candidature : 1 février 2027.</p>`)), b = infos('https://bourse.exemple/k', page('Bourse Koralia en Belgique', `${REMPLIR}<p>Date limite de candidature : 5 février 2027.</p>`));
+  assert.match(fiches(assembler([prog, b]))[0].nom, /Koralia/);
+  const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w); let vu = '';
+  await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async c => { vu = c; return null; } }); assert.match(vu, /pourquoi commencer par « Bourse Koralia/); assert.match(vu, /jamais « vous »/);
+});
+test('Question générale : la réponse courte du cerveau du PC, vérifiée', async () => {
+  const d = { genre: 'general', groupes: [{ id: 'lire', fiches: [{ nom: 'Avocat mûr', lien: { url: 'https://a.exemple' }, conditions: [], attention: [], points: [{ texte: 'L’avocat est mûr s’il est souple.', n: 1 }], sources: [1] }] }], sources: [{ n: 1, url: 'https://a.exemple' }] };
+  const t = await A.avisDirect('avocat mûr ?', d, { ou: 'local', remplir: async () => ({ reponse: 'Il est mûr s’il est souple [1].', points: ['Appuie doucement [1].', 'Attends 450 jours.'] }) });
+  assert.equal(t, 'Il est mûr s’il est souple [1].\n\n- Appuie doucement [1].');
+});

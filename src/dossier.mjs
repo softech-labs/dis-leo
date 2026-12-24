@@ -215,7 +215,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
     if (g) g.push(b); else groupes.push([b]);
   }
   const sources = [], numero = p => { let k = sources.findIndex(s => s.url === p.url); if (k < 0) { if (sources.length >= max) return null; sources.push(p); k = sources.length - 1; } return k + 1; };
-  let fiches = groupes.map(g => faireFiche(g, { ouverture, maintenant, profil })).filter(Boolean);
+  let fiches = groupes.map(g => faireFiche(g, { ouverture, maintenant, profil, mots })).filter(Boolean);
   fiches.sort((a, b) => b.note - a.note);
   // Un même site (hors site officiel) ne remplit pas toute la réponse : trois pistes au plus, le reste vient d'ailleurs.
   if (ouverture) { const n = new Map(); fiches = fiches.filter(f => { const s = f.lienPage.site; if (f.lienPage.officiel) return true; n.set(s, (n.get(s) || 0) + 1); return n.get(s) <= 3; }); }
@@ -248,7 +248,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
 }
 
 const memeJour = (a, b) => a && b && a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
-function faireFiche(g, { ouverture, maintenant, profil }) {
+function faireFiche(g, { ouverture, maintenant, profil, mots = [] }) {
   const officiels = g.filter(b => b.page.officiel), tete = g.find(b => b.page.officiel && !b.liste) || g.find(b => b.page.marque && !b.liste) || g.find(b => !b.liste) || g[0];
   const clarte = b => Math.min(3, b.j.size) * 10 - Math.max(0, b.nom.length - 30) / 5 + (b.page.officiel ? 4 : 0) - (b.nom.length > 100 ? 20 : 0);
   const nom = court([...g].sort((a, b) => clarte(b) - clarte(a))[0].nom.replace(/\s*[:–-]\s*(?:postul|comment|guide|tout savoir|how to).*$/iu, ''), 90);
@@ -291,6 +291,8 @@ function faireFiche(g, { ouverture, maintenant, profil }) {
   f.image = g.map(b => b.page).sort((a, b) => (b === f.lienPage) - (a === f.lienPage) || b.officiel - a.officiel).find(p => p.image)?.image || undefined;
   const lieu = paysDans(nom)[0] || (!g[0].liste ? paysDans(f.lienPage.titre)[0] : null); if (lieu) f.lieu = nomPays(lieu);
   f.pourToi = comparer(g, f, profil, maintenant);
+  // Tu cherches une bourse : une page qui s'appelle « Bourse X » passe devant la page d'un programme d'études qui en parle.
+  if (ouverture && (mots.some(m => plat(nom).includes(m)) || /scholar|grant|fellowship/.test(plat(nom)))) note += 10;
   if (ouverture && !f.pourToi.length && domainesDe(nom).length) note -= 8; // réservée à un domaine et profil inconnu : une bourse pour tous passe devant
   note += (officiels.length ? 15 : g.some(b => b.page.marque) ? 8 : 0) + (f.montant ? 4 : 0) + (f.conditions.length ? 4 : 0) + (f.faire ? 2 : 0) + Math.min(6, (g.length - 1) * 3) + f.pourToi.reduce((s, x) => s + (x.bon ? 8 : -45), 0);
   return { ...f, note, manque, jetons: g[0].j };
