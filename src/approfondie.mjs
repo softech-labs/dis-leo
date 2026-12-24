@@ -11,18 +11,34 @@ import { moteurWeb, motsCles, reposDdg, raisonVide, texteNonLues } from './reche
 import { lirePage, lirePdfWeb, verifierSources, versSourceChat, finaliserReponse, entites, site as nomSite, refusLien, imageSure, noterImage, sansAppel, HORS_LIGNE_WEB } from './sources.mjs';
 import { estOfficiel, estPageRobot, lireExtrait, contredit, statutPage, anciennEdition, plat } from './validite.mjs';
 import { dateFr, langue as langueDe, requeteValable, requeteActualite, typeDeQuestion, demandeOuverture, PLUS_SIMPLE } from './actualite.mjs';
-import { lireInfos, assembler, essentiel, faitsPour, dossierSain, toutesFiches, paysDans, nomPays, jetonsNom } from './dossier.mjs';
+import { lireInfos, assembler, essentiel, faitsPour, dossierSain, toutesFiches, paysDans, nomPays, jetonsNom, domainesDe } from './dossier.mjs';
 import { qualite } from './reseau.mjs';
-import { etape, envoyerDossier, verifierArret, estArret, signalEnCours } from './flux.mjs';
+import { etape, envoyerDossier, verifierArret, estArret, erreurArret, signalEnCours } from './flux.mjs';
 
 export const BUDGET_MS = 75_000, TOURS_MAX = 3, PAGES_MAX = 18, PAGES_PAR_TOUR = 6;
 export const AVIS_LOCAL_MS = 90_000, AVIS_LIGNE_MS = 60_000, PLAN_MS = 20_000;
 const TAILLE = 900_000; // beaucoup de pages mettent 300 Ko de code AVANT leur texte : Léo s'arrêtait avant de lire la date limite
 
 // ---------- La demande ----------
-const RE_DEMANDE = /recherche\s+(?:tr[eè]s\s+)?(?:approfondie|pouss[ée]e|compl[eè]te|d[ée]taill[ée]e|s[ée]rieuse)|(?:cherche|fouille|enqu[êe]te|creuse)\s+(?:en profondeur|[àa] fond)|(?<![\p{L}])approfondi(?:s|r|ssons)?(?![\p{L}])|(?:fais|pr[ée]pare|monte)(?:[- ]moi)?\s+(?:un|le)\s+dossier\s+(?:sur|de recherche)|deep research/iu;
+// Un ordre qui commence par autre chose (« écris un mail pour demander un examen approfondi ») n'est pas une recherche.
+const AUTRE_ORDRE = /^\s*(?:(?:peux-tu|tu peux|pourrais-tu|et|puis|ensuite)\s+)?(?:[ée]cri[st]?|r[ée]dige|envoie|r[ée]ponds|traduis|corrige|reformule|note|rappelle|programme|planifie|ajoute|range|trie|nettoie|supprime|efface|vide|d[ée]place|renomme|ouvre|ferme|installe|d[ée]sinstalle|calcule|cr[ée]e|lance\s+un)(?![\p{L}])/iu;
+const POLI = "^\\s*(?:(?:stp|svp|ok|oui|l[ée]o)[\\s,]+)?(?:(?:peux-tu|tu peux|pourrais-tu|je veux|je voudrais|j[’']aimerais)(?:\\s+que\\s+tu)?\\s+)?";
+// « approfondis X » : seulement en tête de phrase, et pas « approfondir mes connaissances en Java ».
+const RE_APPROFONDIR = new RegExp(`${POLI}approfondi(?:s|r|sses|ssons)?(?:[- ]moi)?(?![\\p{L}])(?!\\s+(?:mes|mon|ma|nos|notre)(?![\\p{L}]))`, 'iu');
+const RE_DEMANDE = /recherche\s+(?:tr[eè]s\s+)?(?:approfondie|pouss[ée]e|compl[eè]te|d[ée]taill[ée]e|s[ée]rieuse)|(?:cherche|fouille|enqu[êe]te|creuse)\s+(?:en profondeur|[àa] fond)|(?:fais|pr[ée]pare|monte)(?:[- ]moi)?\s+(?:un|le)\s+dossier\s+(?:de recherche|sur(?!\s+(?:(?:le|la|mon|ma|un|une|ce|cette|l[’'])\s*)?(?:bureau|disque|cl[ée]|pc|ordi|drive|t[ée]l[ée]chargements|documents?|images|[a-z]:)))|deep research/iu;
 const PAS_DEMANDE = /r[ée]flexion|r[ée]fl[ée]chi/iu;
-export const demandeApprofondie = t => RE_DEMANDE.test(sansAppel(t)) && !PAS_DEMANDE.test(t);
+export const demandeApprofondie = t => { const x = sansAppel(t); return (RE_DEMANDE.test(x) || RE_APPROFONDIR.test(x)) && !PAS_DEMANDE.test(x) && !AUTRE_ORDRE.test(x); };
+// « approfondis le point 2 » : la piste n° 2 du dernier dossier. Renvoie son nom, ou null.
+export function pisteDemandee(texte, dossier) {
+  const m = /approfondi(?:s|r)?\s+(?:sur\s+)?(?:le |la |l[’'])?(?:point|piste|carte|num[ée]ro|n°|r[ée]sultat|option|offre|bourse)?\s*(?:n°|num[ée]ro)?\s*(\d{1,2}|premi[eè]re?|deuxi[eè]me|seconde?|troisi[eè]me)\s*[.!?]*\s*$/iu.exec(sansAppel(texte)); if (!m) return null;
+  const mot = plat(m[1]), n = +mot || (/^prem/.test(mot) ? 1 : /^(?:deux|sec)/.test(mot) ? 2 : 3);
+  return toutesFiches(dossier)[n - 1]?.nom || null;
+}
+// Ce qui est ouvert et demande un dossier (bourse d'études, concours, appel, inscription, subvention, visa…) : là, une recherche en
+// plusieurs tours vaut l'attente. « La pharmacie est ouverte ? », « la Bourse de Paris est ouverte ? » : la recherche courte suffit.
+const APPEL = /(?<![\p{L}])(?:bourses?|concours|appels?\s+(?:[àa]|d[’'e])\s*\p{L}+|candidatures?|inscriptions?|admissions?|subventions?|financements?|aides?\s+(?:financi|[àa] la|aux?|pour)|visas?|r[ée]sidences? (?:d[’']artiste|de recherche)|programmes? (?:d[’'e]|erasmus)|hackathons?|incubateurs?|acc[ée]l[ée]rateurs?|scholarships?|grants?|fellowships?|call for \p{L}+|calls? for|funding|enrol+ments?)(?![\p{L}])/iu;
+const MARCHE = /bourse (?:de|d[’'])\s*(?:paris|new[- ]york|londres|tokyo|francfort|bruxelles|toronto|casablanca|abidjan|douala|hong[- ]kong)|bourse (?:est|sera|ferme|ouvre)|wall street|euronext|(?:actions?|march[ée]s?) (?:boursi|financi)/iu;
+export const demandeAppel = t => APPEL.test(t) && !MARCHE.test(t);
 const HABILLAGE = [/(?:peux-tu|tu peux|pourrais-tu|je veux|je voudrais|j[’']aimerais)(?: que tu)?/giu, /(?:fais|fait|faire|lance|lancer|pr[ée]pare|monte|d[ée]marre)(?:[- ]moi)?(?=\s+(?:un|une|le|la)\s)/giu, /(?<![\p{L}])(?:une?|la|le)?\s*recherche\s+(?:tr[eè]s\s+)?(?:approfondie|pouss[ée]e|compl[eè]te|d[ée]taill[ée]e|s[ée]rieuse)/giu,
   /(?<![\p{L}])(?:un|le)\s+dossier(?:\s+de recherche)?(?![\p{L}])/giu, /(?:cherche|fouille|enqu[êe]te|creuse)\s+(?:en profondeur|[àa] fond)/giu, /(?<![\p{L}])approfondi(?:s|r|ssons)?(?![\p{L}])/giu, /deep research/giu, /(?<![\p{L}])(?:stp|svp|please)(?![\p{L}])/giu];
 const BORDS = /^(?:\s*(?:sur|de|du|des|d[’']|concernant|[àa] propos d[eu’']|pour|about|on|:|,|ça|[çc]a|cela|et)(?=\s|$|[«"]))+\s*/iu;
@@ -33,15 +49,22 @@ export function sujetApprofondi(texte) {
 }
 // Une suite courte (« et en Suisse ? », « plutôt pour un doctorat ») se comprend avec la question d'avant.
 const RE_SUITE = /^\s*(?:et|ou|pareil|m[êe]me chose|plut[ôo]t|aussi|en|au|aux|pour|chez|and|what about)(?![\p{L}])/iu;
-export const estSuite = t => RE_SUITE.test(sansAppel(t)) && sansAppel(t).trim().split(/\s+/).length <= 8;
+// Dans le doute, ce n'est PAS une suite : « au revoir », « et merci ! », « et vide la corbeille » iraient sinon au moteur de recherche.
+const NIVEAU = /(?<![\p{L}])(?:licence|bachelor|master|mast[eè]re|doctorat|th[eè]se|phd|post-?doc\p{L}*|bac|lyc[ée]e|ing[ée]nieur\p{L}*|mba|bts|stage|[ée]tudiante?s?|femmes?|jeunes|entrepreneurs?|associations?|artistes?|chercheurs?|d[ée]butants?|enfants|gratuit\p{L}*|moins cher\p{L}*|en ligne|[àa] distance|enti[eè]rement|sans (?:ielts|toefl|frais)|20\d\d|l[’']ann[ée]e prochaine|apr[eè]s)(?![\p{L}])/iu;
+const PAS_SUITE = /(?<![\p{L}])(?:revoir|merci|bonjour|bonsoir|salut|bien|fait|non|oui|toi|moi|lui|elle|eux|nous|vous|plus|tout|cas|effet|attendant|revanche|d[ée]tail|r[ée]sum[ée]|rire|info|demain|ce soir|ce moment|[ée]cri\p{L}*|envoi\p{L}*|mail|rappel\p{L}*|programme|range\p{L}*|vid(?:e|er)|supprim\p{L}*|lanc\p{L}*|install\p{L}*|ouvr(?:e|ir|es)|ferm(?:e|er)|note|ajout\p{L}*|appell?e\p{L}*|mets|mettre|calcul\p{L}*|cr[ée]e\p{L}*|fais|montre|affiche|parle|dis|raconte|corbeille|dossiers?|fichiers?|bureau)(?![\p{L}])/iu;
+export function estSuite(t) {
+  const x = sansAppel(t).trim(); if (!RE_SUITE.test(x) || x.split(/\s+/).length > 8 || PAS_SUITE.test(x)) return false;
+  return paysDans(x).length > 0 || NIVEAU.test(x) || domainesDe(x).length > 0;
+}
 export function avecContexte(message, avant) {
-  const m = requeteValable(message).replace(/^(?:et|ou|pareil|m[êe]me chose|plut[ôo]t|aussi|and|what about)(?![\p{L}])[\s,]*/iu, '').trim(), a = String(avant || '').trim();
+  const bas = s => s.replace(/^(?:En|Au|Aux|Pour|Chez|À|Dans)(?=\s)/u, w => w.toLowerCase());
+  const m = bas(requeteValable(message)).replace(/^(?:et|ou|pareil|m[êe]me chose|plut[ôo]t|aussi|and|what about)(?![\p{L}])[\s,]*/iu, '').trim(), a = String(avant || '').trim();
   if (!a || !m || !estSuite(message)) return m || a;
   // « et en Suisse ? » : le nouveau pays prend la place de l'ancien.
   if (paysDans(m).length && paysDans(a).length) {
     const noms = paysDans(a).flatMap(c => [nomPays(c), c]);
     let b = a; for (const n of noms) b = b.replace(new RegExp(`(?:\\s*(?:en|au|aux|à|dans|pour|de|du|la|le|les|l[’'])*\\s+)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu'), '');
-    return `${b.trim()} ${/^(?:en|au|aux|à|pour|dans)\s/iu.test(m) ? m : sansAppel(message).replace(/^\s*et\s+/i, '').replace(/[?!.\s]+$/, '')}`.replace(/\s+/g, ' ').slice(0, 160);
+    return `${b.trim()} ${/^(?:en|au|aux|à|pour|dans)\s/iu.test(m) ? m : bas(sansAppel(message).trim()).replace(/^\s*et\s+/i, '').replace(/[?!.\s]+$/, '')}`.replace(/\s+/g, ' ').slice(0, 160);
   }
   const lien = /^\s*(?:et |plut[ôo]t |aussi )?(en|au|aux|pour|chez)\s/iu.exec(sansAppel(message))?.[1];
   return `${a} ${lien && !new RegExp(`^${lien}\\s`, 'iu').test(m) ? lien + ' ' : ''}${m}`.replace(/\s+/g, ' ').slice(0, 160);
@@ -72,7 +95,8 @@ const consignePlan = (sujet, ouverture) => `Sujet : « ${sujet} ». Écris 4 rec
 const cleUrl = u => String(u).replace(/[#].*$/, '').replace(/[?&](?:utm_\w+|fbclid|gclid)=[^&]*/g, '').replace(/\/$/, '');
 // Un lien d'une page vaut-il un clic ? L'organisme lui-même d'abord, puis ce qui parle du sujet ou de la candidature.
 export function noteLien(l, page, { mots = [], pistes = [] } = {}) {
-  const u = plat(decodeURIComponent(l.url.replace(/%(?![0-9a-f]{2})/gi, '')).replace(/[-_/.]+/g, ' ')), t = plat(l.texte), dehors = nomSite(l.url) !== page.site;
+  let adresse = l.url; try { adresse = decodeURIComponent(l.url); } catch { /* accents à l'ancienne (%E9) : l'adresse telle quelle */ }
+  const u = plat(adresse.replace(/[-_/.]+/g, ' ')), t = plat(l.texte), dehors = nomSite(l.url) !== page.site;
   const n = mots.filter(m => t.includes(m) || u.includes(m)).length, j = jetonsNom(`${l.texte} ${new URL(l.url).hostname.replace(/^www\./, '').split('.').slice(0, -1).join(' ')} ${new URL(l.url).pathname.replace(/[-_/.]+/g, ' ')}`);
   const vise = pistes.some(p => p.jetons.length && p.jetons.filter(x => j.has(x)).length >= Math.min(2, p.jetons.length));
   let s = Math.min(3, n) + (vise ? 3 : 0) + (estOfficiel(l.url) ? 3 : 0) + (dehors ? 1 : 0) + (/candidat|postul|appel|site officiel|conditions|eligib|bourse|apply|official|call|scholarship|admission/.test(t) ? 2 : 0) + (/officiel|official/.test(t) ? 2 : 0);
@@ -103,6 +127,19 @@ export function beauSujet(s) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+// Une page appelle un AUTRE site « site officiel ». N'importe quel blog peut l'écrire : ça ne donne ni écusson ni priorité sur la date.
+// marque : le nom de l'organisme, cité par la page, EST l'adresse (« Bourses VLIRUOS » → vliruos.be). « bourse-eiffel-inscription.com » : non.
+function designation(l, p) {
+  const bouts = nomSite(l.url).split('.').slice(0, -1); if (bouts.length > 1 && /^(?:ac|co|com|org|net|edu|gov|gouv)$/.test(bouts.at(-1))) bouts.pop();
+  const marque = (bouts.at(-1) || '').replace(/-/g, ''), titre = plat(p.titre).replace(/[^a-z0-9]/g, '');
+  return { par: p.site, marque: marque.length >= 4 && titre.includes(marque) && !/bourse|scholar|concours|inscri|candidat|postul|apply|appel|grant|visa|official|officiel/.test(marque) };
+}
+// « Arrêter » coupe l'attente tout de suite, même si un moteur ou un site ne répond pas.
+function ouArret(p) {
+  const s = signalEnCours(); if (!s) return p;
+  return new Promise((ok, ko) => { const stop = () => ko(erreurArret(s.reason)); if (s.aborted) return stop(); s.addEventListener('abort', stop, { once: true }); p.then(ok, ko).finally(() => s.removeEventListener('abort', stop)); });
+}
+
 // ---------- Les tours ----------
 // Tout est remplaçable pour les tests : moteur(q, opts), lire(url, opts), planifier(sujet) → texte, verifier(liste).
 // surDossier(d) : appelé à chaque fois que le dossier s'enrichit. signal : « Arrêter ».
@@ -130,7 +167,7 @@ export async function rechercheApprofondie(sujet, { ouverture = true, langue = '
   const chercher = async liste => {
     const qs = liste.filter(q => q && !faites.has(plat(q)) && faites.add(plat(q)));
     recherches += qs.length;
-    const lots = await Promise.allSettled(qs.map(q => moteur(q, { large: true, poli: true, cles: motsSujet(q).slice(0, 4).join(' '), noter: x => etats.push(x) })));
+    const lots = await ouArret(Promise.allSettled(qs.map(q => moteur(q, { large: true, poli: true, cles: motsSujet(q).slice(0, 4).join(' '), noter: x => etats.push(x) }))));
     for (const l of lots) for (const [rang, r] of ((l.status === 'fulfilled' && l.value) || []).entries()) {
       const url = String(r?.url || ''); if (!/^https?:\/\//i.test(url) || refusLien(url)) continue;
       trouves++;
@@ -144,10 +181,10 @@ export async function rechercheApprofondie(sujet, { ouverture = true, langue = '
   const suivreLiens = (pistes, aSuivre) => {
     for (const p of lues) for (const l of p.liens || []) {
       const k = cleUrl(l.url);
-      if (/offici/.test(plat(l.texte)) && nomSite(l.url) !== p.site && !designes.has(k)) { designes.set(k, p.site); if (vus.has(k)) { vus.get(k).officiel = true; vus.get(k).score += 3; } for (const x of lues) if (cleUrl(x.url) === k) x.officiel = true; }
+      if (/offici/.test(plat(l.texte)) && nomSite(l.url) !== p.site && !estOfficiel(l.url) && !designes.has(k)) { const x = designation(l, p); designes.set(k, x); if (vus.has(k)) vus.get(k).score += 2; for (const y of lues) if (cleUrl(y.url) === k) { y.designePar = x.par; y.marque = x.marque; } }
       if (vus.has(k) || deja.has(k)) continue;
       const s = noteLien(l, p, { mots, pistes }) + (aSuivre.includes(l.url) ? 4 : 0);
-      if (s >= 5) vus.set(k, { url: l.url, titre: l.texte, extrait: '', officiel: estOfficiel(l.url) || designes.has(k), score: s, lien: true, detail: aSuivre.includes(l.url) });
+      if (s >= 5) vus.set(k, { url: l.url, titre: l.texte, extrait: '', officiel: estOfficiel(l.url), score: s, lien: true, detail: aSuivre.includes(l.url) });
     }
     for (const p of lues) p.liens = []; // déjà regardés
   };
@@ -163,7 +200,7 @@ export async function rechercheApprofondie(sujet, { ouverture = true, langue = '
     let ok = 0; const delai = Math.max(2000, Math.min(12_000, reste()));
     let minuteur; const echeance = new Promise(r => { minuteur = setTimeout(r, delai); });
     let ferme = false; const fin0 = Date.now() + delai;
-    await Promise.race([echeance, Promise.all(choix.map(async r => {
+    await ouArret(Promise.race([echeance, Promise.all(choix.map(async r => {
       deja.add(cleUrl(r.url)); r.etat = 'muette';
       try {
         let v = null, html = await lire(r.url, { echeanceMs: delai, taille: TAILLE, noter: x => { v = x; } });
@@ -172,11 +209,11 @@ export async function rechercheApprofondie(sujet, { ouverture = true, langue = '
         if (/^\s*%PDF/.test(html)) { r.etat = 'pdf'; html = nbPdf++ < 3 && !ferme ? await lirePdf(v?.finale || r.url, r.titre, { echeanceMs: Math.max(1000, fin0 - Date.now()) }).catch(() => '') : ''; if (!html || ferme) return; }
         if (estPageRobot(html)) { r.etat = 'refus'; return; }
         const p = lireInfos(html, v?.finale || r.url, { mots, maintenant, langue, titre: r.titre, extrait: r.extrait });
-        if (designes.has(cleUrl(r.url)) || designes.has(cleUrl(p.url))) p.officiel = true;
+        { const x = designes.get(cleUrl(r.url)) || designes.get(cleUrl(p.url)); if (x && !p.officiel) { p.designePar = x.par; p.marque = x.marque; } }
         if (p.longueur < 150) { r.etat = 'vide'; return; }
         r.etat = 'lue'; if (!lues.some(x => cleUrl(x.url) === cleUrl(p.url))) { lues.push(p); ok++; montrer(); }
       } catch { /* reste « muette » */ }
-    }))]).finally(() => { ferme = true; clearTimeout(minuteur); });
+    }))])).finally(() => { ferme = true; clearTimeout(minuteur); });
     for (const r of choix) if (['refus', 'pdf', 'vide', 'muette'].includes(r.etat)) refusees.push({ ...r, site: nomSite(r.url), raison: { refus: 'ce site refuse les robots', pdf: 'je n’ai pas pu lire ce PDF', vide: 'cette page ne s’affiche que dans un navigateur', muette: 'ce site ne m’a pas répondu' }[r.etat] });
     etape(`lire${tour}`, `${ok} page${ok > 1 ? 's' : ''} lue${ok > 1 ? 's' : ''} sur ${choix.length}`, 'fait');
     return ok;
@@ -237,7 +274,8 @@ ${f}
 Sa question : ${question}`;
 }
 // Un nombre d'au moins trois chiffres (montant, année) écrit par le cerveau doit être dans les faits.
-const grands = t => new Set((String(t).replace(/\[\d+\]/g, ' ').replace(/(\d)[ \u00a0\u202f.,](?=\d{3}(?!\d))/g, '$1').match(/\d{3,}/g) || []));
+// Un petit nombre collé à une monnaie (« 75 € ») aussi.
+const grands = t => new Set((String(t).replace(/\[\d+\]/g, ' ').replace(/(\d)[ \u00a0\u202f.,](?=\d{3}(?!\d))/g, '$1').match(/\d{3,}|\d+(?=\s?(?:€|\$|£|euros?|eur|dollars?|usd|cad|f\s?cfa|francs?)(?![\p{L}]))|(?<=[€$£]\s?)\d+/giu) || []));
 export function avisFidele(texte, question, d, pages = [], maintenant = new Date()) {
   const permis = grands(`${faitsPour(d, { max: 20_000 })} ${question} ${maintenant.getFullYear()} ${maintenant.getFullYear() + 1}`);
   for (const n of grands(texte)) if (!permis.has(n)) return `nombre absent des faits : ${n}`;
@@ -295,7 +333,7 @@ const CONSEIL_SANS_IA = { lent: 'Mon cerveau n’a pas fini d’écrire à temps
 // Renvoie le contrat du chat : { texte, humeur, choix, sources?, dossier, durees }.
 export async function repondreApprofondi({ message, sujet, ouverture, avant = [], profil, maintenant = new Date(), moteur, lire, verifier, rediger, cerveaux, masquer = t => t, choixCerveau = null, budgetMs } = {}) {
   sujet = masquer(sujet || requeteValable(message));
-  const type = ouverture ?? (demandeOuverture(`${message} ${sujet}`) || /(?<![\p{L}])(?:bourses?|concours|appels? [àa]|scholarships?|subventions?)(?![\p{L}])/iu.test(sujet));
+  const type = ouverture ?? (demandeOuverture(`${message} ${sujet}`) || demandeAppel(sujet));
   if (profil === undefined) { profil = await profilLocal(); }
   const c = cerveaux || (rediger ? { ou: 'local', local: null, ligne: null } : await lesCerveaux(choixCerveau).catch(() => ({ ou: null })));
   const ecrivain = rediger || (c.ou ? (await import('./ia.mjs')).rediger : null);

@@ -4,6 +4,7 @@
 // Sans connexion : il le dit et cherche en local. Résultats mis en cache (la même recherche ne coûte qu'une fois).
 // Sources vérifiables : les pages sont lues avec le garde-fou réseau (jamais ton ordinateur ni ton réseau local,
 // 300 Ko au plus) et la synthèse ne cite que des liens vérifiés (voir sources.mjs).
+import { signalEnCours, erreurArret } from './flux.mjs';
 import { readdir, stat, readFile } from 'node:fs/promises';
 import { join, relative, extname, basename } from 'node:path';
 import { espaces } from './espaces.mjs';
@@ -156,6 +157,7 @@ export const lireDdgLite = html => lireDdg(html, 'result-link', /<td\b[^>]*\bcla
 // La page anti-robot de DuckDuckGo arrive sans erreur : on la traite comme une panne, pas comme « aucun résultat ».
 // df=m : seulement les pages du dernier mois (questions d'actualité).
 async function pageDdg(url, q, { recent = false } = {}) {
+  if (reposDdg()) throw bloque(); // il nous a dit non il y a moins de 10 minutes : on n'insiste pas, quelle que soit la question
   const r = await fetch(url, { method: 'POST', headers: ENTETES_DDG, body: 'q=' + encodeURIComponent(q) + (recent ? '&df=m' : ''), signal: AbortSignal.timeout(8000) });
   const html = await r.text();
   if (!r.ok || r.status === 202 || /anomaly-modal|challenge-form|bots use DuckDuckGo/i.test(html)) throw new Error('DuckDuckGo bloque la recherche');
@@ -170,9 +172,10 @@ export const reposDdg = () => (ddg.repos > Date.now() ? new Date(ddg.repos) : nu
 export function oublierReposDdg() { ddg.repos = 0; ddg.dernier = 0; }
 const bloque = () => Object.assign(new Error('DuckDuckGo bloque la recherche'), { bloque: true });
 function ddgPoli(q) {
+  const signal = signalEnCours(), arretee = () => { if (signal?.aborted) throw erreurArret(signal.reason); }; // « Arrêter » : les demandes en attente ne partent plus
   const tour = ddg.file.then(async () => {
-    if (reposDdg()) throw bloque();
-    const attente = ddg.dernier + PAUSE_DDG_MS - Date.now(); if (attente > 0) await new Promise(ok => setTimeout(ok, attente));
+    arretee(); if (reposDdg()) throw bloque();
+    const attente = ddg.dernier + PAUSE_DDG_MS - Date.now(); if (attente > 0) await new Promise(ok => setTimeout(ok, attente)); arretee();
     try { return lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)); }
     catch (e) { if (/bloque/.test(String(e?.message))) ddg.repos = Date.now() + REPOS_DDG_MS; throw e; }
     finally { ddg.dernier = Date.now(); }
@@ -507,7 +510,7 @@ export function raisonVide(etats = [], trouves = 0) {
   const bloques = muets.filter(([, x]) => x.bloque).map(([m]) => m), pannes = muets.filter(([, x]) => !x.bloque && x.panne).map(([m]) => m), vides = muets.filter(([, x]) => !x.bloque && !x.panne).map(([m]) => m);
   if (!bloques.length && !pannes.length) return trouves ? `les ${trouves} résultats reçus ne parlaient pas vraiment de ce sujet. Donne-moi un nom, un pays ou un niveau, et je recommence.` : '';
   const et = l => l.join(' et ');
-  return [bloques.length ? `${et(bloques)} m’a pris pour un robot et a refusé ma recherche` : '', pannes.length ? `${et(pannes)} n’a pas répondu` : '', vides.length ? `${et(vides)} n’a rien sur cette phrase` : ''].filter(Boolean).join(', ') + '. Ta question n’y est pour rien : réessaie dans 10 minutes, ou donne-moi un moteur qui accepte les assistants (gratuit) : dis « branche la recherche Ollama ».';
+  return [bloques.length ? `${et(bloques)} ${bloques.length > 1 ? 'm’ont pris pour un robot et ont refusé' : 'm’a pris pour un robot et a refusé'} ma recherche` : '', pannes.length ? `${et(pannes)} ${pannes.length > 1 ? 'n’ont' : 'n’a'} pas répondu` : '', vides.length ? `${et(vides)} ${vides.length > 1 ? 'n’ont' : 'n’a'} rien sur cette phrase` : ''].filter(Boolean).join(', ') + '. Ta question n’y est pour rien : réessaie dans 10 minutes, ou donne-moi un moteur qui accepte les assistants (gratuit) : dis « branche la recherche Ollama ».';
 }
 export const PAS_OFFICIEL = 'Je n’ai pas reconnu de site officiel parmi ces pages : vérifie la date sur le site de l’organisme avant d’envoyer ton dossier.';
 export const AVANT_REPLI = 'Rien de moins d’un mois sur ce sujet. Voici ce que j’ai trouvé de plus ancien, avec les dates.';

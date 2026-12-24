@@ -56,7 +56,7 @@ const FERME_ETAT = /(?<![a-z])(?:ferme(?:e|s|es)?|closed|suspendue?s?|indisponib
 const dernier = (re, t) => { let r = null; for (const m of t.matchAll(re)) r = m; return r; };
 // Renvoie [{ genre: 'limite' | 'ouverture' | 'reprise', date, sur }]. « reprise » : fermé jusqu'à cette date.
 export function lireEcheances(texte, opts = {}) {
-  const t = plat(String(texte || '').slice(0, 20_000)), dates = lireDates(texte, opts), out = [];
+  const brut = String(texte || '').normalize('NFC').slice(0, 20_000), t = plat(brut), dates = lireDates(brut, opts), out = [];
   dates.forEach((d, i) => {
     if (d.plage) return; // lue avec la date qui suit
     const plage = i && dates[i - 1].plage && d.debut - dates[i - 1].fin <= 2 ? dates[i - 1] : null;
@@ -82,6 +82,8 @@ export function lireEcheances(texte, opts = {}) {
     const entre = m => avant.slice(m.index);
     if (ks > ko && !(kf > ks && AUTRE_DATE.test(entre(s)))) { if (!AUTRE_DATE.test(entre(s))) out.push({ genre: 'limite', date: d.date, sur: true, de: d }); return; }
     if (kf > ko || (kf >= 0 && kf === ko)) {
+      // « Le musée est fermé le 25 décembre » : un jour de fermeture, pas une date limite (l'accent fait la différence avec « l'appel ferme le 25 »).
+      if (/^ferme/.test(f[0]) && !depot && /ferm(?:é|ée|és|ées|eture)(?!\p{L})[^.]{0,14}$/iu.test(brut.slice(Math.max(0, d.debut - 30), d.debut))) return;
       const colle = avant.length - (f.index + f[0].length) <= 22 && !(/^(?:by|before)$/.test(f[0]) && avant.length - (f.index + f[0].length) > 8);
       if (!colle) return;
       // « prolongé jusqu'au 15 janvier » : la nouvelle date remplace l'ancienne.
@@ -153,7 +155,8 @@ export function morceaux(html) {
     if (x === '\u0001') { titre = true; continue; }
     if (x === '\u0002') { titre = false; continue; }
     if (x === '\u0003') continue;
-    const texte = propre(x).replace(/(?:\s*\|\s*)+$/, '').trim();
+    // Cases vides à la fin d'une ligne de tableau : retirées en reculant, une lettre à la fois (une règle « (…)+$ » gelait Léo 9 s sur 27 cases vides).
+    let texte = propre(x), k = texte.length; while (k && /[\s|]/.test(texte[k - 1])) k--; texte = texte.slice(0, k).trim();
     if (texte.length > 2) out.push({ titre, texte: texte.slice(0, 1500), ligne: texte.includes(' | ') });
     if (out.length >= 3000) break;
   }
@@ -253,7 +256,11 @@ export function anciennEdition(titre, maintenant = new Date()) {
 }
 // Un site public ou officiel, reconnu à son adresse (gouvernement, université, organisation internationale).
 const PUBLIC = /(?:^|\.)(?:gov|gouv|gob|govt|mil|int|edu|ac)(?:\.[a-z]{2,3})?$|(?:^|\.)(?:europa\.eu|belgium\.be|fgov\.be|vlaanderen\.be|admin\.ch|canada\.ca|quebec\.ca|ontario\.ca|service-public\.fr|bund\.de|gc\.ca)$/i;
-export const estOfficiel = url => { try { return PUBLIC.test(new URL(url).hostname.replace(/\.$/, '')); } catch { return false; } };
+// Des organismes publics et des universités dont l'adresse ne se reconnaît pas à sa fin (liste tenue à la main, domaines vérifiés à l'usage).
+const CONNUS = new Set(('wbi.be studyinbelgium.be vliruos.be ares-ac.be studyinflanders.be kuleuven.be ulb.be uclouvain.be uliege.be ugent.be umons.be unamur.be vub.be uantwerpen.be uhasselt.be '
+  + 'campusfrance.org daad.de study-in-germany.de educanada.ca ulaval.ca umontreal.ca uqam.ca mcgill.ca uottawa.ca utoronto.ca ubc.ca epfl.ch ethz.ch unige.ch unil.ch swissuniversities.ch '
+  + 'britishcouncil.org chevening.org studyinnl.org nuffic.nl si.se studyinsweden.se studyinnorway.no studyinfinland.fi auf.org francophonie.org unesco.org un.org worldbank.org afdb.org').split(' '));
+export const estOfficiel = url => { try { const h = new URL(url).hostname.replace(/\.$/, '').toLowerCase(); return PUBLIC.test(h) || CONNUS.has(h.split('.').slice(-2).join('.')); } catch { return false; } };
 
 // ---------- Écrire ----------
 export function phraseStatut(e, maintenant = new Date()) {

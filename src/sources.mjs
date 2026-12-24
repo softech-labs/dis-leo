@@ -268,6 +268,9 @@ export async function verifierSources(liste, opts = {}) {
     });
 }
 
+// Une page lue compte comme vérifiée, à son adresse de départ ET à son adresse d'arrivée (« a.org » mène à « www.a.org »).
+function garderVerdict(url, r) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); if (verdict.finale && verdict.finale !== url) ecrireCache(String(verdict.finale), verdict); }
+
 // Lit une page web pour la recherche, avec le même garde-fou que verifierLien (pas d'hôte privé,
 // redirections revérifiées), 300 Ko lus au plus, 15 secondes au plus. Renvoie le texte, ou '' si illisible.
 // Une page lue avec succès compte comme un lien vérifié (pas de 2e requête pour la vérifier ensuite).
@@ -275,7 +278,7 @@ export async function lirePage(url, opts = {}) {
   if (await horsLigne(opts)) return '';
   const r = await suivre(url, { delaiMs: 10_000, ...opts, lire: opts.taille ?? TAILLE_PAGE, methodes: ['GET'] });
   opts.noter?.({ ok: r.ok, statut: r.statut, finale: r.finale }); // pour savoir pourquoi une page n'a pas pu être lue (validite.mjs : un site qui refuse les robots)
-  if (r.ok && opts.cache !== false) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); }
+  if (r.ok && opts.cache !== false) garderVerdict(url, r);
   return r.ok ? (r.corps || '') : '';
 }
 
@@ -285,7 +288,7 @@ export async function lirePdfWeb(url, opts = {}) {
   if (await horsLigne(opts)) return null;
   const r = await suivre(url, { delaiMs: 12_000, ...opts, lire: TAILLE_PDF, binaire: true, methodes: ['GET'] });
   if (!r.ok || r.coupe || !Buffer.isBuffer(r.corps) || r.corps.subarray(0, 1024).indexOf('%PDF') < 0) return null;
-  if (opts.cache !== false) { const { corps, ...verdict } = r; ecrireCache(String(url || ''), verdict); }
+  if (opts.cache !== false) garderVerdict(url, r);
   return r.corps;
 }
 

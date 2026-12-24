@@ -58,7 +58,7 @@
         jours: entier(f.jours, 3650), meilleur, montant: phrase(f.montant, 160), conditions: phrases(f.conditions),
         pourToi: liste(f.pourToi).slice(0, 6).map(x => ({ texte: texte(objet(x)?.texte, 220), bon: objet(x)?.bon === true })).filter(x => x.texte),
         attention: phrases(f.attention, 6), faire: phrase(f.faire), points: phrases(f.points),
-        lien: u ? { url: u.href, site: texte(l.site, 60) || nomDeSite(u), titre: texte(l.titre, 140), officiel: l.officiel === true } : null,
+        lien: u ? { url: u.href, site: texte(l.site, 60) || nomDeSite(u), titre: texte(l.titre, 140), officiel: l.officiel === true, selon: l.officiel === true ? '' : texte(l.selon, 60) } : null,
         image: im ? im.href : '', sources: [...new Set(liste(f.sources).filter(n => nums.has(n)))].slice(0, 6),
       };
     };
@@ -203,6 +203,7 @@
       const m = [];
       if (f.lien) m.push(h('span', 'dos-site', f.lien.site));
       if (f.lien?.officiel) { const o = h('span', 'dos-officiel'); o.append(icone('officiel'), h('span', '', 'site officiel')); m.push(o); }
+      else if (f.lien?.selon) m.push(h('span', '', `« officiel » selon ${f.lien.selon}`));
       if (f.lieu) m.push(h('span', '', f.lieu));
       const num = f.sources.map(n => renvoi(n, par)).filter(Boolean);
       if (num.length) { const s = h('span', 'dos-lus'); s.append(...num); m.push(s); }

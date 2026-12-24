@@ -39,14 +39,17 @@ const DOMAINES = {
   gestion: /(?<![a-z])(?:gestion|management|commerce|finance|comptab\w+|marketing|business|mba|economie|economics)(?![a-z])/, agriculture: /agricol|agronom|agricultur|elevage/,
   ingénierie: /ingenieu|engineering|genie civil|mecanique|electri/, éducation: /enseign|pedagog|education|teaching/, 'art et création': /design|graphi|artist|cinema|musique|audiovisuel/,
 };
-const domainesDe = t => { const x = plat(t); return Object.keys(DOMAINES).filter(k => DOMAINES[k].test(x)); };
+export const domainesDe = t => { const x = plat(t); return Object.keys(DOMAINES).filter(k => DOMAINES[k].test(x)); };
 
 // ---------- Une page ----------
 const ARGENT = /(?:(?<![\d.,])\d{1,3}(?:[ .,\u00a0\u202f]\d{3})+|\d{2,7})(?:[.,]\d{1,2})?\s*(?:€|euros?|eur(?![a-z])|\$|usd|cad|chf|£|fcfa|xaf|xof|dollars?|francs?|livres)|(?:€|\$|£|(?<![a-z])(?:eur|usd|cad|chf|cfa))\s*\d[\d.,\u00a0 ]*\d/i;
 const DIT_ARGENT = /alloc|bourse|montant|financ|couvr|prise en charge|par mois|mensuel|annuel|par an|stipend|award|grant|tuition|(?<![a-z])fees?(?![a-z])|cover|worth|valeur|(?<![a-z])prix|cout|tarif|subvention|salaire|salary|price|budget|dotation/;
+// Ce que TU paies n'est pas le montant de la bourse : « frais de dossier », « à payer »… va dans « À surveiller » ou les conditions.
+const A_PAYER = /frais (?:de (?:dossier|candidature|traitement)|administratif)|application fee|processing fee|(?<![a-z])a payer|(?<![a-z])(?:paie|paient|payer|payez|versez|reglez)(?![a-z])|non rembours|you (?:must )?pay/;
 const COUVRE = /(?:couvre|comprend|prend en charge|finance|inclut|covers?|includes?)(?![a-z]).{8,}|frais (?:de scolarite|d.inscription|de voyage)|tuition/;
+const COUVRE_QUOI = /frais|scolarite|inscription|logement|hebergement|voyage|billet|assurance|nourriture|transport|materiel|equipement|salaire|integral|entierement|totalite|\d ?%|tuition|living|housing|accommodation|travel|insurance|flight|fully|full /;
 const CONDITION = /conditions?(?![a-z])|eligib|nationalite|ressortissant|diplome|(?<![a-z])ages?(?![a-z])|\d+ ans|experience|resid|admis|inscrit|niveau|langue|citizens?|must (?:be|have)|degree|years old|requirement|reserve(?:e|s|es)? a/;
-const SURVEILLER = /attention|uniquement|seulement|exclu|(?:non|pas) eligib|ne (?:sont|peuvent|peut|sera|seront|donne|garantit)[^.]{0,40}pas|interdit|rejet|irrecevable|avant (?:de|cette)|plus tot|anterieure|cumul|varie|selon (?:le|la|les)|(?<![a-z])only(?![a-z])|not eligible|cannot|must not|incomplet|earlier|frais de dossier/;
+const SURVEILLER = /attention|uniquement|seulement|exclu|(?:non|pas) eligib|ne (?:sont|peuvent|peut|sera|seront|donne|garantit)[^.]{0,40}pas|interdit|rejet|irrecevable|avant (?:de|cette)|plus tot|anterieure|cumul|varie|selon (?:le|la|les)|(?<![a-z])only(?![a-z])|not eligible|cannot|must not|incomplet|earlier|frais de dossier|a payer|application fee|virement|western union|moneygram|mandat cash/;
 const FAIRE = /(?<![a-z])(?:postul\w+|candidat\w+|depos\w+|introdui\w+|soumett\w+|envoy\w+|rempli\w+|complet(?:er|ez)|telecharg\w+|s.inscri\w+|apply|submit|fill in|register|contact(?:er|ez))(?![a-z])/;
 const FAIRE_COMMENT = /en ligne|formulaire|aupres|directement|via |sur le site|plateforme|portail|dossier|online|form(?![a-z])|portal|website|through|etape|d.abord|doi(?:t|vent)/;
 const DECHET = /cookie|javascript|newsletter|abonne-toi|abonnez|partage[rz]|s.identifier|se connecter|mot de passe|politique de confidentialite|copyright|tous droits|commentaire|lire (?:la suite|aussi|plus)|read more|sign in|privacy/;
@@ -123,11 +126,11 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
       const n = mots.reduce((s, m) => s + (p.includes(m) ? 1 : 0), 0), long = p.length > 260 ? -1 : 0;
       const dans = [tout]; if (rubrique) { if (!parNom.has(rubrique)) { if (parNom.size > 80) continue; parNom.set(rubrique, vide()); } dans.push(parNom.get(rubrique)); }
       const x = note => ({ texte: court(ph, 220), note: note + long - (langue === 'fr' && langueDe(ph) === 'en' ? 3 : 0), rang });
-      const argent = ARGENT.test(ph) && (DIT_ARGENT.test(p) || DIT_ARGENT.test(genre));
+      const argent = ARGENT.test(ph) && !A_PAYER.test(p) && (DIT_ARGENT.test(p) || DIT_ARGENT.test(genre));
       const surv = SURVEILLER.test(p), cond = CONDITION.test(p) || (/condition|qui peut|eligib|criter|profil/.test(genre) && p.length > 20);
       for (const d of dans) {
         if (argent) garderMieux(d.montant, x(4 + n + (/par mois|mensuel|annuel|par an|a year|per month/.test(p) ? 1 : 0)), 3);
-        else if (COUVRE.test(p) && (DIT_ARGENT.test(p) || /financ|couvre|montant|cover/.test(genre))) garderMieux(d.montant, x(2 + n), 3);
+        else if (COUVRE.test(p) && !A_PAYER.test(p) && COUVRE_QUOI.test(p) && (DIT_ARGENT.test(p) || /financ|couvre|montant|cover/.test(genre))) garderMieux(d.montant, x(2 + n), 3);
         if (cond && !surv && noms.length < 5) garderMieux(d.conditions, x(2 + n + (/condition|qui peut|eligib|criter/.test(genre) ? 3 : 0) + (/nationalit|diplom|\d+ ans|experience|age/.test(p) ? 1 : 0)), 6);
         if (surv) garderMieux(d.attention, x(1 + n + (/attention|rejet|irrecevable|uniquement|exclu|plus tot|anterieure/.test(p) ? 3 : 0)), 4);
         if (FAIRE.test(p) && (FAIRE_COMMENT.test(p) || /comment|how to|postul|apply|candidat/.test(genre))) garderMieux(d.faire, x(1 + n + (FAIRE_COMMENT.test(p) ? 2 : 0) + (/comment|how to|apply/.test(genre) ? 2 : 0)), 3);
@@ -161,6 +164,16 @@ const PAGE_LISTE = /(?:^|\s)(?:les |nos |top |\d+ )?(?:meilleure?s? |toutes les 
 
 // ---------- Assembler ----------
 // pages : [lireInfos(…)] ; renvoie { groupes, sources, manques, pistes } ; pistes : ce qu'il faut chercher au tour suivant.
+// Les jetons des liens d'une page : calculés une seule fois (une page piégée de 1 500 liens gelait Léo plusieurs secondes), 400 liens au plus.
+const jetonsLiens = new WeakMap();
+function liensAvecJetons(liens, jSujet) {
+  const cle = [...jSujet].join(' '); let x = jetonsLiens.get(liens);
+  if (x?.cle !== cle) jetonsLiens.set(liens, x = { cle, l: liens.filter(l => l.texte.length > 3).slice(0, 400).map(l => ({ url: l.url, j: jetonsNom(l.texte, jSujet) })).filter(l => l.j.size) });
+  return x.l;
+}
+// Ce qu'on peut dire d'une adresse : 2 = site reconnu officiel ; 1 = une autre page l'appelle « site officiel » et le nom de l'organisme est
+// dans son adresse ; 0 = le reste. Seul 2 donne l'écusson et la priorité sur la date : n'importe quel blog peut écrire « site officiel ».
+const rangPage = p => (p.officiel ? 2 : p.marque ? 1 : 0);
 export function assembler(pages, { sujet = '', mots = [], ouverture = true, maintenant = new Date(), profil = null, max = 12 } = {}) {
   const jSujet = new Set(mots), brouillons = [];
   for (const p of pages) {
@@ -169,7 +182,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
     if (liste) {
       for (const e of detail.slice(0, 20)) {
         const j = jetonsNom(e.nom, jSujet); if (!j.size) continue;
-        const l = p.liens.find(x => semblables(j, jetonsNom(x.texte, jSujet)));
+        const l = liensAvecJetons(p.liens, jSujet).find(x => semblables(j, x.j));
         brouillons.push({ nom: e.nom, j, e, page: p, infos: p.parNom.get(e.nom) || vide(), annee: anneeDe(e.nom) || p.annee, suivre: l?.url || null, liste: true });
       }
       continue;
@@ -181,7 +194,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
   }
   // La même chose sur plusieurs sites : une seule fiche. Les pages qui ne parlent que d'elle passent avant les listes.
   const groupes = [];
-  for (const b of brouillons.sort((x, y) => (x.liste - y.liste) || (y.page.officiel - x.page.officiel))) {
+  for (const b of brouillons.sort((x, y) => (x.liste - y.liste) || (rangPage(y.page) - rangPage(x.page)))) {
     const g = ouverture ? groupes.find(x => !x.some(y => y.page === b.page) && x.some(y => semblables(y.j, b.j))) : null;
     if (g) g.push(b); else groupes.push([b]);
   }
@@ -197,7 +210,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
     const n0 = numero(lienPage); if (!n0) return null;
     const montant = pose(f.montant), l = k => f[k].map(pose).filter(Boolean);
     const out = { ...f, id: `f-${[...jetons].slice(0, 4).join('-') || plat(f.nom).replace(/[^a-z0-9]+/g, '-').slice(0, 40) || i}`, montant, conditions: l('conditions'), attention: l('attention'), points: l('points'), faire: pose(f.faire),
-      lien: { url: lienPage.url, site: lienPage.site, titre: lienPage.titre, ...(lienPage.officiel ? { officiel: true } : {}) } };
+      lien: { url: lienPage.url, site: lienPage.site, titre: lienPage.titre, ...(lienPage.officiel ? { officiel: true } : lienPage.designePar ? { selon: lienPage.designePar } : {}) } };
     out.sources = [...new Set([n0, ...pagesVues.map(p => sources.findIndex(s => s.url === p.url) + 1).filter(Boolean), montant?.n, out.faire?.n, ...out.conditions.map(x => x.n), ...out.attention.map(x => x.n), ...out.points.map(x => x.n)].filter(Boolean))].sort((a, b) => a - b);
     out._manque = manque; out._note = note; return out;
   }).filter(Boolean);
@@ -216,7 +229,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
 
 const memeJour = (a, b) => a && b && a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
 function faireFiche(g, { ouverture, maintenant, profil }) {
-  const officiels = g.filter(b => b.page.officiel), tete = g.find(b => b.page.officiel && !b.liste) || g.find(b => !b.liste) || g[0];
+  const officiels = g.filter(b => b.page.officiel), tete = g.find(b => b.page.officiel && !b.liste) || g.find(b => b.page.marque && !b.liste) || g.find(b => !b.liste) || g[0];
   const clarte = b => Math.min(3, b.j.size) * 10 - Math.max(0, b.nom.length - 30) / 5 + (b.page.officiel ? 4 : 0) - (b.nom.length > 100 ? 20 : 0);
   const nom = court([...g].sort((a, b) => clarte(b) - clarte(a))[0].nom.replace(/\s*[:–-]\s*(?:postul|comment|guide|tout savoir|how to).*$/iu, ''), 90);
   const f = { nom, conditions: [], attention: [], points: [], pourToi: [], lienPage: tete.page, pagesVues: g.map(b => b.page) };
@@ -226,9 +239,16 @@ function faireFiche(g, { ouverture, maintenant, profil }) {
   if (ouverture) {
     // Une édition plus ancienne de la même chose ne compte pas pour la date.
     const an = Math.max(...g.map(b => b.annee)), avec = g.filter(b => b.e && !(b.annee && an && b.annee < an));
-    const choisi = avec.find(b => b.page.officiel && b.e.limite) || avec.filter(b => b.e.limite).sort((a, b) => (Math.abs(b.e.limite - a.e.limite) > 300 * 864e5 ? b.e.limite - a.e.limite : a.liste - b.liste || a.e.limite - b.e.limite))[0] || avec[0] || null;
+    let choisi = avec.find(b => b.page.officiel && b.e.limite) || avec.filter(b => b.e.limite).sort((a, b) => (Math.abs(b.e.limite - a.e.limite) > 300 * 864e5 ? b.e.limite - a.e.limite : a.liste - b.liste || a.e.limite - b.e.limite))[0] || avec[0] || null;
+    // Deux sites, deux dates, une passée et une à venir : on ne dit pas « fermé », on montre celle à venir, « à confirmer ».
+    const passee = b => joursRestants(b.e.limite, maintenant) < 0;
+    let douteux = false;
+    if (choisi?.e.limite && passee(choisi) && !choisi.page.officiel) {
+      const suivant = avec.filter(b => b.e.limite && !passee(b) && b.e.limite - choisi.e.limite < 300 * 864e5).sort((a, b) => a.e.limite - b.e.limite)[0];
+      if (suivant) { choisi = suivant; douteux = true; }
+    }
     const e = choisi?.e || null, dit = g.find(b => b.page.officiel && b.dit)?.dit || g.find(b => b.dit)?.dit || null;
-    f.statut = e ? e.statut : statut({ dit }, maintenant);
+    f.statut = douteux ? 'a-confirmer' : e ? e.statut : statut({ dit }, maintenant);
     f.limite = e?.limite || null;
     // Le même jour, un an plus tôt : l'édition d'avant, pas une contradiction.
     const autres = avec.filter(b => b !== choisi && b.e.limite && e?.limite && !memeJour(b.e.limite, e.limite) && !(e.limite - b.e.limite > 300 * 864e5));
@@ -247,18 +267,19 @@ function faireFiche(g, { ouverture, maintenant, profil }) {
   f.montant = prendre('montant', 1)[0];
   f.conditions = prendre('conditions', 4); f.attention = [...f.attention, ...prendre('attention', 3)].slice(0, 3); f.faire = prendre('faire', 1)[0];
   f.attention = f.attention.filter(x => !f.conditions.some(c => proche(c.texte, x.texte)));
-  if (ouverture) { if (!f.montant) manque.push('montant'); if (!f.conditions.length) manque.push('conditions'); if (!officiels.length) manque.push('officiel'); }
+  if (ouverture) { if (!f.montant) manque.push('montant'); if (!f.conditions.length) manque.push('conditions'); if (!officiels.length && !g.some(b => b.page.marque)) manque.push('officiel'); }
   f.image = g.map(b => b.page).sort((a, b) => (b === f.lienPage) - (a === f.lienPage) || b.officiel - a.officiel).find(p => p.image)?.image || undefined;
   const lieu = paysDans(nom)[0] || (g.length === 1 || !g[0].liste ? paysDans(f.lienPage.titre)[0] : null); if (lieu) f.lieu = nomPays(lieu);
-  f.pourToi = comparer(g, f, profil);
-  note += (officiels.length ? 15 : 0) + (f.montant ? 4 : 0) + (f.conditions.length ? 4 : 0) + (f.faire ? 2 : 0) + Math.min(6, (g.length - 1) * 3) + f.pourToi.reduce((s, x) => s + (x.bon ? 8 : -45), 0);
+  f.pourToi = comparer(g, f, profil, maintenant);
+  note += (officiels.length ? 15 : g.some(b => b.page.marque) ? 8 : 0) + (f.montant ? 4 : 0) + (f.conditions.length ? 4 : 0) + (f.faire ? 2 : 0) + Math.min(6, (g.length - 1) * 3) + f.pourToi.reduce((s, x) => s + (x.bon ? 8 : -45), 0);
   return { ...f, note, manque, jetons: g[0].j };
 }
 const jourLocal = d => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
 const proche = (a, b) => { const x = new Set(plat(a).match(/[a-z0-9]{4,}/g) || []), y = plat(b).match(/[a-z0-9]{4,}/g) || []; if (!x.size || !y.length) return false; return y.filter(m => x.has(m)).length / Math.min(x.size, y.length) > 0.75; };
 
 // Ce qui te concerne, comparé avec ton profil, sur ton PC : ton pays dans la liste lue, ton domaine cité.
-export function comparer(g, f, profil) {
+const ECARTE = /exclu|ineligib|(?:non|pas|not) (?:elig|admis|accept)|ne (?:peu(?:t|vent)|doi(?:t|vent)|devez|pouvez) pas|ne pas (?:avoir|etre|detenir)|n.(?:avoir|ont|ayez|avez) pas|cannot|may not|must not|(?:not|never) (?:have|hold|already)/;
+export function comparer(g, f, profil, maintenant = new Date()) {
   if (!profil) return [];
   const out = [], pays = paysProfil(profil);
   if (pays) {
@@ -271,9 +292,9 @@ export function comparer(g, f, profil) {
   // Tes études : un master déjà obtenu, et son année, comparés aux conditions lues.
   const txt = [profil.role, profil.resume, profil.experience, profil.etudes, ...(profil.notes || [])].filter(Boolean).join('. '), lus = [...f.conditions, ...f.attention].map(x => plat(x.texte));
   const master = /(?<![\p{L}])(?:master ?2|m2|titulaire d.un master|(?:dipl[ôo]me|obtenu|j.ai)[^.]{0,30}master|master[^.]{0,60}(?:obtenu|dipl[ôo]m))/iu.exec(txt), annee = master ? +(/(20\d\d)/.exec(txt.slice(Math.max(0, master.index - 60), master.index + 120))?.[1] || 0) : 0;
-  if (master && lus.some(t => /(?:deja|already)[^.]{0,40}master/.test(t) && /exclu|pas|not|ne /.test(t))) out.push({ texte: 'Tu as déjà un master : cette page écarte ceux qui en ont un.', bon: false });
+  if (master && lus.some(t => /(?:deja|already)[^.]{0,40}master/.test(t) && ECARTE.test(t) && !/(?:pas|not) (?:obligatoire|necessaire|requis|exige|besoin|required|necessary)|il faut (?:deja )?(?:avoir|etre)/.test(t))) out.push({ texte: 'Tu as déjà un master : cette page écarte ceux qui en ont un.', bon: false });
   const duree = lus.map(t => /diplom|degree/.test(t) && /(\d+|deux|trois|quatre|cinq|six|dix) ans (?:au plus|maximum)|moins de (\d+|deux|trois|quatre|cinq|six|dix) ans/.exec(t)).find(Boolean);
-  if (annee && duree) { const x = duree[1] || duree[2], n = +x || { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, dix: 10 }[x], ok = new Date().getFullYear() + 1 - annee <= n; out.push({ texte: `Ton diplôme de ${annee} ${ok ? 'entre dans' : 'dépasse'} la limite de ${n} ans.`, bon: ok }); }
+  if (annee && duree) { const x = duree[1] || duree[2], n = +x || { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, dix: 10 }[x], ok = maintenant.getFullYear() + 1 - annee <= n; out.push({ texte: `Ton diplôme de ${annee} ${ok ? 'entre dans' : 'dépasse'} la limite de ${n} ans.`, bon: ok }); }
   const moi = domainesDe([profil.role, ...(profil.metiers || []), ...(profil.competences || [])].join(' ')).concat((profil.metiers || []).includes('dev') ? ['informatique'] : []);
   const page = domainesDe([f.nom, ...g.flatMap(b => (b.liste ? [] : [...b.page.parNom.keys(), ...b.page.passages]))].join(' '));
   const commun = moi.find(d => page.includes(d)); if (commun) out.push({ texte: `Ton domaine (${commun}) est cité sur la page.`, bon: true });
@@ -319,7 +340,7 @@ export function dossierSain(d) {
     const u = url(f?.lien?.url), nom = court(f?.nom, 110); if (!u || !nom) return null;
     const o = { id: String(f.id || '').replace(/[^\w-]/g, '').slice(0, 80), nom, lieu: f.lieu ? court(f.lieu, 40) : undefined, statut: STATUTS.includes(f.statut) ? f.statut : undefined, statutTexte: f.statutTexte ? court(f.statutTexte, 160) : undefined,
       jours: Number.isInteger(f.jours) && f.jours >= 0 ? f.jours : undefined, meilleur: f.meilleur ? true : undefined, montant: fait(f.montant), conditions: faits(f.conditions, 4), pourToi: (Array.isArray(f.pourToi) ? f.pourToi : []).slice(0, 3).map(x => ({ texte: court(x?.texte, 160), bon: x?.bon === true })).filter(x => x.texte),
-      attention: faits(f.attention, 3), faire: fait(f.faire), points: faits(f.points, 4), lien: { url: u, site: court(f.lien.site || nomSite(u), 60), titre: court(f.lien.titre || nom, 140), ...(f.lien.officiel ? { officiel: true } : {}) }, image: imageSure(f.image) || undefined, sources: (Array.isArray(f.sources) ? f.sources : []).filter(n => ns.has(n)).slice(0, 12) };
+      attention: faits(f.attention, 3), faire: fait(f.faire), points: faits(f.points, 4), lien: { url: u, site: court(f.lien.site || nomSite(u), 60), titre: court(f.lien.titre || nom, 140), ...(f.lien.selon && !f.lien.officiel ? { selon: court(f.lien.selon, 60) } : {}), ...(f.lien.officiel ? { officiel: true } : {}) }, image: imageSure(f.image) || undefined, sources: (Array.isArray(f.sources) ? f.sources : []).filter(n => ns.has(n)).slice(0, 12) };
     return JSON.parse(JSON.stringify(o));
   };
   return { v: 1, sujet: court(d.sujet, 120), date: court(d.date, 40), genre: d.genre === 'general' ? 'general' : 'ouverture', etat: ['en-cours', 'arrete'].includes(d.etat) ? d.etat : 'fini',

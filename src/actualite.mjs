@@ -118,7 +118,7 @@ export function typeDeQuestion(texte, { maintenant = new Date() } = {}) {
   const t = sansAppel(texte).trim();
   if (t.length < 4 || t.length > 600) return null;
   // « Montre-moi les concours ouverts » : montrer, c'est chercher, quand il s'agit de ce qui est ouvert dans le monde.
-  const montrer = /^\s*(?:montre|affiche|liste)(?![\p{L}])/iu.test(t) && ETAT.test(t) && !OBJET_PC.test(t);
+  const montrer = /^\s*(?:montre|affiche|liste)(?![\p{L}])/iu.test(t) && ETAT.test(t) && !OBJET_PC.test(t) && !/^\s*\p{L}+(?:[- ]moi)?\s+(?:l[ea]s?|toutes les|tous les)?\s*(?:applications|projets|connexions|comptes|programmes)(?![\p{L}])/iu.test(t);
   if ((ORDRE.test(t) && !montrer) || A_MOI.test(t) || PERSO.test(t) || SUR_MON_PC.test(t) || parleDeLeo(t)) return null;
   if (BAVARDAGE.test(t)) return null;
   // « qu'est-ce que tu as fait récemment ? », « dernière version de Léo ? » : une question sur Léo, pas sur le monde.

@@ -293,8 +293,8 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     const R = await import('./recherche.mjs'), quand = maintenant || new Date(), temps = {};
     // Ce qui est ouvert (bourses, concours, appels…) : une recherche en plusieurs tours et un dossier classé (approfondie.mjs).
     // chercherValable donné (tests, autre usage) : la recherche courte d'avant.
-    if (!chercherValable && !repli && (demandeOuverture(message) || demandeOuverture(sujet))) {
-      const Ap = await import('./approfondie.mjs');
+    let Ap;
+    if (!chercherValable && !repli && (demandeOuverture(message) || demandeOuverture(sujet)) && (Ap = await import('./approfondie.mjs')).demandeAppel(`${message} ${sujet}`)) {
       return Ap.repondreApprofondi({ message: M.masquer(message), sujet, ouverture: true, masquer: M.masquer, ...(maintenant ? { maintenant } : {}), ...(verifier ? { verifier } : {}), ...(redigerDonne ? { rediger: redigerDonne } : {}) });
     }
     chercherValable ??= async (q, o = {}) => R.rechercheValable(q, { ...o, maintenant: quand });

@@ -576,7 +576,7 @@ async function brancherSearxng(adresse) {
   return { texte: `C’est branché : je cherche maintenant avec ton SearXNG (${base}). S’il ne répond pas, je reprends les moteurs gratuits.`, humeur: 'joie' };
 }
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
-const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w]{8,})(?![\w-])`;
+const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w-]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 // sansCartes : pour un appel qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
@@ -801,7 +801,9 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   // « branche la recherche Ollama », « ma clé recherche ollama … » : un moteur de recherche gratuit fait pour les assistants.
   {
     const cle = /^\s*(?:voici\s+)?ma\s+cl[ée]\s+(?:de\s+)?recherche\s+ollama\s*:?\s*([\w.-]{16,200})\s*$/iu.exec(brut)?.[1];
-    if (cle) return brancherRechercheOllama(cle);
+    // La clé d'Ollama a la même forme que celle de Z.ai : dès que tu dis « ollama », elle ne va chez personne d'autre.
+    const forme = /ollama/i.test(brut) && !/z\.?ai|glm|zhipu/i.test(brut) ? /(?<![\w-])[a-f0-9]{32}\.[\w-]{8,}/i.exec(brut)?.[0] : null;
+    if (cle || forme) return brancherRechercheOllama(cle || forme);
     if (/^\s*(?:branche|connecte|active)(?:[- ]moi)?\s+(?:la\s+)?recherche\s+(?:web\s+)?(?:d.)?ollama\s*[.!]?\s*$/iu.test(brut)) return {
       texte: 'La recherche web d’Ollama est faite pour les assistants : elle ne me prend pas pour un robot. Elle est gratuite avec un compte Ollama gratuit. Trois étapes, c’est toi qui les fais :\n\n1. Ouvre la page des clés d’Ollama (bouton ci-dessous) et connecte-toi.\n2. Crée une clé et copie-la.\n3. Écris-moi : « ma clé recherche ollama » suivi de ta clé.\n\nTa clé reste sur ton PC. Ollama recevra les mots de mes recherches, jamais ton profil.',
       bouton: { label: 'Ouvrir mes clés Ollama', url: 'https://ollama.com/settings/keys' }, humeur: 'explique' };
@@ -922,11 +924,11 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       const l = messages(), k = l.findLastIndex(x => x.dossier);
       if (k >= 0) { const r = await Ap.refaireAvis(l[k].dossier, [...l.slice(0, k)].reverse().find(x => x.qui === 'moi')?.texte, Ap.lireOu(refaire[1])); if (r) return r; }
     }
-    const demande = Ap.demandeApprofondie(brut), suite = !demande && dernier?.dossier && Ap.estSuite(brut);
+    const piste = dernier?.dossier ? Ap.pisteDemandee(brut, dernier.dossier) : null, demande = piste || Ap.demandeApprofondie(brut), suite = !demande && dernier?.dossier && Ap.estSuite(brut);
     if ((demande || suite) && !/sur mon (?:pc|ordi)|mes (?:fichiers|documents|dossiers)/i.test(brut)) {
-      const avant = Ap.sujetAvant(messages()), sujet = demande ? Ap.sujetApprofondi(brut) || avant.sujet : Ap.avecContexte(brut, avant.sujet);
+      const avant = Ap.sujetAvant(messages()), sujet = piste || (demande ? Ap.sujetApprofondi(brut) || avant.sujet : Ap.avecContexte(brut, avant.sujet));
       if (!sujet) return { texte: 'Sur quel sujet veux-tu une recherche approfondie ? Dis par exemple : « recherche approfondie sur les bourses de master en Belgique ».', humeur: 'question' };
-      return Ap.repondreApprofondi({ message: demande && !Ap.sujetApprofondi(brut) ? sujet : brut, sujet, masquer: (await import('./memoire.mjs')).masquer, ...(suite && avant.dossier ? { ouverture: avant.dossier.genre === 'ouverture' } : {}) });
+      return Ap.repondreApprofondi({ message: piste || (demande && !Ap.sujetApprofondi(brut)) ? sujet : brut, sujet, masquer: (await import('./memoire.mjs')).masquer, ...(suite && avant.dossier ? { ouverture: avant.dossier.genre === 'ouverture' } : {}) });
     }
   }
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
@@ -1337,7 +1339,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // Actualité : le sujet seul part au moteur (sans « quoi de neuf », « ces derniers temps »), 5 pages lues et datées.
     etape('web', actu ? 'Je cherche l’actualité sur le web…' : valable ? 'Je cherche ce qui est ouvert ou valable aujourd’hui…' : 'Je cherche sur le web…');
     const surValable = async sujet => rechercheValable((await import('./memoire.mjs')).masquer(sujet), { langue: langue(t), ouverture: demandeOuverture(t) });
-    if (valable && demandeOuverture(t)) return (await import('./approfondie.mjs')).repondreApprofondi({ message: requete, sujet: requeteValable(t), ouverture: true, masquer: (await import('./memoire.mjs')).masquer });
+    const Ap = await import('./approfondie.mjs');
+    if (valable && demandeOuverture(t) && Ap.demandeAppel(t)) return Ap.repondreApprofondi({ message: requete, sujet: requeteValable(t), ouverture: true, masquer: (await import('./memoire.mjs')).masquer });
     let r = valable ? await surValable(requeteValable(t)) : actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t)), { langue: langue(t) }) : await rechercheWeb(requete);
     // Rien du dernier mois : ce qui reste vrai aujourd'hui, avec les dates, plutôt qu'un refus.
     if (actu && !r.resultats?.length && !r.horsLigne && !r.moteurEnPanne) { const v = await surValable(requeteActualite(t)); if (v.resultats?.length) r = { ...v, repli: true }; }
