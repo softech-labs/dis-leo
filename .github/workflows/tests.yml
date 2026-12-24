@@ -395,12 +395,12 @@ jobs:
           rm -rf "$tmp"
           echo 'Commande install.sh : OK'
 
-  # À la main seulement : le vrai Ollama, installé puis fermé, avec le modèle de Leonel. Rien ne quitte la machine de GitHub.
+  # À la main seulement : le vrai Ollama, installé puis fermé, avec le petit modèle conseillé. Rien ne quitte la machine de GitHub.
   ollama:
     name: Vrai Ollama · Windows
     if: inputs.ollama == true
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -417,7 +417,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Telechargement en echec.' }
           $s = Get-AuthenticodeSignature $f
           if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Ollama') { throw "Signature : $($s.Status) $($s.SignerCertificate.Subject)" }
-          Start-Process $f -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          # Pas de -Wait : il attendrait aussi l appli Ollama, que l installateur ouvre a la fin.
+          $p = Start-Process $f -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'Installateur bloque.' }
           $o = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
           & $o --version
           & $o pull qwen3:4b 2>&1 | Select-Object -Last 1
