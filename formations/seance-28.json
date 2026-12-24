@@ -1,0 +1,30 @@
+{
+  "seance": 28,
+  "date": "2026-12-24",
+  "sujet": "Correction avant la séance 29 : ce qui est ouvert ou valable aujourd'hui (bourses, visas, concours, offres, horaires, lois) n'est pas une actualité ; Léo compare lui-même les dates limites avec la date du jour",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Deux questions différentes : « quoi de neuf ? » (la date de publication compte) et « qu'est-ce qui est ouvert, en vigueur ou encore possible aujourd'hui ? » (la date limite compte, une page de six mois peut être la bonne).",
+        "Pour ce qui est ouvert, chercher le sujet, puis le sujet avec « date limite » et l'année visée, puis « site officiel ». Ouvrir les pages, pas seulement les titres.",
+        "Dire pour chaque chose : ouvert, pas encore ouvert, fermé ou à confirmer, avec la date limite et le lien. Sans date limite, c'est « à confirmer », jamais « ouvert ».",
+        "Un site qui refuse les robots n'est pas « rien » : dire son nom, ce que le moteur en dit, et que la page n'a pas été ouverte."
+      ],
+      "piege": "Croire le titre : une page « Appel à candidatures ouvert » peut avoir une date limite passée depuis un an. La date gagne toujours sur le mot « ouvert ».",
+      "exemple": "« Quelles bourses sont ouvertes actuellement en Belgique ? » → « Au 24 décembre, 3 bourses sont ouvertes, la première jusqu'au 15 janvier [1]. Fermé : … depuis le 19 septembre 2025 [2]. À ouvrir toi-même : … »"
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Tester une règle de compréhension avec des sujets jamais vus (visa, concours, loi, musée) et en anglais, pas seulement avec la phrase qui a échoué.",
+        "Tester les pièges de dates : dernier jour, date passée, ouverture dans le futur, page qui se contredit, date sans année.",
+        "Faire répondre au faux cerveau une date inventée ou un « ouvert » faux : Léo doit jeter sa réponse et écrire la liste lui-même."
+      ],
+      "piege": "Un test qui ne vérifie que « une réponse arrive » : vérifier aussi que rien de fermé n'est annoncé ouvert.",
+      "exemple": "Cerveau simulé : « ouverte jusqu'au 3 mars 2027 [1] » alors qu'aucune page ne donne cette date → la réponse gardée est la liste de Léo."
+    }
+  ]
+}
