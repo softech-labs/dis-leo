@@ -695,8 +695,11 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
   let rc = null;
   if (!rm && !sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { if (estArret(e)) throw e; noterErreur('conversation', e); } }
+  // L'entraîneur (entraineur/entraineur.mjs) : politesses retirées, mots précisés, correction comprise, puis réponse jugée.
+  let En = null, lu = null, dernier = [];
+  if (!rm && !rc) { try { En = await import('./entraineur/entraineur.mjs'); dernier = S.lireSession(id).messages.slice(-12); lu = En.avant(message, { dernier, attend: S.conversation(id).attendCorrection }); if (S.conversation(id).attendCorrection) S.majConversation(id, { attendCorrection: null }); } catch (e) { lu = null; noterErreur('entraineur', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
-  const d = rc || rm ? null : M.detecterLecon(message);
+  const d = rc || rm || lu?.reponse || lu?.lecon ? null : M.detecterLecon(lu?.message ?? message);
   let r;
   if (rm) r = rm;
   else if (rc) r = rc;
@@ -704,7 +707,8 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
   } else {
-    r = await repondreBrut(message, { id, sansCartes });
+    r = lu?.reponse || await repondreBrut(lu?.message ?? message, { id, sansCartes, but: lu?.but });
+    if (En && lu) { try { r = En.apres({ message, r, lu, dernier }); if (r.attendCorrection) { S.majConversation(id, { attendCorrection: r.attendCorrection }); const { attendCorrection, ...reste } = r; r = reste; } } catch (e) { noterErreur('entraineur', e); } }
     if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
   }
   // Relecture gratuite de chaque réponse avant l'envoi (bouts de code, trous, clé secrète…).
@@ -753,9 +757,25 @@ async function lancerActionChoisie(idAction, message, chemin) {
   const r = await ACTIONS[a.id](message, chemin);
   return { ...r, comprisPar: 'cerveau', action: a.id };
 }
+// Un but reconnu par l'entraîneur (entraineur/buts.mjs) → la réponse de Léo. Une carte reste une carte : rien n'est validé ici.
+async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
+  const { BUTS } = await import('./entraineur/buts.mjs'), b = BUTS[but];
+  if (!b || but === 'question') return null;
+  if (b.dit) return { texte: b.dit, humeur: 'explique', appris: but };
+  if (b.demande) return Routeur.estPhraseExacte(texte) ? null : { texte: `Tu veux que ${b.demande} ?`, choix: [b.phrase], relance: b.phrase, humeur: 'question', appris: but };
+  if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes }); return { ...r, appris: but }; }
+  if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes }), appris: but };
+  const action = b.action === 1 ? but : b.action; if (!ACTIONS[action]) return null;
+  // « ne supprime surtout pas mes mails » : une négation ne lance rien, Léo demande.
+  if (Routeur.actionCerveau(action) && /(?<![\p{L}])(?:ne|n['’]|surtout pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:supprime|trie|range|touche|efface|d[ée]place|enl[eè]ve|cherche)/iu.test(texte)) return null;
+  const phrase = Routeur.actionCerveau(action)?.phrase, deja = Routeur.estPhraseExacte(texte) ? null : Routeur.dejaFait(action);
+  if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [phrase], relance: phrase, humeur: 'question', dejaFait: deja };
+  const r = await ACTIONS[action](texte, chemin);
+  return { ...r, appris: but, ...(dire && phrase && !['capacites'].includes(but) ? { texte: `J’ai compris : « ${phrase} ». ${r.texte}` } : {}) };
+}
 // apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
-async function repondreBrut(message, { id, sansCartes = false } = {}) {
+async function repondreBrut(message, { id, sansCartes = false, but = null } = {}) {
   message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
@@ -792,6 +812,8 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
   if (compteVole(brut)) return { ...AIDE_VICTIME };
+  // Tu as déjà appris à Léo ce que cette phrase veut dire (entraineur) : les garde-fous ci-dessus sont passés avant.
+  if (but) { const rb = await lancerBut(but, brut, { id, sansCartes, chemin }); if (rb) return rb; }
   // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
   {
     // Toute la phrase doit être la commande : « comment installer le moteur searxng https://… ? » reste une question.
@@ -945,6 +967,11 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
       apres = 'regle'; texteRouteur = libre.texte || ''; // « commande » : les règles de Léo, sans redemander au cerveau
     } else if (libre && !libre.vide) return { ...libre, comprisPar: 'cerveau' };
     else apres = libre ? 'vide' : 'panne';
+  }
+  // Sans cerveau : « Je suis cuisinier à Douala. Range mes fichiers » → Léo lit la phrase qui demande (« Range mes fichiers »).
+  if (apres === null && !modeRecherche) {
+    const En = await import('./entraineur/entraineur.mjs'), coeur = En.actif() ? En.noyau(brut) : brut;
+    if (coeur !== brut && !await cerveauDispo()) return repondreBrut(coeur, { id, sansCartes });
   }
   // Le cerveau a déjà été appelé pour ce message (réponse, panne ou rien d'utile) : on ne le rappelle pas.
   const sansRelance = apres !== null;
@@ -1316,6 +1343,13 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Ce qui est ouvert ou valable aujourd'hui (« quelles bourses sont ouvertes actuellement ? ») aussi, mais sans jeter les pages plus anciennes.
   let type = typeDeQuestion(t);
   if (type === 'valable' && Routeur.actionAvantValable(c, t)) type = null; // « trouve-moi un stage ouvert à Douala » : son action emploi
+  // Sans cerveau (ou s'il ne répond pas) : le tri appris reconnaît ta demande dite autrement ou avec des fautes,
+  // après toutes les règles exactes de Léo, et seulement s'il est plus sûr que le trieur de mots.
+  if ((apres === null || apres === 'panne') && !type && !enRecherche && !Routeur.estCommandeSure(t, { chemin })) {
+    const v = (await import('./entraineur/entraineur.mjs')).butAppris(t, c);
+    const rb = v && !(v.but === c.meilleure.id && c.certitude !== 'faible') && await lancerBut(v.but, t, { id, sansCartes, chemin, dire: v.sur < 0.85 });
+    if (rb) return rb;
+  }
   const actu = type === 'nouvelles', valable = type === 'valable';
   if (enRecherche || type || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);

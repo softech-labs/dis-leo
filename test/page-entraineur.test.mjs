@@ -252,9 +252,9 @@ test('page injoignable, ou réponse illisible : une phrase et « Réessayer »',
 
 test('page vide : des phrases simples, jamais « undefined » ni « NaN »', async () => {
   const { z } = await page({ '': () => ({ erreurs: [] }) });
-  for (const t of ['Je n’ai pas encore passé d’examen.', 'Rien pour l’instant.', 'Je n’ai pas encore de leçon.', 'Rien à relire.', 'Accepte d’abord quelques exemples']) assert.ok(z.textContent.includes(t), t);
+  for (const t of ['Je n’ai pas encore passé d’examen.', 'Rien pour l’instant.', 'Je n’ai pas encore de leçon.', 'Rien à relire.', 'Rien ne part sans toi']) assert.ok(z.textContent.includes(t), t);
   assert.ok(!/undefined|NaN|null|Infinity|\[object/.test(z.textContent));
-  assert.ok(z.bouton('Préparer mes exemples').disabled && z.bouton('Ouvrir l’atelier gratuit').disabled);
+  assert.throws(() => z.bouton('Préparer mes exemples'), /absent/, 'pas de bouton qui ne mène nulle part');
 });
 
 test('page : du HTML dans les données reste du texte, un lien piégé est refusé', async () => {

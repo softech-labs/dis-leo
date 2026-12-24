@@ -209,6 +209,8 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   let arreterVitrine = () => {};
   const auTravail = () => {
     if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
+    // L'entraîneur relit une seule fois tes discussions récentes pour noter ce qui avait raté (sur ton PC, 5 s après le démarrage).
+    if (routines) setTimeout(() => import('./entraineur/entraineur.mjs').then(e => e.rattraper()).catch(e => noterErreur('entraineur', e)), 5000).unref();
     // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
     if (avecVitrine) arreterVitrine = vitrine.demarrerVitrine();
   };

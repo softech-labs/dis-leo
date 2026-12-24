@@ -37,7 +37,7 @@ export const FONCTIONS = [
   { id: 'cerveau', veut: 'savoir quelle intelligence l’assistant utilise ou lui en donner une meilleure', nom: 'Brancher un cerveau', but: 'cerveau', technique: true, ok: /cerveau|OpenRouter|Ollama/i, phrases: [
     'comment te rendre plus intelligent', 'branche un cerveau gratuit', 'quelle ia tu utilises', 'je veux utiliser ollama', 'c’est quoi le meilleur cerveau pour toi', 'tu marches avec quelle intelligence artificielle'] },
   { id: 'zapier', veut: 'relier l’assistant à Zapier', nom: 'Zapier', but: 'zapier', technique: true, ok: /zapier/i, phrases: ['branche zapier', 'connecte-toi à zapier', 'zapier ça sert à quoi avec toi'] },
-  { id: 'aide', veut: 'savoir ce que l’assistant sait faire', nom: 'Savoir ce que Léo sait faire', but: 'capacites', ok: /base|je peux|sais|trier/i, phrases: [
+  { id: 'aide', veut: 'savoir ce que l’assistant sait faire', nom: 'Savoir ce que Léo sait faire', but: 'capacites', ok: /Ma base|Je trie tes mails|je sais faire/i, phrases: [
     'tu sais faire quoi', 'tu sers à quoi', 'comment tu peux m’aider', 'je débute, montre-moi ce que tu fais', 'c’est quoi dis léo', 'à quoi tu me sers au quotidien'] },
   { id: 'atelier', veut: 'tester un serveur MCP ou une skill', nom: 'Tester un outil ou une skill', but: 'atelier', technique: true, ok: /MCP|skill|test/i, phrases: ['comment tester un mcp', 'vérifie cette skill avant que je l’installe', 'je veux essayer un serveur mcp'] },
   { id: 'navigateur', veut: 'choisir le navigateur internet que l’assistant utilise', nom: 'Choix du navigateur', but: 'navigateur', ok: /navigateur/i, phrases: ['quel navigateur tu utilises', 'ouvre tes pages dans firefox', 'je préfère que tu utilises chrome'] },

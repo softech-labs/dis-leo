@@ -94,6 +94,14 @@ You get an ordered file: best lead first, then open, opening soon, to confirm, c
 
 DuckDuckGo often blocks assistants. Léo asks gently, stops for 10 minutes when refused, and tells you. For a sturdier search with nothing to install, say "branche la recherche Ollama" (free with a free Ollama account; the key stays on your PC).
 
+## Léo learns from its mistakes
+
+Nothing to set up. If Léo gets it wrong, tell it the way you would tell a person: "that's not right", or "no, I mean study grants". It starts again right away and remembers. Under each answer, **Good answer** and **Not right** do the same.
+
+**Settings › Léo's progress** shows what it missed, what it learned and its exam score, before and now. A lesson that makes it understand less is dropped. Everything stays on your PC; a web page or a document never teaches it anything.
+
+For developers: `npm run foule -- --personnes 1000` has simulated people ask the real Léo about every feature and writes a report; `npm run entrainer` rebuilds its learned intent sorter from `src/entraineur/phrases.json`.
+
 ## For developers
 
 ### Getting started

@@ -51,6 +51,22 @@ export async function router(req, u, json, corps, brut = null) {
       if (m === 'POST' && id === 'lecon') { const { texte } = await corps(req); return json(200, M.ajouterLecon(texte, { source: 'toi' })); }
       if (m === 'DELETE' && id === 'lecon') return json(200, M.oublierLecon(action) || { erreur: 'Introuvable' });
     }
+    // ---------- L'entraîneur (entraineur/entraineur.mjs) : les pouces du chat et la page « Progrès de Léo » ----------
+    if (zone === 'entraineur') {
+      const E = await import('./entraineur/entraineur.mjs');
+      if (!id && m === 'GET') { await E.rattraper(); return json(200, E.etat()); }
+      if (m === 'POST') {
+        const b = (await corps(req)) || {};
+        if (id === 'avis') {
+          // La réponse jugée est relue dans la discussion (jamais prise dans la page) : on sait si elle vient du web ou d'un document.
+          let reponse = null;
+          if (b.note === 'bien' && b.session) { try { const l = (await import('./sessions.mjs')).lireSession(String(b.session)).messages, k = l.findLastIndex(x => x.qui === 'moi' && x.texte.trim() === String(b.question || '').trim()); if (k >= 0 && l[k + 1]?.qui === 'lion') reponse = l[k + 1]; } catch { /* discussion effacée */ } }
+          return json(200, E.avis(b, { reponse }));
+        }
+        if (id === 'examen') { E.noterExamen('Examen repassé'); return json(200, E.etat()); }
+        if (['erreur', 'lecon', 'exemple', 'pause'].includes(id)) return json(200, E.decider(id, b));
+      }
+    }
     // ---------- Skills ----------
     if (zone === 'skills') {
       const K = await import('./skills.mjs');

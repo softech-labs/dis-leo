@@ -39,3 +39,56 @@ jobs:
       - run: node eval/foule/ecrire-questions.mjs --nombre 184 --minutes 50 --graine ${{ matrix.graine }} --nemotron 200 --sortie questions.json
       - run: |
           echo '===JSON'; cat questions.json; echo '===FIN'
+
+  # La soirée du 24 décembre rejouée : Léo se trompe, on le corrige, il s'en souvient.
+  soiree:
+    if: contains(github.event.head_commit.message, '[soiree]') || inputs.quoi == 'foule'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - &ollama
+        name: Ollama et qwen3:4b
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
+          $dossier = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $dossier -Force
+          Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 5
+          & (Join-Path $dossier 'ollama.exe') pull qwen3:4b 2>&1 | Select-Object -Last 1
+          & (Join-Path $dossier 'ollama.exe') list
+      - shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node scripts/essai-entraineur.mjs
+
+  # La foule avec un vrai cerveau : les mêmes personnes et les mêmes questions, sans puis avec l'entraîneur.
+  foule:
+    if: contains(github.event.head_commit.message, '[foule]') || inputs.quoi == 'foule'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+        lecons: ['', '--sans-lecons']
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - *ollama
+      - shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node eval/foule/foule.mjs --vrai --ecrites --part ${{ matrix.part }}/4 --minutes 95 ${{ matrix.lecons }} --resultat foule.json
+          echo '===JSON'; Get-Content foule.json -Raw -Encoding utf8; echo '===FIN'

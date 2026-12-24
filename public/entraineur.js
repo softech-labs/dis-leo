@@ -373,6 +373,8 @@
         jauge.setAttribute('aria-hidden', 'true');
         jauge.append(i);
         haut.append(h('p', '', vises ? `${pluriel(acceptes, 'exemple accepté', 'exemples acceptés')} sur ${vises} conseillés` : pluriel(acceptes, 'exemple accepté', 'exemples acceptés')), jauge);
+        // Le serveur ne parle pas encore de cerveau à entraîner : on montre où on en est, sans bouton qui ne mène nulle part.
+        if (!b.etat) return [h('p', 'ent-doux', `Quand j’en aurai ${vises || 50}, je te proposerai d’entraîner mon cerveau avec, gratuitement. Rien ne part sans toi.`), haut];
         const etape = (titre, aide, geste) => { const li = h('li'), t = h('div', 'ent-txt'); t.append(h('b', '', titre), h('p', 'ent-doux', aide)); li.append(t, geste); return li; };
         const preparer = bouton(assez && !fichier ? 'vert' : '', 'Préparer mes exemples', () => agir('cerveau', preparer, '/fichier', {}, {
           attente: 'Je prépare tes exemples…', reussi: r => (nombre(r.nombre) ? `C’est prêt : ${pluriel(nombre(r.nombre), 'exemple rangé', 'exemples rangés')} dans ton dossier Téléchargements.` : 'C’est prêt, dans ton dossier Téléchargements.'),

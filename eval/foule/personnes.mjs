@@ -25,7 +25,7 @@ function faute(t, r) { // une ou deux fautes de frappe dans des mots assez longs
     m[i] = g < .35 ? x.slice(0, j) + x[j + 1] + x[j] + x.slice(j + 2) : g < .65 ? x.slice(0, j) + x.slice(j + 1) : g < .85 ? x.slice(0, j) + x[j] + x.slice(j) : x.replace(/ai/, 'é').replace(/s$/, ''); }
   return m.join(' ');
 }
-const vouvoyer = t => t.replace(/-moi\b/g, 'z-moi').replace(/\btu peux\b/gi, 'pouvez-vous').replace(/\btu sais\b/gi, 'vous savez').replace(/\btu utilises\b/gi, 'vous utilisez').replace(/\bton\b/g, 'votre').replace(/ezz-moi/g, 'ez-moi');
+const vouvoyer = t => t.replace(/\b([ée])cris-moi\b/giu, '$1crivez-moi').replace(/([\p{L}]+?)(?:e|s)?-moi\b/gu, (_, v) => `${v.replace(/ez$/, '')}ez-moi`).replace(/\btu peux\b/gi, 'pouvez-vous').replace(/\btu sais\b/gi, 'vous savez').replace(/\btu utilises\b/gi, 'vous utilisez').replace(/\bton\b/g, 'votre');
 // La phrase telle que CETTE personne la tape.
 export function ecrire(phrase, p, r) {
   let t = phrase.replace(/\{(\w+)\}/g, (_, k) => p[k] || '');
