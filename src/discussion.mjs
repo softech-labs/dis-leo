@@ -844,6 +844,8 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const cx = /^(connecte|lance|ouvre|d[ée]marre|configure|branche)\s+(claude(?: code)?|codex|gemini(?: cli)?|ollama)\b/i.exec(t);
     if (cx) {
       const V = await import('./verif.mjs'); const q = /claude/i.test(cx[2]) ? 'claude' : /codex/i.test(cx[2]) ? 'codex' : /gemini/i.test(cx[2]) ? 'gemini' : 'ollama';
+      // Ollama s'ouvre tout seul, sans fenêtre noire à garder ; la fenêtre reste le secours.
+      if (q === 'ollama' && await (await import('./cerveau-pc.mjs')).reveillerOllama({ force: true }).catch(e => { if (estArret(e)) throw e; }) === 'allume') return { texte: 'Ollama est ouvert sur ton PC. Tu peux reposer ta question.', humeur: 'joie' };
       try { const nom = await V.ouvrirTerminal(q);
         const aide = { claude: 'Dans la fenêtre noire : choisis le thème, puis « Se connecter avec un compte Claude ». Ton navigateur s’ouvre : valide, reviens, c’est fini. Tape /exit pour fermer.', codex: 'Ton navigateur s’ouvre sur la page de connexion ChatGPT : connecte-toi, c’est fini.', gemini: 'Choisis « Se connecter avec Google » et valide dans le navigateur.', ollama: 'Laisse cette fenêtre ouverte : tant qu’elle tourne, ton IA locale est allumée.' }[q];
         return { texte: `J’ai ouvert un terminal pour ${nom}.\n${aide}\nQuand c’est fait, dis « vérifie mes cerveaux ».`, humeur: 'explique' }; }

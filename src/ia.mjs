@@ -5,6 +5,7 @@
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
 import { noterErreur, estErreurReseau } from './journal.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
 
 // Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
@@ -142,6 +143,11 @@ const echec = (status, raison, coupe = false) => ({ ok: false, status, enFlux: t
 // Attentes du flux : 2 minutes pour le 1er morceau (un cerveau local qui se charge), 60 s de silence au plus ensuite,
 // 5 minutes en tout.
 export const FLUX_PREMIER_MS = 120_000, FLUX_SILENCE_MS = 60_000, FLUX_TOTAL_MS = 300_000;
+// Un document reste sur ton PC : aucun cerveau en ligne ne prend le relais si celui du PC est lent. Alors on l'attend plus
+// longtemps (près de 5 minutes pour le 1er mot, 10 minutes en tout ; « Arrêter » marche toujours). Seulement dans avecPatience().
+export const FLUX_PATIENT = { premier: 290_000, silence: 120_000, total: 600_000 };
+const patient = new AsyncLocalStorage();
+export const avecPatience = fn => patient.run(true, fn);
 
 // Comme appeler(), mais le texte arrive au fil de l'eau : surMorceau(texte) pour chaque bout reçu.
 // signal : annule tout (la page s'est fermée). Renvoie le même résultat final qu'appeler() (r.ok, r.json(), r.text()).
@@ -149,7 +155,7 @@ export const FLUX_PREMIER_MS = 120_000, FLUX_SILENCE_MS = 60_000, FLUX_TOTAL_MS 
 // un appel normal et le texte entier part en un seul morceau. Une erreur APRÈS le 1er morceau : r.ok = false, r.coupe = true
 // (rediger réessaie une fois ce cerveau sans flux, puis passe au suivant ; la page efface ce qui était affiché).
 export async function appelerFlux(m, consigne, { signal, surMorceau = () => {}, delais = {} } = {}) {
-  const { premier = FLUX_PREMIER_MS, silence = FLUX_SILENCE_MS, total = FLUX_TOTAL_MS } = delais;
+  const { premier = FLUX_PREMIER_MS, silence = FLUX_SILENCE_MS, total = FLUX_TOTAL_MS } = { ...(patient.getStore() && !m?.enLigne ? FLUX_PATIENT : {}), ...delais };
   const ctrl = new AbortController();
   const couper = () => ctrl.abort(signal?.reason);
   if (signal?.aborted) couper(); else signal?.addEventListener('abort', couper, { once: true });
@@ -315,10 +321,9 @@ export function moteurEnLigne(tache) { return cerveauxEnLigne(tache)[0] || null;
 export async function cerveau(tache) {
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return null;
-  const local = await moteurLocal();
   const ligne = moteurEnLigne(tache);
-  if (ia.priorite === 'en-ligne' && ligne) return ligne;
-  return local || ligne;
+  if (ia.priorite === 'en-ligne' && ligne) return ligne; // pas la peine d'attendre le cerveau du PC
+  return (await moteurLocal()) || ligne;
 }
 
 // Ce que Léo sait utiliser en ligne, et ce qui doit rester sur ta machine.
@@ -372,19 +377,39 @@ export function adresseOllama(hote = process.env.OLLAMA_HOST) {
   } catch { /* adresse illisible : celle par défaut */ }
   return defaut;
 }
+// OLLAMA_HOST vide, ou qui vise ce PC : la commande « ollama » parle bien à l'Ollama d'ici.
+export function ollamaSurCePc(hote = process.env.OLLAMA_HOST) {
+  const h = String(hote || '').trim(); if (!h) return true;
+  try { return ['0.0.0.0', '::', '127.0.0.1', 'localhost', '::1', ''].includes(new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(h) ? h : `http://${h.startsWith(':') ? '0.0.0.0' : ''}${h}`).hostname.replace(/^\[|\]$/g, '').toLowerCase()); } catch { return false; }
+}
 const moteursConnus = () => MOTEURS.map(m => (m.nom === 'Ollama' ? { ...m, url: adresseOllama() } : m));
+
+// Combien de temps on laisse à un cerveau du PC pour dire « je suis là ». Ollama répond en général en quelques millisecondes,
+// mais bien plus lentement quand il charge un modèle ou écrit une réponse avec tout le processeur. Un programme fermé, lui,
+// refuse tout seul (jusqu'à 2 secondes sous Windows) : attendre plus longtemps ne coûte rien quand il est fermé.
+export const ATTENTE_LOCALE = 8000;
+// Ce que chaque moteur a répondu la dernière fois : 'ok', 'vide' (sans modèle), 'cloud', 'lent' (ouvert, trop occupé), 'ferme'.
+const etats = new Map();
+export const etatOllama = () => etats.get(adresseOllama()) || 'ferme';
 
 // Demande à un moteur la liste de ses modèles. null = il ne répond pas ; modeles vide = il tourne sans modèle.
 async function sonder(c, attente) {
+  const limite = AbortSignal.timeout(attente), s = await listeDe(c, attente, limite);
+  etats.set(c.url, !s ? (limite.aborted ? 'lent' : 'ferme') : s.nuage ? 'cloud' : s.modeles.length ? 'ok' : 'vide');
+  // surPlace : la liste d'Ollama dit elle-même que ce modèle est rangé sur ce PC (voir cerveau-pc.mjs).
+  return s && !s.enLigne && ranges.get(c.url)?.has(s.modele) ? { ...s, surPlace: true } : s;
+}
+const ranges = new Map(); // adresse d'Ollama → les modèles rangés sur ce PC, d'après sa dernière liste
+async function listeDe(c, attente, limite) {
   try {
-    const r = await fetch(c.url + '/models', { signal: AbortSignal.timeout(attente) });
+    const r = await fetch(c.url + '/models', { signal: limite });
     if (!r.ok) return null;
     const modeles = ((await r.json()).data || []).map(x => x.id).filter(Boolean);
     const { ia } = config();
     // Ollama propose aussi des modèles « cloud » : ils tournent chez Ollama, pas sur ton PC. Léo garde ceux du PC ;
     // s'il n'y a que du cloud (ou si tu l'as choisi), ce moteur compte comme un service en ligne.
-    let ailleurs = new Set(); // un modèle cloud peut porter un autre nom : Ollama dit lui-même où chaque modèle tourne
-    if (c.nom === 'Ollama') try { const t = await fetch(c.url.replace(/\/v1$/, '/api/tags'), { signal: AbortSignal.timeout(attente) }); if (t.ok) ailleurs = new Set(((await t.json()).models || []).filter(x => x.remote_host || x.remote_model).flatMap(x => [x.name, x.model])); } catch { /* vieil Ollama : le nom décide */ }
+    let ailleurs = new Set(); ranges.delete(c.url); // un modèle cloud peut porter un autre nom : Ollama dit lui-même où chaque modèle tourne
+    if (c.nom === 'Ollama') try { const t = await fetch(c.url.replace(/\/v1$/, '/api/tags'), { signal: AbortSignal.timeout(attente) }); if (t.ok) { const l = (await t.json()).models || []; ranges.set(c.url, new Set(l.filter(x => !x.remote_host && !x.remote_model).flatMap(x => [x.name, x.model]))); ailleurs = new Set(l.filter(x => x.remote_host || x.remote_model).flatMap(x => [x.name, x.model])); } } catch { /* vieil Ollama : le nom décide */ }
     const nuage = x => /[-:]cloud$/i.test(x) || ailleurs.has(x), ici = modeles.filter(x => !nuage(x));
     const choisi = ia.modele && (ici.find(x => x.includes(ia.modele)) || modeles.find(x => x.includes(ia.modele)));
     if (c.nom === 'Ollama' && modeles.length && (choisi ? nuage(choisi) : !ici.length)) return { ...c, nom: 'Ollama (en ligne)', modeles, modele: choisi || modeles[0], enLigne: true, nuage: true };
@@ -402,17 +427,27 @@ export async function moteursLocaux({ attente = 4000 } = {}) {
   return vus.filter(Boolean);
 }
 
-let detecte = null;
-export async function moteurLocal({ force = false, attente = 1500 } = {}) {
-  if (!force && detecte && Date.now() - detecte.t < 60_000) return detecte.m;
+let detecte = null, enCours = null, connu = null; // connu : le dernier cerveau du PC vraiment vu
+export function moteurLocal({ force = false, attente } = {}) {
+  // Trouvé : gardé une minute. Pas trouvé : gardé 15 secondes seulement (tu viens peut-être d'ouvrir Ollama).
+  if (!force && detecte && Date.now() - detecte.t < (detecte.m ? 60_000 : 15_000)) return Promise.resolve(detecte.m);
+  if (!force && enCours) return enCours; // une recherche est déjà lancée : on l'attend au lieu d'en ajouter une
+  const p = chercherLocal(attente).finally(() => { if (enCours === p) enCours = null; });
+  return (enCours = p);
+}
+async function chercherLocal(attente) {
   const { ia } = config();
+  // Les cerveaux en ligne passent en premier : celui du PC n'est qu'un secours, on ne le fait pas attendre longtemps.
+  attente ??= ia.priorite === 'en-ligne' ? 1500 : ATTENTE_LOCALE;
   const tous = moteursConnus();
   const candidats = ia.url ? [{ nom: ia.nom || 'moteur configuré', url: ia.url }, ...tous] : tous;
+  // Tous interrogés en même temps, puis pris dans l'ordre : les programmes fermés ne se font plus attendre l'un après l'autre.
+  const sondes = candidats.map(c => sonder(c, c.nom === 'Ollama' || c.url === ia.url ? attente : Math.min(attente, 3000)));
   let m = null;
-  for (const c of candidats) {
-    const s = await sonder(c, attente);
-    if (s?.modeles.length) { m = s; break; } // pas lancé, ou lancé sans modèle : suivant
-  }
+  for (const s of sondes) { const x = await s; if (x?.modeles.length) { m = x; break; } } // pas lancé, ou lancé sans modèle : suivant
+  if (m) connu = { m, t: Date.now(), modele: ia.modele };
+  // Ouvert mais trop occupé pour redonner sa liste, alors qu'on l'a vu il y a moins de 10 minutes : c'est toujours lui.
+  else if (connu && Date.now() - connu.t < 600_000 && connu.modele === ia.modele && etats.get(connu.m.url) === 'lent' && candidats.some(c => c.url === connu.m.url)) m = connu.m;
   detecte = { m, t: Date.now() };
   return m;
 }
