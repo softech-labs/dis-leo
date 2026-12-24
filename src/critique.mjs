@@ -4,6 +4,7 @@
 //  2. Pour les textes rédigés par un cerveau : s'il y a un problème, ou si le texte est long (lettre, post),
 //     le cerveau le relit et le corrige une fois. Réglage : config.ia.autocritique = auto | toujours | jamais.
 import { config, lireJson, ecrireJson } from './store.mjs';
+import { sansPensee } from './flux.mjs';
 
 const BUGS = /\b(undefined|NaN|null|\[object Object\])\b/;
 const TROUS = /\[(nom|prénom|prenom|entreprise|date|poste|ville|xxx|à compléter|a completer|insérer|inserer)[^\]]*\]|\bXXX+\b|\bTODO\b|\{\{[^}]+\}\}|<[A-Z_]{3,}>/i;
@@ -24,7 +25,7 @@ function interdits(lecons) {
 }
 
 export function verifier(texte, { francais = true, lecons = [] } = {}) {
-  let t = String(texte ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  let t = sansPensee(texte).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   const problemes = [];
   if (!t) problemes.push('réponse vide');
   if (BUGS.test(t)) problemes.push('un bout de code (« undefined », « NaN »…) apparaît dans le texte');
@@ -60,7 +61,7 @@ ${v.texte}
 ---
 Réponds UNIQUEMENT par le texte final, sans commentaire.`;
   try {
-    const corrige = String(await demander(prompt) || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    const corrige = sansPensee(await demander(prompt) || '').trim();
     // On garde la correction seulement si elle est saine : pas vide, pas tronquée, et pas pire.
     const v2 = verifier(corrige, { lecons });
     if (corrige && corrige.length > v.texte.length * .45 && v2.problemes.length <= v.problemes.length) { compter(corrige !== v.texte); return v2.texte; }

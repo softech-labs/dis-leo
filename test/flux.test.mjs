@@ -174,6 +174,122 @@ test('rediger en flux : les morceaux passent par le tamis (clé masquée), le te
   assert.equal(vus.at(-1).stream, false); assert.ok(vus.length > avant);
 });
 
+// ---------- Corrections (testeur, sécurité, relecteur) ----------
+test('tamis : un mot de passe dont le libellé est déjà parti est masqué quand même (ligne longue, « : » en fin de ligne)', () => {
+  // Ligne de plus de 1500 caractères qui finit par le libellé, puis la valeur dans le morceau suivant.
+  let tout = passer(['mot '.repeat(400) + 'mon mot de passe: ', 'Hunter2Zq!x ensuite du texte. ']).join('');
+  assert.ok(!tout.includes('Hunter2Zq!x'), tout.slice(-80));
+  assert.match(tout, /mon mot de passe: \[masqué\] ensuite du texte\./);
+  // Libellé seul sur sa ligne, valeur sur la ligne suivante.
+  tout = passer(['mot de passe :\n', ' Hunter2!x', ' et la suite. ']).join('');
+  assert.ok(!tout.includes('Hunter2!x'), tout);
+  // Même chose lettre par lettre.
+  tout = passer(lettreParLettre('Voici. mot de passe :\n Hunter2!x et la suite. Fin.')).join('');
+  assert.ok(!tout.includes('Hunter2!x'), tout);
+  // On ne coupe jamais juste après « : » ni juste après un mot-clé.
+  const s = [];
+  const t = F.tamis(x => s.push(x));
+  t.ajouter('mot '.repeat(400) + 'voici mon iban ');
+  assert.ok(!s.join('').endsWith('iban '), 'la ligne ne part pas juste après le mot-clé');
+});
+
+test('tamis : « </think> » seul (qwen3, deepseek-r1) → tout ce qui précède est jeté, même déjà envoyé (efface)', () => {
+  const s = []; let efface = 0;
+  const t = F.tamis(x => s.push(x), { effacer: () => { efface++; s.length = 0; } });
+  for (const m of ['Je réfléchis longuement. Encore un peu. ', '</th', 'ink>Voici la réponse. ', 'Fin.']) t.ajouter(m);
+  t.finir();
+  assert.equal(efface, 1);
+  assert.equal(s.join('').trim(), 'Voici la réponse. Fin.');
+  // Texte final : sansPensee enlève la réflexion, avec ou sans <think>, et un <think> jamais fermé.
+  assert.equal(F.sansPensee('caché</think>Réponse.'), 'Réponse.');
+  assert.equal(F.sansPensee('<think>a</think>B<think>c</think>D'), 'BD');
+  assert.equal(F.sansPensee('Réponse.<think>pas fini'), 'Réponse.');
+});
+
+test('tamis : un lien markdown devient son texte seul ; jamais de morceau vide ou d’espaces seules', () => {
+  assert.equal(passer(['Voir [la page](https://exemple.org/a?b=1) ici. Fin.']).join(''), 'Voir la page ici. Fin.');
+  assert.equal(passer(['Lien [ici](www.exemple.org). Fin.']).join(''), 'Lien ici. Fin.');
+  const s = passer(['Un. ', '\n', '\n', 'Deux. ', ' ', '  ']);
+  assert.ok(s.every(m => m.trim()), JSON.stringify(s));
+  assert.equal(s.join(''), 'Un. \n\nDeux.');
+});
+
+test('une seule liste de mots d’outils (flux.mjs) ; consigne : format du bloc graphique, sans chiffre inventé', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.deepEqual([...F.MOTS_OUTILS], ['CHOIX', 'MONTRER', 'CHERCHER', 'FICHE', 'ACTION']);
+  const src = readFileSync(new URL('../src/reflexion.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /CHOIX\|MONTRER\|CHERCHER\|FICHE\|ACTION/, 'reflexion.mjs ne recopie pas la liste');
+  const R = await import('../src/reflexion.mjs');
+  const c = R.consigne({ message: 'compare les prix' });
+  assert.ok(c.includes('```graphique {"type":"barres"|"courbe"|"anneau","titre":"…","unite":"…","valeurs":[{"nom":"…","valeur":12}]}```'), 'format du bloc graphique');
+  assert.match(c, /3 à 12 valeurs/); assert.match(c, /N’invente jamais de chiffre/);
+});
+
+test('rediger en flux : cerveau coupé en plein flux → réessai sans flux du même cerveau, efface puis texte en un morceau', async () => {
+  let normaux = 0;
+  plan = c => (c.stream ? { flux: ['Début de réponse. '], erreur: 'panne' } : (normaux++, { json: 'Texte complet. Fin.' }));
+  const evts = [];
+  const t = await F.avecFlux({ surMorceau: x => evts.push(['morceau', x]), surEtape: e => evts.push(['etape', e.texte]), surEfface: () => evts.push(['efface']) },
+    () => I.rediger('dis bonjour', { repli: null, critique: false, memoire: false, flux: true }));
+  assert.equal(t, 'Texte complet. Fin.');
+  assert.equal(normaux, 1, 'un seul réessai sans flux');
+  const sansEtapes = evts.filter(e => e[0] !== 'etape');
+  assert.deepEqual(sansEtapes, [['morceau', 'Début de réponse.'], ['efface'], ['morceau', 'Texte complet. Fin.']]);
+  assert.ok(evts.some(e => e[0] === 'etape' && e[1] === 'J’écris la réponse…'), 'message d’étape sans nom de moteur');
+  // Réessai vide : rien n'est envoyé (pas de morceau vide), et on passe au repli.
+  plan = c => (c.stream ? { flux: ['Début. '], erreur: 'panne' } : { json: '   ' });
+  const e2 = [];
+  const t2 = await F.avecFlux({ surMorceau: x => e2.push(x), surEfface: () => e2.push('<efface>') },
+    () => I.rediger('x', { repli: 'repli', critique: false, memoire: false, flux: true }));
+  assert.equal(t2, 'repli');
+  assert.ok(e2.every(x => String(x).trim()), JSON.stringify(e2));
+  plan = () => ({ json: 'Bonjour.' });
+});
+
+test('rediger : « </think> » seul en flux → la page efface la réflexion, le texte final ne la garde pas', async () => {
+  plan = () => ({ flux: ['Je dois répondre poliment. ', 'Bon. ', '</think>', 'Bonjour à toi. '] });
+  const evts = [];
+  const t = await F.avecFlux({ surMorceau: x => evts.push(['morceau', x]), surEfface: () => evts.push(['efface']) },
+    () => I.rediger('dis bonjour', { repli: null, critique: false, memoire: false, flux: true }));
+  assert.equal(t, 'Bonjour à toi.');
+  const i = evts.findIndex(e => e[0] === 'efface');
+  assert.ok(i > 0, JSON.stringify(evts));
+  assert.equal(evts.slice(i + 1).map(e => e[1]).join('').trim(), 'Bonjour à toi.');
+  plan = () => ({ json: 'Bonjour.' });
+});
+
+test('Arrêter pendant le flux : AbortError avant toute règle, aucune carte, la discussion garde « (réponse arrêtée) »', async () => {
+  const { repondre, REPONSE_ARRETEE } = await import('../src/discussion.mjs');
+  const { cartes } = await import('../src/store.mjs');
+  const S = await import('../src/sessions.mjs');
+  const MSG = 'envoie un message whatsapp à Paul demain à 9h pour lui dire bonjour';
+  const avant = cartes().length;
+  plan = () => ({ flux: ['Je prépare ton message. '], pause: true });
+  const ctrl = new AbortController();
+  const morceaux = [];
+  const p = repondre(MSG, { nouvelle: true, flux: { signal: ctrl.signal, surEtape: () => {}, surEfface: () => {},
+    surMorceau: t => { morceaux.push(t); ctrl.abort(new Error('Arrêter')); } } });
+  await assert.rejects(p, e => e.name === 'AbortError' && e.arret === true);
+  assert.ok(morceaux.length >= 1, 'le flux avait commencé');
+  assert.equal(cartes().length, avant, 'aucune carte créée');
+  assert.equal(vus.at(-1).signal.aborted, true, 'l’appel au cerveau est coupé');
+  const msgs = S.lireSession(S.courante()).messages;
+  assert.deepEqual(msgs.slice(-2).map(m => [m.qui, m.texte]), [['moi', MSG], ['lion', REPONSE_ARRETEE]]);
+  // Déjà arrêtée avant de commencer : rien ne tourne, même pas une réponse toute faite (« merci »).
+  const fini = new AbortController(); fini.abort();
+  await assert.rejects(repondre('merci', { flux: { signal: fini.signal } }), e => e.arret === true);
+  plan = () => ({ json: 'Bonjour.' });
+});
+
+test('serveur : argsDiscuter (une seule copie) ; message d’erreur masqué', async () => {
+  const { argsDiscuter, messageErreur } = await import('../src/serveur.mjs');
+  const [m, o] = argsDiscuter({ message: 'x'.repeat(9000), session: null });
+  assert.equal(m.length, 8000); assert.equal(o.nouvelle, true);
+  assert.equal(argsDiscuter({ message: 'a' })[1].nouvelle, false);
+  const t = messageErreur(new Error(`Le service refuse la clé ${CLE} (mot de passe : Hunter2!x)`));
+  assert.ok(!t.includes(CLE.slice(0, 12)) && !t.includes('Hunter2!x'), t);
+});
+
 // ---------- La route /api/discuter/flux ----------
 // Lit un flux SSE de la route : renvoie les événements { nom, data } dans l'ordre. surEvenement peut couper (req.destroy).
 function appelFlux(url, chemin, { headers = {}, body, surEvenement } = {}) {
@@ -261,6 +377,23 @@ test('route /api/discuter/flux : réponse toute faite en un seul morceau, page f
     const refuse = await appelJson(url, '/api/discuter/flux', { headers: { 'x-mandat': jeton }, body: JSON.stringify({ message: QUESTION }) });
     assert.equal(refuse.status, 429);
     for (const d of demandes) d.destroy();
+  } finally { plan = () => ({ json: 'Bonjour.' }); await new Promise(ok => srv.close(ok)); }
+});
+
+test('route /api/discuter/flux : « Arrêter » (page coupée) → pas de « fin », la discussion garde « (réponse arrêtée) »', async () => {
+  const { demarrer } = await import('../src/serveur.mjs');
+  const S = await import('../src/sessions.mjs');
+  const { REPONSE_ARRETEE } = await import('../src/discussion.mjs');
+  const { srv, jeton, url } = await demarrer({ port: 0, routines: false });
+  try {
+    plan = () => ({ flux: ['Je commence. '], pause: true });
+    const r = await appelFlux(url, '/api/discuter/flux', { headers: { 'x-mandat': jeton }, body: JSON.stringify({ message: QUESTION, session: null }),
+      surEvenement: (e, req) => { if (e.nom === 'morceau') { req.destroy(); return 'stop'; } } });
+    assert.ok(r.coupe); assert.ok(!r.evs.some(e => e.nom === 'fin'));
+    let dernier = null;
+    for (let i = 0; i < 100; i++) { dernier = S.lireSession(S.courante()).messages.at(-1); if (dernier?.texte === REPONSE_ARRETEE) break; await attendre(20); }
+    assert.equal(dernier?.texte, REPONSE_ARRETEE);
+    assert.equal(S.lireSession(S.courante()).messages.at(-2).texte, QUESTION);
   } finally { plan = () => ({ json: 'Bonjour.' }); await new Promise(ok => srv.close(ok)); }
 });
 

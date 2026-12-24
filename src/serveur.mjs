@@ -17,6 +17,7 @@ import { lireJson, ecrireJson, dossier } from './store.mjs';
 import * as ext from './extension.mjs';
 import { VERSION } from './version.mjs';
 import { noterErreur, estPanne } from './journal.mjs';
+import { masquer } from './memoire.mjs';
 import * as bureau from './bureau.mjs';
 import * as vitrine from './vitrine.mjs';
 
@@ -123,6 +124,10 @@ export const MAX_FLUX_DISCUSSION = 3;
 export const PING_MS = 15_000;
 export const DUREE_MAX_DISCUSSION_MS = 5 * 60_000;
 const evenement = (nom, v) => `event: ${nom}\ndata: ${JSON.stringify(v)}\n\n`;
+// Les arguments de repondre pour /api/discuter et /api/discuter/flux (une seule copie).
+export const argsDiscuter = b => [String(b?.message || '').slice(0, 8000), { session: b?.session, pieces: b?.pieces, nouvelle: !!b && 'session' in b && !b.session, carteVisee: idCarte(b?.carte) }];
+// Le message d'erreur montré à la page : jamais une clé ni un mot de passe, même cité par un service.
+export const messageErreur = e => masquer(String(e?.message || e)).slice(0, 300);
 
 async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS } = {}) {
   const b = await corps(req); // corps illisible : erreur 400 normale, avant d'ouvrir le flux
@@ -156,17 +161,19 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
     surEfface: () => { texteEnvoye = false; ecrire(evenement('efface', {})); },
   };
   try {
-    const r = await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte),
-      flux: rappels });
+    const [message, options] = argsDiscuter(b);
+    const r = await repondre(message, { ...options, flux: rappels });
     fini = true;
+    if (ctrl.signal.aborted) return; // arrêtée : pas de « fin » (la discussion a noté « (réponse arrêtée) »)
     if (r?.carte || r?.carteBulle) ecrire(evenement('etape', { id: 'carte', texte: 'Carte préparée', etat: 'fait' }));
     // Une réponse toute faite (action, carte, règle) arrive en un seul morceau.
     if (!texteEnvoye && r?.texte) ecrire(evenement('morceau', { texte: r.texte }));
     ecrire(evenement('fin', r ?? null));
   } catch (e) {
     fini = true;
+    if (ctrl.signal.aborted || e?.arret) return; // « Arrêter » ou page fermée : on ferme proprement, sans « fin » ni erreur
     if (estPanne(e)) noterErreur('serveur', e, { details: { route: '/api/discuter/flux' } });
-    ecrire(evenement('erreur', { erreur: String(e?.message || e).slice(0, 300) }));
+    ecrire(evenement('erreur', { erreur: messageErreur(e) }));
   } finally { suivi.arreter(); }
 }
 
@@ -356,7 +363,11 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
       if (req.method === 'POST' && u.pathname === '/api/discuter/flux') return await discuterEnFlux(req, res, fluxDiscussion);
-      if (req.method === 'POST' && u.pathname === '/api/discuter') { const b = await corps(req); return json(200, await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte) })); }
+      if (req.method === 'POST' && u.pathname === '/api/discuter') {
+        const b = await corps(req);
+        try { return json(200, await repondre(...argsDiscuter(b))); }
+        catch (e) { if (estPanne(e)) noterErreur('serveur', e, { details: { methode: req.method, route: '/api/discuter' } }); return json(400, { erreur: messageErreur(e) }); }
+      }
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
       if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
       if (req.method === 'GET' && u.pathname === '/api/tarifs-ia') {

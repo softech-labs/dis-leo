@@ -26,7 +26,9 @@ import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { debutPoli } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
-import { etape } from './flux.mjs';
+import { etape, verifierArret, estArret, erreurArret } from './flux.mjs';
+// Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
+export const REPONSE_ARRETEE = '(réponse arrêtée)';
 // « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
 const PAPOTE = /^\s*(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|yo|cc)\s*(?:l[ée]o)?[\s,!]*)?(?:quoi de neuf|(?:et )?[çc]a va|comment [çc]a va|comment tu vas|comment vas-tu|tu vas bien|la forme|what.?s up|how are you)(?:\s+(?:l[ée]o|toi))?\s*[?!.]*\s*$/iu;
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
@@ -596,7 +598,16 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
   message = propre;
-  let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
+  let r;
+  try {
+    r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
+    verifierArret(); // arrêtée pendant que Léo répondait : cette réponse n'a jamais été vue
+  } catch (e) {
+    if (!estArret(e)) throw e;
+    // « Arrêter » ou page fermée : la discussion garde ton message, puis « (réponse arrêtée) ». Rien d'inventé.
+    try { S.ajouter(id, 'moi', message, { pieces: jointes }); S.ajouter(id, 'lion', REPONSE_ARRETEE); } catch (e2) { noterErreur('discussion', e2, { details: { etape: 'noter la réponse arrêtée' } }); }
+    throw e?.arret ? e : erreurArret(e);
+  }
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) { id = r.session; S.changerEnCours(id); }
   // Séance 27 : des fiches proposées par le cerveau (modes apprendre et réviser) attendent ton « garde ces fiches ».
@@ -634,6 +645,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   return r;
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
+  verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
@@ -648,16 +660,16 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   // Les garde-fous passent avant : une demande de payer ou de nuire va toujours à repondreBrut, qui la refuse.
   let rm = null;
   if (!demandeNuisible(message) && !lireOrdrePayer(message)) {
-    try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo, carteVisee: sansCartes ? undefined : carteVisee }); } catch (e) { noterErreur('modes', e); }
+    try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo, carteVisee: sansCartes ? undefined : carteVisee }); } catch (e) { if (estArret(e)) throw e; noterErreur('modes', e); }
   }
   if (rm?.aReflechir) {
     // « Interroge-moi sur les fractions » sans fiche sur ce sujet : le cerveau pose des questions de contrôle (mode réviser).
-    rm = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, mode: 'reviser' }).catch(() => null);
+    rm = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, mode: 'reviser' }).catch(e => { if (estArret(e)) throw e; return null; });
     if (!rm || rm.vide) rm = { texte: 'Je n’ai pas pu préparer de questions sur ce sujet pour l’instant. Ajoute des fiches (« fiche : question :: réponse ») ou réessaie dans un moment.', humeur: 'desole' };
   }
   // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
   let rc = null;
-  if (!rm && !sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { noterErreur('conversation', e); } }
+  if (!rm && !sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { if (estArret(e)) throw e; noterErreur('conversation', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
   const d = rc || rm ? null : M.detecterLecon(message);
   let r;
@@ -855,7 +867,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const Rf = await import('./reflexion.mjs');
     if (Rf.veutPlusSimple(brut) && dernier?.sources?.length) {
       if (!(await cerveauDispo())) return { texte: Rf.SIMPLE_SANS_CERVEAU, humeur: 'question', choix: ['Brancher un cerveau en ligne'] };
-      const simple = await Rf.simplifier(dernier).catch(e => { noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
+      const simple = await Rf.simplifier(dernier).catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
       if (simple) return { ...simple, comprisPar: 'cerveau' };
     }
   }
@@ -864,7 +876,8 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
     const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
-      .catch(e => { noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
+      .catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
+    verifierArret(); // « Arrêter » : ni action, ni règle
     if (libre?.action) {
       etape('action', 'Je m’en occupe…');
       const r = await lancerActionChoisie(libre.action, message, chemin);
