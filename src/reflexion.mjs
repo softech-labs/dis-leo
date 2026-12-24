@@ -214,7 +214,7 @@ ${avant}`, { memoire: false });
 export function texteEchanges(messages, masquer = t => t) {
   return (Array.isArray(messages) ? messages : []).slice(-8)
     .filter(m => m && (m.qui === 'moi' || m.qui === 'lion') && m.texte)
-    .map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(masquer(m.texte), 300)}`).join('\n');
+    .map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${m.prive ? '(réponse tirée d’un document, gardée sur le PC)' : court(masquer(m.texte), 300)}`).join('\n');
 }
 
 // Une question sur le monde actuel : Léo cherche sur le web AVANT de demander au cerveau.

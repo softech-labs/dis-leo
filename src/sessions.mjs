@@ -80,6 +80,11 @@ export function titreDe(texte) {
   return court(t.charAt(0).toUpperCase() + t.slice(1), 48);
 }
 
+// Séance 29 : ce qui est tiré d'un document ne repart JAMAIS avec l'historique (un cerveau en ligne pourrait le recevoir).
+// À la place, le cerveau lit cette phrase. À utiliser partout où des messages passés sont donnés à un cerveau.
+export const motPrive = r => `(réponse tirée ${r?.lecture?.documents?.length ? `du document ${r.lecture.documents.map(d => `« ${court(d.nom, 60)} »`).join(', ')}` : 'd’un document'}, gardée sur le PC)`;
+export const texteSortant = m => (m?.prive ? motPrive(m) : m?.texte || '');
+
 export function ajouter(id, qui, texte, extra = {}) {
   const s = lireSession(id);
   const m = { qui, texte: court(masquer(texte), 6000), quand: new Date().toISOString() };
@@ -93,6 +98,10 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };
   // Les sources déjà vérifiées par sources.mjs : seulement des liens http(s), 5 au plus (une réponse d'actualité en cite 5), pour les revoir au rechargement.
   if (Array.isArray(extra.sources) && extra.sources.length) m.sources = extra.sources.filter(x => /^https?:\/\//i.test(String(x?.url || ''))).slice(0, MAX_SOURCES_ACTU).map(x => ({ n: x.n, titre: court(String(x.titre || ''), 140), url: String(x.url).slice(0, 2000), site: court(String(x.site || ''), 80), ...(imageSure(x.image) ? { image: imageSure(x.image) } : {}) }));
+  // Séance 29 : une réponse tirée d'un document (prive), les lignes du document montrées dessous, et où il a été lu.
+  if (extra.prive) m.prive = true;
+  if (Array.isArray(extra.extraits) && extra.extraits.length) m.extraits = extra.extraits.slice(0, 6).map(x => ({ doc: court(String(x.doc || ''), 120), lieu: court(String(x.lieu || ''), 160), texte: court(masquer(String(x.texte || '')), 240), ...(x.chemin ? { chemin: String(x.chemin) } : {}), ...(Number(x.page) ? { page: Number(x.page) } : {}) }));
+  if (extra.lecture?.documents) m.lecture = { ou: extra.lecture.ou === 'en-ligne' ? 'en-ligne' : 'pc', ...(extra.lecture.service ? { service: court(String(extra.lecture.service), 120) } : {}), documents: extra.lecture.documents.slice(0, 5).map(x => ({ nom: court(String(x.nom || ''), 120) })) };
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) {
@@ -123,12 +132,12 @@ export function resumer(s) {
   const sujets = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0]);
   const cles = [moi[0], ...moi.slice(1).filter(m => m.texte.length > 40).slice(-3)].map(m => court(m.texte, 120));
   const pieces = s.messages.flatMap(m => m.pieces || []).map(p => p.nom).slice(-4);
-  const fait = s.messages.filter(m => m.qui === 'lion' && /^(c.?est fait|j.?ai (rang|trouv|mis|branch|cr[ée]|ajout|renomm))/i.test(m.texte)).slice(-3).map(m => court(m.texte, 110));
+  const fait = s.messages.filter(m => m.qui === 'lion' && !m.prive && /^(c.?est fait|j.?ai (rang|trouv|mis|branch|cr[ée]|ajout|renomm))/i.test(m.texte)).slice(-3).map(m => court(m.texte, 110));
   return court([`Sujets : ${sujets.join(', ')}.`, `Demandes : ${[...new Set(cles)].join(' / ')}.`, pieces.length ? `Fichiers joints : ${pieces.join(', ')}.` : '', fait.length ? `Déjà fait : ${fait.join(' / ')}.` : ''].filter(Boolean).join(' '), 700);
 }
 export async function resumerAvecIA(id, rediger) {
   const s = lireSession(id); if (s.messages.length < 6) return null;
-  const fil = s.messages.slice(-30).map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(m.texte, 300)}`).join('\n');
+  const fil = s.messages.slice(-30).map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(texteSortant(m), 300)}`).join('\n');
   const t = await rediger(`Résume cette discussion en 4 lignes maximum, en français, pour qu'un assistant puisse reprendre le travail sans rien redemander : le but, les décisions prises, ce qui est fait, ce qui reste à faire. Pas de phrase d'introduction.\n\n${fil}`, { repli: null, memoire: false, critique: false, tache: 'resume' });
   if (!t) return null;
   s.resumeIA = { texte: court(masquer(t), 700), n: s.messages.length }; s.resume = s.resumeIA.texte; ecrire(fichier(id), s); majIndex(s); return s.resume;
@@ -157,7 +166,7 @@ export function contexteSession(tache = '', id = enCours(), { max = 1400 } = {})
       if (s.projet && projets) { const c = projets.contexte(s.projet); if (c) { txt += c; max += c.length; } }
       if (s.resume && s.messages.length > 8) txt += `Résumé de cette discussion : ${s.resume}\n`;
       const derniers = s.messages.slice(-8);
-      if (derniers.length) txt += 'Derniers échanges :\n' + derniers.map(m => `- ${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(m.texte, 200)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n') + '\n';
+      if (derniers.length) txt += 'Derniers échanges :\n' + derniers.map(m => `- ${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(texteSortant(m), 200)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n') + '\n';
     } catch {}
   }
   const liees = rechercher(tache, 4).filter(x => x.id !== id && x.resume).slice(0, 2);
