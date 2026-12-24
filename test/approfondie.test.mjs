@@ -206,10 +206,11 @@ test('Après un dossier, « au revoir » ou « et merci ! » ne relance pas une 
 });
 
 // ---------- 6. Panne ----------
-test('Moteur bloqué et l’autre vide : le texte dit la vraie raison, pas « rien trouvé »', async () => {
+test('Moteur bloqué et l’autre vide : l’écran dit quoi faire, sans mot technique, et jamais « rien trouvé »', async () => {
   const moteur = async (q, o) => { o.noter({ moteur: 'DuckDuckGo', etat: 'bloque', n: 0 }); o.noter({ moteur: 'Wikipédia', etat: 'vide', n: 0 }); return []; };
   const r = await A.repondreApprofondi({ message: SUJET, sujet: SUJET, profil: null, maintenant: MAINTENANT, moteur, lire: async () => '', cerveaux: { ou: null } });
-  assert.equal(r.dossier, undefined); assert.match(r.texte, /DuckDuckGo m’a pris pour un robot/); assert.match(r.texte, /Wikipédia n’a rien/); assert.doesNotMatch(r.texte, /rien trouvé|aucun résultat/i);
+  assert.equal(r.dossier, undefined); assert.match(r.texte, /Ce n’est pas ta question/); assert.deepEqual(r.choix, [A.REESSAYER]); assert.match(r.bouton.url, /^https:\/\/duckduckgo\.com\/\?q=/);
+  assert.doesNotMatch(`${r.texte} ${r.choix} ${r.bouton.label}`, /rien trouvé|aucun résultat|robot|moteur|DuckDuckGo|Ollama|clé|cerveau/i); assert.equal(r.reprise.echec, true); assert.equal(r.reprise.question, SUJET);
 });
 
 test('DuckDuckGo bloque : Léo le respecte, plus aucune demande pendant 10 minutes', async () => {

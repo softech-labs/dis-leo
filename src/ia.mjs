@@ -4,7 +4,9 @@
 //   workers-ai : quota gratuit quotidien Cloudflare (PC éteint possible)
 // Tous ces moteurs locaux parlent la même langue (API compatible OpenAI) : un seul code pour tous.
 import { config, lireJson, ecrireJson } from './store.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { noterErreur, estErreurReseau } from './journal.mjs';
+import { sansSilence, envoyerDirect } from './cerveau-direct.mjs';
 import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
 
 // Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
@@ -128,6 +130,8 @@ export const penseToujours = modele => /^qwen3:4b$|(?:^|[-:/])thinking(?:[-:]|$)
 // « think » n'est pas compris par l'adresse compatible OpenAI d'Ollama ; « reasoning_effort: none » l'est (docs.ollama.com/api/openai-compatibility).
 // Un moteur plus ancien peut refuser ce mot (400) : on redemande alors sans lui.
 async function envoyer(m, consigne, extra, signal) {
+  // « qwen3:4b » : sans sa réflexion silencieuse (cerveau-direct.mjs), sauf si tu as choisi la réflexion approfondie.
+  if (sansSilence(m) && reflexionReglee() !== 'approfondie') { const d = await envoyerDirect(m, messagesPour(consigne), { stream: !!extra?.stream, signal, max: m.maxJetons }); if (d) return d; }
   const r = await fetch(m.url + '/chat/completions', { ...demande(m, consigne, extra), signal });
   if (r.status !== 400 || !sansReflexionCachee(m, reflexionReglee())) return r;
   try { await r.body?.cancel(); } catch { /* déjà fermé */ }
@@ -438,8 +442,13 @@ export async function moteurLocal({ force = false, attente = 1500 } = {}) {
 // la réponse du chat le demandent (jamais un JSON, un mail ou un résumé).
 // ou : 'local' = seulement le cerveau du PC, 'en-ligne' = seulement ceux en ligne (recherche approfondie, ton choix) ; null = l'ordre habituel.
 // maxJetons : longueur maximale de la réponse. delaiMs : temps maximal EN TOUT ; au-delà, repli (un cerveau trop lent ne fait pas attendre).
+// « utilise ollama pour répondre : … » : le cerveau choisi vaut pour toute cette réponse, et pour elle seule.
+const CHOIX = new AsyncLocalStorage();
+export const avecCerveau = (ou, fn) => CHOIX.run(ou, fn);
+export const cerveauImpose = () => CHOIX.getStore() || null;
 export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
+  ou ??= cerveauImpose();
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;

@@ -240,7 +240,7 @@ test('rechercheWeb : une page de résultat qui mène au réseau local n’est ja
   try {
     const r = await R.rechercheWeb('secret interne piège unique', { pages: 2 });
     assert.ok(r.resultats.length >= 1, 'le moteur a bien rendu les résultats piégés');
-    assert.ok(demandes.every(u => u.includes('duckduckgo')), 'seul le moteur de recherche est appelé : ' + demandes.join(', '));
+    assert.ok(demandes.every(u => /duckduckgo|parallel\.ai|you\.com|exa\.ai|keenable\.ai|firecrawl\.dev/.test(new URL(u).hostname)), 'seuls les moteurs de recherche sont appelés : ' + demandes.join(', '));
     assert.ok(r.resultats.every(x => !x.phrases?.length), 'rien n’a été lu sur le réseau local');
     const s = await R.synthese('secret', r, { verifier: S.verifierSources });
     assert.ok(!('sources' in s), 'aucun lien du réseau local n’est gardé comme source'); // contrat : clé absente sans source

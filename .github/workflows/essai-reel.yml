@@ -15,17 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  moteurs:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: node scripts/essai-moteurs.mjs
   leo:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -51,5 +40,4 @@ jobs:
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          if (Test-Path scripts/essai-cerveau.mjs) { node scripts/essai-cerveau.mjs }
-          if ('${{ github.event.head_commit.message }}' -notmatch 'cerveau seul') { node scripts/essai-reel.mjs }
+          node scripts/essai-reel.mjs

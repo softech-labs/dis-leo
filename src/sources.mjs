@@ -31,7 +31,7 @@ export const RETIRE = '(lien retiré : je n’ai pas pu le vérifier)';
 export const PRUDENCE = 'Je n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.';
 export const AUCUNE_SOURCE = 'Je n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer.';
 // Sans connexion, la recherche le dit en tête de sa réponse (recherche.mjs la reprend).
-export const HORS_LIGNE_WEB = 'Pas de connexion pour chercher sur le web : je ne peux vérifier aucune source.';
+export const HORS_LIGNE_WEB = 'Je n’arrive pas à aller sur internet. Vérifie ton Wi-Fi ou tes données mobiles, puis redemande-moi.';
 const PARALLELE = 5;
 const ENTETES = { 'User-Agent': 'Mozilla/5.0 DisLeo', Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
 

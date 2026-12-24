@@ -13,6 +13,9 @@ const QUESTIONS = process.argv.length > 2 ? process.argv.slice(2) : [
   'regarde les bourses encore ouvertes en Belgique',
   'la connexion est disponible',
   'utilise ollama pour répondre : regarde les bourses encore ouvertes en Belgique',
+  'et au Canada ?',
+  'comment savoir si un avocat est mûr',
+  'je cherche un avocat à Yaoundé pour un contrat',
 ];
 const port = 4790 + Math.floor(Math.random() * 100), dir = process.env.DISLEO_DIR || mkdtempSync(join(tmpdir(), 'leo-essai-'));
 const leo = spawn(process.execPath, [join(RACINE, 'bin', 'leo.mjs'), 'tableau'], { env: { ...process.env, PORT: String(port), DISLEO_DIR: dir, MANDAT_SANS_NAVIGATEUR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });

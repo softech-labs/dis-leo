@@ -1,8 +1,0 @@
-// Récolte réelle : ce que les moteurs sans clé renvoient, pour régler Léo sur du vrai (rejoué ensuite hors ligne dans les tests).
-import { gzipSync } from 'node:zlib';
-import { chercherLibre, LIBRES } from '../src/moteurs-libres.mjs';
-const QS = ['bourses encore ouvertes en Belgique', 'bourses ouvertes en Belgique 2027', 'bourses ouvertes en Belgique date limite candidature 2027', 'bourses ouvertes en Belgique site officiel', 'comment savoir si un avocat est mûr', 'avocat à Yaoundé pour un contrat', 'la bourse de Paris est ouverte demain', 'quelle souris choisir pour travailler sans fil', 'jaguar vitesse maximum', 'python dangereux pour un enfant', 'concours police Cameroun 2027', 'mercure température', 'cours de l’orange', 'prix du kilo d’orange', 'grue port de Douala', 'stage développeur Ottawa', 'mine pour stylo', 'souris dans la cuisine que faire', 'java pour débuter', 'jeux de société pour une société de 10 employés'];
-const tout = [], bilan = new Map();
-for (const q of QS) { const t0 = Date.now(); try { const l = await chercherLibre(q, { noter: x => { const b = bilan.get(x.moteur) || {}; b[x.etat] = (b[x.etat] || 0) + 1; bilan.set(x.moteur, b); } }); tout.push({ q, l: l.map(r => ({ ...r, extrait: r.extrait.slice(0, 700) })) }); console.log(q, Date.now() - t0, 'ms', l.length); } catch (e) { console.log(q, 'ÉCHEC', e.message); } await new Promise(ok => setTimeout(ok, 1500)); }
-console.log(JSON.stringify([...bilan]), LIBRES.length);
-const b = gzipSync(JSON.stringify(tout)).toString('base64'); for (let i = 0; i < b.length; i += 4000) console.log('@@' + b.slice(i, i + 4000));
