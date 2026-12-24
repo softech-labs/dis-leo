@@ -237,6 +237,12 @@ test('Relecture : un document ouvert ne vole pas les autres demandes ; un nom de
   const debut = Date.now(); Pc.fichierDemande('résume mon contrat' + ' '.repeat(7900) + 'x'); assert.ok(Date.now() - debut < 500);
 });
 
+test('« combien de pages ? » : le code répond sans cerveau', async () => {
+  for (const [f, q, re] of [['contrat.pdf', 'combien de pages ?', /« contrat\.pdf » a 3 pages\./], ['ventes.xlsx', 'combien de feuilles ?', /a \d feuilles? : Ventes/], ['ventes.xlsx', 'combien de lignes ?', /« Ventes », 40 lignes de données/], ['projet.pptx', 'combien de diapos dans ce document ?', /a \d diapos\./], ['reglement.docx', 'combien de pages ?', /Word ne garde pas/]]) {
+    const session = await neuf({ local: () => 'NON' }); assert.match((await D.repondre(q, { session, pieces: [joindre(f)] })).texte, re, f);
+  }
+});
+
 test('Un chiffre inventé, même seul, est signalé quand il compte (« 9 mois », « 5 % »)', () => {
   const doc = { cle: 'c', nom: 'a.pdf', chemin: '/a.pdf', format: 'pdf', unites: [{ n: 1, lieu: 'page 1', paragraphes: [] }] }, l = [{ doc, unite: 1, lieu: 'page 1', texte: 'Le bail dure trois mois. Le taux est fixé.' }];
   assert.deepEqual(R.verifierReponse('Le bail dure 9 mois [1].', l).inconnus, ['9']); assert.deepEqual(R.verifierReponse('Le taux est de 5 % [1].', l).inconnus, ['5']); assert.deepEqual(R.verifierReponse('Le bail dure 3 mois [1].', l).inconnus, []);

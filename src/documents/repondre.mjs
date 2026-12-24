@@ -270,6 +270,10 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   const enTete = refus.length ? refus.join('\n') + '\n\n' : '';
   if (!lisibles.length) return { texte: refus.join('\n'), humeur: 'desole', prive: true, documents: docs };
 
+  // « combien de pages ? » : le code le sait, pas besoin de cerveau.
+  const compte = lisibles.length === 1 && COMBIEN.exec(question);
+  if (compte) return { texte: enTete + taille(lisibles[0], compte[1].toLowerCase()), lecture, humeur: 'explique', prive: true, documents: docs, choix: ['Résume ce document'] };
+
   // Où répondre ? Le PC d'abord. En ligne : seulement si tu as dit oui pour ces documents.
   let local = config().ia.fournisseur === 'aucune' ? null : await moteurLocal().then(m => (m?.enLigne ? null : m), () => null);
   if (local && await voir.travailleAilleurs(local)) local = null;
@@ -298,6 +302,14 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   if (ordre) notes.push(ordre);
   return { texte: `${enTete}${r.texte}${notes.length ? '\n\n' + notes.join('\n') : ''}`, extraits: r.extraits, lecture, prive: true, documents: docs, humeur: r.absent ? 'question' : 'explique', choix: [...(reste ? ['Lis la suite du document'] : []), ...(estGlobale(question) ? [] : ['Résume ce document'])], ...(reste ? { suite: true } : {}) };
 }
+const COMBIEN = /^\s*(?:et |il y a |[çc]a fait )?combien (?:de |d.)(pages?|diapos?|feuilles?|onglets?|lignes?)(?:\s+(?:y a[- ]t[- ]il|il y a|au total|en tout|dedans|(?:dans|a|fait|contient) (?:ce|le|mon|il)[^?]{0,30}))?\s*[?.!]*$/i;
+const taille = (d, quoi) => {
+  const nom = `« ${nomCourt(d.nom)} »`, s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+  if (d.tables) return /^ligne/.test(quoi) ? `Dans ${nom} : ${d.tables.map(t => `${d.csv ? '' : `feuille « ${t.feuille} », `}${s(t.lignes.filter(l => l.n > t.ligneEntete && !t.totaux.has(l.n)).length, 'ligne')} de données`).join(' ; ')}.` : `${nom} a ${s(d.total, 'feuille')} : ${[...new Set(d.tables.map(t => t.feuille))].slice(0, 20).join(', ')}.`;
+  if (d.format === 'pdf' || d.format === 'diapos') return `${nom} a ${s(d.total, d.format === 'pdf' ? 'page' : 'diapo')}.`;
+  if (d.format === 'texte') return `${nom} a ${s(d.total, 'ligne')}.`;
+  return `Un fichier Word ne garde pas son nombre de pages. ${nom} a ${s(d.total, 'paragraphe')}.`;
+};
 const extrait = p => ({ doc: p.doc.nom, chemin: p.doc.chemin, lieu: p.lieu || 'le document', texte: court(p.texte, 220), ...(p.doc.format === 'pdf' ? { page: p.unite } : {}) });
 const lieuVide = (d, x) => {
   if (x.sansPages) return 'Un fichier Word ne garde pas ses numéros de page. Dis-moi plutôt le titre de la partie, ou un mot qui s’y trouve.';
