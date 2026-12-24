@@ -110,6 +110,66 @@ function ouvrirFlux(req, res, u, flux) {
   suivi.arreter = () => { suivi.fermer(); try { res.destroy(); } catch { /* déjà fermé */ } };
 }
 
+// Réponse vivante (séance Léo collègue, étape 2) : POST /api/discuter/flux. Même corps, même jeton x-mandat et même
+// contrôle d'hôte que /api/discuter, mais la réponse arrive en Server-Sent Events :
+//   event: etape    data: {"id":"web","texte":"Je cherche sur le web…","etat":"en-cours"|"fait"}  (même id = même ligne)
+//   event: morceau  data: {"texte":"…"}   (phrases entières, déjà nettoyées : clés masquées, liens et lignes d'outils retirés)
+//   event: efface   data: {}              (le cerveau recommence : la page efface le texte reçu jusque-là)
+//   event: fin      data: <exactement le JSON que /api/discuter aurait renvoyé> (la page l'affiche À LA PLACE du texte en flux)
+//   event: erreur   data: {"erreur":"…"}
+//   « : ping » toutes les 15 s. 3 réponses vivantes au plus en même temps, 5 minutes au plus chacune.
+// Si la page se ferme, l'appel au cerveau est annulé (AbortController).
+export const MAX_FLUX_DISCUSSION = 3;
+export const PING_MS = 15_000;
+export const DUREE_MAX_DISCUSSION_MS = 5 * 60_000;
+const evenement = (nom, v) => `event: ${nom}\ndata: ${JSON.stringify(v)}\n\n`;
+
+async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS } = {}) {
+  const b = await corps(req); // corps illisible : erreur 400 normale, avant d'ouvrir le flux
+  if (flux.size >= MAX_FLUX_DISCUSSION) {
+    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ erreur: 'Trop de réponses en cours : attends la fin de la précédente.' }));
+  }
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' });
+  const ctrl = new AbortController();
+  let fini = false;
+  const ecrire = t => { try { if (flux.has(suivi) && !res.writableEnded && !res.destroyed) res.write(t); } catch { /* page partie */ } };
+  const suivi = {
+    arreter() { // page fermée, délai dépassé ou serveur arrêté : on annule le cerveau et on ferme
+      if (!flux.has(suivi)) return;
+      flux.delete(suivi); clearInterval(ping); clearTimeout(limite);
+      if (!fini) ctrl.abort(new Error('Réponse annulée'));
+      try { res.end(); } catch { /* déjà fermé */ }
+    },
+  };
+  flux.add(suivi);
+  const ping = setInterval(() => ecrire(': ping\n\n'), PING_MS); ping.unref?.();
+  const limite = setTimeout(() => { ecrire(evenement('erreur', { erreur: 'La réponse a pris trop de temps. Réessaie.' })); suivi.arreter(); }, duree);
+  limite.unref?.();
+  res.on('close', () => suivi.arreter());
+  ecrire(': bonjour\n\n'); // en-têtes envoyés tout de suite
+  let texteEnvoye = false;
+  const rappels = {
+    signal: ctrl.signal,
+    surEtape: e => ecrire(evenement('etape', e)),
+    surMorceau: t => { texteEnvoye = true; ecrire(evenement('morceau', { texte: t })); },
+    surEfface: () => { texteEnvoye = false; ecrire(evenement('efface', {})); },
+  };
+  try {
+    const r = await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte),
+      flux: rappels });
+    fini = true;
+    if (r?.carte || r?.carteBulle) ecrire(evenement('etape', { id: 'carte', texte: 'Carte préparée', etat: 'fait' }));
+    // Une réponse toute faite (action, carte, règle) arrive en un seul morceau.
+    if (!texteEnvoye && r?.texte) ecrire(evenement('morceau', { texte: r.texte }));
+    ecrire(evenement('fin', r ?? null));
+  } catch (e) {
+    fini = true;
+    if (estPanne(e)) noterErreur('serveur', e, { details: { route: '/api/discuter/flux' } });
+    ecrire(evenement('erreur', { erreur: String(e?.message || e).slice(0, 300) }));
+  } finally { suivi.arreter(); }
+}
+
 // Images d'aperçu : seulement celles des sources gardées par Léo (liste blanche de sources.mjs).
 // Cache : 60 au plus, 1 heure ; un échec est gardé 5 minutes (pas de nouvelle requête à chaque affichage).
 const apercus = new Map();
@@ -134,6 +194,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   const cle = cleMcp();
   const sessionMcp = creerSession();
   const flux = new Set(); // suivis du bureau ouverts sur ce serveur
+  const fluxDiscussion = new Set(); // réponses vivantes en cours
   const srv = createServer(async (req, res) => {
     const json = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
     try {
@@ -294,6 +355,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         return json(200, await decider(u.pathname.split('/').pop(), decision, { choix, confirme }));
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/cascade/')) return json(200, await cascade(u.pathname.split('/').pop()));
+      if (req.method === 'POST' && u.pathname === '/api/discuter/flux') return await discuterEnFlux(req, res, fluxDiscussion);
       if (req.method === 'POST' && u.pathname === '/api/discuter') { const b = await corps(req); return json(200, await repondre(String(b.message || '').slice(0, 8000), { session: b.session, pieces: b.pieces, nouvelle: 'session' in b && !b.session, carteVisee: idCarte(b.carte) })); }
       if (req.method === 'GET' && u.pathname === '/api/relance') return json(200, relance());
       if (req.method === 'GET' && u.pathname === '/api/inventaire') return json(200, await boutique.inventaireAvecPrix(await boutique.environnement()));
@@ -315,7 +377,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   });
   // Un suivi en direct ne se termine jamais tout seul : à l'arrêt du serveur, on les ferme pour que srv.close() aboutisse.
   const fermerServeur = srv.close.bind(srv);
-  srv.close = cb => { for (const f of [...flux]) f.arreter(); arreterVitrine(); return fermerServeur(cb); };
+  srv.close = cb => { for (const f of [...flux, ...fluxDiscussion]) f.arreter(); arreterVitrine(); return fermerServeur(cb); };
   import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
   return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` })); });
 }
