@@ -19,6 +19,12 @@
     { "id": "monde-actu-cameroun", "famille": "monde", "phrase": "quelles sont les dernières nouvelles du Cameroun cette semaine ?",
       "attendu": { "sourcesVerifiees": true } },
     { "id": "monde-actu-anglais", "famille": "monde", "phrase": "what's new in AI lately?",
-      "attendu": { "sourcesVerifiees": true } }
+      "attendu": { "sourcesVerifiees": true } },
+    { "id": "monde-bourses-belgique", "famille": "monde", "phrase": "quels sont les bourses d'études ouvertes actuellement en Belgique ?",
+      "attendu": { "sourcesVerifiees": true, "texte": ["ouvert|ferm|confirmer|regarder"], "pasDe": ["nouvelle de moins d.un mois"] } },
+    { "id": "monde-concours-ouverts", "famille": "monde", "phrase": "quels concours administratifs sont encore ouverts au Cameroun ?",
+      "attendu": { "sourcesVerifiees": true, "pasDe": ["nouvelle de moins d.un mois"] } },
+    { "id": "monde-valable-anglais", "famille": "monde", "phrase": "what scholarships are currently open in Canada?",
+      "attendu": { "sourcesVerifiees": true, "pasDe": ["nouvelle de moins d.un mois"] } }
   ]
 }

@@ -2,13 +2,18 @@
 // Pourquoi : la mémoire d'un cerveau s'arrête à la date de son entraînement. À « quoi de neuf en IA ces derniers temps ? »,
 // un petit cerveau local (qwen3:4b) répondait de mémoire, vaguement, même avec des sources sous les yeux.
 //
-// - estActualite(texte)     : la phrase demande-t-elle des nouvelles récentes ? Règle fixe, sans réseau ni IA, français et anglais.
+// - typeDeQuestion(texte)   : « nouvelles » (ce qui vient de se passer), « valable » (ce qui est ouvert, en vigueur ou vrai
+//                             aujourd'hui) ou null. Règle fixe, sans réseau ni IA, français et anglais. La différence :
+//                             pour une nouvelle, la date de PUBLICATION compte ; pour ce qui est valable, une page publiée il y a
+//                             six mois peut être la bonne réponse : ce sont les dates limites qui comptent (validite.mjs).
+// - estActualite, estValable : les deux réponses possibles, en oui ou non.
+// - requeteValable(texte)   : la phrase nettoyée pour chercher ce qui est valable (« bourses d'études ouvertes en Belgique »).
 // - requeteActualite(texte) : la phrase nettoyée pour le moteur (« quoi de neuf ces derniers temps sur l'IA ? » → « l'IA »).
 // - dateDePage(html, url)   : la date de publication d'une page (balises meta, JSON-LD, <time>, adresse /2026/12/15/).
 // - estRecente(date)        : publiée il y a moins d'un mois (31 jours).
 // - dateFr(date)            : « 15 décembre 2026 ».
 // La recherche elle-même (5 pages lues, tri par date) est dans recherche.mjs (rechercheActualite).
-import { parleDeLeo, sansAppel } from './sources.mjs';
+import { parleDeLeo, sansAppel, questionMonde } from './sources.mjs';
 
 export const JOURS_RECENT = 31;
 export const PLUS_SIMPLE = 'Explique plus simplement'; // le bouton sous une réponse d'actualité sourcée (reflexion.mjs)
@@ -31,16 +36,45 @@ const FORT = re([
   'what.?s new (?:in|with|on|about|at)', 'latest', 'recent(?:ly)?', 'lately', 'this (?:week|month|year)', 'these days', 'nowadays',
   '(?:past|last) (?:few )?(?:days|weeks|months)', 'breaking',
 ].join('|'));
-// Indices FAIBLES : seulement dans une vraie question, et pas une question sur toi ou sur Léo (« comment tu vas aujourd'hui ? »).
-const FAIBLE = re([
-  'en ce moment', 'actuellement', 'aujourd.?hui', 'maintenant', 'hier', 'avant-?hier', 'ce soir', 'ce matin', 'cette nuit',
+// Des nouvelles demandées en toutes lettres : même « les nouvelles des bourses ouvertes » veut du récent.
+const NOUVELLE_DITE = re([
+  'quoi de neuf (?:en|sur|dans|du|de|d|des|c[oô]t[ée]|chez|avec|au|aux|[àa])', 'actus?', 'actualit[ée]s?', 'nouveaut[ée]s?', 'news', 'infos? du jour',
+  '(?:derni[eè]res|les|quelles|des) nouvelles', 'what.?s new (?:in|with|on|about|at)', 'breaking',
+].join('|'));
+// Un ÉVÉNEMENT (quelque chose s'est passé, un résultat du jour) : dans une vraie question, c'est une nouvelle.
+const EVENEMENT = re([
+  'hier', 'avant-?hier', 'cette nuit',
   's.est pass[ée]e?s?', 's.est-il pass[ée]', 'se passe(?:-t-il)?', 'y a-t-il eu', 'depuis (?:un|une|quelques) (?:mois|semaines?|jours)', 'tendances? actuelles?',
   '[ée]lections?', 'scrutin', 'pr[ée]sidentielles?', 'l[ée]gislatives?', 'tirage', 'loto',
   'r[ée]sultats? (?:du|des|de la|de l) ?(?:match|matchs|[ée]lections?|vote|bac|concours|loto|tirage|championnat)',
   '(?:score|classement) (?:du|de la|des|de l)', 'cours (?:du|de la|de l) ?(?:bitcoin|dollar|euro|naira|franc|or|p[ée]trole|baril|bourse)',
   // anglais
-  'today', 'right now', 'currently', 'tonight', 'yesterday', 'what happened', 'going on', 'elections?', 'lottery', 'stock price',
+  'yesterday', 'what happened', 'going on', 'elections?', 'lottery', 'stock price',
 ].join('|'));
+// « en ce moment », « aujourd'hui » : un simple repère de temps. Seul, il ne dit pas « nouvelle » : « quelles bourses sont
+// ouvertes en ce moment ? » demande un ÉTAT, « qui a gagné aujourd'hui ? » un événement. C'est le verbe qui tranche (PASSE).
+const MAINTENANT = re('en ce moment(?: m[êe]me)?|actuellement|aujourd.?hui|maintenant|ce soir|ce matin|[àa] l.heure actuelle|[àa] pr[ée]sent|ces jours-ci|today|right now|currently|tonight|at the moment|as of now');
+// Le passé composé d'un événement : « a gagné », « ont annoncé », « est sorti », « has won ». « Est ouvert », « est fermé » restent des états.
+const PASSE = new RegExp(`${B}(?:(?:a|ont|a-t-(?:il|elle|on)|ont-(?:ils|elles)) (?:[ée]t[ée] )?(?:\\p{L}{2,}[ée](?:e|s|es)?|eu|fait|dit|pris|mis|perdu|vendu|re[çc]u|ouvert|sorti|fini|choisi|[ée]lu|battu|permis|promis|sign[ée]|construit|produit)|(?:est|sont|s.est|se sont) (?:sortie?s?|arriv[ée]e?s?|morte?s?|d[ée]c[ée]d[ée]e?s?|n[ée]e?s?|devenue?s?|partie?s?|tomb[ée]e?s?|[ée]lue?s?|nomm[ée]e?s?|produite?s?)|(?:has|have) \\p{L}+(?:ed|en|won|n|t)|did|died|won|happened|released|announced)${E}`, 'iu');
+// « Comment évolue l'IA en ce moment ? » : ce qui change, donc des nouvelles.
+const EVOLUE = /(?<![\p{L}])[ée]volu/iu;
+// L'ÉTAT demandé (ouvert, en vigueur, encore possible, une date limite) : des mots sur la VALIDITÉ, jamais sur le sujet
+// (bourse, visa, concours, loi, magasin… : Léo n'a pas besoin d'en connaître la liste).
+const ETAT = re([
+  '(?<!source |code |sources |\\ba |\\bont )ouvert(?:e|s|es)?(?! source)', 'en vigueur', '(?:encore|toujours) (?:valables?|valides?|possible|ouverte?s?|disponibles?|autoris[ée]e?s?|temps|d.actualit[ée]|en cours)',
+  '(?:peux|peut|puis-je|peut-on|pouvons|can (?:i|we|you)) (?:encore|toujours|still)', 'dates? limites?', '[ée]ch[ée]ances?', 'jusqu.[àa] quand', 'jusqu.[àa] quelle (?:date|heure)', '(?:date|heure)s? de cl[ôo]ture', 'fin des (?:inscriptions|candidatures|d[ée]p[ôo]ts)',
+  'appels? (?:[àa]|d) ?(?:projets?|candidatures?|offres|manifestations?|communications?|contributions?)', 'conditions? (?:d.(?:obtention|admission|acc[èe]s|[ée]ligibilit[ée]|entr[ée]e|attribution)|pour (?:avoir|obtenir|demander|entrer|postuler|b[ée]n[ée]ficier|recevoir))',
+  '(?:ai-je|a-t-on|as-t-on|on a|j.ai|avons-nous) (?:encore |toujours )?(?:le )?droit',
+  '[ée]ligibles?',
+  // anglais
+  '(?<!open )open(?![- ]?(?:source|ai|data|office|air|weights?|router|street))', 'deadlines?', 'closing dates?', 'in force', 'still (?:valid|open|available|possible|allowed|accepting)', 'accepting applications?', 'eligible', 'eligibility', 'call for (?:applications?|proposals?|papers?)',
+].join('|'));
+// Ouvert, encore possible, une date limite : Léo doit alors dire, pour chaque chose, « ouvert », « fermé » ou « à confirmer ».
+// (« Qui est le président actuellement ? » demande aussi ce qui est vrai aujourd'hui, mais rien n'y ouvre ni n'y ferme.)
+const OUVERTURE = re('ouvert(?:e|s|es)?|ferm[ée]e?s?|encore|toujours|dates? limites?|[ée]ch[ée]ances?|jusqu.[àa] quand|jusqu.[àa] quelle (?:date|heure)|cl[ôo]tur\\p{L}*|fin des \\p{L}+|appels? (?:[àa]|d) ?\\p{L}+|open|deadlines?|closing dates?|still|accepting|call for \\p{L}+');
+// « Quels fichiers sont ouverts ? » : son ordinateur, pas le monde.
+const OBJET_PC = re('fichiers?|fen[êe]tres?|onglets?|ports?|sessions?|terminal|navigateur|files?|windows?|tabs?');
+
 // Une vraie question ou une demande d'information.
 const QUESTION = /\?\s*$|^\s*(?:qui|que|quoi|quel(?:le)?s?|quand|o[uù]|comment|combien|pourquoi|est-ce|y a-t-il|qu.est|c.est quoi|dis[- ]moi|donne[- ]moi|raconte[- ]moi|parle[- ]moi|explique[- ]moi|informe[- ]moi|fais[- ]moi le point|r[ée]sume|cherche|trouve|who|what|when|where|how|why|is|are|did|does|tell me|give me|any)(?![\p{L}])|(?:je veux|j.aimerais|je voudrais|je cherche) (?:savoir|conna[iî]tre|les|des|un point|le point)/iu;
 // Ses affaires à lui (« quoi de neuf dans mes mails ») : jamais sur le web.
@@ -67,21 +101,40 @@ function anneeRecente(t, maintenant) {
   return [...t.matchAll(/(?<![\p{N}])(20\d\d)(?![\p{N}])/gu)].some(m => Number(m[1]) >= a - 1 && Number(m[1]) <= a + 1);
 }
 
-export function estActualite(texte, { maintenant = new Date() } = {}) {
+// Ce qu'il demande pour lui au monde entier (« je cherche une bourse encore ouverte », « est-ce que je peux encore m'inscrire à… ? ») :
+// permis pour une question de validité. Ses propres papiers (« mon visa est encore valable ? ») restent chez lui (A_MOI).
+const DEMANDE_JE = /(?:je (?:cherche|veux|voudrais|peux|dois)|j.aimerais|j.ai besoin|puis-je|dois-je|ai-je (?:encore |toujours )?(?:le )?droit|can i|i need|i.m looking for|i want)(?![\p{L}])/iu;
+// Une phrase qui affirme (« la boutique est ouverte ») n'est pas une question.
+const AFFIRME = /(?<![\p{L}])(?:est|sont|[ée]tait|sera|seront|c.est|is|are|was)(?![\p{L}])/iu;
+
+export function typeDeQuestion(texte, { maintenant = new Date() } = {}) {
   const t = sansAppel(texte).trim();
-  if (t.length < 4 || t.length > 600) return false;
-  if (ORDRE.test(t) || A_MOI.test(t) || PERSO.test(t) || SUR_MON_PC.test(t) || parleDeLeo(t)) return false;
-  if (BAVARDAGE.test(t)) return false;
+  if (t.length < 4 || t.length > 600) return null;
+  if (ORDRE.test(t) || A_MOI.test(t) || PERSO.test(t) || SUR_MON_PC.test(t) || parleDeLeo(t)) return null;
+  if (BAVARDAGE.test(t)) return null;
   // « qu'est-ce que tu as fait récemment ? », « dernière version de Léo ? » : une question sur Léo, pas sur le monde.
-  if (A_TOI.test(t.replace(DEMANDE_A_TOI, ' '))) return false;
+  if (A_TOI.test(t.replace(DEMANDE_A_TOI, ' '))) return null;
+  const etat = ETAT.test(t) && !OBJET_PC.test(t);
   // « récemment j'ai acheté un PC », « qu'est-ce que j'ai dépensé ce mois-ci ? » : il parle de lui. Seul « je veux savoir… » demande une info.
-  if (JE.test(t) && !DEMANDE_INFO.test(t)) return false;
-  const question = QUESTION.test(t.replace(SALUT, '').replace(/^[\s,!.]+/, ''));
-  // Une salutation ou un merci en tête (« bonjour, il fait beau aujourd'hui ? ») : seulement avec une vraie demande de nouvelles.
-  if (SALUT.test(t) && !(question && FORT.test(t))) return false;
-  if (FORT.test(t) || (question && anneeRecente(t, maintenant))) return true;
-  return question && FAIBLE.test(t);
+  if (JE.test(t) && !DEMANDE_INFO.test(t) && !(etat && DEMANDE_JE.test(t))) return null;
+  const question = QUESTION.test(t.replace(SALUT, '').replace(/^[\s,!.]+/, '')) || (etat && DEMANDE_JE.test(t));
+  // Une salutation ou un merci en tête (« bonjour, il fait beau aujourd'hui ? ») : seulement avec une vraie demande.
+  if (SALUT.test(t) && !(question && (FORT.test(t) || etat))) return null;
+  if (NOUVELLE_DITE.test(t)) return 'nouvelles';
+  // Ce qui est ouvert ou en vigueur : une question, ou juste le sujet (« bourses ouvertes en Belgique »).
+  if (etat && (question || (!AFFIRME.test(t) && t.split(/\s+/).length <= 12)) && motsUtiles(t) > 0) return 'valable';
+  if (FORT.test(t)) return 'nouvelles';
+  if (!question) return null;
+  if (EVENEMENT.test(t)) return 'nouvelles';
+  if (MAINTENANT.test(t) || anneeRecente(t, maintenant)) return PASSE.test(t) || EVOLUE.test(t) ? 'nouvelles' : (OBJET_PC.test(t) && !questionMonde(t)) || !motsUtiles(t) ? null : 'valable';
+  return null;
 }
+export const estActualite = (texte, opts) => typeDeQuestion(texte, opts) === 'nouvelles';
+export const estValable = (texte, opts) => typeDeQuestion(texte, opts) === 'valable';
+export const demandeOuverture = texte => OUVERTURE.test(sansAppel(texte));
+// Reste-t-il un sujet une fois les mots de question et de temps retirés ? (« c'est ouvert en ce moment ? » : non)
+const CREUX = re('est|sont|que|quoi|qui|quand|comment|combien|faire|fait|fais|on|il|elle|encore|toujours|temps|possible|peut|peux|est-ce|cela|what|who|when|how|can|still|now|time|there|the|are');
+const motsUtiles = t => requeteValable(t).split(/\s+/).filter(m => !CREUX.test(m) && m.replace(/[^\p{L}\p{N}]/gu, '').length > 2 && !ETAT.test(m) && !MAINTENANT.test(m)).length;
 
 // Ce qu'on garde pour le moteur : le sujet, sans les mots qui disent seulement « du récent » (le moteur filtre déjà par date).
 const BRUIT = [
@@ -95,6 +148,23 @@ export function requeteActualite(texte) {
   let t = sansAppel(texte);
   for (const r of BRUIT) t = t.replace(r, ' ');
   t = t.replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 4 && BORDS.test(t); i++) t = t.replace(BORDS, '').trim();
+  return (t.length >= 2 ? t : sansAppel(texte).replace(/[?!]/g, '').trim()).slice(0, 160);
+}
+
+// Même idée pour ce qui est valable : on garde « ouvertes » (le moteur s'en sert), on retire l'habillage et « en ce moment ».
+const BRUIT_VALABLE = [
+  /(?:est-ce que |est-ce qu.)/giu, /qu[’']est-ce qu[ie’'] ?/giu, /(?:peux-tu|tu peux|pourrais-tu|tu pourrais)(?: me)?(?: dire| trouver| donner| chercher)?/giu, /tu (?:sais|connais)/giu, /(?<![\p{L}])(?:je peux|puis-je|peut-on|can (?:i|we))(?= (?:encore|toujours|still))/giu,
+  /(?:dis|donne|trouve|cherche|parle|explique|informe)[- ]moi/giu, /(?<![\p{L}])(?:je (?:cherche|veux|voudrais)(?: savoir| conna[iî]tre)?|j[’']aimerais(?: savoir| conna[iî]tre)?|j[’']ai besoin d[e’'])(?![\p{L}])/giu,
+  /(?<![\p{L}])quel(?:le)?s? (?:sont|est|[ée]taient) (?:les |la |le |l[’'])?/giu, /(?<![\p{L}])quel(?:le)?s?(?! temps)(?![\p{L}])/giu, /(?<![\p{L}])y a-t-il(?: encore)?(?: des| une?)?(?![\p{L}])/giu, /(?<![\p{L}])il y a (?:quoi comme |des )?/giu,
+  /en ce moment(?: m[êe]me)?|actuellement|aujourd[’']?hui|(?<![\p{L}])maintenant(?![\p{L}])|[àa] l[’']heure actuelle|ces jours-ci/giu, /(?<![\p{L}])(?:sont|est)(?= (?:encore |toujours )?(?:ouvert|ferm|en vigueur|valable|valide))/giu,
+  /(?<![\p{L}])(?:what|which)(?: (?:are|is))?(?: the)?(?![\p{L}])/giu, /(?<![\p{L}])(?:are|is) there(?: any)?(?![\p{L}])/giu, /(?<![\p{L}])(?:currently|right now|at the moment|today|as of now)(?![\p{L}])/giu, /(?<![\p{L}])(?:are|is)(?=\s+(?:still\s+|now\s+)?(?:open|valid|available|in force))/giu, /^\s*(?:is|are) (?:the )?/iu,
+  /(?:can you|could you)(?: tell me| find)?|do you know|tell me|find me|i(?:[’']m| am) looking for|i need/giu, /(?<![\p{L}])(?:stp|svp|please|s[’']il te pla[iî]t)(?![\p{L}])/giu, /[?!«»"]|\.(?=\s|$)/g,
+];
+export function requeteValable(texte) {
+  let t = sansAppel(texte).replace(SALUT, '').replace(/^[\s,!.]+/, '');
+  for (const r of BRUIT_VALABLE) t = t.replace(r, ' ');
+  t = t.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
   for (let i = 0; i < 4 && BORDS.test(t); i++) t = t.replace(BORDS, '').trim();
   return (t.length >= 2 ? t : sansAppel(texte).replace(/[?!]/g, '').trim()).slice(0, 160);
 }

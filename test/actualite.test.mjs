@@ -23,7 +23,7 @@ const OUI = [
   'les nouveautés de l’IA', 'Léo, quelles sont les dernières nouvelles du Cameroun ?', 'qui a gagné les élections hier ?',
   'quels sont les résultats du loto ce soir ?', "what's new in AI lately?", 'latest news about OpenAI',
   "que s'est-il passé en Ukraine cette semaine", 'quelle est la dernière version de Node.js ?',
-  'qui est le président du Cameroun actuellement ?', 'actualité football', 'résume l’actualité tech',
+  'actualité football', 'résume l’actualité tech',
   "je veux savoir les nouveautés d'Ollama", 'quels modèles sont sortis en 2026 ?', 'cours du bitcoin aujourd’hui ?',
   'que se passe-t-il aujourd’hui au Cameroun ?', 'y a-t-il eu un séisme aujourd’hui ?', 'tu sais ce qui s’est passé hier à Douala ?',
   'peux-tu me dire les dernières nouvelles de l’IA ?', 'super, et quoi de neuf en IA ?', 'actualités sur l’IA',
@@ -208,6 +208,7 @@ test('repondreLibre : rien de récent → Léo le dit, sans appeler le cerveau',
   const r = await repondreLibre({
     message: 'quelles sont les nouveautés de l’IA ?', moi: '', guide: '', decisions: [], idSession: null, maintenant: MAINTENANT,
     chercherActu: async () => ({ actualite: true, resultats: [], recentes: 0, anciennes: 4 }),
+    chercherValable: async () => ({ valable: true, resultats: [], nonLues: [] }),
     rediger: async () => { appels++; return 'De mémoire…'; },
     verifier: tout,
   });
@@ -373,7 +374,7 @@ test('discussion : l’actualité n’est plus bloquée par une action mal devin
   const fs = await import('node:fs');
   const d = fs.readFileSync(new URL('../src/discussion.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(d, /actionSure/);
-  assert.match(d, /const actu = estActualite\(t\);/);
+  assert.match(d, /const type = typeDeQuestion\(t\), actu = type === 'nouvelles'/);
 });
 
 test('lireGoogleRss : titres datés, seulement des liens news.google.com en https', () => {

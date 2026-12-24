@@ -14,6 +14,7 @@ import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
 import { lirePage, verifierSources, finaliserReponse, entites, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
 import { dateDePage, imageDePage, lireDate, estRecente, dateFr, moisFr, moisEn, plusAncienne, RIEN_DE_RECENT, PLUS_SIMPLE } from './actualite.mjs';
+import { lirePageValable, lireExtrait, statutPage, estPageRobot, estOfficiel, anciennEdition, phraseStatut, contredit } from './validite.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -71,7 +72,8 @@ function decoder(s) { return entites(String(s).replace(/<[^>]+>/g, ' ')).replace
 
 // recent : questions d'actualité (actualite.mjs). SearXNG en catégorie « actualités » du dernier mois, DuckDuckGo limité au
 // dernier mois, puis Bing Actualités et Google Actualités (flux RSS gratuits, datés). Pas de Wikipédia : une encyclopédie n'est pas une actualité.
-export async function moteurWeb(q, { recent = false } = {}) {
+// large : ce qui est valable aujourd'hui (rechercheValable) : DuckDuckGo et Wikipédia en même temps, sans filtre de date.
+export async function moteurWeb(q, { recent = false, large = false } = {}) {
   const r = config().recherche || {};
   if (r.searxng) { // ton propre moteur SearXNG (open source, gratuit, sans pistage) ; en panne : les moteurs gratuits prennent le relais
     try { const l = await chercherSearxng(r.searxng, q, { recent }); if (l.length) return l; } catch {}
@@ -89,6 +91,11 @@ export async function moteurWeb(q, { recent = false } = {}) {
     const lots = await Promise.allSettled(MOTEURS_ACTU.map(essai => essai(q)));
     if (lots.every(l => l.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
     return lots.flatMap(l => (l.status === 'fulfilled' ? l.value : []));
+  }
+  if (large) {
+    const lots = await Promise.allSettled([ddgOuLite(q), MOTEURS_GRATUITS[2](q)]);
+    if (lots.every(l => l.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
+    return lots.flatMap((l, i) => (l.status === 'fulfilled' ? l.value.map(x => (i ? { ...x, encyclopedie: true } : x)) : []));
   }
   const moteurs = MOTEURS_GRATUITS;
   let erreurs = 0;
@@ -137,6 +144,7 @@ async function pageDdg(url, q, { recent = false } = {}) {
   if (!r.ok || r.status === 202 || /anomaly-modal|challenge-form|bots use DuckDuckGo/i.test(html)) throw new Error('DuckDuckGo bloque la recherche');
   return html;
 }
+const ddgOuLite = async q => { try { const l = lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)); if (l.length) return l; } catch {} return lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q)); };
 const MOTEURS_GRATUITS = [
   async q => lireDdgHtml(await pageDdg('https://html.duckduckgo.com/html/', q)),
   async q => lireDdgLite(await pageDdg('https://lite.duckduckgo.com/lite/', q)),
@@ -313,6 +321,169 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
   return res;
 }
 
+// Ce qui est ouvert, valable ou en vigueur aujourd'hui (validite.mjs) : la date de PUBLICATION ne fait jeter aucune page.
+// 1. Trois formulations en même temps, sans filtre de date : le sujet, le sujet + « date limite » + l'année visée, le sujet + « site officiel ».
+// 2. 6 pages ouvertes et lues : dates limites, conditions, et un statut calculé par Léo (pas par le cerveau) pour chaque chose trouvée.
+// 3. Une page qui refuse les robots (souvent le site officiel lui-même) n'est pas perdue : l'extrait du moteur sert, et Léo dit
+//    qu'il ne l'a pas ouverte. Une page « vérification anti-robot » n'est jamais prise pour une réponse.
+// Renvoie { valable, ouverture, mots, resultats: [{ titre, url, officiel, date, elements, passages, statutPage… }], nonLues: [{ site, titre, extrait, statutPage }] }.
+const MOTS_VALIDITE = new Set(['ouvert', 'ouverte', 'open', 'encore', 'toujours', 'still', 'date', 'limite', 'deadline', 'vigueur', 'valable', 'valide', 'actuellement', 'jusqu', 'quand', 'condition', 'obtenir', 'avoir', 'the', 'for', 'are', 'is']);
+const racine = m => (m.length > 3 ? m.replace(/s$/, '') : m);
+export async function rechercheValable(sujet, { pages = 6, lire = lirePage, moteur = moteurWeb, maintenant = new Date(), echeanceMs = ECHEANCE_MS, langue = 'fr', ouverture = true } = {}) {
+  const mots = [...new Set(motsCles(sujet).map(racine))].filter(m => !MOTS_VALIDITE.has(m) && !/^20\d\d$/.test(m));
+  if ((await qualite()) === 'hors-ligne') return { horsLigne: true, valable: true, ouverture, mots, resultats: [], nonLues: [], local: await rechercheLocale(sujet) };
+  const cle = `valable:${langue}:${ouverture}:${motsCles(sujet).join(' ')}:${maintenant.toISOString().slice(0, 10)}`; // le statut change avec le jour
+  const res = await enCache(cle, 600_000, async () => {
+    // À partir de septembre, les appels ouverts visent l'année suivante.
+    const annee = maintenant.getFullYear() + (ouverture && maintenant.getMonth() >= 8 ? 1 : 0), en = langue === 'en';
+    const formulations = [...new Set([sujet, `${sujet} ${ouverture ? (en ? 'deadline ' : 'date limite ') : ''}${annee}`, `${sujet} ${en ? 'official site' : 'site officiel'}`])];
+    const vus = new Map();
+    const lots = await Promise.allSettled(formulations.map(q => moteur(q, { large: true })));
+    const pannes = lots.filter(l => l.status === 'rejected').length;
+    const trouves = lots.flatMap(l => (l.status === 'fulfilled' && l.value) || []).filter(r => /^https?:\/\//i.test(String(r?.url || '')));
+    // Hors sujet : au moins deux mots du sujet (« bourse » seul ramène la Bourse de Paris). Un seul suffit sur un site qui a déjà
+    // donné une page du sujet : l'organisme belge n'écrit pas « Belgique » partout, et c'est souvent lui qui dit « clôturé ».
+    const mesurer = r => pertinence(`${entites(String(r.titre || ''))} ${entites(String(r.extrait || ''))}`, mots);
+    const seuil = Math.min(2, mots.length), sites = new Set(trouves.filter(r => mesurer(r) >= seuil).map(r => hoteDe(r.url)));
+    for (const r of trouves) {
+      const k = r.url.replace(/[?#].*$/, '').replace(/\/$/, '');
+      if (vus.has(k)) { vus.get(k).score += 1; continue; }
+      const titre = entites(String(r.titre || '')), extrait = entites(String(r.extrait || ''));
+      const n = mesurer(r);
+      if (n < seuil && !(n && sites.has(hoteDe(r.url)))) continue;
+      const vu = lireExtrait(titre, extrait, { maintenant, langue });
+      vus.set(k, { titre, url: r.url, extrait, date: lireDate(r.date, maintenant), officiel: estOfficiel(r.url), vu, vieille: anciennEdition(titre, maintenant),
+        score: n + (estOfficiel(r.url) ? 2 : 0) + (statutPage(vu) === 'ouvert' ? 2 : 0) - (anciennEdition(titre, maintenant) ? 3 : 0) - (r.encyclopedie && ouverture ? 2 : 0) });
+    }
+    if (pannes && !vus.size) return { mots, formulations, resultats: [], nonLues: [], valable: true, ouverture, moteurEnPanne: true, t: Date.now() };
+    const candidats = [...vus.values()].sort((a, b) => b.score - a.score).slice(0, pages);
+    let minuteur;
+    const echeance = new Promise(ok => { minuteur = setTimeout(ok, echeanceMs); });
+    await Promise.race([
+      Promise.all(candidats.map(async r => {
+        r.etat = 'muette'; // pas encore répondu
+        try {
+          let verdict = null;
+          const html = await lire(r.url, { echeanceMs, noter: v => { verdict = v; } });
+          if (!html) { r.etat = [404, 410].includes(verdict?.statut) ? 'disparue' : [401, 403, 429, 503].includes(verdict?.statut) ? 'refus' : 'muette'; return; }
+          if (estPageRobot(html)) { r.etat = 'refus'; return; }
+          r.page = /^\s*%PDF/.test(html) ? { titre: '', elements: [], dit: null, passages: [] } : lirePageValable(html, { mots, maintenant, langue, titre: r.titre });
+          r.date = plusAncienne(dateDePage(html, r.url, maintenant), r.date);
+          r.image = imageDePage(html, r.url);
+          r.etat = 'lue';
+        } catch { /* reste « muette » */ }
+      })),
+      echeance,
+    ]).finally(() => clearTimeout(minuteur));
+    const lues = [], nonLues = [];
+    for (const r of candidats) {
+      if (r.etat === 'disparue') continue;
+      const source = r.page?.elements.length || r.page?.dit ? r.page : { ...r.vu }; // rien de daté sur la page : l'extrait du moteur peut aider
+      const s = statutPage(source);
+      if (r.etat !== 'lue') { nonLues.push({ site: hoteDe(r.url), titre: r.titre, extrait: r.extrait, refus: r.etat === 'refus', statutPage: s, officiel: r.officiel }); continue; }
+      lues.push({ titre: r.titre, url: r.url, extrait: r.extrait, officiel: r.officiel, vieille: r.vieille, score: r.score, date: r.date, dateTexte: r.date ? dateFr(r.date) : null, image: r.image, elements: source.elements || [], dit: source.dit || null, passages: r.page.passages, statutPage: s });
+    }
+    // Ce qui est ouvert d'abord, puis le plus officiel et le plus proche du sujet ; deux pages fermées au plus (« fermé » est aussi une réponse).
+    const poids = r => (ouverture ? { ouvert: 6, bientot: 4, 'a-confirmer': 2, ferme: 0 }[r.statutPage] : 0) + r.score;
+    let fermees = 0;
+    const resultats = lues.sort((a, b) => poids(b) - poids(a)).filter(r => !ouverture || r.statutPage !== 'ferme' || ++fermees <= 2).slice(0, 5);
+    return { valable: true, ouverture, mots, formulations, resultats, nonLues: parSite(nonLues), t: Date.now() };
+  });
+  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheValable(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue, ouverture }); }
+  return res;
+}
+// Une ligne par site, celle qui dit le plus (« clôturé », une date) ; trois sites au plus, l'officiel d'abord.
+const parSite = l => { const m = new Map(), note = x => (x.statutPage !== 'a-confirmer' ? 2 : 0) + (x.officiel ? 1 : 0); for (const x of l) if (x.site && (!m.has(x.site) || note(x) > note(m.get(x.site)))) m.set(x.site, x); return [...m.values()].sort((a, b) => note(b) - note(a)).slice(0, 3); };
+const hoteDe = url => { try { return new URL(url).hostname.replace(/^www\./i, ''); } catch { return ''; } };
+
+// Les pages lues, prêtes pour le cerveau : chaque extrait commence par ce que Léo a calculé lui-même.
+export function versSourcesValable(res, { maintenant = new Date() } = {}) {
+  return (res?.resultats || []).map(r => {
+    const infos = [r.officiel ? 'site officiel' : '', r.dateTexte ? `publié le ${r.dateTexte}` : '', r.vieille ? 'édition d’une année passée' : ''].filter(Boolean).join(', ');
+    const elements = r.elements.slice(0, 8).map(e => `${e.nom} → ${phraseStatut(e, maintenant)}`);
+    const calcul = !res.ouverture && !elements.length ? '' : `Calculé par Léo : ${elements.length ? elements.join(' ; ') : r.statutPage === 'ferme' ? 'la page dit que c’est fermé' : `${r.dit === 'ouvert' ? 'la page dit « ouvert » sans date limite' : 'aucune date limite sur la page'}, à confirmer`}.`;
+    return { titre: r.titre, url: r.url, date: r.dateTexte, ...(r.image ? { image: r.image } : {}), statutPage: r.statutPage, dit: r.dit, elements: r.elements, officiel: r.officiel, passages: r.passages,
+      extrait: [infos ? `(${infos})` : '', calcul, r.passages.join(' ') || r.extrait].filter(Boolean).join(' ') };
+  });
+}
+
+// La consigne donnée au cerveau. Le statut est déjà calculé : il n'a qu'à le recopier et à expliquer.
+export function reglesValable({ maintenant = new Date(), ouverture = true, repli = false } = {}) {
+  return `Question sur ce qui est vrai AUJOURD’HUI, le ${dateFr(maintenant)}. Appuie-toi UNIQUEMENT sur les résultats web, jamais sur ta mémoire.${repli ? '\nIl demandait des nouvelles, mais rien n’a moins d’un mois : dis-le, et donne la date de ce que tu cites.' : ''}
+${ouverture ? `Respecte cette forme :
+D’abord une phrase qui répond (combien de choses ouvertes, et la date limite la plus proche).
+Puis une ligne par chose, celles qui sont ouvertes d’abord : **nom** : ouvert, pas encore ouvert, fermé ou à confirmer, la date limite, pour qui ou à quelles conditions si c’est écrit, et sa source [n].
+- Recopie le statut et les dates de « Calculé par Léo » : ils sont justes. Une page qui dit « ouvert » avec une date limite passée, c’est FERMÉ.
+- Sans date limite, écris « à confirmer », jamais « ouvert ».` : `D’abord la réponse en une phrase, avec sa source [n]. Puis ce qu’il faut savoir en plus (conditions, montants, dates), si c’est écrit.
+- Si une page est ancienne, dis sa date. Si les pages se contredisent, dis-le et préfère le site officiel.`}
+- Écarte un résultat qui ne parle pas du sujet. N’invente ni nom ni date.
+- S’il manque quelque chose, finis par une phrase qui dit quoi. Pas de question à la fin.
+
+`;
+}
+
+// Sans cerveau (ou s'il s'est trompé) : la réponse écrite par Léo, chose par chose.
+export function listeValable(sources, { maintenant = new Date(), ouverture = true } = {}) {
+  const net = t => String(t || '').replace(/[[\]*_`<>|#]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!ouverture && !sources.some(s => s.elements?.length)) return `Voici ce que j’ai lu, au ${dateFr(maintenant)} (liens vérifiés) :\n${sources.map((s, i) => `- **${net(s.titre).slice(0, 120)}**${s.officiel ? ' (site officiel)' : ''}${s.date ? `, publié le ${s.date}` : ''} : ${net((s.passages || []).slice(0, 2).join(' ') || s.extrait).slice(0, 300)} [${i + 1}]`).join('\n')}`;
+  const lignes = { ouvert: [], bientot: [], ferme: [], 'a-confirmer': [] }, vus = new Set();
+  sources.forEach((s, i) => {
+    let mis = 0;
+    for (const e of s.elements || []) {
+      const cle = `${net(e.nom).toLowerCase()}|${e.statut}`;
+      if (vus.has(cle) || (e.statut === 'ferme' && mis && s.statutPage !== 'ferme')) continue; // la même chose sur deux pages, ou les fermées d'une page qui a de l'ouvert
+      vus.add(cle); mis++;
+      lignes[e.statut].push({ t: `- **${couper(net(e.nom), 100)}** : ${phraseStatut(e, maintenant)} [${i + 1}]`, d: e.limite || e.ouverture });
+    }
+    if (!mis && !(s.elements || []).length) lignes[s.statutPage].push({ t: `- **${net(s.titre).slice(0, 120)}** : ${s.statutPage === 'ferme' ? 'fermé, d’après la page' : s.dit === 'ouvert' ? 'la page dit « ouvert », mais sans date limite' : 'pas de date limite sur la page'} [${i + 1}]` });
+  });
+  for (const k of ['ouvert', 'bientot']) lignes[k].sort((a, b) => a.d - b.d);
+  const n = lignes.ouvert.length;
+  const tete = n ? `Au ${dateFr(maintenant)}, j’ai trouvé ${n} chose${n > 1 ? 's' : ''} encore ouverte${n > 1 ? 's' : ''}, d’après la date limite écrite sur la page.` : `Au ${dateFr(maintenant)}, je n’ai rien trouvé d’ouvert avec une date limite sûre. Voici ce que j’ai lu.`;
+  const bloc = (titre, l, max) => (l.length ? `\n\n**${titre}**\n${l.slice(0, max).map(x => x.t).join('\n')}` : '');
+  return `${tete}${bloc('Ouvert', lignes.ouvert, 8)}${bloc('Pas encore ouvert', lignes.bientot, 4)}${bloc('À confirmer', lignes['a-confirmer'], 4)}${bloc('Fermé', lignes.ferme, 3)}`;
+}
+
+// Ce que Léo n'a pas pu ouvrir lui-même : le nom du site (pas de lien : il n'est pas vérifié) et ce que le moteur en dit.
+export function texteNonLues(nonLues) {
+  const l = (nonLues || []).filter(x => x.site); if (!l.length) return '';
+  const net = t => String(t || '').replace(/[[\]*_`<>|#]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ').trim();
+  return `**À ouvrir toi-même**\n${l.map(x => `- ${x.site} (${x.refus ? 'ce site refuse les robots' : 'ce site ne m’a pas répondu'}). Le moteur de recherche en dit : « ${couper(net(x.extrait || x.titre), 200)} »`).join('\n')}`;
+}
+
+const couper = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+export const RIEN_DE_VALABLE = 'J’ai cherché ce qui est valable aujourd’hui sur ce sujet, avec trois recherches différentes, et je n’ai trouvé aucune page que j’ai pu lire et vérifier. Je ne te réponds pas de mémoire : elle peut être dépassée. Précise un nom, un pays ou un niveau, et je recommence.';
+export function texteSansValable(res) {
+  if (res?.horsLigne) return `${HORS_LIGNE_WEB} Pour savoir ce qui est ouvert ou valable aujourd’hui, je ne veux pas te répondre de mémoire : elle peut être dépassée.`;
+  if (res?.moteurEnPanne) return MOTEUR_EN_PANNE;
+  const autres = texteNonLues(res?.nonLues);
+  return autres ? `Je n’ai pas pu ouvrir les pages qui parlent de ce sujet, alors rien n’est vérifié ici. Voici où regarder.\n\n${autres}` : RIEN_DE_VALABLE;
+}
+export const PAS_OFFICIEL = 'Je n’ai pas reconnu de site officiel parmi ces pages : vérifie la date sur le site de l’organisme avant d’envoyer ton dossier.';
+export const AVANT_REPLI = 'Rien de moins d’un mois sur ce sujet. Voici ce que j’ai trouvé de plus ancien, avec les dates.';
+
+// La réponse complète, de la recherche à la phrase. ecrire(regles, sources) → { texte, sources? } ou null (pas de cerveau, panne, rien cité).
+// Le texte du cerveau est gardé seulement s'il cite une page et ne contredit pas les dates (validite.mjs) ; sinon Léo écrit la liste.
+export async function repondreValable(res, { ecrire = null, verifier = verifierSources, maintenant = new Date(), repli = false } = {}) {
+  if (!res?.resultats?.length) return { texte: texteSansValable(res) };
+  let sources = [];
+  try { sources = (await verifier(versSourcesValable(res, { maintenant }), { max: 5 })) || []; } catch { sources = []; }
+  sources = sources.filter(r => /^https?:\/\//i.test(String(r?.url || ''))).slice(0, 5);
+  if (!sources.length) return { texte: texteSansValable(res) };
+  const finir = f => {
+    const autres = texteNonLues(res.nonLues);
+    const citees = sources.filter(s => f.sources?.some(c => c.url === s.url));
+    const prudence = res.ouverture && citees.some(s => s.statutPage === 'ouvert') && !citees.some(s => s.officiel && s.statutPage === 'ouvert') ? PAS_OFFICIEL : '';
+    return { ...f, texte: [repli ? AVANT_REPLI : '', f.texte, prudence, autres].filter(Boolean).join('\n\n') };
+  };
+  if (ecrire) {
+    const f = await ecrire(reglesValable({ maintenant, ouverture: res.ouverture, repli }), sources);
+    if (f?.texte && f.sources?.length && !contredit(f.texte, sources, maintenant)) return finir({ ...f, choix: [...new Set([...(f.choix || []).slice(0, 3), PLUS_SIMPLE])] });
+  }
+  const f = finaliserReponse(listeValable(sources, { maintenant, ouverture: res.ouverture }), sources, { rechercheFaite: true });
+  return finir({ ...f, choix: [PLUS_SIMPLE] });
+}
+
 // Un titre de guide, de comparatif ou de page pub, pas une nouvelle : seulement en tête de titre
 // (« Grève SNCF : tout savoir sur le mouvement » ou « Les 3 raisons de la chute du CAC 40 » restent des nouvelles).
 const RE_GUIDE = /^\s*(?:(?:les |nos |top |the )?\d+\s+(?:avantages|conseils|astuces|erreurs|meilleur(?:e)?s|façons|étapes|tips|ways|best)(?![\p{L}])|(?:comment (?:bien )?(?:choisir|investir|ouvrir|faire|utiliser|devenir|gagner)|guide (?:complet|pratique|ultime|du débutant)|tout savoir sur|qu.est-ce qu(?:e|.un|.une)|définition|tutoriel|mode d.emploi|how to|beginner.s guide|what is an?)(?![\p{L}]))/iu;
@@ -361,6 +532,10 @@ Puis 3 points (4 au plus), du plus important au moins important. Chaque point : 
 export { AUCUNE_SOURCE };
 export const MOTEUR_EN_PANNE = 'Je n’ai pas pu chercher sur le web : le moteur de recherche gratuit ne m’a pas répondu (il bloque parfois les robots). Réessaie dans un moment. Pour une recherche plus fiable, tu peux me brancher ton propre moteur open source SearXNG (gratuit, voir le README) : dis « mon moteur searxng » suivi de son adresse.';
 export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
+  if (res.valable) return repondreValable(res, { verifier, repli: !!res.repli, maintenant: res.maintenant || new Date(), ecrire: await moteurLocal() ? async (regles, sources) => {
+    const t = await redigerAvec(`${regles}Réponds en français à : « ${question} ». Cite les sources avec [n]. N’écris aucun lien.\n\n${sources.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${r.extrait}`).join('\n\n')}`, { repli: null, memoire: false });
+    return t ? finaliserReponse(t, sources, { rechercheFaite: true, autorises }) : null;
+  } : null });
   if (res.actualite) return syntheseActu(question, res, { redigerAvec, verifier, autorises });
   if (res.horsLigne) {
     const l = res.local.resultats.slice(0, 5);

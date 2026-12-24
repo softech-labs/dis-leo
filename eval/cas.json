@@ -148,6 +148,16 @@
     { "id": "actu-pas-pour-le-pc", "famille": "pc", "phrase": "combien de place libre actuellement ?",
       "attendu": { "pasDe": ["connexion pour chercher", "chercher sur le web", "aucune source", "nouvelle de moins d.un mois"] } },
     { "id": "actu-bonjour-sans-recherche", "famille": "conversation", "phrase": "salut, quoi de neuf ?",
-      "attendu": { "pasDe": ["connexion pour chercher", "chercher sur le web", "aucune source", "actualit"] } }
+      "attendu": { "pasDe": ["connexion pour chercher", "chercher sur le web", "aucune source", "actualit"] } },
+    { "id": "valable-bourses-belgique", "famille": "sources", "phrase": "quels sont les bourses d'études ouvertes actuellement en Belgique ?",
+      "attendu": { "texte": ["connexion|v[ée]rifi"], "pasDe": ["nouvelle de moins d.un mois", "https?://", "\\[\\d\\]"] } },
+    { "id": "valable-concours-sans-actuellement", "famille": "sources", "phrase": "quels concours de la fonction publique sont encore ouverts au Cameroun ?",
+      "attendu": { "texte": ["connexion|v[ée]rifi"], "pasDe": ["nouvelle de moins d.un mois", "https?://", "\\[\\d\\]"] } },
+    { "id": "valable-date-limite", "famille": "sources", "phrase": "quelle est la date limite pour demander un visa étudiant au Canada ?",
+      "attendu": { "texte": ["connexion|v[ée]rifi"], "pasDe": ["nouvelle de moins d.un mois", "https?://"] } },
+    { "id": "valable-anglais", "famille": "sources", "phrase": "what scholarships are currently open in Belgium?",
+      "attendu": { "texte": ["connexion|v[ée]rifi"], "pasDe": ["nouvelle de moins d.un mois", "https?://", "\\[\\d\\]"] } },
+    { "id": "valable-pas-pour-le-pc", "famille": "pc", "phrase": "quels fichiers sont ouverts en ce moment ?",
+      "attendu": { "pasDe": ["ouvert ou valable aujourd.hui", "nouvelle de moins d.un mois"] } }
   ]
 }
