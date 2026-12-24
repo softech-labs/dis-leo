@@ -15,7 +15,7 @@ import { MAX_SOURCES_ACTU, imageSure, noterImage } from './sources.mjs';
 
 const rep = () => { const d = join(dossier(), 'sessions'); mkdirSync(d, { recursive: true }); return d; };
 const lire = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
-const ecrire = (f, v) => { writeFileSync(f + '.tmp', JSON.stringify(v, null, 1)); renameSync(f + '.tmp', f); };
+const ecrire = (f, v) => { const t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(v, null, 1)); renameSync(t, f); };
 const INDEX = () => join(rep(), 'index.json');
 const fichier = id => { if (!/^[\w-]{6,40}$/.test(String(id))) throw new Error('Session inconnue.'); return join(rep(), id + '.json'); };
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
