@@ -1259,7 +1259,9 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   const enRecherche = modeActif === 'rechercher' && t.length > 2 && !parleDeLeo(t) && (c.certitude !== 'sur' || ['capacites', 'aide'].includes(c.meilleure.id));
   // Une question d'actualité (actualite.mjs) part toujours chercher du récent, même sans point d'interrogation.
   // Ce qui est ouvert ou valable aujourd'hui (« quelles bourses sont ouvertes actuellement ? ») aussi, mais sans jeter les pages plus anciennes.
-  const type = typeDeQuestion(t), actu = type === 'nouvelles', valable = type === 'valable';
+  let type = typeDeQuestion(t);
+  if (type === 'valable' && Routeur.actionAvantValable(c, t)) type = null; // « trouve-moi un stage ouvert à Douala » : son action emploi
+  const actu = type === 'nouvelles', valable = type === 'valable';
   if (enRecherche || type || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');

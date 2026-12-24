@@ -14,7 +14,7 @@ import { CORBEILLES } from './corbeille.mjs';
 import { rediger, cerveau as moteurLocal } from './ia.mjs';
 import { lirePage, verifierSources, finaliserReponse, entites, ECHEANCE_MS, MAX_CANDIDATS, MAX_SOURCES, AUCUNE_SOURCE, HORS_LIGNE_WEB } from './sources.mjs';
 import { dateDePage, imageDePage, lireDate, estRecente, dateFr, moisFr, moisEn, plusAncienne, RIEN_DE_RECENT, PLUS_SIMPLE } from './actualite.mjs';
-import { lirePageValable, lireExtrait, statutPage, estPageRobot, estOfficiel, anciennEdition, phraseStatut, contredit } from './validite.mjs';
+import { lirePageValable, lireExtrait, statutPage, estPageRobot, estOfficiel, anciennEdition, phraseStatut, contredit, horairesLus } from './validite.mjs';
 
 const IGNORER = new Set(['node_modules', '.git', 'dist', 'build', 'target', '__pycache__', '.venv', 'venv', ...CORBEILLES, '.next']);
 const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.jsx', '.java', '.py', '.php', '.html', '.css', '.csv', '.xml', '.yml', '.yaml', '.sql', '.kt', '.dart', '.env.example', '.ini', '.toml']);
@@ -332,7 +332,7 @@ const racine = m => (m.length > 3 ? m.replace(/s$/, '') : m);
 export async function rechercheValable(sujet, { pages = 6, lire = lirePage, moteur = moteurWeb, maintenant = new Date(), echeanceMs = ECHEANCE_MS, langue = 'fr', ouverture = true } = {}) {
   const mots = [...new Set(motsCles(sujet).map(racine))].filter(m => !MOTS_VALIDITE.has(m) && !/^20\d\d$/.test(m));
   if ((await qualite()) === 'hors-ligne') return { horsLigne: true, valable: true, ouverture, mots, resultats: [], nonLues: [], local: await rechercheLocale(sujet) };
-  const cle = `valable:${langue}:${ouverture}:${motsCles(sujet).join(' ')}:${maintenant.toISOString().slice(0, 10)}`; // le statut change avec le jour
+  const cle = `valable:${langue}:${ouverture}:${motsCles(sujet).join(' ')}:${dateFr(maintenant)}`; // le statut change avec le jour
   const res = await enCache(cle, 600_000, async () => {
     // À partir de septembre, les appels ouverts visent l'année suivante.
     const annee = maintenant.getFullYear() + (ouverture && maintenant.getMonth() >= 8 ? 1 : 0), en = langue === 'en';
@@ -384,7 +384,9 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
       lues.push({ titre: r.titre, url: r.url, extrait: r.extrait, officiel: r.officiel, vieille: r.vieille, score: r.score, date: r.date, dateTexte: r.date ? dateFr(r.date) : null, image: r.image, elements: source.elements || [], dit: source.dit || null, passages: r.page.passages, statutPage: s });
     }
     // Ce qui est ouvert d'abord, puis le plus officiel et le plus proche du sujet ; deux pages fermées au plus (« fermé » est aussi une réponse).
-    const poids = r => (ouverture ? { ouvert: 6, bientot: 4, 'a-confirmer': 2, ferme: 0 }[r.statutPage] : 0) + r.score;
+    const poids = r => (ouverture ? { ouvert: 6, bientot: 4, 'a-confirmer': 2, ferme: 0 }[r.statutPage] : fraicheur(r.date)) + r.score;
+    // Un prix ou une règle : à sujet égal, la page la plus récente passe devant une page de 2023.
+    function fraicheur(d) { const j = d ? (maintenant - d) / 86_400_000 : null; return j === null ? 0 : j <= 31 ? 5 : j <= 366 ? 3 : j <= 730 ? 0 : -4; }
     let fermees = 0;
     const resultats = lues.sort((a, b) => poids(b) - poids(a)).filter(r => !ouverture || r.statutPage !== 'ferme' || ++fermees <= 2).slice(0, 5);
     return { valable: true, ouverture, mots, formulations, resultats, nonLues: parSite(nonLues), t: Date.now() };
@@ -414,8 +416,8 @@ ${ouverture ? `Respecte cette forme :
 D’abord une phrase qui répond (combien de choses ouvertes, et la date limite la plus proche).
 Puis une ligne par chose, celles qui sont ouvertes d’abord : **nom** : ouvert, pas encore ouvert, fermé ou à confirmer, la date limite, pour qui ou à quelles conditions si c’est écrit, et sa source [n].
 - Recopie le statut et les dates de « Calculé par Léo » : ils sont justes. Une page qui dit « ouvert » avec une date limite passée, c’est FERMÉ.
-- Sans date limite, écris « à confirmer », jamais « ouvert ».` : `D’abord la réponse en une phrase, avec sa source [n]. Puis ce qu’il faut savoir en plus (conditions, montants, dates), si c’est écrit.
-- Si une page est ancienne, dis sa date. Si les pages se contredisent, dis-le et préfère le site officiel.`}
+- Sans date limite, écris « à confirmer », jamais « ouvert ». Pour un lieu (musée, bureau), donne ses horaires s’ils sont écrits.` : `D’abord la réponse en une phrase, avec sa source [n]. Puis ce qu’il faut savoir en plus (conditions, montants, dates), si c’est écrit.
+- Préfère la page la plus récente. Si une page est ancienne, dis sa date. Si les pages se contredisent, dis-le et préfère le site officiel.`}
 - Écarte un résultat qui ne parle pas du sujet. N’invente ni nom ni date.
 - S’il manque quelque chose, finis par une phrase qui dit quoi. Pas de question à la fin.
 
@@ -424,7 +426,7 @@ Puis une ligne par chose, celles qui sont ouvertes d’abord : **nom** : ouvert,
 
 // Sans cerveau (ou s'il s'est trompé) : la réponse écrite par Léo, chose par chose.
 export function listeValable(sources, { maintenant = new Date(), ouverture = true } = {}) {
-  const net = t => String(t || '').replace(/[[\]*_`<>|#]/g, ' ').replace(/\s+/g, ' ').trim();
+  const net = t => String(t || '').replace(/[[\]*_`<>|#→]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!ouverture && !sources.some(s => s.elements?.length)) return `Voici ce que j’ai lu, au ${dateFr(maintenant)} (liens vérifiés) :\n${sources.map((s, i) => `- **${net(s.titre).slice(0, 120)}**${s.officiel ? ' (site officiel)' : ''}${s.date ? `, publié le ${s.date}` : ''} : ${net((s.passages || []).slice(0, 2).join(' ') || s.extrait).slice(0, 300)} [${i + 1}]`).join('\n')}`;
   const lignes = { ouvert: [], bientot: [], ferme: [], 'a-confirmer': [] }, vus = new Set();
   sources.forEach((s, i) => {
@@ -433,9 +435,9 @@ export function listeValable(sources, { maintenant = new Date(), ouverture = tru
       const cle = `${net(e.nom).toLowerCase()}|${e.statut}`;
       if (vus.has(cle) || (e.statut === 'ferme' && mis && s.statutPage !== 'ferme')) continue; // la même chose sur deux pages, ou les fermées d'une page qui a de l'ouvert
       vus.add(cle); mis++;
-      lignes[e.statut].push({ t: `- **${couper(net(e.nom), 100)}** : ${phraseStatut(e, maintenant)} [${i + 1}]`, d: e.limite || e.ouverture });
+      lignes[e.statut].push({ t: `- **${couper(net(e.nom), 100)}** : ${phraseStatut(e, maintenant)} [${i + 1}]`, d: e.limite || e.ouverture || e.reprise });
     }
-    if (!mis && !(s.elements || []).length) lignes[s.statutPage].push({ t: `- **${net(s.titre).slice(0, 120)}** : ${s.statutPage === 'ferme' ? 'fermé, d’après la page' : s.dit === 'ouvert' ? 'la page dit « ouvert », mais sans date limite' : 'pas de date limite sur la page'} [${i + 1}]` });
+    if (!mis && !(s.elements || []).length) lignes[s.statutPage].push({ t: `- **${net(s.titre).slice(0, 120)}** : ${s.statutPage === 'ferme' ? 'fermé, d’après la page' : s.dit === 'ouvert' ? 'la page dit « ouvert », mais sans date limite'  : horairesLus(s.passages) ? `horaires lus sur la page : ${couper(net(horairesLus(s.passages)), 200)}` : 'pas de date limite sur la page'} [${i + 1}]` });
   });
   for (const k of ['ouvert', 'bientot']) lignes[k].sort((a, b) => a.d - b.d);
   const n = lignes.ouvert.length;
@@ -447,7 +449,7 @@ export function listeValable(sources, { maintenant = new Date(), ouverture = tru
 // Ce que Léo n'a pas pu ouvrir lui-même : le nom du site (pas de lien : il n'est pas vérifié) et ce que le moteur en dit.
 export function texteNonLues(nonLues) {
   const l = (nonLues || []).filter(x => x.site); if (!l.length) return '';
-  const net = t => String(t || '').replace(/[[\]*_`<>|#]/g, ' ').replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ').trim();
+  const net = t => String(t || '').replace(/[[\]*_`<>|#]/g, ' ').replace(/https?:\/\/\S+|\S+@\S+|(?<![\p{L}\p{N}])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/giu, ' ').replace(/\s+/g, ' ').trim(); // ni lien, ni adresse mail, ni nom de site venu de l'extrait
   return `**À ouvrir toi-même**\n${l.map(x => `- ${x.site} (${x.refus ? 'ce site refuse les robots' : 'ce site ne m’a pas répondu'}). Le moteur de recherche en dit : « ${couper(net(x.extrait || x.titre), 200)} »`).join('\n')}`;
 }
 

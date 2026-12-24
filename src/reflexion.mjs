@@ -282,7 +282,11 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   // actualitePermise : false quand Léo a déjà compris à coup sûr une de ses actions (« santé du PC récemment ? »).
   // Deux questions différentes (typeDeQuestion) : « nouvelles » (la date de publication compte) et « valable » (ce qui est ouvert
   // ou vrai aujourd'hui : une page de six mois peut être la bonne, ce sont ses dates limites qui comptent).
-  const type = actualitePermise && !SUR_MON_PC.test(message) ? typeDeQuestion(message, maintenant ? { maintenant } : {}) : null;
+  let type = actualitePermise && !SUR_MON_PC.test(message) ? typeDeQuestion(message, maintenant ? { maintenant } : {}) : null;
+  // Une action que Léo comprend à coup sûr : le cerveau garde le choix (l'action, ou l'outil VALABLE).
+  if (type === 'valable' && actions) {
+    try { if ((await import('./routeur.mjs')).actionAvantValable((await import('./comprendre.mjs')).comprendre(message), message, maintenant ? { maintenant } : {})) type = null; } catch {}
+  }
   const actu = type === 'nouvelles';
   const repondreSurValable = async (sujet, { repli = false } = {}) => {
     const R = await import('./recherche.mjs'), quand = maintenant || new Date(), temps = {};

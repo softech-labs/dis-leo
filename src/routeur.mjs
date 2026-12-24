@@ -21,6 +21,7 @@ import { RE_TACHES } from './taches.mjs';
 import { RE_FICHIERS_DISCUSSION } from './artefacts.mjs';
 import { sansPolitesse } from './politesse.mjs';
 import { cartes } from './store.mjs';
+import { ditMaintenant } from './actualite.mjs';
 
 // Un mot-clé compte seulement en début de mot : « lent » n'est pas dans « excellent », « rang » pas dans « orange ».
 const debut = source => new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})`, 'iu');
@@ -218,4 +219,11 @@ export function ouiPourRelance(texte, dernier) {
   if (!dernier?.relance || !OUI.test(String(texte || ''))) return null;
   if (Date.now() - Date.parse(dernier.quand || 0) > RELANCE_MS || !estPhraseExacte(dernier.relance)) return null;
   return dernier.relance;
+}
+
+// Ce qui est ouvert ou valable (actualite.mjs) contre une action comprise à coup sûr (« trouve-moi un stage ouvert à Douala ») :
+// l'action garde la main, sauf si la phrase dit « en ce moment » ou une année (« quelles offres sont ouvertes en ce moment ? »).
+const PAS_UNE_ACTION = new Set(['capacites', 'aide', 'salut', 'merci']);
+export function actionAvantValable(compris, texte, opts) {
+  return compris?.certitude === 'sur' && !PAS_UNE_ACTION.has(compris.meilleure?.id) && !ditMaintenant(texte, opts);
 }

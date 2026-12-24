@@ -374,7 +374,7 @@ test('discussion : l’actualité n’est plus bloquée par une action mal devin
   const fs = await import('node:fs');
   const d = fs.readFileSync(new URL('../src/discussion.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(d, /actionSure/);
-  assert.match(d, /const type = typeDeQuestion\(t\), actu = type === 'nouvelles'/);
+  assert.match(d, /let type = typeDeQuestion\(t\);[\s\S]{0,200}const actu = type === 'nouvelles'/);
 });
 
 test('lireGoogleRss : titres datés, seulement des liens news.google.com en https', () => {
