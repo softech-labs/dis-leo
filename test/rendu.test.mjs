@@ -164,6 +164,26 @@ test('rendreEnDirect : un seul dessin par image, terminer() pose le texte final'
   assert.equal(b.textContent, 'Texte officiel.');
 });
 
+test('rendreEnDirect : vider() (événement « efface ») repart d’une bulle vide', async () => {
+  const b = new Noeud('div');
+  const d = R.rendreEnDirect(b, () => {});
+  d.ajouter('Premier essai du cerveau.');
+  await new Promise(r => setTimeout(r, 30));
+  d.vider(); d.ajouter('Deuxième essai.');
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(d.texte, 'Deuxième essai.');
+  assert.equal(b.textContent, 'Deuxième essai.');
+});
+
+test('page : l’événement « efface » du serveur vide la bulle en direct', () => {
+  assert.match(html, /\['etape','morceau','efface','fin','erreur'\]/);
+  assert.match(html, /ev==='efface'\)\{texte='';u\.direct\.vider\(\)\}/);
+});
+
+test('serveur : /rendu.js est bien servi', () => {
+  assert.match(lire('src/serveur.mjs'), /'\/rendu\.js': 'text\/javascript; charset=utf-8'/);
+});
+
 // ---------- Graphiques ----------
 test('graphique : JSON valide → SVG accessible (role img, aria-label avec les chiffres)', () => {
   for (const type of ['barres', 'courbe', 'anneau']) {

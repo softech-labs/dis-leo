@@ -263,6 +263,8 @@
     return {
       ajouter(m) { texte += String(m ?? ''); if (!prevu) { prevu = true; planifier(peindre); } },
       get texte() { return texte; },
+      // « efface » du serveur : le cerveau recommence, on repart d'une bulle vide.
+      vider() { texte = ''; if (!prevu) { prevu = true; planifier(peindre); } },
       terminer(final) { fini = true; rendreMarkdown(final ?? texte, conteneur); if (apres) apres(); },
     };
   }

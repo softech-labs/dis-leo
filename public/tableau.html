@@ -1888,11 +1888,12 @@ async function discuterEnFlux(corps,debut){
     fil.append(etapes.noeud,b,stop);fil.scrollTop=1e9;
     let suivre=true;const direct=rendreEnDirect(b,()=>{if(suivre)fil.scrollTop=1e9});
     ui={etapes,b,stop,direct,bouche:boucheEnDirect(),suivre:v=>{suivre=v}};return ui};
-  const recevoir=(ev,data)=>{if(!['etape','morceau','fin','erreur'].includes(ev))return;let d;try{d=JSON.parse(data)}catch{return}
+  const recevoir=(ev,data)=>{if(!['etape','morceau','efface','fin','erreur'].includes(ev))return;let d;try{d=JSON.parse(data)}catch{return}
     const u=monter();
     if(ev==='etape')u.etapes.ajouter(d);
     else if(ev==='morceau'){const t=typeof d?.texte==='string'?d.texte:'';if(!t)return;if(!texte){u.etapes.replier();humeur('explique',4000)}
       u.suivre(enBas());texte+=t;u.direct.ajouter(t);u.bouche.suivre(t)}
+    else if(ev==='efface'){texte='';u.direct.vider()} // le cerveau recommence (après une recherche, ou cerveau suivant)
     else if(ev==='fin'){fin=d&&typeof d==='object'&&!Array.isArray(d)?d:{texte};return false}
     else{erreur=String(d?.erreur||'Une erreur est survenue.').slice(0,300);return false}};
   try{await lireFluxSSE(rep.body.getReader(),recevoir)}catch{/* coupé : Arrêter ou réseau, traité plus bas */}
