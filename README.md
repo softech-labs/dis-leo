@@ -102,6 +102,16 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 ---
 
+## La neige de l'accueil
+
+L'hiver, il neige sur l'accueil de Léo : la neige s'entasse, ton curseur la racle, et des bonshommes se forment (un coup de curseur vif les casse). Le bouton flocon, en haut de la discussion, donne trois choix :
+
+- **Comme à Ottawa** (par défaut) : s'il neige à Ottawa, il neige dans Léo. Léo lit la météo publique d'Environnement et Changement climatique Canada, au plus une fois par demi-heure et seulement quand l'accueil est affiché. L'adresse est toujours la même : rien sur toi n'y est écrit, mais comme pour tout site, ce service voit l'adresse internet de ta connexion. Hors ligne, Léo suit la saison.
+- **Toujours** : il neige, sans rien lire sur internet.
+- **Éteinte** : aucune neige, aucune météo lue.
+
+La neige s'arrête quand la page est cachée ou quand tu discutes, reste immobile si ton système demande moins de mouvement, et s'allège toute seule si le PC peine.
+
 ## Pour les développeurs
 
 ### Démarrer

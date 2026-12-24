@@ -1041,6 +1041,28 @@ body.fil-vide .lion-place{visibility:hidden}
   .panneau .fil>:where(:not(.msg,.msg-pieces,.reprise)){margin-left:0}
   .panneau form.ecrire{margin-bottom:10px}
 }
+/* ---- Neige vivante (dessinée par /neige.js) : seulement sur l'accueil, jamais devant une phrase, jamais cliquable ---- */
+.neige{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:0;transition:opacity .7s}
+body.neige-la .neige{opacity:1}
+.panneau::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .9s;background:linear-gradient(180deg,#b4c8d5 0%,#cddbe4 46%,#e2eaee 100%)}
+html[data-theme=sombre] .panneau::before{background:linear-gradient(180deg,#070d15 0%,#0e1823 52%,#182531 100%)}
+body.neige-la .panneau::before{opacity:1}
+.panneau>:not(.neige,.tiroir,.depot,.barre-fil){position:relative}
+body.neige-la .bv-sous{color:color-mix(in srgb,var(--encre) 78%,transparent)}
+.neige-reglage{position:relative;flex:none}
+.barre-fil #bNeige[aria-expanded=true]{background:var(--vert-pale);color:var(--vert)}
+body.neige-non #bNeige svg{opacity:.45}
+.menu-neige{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 32px));padding:8px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--ligne-forte);border-radius:16px;box-shadow:0 18px 36px -16px rgba(0,0,0,.5);font-size:14px;text-align:left}
+.menu-neige label{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer}
+.menu-neige label:hover{background:var(--surface2)}
+.menu-neige input{accent-color:var(--vert);width:17px;height:17px;margin:2px 0 0;flex:none}
+.menu-neige b{display:block;font-weight:650;line-height:1.3}
+.menu-neige small,.menu-neige p{color:var(--doux);font-size:12.5px;line-height:1.4}
+.menu-neige p{margin:4px 0 0;padding:8px 10px 4px;border-top:1px solid var(--ligne)}
+@media (max-width:1180px){body.menu-neige-ouvert #lion{opacity:0;pointer-events:none;transition:opacity .2s}}
+@media (max-width:900px){.neige-reglage{position:static}.menu-neige{right:16px;top:calc(100% - 2px)}}
+@media (prefers-reduced-motion:reduce){.neige,.panneau::before{transition:none!important}}
+/* ---- fin Neige vivante ---- */
 /* Léo : grand devant son ciel quand la discussion est vide, petit avatar dans la barre sinon, discret sur les autres pages. */
 body.leo-petit #lion{filter:drop-shadow(0 4px 6px rgba(0,20,40,.25))}
 body.leo-petit #lion .leo-meteo{display:none}
@@ -1416,6 +1438,13 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
       <span class="lion-place" id="lionPlace" aria-hidden="true"></span>
       <button id="bSessions" type="button" aria-label="Mes discussions" title="Mes discussions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg></button>
       <div class="titre" id="titreSession" title="Renommer la discussion">Nouvelle discussion</div>
+      <div class="neige-reglage"><button id="bNeige" type="button" aria-label="Régler la neige" title="La neige" aria-expanded="false" aria-controls="menuNeige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M9.5 4 12 6.4 14.5 4M9.5 20l2.5-2.4L14.5 20M3.6 10.5l3.4-.9-.9-3.4M20.4 13.5l-3.4.9.9 3.4M20.4 10.5l-3.4-.9.9-3.4M3.6 13.5l3.4.9-.9 3.4"/></svg></button>
+        <div class="menu-neige" id="menuNeige" role="group" aria-label="La neige" hidden>
+          <label><input type="radio" name="neige" value="ottawa"><span><b>Comme à Ottawa</b><small>S’il neige là-bas, il neige ici.</small></span></label>
+          <label><input type="radio" name="neige" value="toujours"><span><b>Toujours</b><small>Il neige ici, même hors ligne.</small></span></label>
+          <label><input type="radio" name="neige" value="non"><span><b>Éteinte</b><small>Aucune neige, aucune météo lue.</small></span></label>
+          <p id="neigeInfo"></p>
+        </div></div>
       <button id="bVoix" type="button" aria-label="Léo lit ses réponses à voix haute" title="Lire les réponses à voix haute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
       <button id="bNouvelle" type="button" aria-label="Nouvelle discussion" title="Nouvelle discussion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
     </div>
@@ -1432,6 +1461,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
       <button type="button" class="bv-decisions" id="bvDecisions" hidden><span id="bvDecisionsTexte"></span><b>Voir</b></button>
     </section>
     <div class="fil" id="fil" aria-live="polite"></div>
+    <canvas class="neige" id="neige" aria-hidden="true"></canvas>
     <div class="tiroir" id="tiroir" aria-label="Mes discussions">
       <div class="tete"><b>Mes discussions</b><button type="button" id="fermerTiroir" aria-label="Fermer">×</button></div>
       <button type="button" class="nouvelle" id="tNouvelle">+ Nouvelle discussion</button>
@@ -1589,14 +1619,14 @@ function appliquerTheme(){const lu=pref('leo-theme'),choix=THEMES.includes(lu)?l
   document.documentElement.dataset.theme=sombre?'sombre':'clair';
   document.querySelector('meta[name=theme-color]').content=sombre?'#0e1211':'#3d74c4';
   const bt=$('#theme');if(bt){const nom=Object.hasOwn(NOM_THEME,choix)?NOM_THEME[choix]:'Auto';bt.textContent=nom;bt.title='Thème : '+nom+' (cliquer pour changer)';bt.setAttribute('aria-label','Thème : '+nom);}}
-function meteo(reseau=reseauActuel){reseauActuel=reseau;const m=moment();
+function meteo(reseau=reseauActuel){reseauActuel=reseau;const m=moment();m.noel=ilNeige(m.noel);
   const couv=reseau==='hors-ligne'?.93:reseau==='lente'?.68:.40;
-  Ciel.regler({couv,nuit:m.nuit,chaud:m.chaud,pluie:reseau==='hors-ligne'?1:0,neige:m.noel&&reseau!=='hors-ligne'?1:0,sx:m.sx,sy:m.sy});
-  const ciel=m.noel&&reseau!=='hors-ligne'?'Il neige':reseau==='hors-ligne'?'Pluie':reseau==='lente'?'Nuageux':m.nuit>.5?'Nuit étoilée':m.chaud>.5?(new Date().getHours()<12?'Lever du soleil':'Coucher du soleil'):'Ciel dégagé';
+  Ciel.regler({couv,nuit:m.nuit,chaud:m.chaud,pluie:reseau==='hors-ligne'&&!m.noel?1:0,neige:m.noel?1:0,sx:m.sx,sy:m.sy});
+  const ciel=m.noel?'Il neige':reseau==='hors-ligne'?'Pluie':reseau==='lente'?'Nuageux':m.nuit>.5?'Nuit étoilée':m.chaud>.5?(new Date().getHours()<12?'Lever du soleil':'Coucher du soleil'):'Ciel dégagé';
   const conn={bonne:'connexion stable',lente:'connexion lente',['hors-ligne']:'hors ligne, j’attends'}[reseau];
   $('#reseau').textContent=`${ciel} · ${conn}`;appliquerTheme();
   document.documentElement.dataset.meteo=reseau==='hors-ligne'?'orage':reseau==='lente'?'nuage':'clair';
-  if(typeof Gouttes!=='undefined')Gouttes.regler(reseau==='hors-ligne'?'orage':m.noel?'neige':reseau==='lente'?'nuage':'');
+  if(typeof Gouttes!=='undefined')Gouttes.regler(m.noel?'neige':reseau==='hors-ligne'?'orage':reseau==='lente'?'nuage':'');
   lion.dataset.ciel=m.nuit>.5?'nuit':m.chaud>.5?'chaud':'jour';}
 function salut(){const h=new Date().getHours();const s=$('#salut');if(!s)return;
   s.firstChild.textContent=h<5?'Bonne nuit':h<12?'Bonjour':h<18?'Bon après-midi':'Bonsoir';}
@@ -3317,6 +3347,59 @@ function puceVoirCarte(id){if(id==null||id===''||carteVisible(id))return null; /
   b.append(bt);fil.appendChild(b);fil.scrollTop=1e9;return b}
 majBienvenue();
 /* ---- fin Léo collègue : la coque ---- */
+/* ---- Neige vivante : la page dit à /neige.js où sont les boîtes, et quel temps il fait à Ottawa ---- */
+const NEIGE={choix:['ottawa','toujours','non'],climat:null,lu:0,enLecture:false,ko:false,calme:false};
+const neigeChoix=()=>{const c=pref('leo-neige');return NEIGE.choix.includes(c)?c:'ottawa'};
+// Sans météo lue (hors ligne, service absent), on suit le calendrier : il neige de décembre à mars.
+const neigeSaison=(d=new Date())=>d.getMonth()===11||d.getMonth()<3;
+// Rend null (pas de neige) ou { tombe, force, vent }.
+function neigeVoulue(choix,c,d){if(choix==='non')return null;if(choix==='toujours')return{tombe:true,force:.8,vent:.25};
+  if(!c)return null;if(c.etat==='neige')return{tombe:true,force:c.force||.6,vent:c.vent||0};if(c.etat==='froid')return{tombe:false,force:0,vent:c.vent||0};
+  return c.etat==='inconnu'&&neigeSaison(d)?{tombe:true,force:.6,vent:.2}:null}
+function neigePhrase(choix,c){if(NEIGE.ko)return'Ce navigateur ne sait pas dessiner la neige.';if(choix!=='ottawa')return'';if(!c)return'Je regarde le temps à Ottawa…';
+  const t=c.temperature===null||c.temperature===undefined?'':` (${String(c.temperature).replace('-','−')} °C)`;
+  if(c.etat==='inconnu')return'Météo d’Ottawa pas joignable : je suis la saison.';
+  return c.etat==='neige'?`Il neige à Ottawa${t}.`:c.etat==='froid'?`Il gèle à Ottawa${t}, sans neige qui tombe : le décor reste blanc.`:`Pas de neige à Ottawa${t}.`}
+function neigeInfo(){const z=$('#neigeInfo'),choix=neigeChoix(),c=NEIGE.climat,t=neigePhrase(choix,c),vu=JSON.stringify([choix,t,NEIGE.calme]);if(vu===NEIGE.vu)return;NEIGE.vu=vu;z.hidden=!t&&!(NEIGE.calme&&choix!=='non');z.replaceChildren(t);
+  if(choix==='ottawa'&&c&&c.etat!=='inconnu'&&c.source?.lien)z.append(' Source des données : ',el('a',{href:c.source.lien,target:'_blank',rel:'noopener noreferrer'},c.source.nom),'.');
+  if(NEIGE.calme&&choix!=='non')z.append((t?' ':'')+'Pour ne pas ralentir ton PC, la neige reste posée sans tomber.');
+  document.querySelectorAll('#menuNeige input').forEach(i=>i.checked=i.value===choix);document.body.classList.toggle('neige-non',choix==='non')}
+const neigeAccueil=()=>document.body.classList.contains('discuter')&&document.body.classList.contains('fil-vide')&&!document.body.classList.contains('tiroir-ouvert');
+// Le petit ciel de Léo et la ligne « Il neige » disent la même chose que l'accueil.
+function ilNeige(noel){const choix=neigeChoix(),c=NEIGE.climat;return choix==='toujours'||(choix==='ottawa'&&(c&&c.etat!=='inconnu'?c.etat==='neige':noel))}
+// La place de chaque boîte et de chaque phrase, dans le cadre de la discussion.
+function neigePlan(){const pn=$('.panneau').getBoundingClientRect(),q=(e,o={})=>{const r=e.getBoundingClientRect();return{x:r.left-pn.left,y:r.top-pn.top,l:r.width,h:r.height,r:Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius)||0,r.height/2),...o}};
+  const f=$('#fEcrire'),cf=q(f),fr=q(fil),vus=[...fil.children].filter(e=>e.offsetHeight),j=$('#joints');
+  const blocs=[$('#bvDecisions'),...vus].filter(e=>e&&e.offsetHeight).map(e=>q(e));let bas=0;for(const b of blocs)bas=Math.max(bas,Math.min(b.y+b.h,fr.y+fr.h));
+  const cartes=[...document.querySelectorAll('.bv-idee')].filter(e=>e.offsetHeight).map(e=>q(e));for(const c of cartes)bas=Math.max(bas,c.y+c.h);
+  if(j&&j.childElementCount&&j.offsetHeight)bas=Math.max(bas,cf.y);
+  return{largeur:pn.width,hauteur:pn.height,saisie:cf,cartes,textes:[$('#bvTitre'),$('.bv-sous')].map(e=>q(e)).concat(blocs),colonne:{x:cf.x,l:cf.l,bas}}}
+let neigePlanVu='';
+function neigePlacer(force){if(!document.body.classList.contains('neige-la'))return;const p=neigePlan(),e=JSON.stringify(p,(k,v)=>typeof v==='number'?Math.round(v):v);if(e===neigePlanVu&&!force)return;neigePlanVu=e;Neige.placer(p)}
+async function neigeMaj(){if(typeof Neige==='undefined')return;const choix=neigeChoix(),ici=neigeAccueil();
+  if(choix==='ottawa'&&ici&&!document.hidden&&!NEIGE.enLecture&&Date.now()-NEIGE.lu>600000){NEIGE.enLecture=true;NEIGE.lu=Date.now();
+    api('climat').then(c=>{if(c&&c.etat)NEIGE.climat=c;else NEIGE.climat??={etat:'inconnu'}}).catch(()=>{NEIGE.climat??={etat:'inconnu'}}).finally(()=>{NEIGE.enLecture=false;neigeMaj();meteo()})}
+  const v=ici&&!NEIGE.ko?neigeVoulue(choix,NEIGE.climat):null,la=document.body.classList.contains('neige-la');
+  if(v){Neige.regler({...v,nuit:document.documentElement.dataset.theme==='sombre',reduit});
+    if(!la){if(Neige.demarrer($('#neige'),{surNiveau:n=>{NEIGE.calme=n>=Neige.calcul.NIVEAUX.length;neigeInfo()}})){document.body.classList.add('neige-la');neigePlanVu='';neigePlacer(true)}else NEIGE.ko=true}}
+  else if(la){document.body.classList.remove('neige-la');setTimeout(()=>{if(!document.body.classList.contains('neige-la'))Neige.arreter()},reduit?0:750)}
+  neigeInfo()}
+{const b=$('#bNeige'),m=$('#menuNeige'),fermer=()=>{m.hidden=true;b.setAttribute('aria-expanded','false');document.body.classList.remove('menu-neige-ouvert')};
+  b.onclick=()=>{if(!m.hidden)fermer();else{m.hidden=false;b.setAttribute('aria-expanded','true');document.body.classList.add('menu-neige-ouvert');neigeInfo();m.querySelector('input:checked')?.focus()}};
+  $('.neige-reglage').addEventListener('focusout',e=>{if(e.relatedTarget&&!e.relatedTarget.closest('.neige-reglage'))fermer()});
+  m.onchange=e=>{garder('leo-neige',e.target.value);neigeMaj();meteo()};
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!m.hidden){fermer();b.focus()}});
+  document.addEventListener('pointerdown',e=>{if(!m.hidden&&!e.target.closest('.neige-reglage'))fermer()});
+  // Le curseur ne fait que passer : aucun clic n'est retenu, la page garde tout.
+  const suivre=e=>{if(!document.body.classList.contains('neige-la'))return;const r=$('.panneau').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    if(x<0||y<0||x>r.width||y>r.height||e.target.closest?.('.visionneuse,.menu-neige,.liste-modes,dialog')){Neige.sortie();return}Neige.pointeur(x,y)};
+  addEventListener('pointermove',suivre,{passive:true});document.documentElement.addEventListener('pointerleave',()=>typeof Neige!=='undefined'&&Neige.sortie());
+  addEventListener('load',neigeMaj);new MutationObserver(neigeMaj).observe(document.body,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(neigeMaj).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  addEventListener('resize',()=>neigePlacer());if(typeof ResizeObserver!=='undefined'){const o=new ResizeObserver(()=>neigePlacer());for(const e of[$('.panneau'),$('#bienvenue'),$('#fEcrire')])o.observe(e)}
+  setInterval(()=>{if(!document.hidden)neigePlacer()},400);setInterval(()=>{if(!document.hidden)neigeMaj()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)neigeMaj()})}
+/* ---- fin Neige vivante ---- */
+
 /* ---- Séance 21 : accueil vivant ---- */
 // La grande scène en haut de l'accueil : les vrais membres de l'équipe à leur bureau, leur vrai état (lu dans le
 // journal du bureau), Léo au premier plan, puis « Ce qui vient de se passer » et « Mes projets ».
@@ -3432,6 +3515,7 @@ placerLion();
 setInterval(rafraichir,3000);
 setInterval(async()=>{const r=await api('relance');if(r.notifier){prevenir('Léo a fait ta routine',r.texte.split('\n')[0]);dire(r.texte,r.humeur);rafraichir();return}if(document.hidden||Date.now()-dernierMouvement<60000||envoyer.enRoute>0||Date.now()-(envoyer.dernier||0)<300000)return;dire(r.texte,r.humeur);},60000);
 </script>
+<script src="/neige.js?v=1"></script>
 <script src="/claude-bureau.js?v=5"></script>
 <script src="/claude-page.js?v=5"></script>
 </body>

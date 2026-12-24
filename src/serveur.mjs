@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { cartes } from './store.mjs';
 import { preparer, decider, cascade, relancerFile, effacer, retirerPerimees, PUBLICS } from './moteur.mjs';
 import { qualite } from './reseau.mjs';
+import { climat } from './climat.mjs';
 import { creerSession } from './mcp.mjs';
 import { repondre, relance } from './discussion.mjs';
 import { idCarte } from './conversation.mjs';
@@ -193,6 +194,8 @@ async function apercu(url) {
   return img;
 }
 
+STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
+
 export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = routines } = {}) {
   if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
   // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
@@ -351,6 +354,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
       }
 
       if (req.method === 'POST' && u.pathname === '/api/extension/code') return json(200, { code: ext.nouveauCode(), appareils: ext.appareils() });
+      if (req.method === 'GET' && u.pathname === '/api/climat') return json(200, await climat()); // le temps à Ottawa, pour la neige de l'accueil
       if (req.method === 'POST' && u.pathname.startsWith('/api/effacer/')) return json(200, effacer(u.pathname.split('/').pop()));
       if (req.method === 'GET' && u.pathname === '/api/etat') { try { retirerPerimees(); } catch {} }
       if (req.method === 'GET' && u.pathname === '/api/etat') return json(200, { version: VERSION, reseau: await qualite(), cartes: cartes(), economies: economies(), publics: PUBLICS });

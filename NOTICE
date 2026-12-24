@@ -76,3 +76,12 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    (licence MIT), sans en copier le texte :
    https://github.com/malkreide/socratic-method-skill
    https://github.com/pchalasani/claude-code-tools (skill socratic-quiz)
+
+8. Météo d'Ottawa, pour la neige de l'accueil (src/climat.mjs)
+   Source des données : Environnement et Changement climatique Canada.
+   Aucune donnée n'est livrée dans ce dépôt : Léo la lit sur
+   https://api.weather.gc.ca quand la neige suit Ottawa. Conditions (licence
+   d'utilisation finale des serveurs de données) :
+   https://eccc-msc.github.io/open-data/licence/readme_en/
+   Le dessin de la neige (public/neige.js) est écrit pour Dis Léo, sans code
+   copié et sans bibliothèque.
