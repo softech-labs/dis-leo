@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (C) 2026 Leonel Maken
+# Dis Léo, voir LICENSE et NOTICE
 """L'atelier de Léo : il apprend de TES exemples, puis fabrique un nouveau cerveau.
 
 Ce fichier est lancé par le carnet « entrainer-leo.ipynb » (Google Colab, gratuit).
