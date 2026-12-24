@@ -100,6 +100,8 @@ Nothing to set up. If Léo gets it wrong, tell it the way you would tell a perso
 
 **Settings › Léo's progress** shows what it missed, what it learned and its exam score, before and now. A lesson that makes it understand less is dropped. Everything stays on your PC; a web page or a document never teaches it anything.
 
+His brain can learn too: approve good answers, and from 25 of them Léo prepares a file for a free Google Colab page (`entrainement/entrainer-leo.ipynb`, Unsloth). The old and the new brain then take the same exam, and he keeps the better one. You carry the file yourself; Léo sends nothing.
+
 For developers: `npm run foule -- --personnes 1000` has simulated people ask the real Léo about every feature and writes a report; `npm run entrainer` rebuilds its learned intent sorter from `src/entraineur/phrases.json`.
 
 ## For developers

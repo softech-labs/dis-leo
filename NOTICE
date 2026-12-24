@@ -116,3 +116,9 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    (src/entraineur/tri-appris.json) a appris une partie de ces phrases.
    L'idée de la foule simulée vient de MiroFish et d'OASIS ; aucun de leurs
    fichiers n'est copié.
+
+11. L'atelier gratuit (entrainement/)
+   La page Colab installe elle-même Unsloth (licence Apache-2.0,
+   https://github.com/unslothai/unsloth) et télécharge le cerveau de départ
+   Qwen3-4B-Instruct-2507 (Alibaba, licence Apache-2.0). Rien de tout cela
+   n'est livré dans ce dépôt. Le carnet est écrit pour Dis Léo, sans code copié.
