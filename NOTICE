@@ -106,3 +106,13 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
      Avec le modèle français fra.traineddata (4.0.0_best_int, du projet
      tessdata, licence Apache-2.0 ; paquet npm @tesseract.js-data/fra, dont
      l'emballage est marqué MIT).
+
+10. Questions des personnes simulées (eval/foule/questions-*.json)
+   Écrites par le modèle libre qwen3:4b-instruct (Apache-2.0), qui jouait des
+   personnes inventées. Leurs âges, métiers et villes viennent du jeu
+   « Nemotron-Personas-France » de NVIDIA, licence CC BY 4.0
+   (https://huggingface.co/datasets/nvidia/Nemotron-Personas-France),
+   mélangés avec d'autres traits tirés au sort. Le tri de Léo
+   (src/entraineur/tri-appris.json) a appris une partie de ces phrases.
+   L'idée de la foule simulée vient de MiroFish et d'OASIS ; aucun de leurs
+   fichiers n'est copié.

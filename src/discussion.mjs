@@ -1353,7 +1353,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   const actu = type === 'nouvelles', valable = type === 'valable';
   // Sans cerveau (ou s'il ne répond pas) : le tri appris reconnaît ta demande dite autrement ou avec des fautes,
   // après toutes les règles exactes de Léo, et seulement s'il est plus sûr que le trieur de mots.
-  if ((apres === null || apres === 'panne') && !type && !enRecherche && !Routeur.estCommandeSure(t, { chemin })) {
+  if ((apres === null || apres === 'panne') && !type && !enRecherche && !(monde && !parleDeLeo(t)) && !Routeur.estCommandeSure(t, { chemin })) {
     const v = (await import('./entraineur/entraineur.mjs')).butAppris(t, c);
     const rb = v && !(v.but === c.meilleure.id && c.certitude !== 'faible') && await lancerBut(v.but, t, { id, sansCartes, chemin, dire: v.sur < 0.85 });
     if (rb) return rb;
