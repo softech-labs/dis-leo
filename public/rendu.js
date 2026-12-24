@@ -134,12 +134,90 @@
 
   // ================= Markdown : le texte dans une ligne =================
   // 1 `code` · 3-4 [texte](lien) · 5 renvoi [n] · 6 adresse nue · 7-8 **gras** · 9 ~~barré~~ · 10-11 *italique* · 12 \échappé
-  const RE_INLINE = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\[([^\[\]\n]{1,300})\]\(\s*<?((?:[^\s()<>]|\([^\s()<>]*\)){1,2048})>?\s*\)|\[(\d{1,2})\]|(https?:\/\/[^\s<>"'`()\[\]]{2,2048})|(\*\*|__)(?=\S)([\s\S]*?\S)\7|~~(?=\S)([\s\S]*?\S)~~|(\*|_)(?=[^\s*_])([\s\S]*?[^\s\\])\10|\\([\\`*_{}\[\]()#+\-.!|~>])|\n/g;
+  // Lecteur en un seul passage (temps linéaire) : il rend les mêmes groupes qu'une grosse expression régulière,
+  // mais sans retour arrière catastrophique. Avant, « *a » répété 20 000 fois bloquait la page 1,5 s, car chaque
+  // « * » sans fermeture relisait tout le reste du texte. Ici, le prochain fermant valide de chaque marque
+  // (**, __, ~~, *, _, `) est calculé une seule fois, de droite à gauche.
+  const RE_LIEN = /\[([^\[\]\n]{1,300})\]\(\s*<?((?:[^\s()<>]|\([^\s()<>]*\)){1,2048})>?\s*\)/y;
+  const RE_RENVOI = /\[(\d{1,2})\]/y;
+  const RE_URL = /https?:\/\/[^\s<>"'`()\[\]]{2,2048}/y;
+  const RE_ECHAPPE = /\\([\\`*_{}\[\]()#+\-.!|~>])/y;
+  const espace = c => /\s/.test(c);
   const motif = c => /[\p{L}\p{N}]/u.test(c || '');
+
+  function lecteurEnLigne(t) {
+    const n = t.length, proch = {};
+    // fermant[q] = premier q' >= q où la marque peut fermer (-1 : aucun) ; calculé à la demande, une fois.
+    const fermant = (cle, ok) => {
+      if (!proch[cle]) { const a = new Int32Array(n + 2).fill(-1); for (let q = n - 1; q >= 0; q--) a[q] = ok(q) ? q : a[q + 1]; proch[cle] = a; }
+      return proch[cle];
+    };
+    const double = c => q => t[q] === c && t[q + 1] === c && q > 0 && !espace(t[q - 1]);
+    const simple = c => q => t[q] === c && q > 0 && !espace(t[q - 1]) && t[q - 1] !== '\\';
+    let runs = null; // suites de ` : longueur → débuts (croissants)
+    const suites = () => {
+      if (runs) return runs;
+      runs = new Map();
+      for (let q = 0; q < n;) { if (t[q] !== '`') { q++; continue; } let f = q; while (t[f] === '`') f++; const L = f - q; if (!runs.has(L)) runs.set(L, []); runs.get(L).push(q); q = f; }
+      return runs;
+    };
+    const groupe = (i, tout, g) => { const m = [tout]; m.index = i; Object.assign(m, g); return m; };
+    const colle = (re, i) => { re.lastIndex = i; return re.exec(t); };
+    function code(i) {
+      let f = i; while (t[f] === '`') f++;
+      const L = f - i;
+      if (f >= n) return null;
+      const l = suites().get(L);
+      if (!l) return null;
+      let a = 0, b = l.length; // premier début >= f + 1 (au moins un caractère dedans)
+      while (a < b) { const c = (a + b) >> 1; if (l[c] < f + 1) a = c + 1; else b = c; }
+      if (a >= l.length) return null;
+      const c = l[a];
+      return groupe(i, t.slice(i, c + L), { 1: t.slice(i, f), 2: t.slice(f, c) });
+    }
+    function gras(i) {
+      const d = t.slice(i, i + 2);
+      if ((d !== '**' && d !== '__') || i + 2 >= n || espace(t[i + 2])) return null;
+      const q = fermant(d, double(d[0]))[i + 3];
+      return q < 0 ? null : groupe(i, t.slice(i, q + 2), { 7: d, 8: t.slice(i + 2, q) });
+    }
+    function barre(i) {
+      if (t[i + 1] !== '~' || i + 2 >= n || espace(t[i + 2])) return null;
+      const q = fermant('~~', double('~'))[i + 3];
+      return q < 0 ? null : groupe(i, t.slice(i, q + 2), { 9: t.slice(i + 2, q) });
+    }
+    function italique(i) {
+      const c = t[i], s = t[i + 1];
+      if (i + 1 >= n || espace(s) || s === '*' || s === '_') return null;
+      const q = fermant(c, simple(c))[i + 2];
+      return q < 0 ? null : groupe(i, t.slice(i, q + 1), { 10: c, 11: t.slice(i + 1, q) });
+    }
+    return {
+      lastIndex: 0,
+      exec() {
+        for (let i = this.lastIndex; i < n; i++) {
+          const c = t[i];
+          let m = null, x;
+          if (c === '`') m = code(i);
+          else if (c === '[') {
+            if ((x = colle(RE_LIEN, i))) m = groupe(i, x[0], { 3: x[1], 4: x[2] });
+            else if ((x = colle(RE_RENVOI, i))) m = groupe(i, x[0], { 5: x[1] });
+          } else if (c === 'h') { if ((x = colle(RE_URL, i))) m = groupe(i, x[0], { 6: x[0] }); }
+          else if (c === '*' || c === '_') m = gras(i) || italique(i);
+          else if (c === '~') m = barre(i);
+          else if (c === '\\') { if ((x = colle(RE_ECHAPPE, i))) m = groupe(i, x[0], { 12: x[1] }); }
+          else if (c === '\n') m = groupe(i, '\n', {});
+          if (m) { this.lastIndex = i + m[0].length; return m; }
+        }
+        this.lastIndex = n;
+        return null;
+      },
+    };
+  }
 
   function enLigne(texte, parent, prof = 0) {
     if (prof > 6) { parent.append(document.createTextNode(texte)); return; }
-    const re = new RegExp(RE_INLINE.source, 'g');
+    const re = lecteurEnLigne(texte);
     let pos = 0, m;
     const texteBrut = t => { if (t) parent.append(document.createTextNode(t)); };
     while ((m = re.exec(texte))) {
