@@ -20,7 +20,7 @@ const court = (t, n) => { t = masquer(String(t || '')).replace(/\s+/g, ' ').trim
 const ici = n => new URL(n, import.meta.url);
 const vide = () => ({ pause: false, erreurs: [], lecons: [], exemples: [], historique: [] });
 export const lire = () => ({ ...vide(), ...lireJson(FICHIER, {}) });
-const garder = d => { d.erreurs = d.erreurs.slice(0, MAX.erreurs); d.lecons = d.lecons.slice(0, MAX.lecons); d.exemples = d.exemples.slice(0, MAX.exemples); d.historique = d.historique.slice(-MAX.historique); ecrireJson(FICHIER, d); return d; };
+const garder = d => { d.erreurs = d.erreurs.slice(0, MAX.erreurs); d.lecons = d.lecons.filter((l, i) => l.etat === 'active' || i < 40).slice(0, MAX.lecons); d.exemples = d.exemples.slice(0, MAX.exemples); d.historique = d.historique.slice(-MAX.historique); ecrireJson(FICHIER, d); return d; };
 export const actif = () => process.env.LEO_ENTRAINEUR !== '0' && !lire().pause;
 const id = () => randomUUID().slice(0, 8), jour = () => new Date().toISOString();
 
@@ -74,6 +74,9 @@ export function butAppris(texte, regle = null) {
   return cedeALaRegle(regle, d) ? null : d;
 }
 
+// « supprime mes vieux mails » et « ne supprime pas mes vieux mails » se ressemblent, et veulent dire le contraire.
+const nie = t => /(?<![\p{L}])(?:pas|jamais|surtout pas|ne|n['’])(?![\p{L}])/iu.test(t);
+
 // ---------- Avant la réponse ----------
 // Renvoie { message, but?, lecon?, reponse? }. message : la phrase que Léo doit traiter.
 export function avant(message, { dernier = [], attend = null } = {}) {
@@ -102,7 +105,7 @@ export function avant(message, { dernier = [], attend = null } = {}) {
     if (enAttente) return { message: epurer(brut) };
   }
   const actives = d.lecons.filter(l => l.etat === 'active');
-  const dite = actives.filter(l => l.type === 'phrase').map(l => ({ l, s: memeQuestion(l.phrase, brut) ? 1 : ressemblance(l.phrase, brut) })).sort((a, b) => b.s - a.s)[0];
+  const dite = actives.filter(l => l.type === 'phrase' && nie(l.phrase) === nie(brut)).map(l => ({ l, s: memeQuestion(l.phrase, brut) ? 1 : ressemblance(l.phrase, brut) })).sort((a, b) => b.s - a.s)[0];
   if (dite?.s >= 0.85) return { message: epurer(brut), but: dite.l.but, lecon: dite.l };
   const p = preciser(epurer(brut), actives);
   return { message: p.texte, ...(p.faits.length ? { lecon: p.faits[0] } : {}) };
@@ -144,7 +147,7 @@ export function noterErreur({ type, question, dit, panne = false }) {
 let questions = null;
 const base = () => { if (!questions) { questions = []; try { if (existsSync(ici('./examen.json'))) questions = JSON.parse(readFileSync(ici('./examen.json'), 'utf8')); } catch { /* sans questions de base */ } } return questions; };
 function comprendreAvec(phrase, lecons, avecTri = true) {
-  const act = lecons.filter(l => l.etat === 'active'), dite = act.find(l => l.type === 'phrase' && (memeQuestion(l.phrase, phrase) || ressemblance(l.phrase, phrase) >= 0.85));
+  const act = lecons.filter(l => l.etat === 'active'), dite = act.find(l => l.type === 'phrase' && nie(l.phrase) === nie(phrase) && (memeQuestion(l.phrase, phrase) || ressemblance(l.phrase, phrase) >= 0.85));
   if (dite) return { but: dite.but, texte: phrase };
   const t = avecTri ? preciser(epurer(phrase), act).texte : phrase, c = comprendre(t), d = avecTri ? deviner(t) : null;
   const garde = d && d.sur >= (PRUDENCE[d.but] || SEUIL) && !cedeALaRegle(c, d);
@@ -167,6 +170,8 @@ export function apprendre(l, { erreur = null } = {}) {
   const sansLui = examiner(d.lecons).rates, avecLui = examiner([n, ...autres]).rates;
   const casse = avecLui.filter(p => !sansLui.includes(p));
   if (casse.length) { n.etat = 'retiree'; n.pourquoi = `Avec elle, je comprenais moins bien « ${court(casse[0], 80)} ». Je ne la garde pas.`; }
+  // Une leçon refusée ne remplace jamais celle qui marchait.
+  if (casse.length && meme?.etat === 'active') { noterExamen('Leçon refusée'); return n; }
   d.lecons = [n, ...autres];
   const e = erreur && d.erreurs.find(x => x.id === erreur); if (e) { e.lecon = n.id; if (n.etat === 'active') e.etat = 'apprise'; }
   garder(d);

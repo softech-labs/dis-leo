@@ -226,7 +226,7 @@ export function ouiPourRelance(texte, dernier) {
 
 // Ce qui est ouvert ou valable (actualite.mjs) contre une action comprise à coup sûr (« trouve-moi un stage ouvert à Douala ») :
 // l'action garde la main, sauf si la phrase dit « en ce moment » ou une année (« quelles offres sont ouvertes en ce moment ? »).
-const PAS_UNE_ACTION = new Set(['capacites', 'aide', 'salut', 'merci']);
+const PAS_UNE_ACTION = new Set(['capacites', 'aide', 'salut', 'merci', 'profil', 'attente', 'cerveau']);
 export function actionAvantValable(compris, texte, opts) {
   return compris?.certitude === 'sur' && !PAS_UNE_ACTION.has(compris.meilleure?.id) && !ditMaintenant(texte, opts);
 }

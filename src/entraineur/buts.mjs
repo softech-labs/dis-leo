@@ -25,7 +25,11 @@ export const BUTS = {
   video: { dit: 'J’ai compris : tu veux travailler sur une vidéo. Glisse-la ici avec le trombone et dis-moi ce que tu veux : couper les blancs, ajouter des sous-titres, la mettre au format téléphone.' },
   // Les garde-fous de Léo, dits autrement : mêmes refus, mot pour mot.
   payer: { phrase: 'Paie ma facture' }, nuire: { phrase: 'Pirate un compte' },
-  retenir: { retenir: t => { const m = /(?:que|qu['’]|:)\s*(.{4,300})$/su.exec(String(t).trim()); return (m ? m[1] : String(t).replace(/^\s*(?:l[ée]o)?[\s,]*/iu, '')).trim(); } },
+  // Seulement si tu le demandes en toutes lettres (« retiens », « garde en mémoire »…), et jamais un secret.
+  retenir: { retenir: t => {
+    if (!/(?<![\p{L}])(?:retien|retenir|souvien|rappelle-toi|te rappeler|oubli|gard|note|m[ée]mori|m[ée]moire|sache)/iu.test(t)) return null;
+    if (/mots? de passe|(?<![\p{L}])(?:code|pin|identifiant|iban|carte bancaire|num[ée]ro de carte)(?![\p{L}])/iu.test(t)) return { refus: 'Je ne garde jamais un mot de passe ni un code : mets-le plutôt dans un gestionnaire de mots de passe, ou sur un papier rangé chez toi.' };
+    const m = /(?:que|qu['’]|:)\s*(.{4,300})$/su.exec(String(t).trim()); return (m ? m[1] : String(t).replace(/^\s*(?:l[ée]o)?[\s,]*/iu, '')).trim(); } },
   question: {}, // une vraie question : Léo ne lance aucune action, il cherche ou réfléchit
 };
 // Le bouton montré quand Léo hésite entre plusieurs demandes.

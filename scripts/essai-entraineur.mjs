@@ -20,7 +20,7 @@ try {
   await dire('je voulais les bourses d’études');
   const e = await api('entraineur'); attendre('il a appris « bourse » → « bourses d’études »', e.lecons.some(l => l.type === 'sens' && l.etat === 'active' && /études/.test(l.texte)));
   console.log('\nCe qu’il montre dans Progrès de Léo :', JSON.stringify({ resume: e.resume, compteurs: e.compteurs, examen: { avant: e.examen.avant, maintenant: e.examen.maintenant }, lecons: e.lecons.map(l => l.texte), erreurs: e.erreurs.map(x => `${x.question} : ${x.probleme} [${x.etat}]`) }, null, 1));
-  const f = await dire('quelles bourses sont ouvertes en France ?', true); attendre('dans une autre discussion, il ne parle plus de la Bourse de Bruxelles', !/Bourse de (?:Bruxelles|Paris|Bruges)|boursier/i.test(f.texte));
+  const f = await dire('quelles bourses sont ouvertes en France ?', true); attendre('dans une autre discussion, il ne parle plus de la Bourse de Bruxelles', !/Bourse de (?:Bruxelles|Paris|Bruges)|boursier|ne te connais pas/i.test(f.texte));
   const g = await dire('Bonjour Léo, mon disque est saturé, s’il te plaît. Merci d’avance', true); attendre('une phrase polie est comprise', /place|Téléchargements|disque/i.test(g.texte));
   // Les pouces : « pas bon », puis « je voulais … » sous une réponse, comme dans le chat.
   const q = 'fais le grand balai du courrier'; await dire(q, true);

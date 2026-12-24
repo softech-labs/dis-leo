@@ -129,3 +129,18 @@ test('le vrai serveur laisse passer les routes de la page « Progrès de Léo »
     assert.equal((await vraiFetch(base + '/entraineur.js')).status, 200);
   } finally { srv.close(); srv.closeAllConnections?.(); }
 });
+
+test('remarques de l’avis extérieur : une leçon refusée n’efface pas la bonne, « ne … pas » n’est pas « … », jamais un code dans le carnet', async () => {
+  neuf(); const { BUTS } = await import('../src/entraineur/buts.mjs');
+  const bonne = E.apprendre({ type: 'phrase', phrase: 'mon disque dur est saturé', but: 'pc', question: 'mon disque dur est saturé', texte: 'bonne' }); assert.equal(bonne.etat, 'active');
+  assert.equal(E.apprendre({ type: 'phrase', phrase: 'mon disque dur est saturé', but: 'linkedin', question: 'mon disque dur est saturé', texte: 'fausse' }).etat, 'retiree');
+  assert.equal(E.lire().lecons.length, 1); assert.equal(E.lire().lecons[0].but, 'pc');
+  E.apprendre({ type: 'phrase', phrase: 'vide la boîte des vieux courriers', but: 'mails', question: 'vide la boîte des vieux courriers', texte: 'x' });
+  assert.equal(E.avant('vide la boîte des vieux courriers').but, 'mails'); assert.equal(E.avant('ne vide pas la boîte des vieux courriers').but, undefined);
+  assert.equal(BUTS.retenir.retenir('le technicien dit que tout va bien'), null); assert.ok(BUTS.retenir.retenir('retiens que mon mot de passe est Toto1234').refus);
+  assert.equal(BUTS.retenir.retenir('garde en mémoire que je suis gaucher'), 'je suis gaucher');
+});
+
+test('« quelles bourses d’études sont ouvertes en France ? » cherche, et ne répond pas « je ne te connais pas »', async () => {
+  neuf(); for (const q of ['quelles bourses d’études sont ouvertes en France ?', 'quelles bourses sont ouvertes en France ?']) assert.match((await repondre(q, { nouvelle: true })).texte, /connexion|cherch|source/i, q);
+});

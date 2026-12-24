@@ -762,7 +762,7 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   const { BUTS } = await import('./entraineur/buts.mjs'), b = BUTS[but];
   if (!b || but === 'question') return null;
   if (b.dit) return { texte: b.dit, humeur: 'explique', appris: but };
-  if (b.retenir) { const l = (await import('./memoire.mjs')).ajouterLecon(b.retenir(texte), { source: 'toi' }); return { texte: `C’est noté dans mon carnet : « ${l.texte} »\nPour voir le carnet ou l’enlever : « montre tes leçons ».`, humeur: 'joie', appris: but }; }
+  if (b.retenir) { const quoi = b.retenir(texte); if (!quoi) return null; if (quoi.refus) return { texte: quoi.refus, humeur: 'explique', appris: but }; const l = (await import('./memoire.mjs')).ajouterLecon(quoi, { source: 'toi' }); return { texte: `C’est noté dans mon carnet : « ${l.texte} »\nPour voir le carnet ou l’enlever : « montre tes leçons ».`, humeur: 'joie', appris: but }; }
   if (b.demande) return Routeur.estPhraseExacte(texte) ? null : { texte: `Tu veux que ${b.demande} ?`, choix: [b.phrase], relance: b.phrase, humeur: 'question', appris: but };
   if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes }); return { ...r, appris: but }; }
   if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes }), appris: but };
@@ -1309,6 +1309,12 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Une tâche de métier (« dessine un logo », « monte cette vidéo », un fichier ou un lien en exemple) :
   // Léo voit ce qu'il a, ce qui manque, et pilote l'outil s'il a un cerveau local.
   const metierTache = deviner(t0)[0];
+  // « Écris un mail à… », « supprime mes vieux mails », « crée un dossier pour… » ne sont pas des travaux de graphiste : le tri appris passe avant.
+  if (metierTache && (apres === null || apres === 'panne') && !Routeur.estCommandeSure(t0, { chemin })) {
+    const v = (await import('./entraineur/entraineur.mjs')).butAppris(t0);
+    const rb = v && v.sur >= 0.8 && !['video', 'boutique', 'question'].includes(v.but) && await lancerBut(v.but, t0, { id, sansCartes, chemin });
+    if (rb) return rb;
+  }
   if (metierTache && /\b(dessine|dessiner|cree|crée|créer|fais|fait|monte|monter|retouche|retoucher|genere|génère|anime|modelise|modélise|edite|édite|coupe|sous-titre)\b|https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t0)) {
     const env = await boutique.environnement();
     const outils = outilsDuMetier(metierTache.metier);
