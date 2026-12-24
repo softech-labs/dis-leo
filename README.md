@@ -85,6 +85,19 @@ Ce que ça consomme : environ une question à ton cerveau par message (une soixa
 
 Ce qui est sûr : tout se passe dans un dossier temporaire, avec de faux fichiers ; tes vrais fichiers et ta vraie mémoire ne sont jamais touchés. Seuls la partie « ia » de ta config et tes clés y sont copiées, puis effacées à la fin (même si tu arrêtes avec Ctrl+C ou Ctrl+Pause, ou si l'essai plante ; un reste de plus d'une heure, après une coupure de courant, est effacé au prochain essai). Rien n'est envoyé, publié, supprimé ni payé : pas de mail, de message, de LinkedIn, de vitrine ; aucun programme ne s'ouvre (navigateur, presse-papiers). Seuls sortent : les questions à ton cerveau, la recherche sur le web et la lecture des pages publiques. Sans cerveau branché ou sans internet, l'essai se fait quand même et le rapport le dit en tête. Aussi : `npm run essai` depuis le dossier du code.
 
+## Lire tes documents
+
+Donne un fichier à Léo avec le trombone (ou glisse-le dans la page), puis pose ta question. Ou nomme-le : « quel est le loyer dans Contrat bureau.pdf ? », « résume mon contrat de bail ».
+
+- **Ce qu'il lit** : PDF (même scannés et les formulaires remplis), Word (.docx), Excel (.xlsx, .xls, .ods), CSV, PowerPoint (.pptx), photos de papiers (JPEG, PNG, WebP, GIF, BMP) et textes simples.
+- **Il montre où il a trouvé** : la page, la case, la diapo ou le titre de la partie, avec la ligne du document. Les totaux et moyennes d'un tableau sont calculés par Léo, pas devinés par l'IA.
+- **Il dit ce qu'il n'a pas pu lire** : fichier protégé, abîmé, page floue, image pas encore lue. Un chiffre absent du document est signalé.
+- **Tout est lu sur ton PC**. Avec Ollama, la réponse est écrite sur ton PC aussi. Avec un cerveau en ligne, Léo te demande d'abord, par un bouton, avant d'envoyer des morceaux du document.
+- **Un document ne donne jamais d'ordre à Léo** : une consigne cachée dedans est signalée, pas suivie.
+- **Une photo sans texte** (un paysage, un objet) demande un cerveau qui voit : Léo propose Qwen3.5 4B, gratuit, dans Ollama.
+
+Pas encore lus : .doc et .ppt d'avant 2007, .odt, .pages, .heic. Enregistre-les en PDF ou au format récent.
+
 ## Recherche sur le web
 
 Léo cherche sans clé ni compte : DuckDuckGo (version HTML, puis « lite »), puis Wikipédia en dernier recours. Il ne montre que les liens qu'il a vérifiés. Avec un cerveau branché, il répond même quand il n'a trouvé aucune source sûre, en le disant clairement. Si les moteurs gratuits le bloquent (page anti-robot), il te le dit au lieu de répondre « rien trouvé ».

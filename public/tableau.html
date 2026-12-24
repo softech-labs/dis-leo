@@ -314,7 +314,7 @@ form.ecrire .trombone:hover{color:var(--encre);background:var(--surface2)}
 .msg-pieces .doc{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:13px;max-width:240px}
 .msg-pieces .doc i{font-style:normal;font-size:10px;font-weight:700;background:var(--vert);color:var(--sur-vert);border-radius:6px;padding:4px 5px}
 .msg-pieces .doc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.depot{position:absolute;inset:8px;z-index:7;border:2px dashed var(--vert);border-radius:18px;background:color-mix(in srgb,var(--surface) 88%,transparent);display:grid;place-items:center;text-align:center;font-weight:600;color:var(--vert);pointer-events:none;opacity:0;transition:opacity .2s}
+.depot{position:absolute;inset:8px;z-index:7;border:2px dashed var(--vert);border-radius:18px;background:color-mix(in srgb,var(--surface) 96%,transparent);display:grid;place-items:center;align-content:center;padding:16px;text-align:center;font-weight:600;color:var(--vert);pointer-events:none;opacity:0;transition:opacity .2s}
 .depot.visible{opacity:1}
 .depot small{display:block;color:var(--doux);font-weight:500;margin-top:4px}
 
@@ -971,6 +971,38 @@ form.ecrire .liste-modes button[aria-current=true]{background:var(--vert-pale);b
 .liste-modes small{font-size:12px;color:var(--doux);line-height:1.35}
 @media (prefers-reduced-motion:reduce){.liste-modes{animation:none!important}}
 /* fin Séance 27 : modes */
+/* Séance 29 : lire tes documents (où Léo l'a lu, le document dont on parle, les étiquettes de fichiers) */
+.lu-leo{max-width:88%;margin:0 0 12px;font-size:13.5px;line-height:1.45;animation:apparait .35s var(--ressort) both}
+.lu-leo details{border:1px solid var(--ligne);border-radius:14px;background:var(--surface)}
+.lu-leo summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:14px;cursor:pointer;font-weight:650;list-style:none}
+.lu-leo summary::-webkit-details-marker{display:none}
+.lu-leo summary::after{content:"›";margin-left:auto;color:var(--doux);font-size:18px;line-height:1;transition:transform .2s}
+.lu-leo details[open] summary::after{transform:rotate(90deg)}
+.lu-leo summary small{font-size:12px;font-weight:500;color:var(--doux)}
+.lu-leo summary:hover{background:var(--surface2)}
+.lu-leo ul{list-style:none;margin:0;padding:0 14px 4px}
+.lu-leo li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--ligne)}
+.lu-leo li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.lu-leo li b{display:block;font-weight:650}
+.lu-leo li span{color:var(--doux)}
+.lu-leo .lu-voir{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--ligne-forte);border-radius:10px;background:var(--surface);color:var(--encre);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;transition:border-color .2s,background .2s}
+.lu-leo .lu-voir:hover{border-color:var(--vert);background:var(--vert-pale)}
+.lu-ou{display:flex;align-items:flex-start;gap:7px;margin:7px 2px 0;font-size:12.5px;color:var(--doux);overflow-wrap:anywhere}
+.lu-ou::before{content:"";flex:none;width:15px;height:15px;margin-top:1px;background:var(--vert);-webkit-mask:var(--lu-ic) center/contain no-repeat;mask:var(--lu-ic) center/contain no-repeat;--lu-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")}
+.lu-ou.en-ligne::before{background:var(--ambre);--lu-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18z'/%3E%3C/svg%3E")}
+.docs-ouverts{width:min(var(--colonne),calc(100% - 32px));margin:8px auto 2px;display:flex}
+.docs-ouverts>div{display:flex;align-items:center;max-width:100%;padding:4px 4px 4px 12px;border:1px solid color-mix(in srgb,var(--vert) 55%,transparent);border-radius:99px;background:var(--vert-pale);color:var(--encre);font-size:12.5px;font-weight:600;line-height:1.3}
+.docs-ouverts span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.docs-ouverts button{position:relative;flex:none;width:28px;height:28px;margin-left:6px;border:0;border-radius:50%;display:grid;place-items:center;padding:0 0 2px;background:transparent;color:var(--encre);font-size:17px;line-height:1;cursor:pointer}
+.docs-ouverts button::after{content:"";position:absolute;inset:-6px}
+.docs-ouverts button:hover{background:color-mix(in srgb,var(--vert) 22%,transparent)}
+.joint .vig.etq,.msg-pieces .doc i.etq{background:color-mix(in srgb,var(--ext) 15%,var(--surface))}
+.joint .vig.etq,.msg-pieces .doc i.etq,.fichier .icone.etq{color:color-mix(in srgb,var(--ext) 82%,var(--encre))}
+.etq{--ext:var(--doux)}.ext-pdf{--ext:var(--rouge)}.ext-word{--ext:#2c6a92}.ext-excel{--ext:var(--vert)}.ext-diapo{--ext:var(--ambre)}
+html[data-theme=sombre] .ext-word{--ext:#7db7dc}
+@media (max-width:560px){.lu-leo{max-width:100%}}
+@media (prefers-reduced-motion:reduce){.lu-leo{animation:none!important}.lu-leo summary::after,.lu-leo .lu-voir{transition:none!important}}
+/* fin Séance 29 : lire tes documents */
 /* Léo collègue : la coque façon Claude */
 /* La barre de gauche : Nouvelle discussion en premier (vert clair, le plus visible), Tâches avec son compteur, les discussions récentes. */
 .bascule .m-nouvelle{margin:0 0 8px;background:#e5f1e9;color:#0e3a25;font-weight:700;box-shadow:0 8px 18px -12px rgba(0,0,0,.55)}
@@ -1535,9 +1567,10 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
       <input id="chercherSession" placeholder="Rechercher dans nos discussions…" aria-label="Rechercher une discussion">
       <div class="liste" id="listeSessions"></div>
     </div>
-    <div class="depot" id="depot">Dépose ici, Léo s’en occupe<small>Vidéo, son, image, PDF, texte… (2 Go max)</small></div>
+    <div class="depot" id="depot">Dépose ici, Léo s’en occupe<small>PDF, Word, Excel, PowerPoint, photo, vidéo… (2 Go max)</small></div>
     <div class="joints" id="joints"></div>
-    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button type="button" class="trombone micro" id="bMicro" aria-label="Parler à Léo" title="Parler à Léo (micro)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="saisie" placeholder="Demande n’importe quoi à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
+    <div class="docs-ouverts" id="docsOuverts" role="status" hidden></div>
+    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier : PDF, Word, Excel, PowerPoint, photo… (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button type="button" class="trombone micro" id="bMicro" aria-label="Parler à Léo" title="Parler à Léo (micro)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="saisie" placeholder="Demande n’importe quoi à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
   </aside>
 </div>
 
@@ -1971,6 +2004,34 @@ function installerModes(){const titre=$('#titreSession'),saisie=$('#saisie');if(
   saisie.before(b,l);Object.assign(UI_MODES,{pastille:p,bouton:b,liste:l});reglerMode(MODE_ACTIF)}
 installerModes();
 /* ---- fin Séance 27 modes ---- */
+/* ---- Séance 29 : lire tes documents ---- */
+// Le moteur renvoie r.extraits (les lignes du document), r.lecture (lu sur le PC ou en ligne) et r.documentsOuverts.
+// Tout cela vient de documents que Léo ne connaît pas : on n'écrit qu'avec textContent, et les liens passent par lienFichier().
+function extraitsSurs(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='object'&&(x.texte||x.lieu)).slice(0,6).map(x=>({doc:String(x.doc||'').slice(0,120),lieu:String(x.lieu||'').slice(0,160),texte:String(x.texte||'').trim().slice(0,300),
+  chemin:typeof x.chemin==='string'?x.chemin:'',page:Number.isInteger(x.page)&&x.page>0?x.page:0}))}
+// « Voir » si le navigateur sait l'afficher (PDF à la bonne page, image, texte), sinon « Ouvrir » avec le logiciel du PC.
+function boutonExtrait(x){if(!x.chemin)return null;const quoi=[x.doc,x.lieu].filter(Boolean).join(', '),type=typeDeNom(x.chemin);
+  // Un fichier qui peut lancer quelque chose (script, Office avec macros, page web) ne s'ouvre jamais d'ici : Léo montre son dossier.
+  const sur=/\.(?:docx?|xlsx?|pptx?|ods|odt|odp|bmp|tsv)$/i.test(x.chemin),agit=!sur&&(type==='autre'||/\.(?:html?|svg|xml|js|mjs|ts|py)$/i.test(x.chemin));
+  if(type==='autre'||agit){const mot=agit?'Voir le dossier':'Ouvrir',b=el('button',{type:'button',class:'lu-voir','aria-label':(agit?'Voir le dossier de ':'Ouvrir ')+quoi},mot);
+    b.onclick=async()=>{const r=await api(agit?'fichier/montrer':'fichier/ouvrir',{chemin:x.chemin}).catch(()=>({erreur:'Je n’arrive pas à ouvrir ce fichier.'}));if(r?.erreur)dire(r.erreur,'desole')};return b}
+  return el('a',{class:'lu-voir',href:lienFichier(x.chemin)+(type==='pdf'&&x.page?'#page='+x.page:''),target:'_blank',rel:'noopener noreferrer','aria-label':'Voir '+quoi+' (nouvel onglet)'},'Voir')}
+function phraseLecture(l){if(!l||typeof l!=='object')return '';if(l.ou==='pc')return 'Lu sur ton PC, rien n’est parti en ligne.';if(l.ou!=='en-ligne')return '';
+  return `Des morceaux de ${l.documents?.length>1?'ces documents':'ce document'} sont partis chez ${String(l.service||'un cerveau en ligne').slice(0,120)}, avec ton accord.`}
+function poserLecture(b,r){if(!b)return null;const l=extraitsSurs(r?.extraits),ou=phraseLecture(r?.lecture);if(!l.length&&!ou)return null;const z=el('div',{class:'lu-leo'});
+  if(l.length){const plusieurs=new Set(l.map(x=>x.doc)).size>1,d=el('details',{},el('summary',{},'Où je l’ai lu',el('small',{},l.length>1?l.length+' passages':'')),
+      el('ul',{},...l.map(x=>el('li',{},el('div',{},el('b',{},[plusieurs&&x.doc,x.lieu].filter(Boolean).join(' · ')||x.doc),x.texte?el('span',{},`« ${x.texte} »`):null),boutonExtrait(x)))));
+    d.open=l.length<=2;z.append(d)}
+  if(ou)z.append(el('p',{class:'lu-ou'+(r.lecture.ou==='pc'?'':' en-ligne')},ou));
+  b.after(z);fil.scrollTop=1e9;return z}
+// La pastille « On parle de : contrat.pdf ». Champ absent : on ne touche à rien. Liste vide : elle disparaît.
+function reglerDocuments(l){if(!Array.isArray(l))return;const z=$('#docsOuverts');if(!z)return;const noms=l.map(x=>String(x?.nom||'').slice(0,120)).filter(Boolean);z.hidden=!noms.length;z.replaceChildren();if(!noms.length)return;
+  const x=el('button',{type:'button','aria-label':noms.length>1?'Fermer les documents':'Fermer le document',title:'Ne plus en parler',onclick:fermerDocuments},'×');
+  z.append(el('div',{title:noms.join(', ')},el('span',{},'On parle de : '+noms.slice(0,2).join(', ')+(noms.length>2?` et ${noms.length-2} autre${noms.length>3?'s':''}`:'')),x))}
+// La croix : la phrase part par le chemin normal, ce qui était en cours d'écriture est gardé.
+function fermerDocuments(){if(enAttenteJointes().length){dire('Envoie d’abord ton fichier, puis ferme le document.','question');return Promise.resolve(false)}
+  const s=$('#saisie'),brouillon=s?s.value:'',envoi=envoyer('Ferme le document');if(s&&brouillon)s.value=brouillon;s?.focus();return envoi}
+/* ---- fin Séance 29 documents ---- */
 /* ---- Léo collègue étape 2 : réponses vivantes ---- */
 // La réponse arrive en direct (POST /api/discuter/flux, text/event-stream) : étapes « Je cherche… ✓ » qui se replient,
 // bulle qui grossit (markdown sûr de rendu.js), curseur, bouton « Arrêter ». À « fin », dire() reprend la même bulle
@@ -2058,7 +2119,9 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   envoyer.enRoute=(envoyer.enRoute||0)+1;envoyer.dernier=Date.now();const r=await (enDirect?discuterEnFlux(corps,fini,flux).catch(()=>flux.demarre?{erreur:'La réponse s’est coupée. Regarde l’historique avant de redemander.',humeur:'desole'}:null):Promise.resolve(null)).then(x=>x||api('discuter',corps)).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}}).finally(()=>{envoyer.enRoute=Math.max(0,(envoyer.enRoute||1)-1);envoyer.dernier=Date.now()});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
   if(!flux.sansFin){if(parti)reglerMode(r.mode);} // séance 27 : le mode de la discussion (absent = normal) ; réponse fabriquée par la page (Arrêter, coupure) : le mode ne bouge pas
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
-  await rafraichir();if(typeof chargerTaches==='function')chargerTaches();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
+  await rafraichir();if(typeof chargerTaches==='function')chargerTaches();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);
+  if(r.extraits||r.lecture)poserLecture(flux.bulle||[...fil.querySelectorAll('.msg.lion')].pop(),r);if(r.documentsOuverts)reglerDocuments(r.documentsOuverts); // séance 29
+  if(typeof montrerDurees==='function')montrerDurees(r.durees);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id);if(typeof majFichiers==='function')majFichiers()}
@@ -2094,13 +2157,14 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);poserSources(b,m.sources);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
+  if(typeof reglerDocuments==='function'){const d=s.conversation?.document;reglerDocuments(d&&Date.now()-d.quand<864e5&&Array.isArray(d.refs)?d.refs:[])} // séance 29
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
   s.messages.slice(debut).forEach(afficherMessage);if(typeof majFichiers==='function')majFichiers();
   if(s.messages.length)fil.append(el('div',{class:'reprise'},'Je me souviens de tout : on reprend où on s’était arrêtés.'));fil.scrollTop=1e9}
-async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';reglerMode(null);fil.replaceChildren();fermerTiroir();if(typeof majFichiers==='function')majFichiers();
+async function nouvelleSession(parler=true){SESSION=null;garder('leo-session','');$('#titreSession').textContent='Nouvelle discussion';reglerMode(null);if(typeof reglerDocuments==='function')reglerDocuments([]);fil.replaceChildren();fermerTiroir();if(typeof majFichiers==='function')majFichiers();
   if(parler)dire('Nouvelle discussion. Je garde le souvenir des autres : si on reprend un ancien travail, pas besoin de tout me réexpliquer.','content')}
 function afficherSessionsTrouvees(l){const z=el('div',{class:'sessions-trouvees'},...l.map((x,i)=>el('button',{style:`animation-delay:${i*60}ms`,onclick:()=>ouvrirSession(x.id)},el('b',{},x.titre),el('small',{},quandLisible(x.maj)+(x.resume?' · '+x.resume.slice(0,110):'')))));fil.appendChild(z);fil.scrollTop=1e9}
 $('#bSessions').onclick=ouvrirTiroir;$('#bMicro').onclick=()=>basculerMicro();
@@ -2112,13 +2176,15 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#tiroir').classList.conta
 /* ================= FICHIERS JOINTS ================= */
 const joints=[];
 const extDe=n=>(n.split('.').pop()||'?').toUpperCase().slice(0,4);
+// Séance 29 : une petite couleur par famille de document (PDF, Word, Excel, PowerPoint).
+const classeExt=n=>{const e=extDe(n);return e==='PDF'?' etq ext-pdf':/^(DOCX?|ODT|RTF)$/.test(e)?' etq ext-word':/^(XLS[XM]?|ODS|CSV)$/.test(e)?' etq ext-excel':/^(PPTX?|ODP)$/.test(e)?' etq ext-diapo':' etq'};
 const typeFichier=f=>/^image\//.test(f.type)?'image':/^video\//.test(f.type)?'video':/^audio\//.test(f.type)?'audio':/pdf$/.test(f.type)?'pdf':'autre';
 function enAttenteJointes(){return joints.filter(j=>j.etat==='ok').map(j=>j.piece)}
 function viderJointes(){joints.length=0;$('#joints').replaceChildren()}
 function joindre(files){for(const f of files){if(joints.length>=10){dire('10 fichiers maximum à la fois.','question');break}
   if(f.size>2*1024**3){dire(`« ${f.name} » dépasse 2 Go : je ne peux pas le prendre.`,'desole');continue}
   const j={nom:f.name,etat:'envoi'};joints.push(j);const type=typeFichier(f);const url=URL.createObjectURL(f);
-  const vig=el('div',{class:'vig'},type==='image'?el('img',{src:url,alt:''}):type==='video'?el('video',{src:url,muted:''}):extDe(f.name));
+  const vig=el('div',{class:'vig'+(type==='image'||type==='video'?'':classeExt(f.name))},type==='image'?el('img',{src:url,alt:''}):type==='video'?el('video',{src:url,muted:''}):extDe(f.name));
   const barre=el('div',{class:'charge',style:'width:0'}),info=el('small',{},'0 %');
   const x=el('button',{class:'x',type:'button','aria-label':'Retirer',onclick:()=>{j.xhr?.abort();joints.splice(joints.indexOf(j),1);k.remove();URL.revokeObjectURL(url)}},'×');
   const k=el('div',{class:'joint'},vig,el('div',{style:'min-width:0'},el('span',{},f.name),info),x,barre);$('#joints').append(k);
@@ -2131,7 +2197,7 @@ function bullePieces(l,sansAnim){const z=el('div',{class:'msg-pieces'});for(cons
   if(p.type==='image')c=el('img',{src:lienFichier(p.chemin),alt:p.nom,loading:'lazy'});
   else if(p.type==='video')c=el('video',{src:lienFichier(p.chemin),controls:'',preload:'metadata'});
   else if(p.type==='audio')c=el('audio',{src:lienFichier(p.chemin),controls:'',preload:'none'});
-  else c=el('div',{class:'doc'},el('i',{},extDe(p.nom)),el('span',{},p.nom));
+  else c=el('div',{class:'doc'},el('i',{class:classeExt(p.nom).trim()},extDe(p.nom)),el('span',{},p.nom));
   const w=el('div',{class:'p',title:p.nom},c);if(sansAnim)w.style.animation='none';z.append(w)}fil.appendChild(z);fil.scrollTop=1e9}
 $('#bJoindre').onclick=()=>$('#fichierJoint').click();
 $('#fichierJoint').onchange=e=>{joindre([...e.target.files]);e.target.value=''};
@@ -2296,7 +2362,7 @@ function carteFichier(f,i){const ap=el('div',{class:'apercu'});
   else if(f.type==='audio')ap.append(el('audio',{src:lienFichier(f.chemin),controls:'',preload:'none'}));
   else if(f.type==='pdf')ap.append(el('iframe',{src:lienFichier(f.chemin)+'#toolbar=0&view=FitH',title:f.nom,loading:'lazy'}));
   else if(f.type==='texte'&&f.taille<400000){const pre=el('pre',{},'…');ap.append(pre);fetch(lienFichier(f.chemin)).then(x=>x.text()).then(t=>pre.textContent=t.slice(0,1500))}
-  else ap.append(el('div',{class:'icone'},(f.nom.split('.').pop()||'?').toUpperCase().slice(0,4)));
+  else ap.append(el('div',{class:'icone'+classeExt(f.nom)},(f.nom.split('.').pop()||'?').toUpperCase().slice(0,4)));
   const k=el('article',{class:'fichier',style:`animation-delay:${i*80}ms`});
   const action=async(nom,corps)=>{const r=await api('fichier/'+nom,{chemin:f.chemin,...corps});if(r.erreur){dire(r.erreur,'desole');return null}return r};
   const bt=el('div',{class:'boutons'},

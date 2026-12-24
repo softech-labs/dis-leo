@@ -53,6 +53,14 @@ function resumeAttente() {
 const profilUtilisateur = () => { try { return config().profil || {}; } catch { return {}; } };
 const EN_LIGNE_NOMS = 'OpenRouter, Groq ou Qwen officiel';
 const ACTIONS = {
+  // Séance 29 : le cerveau a compris qu'on parle d'un document du PC.
+  document: async t => {
+    const S = await import('./sessions.mjs');
+    let ou = null; try { ou = S.lireSession(S.enCours()).origine; } catch { /* discussion neuve */ }
+    if (ou === 'navigateur') return { texte: 'Depuis la petite fenêtre de ton navigateur, je ne lis pas les fichiers de ton PC. Demande-le-moi dans Dis Léo.', humeur: 'question' };
+    return await (await import('./documents/parcours.mjs')).traiter(/^lis un document de mon pc$/i.test(t.trim()) ? '' : t, { id: S.enCours(), S, force: true })
+      || { texte: 'Quel document ? Donne-moi son nom, ou joins-le ici avec le trombone.', humeur: 'question' };
+  },
   salut: async () => {
     const nom = config().profil.nom?.split(' ')[0];
     const r = resumeAttente();
@@ -632,7 +640,8 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
       carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance });
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance,
+      prive: r?.prive, extraits: r?.extraits, lecture: r?.lecture });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
@@ -650,10 +659,19 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
     if (jointes.length) texte = `Fichier(s) à retenir : ${jointes.map(p => `${p.nom} (${p.chemin})`).join(', ')}`;
+    else if (S.dernierEchange(id).leo?.prive) return { texte: 'Cette réponse vient de ton document, qui reste sur ton PC. Écris-moi la phrase à garder, par exemple : « retiens que le loyer se paie le 5 ».', humeur: 'question' };
     else { const { moi, leo } = S.dernierEchange(id); if (moi || leo) texte = `${moi ? `Demande : ${moi.texte.slice(0, 160)}` : ''}${leo ? ` → ${leo.texte.slice(0, 180)}` : ''}`.trim(); }
     if (!texte) return { texte: 'Que veux-tu que je retienne ? Dis-le-moi en une phrase, par exemple : « retiens que je préfère les factures en PDF ».', humeur: 'question' };
     const l = M.ajouterLecon(texte, { source: 'toi' });
     return { texte: `C’est gardé pour toujours, même dans une autre discussion :\n« ${l.texte} »`, humeur: 'joie' };
+  }
+  // Séance 29 : lire tes documents (fichier joint, fichier du PC nommé, questions qui suivent), voir documents/parcours.mjs.
+  // Les garde-fous passent avant : une demande de payer ou de nuire n'entre jamais ici.
+  if (!demandeNuisible(message) && !lireOrdrePayer(message)) {
+    let rd = null;
+    try { rd = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur' }); }
+    catch (e) { if (estArret(e)) throw e; noterErreur('documents', e); if (jointes.length) rd = { texte: 'Je n’ai pas réussi à lire ce fichier. Réessaie, ou enregistre-le à nouveau puis redonne-le-moi.', humeur: 'desole' }; }
+    if (rd) { try { M.noter(message, rd.prive ? S.motPrive(rd) : rd.texte); } catch {} return rd; }
   }
   if (jointes.length) return repondrePieces(message, jointes);
   // Séance 27 : les modes (apprendre, réviser, rechercher) et les fiches de révision, voir modes.mjs.
@@ -686,7 +704,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   try { const { verifier } = await import('./critique.mjs'); const v = verifier(r?.texte, { francais: false });
     if (!v.texte || /undefined|NaN|\[object Object\]/.test(v.texte)) r = { ...r, texte: 'Je me suis embrouillé en préparant ma réponse. Peux-tu reformuler ta demande ?', humeur: 'desole' };
     else r = { ...r, texte: v.texte }; } catch {}
-  try { M.noter(message, r?.texte); } catch {}
+  try { M.noter(message, r?.prive ? S.motPrive(r) : r?.texte); } catch {} // une réponse tirée d'un document ne va jamais dans la mémoire
   try {
     if (!r?.cle) return r;
     const m = lireJson(MEMOIRE, {}); const avant = m[r.cle];
@@ -1359,15 +1377,9 @@ export function relance() {
 // Léo regarde ce que tu lui donnes, dit ce qu'il voit, et propose quoi en faire, sans jamais toucher à l'original.
 async function repondrePieces(message, jointes) {
   if (demandeNuisible(message)) return { ...REFUS_NUIRE }; // même règle avec un fichier joint (avant tout appel à l'IA)
-  const P = await import('./pieces.mjs'), M = await import('./memoire.mjs');
-  const ia = config().ia.fournisseur !== 'aucune';
+  const P = await import('./pieces.mjs');
   const demande = message.replace(/^(regarde|voici|tiens|analyse)( [çc]a| ce fichier| cette vid[ée]o)?[ .!:]*$/i, '').trim();
-  const textes = jointes.map(p => ({ p, t: P.texteDe(p) })).filter(x => x.t);
-  if (textes.length && ia) {
-    const contenu = textes.map(x => `--- ${x.p.nom} ---\n${M.masquer(x.t)}`).join('\n\n').slice(0, 14000);
-    const t = await rediger(`${demande || 'Dis en 3 points ce que contient ce fichier, puis propose 2 choses utiles que je peux en faire.'}\n\nFichier(s) joint(s) :\n${contenu}`, { repli: null, tache: demande || jointes[0].nom, flux: true });
-    if (t) return { texte: t, humeur: 'explique' };
-  }
+  // Séance 29 : une question sur le contenu passe par documents/parcours.mjs (le document reste sur le PC). Ici : quoi en faire.
   const lignes = [], choix = [];
   for (const p of jointes) {
     const info = await P.sonder(p), taille = p.taille < 1024 ? p.taille + ' octets' : p.taille < 1048576 ? Math.round(p.taille / 1024) + ' Ko' : (p.taille / 1048576).toFixed(p.taille > 10485760 ? 0 : 1) + ' Mo';

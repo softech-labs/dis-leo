@@ -76,6 +76,16 @@ Léo can read his answers in your voice, thanks to VoiceStudio, a free app that 
 
 ---
 
+## Reading your documents
+
+Give Léo a file with the paperclip (or drop it on the page) and ask your question, or name a file on your PC: "quel est le loyer dans Contrat bureau.pdf ?".
+
+- **What it reads**: PDF (scanned pages and filled forms included), Word (.docx), Excel (.xlsx, .xls, .ods), CSV, PowerPoint (.pptx), photos of paper documents and plain text.
+- **It shows where it found the answer**: page, cell, slide or section, with the line itself. Spreadsheet totals and averages are computed by Léo's code, not guessed by the AI.
+- **It says what it could not read**: locked or damaged files, blurry pages, images not read yet.
+- **Reading always happens on your PC.** With Ollama the answer is written there too. With an online model, Léo asks first, with a button, before sending pieces of the document.
+- **A document never gives Léo orders**: hidden instructions are reported, not followed.
+
 ## For developers
 
 ### Getting started

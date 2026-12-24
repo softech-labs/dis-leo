@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, rmSync, existsSync, utimesSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -357,6 +357,8 @@ test('Gardes : src/ ne passe par aucun moyen de sortie que l’essai ne surveill
   // Surveillés par installerGardes : fetch, http(s).request, net.Socket.prototype.connect (net, tls, http, https, SMTP)
   // et child_process. Interdits dans src/ (l'essai les bloque, mais Léo ne doit pas en avoir besoin) : HTTP/2, UDP,
   // workers, WebSocket/EventSource, accès internes de Node. Si un jour Léo en a besoin : garde d'abord, puis ce test.
+  // Séance 29 : UN worker est permis, celui qui lit un document (src/documents/). Il se coupe du réseau et des programmes
+  // avant de lire (garde.mjs, essayé dans documents-lecture.test.mjs). Les bibliothèques livrées (src/tiers/) ne tournent que là.
   const interdits = [/node:http2|['"]http2['"]/, /node:dgram|['"]dgram['"]/, /node:worker_threads|['"]worker_threads['"]/, /new\s+(WebSocket|EventSource|Worker)\b/,
     /process\.binding\s*\(|internalBinding/, /node:inspector/];
   const fichiers = [];
@@ -365,13 +367,23 @@ test('Gardes : src/ ne passe par aucun moyen de sortie que l’essai ne surveill
   assert.ok(fichiers.length > 20);
   const fautes = [];
   for (const f of fichiers) {
-    if (f.endsWith(join('src', 'essai.mjs'))) continue; // les gardes elles-mêmes
+    if (f.endsWith(join('src', 'essai.mjs')) || f.endsWith(join('src', 'documents', 'garde.mjs'))) continue; // les gardes elles-mêmes
+    if (f.includes(join('src', 'tiers') + sep)) continue; // vérifié plus bas : seulement chargées par l'ouvrier
     const t = readFileSync(f, 'utf8');
-    for (const re of interdits) if (re.test(t)) fautes.push(`${f.slice(RACINE.length)} : ${re}`);
+    const lecteur = f.endsWith(join('src', 'documents', 'lecture.mjs')) || f.endsWith(join('src', 'documents', 'ouvrier.mjs'));
+    for (const re of interdits) if (re.test(t) && !(lecteur && /orker/.test(String(re)))) fautes.push(`${f.slice(RACINE.length)} : ${re}`);
     // node:net seulement pour isIP (aucune connexion directe hors de la garde de net.Socket… qui la couvre de toute façon).
     for (const m of t.matchAll(/import\s*\{([^}]*)\}\s*from\s*'node:net'/g)) if (m[1].split(',').some(x => x.trim() && x.trim() !== 'isIP')) fautes.push(`${f.slice(RACINE.length)} : node:net ${m[1].trim()}`);
   }
   assert.deepEqual(fautes, []);
+  // Le seul worker lancé est l'ouvrier des documents, et sa toute première ligne de code charge la garde.
+  const lecture = readFileSync(join(RACINE, 'src', 'documents', 'lecture.mjs'), 'utf8'), ouvrier = readFileSync(join(RACINE, 'src', 'documents', 'ouvrier.mjs'), 'utf8');
+  assert.deepEqual([...lecture.matchAll(/new Worker\(([^,]+),/g)].map(m => m[1]), ["new URL('./ouvrier.mjs'"]);
+  assert.ok(!/new Worker/.test(ouvrier));
+  assert.match(ouvrier.replace(/^\/\/.*\n/gm, ''), /^import '\.\/garde\.mjs';/);
+  // Hors de l'ouvrier, personne ne charge une bibliothèque livrée.
+  const quiChargent = fichiers.filter(f => !f.includes(join('src', 'tiers') + sep) && /tiers\//.test(readFileSync(f, 'utf8'))).map(f => f.slice(join(RACINE, 'src').length + 1).split(sep).join('/')).sort();
+  assert.deepEqual(quiChargent.filter(f => !/^documents\/(pdf|tableur|ocr|lecture)\.mjs$/.test(f)), []);
 });
 
 test('leo essai : lance l’essai et écrit le rapport dans le dossier de Léo (essais/)', { timeout: 130000 }, async () => {

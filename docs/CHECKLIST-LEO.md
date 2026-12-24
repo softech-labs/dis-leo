@@ -16,8 +16,8 @@
 - 🟡 Brouillons de mails avec pièces jointes : écrit, mais pas encore testé avec ta boîte.
 - 🟡 Publications programmées (Postiz) : écrit, mais pas encore testé avec un compte.
 - ❌ **Exécuter et tester le code** que l'équipe écrit. Il faudrait un « labo » isolé (dossier temporaire, aucun réseau, temps limité) pour lancer les tests et les corriger jusqu'à ce qu'ils passent.
-- ❌ **Lire les documents en profondeur** : PDF, Word et Excel (le texte simple est déjà lu).
-- ❌ **Voir les images** : il faudrait un cerveau qui comprend les images (vision) pour décrire une photo ou une capture d'écran.
+- ✅ **Lire les documents en profondeur** (séance 29) : PDF, pages scannées, Word, Excel, CSV, PowerPoint et photos de papiers, sur le PC, avec la page, la case ou la diapo où il a trouvé.
+- 🟡 **Voir les images** : le texte d'une image est lu sur le PC. Pour décrire une photo, il faut un cerveau qui voit (Léo propose Qwen3.5 4B, gratuit, dans Ollama).
 - ❌ **Piloter un navigateur** pour remplir un formulaire ou récupérer une info derrière une connexion (Browser Use existe dans le catalogue, mais n'est pas encore branché).
 
 ## 3. Travail d'équipe des agents
@@ -46,6 +46,6 @@
 1. Connecter Claude Code et brancher un cerveau fort pour les tâches dures, avec routage automatique selon la difficulté.
 2. Le labo d'exécution du code : l'équipe teste et retest pour de vrai, et ne se contente plus de relire.
 3. Les étapes de mission en parallèle, pour aller plus vite.
-4. La lecture des PDF, Word et Excel, et la vision des images.
+4. ~~La lecture des PDF, Word et Excel, et la vision des images.~~ Fait en séance 29.
 5. L'évaluation automatique (30 cas types) pour mesurer les progrès.
 6. Le navigateur piloté (Browser Use) et l'installation guidée de Sellbird.

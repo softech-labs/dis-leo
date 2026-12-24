@@ -15,7 +15,7 @@ export async function sourceAujourdhui() {
   let txt = '';
   for (const e of sessions.slice(0, 8)) {
     const s = S.lireSession(e.id);
-    txt += `\n# Discussion « ${s.titre} »\n` + s.messages.filter(m => (m.quand || '').startsWith(jour)).slice(-14).map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(m.texte, 220)}`).join('\n');
+    txt += `\n# Discussion « ${s.titre} »\n` + s.messages.filter(m => (m.quand || '').startsWith(jour)).slice(-14).map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(S.texteSortant(m), 220)}`).join('\n');
   }
   const arts = A.liste().filter(a => true).slice(0, 6);
   if (arts.length) txt += `\n# Documents créés\n` + arts.map(a => `- ${a.titre}`).join('\n');
