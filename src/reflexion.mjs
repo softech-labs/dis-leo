@@ -20,6 +20,7 @@
 import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
 import { verifierSources, finaliserReponse, nettoyerReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
 import { estActualite, requeteActualite, langue, PLUS_SIMPLE } from './actualite.mjs';
+import { etape, MOTS_OUTILS, verifierArret } from './flux.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -35,11 +36,13 @@ export function blocWeb(sources) {
 
 // Ce que l'IA renvoie : le texte pour toi, et les outils demandés (retirés du texte).
 // max : nombre de boutons gardés (4 ; reflechir en lit plus pour filtrer AVANT de couper à 4).
+// Les mots d'outils viennent de flux.mjs (une seule liste : le tamis du flux retire les mêmes lignes).
+const RE_OUTIL = new RegExp(String.raw`^\s*(?:[-*•]\s+)?[\x60*]*\s*(${MOTS_OUTILS.join('|')})\s*[\x60*]*\s*:\s*(.*?)\x60*\s*$`);
 export function lireOutils(texte, { max = 4, fiches = false } = {}) {
   const out = { texte: '', choix: [], montrer: null, chercher: null, fiches: [], action: null, actions: [] };
   const garde = [];
   for (const ligne of String(texte || '').split('\n')) {
-    const m = /^\s*(?:[-*•]\s+)?[`*]*\s*(CHOIX|MONTRER|CHERCHER|FICHE|ACTION)\s*[`*]*\s*:\s*(.*?)`*\s*$/.exec(ligne); // puce, gras ou `code` tolérés // MAJUSCULES seulement : « Choix : … » reste du texte
+    const m = RE_OUTIL.exec(ligne); // puce, gras ou `code` tolérés // MAJUSCULES seulement : « Choix : … » reste du texte
     if (!m) { garde.push(ligne); continue; }
     const [, k, val] = m;
     if (k === 'CHOIX') out.choix.push(...val.split('|').map(x => court(x.replace(/^[\s"«»-]+|[\s"«»]+$/g, ''), 40)).filter(Boolean));
@@ -56,6 +59,9 @@ export function lireOutils(texte, { max = 4, fiches = false } = {}) {
   return out;
 }
 
+// Les graphiques du chat (le bloc « graphique » est dessiné par la page) : seulement des chiffres déjà dans la réponse.
+export const GRAPHIQUE = 'Si ta réponse compare des chiffres (3 à 12 valeurs), ajoute à la fin un bloc ```graphique {"type":"barres"|"courbe"|"anneau","titre":"…","unite":"…","valeurs":[{"nom":"…","valeur":12}]}``` avec seulement des chiffres vrais déjà cités dans ta réponse. N’invente jamais de chiffre.';
+
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
 // webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
 export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, mode = null, actions = null, recents = [], actualite = '' }) {
@@ -68,6 +74,7 @@ export function consigne({ message, decisions = [], carteEnCours = null, moi = '
 - Longueur adaptée : question simple → 1 à 3 phrases ; vraie question → réponse complète et structurée.
 - Si sa phrase est ambiguë, pose UNE question courte et propose les réponses possibles en boutons.
 - HONNÊTETÉ : tu ne peux qu’écrire une réponse. N’affirme JAMAIS avoir fait, envoyé, validé, installé ou programmé quoi que ce soit. Tu ne valides JAMAIS une décision : c’est lui qui dit « oui » ou clique.
+- ${GRAPHIQUE}
 - N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : n’affirme rien comme vérifié et n’écris aucun lien (Léo ajoute lui-même la phrase qui le dit).' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
 
 Outils (une ligne chacun, tout à la fin, seulement si utile) :
@@ -90,11 +97,20 @@ export const SANS_SOURCE = 'aucun lien vérifié : n’affirme rien comme vérif
 const BOUTONS_LUS = 12;
 const BOUTON_MEMOIRE = /(?<![\p{L}])(?:reten\p{L}*|retien\p{L}*|souvien\p{L}*|souvenir\p{L}*|m[ée]moris\p{L}*|oubli\p{L}*|annul\p{L}*|remet\p{L}*|comme avant|d[ée]fai\p{L}*)(?![\p{L}])/iu;
 const NB_CHOIX = 4;
+const pages = n => n ? `J’ai trouvé ${n} page${n > 1 ? 's' : ''}` : 'Rien trouvé sur le web';
 export async function reflechir(entree, { rediger, chercher, verifier = verifierSources }) {
   const decisions = entree.decisions || [];
   // 8 candidats au plus avant la vérification, 4 gardés au plus après.
   const max = entree.maxSources || MAX_SOURCES; // 5 pour une question d'actualité
-  const verifiees = async liste => { const l = nettoyerSources(liste); if (!l.length) return []; try { return nettoyerSources(await verifier(l, { max }), max); } catch { return []; } };
+  // Réponse vivante (flux.mjs) : la page voit « Je vérifie les liens… » puis le nombre gardé. Sans flux : rien.
+  const verifiees = async liste => {
+    const l = nettoyerSources(liste); if (!l.length) return [];
+    etape('liens', `Je vérifie ${l.length} lien${l.length > 1 ? 's' : ''}…`);
+    let ok = []; try { ok = nettoyerSources(await verifier(l, { max }), max); } catch { ok = []; }
+    verifierArret(); // « Arrêter » pendant la vérification : on s'arrête là
+    etape('liens', ok.length ? `${ok.length} lien${ok.length > 1 ? 's' : ''} vérifié${ok.length > 1 ? 's' : ''}` : 'Aucun lien n’a pu être vérifié', 'fait');
+    return ok;
+  };
   let sources = await verifiees(entree.sources);
   // Une recherche a eu lieu (recherche « actuel ») mais aucun lien n'a pu être vérifié : le cerveau le sait.
   let rechercheFaite = !!entree.recherche || nettoyerSources(entree.sources).length > 0;
@@ -112,7 +128,10 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   if (o.chercher && chercher && !web) {
     rechercheFaite = true;
     let res = [];
+    etape('web', `Je cherche sur le web : « ${o.chercher} »…`);
     try { res = (await chercher(o.chercher)) || []; } catch { res = []; }
+    verifierArret();
+    etape('web', pages(res.length), 'fait');
     sources = await verifiees(res);
     web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable, ${SANS_SOURCE}.\n\n`;
     brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false, actions: null }));
@@ -167,7 +186,7 @@ export async function simplifier(dernier, { rediger } = {}) {
   // Renvois renumérotés 1, 2, 3… dans l'ordre des sources (finaliserReponse numérote par position).
   const vers = new Map(sources.map((x, k) => [String(x.n), k + 1]));
   const avant = String(dernier.texte).replace(/\[(\d{1,2})\]/g, (m, n) => (vers.has(n) ? `[${vers.get(n)}]` : ''));
-  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', ...o });
+  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', flux: true, ...o });
   const t = await rediger(`Raconte cette réponse à un enfant de 5 ans. Ce n’est pas un résumé : c’est une vraie explication, comme un grand frère qui explique.
 - Commence par UNE phrase qui dit le plus important, avec des mots d’enfant.
 - Puis reprends chaque point, dans le même ordre, avec son renvoi [1], [2]… Phrases de 12 mots au plus. Remplace chaque mot difficile par ce qu’il veut dire (« une action, c’est un petit morceau d’une entreprise qu’on peut acheter »).
@@ -226,7 +245,8 @@ async function guidePour(message, mode = null) {
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
 export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, verifier, maintenant, actualitePermise = true } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
-  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', ...o });
+  // flux : true = la réponse s'écrit en direct si la page la suit (/api/discuter/flux) ; sinon rien ne change.
+  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', flux: true, ...o });
   // Séance 28 : l'appel « routeur » (avec les actions) se fait sans auto-critique, sauf en réflexion approfondie
   // (la relecture pourrait effacer la ligne ACTION, et elle double le temps de réponse).
   let critiqueRouteur = false;
@@ -265,14 +285,24 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     const R = await import('./recherche.mjs');
     chercherActu ??= async (q, o = {}) => R.rechercheActualite(q, { ...o, ...(maintenant ? { maintenant } : {}) });
     const t0 = Date.now();
+    etape('web', 'Je cherche l’actualité sur le web…');
     try { resActu = await chercherActu(M.masquer(requeteActualite(message)), { langue: langue(message) }); } catch { resActu = null; }
+    verifierArret();
     durees.recherche = Date.now() - t0;
+    const lues = resActu?.resultats?.length || 0;
+    etape('web', lues ? `J’ai lu ${lues} page${lues > 1 ? 's' : ''} récente${lues > 1 ? 's' : ''}` : 'Rien de récent trouvé', 'fait');
     if (!resActu?.resultats?.length) return { texte: R.texteSansActu(resActu), humeur: 'question', durees };
     sources = R.versSourcesActu(resActu);
     actualite = R.reglesActualite({ recentes: resActu.recentes ?? 0, ...(maintenant ? { maintenant } : {}) });
   } else {
     const auto = actions ? questionMonde(message) || (ACTU.test(sansAppel(message)) && !A_MOI.test(message) && !parleDeLeo(message)) : questionMonde(message, { large: true });
-    if ((forcerRecherche || auto) && !SUR_MON_PC.test(message)) { recherche = true; try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; } }
+    if ((forcerRecherche || auto) && !SUR_MON_PC.test(message)) {
+      recherche = true;
+      etape('web', 'Je cherche sur le web…');
+      try { sources = await chercherMasque(sansAppel(message) || message); } catch { sources = []; }
+      verifierArret();
+      etape('web', pages(Array.isArray(sources) ? sources.length : 0), 'fait');
+    }
   }
   const t1 = Date.now();
   const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, critiqueRouteur, ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
@@ -283,6 +313,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     const R = await import('./recherche.mjs');
     let ok = [];
     try { ok = nettoyerSources(await (verifier || verifierSources)(nettoyerSources(sources), { max: 5 }), 5); } catch { ok = []; }
+    verifierArret();
     if (!ok.length) return { texte: R.texteSansActu(resActu), humeur: 'question', durees };
     const f = finaliserReponse(R.listeActu(ok), ok, { rechercheFaite: true });
     return { texte: f.texte, humeur: 'explique', durees, ...(f.sources?.length ? { sources: f.sources, choix: [PLUS_SIMPLE] } : {}) };

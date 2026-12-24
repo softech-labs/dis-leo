@@ -1084,6 +1084,108 @@ html[data-theme=sombre] .t-ligne{border:1px solid var(--ligne)}
 .sous-onglets button:hover{color:var(--encre);border-color:var(--vert)}
 .sous-onglets button[aria-pressed=true]{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
 /* fin Léo collègue : la coque */
+/* Léo collègue étape 2 : réponses vivantes (markdown, graphiques, étapes, sources, actions) */
+.msg.md{white-space:normal}
+.msg.md>:first-child{margin-top:0}.msg.md>:last-child{margin-bottom:0}
+.msg.md p{margin:0 0 .7em}
+.msg.md h3,.msg.md h4,.msg.md h5,.msg.md h6{margin:1.1em 0 .4em;line-height:1.3;font-weight:700;color:var(--encre);letter-spacing:-.005em}
+.msg.md h3{font-size:1.2em}.msg.md h4{font-size:1.08em}.msg.md h5,.msg.md h6{font-size:1em}
+.msg.md ul,.msg.md ol{margin:.25em 0 .8em;padding-left:1.35em}
+.msg.md li{margin:.28em 0;padding-left:.15em}
+.msg.md li::marker{color:var(--vert);font-weight:650}
+.msg.md li>ul,.msg.md li>ol{margin:.2em 0 .3em}
+.msg.md li.tache{list-style:none;margin-left:-1.1em}.msg.md .case{color:var(--vert)}
+.msg.md blockquote{margin:.5em 0 .9em;padding:.15em 0 .15em .95em;border-left:3px solid var(--vert);color:var(--doux)}
+.msg.md blockquote p{margin:.2em 0}
+.msg.md hr{border:0;border-top:1px solid var(--ligne-forte);margin:1.1em 0}
+.msg.md a:not(.renvoi){color:var(--vert2);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--vert2) 40%,transparent);text-underline-offset:2px}
+.msg.md a:not(.renvoi):hover{text-decoration-color:var(--vert2)}
+.msg.md strong{font-weight:680}
+.msg.md :not(pre)>code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em;padding:.12em .38em;border-radius:6px;background:var(--surface2);border:1px solid var(--ligne)}
+.msg.md span.renvoi{color:var(--doux);font-size:.86em}
+.msg.md a.renvoi{display:inline-block;min-width:1.5em;padding:0 .35em;margin:0 1px;border-radius:99px;background:var(--vert-pale);color:var(--vert2);font-size:.78em;line-height:1.55;text-align:center;vertical-align:.12em;text-decoration:none}
+.msg.md a.renvoi:hover,.msg.md a.renvoi:focus-visible{background:var(--vert);color:var(--sur-vert)}
+.code-md{margin:.55em 0 .95em;border:1px solid var(--ligne);border-radius:12px;overflow:hidden;background:var(--surface2)}
+.code-md .code-tete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px 3px 12px;font-size:12px;color:var(--doux);border-bottom:1px solid var(--ligne)}
+.code-md pre{margin:0;padding:12px 14px;overflow-x:auto;white-space:pre;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--encre)}
+.btn-copier{border:1px solid transparent;background:transparent;color:var(--doux);font:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:8px;cursor:pointer;min-height:30px;transition:background .2s,color .2s}
+.btn-copier:hover,.btn-copier:focus-visible{background:var(--surface);color:var(--encre);border-color:var(--ligne)}
+.tableau-md{margin:.55em 0 .95em;overflow-x:auto;border:1px solid var(--ligne);border-radius:12px;background:var(--surface)}
+.tableau-md:focus-visible{outline:2px solid var(--vert);outline-offset:2px}
+.tableau-md table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.45}
+.tableau-md th,.tableau-md td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--ligne);vertical-align:top}
+.tableau-md th{background:var(--surface2);font-weight:650;white-space:nowrap}
+.tableau-md tbody tr:last-child td{border-bottom:0}
+.tableau-md tbody tr:hover td{background:color-mix(in srgb,var(--vert-pale) 55%,transparent)}
+.tableau-md .a-centre{text-align:center}.tableau-md .a-droite{text-align:right;font-variant-numeric:tabular-nums}
+.graphique-md{margin:.6em 0 1em;padding:12px 12px 8px;border:1px solid var(--ligne);border-radius:14px;background:var(--surface);max-width:520px}
+.graphique-md svg{display:block;width:100%;height:auto;overflow:visible}
+.graphique-md figcaption{margin-top:4px;font-size:12.5px;font-weight:600;color:var(--doux);text-align:center}
+.g-axe{stroke:var(--ligne-forte);stroke-width:1}
+.g-barre{fill:var(--vert);transition:opacity .2s}.g-barre.negatif{fill:var(--doux)}.g-barre:hover{opacity:.82}
+.g-ligne{stroke:var(--vert);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.g-aire{fill:var(--vert-pale);opacity:.9}
+.g-point{fill:var(--surface);stroke:var(--vert);stroke-width:2.2}
+.g-val{font-size:11px;font-weight:650;fill:var(--encre)}
+.g-nom,.g-legende{font-size:10.5px;fill:var(--doux)}
+.g-legende{font-size:11.5px}
+.g-total{font-size:17px;font-weight:750;fill:var(--encre)}
+.g-part{fill:none;stroke-width:24}
+.g-part.p0{stroke:var(--vert)}.g-case.p0{fill:var(--vert)}
+.g-part.p1{stroke:color-mix(in srgb,var(--vert) 55%,var(--surface))}.g-case.p1{fill:color-mix(in srgb,var(--vert) 55%,var(--surface))}
+.g-part.p2{stroke:var(--doux)}.g-case.p2{fill:var(--doux)}
+.g-part.p3{stroke:color-mix(in srgb,var(--vert2) 70%,var(--encre))}.g-case.p3{fill:color-mix(in srgb,var(--vert2) 70%,var(--encre))}
+.g-part.p4{stroke:var(--pale)}.g-case.p4{fill:var(--pale)}
+.g-part.p5{stroke:color-mix(in srgb,var(--vert) 30%,var(--pale))}.g-case.p5{fill:color-mix(in srgb,var(--vert) 30%,var(--pale))}
+.graphique-attente{margin:.5em 0;padding:14px;border:1px dashed var(--ligne-forte);border-radius:12px;color:var(--doux);font-size:13.5px}
+.etapes-leo{margin:6px 0 2px;font-size:13.5px;color:var(--doux);animation:apparait .3s var(--ressort) both}
+.etapes-tete{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 10px 4px 8px;border:1px solid var(--ligne);border-radius:99px;background:var(--surface);color:var(--doux);font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s,color .2s}
+.etapes-tete:hover,.etapes-tete:focus-visible{border-color:var(--vert);color:var(--encre)}
+.etapes-rond{width:14px;height:14px;flex:none;border-radius:50%;background:var(--vert);position:relative}
+.etapes-rond::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font-size:9.5px;font-weight:800;color:var(--sur-vert)}
+.etapes-leo.actif .etapes-rond{background:transparent;border:2px solid var(--vert-pale);border-top-color:var(--vert);animation:tourne .8s linear infinite}
+.etapes-leo.actif .etapes-rond::after{content:none}
+.etapes-leo.actif .etapes-resume{background:linear-gradient(90deg,var(--doux) 0%,var(--encre) 50%,var(--doux) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brille 1.6s linear infinite}
+.etapes-fleche{display:inline-block;transform:rotate(90deg);transition:transform .2s;color:var(--pale)}
+.etapes-leo.replie .etapes-fleche{transform:none}
+.etapes-liste{list-style:none;margin:6px 0 4px 6px;padding:0 0 0 14px;border-left:2px solid var(--ligne)}
+.etapes-liste .etape{display:flex;align-items:center;gap:8px;padding:3px 0;animation:apparait .3s var(--ressort) both}
+.etape-marque{width:12px;height:12px;flex:none;border-radius:50%}
+.etape.fait .etape-marque{background:var(--vert-pale);position:relative}
+.etape.fait .etape-marque::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--vert2)}
+.etape.en-cours{color:var(--encre)}
+.etape.en-cours .etape-marque{border:2px solid var(--vert-pale);border-top-color:var(--vert);animation:tourne .8s linear infinite}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.msg.en-flux:empty::after,.msg.en-flux>:last-child::after{content:"";display:inline-block;width:.5em;height:1.05em;margin-left:3px;vertical-align:-.17em;border-radius:2px;background:var(--vert);animation:curseurLeo 1s steps(2,start) infinite}
+.msg.en-flux:empty{min-height:1.6em}
+@keyframes curseurLeo{to{visibility:hidden}}
+.flux-stop{display:inline-flex;align-items:center;gap:7px;min-height:34px;margin:2px 0 10px;padding:5px 14px 5px 11px;border:1px solid var(--ligne-forte);border-radius:99px;background:var(--surface);color:var(--encre);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .2s,background .2s}
+.flux-stop::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--encre)}
+.flux-stop:hover,.flux-stop:focus-visible{border-color:var(--vert);background:var(--surface2)}
+.flux-stop:disabled{opacity:.6;cursor:default}
+.flux-stop.flux-attends{border-color:var(--vert);animation:fluxAttends .5s ease 2} /* 2e message pendant le direct : « attends ou arrête » */
+@keyframes fluxAttends{50%{transform:translateX(4px)}}
+.pastilles-leo{margin:2px 0 8px;max-width:100%;animation:apparait .35s var(--ressort) both}
+.pastilles-leo .titre{margin:0 0 6px;font-size:12px;font-weight:650;color:var(--doux)}
+.pastilles-leo .titre::before{content:"✓ ";color:var(--vert)}
+.pastilles-leo ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.pastilles-leo li{min-width:0;max-width:100%}
+.pastille{position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:3px 11px 3px 4px;border:1px solid var(--ligne);border-radius:99px;background:var(--surface);color:var(--encre);font-size:12.5px;text-decoration:none;transition:border-color .2s,background .2s}
+.pastille:hover,.pastille:focus-visible{border-color:var(--vert);background:var(--surface2);outline:none}
+.pastille:focus-visible{box-shadow:0 0 0 3px var(--vert-pale)}
+.pastille .p-num{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:99px;background:var(--vert-pale);color:var(--vert2);font-size:11.5px;font-weight:750;flex:none}
+.pastille .apercu{width:20px;height:20px;object-fit:cover;border-radius:50%;border:1px solid var(--ligne);flex:none}
+.pastille .p-site{font-weight:650;white-space:nowrap}
+.pastille .p-titre{color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.pastille .p-bulle{position:absolute;left:0;bottom:calc(100% + 8px);z-index:6;width:max-content;max-width:min(320px,80vw);padding:7px 10px;border-radius:10px;background:var(--encre);color:var(--fond);font-size:12px;line-height:1.35;white-space:normal;box-shadow:var(--ombre);opacity:0;visibility:hidden;transform:translateY(4px);transition:opacity .15s,transform .15s,visibility .15s;pointer-events:none}
+.pastille:hover .p-bulle,.pastille:focus-visible .p-bulle{opacity:1;visibility:visible;transform:none}
+.actions-leo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.actions-leo .puces{display:contents}
+.actions-leo .action{border:1px solid var(--ligne);background:var(--surface);color:var(--doux)}
+.actions-leo .action:hover,.actions-leo .action:focus-visible{color:var(--encre);border-color:var(--ligne-forte)}
+@media (max-width:560px){.pastille .p-titre{max-width:42vw}.graphique-md{padding:8px}.code-md pre{font-size:12.5px}.tableau-md table{font-size:13px}}
+@media (prefers-reduced-motion:reduce){.msg.en-flux:empty::after,.msg.en-flux>:last-child::after,.etapes-leo,.etapes-leo *,.pastilles-leo,.pastille .p-bulle,.flux-stop{animation:none!important;transition:none!important}.etapes-leo.actif .etapes-resume{color:var(--encre);background:none}}
+/* fin Léo collègue étape 2 */
 /* Séance 21 : accueil vivant */
 /* La grande scène du bureau en haut de l'accueil : décor fixe, vrais agents, vrai état (journal du bureau). */
 .accueil{--b21-m1:#f4f1ea;--b21-m2:#e6e1d6;--b21-c1:#bfe3f1;--b21-c2:#f6e8cf;--b21-c3:#f9d8b8;--b21-ville:#9fb9bf;--b21-cadre:#d9d2c4;--b21-s1:#cfa77c;--b21-s2:#9c7148;--b21-l1:rgba(255,247,230,.9);--b21-pot:#e8e3d9;--b21-jour:1;--b21-nuit:0;--b21-bois:#d2a674;--b21-bois2:#9c7248;--b21-ecran-off:#2c3a33;--b21-moniteur:#d8dde0;--b21-etiquette:rgba(255,255,255,.95);--b21-etiquette-txt:#15201a;margin:0 0 22px}
@@ -1388,6 +1490,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
   </svg>
 </div>
 
+<script src="/rendu.js?v=1"></script>
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
@@ -1538,9 +1641,13 @@ setInterval(()=>{if(Date.now()-dernierMouvement>25000&&!lion.classList.contains(
 // Il parle : la bouche suit les voyelles, la crinière vibre, les sourcils se lèvent sur les questions
 const BOUCHES=['M100 147q5 5 10 0q5 5 10 0','M101 146q9 14 18 0q-9 4-18 0z','M100 146q10 20 20 0q-10 5-20 0z','M102 147q8 9 16 0q-8 3-16 0z','M104 146q6 10 12 0q-6 2-12 0z'];
 const VOY=/[aàâä]/i,VOY2=/[eéèêëiîïy]/i,VOY3=/[oôöuùûü]/i;
-function parler(el,texte){return new Promise(fin=>{
-  bouche.setAttribute('fill','#7a2e36');lion.classList.add('parle');let i=0;
-  const ecrire=setInterval(()=>{i+=reduit?texte.length:2;el.textContent=texte.slice(0,i);fil.scrollTop=1e9;
+function parler(el,texte){const md=typeof rendreMarkdown==='function'; // étape 2 : markdown sûr (rendu.js), sinon texte brut
+  if(el.dataset&&el.dataset.flux==='fini'){delete el.dataset.flux;el.classList.remove('en-flux');if(md)rendreMarkdown(texte,el);else el.textContent=texte;return Promise.resolve()} // la réponse est déjà arrivée en direct : pas de faux streaming par-dessus
+  return new Promise(fin=>{
+  bouche.setAttribute('fill','#7a2e36');lion.classList.add('parle');let i=0,tic=0;
+  // markdown : on redessine au plus tous les 6 tics, à chaque fin de ligne, et à la fin (pas toutes les 38 ms)
+  const ecrire=setInterval(()=>{const avant=i;i=Math.min(texte.length,i+(reduit?texte.length:2));tic++;
+    if(!md){el.textContent=texte.slice(0,i);fil.scrollTop=1e9}else if(i>=texte.length||tic%6===0||texte.slice(avant,i).includes('\n')){rendreMarkdown(texte.slice(0,i),el,{enDirect:i<texte.length});fil.scrollTop=1e9}
     const c=texte.slice(Math.max(0,i-2),i);
     bouche.setAttribute('d',VOY.test(c)?BOUCHES[2]:VOY3.test(c)?BOUCHES[4]:VOY2.test(c)?BOUCHES[1]:/[ ,.;:\n]/.test(c)?BOUCHES[0]:BOUCHES[3]);
     if(/\?/.test(c))humeur('question',900);
@@ -1610,7 +1717,7 @@ function listeSources(l){
   const t=el('p',{class:'titre'});t.textContent='Sources vérifiées';
   return el('div',{class:'sources-leo',role:'note','aria-label':'Sources vérifiées'},t,ol)}
 // Les renvois [n] du texte deviennent des liens vers la même source (texte simple sinon).
-function relierRenvois(b,l){const par=new Map(l.map(s=>[String(s.n),s]));const texte=b.textContent;if(!/\[\d{1,2}\]/.test(texte))return;
+function relierRenvois(b,l){const par=new Map(l.map(s=>[String(s.n),s]));if(b.classList?.contains('md')&&typeof relierRenvoisMd==='function'){relierRenvoisMd(b,par);return}const texte=b.textContent;if(!/\[\d{1,2}\]/.test(texte))return;
   const morceaux=texte.split(/(\[\d{1,2}\])/);b.replaceChildren();
   for(const m of morceaux){const s=/^\[(\d{1,2})\]$/.test(m)&&par.get(m.slice(1,-1));
     if(s){const a=el('a',{class:'renvoi',href:s.url,target:'_blank',rel:'noopener noreferrer',title:s.titre});a.textContent=m;b.append(a)}
@@ -1619,7 +1726,7 @@ function relierRenvois(b,l){const par=new Map(l.map(s=>[String(s.n),s]));const t
 function montrerDurees(d){if(!d||typeof d!=='object')return;const s=x=>Number.isFinite(x)&&x>=0?(x/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' s':null;
   const parts=[s(d.recherche)&&`cherché en ${s(d.recherche)}`,s(d.cerveau)&&`rédigé en ${s(d.cerveau)}`].filter(Boolean);if(!parts.length)return;
   const p=el('p',{class:'durees-leo'});p.textContent=parts.join(' · ');fil.append(p);fil.scrollTop=1e9}
-function poserSources(b,sources){const l=sourcesSures(sources);if(!l.length)return;relierRenvois(b,l);b.after(listeSources(l));fil.scrollTop=1e9}
+function poserSources(b,sources){const l=sourcesSures(sources);if(!l.length)return;relierRenvois(b,l);b.after(typeof pastillesSources==='function'?pastillesSources(l):listeSources(l));fil.scrollTop=1e9}
 /* ---- fin Séance 24 sources ---- */
 /* ---- Séance 26 : cartes dans la bulle ---- */
 // Quand Léo présente une décision, le moteur envoie r.carteBulle : la carte s'affiche SOUS sa bulle, avec ses boutons.
@@ -1760,8 +1867,66 @@ function installerModes(){const titre=$('#titreSession'),saisie=$('#saisie');if(
   saisie.before(b,l);Object.assign(UI_MODES,{pastille:p,bouton:b,liste:l});reglerMode(MODE_ACTIF)}
 installerModes();
 /* ---- fin Séance 27 modes ---- */
-function bulle(qui,texte=''){const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
-async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){humeur(h,4000);parlerLeo(texte||'');figerCartesBulle();const bl=bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
+/* ---- Léo collègue étape 2 : réponses vivantes ---- */
+// La réponse arrive en direct (POST /api/discuter/flux, text/event-stream) : étapes « Je cherche… ✓ » qui se replient,
+// bulle qui grossit (markdown sûr de rendu.js), curseur, bouton « Arrêter ». À « fin », dire() reprend la même bulle
+// (passée par `flux.bulle`, jamais par une variable globale) avec le texte officiel et branche tout comme avant.
+// null (l'ancien chemin peut renvoyer la question) SEULEMENT si le flux n'a pas démarré : réseau, pas 200, pas
+// text/event-stream, pas de rendu.js. Une fois le flux ouvert, le serveur a la question : on ne la renvoie jamais.
+// Sans « fin » (Arrêter, coupure, erreur), le texte reçu en direct n'a pas été vérifié par le moteur (page web piégée,
+// action annulée…) : on le retire de la bulle et on ne montre que le message de la page.
+// Tout est construit avec el() / textContent : aucune donnée du serveur n'est écrite en HTML.
+function boucheEnDirect(){let recent='',t=null,calme=null;
+  const fermer=()=>{clearInterval(t);t=null;lion.classList.remove('parle');bouche.setAttribute('d',BOUCHES[0]);bouche.setAttribute('fill','none')};
+  return{suivre(m){if(reduit)return;recent=(recent+m).slice(-24);clearTimeout(calme);calme=setTimeout(fermer,700);
+      if(t)return;bouche.setAttribute('fill','#7a2e36');lion.classList.add('parle');let k=0;
+      t=setInterval(()=>{const c=recent.slice(k%Math.max(1,recent.length-1),k%Math.max(1,recent.length-1)+2);k+=2;
+        bouche.setAttribute('d',VOY.test(c)?BOUCHES[2]:VOY3.test(c)?BOUCHES[4]:VOY2.test(c)?BOUCHES[1]:/[ ,.;:\n]/.test(c)?BOUCHES[0]:BOUCHES[3])},90)},
+    stop(){clearTimeout(calme);fermer()}}}
+// Pendant une réponse en direct, on n'envoie pas un 2e message (il prendrait la place du premier) : le bouton
+// Envoyer est grisé, le texte reste dans la saisie, et le bouton Arrêter se montre.
+function verrouEnvoi(oui,insiste){const b=document.querySelector?.('#fEcrire button[aria-label="Envoyer"]');
+  if(b){b.disabled=!!oui;if(oui)b.title='Léo répond encore : attends la fin, ou appuie sur Arrêter.';else b.removeAttribute('title')}
+  if(insiste){const s=fil.querySelector?.('.flux-stop');if(s){s.classList.remove('flux-attends');void s.offsetWidth;s.classList.add('flux-attends');s.focus?.()}}}
+async function discuterEnFlux(corps,debut,flux={}){
+  if(typeof fetch!=='function'||typeof lireFluxSSE!=='function'||typeof rendreEnDirect!=='function'||typeof blocEtapes!=='function'||typeof AbortController!=='function')return null;
+  const ctl=new AbortController();let rep;
+  try{rep=await fetch('/api/discuter/flux',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify(corps),signal:ctl.signal})}catch{return null}
+  if(!rep||!rep.ok||!rep.body||!/text\/event-stream/i.test(rep.headers?.get?.('content-type')||''))return null; // pas démarré
+  // Le flux a démarré : à partir d'ici, jamais de null (pas de double envoi), même si quelque chose plante.
+  flux.demarre=true;
+  let ui=null,texte='',fin=null,erreur=null,arrete=false;
+  const enBas=()=>fil.scrollHeight-fil.scrollTop-fil.clientHeight<140;
+  const monter=()=>{if(ui)return ui;if(debut)debut();if(typeof figerCartesBulle==='function')figerCartesBulle();
+    const etapes=blocEtapes(),b=el('div',{class:'msg lion en-flux','aria-busy':'true'});
+    const stop=el('button',{type:'button',class:'flux-stop',onclick:()=>{arrete=true;stop.disabled=true;stop.textContent='J’arrête…';ctl.abort()}},'Arrêter');
+    fil.append(etapes.noeud,b,stop);fil.scrollTop=1e9;
+    let suivre=true;const direct=rendreEnDirect(b,()=>{if(suivre)fil.scrollTop=1e9});
+    ui={etapes,b,stop,direct,bouche:boucheEnDirect(),suivre:v=>{suivre=v}};return ui};
+  const recevoir=(ev,data)=>{if(!['etape','morceau','efface','fin','erreur'].includes(ev))return;let d;try{d=JSON.parse(data)}catch{return}
+    const u=monter();
+    if(ev==='etape')u.etapes.ajouter(d);
+    else if(ev==='morceau'){const t=typeof d?.texte==='string'?d.texte:'';if(!t)return;if(!texte){u.etapes.replier();humeur('explique',4000)}
+      u.suivre(enBas());texte+=t;u.direct.ajouter(t);u.bouche.suivre(t)}
+    else if(ev==='efface'){texte='';u.direct.vider()} // le cerveau recommence (après une recherche, ou cerveau suivant)
+    else if(ev==='fin'){fin=d&&typeof d==='object'&&!Array.isArray(d)?d:{texte};return false}
+    else{erreur=String(d?.erreur||'Une erreur est survenue.').slice(0,300);return false}};
+  try{await lireFluxSSE(rep.body.getReader(),recevoir)}catch{/* coupé : Arrêter ou réseau, traité plus bas */}
+  let r;
+  if(fin)r=fin;
+  else{flux.sansFin=true; // réponse fabriquée par la page : pas de mode, le texte en direct est retiré
+    r=erreur?{erreur,humeur:'desole'}:arrete?{texte:'D’accord, j’arrête.',humeur:'content'}:{texte:'La connexion s’est coupée. Regarde l’historique avant de redemander.',humeur:'desole'}}
+  if(!ui){if(debut)debut();return r} // flux ouvert mais rien reçu : dire() pose le message dans une nouvelle bulle
+  try{ui.bouche.stop();ui.stop.remove();ui.etapes.terminer();if(!ui.etapes.nombre)ui.etapes.noeud.remove();
+    ui.b.removeAttribute('aria-busy');ui.direct.terminer(fin?texte:'')}catch{ui.b.replaceChildren()} // au pire : bulle vide, dire() y pose le texte
+  ui.b.dataset.flux='fini';flux.bulle=ui.b; // dire() reprend CETTE bulle et y pose le texte officiel
+  return r}
+/* ---- fin Léo collègue étape 2 ---- */
+function bulle(qui,texte=''){
+  const d=document.createElement('div');d.className='msg '+qui;d.textContent=texte;fil.appendChild(d);fil.scrollTop=1e9;return d;}
+async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){const bulleFlux=arguments[7]; // étape 2 : la bulle déjà remplie en direct (envoyer() la passe), sinon une nouvelle
+  humeur(h,4000);parlerLeo(texte||'');figerCartesBulle();const bl=bulleFlux||bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
+  const ba=typeof barreActions==='function'?barreActions(texte||''):null;if(ba)fil.appendChild(ba); // étape 2 : Copier, puis les puces de suite
   const cb=carteBulle?poserCarteBulle(carteBulle):null;if(cb)choix=pucesRestantes(choix,carteBulle);
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
@@ -1774,18 +1939,22 @@ async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){hum
     else bt.append(el('button',{class:'fait',onclick:()=>{g.remove();envoyer(guide.suite||'C’est fait')}},guide.suite||'C’est fait'));
     bt.append(el('button',{class:'stop',onclick:()=>{g.remove();envoyer('Stop')}},'Arrêter'));
     g.append(bt);fil.appendChild(g);fil.scrollTop=1e9;}
-  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else if(x==='Voir mes tâches')mode('taches','planifiees');else envoyer(x)}},x)));fil.appendChild(b);fil.scrollTop=1e9;}
+  if(choix?.length){const b=el('div',{class:'puces',style:'padding:0 0 6px'},...choix.map(x=>el('button',{onclick:()=>{b.remove();if(/^Ouvrir l’Équipement$/.test(x))mode('equip');else if(x==='Voir mes tâches')mode('taches','planifiees');else envoyer(x)}},x)));(ba||fil).appendChild(b);fil.scrollTop=1e9;}
+  if(ba&&!ba.childElementCount)ba.remove();
   if(carte&&!cb&&!puceVoirCarte(carte))montrer(carte);} // carte invisible (page Tâches fermée) → puce « Voir la carte »
 async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJointes();if(!m&&!pj.length)return false; // séance 26 : true seulement si le message est parti
+  if(envoyer.enFlux){verrouEnvoi(true,true);return false} // étape 2 : une réponse arrive en direct, le message attend dans la saisie
   if(joints.some(j=>j.etat==='envoi')){dire('Attends une seconde : ton fichier finit d’arriver.','question');return false}
   if(pj.length)bullePieces(pj);if(m)bulle('moi',masquer(affiche||m));$('#saisie').value='';viderJointes();
   humeur('reflechit');const fini=travailEnCours(pj.length?(pj.some(p=>p.type==='video')?'Je regarde ta vidéo…':'Je lis ton fichier…'):/nouveaut|actualit|quoi de neuf|derni[eè]res? nouvelles|r[ée]cemment|latest|news/i.test(m)?'Je cherche les nouvelles du mois et je lis les pages…':/cherche|trouve|o[uù] est|perdu/i.test(m)?'Je regarde tes dossiers…':'Léo réfléchit…');
   const corps={message:m,session:SESSION,pieces:pj.map(p=>p.id)};if(carte!=null)corps.carte=carte; // séance 26 : la carte de la bulle sur laquelle on a cliqué
   // Une réponse en route, ou un échange récent : la relance du lion (« Je n’ai pas cherché d’offres… ») attend (envoyer.enRoute, envoyer.dernier).
-  let parti=true;envoyer.enRoute=(envoyer.enRoute||0)+1;envoyer.dernier=Date.now();const r=await api('discuter',corps).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}}).finally(()=>{envoyer.enRoute=Math.max(0,(envoyer.enRoute||1)-1);envoyer.dernier=Date.now()});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
-  if(parti)reglerMode(r.mode); // séance 27 : le mode de la discussion (absent = normal)
+  const flux={},enDirect=typeof discuterEnFlux==='function';if(enDirect){envoyer.enFlux=true;verrouEnvoi(true)} // flux.bulle, flux.sansFin : rendus par discuterEnFlux
+  let parti=true;try{
+  envoyer.enRoute=(envoyer.enRoute||0)+1;envoyer.dernier=Date.now();const r=await (enDirect?discuterEnFlux(corps,fini,flux).catch(()=>flux.demarre?{erreur:'La réponse s’est coupée. Regarde l’historique avant de redemander.',humeur:'desole'}:null):Promise.resolve(null)).then(x=>x||api('discuter',corps)).catch(()=>{parti=false;return{texte:'Je n’arrive pas à joindre mon moteur.',humeur:'desole'}}).finally(()=>{envoyer.enRoute=Math.max(0,(envoyer.enRoute||1)-1);envoyer.dernier=Date.now()});fini();if(!r||r.erreur)parti=false; // parti : le moteur a bien reçu et traité le message
+  if(!flux.sansFin){if(parti)reglerMode(r.mode);} // séance 27 : le mode de la discussion (absent = normal) ; réponse fabriquée par la page (Arrêter, coupure) : le mode ne bouge pas
   if(r.session){SESSION=r.session;garder('leo-session',SESSION);$('#titreSession').textContent=r.titre||'Discussion'}
-  await rafraichir();if(typeof chargerTaches==='function')chargerTaches();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
+  await rafraichir();if(typeof chargerTaches==='function')chargerTaches();await dire(r.texte||r.erreur,r.humeur,r.carte,r.choix,r.guide,r.sources,r.carteBulle,flux.bulle);if(typeof montrerDurees==='function')montrerDurees(r.durees);
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id)}
@@ -1797,6 +1966,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   if(r.formulaire)formulaire(r.formulaire);
   if(r.travail)chantier(r.travail);
   if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}
+  }finally{if(enDirect){envoyer.enFlux=false;verrouEnvoi(false)}}
   return parti}
 
 /* ================= SESSIONS DE DISCUSSION ================= */
@@ -1820,7 +1990,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';poserSources(b,m.sources);if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);poserSources(b,m.sources);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   const debut=Math.max(0,s.messages.length-60);if(debut)fil.append(el('div',{class:'reprise'},`… ${debut} messages plus anciens gardés`));
@@ -2529,7 +2699,8 @@ function formAgentPerso(w,existant){w.querySelector('.ag-form')?.remove();
 
 /* ================= MICRO : parler à Léo ================= */
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;let reco=null,ecoute=false,voixLeo=(()=>{try{return localStorage.getItem('leo-voix')==='oui'}catch{return false}})();
-function lireAVoixHaute(t){if(!voixLeo||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').slice(0,900));u.lang='fr-FR';u.rate=1.03;const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang)&&/natural|online|google|denise|henri|vivienne/i.test(x.name))||speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+function lireAVoixHaute(t){if(!voixLeo||!('speechSynthesis'in window))return;speechSynthesis.cancel();const x=String(t).replace(/(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*[\s\S]*?(\n[ \t]*\2[`~]*[ \t]*(?=\n|$)|$)/g,'$1').replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').trim().slice(0,900);if(!x)return; // étape 2 : les blocs de code (dont ```graphique) ne sont pas lus
+  const u=new SpeechSynthesisUtterance(x);u.lang='fr-FR';u.rate=1.03;const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang)&&/natural|online|google|denise|henri|vivienne/i.test(x.name))||speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
 function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne gère pas la dictée. Ouvre Léo dans Chrome ou Edge pour me parler.','desole');return}
   if(ecoute){reco?.stop();return}
   reco=new Reco();reco.lang='fr-FR';reco.interimResults=true;reco.continuous=false;let final='';const base=$('#saisie').value;
@@ -2546,7 +2717,7 @@ function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne 
 const MA_VOIX={active:(()=>{try{return localStorage.getItem('leo-ma-voix')==='oui'}catch{return false}})(),audio:null,enCours:'',tour:0,arret:null};
 function garderMaVoix(oui){MA_VOIX.active=!!oui;try{localStorage.setItem('leo-ma-voix',oui?'oui':'non')}catch{}}
 // Au-delà de 2000 caractères : on coupe à la dernière fin de phrase (. ! ? ou retour à la ligne), sinon au dernier espace.
-function texteAVoix(t){let s=String(t||'').replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').replace(/[^\S\n]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
+function texteAVoix(t){let s=String(t||'').replace(/(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*[\s\S]*?(\n[ \t]*\2[`~]*[ \t]*(?=\n|$)|$)/g,'$1').replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').replace(/[^\S\n]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
   if(s.length>2000){let fin=0;for(const m of s.slice(0,2001).matchAll(/[.!?](?=\s)|\n/g))fin=m[0]==='\n'?m.index:m.index+1;
     if(fin>0)s=s.slice(0,fin);else{const e=s.lastIndexOf(' ',2000);s=s.slice(0,e>0?e:2000)}}
   return s.replace(/\s+/g,' ').trim()}

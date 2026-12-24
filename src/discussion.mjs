@@ -26,6 +26,9 @@ import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { debutPoli } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
+import { etape, verifierArret, estArret, erreurArret } from './flux.mjs';
+// Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
+export const REPONSE_ARRETEE = '(réponse arrêtée)';
 // « salut, quoi de neuf ? », « ça va ? » : on bavarde, ce n'est pas une question à chercher sur le web.
 const PAPOTE = /^\s*(?:(?:salut|bonjour|bonsoir|coucou|hello|hey|yo|cc)\s*(?:l[ée]o)?[\s,!]*)?(?:quoi de neuf|(?:et )?[çc]a va|comment [çc]a va|comment tu vas|comment vas-tu|tu vas bien|la forme|what.?s up|how are you)(?:\s+(?:l[ée]o|toi))?\s*[?!.]*\s*$/iu;
 const enAttente = () => cartes().filter(c => c.statut === 'attente');
@@ -567,7 +570,11 @@ const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 // garderCourante : pour la popup du navigateur, qui a SA discussion (origine « navigateur ») : la discussion
 // courante du tableau ne change pas. Une session absente, inconnue ou qui n'est pas celle d'un navigateur
 // est remplacée par une nouvelle discussion « Navigateur · », sans la rendre courante.
-export async function repondre(message, { session, pieces: idsPieces, nouvelle = false, sansCartes = false, carteVisee, garderCourante = false } = {}) {
+// flux : { surEtape, surMorceau, surEfface, signal } pour une réponse vivante (/api/discuter/flux, voir flux.mjs) :
+// la page voit les étapes (« Je cherche sur le web… ») et le texte du cerveau au fil de l'eau. Le résultat renvoyé
+// est exactement le même qu'avec /api/discuter ; sans flux, rien ne change.
+export async function repondre(message, { session, pieces: idsPieces, nouvelle = false, sansCartes = false, carteVisee, garderCourante = false, flux = null } = {}) {
+  if (flux) return (await import('./flux.mjs')).avecFlux(flux, () => repondre(message, { session, pieces: idsPieces, nouvelle, sansCartes, carteVisee, garderCourante }));
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs'), C = await import('./conversation.mjs');
   let id = session;
   if (garderCourante) {
@@ -591,7 +598,16 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
   message = propre;
-  let r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
+  let r;
+  try {
+    r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
+    verifierArret(); // arrêtée pendant que Léo répondait : cette réponse n'a jamais été vue
+  } catch (e) {
+    if (!estArret(e)) throw e;
+    // « Arrêter » ou page fermée : la discussion garde ton message, puis « (réponse arrêtée) ». Rien d'inventé.
+    try { S.ajouter(id, 'moi', message, { pieces: jointes }); S.ajouter(id, 'lion', REPONSE_ARRETEE); } catch (e2) { noterErreur('discussion', e2, { details: { etape: 'noter la réponse arrêtée' } }); }
+    throw e?.arret ? e : erreurArret(e);
+  }
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
   if (r?.nouvelleSession && r.session) { id = r.session; S.changerEnCours(id); }
   // Séance 27 : des fiches proposées par le cerveau (modes apprendre et réviser) attendent ton « garde ces fiches ».
@@ -629,6 +645,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   return r;
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
+  verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (/^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
     let texte;
@@ -643,16 +660,16 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   // Les garde-fous passent avant : une demande de payer ou de nuire va toujours à repondreBrut, qui la refuse.
   let rm = null;
   if (!demandeNuisible(message) && !lireOrdrePayer(message)) {
-    try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo, carteVisee: sansCartes ? undefined : carteVisee }); } catch (e) { noterErreur('modes', e); }
+    try { rm = await (await import('./modes.mjs')).traiter(message, id, { cerveau: cerveauDispo, carteVisee: sansCartes ? undefined : carteVisee }); } catch (e) { if (estArret(e)) throw e; noterErreur('modes', e); }
   }
   if (rm?.aReflechir) {
     // « Interroge-moi sur les fractions » sans fiche sur ce sujet : le cerveau pose des questions de contrôle (mode réviser).
-    rm = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, mode: 'reviser' }).catch(() => null);
+    rm = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, mode: 'reviser' }).catch(e => { if (estArret(e)) throw e; return null; });
     if (!rm || rm.vide) rm = { texte: 'Je n’ai pas pu préparer de questions sur ce sujet pour l’instant. Ajoute des fiches (« fiche : question :: réponse ») ou réessaie dans un moment.', humeur: 'desole' };
   }
   // Réponse courte à une carte montrée (« oui », « plus tard », « la suivante »…) : voir conversation.mjs.
   let rc = null;
-  if (!rm && !sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { noterErreur('conversation', e); } }
+  if (!rm && !sansCartes) { try { rc = await (await import('./conversation.mjs')).traiter(message, id, { carteVisee }); } catch (e) { if (estArret(e)) throw e; noterErreur('conversation', e); } }
   // « Retiens que… » : une leçon dictée. « Non, … / je t'ai déjà dit… » : une correction, gardée comme leçon.
   const d = rc || rm ? null : M.detecterLecon(message);
   let r;
@@ -850,7 +867,7 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const Rf = await import('./reflexion.mjs');
     if (Rf.veutPlusSimple(brut) && dernier?.sources?.length) {
       if (!(await cerveauDispo())) return { texte: Rf.SIMPLE_SANS_CERVEAU, humeur: 'question', choix: ['Brancher un cerveau en ligne'] };
-      const simple = await Rf.simplifier(dernier).catch(e => { noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
+      const simple = await Rf.simplifier(dernier).catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
       if (simple) return { ...simple, comprisPar: 'cerveau' };
     }
   }
@@ -859,10 +876,12 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
     const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
-      .catch(e => { noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
+      .catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
+    verifierArret(); // « Arrêter » : ni action, ni règle
     if (libre?.action) {
+      etape('action', 'Je m’en occupe…');
       const r = await lancerActionChoisie(libre.action, message, chemin);
-      if (r) return r;
+      if (r) { etape('action', 'C’est prêt', 'fait'); return r; }
       apres = 'regle'; texteRouteur = libre.texte || ''; // « commande » : les règles de Léo, sans redemander au cerveau
     } else if (libre && !libre.vide) return { ...libre, comprisPar: 'cerveau' };
     else apres = libre ? 'vide' : 'panne';
@@ -1239,7 +1258,9 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const local = !actu && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
+      etape('fichiers', 'Je cherche dans tes dossiers…');
       const r = await rechercheLocale(sujet);
+      etape('fichiers', r.resultats.length ? `${r.resultats.length} fichier${r.resultats.length > 1 ? 's' : ''} trouvé${r.resultats.length > 1 ? 's' : ''}` : 'Rien trouvé dans tes dossiers', 'fait');
       return { texte: r.resultats.length ? `Voici ce que j’ai trouvé sur ta machine :\n${r.resultats.slice(0, 6).map(x => `• ${x.fichier}${x.extrait ? ` (${x.extrait})` : ''}`).join('\n')}` : 'Rien de proche dans tes dossiers autorisés. Tu veux que je cherche sur le web ?', humeur: 'explique' };
     }
     // Comme chercherMasque (reflexion.mjs) : une clé ou un secret collé par erreur ne part pas au moteur de recherche.
@@ -1253,7 +1274,9 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (libre && !libre.vide) return libre;
     }
     // Actualité : le sujet seul part au moteur (sans « quoi de neuf », « ces derniers temps »), 5 pages lues et datées.
+    etape('web', actu ? 'Je cherche l’actualité sur le web…' : 'Je cherche sur le web…');
     const r = actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t)), { langue: langue(t) }) : await rechercheWeb(requete);
+    { const n = r?.resultats?.length || 0; etape('web', n ? `J’ai lu ${n} page${n > 1 ? 's' : ''}` : 'Rien trouvé sur le web', 'fait'); }
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
     const s = await synthese(requete, r, { autorises: [requete] });
@@ -1331,7 +1354,7 @@ async function repondrePieces(message, jointes) {
   const textes = jointes.map(p => ({ p, t: P.texteDe(p) })).filter(x => x.t);
   if (textes.length && ia) {
     const contenu = textes.map(x => `--- ${x.p.nom} ---\n${M.masquer(x.t)}`).join('\n\n').slice(0, 14000);
-    const t = await rediger(`${demande || 'Dis en 3 points ce que contient ce fichier, puis propose 2 choses utiles que je peux en faire.'}\n\nFichier(s) joint(s) :\n${contenu}`, { repli: null, tache: demande || jointes[0].nom });
+    const t = await rediger(`${demande || 'Dis en 3 points ce que contient ce fichier, puis propose 2 choses utiles que je peux en faire.'}\n\nFichier(s) joint(s) :\n${contenu}`, { repli: null, tache: demande || jointes[0].nom, flux: true });
     if (t) return { texte: t, humeur: 'explique' };
   }
   const lignes = [], choix = [];
