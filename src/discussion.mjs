@@ -778,6 +778,11 @@ async function repondreBrut(message, { id, sansCartes = false } = {}) {
     const T = await import('./taches.mjs');
     if (T.RE_TACHES.test(debutPoli(brut).reste)) return { texte: T.resumeTexte(), choix: ['Voir mes tâches'], humeur: 'explique' };
   }
+  // « Montre les fichiers de cette discussion », « Voir les fichiers » : la liste courte ; le panneau Fichiers montre le détail.
+  {
+    const A = await import('./artefacts.mjs');
+    if (A.RE_FICHIERS_DISCUSSION.test(debutPoli(brut).reste)) { const S = await import('./sessions.mjs'); return { texte: A.texteDiscussion(S.enCours()), choix: ['Voir les fichiers'], humeur: 'explique' }; }
+  }
   // « Rappelle-moi d'appeler maman demain à 18h » : une carte ; le rappel n'est programmé qu'après ton oui.
   {
     const R = await import('./modules/rappels.mjs');
