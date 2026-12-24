@@ -216,7 +216,7 @@ test('tamis : un lien markdown devient son texte seul ; jamais de morceau vide o
 
 test('une seule liste de mots d’outils (flux.mjs) ; consigne : format du bloc graphique, sans chiffre inventé', async () => {
   const { readFileSync } = await import('node:fs');
-  assert.deepEqual([...F.MOTS_OUTILS], ['CHOIX', 'MONTRER', 'CHERCHER', 'FICHE', 'ACTION']);
+  assert.deepEqual([...F.MOTS_OUTILS], ['CHOIX', 'MONTRER', 'CHERCHER', 'VALABLE', 'FICHE', 'ACTION']);
   const src = readFileSync(new URL('../src/reflexion.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /CHOIX\|MONTRER\|CHERCHER\|FICHE\|ACTION/, 'reflexion.mjs ne recopie pas la liste');
   const R = await import('../src/reflexion.mjs');

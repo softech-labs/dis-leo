@@ -13,8 +13,8 @@ import { comprendre } from './comprendre.mjs';
 import { noterErreur } from './journal.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { resumeCapacites } from './client-mcp.mjs';
-import { rechercheWeb, rechercheLocale, synthese, rechercheActualite } from './recherche.mjs';
-import { estActualite, requeteActualite, langue } from './actualite.mjs';
+import { rechercheWeb, rechercheLocale, synthese, rechercheActualite, rechercheValable } from './recherche.mjs';
+import { typeDeQuestion, demandeOuverture, requeteActualite, requeteValable, langue } from './actualite.mjs';
 import { questionMonde, parleDeLeo } from './sources.mjs';
 import { deviner, METIERS, outilsDuMetier } from './metiers.mjs';
 import { candidats, planifier } from './pilote.mjs';
@@ -1258,9 +1258,12 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   let modeActif = null; try { modeActif = id ? (await import('./sessions.mjs')).conversation(id).mode : null; } catch {}
   const enRecherche = modeActif === 'rechercher' && t.length > 2 && !parleDeLeo(t) && (c.certitude !== 'sur' || ['capacites', 'aide'].includes(c.meilleure.id));
   // Une question d'actualité (actualite.mjs) part toujours chercher du récent, même sans point d'interrogation.
-  const actu = estActualite(t);
-  if (enRecherche || actu || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
-    const local = !actu && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
+  // Ce qui est ouvert ou valable aujourd'hui (« quelles bourses sont ouvertes actuellement ? ») aussi, mais sans jeter les pages plus anciennes.
+  let type = typeDeQuestion(t);
+  if (type === 'valable' && Routeur.actionAvantValable(c, t)) type = null; // « trouve-moi un stage ouvert à Douala » : son action emploi
+  const actu = type === 'nouvelles', valable = type === 'valable';
+  if (enRecherche || type || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
+    const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
       etape('fichiers', 'Je cherche dans tes dossiers…');
@@ -1274,19 +1277,22 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     // il répond quand même et dit clairement que ce n'est pas vérifié (reflexion.mjs), au lieu d'une impasse.
     const dispo = !sansRelance && await cerveauDispo(); // « auto » sans cerveau trouvé compte comme « pas de cerveau »
     if (dispo) {
-      const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true, actualitePermise: actu })
+      const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, forcerRecherche: true, actualitePermise: !!type })
         .catch(e => { noterErreur('discussion', e, { details: { etape: 'question avec recherche' } }); return null; });
       if (libre && !libre.vide) return libre;
     }
     // Actualité : le sujet seul part au moteur (sans « quoi de neuf », « ces derniers temps »), 5 pages lues et datées.
-    etape('web', actu ? 'Je cherche l’actualité sur le web…' : 'Je cherche sur le web…');
-    const r = actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t)), { langue: langue(t) }) : await rechercheWeb(requete);
+    etape('web', actu ? 'Je cherche l’actualité sur le web…' : valable ? 'Je cherche ce qui est ouvert ou valable aujourd’hui…' : 'Je cherche sur le web…');
+    const surValable = async sujet => rechercheValable((await import('./memoire.mjs')).masquer(sujet), { langue: langue(t), ouverture: demandeOuverture(t) });
+    let r = valable ? await surValable(requeteValable(t)) : actu ? await rechercheActualite((await import('./memoire.mjs')).masquer(requeteActualite(t)), { langue: langue(t) }) : await rechercheWeb(requete);
+    // Rien du dernier mois : ce qui reste vrai aujourd'hui, avec les dates, plutôt qu'un refus.
+    if (actu && !r.resultats?.length && !r.horsLigne && !r.moteurEnPanne) { const v = await surValable(requeteActualite(t)); if (v.resultats?.length) r = { ...v, repli: true }; }
     { const n = r?.resultats?.length || 0; etape('web', n ? `J’ai lu ${n} page${n > 1 ? 's' : ''}` : 'Rien trouvé sur le web', 'fait'); }
     // Contrat de sources.mjs : { texte, sources? } — liens déjà vérifiés, clé absente s'il n'y en a aucun.
     // Ta phrase est tapée par toi : un lien que tu as donné toi-même reste permis dans la réponse.
     const s = await synthese(requete, r, { autorises: [requete] });
     if (s.sources?.length) return { ...s, humeur: 'explique' };
-    if (r.actualite) return { texte: s.texte, humeur: 'question' }; // « rien de récent » : pas de « je te répondrai quand même »
+    if (r.actualite || r.valable) return { texte: s.texte, humeur: 'question' }; // « rien de récent » : pas de « je te répondrai quand même »
     const sansCerveau = apres === 'panne' ? ' Mon cerveau ne m’a pas répondu non plus (hors ligne ou quota épuisé).'
       : apres === 'vide' ? ' Mon cerveau n’a pas trouvé de réponse fiable non plus.'
       : apres === 'regle' ? (texteRouteur ? `\n\n${texteRouteur}` : '')
