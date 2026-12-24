@@ -230,7 +230,7 @@ test('Pour de vrai : un « ollama » installé au bon endroit est lancé, son ap
   const exe = join(rep, win ? 'ollama.exe' : 'ollama'); copyFileSync(process.execPath, exe); if (!win) (await import('node:fs')).chmodSync(exe, 0o755);
   const appli = join(TMP, 'appli.cjs'); writeFileSync(appli, `require('http').createServer((q,r)=>{r.setHeader('Content-Type','application/json');if(q.url==='/fin'){r.end('{}');setTimeout(()=>process.exit(),50);return}r.end(JSON.stringify({data:[{id:'qwen3:4b'}],models:[{name:'qwen3:4b'}]}))}).listen(${port},'127.0.0.1');setTimeout(()=>process.exit(),40000)`);
   writeFileSync(join(MAISON, 'list'), `const p=require('path');if(!String(process.env.PATH).split(p.delimiter).some(d=>p.resolve(d).toLowerCase()===p.dirname(process.execPath).toLowerCase()))process.exit(1);require('child_process').spawn(${JSON.stringify(process.execPath)},[${JSON.stringify(appli)}],{detached:true,stdio:'inherit',windowsHide:true}).unref()`);
-  const env = { PATH: process.env.PATH, ctx: process.env.NODE_TEST_CONTEXT }; if (!win) process.env.PATH = `${rep}:${env.PATH}`; // Windows : son dossier n'est PAS dans le PATH de Léo, il doit l'ajouter delete process.env.NODE_TEST_CONTEXT; const debut = Date.now();
+  const env = { PATH: process.env.PATH, ctx: process.env.NODE_TEST_CONTEXT }; if (!win) process.env.PATH = `${rep}:${env.PATH}`; /* Windows : son dossier n'est PAS dans le PATH de Léo, il doit l'ajouter */ delete process.env.NODE_TEST_CONTEXT; const debut = Date.now();
   try {
     assert.equal(P.cheminOllama().toLowerCase(), exe.toLowerCase());
     assert.equal(await P.reveillerOllama({ force: true }), 'allume'); const ms = Date.now() - debut; t.diagnostic(`ouvert en ${ms} ms (${process.platform})`); assert.ok(ms < 14_000, `${ms} ms`);
