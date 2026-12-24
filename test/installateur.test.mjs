@@ -34,7 +34,8 @@ test('installer.ps1 : vérifie l’empreinte SHA-256 de Node avant de le décomp
 test('installer.ps1 : ne contacte que nodejs.org, en https', () => {
   const adresses = [...INSTALLER.matchAll(/[a-z][a-z0-9+.-]*:\/\/[^\s'"`)]+/gi)].map(m => m[0]);
   assert.ok(adresses.length > 0);
-  for (const a of adresses) assert.match(a, /^https:\/\/nodejs\.org\//, `adresse inattendue : ${a}`);
+  // Seule exception : demander à Léo, sur cette machine (127.0.0.1), s'il tourne déjà (pour l'arrêter avant une mise à jour).
+  for (const a of adresses) if (a !== 'http://127.0.0.1:$port/') assert.match(a, /^https:\/\/nodejs\.org\//, `adresse inattendue : ${a}`);
 });
 
 test('scripts de l’installateur : aucun chemin personnel', () => {
@@ -195,8 +196,8 @@ test('installer.ps1 : n’accepte qu’un dossier « DisLeo », neuf ou vide, ou
   assert.match(c, /if \(-not \(Test-DossierAccepte \$Dossier\)\) \{ throw/);
   assert.match(c, /if \(Est-Lien \$Dossier\) \{ throw/);
   // L'ancienne app est supprimée sans suivre de jonction, plus jamais avec Remove-Item -Recurse.
-  assert.match(c, /Supprimer-SansSuivre \$app/);
-  assert.doesNotMatch(c, /Remove-Item \$app/);
+  assert.match(c, /Supprimer-SansSuivre \$vieux/);
+  assert.doesNotMatch(c, /Remove-Item \$(app|vieux)/);
 });
 
 test('desinstaller.ps1 : exige leo.vbs ET app\\package.json, ne vise que « $Dossier\\* », ne suit pas les jonctions', () => {
@@ -308,4 +309,55 @@ test('PATH : seulement celui de l’utilisateur (HKCU), en gardant le type Expan
 
 test('scripts PowerShell : aucune apostrophe typographique (’ ‘) — PowerShell les prend pour des guillemets', () => {
   for (const f of SCRIPTS.filter(f => f.endsWith('.ps1'))) assert.doesNotMatch(lire(f), /[\u2018\u2019\u201A\u201B]/, `${f} : apostrophe typographique`);
+});
+
+// ---------- Réinstaller pendant que Léo tourne : arrêter seulement Léo, puis remplacer ses fichiers ----------
+test('installer.ps1 : arrête le Léo en cours avant de remplacer app, et seulement lui', () => {
+  const c = code(INSTALLER);
+  const fonction = c.slice(c.indexOf('function Est-Dans'), c.indexOf('Write-Host "  Dis L'));
+  assert.ok(fonction.includes('function Arreter-Leo'), 'fonction Arreter-Leo présente');
+  assert.doesNotMatch(c, /CommandLine -like/, 'plus de -like "*$app*" (ratait bin\\..\\app, le chemin de la commande leo)');
+  // Liste fermée : Node privé de Léo, script lancé dans <Dossier>\app (chemin résolu), ou port + titre « Dis Léo ».
+  assert.match(fonction, /Name='node\.exe'/);
+  assert.doesNotMatch(fonction, /Name='(?!node\.exe')/, 'aucun autre programme visé');
+  assert.match(fonction, /IsPathRooted\(\$c\)\) \{ return \$false \}; \$plein = \[IO\.Path\]::GetFullPath/, 'chemin résolu (bin\\..\\app, majuscules, /)');
+  assert.match(fonction, /StartsWith\(\$dossier\.TrimEnd\('\\'\) \+ '\\', \[StringComparison\]::OrdinalIgnoreCase\)/, 'le chemin COMMENCE par le dossier + \\ : jamais un dossier voisin au nom proche');
+  assert.match(fonction, /Est-Dans \$p\.ExecutablePath \(Join-Path \$dossier 'node'\)/);
+  assert.match(fonction, /Est-Dans \(Script-DeNode \$p\.CommandLine\) \(Join-Path \$dossier 'app'\)/, 'seulement le script lancé, pas un dossier cité en argument');
+  assert.match(fonction, /if \(\$ecoute\.Count -and -not \(Leo-SurLePort \$port\)\) \{ \$ecoute = @\(\) \}/, 'le port seul ne suffit pas : il faut le titre « Dis Léo »');
+  assert.match(fonction, /\$ecoute -contains \$p\.ProcessId/, 'sur le port : seulement un node.exe');
+  assert.ok(fonction.indexOf('Leo-SurLePort $port') < fonction.indexOf('Get-CimInstance'), 'la question au port (lente) avant la liste des programmes');
+  assert.equal((fonction.match(/Stop-Process/g) || []).length, 1, 'un seul Stop-Process, sur la liste trouvée');
+  assert.match(fonction, /foreach \(\$id in \$ids\) \{ Stop-Process -Id \$id/);
+  assert.match(fonction, /Wait-Process -Id \$id -Timeout 10/, 'on attend que Léo soit vraiment fermé');
+  assert.match(fonction, /http:\/\/127\.0\.0\.1:\$port\/[^\n]*<title>Dis L\(é\|Ã©\|&eacute;\)o<\/title>/, 'question posée sur la machine seulement, titre exact');
+  // L'ancienne version est déplacée d'un coup (rien ne bouge si un fichier est ouvert), en réessayant ~10 s,
+  // et gardée jusqu'à ce que la nouvelle soit copiée.
+  const etape = c.slice(c.indexOf("Etape 2 '"), c.indexOf("Etape 3 '"));
+  assert.ok(etape.indexOf('Arreter-Leo $Dossier') < etape.indexOf('[IO.Directory]::Move($app, $cible)'), 'Léo arrêté avant le remplacement');
+  assert.match(etape, /\$essai -lt 20 -and -not \$vieux/);
+  assert.match(etape, /L'ancienne version de Léo est restée intacte/);
+  assert.ok(etape.indexOf('Copy-Item (Join-Path $Source') < etape.indexOf('Supprimer-SansSuivre $vieux'), 'ancienne version retirée seulement après la copie');
+  assert.doesNotMatch(etape, /Remove-Item \$(app|vieux|cible)/, 'jamais Remove-Item -Recurse (une jonction serait suivie)');
+  // En cas d'échec : l'ancienne version remise en place, puis Léo relancé (sauf -SansLancer).
+  assert.match(c, /\n\$leoArrete = 0\n\$vieux = \$null\ntry \{\n/, '$leoArrete et $vieux initialisés avant le try');
+  const secours = c.slice(c.lastIndexOf('\n} catch {\n'));
+  assert.match(secours, /\[IO\.Directory\]::Move\(\$vieux, \$app\)/);
+  assert.match(secours, /if \(\$leoArrete -and -not \$SansLancer -and/);
+});
+
+test('installer.ps1 : reconnaît le script de Léo, même lancé par bin\\..\\app, et rien d’autre (même découpage qu’en PowerShell)', async () => {
+  const { win32 } = await import('node:path');
+  const ligne = INSTALLER.split(/\r?\n/).find(l => l.includes('[regex]::Matches([string]$ligne, '));
+  const motif = ligne.match(/\[regex\]::Matches\(\[string\]\$ligne, '([^']+)'\)/)[1];
+  const scriptDeNode = l => { const m = [...l.matchAll(new RegExp(motif, 'g'))].map(x => x[1] ?? x[2]); return m.slice(1).find(a => !a.startsWith('-')) ?? null; };
+  const D = 'C:\\Users\\Utilisateur\\AppData\\Local\\DisLeo';
+  const dans = (ch, d) => !!ch && win32.resolve(ch).toLowerCase().startsWith(d.toLowerCase() + '\\');
+  const leo = l => dans(scriptDeNode(l), D + '\\app');
+  assert.ok(leo(`"C:\\Program Files\\nodejs\\node.exe"  "${D}\\bin\\..\\app\\bin\\leo.mjs" tableau`), 'commande leo');
+  assert.ok(leo(`"C:\\Program Files\\nodejs\\node.exe" "${D.toLowerCase()}\\app\\bin\\leo.mjs" tableau`), 'raccourci, casse différente');
+  assert.ok(!leo(`node "C:\\Users\\Utilisateur\\AppData\\Local\\DisLeo-copie\\app\\bin\\leo.mjs"`), 'dossier voisin au nom proche');
+  assert.ok(!leo(`node C:\\outils\\x.js --log "${D}\\app\\journal.txt"`), 'dossier seulement cité en argument');
+  assert.ok(!leo(`node "${D}\\app\\.\\..\\..\\Autre\\x.js"`), 'chemin qui sort du dossier');
+  assert.ok(!leo(`node "C:\\Users\\Utilisateur\\Documents\\projet\\serveur.js"`), 'autre programme');
 });

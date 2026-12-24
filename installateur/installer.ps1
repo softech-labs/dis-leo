@@ -41,10 +41,53 @@ function Test-DossierAccepte([string]$plein) {
   return $false
 }
 
+# Le Léo qui tourne déjà, et lui seul (une liste fermée de cas, jamais un autre programme) :
+# - un node.exe du Node privé de Léo (<Dossier>\node\) ;
+# - un node.exe dont le script lancé est dans <Dossier>\app\ (raccourci, démarrage de Windows, ou commande « leo »,
+#   qui passe par bin\..\app) : le chemin est résolu par GetFullPath, un dossier seulement cité en argument ne compte pas ;
+# - le node.exe qui écoute sur le port de Léo ET dont la page a le titre « Dis Léo » (une ancienne copie lancée d'ailleurs).
+function Est-Dans([string]$chemin, [string]$dossier) {
+  if (-not $chemin) { return $false }
+  $c = $chemin.Trim('"')
+  try { if (-not [IO.Path]::IsPathRooted($c)) { return $false }; $plein = [IO.Path]::GetFullPath($c) } catch { return $false }
+  return $plein.StartsWith($dossier.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+}
+function Script-DeNode([string]$ligne) {
+  # Le premier argument qui n'est pas une option, après node.exe lui-même.
+  $morceaux = @([regex]::Matches([string]$ligne, '"([^"]*)"|(\S+)') | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
+  for ($i = 1; $i -lt $morceaux.Count; $i++) { if (-not $morceaux[$i].StartsWith('-')) { return $morceaux[$i] } }
+  return $null
+}
+function Est-LeoDuDossier($p, [string]$dossier) {
+  return (Est-Dans $p.ExecutablePath (Join-Path $dossier 'node')) -or (Est-Dans (Script-DeNode $p.CommandLine) (Join-Path $dossier 'app'))
+}
+function Leo-SurLePort([int]$port) {
+  # RawContent : toujours du texte (Content est un tableau d'octets si la page ne dit pas son type).
+  try { return [bool]((Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 2).RawContent -match '<title>Dis L(é|Ã©|&eacute;)o</title>') } catch { return $false }
+}
+function Arreter-Leo([string]$dossier, [int]$port = 4747) {
+  # D'abord la question au port (lente), puis la liste des programmes, arrêtés aussitôt.
+  $ecoute = @()
+  try { $ecoute = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique) } catch {}
+  if ($ecoute.Count -and -not (Leo-SurLePort $port)) { $ecoute = @() }
+  $nodes = @()
+  try { $nodes = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue) } catch {}
+  $ids = @()
+  foreach ($p in $nodes) {
+    if ((Est-LeoDuDossier $p $dossier) -or ($ecoute -contains $p.ProcessId)) { $ids += [int]$p.ProcessId }
+  }
+  $ids = @($ids | Select-Object -Unique)
+  foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+  foreach ($id in $ids) { try { Wait-Process -Id $id -Timeout 10 -ErrorAction SilentlyContinue } catch {} }
+  return $ids.Count
+}
+
 Write-Host ""
 Write-Host "  Dis Léo — il prépare, tu décides, il fait." -ForegroundColor White
 Write-Host "  Installation en cours, ne ferme pas cette fenêtre." -ForegroundColor DarkGray
 
+$leoArrete = 0
+$vieux = $null
 try {
   # Le dossier d'installation : vérifié avant tout (la désinstallation supprimera ce dossier en entier).
   $Dossier = CheminPlein $Dossier
@@ -110,15 +153,29 @@ try {
   # 2. Les fichiers de Léo (une mise à jour arrête d'abord le Léo installé)
   Etape 2 'Je copie Léo sur ton PC…'
   $app = Join-Path $Dossier 'app'
-  Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*$app*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  Start-Sleep -Milliseconds 500
+  $leoArrete = Arreter-Leo $Dossier
+  if ($leoArrete) { Dire 'Léo tournait : je l''ai arrêté le temps de la mise à jour.' }
+  # Les restes d'une mise à jour précédente (un fichier qui résistait) : retirés maintenant.
+  foreach ($v in @(Get-ChildItem -LiteralPath $Dossier -Filter 'app.ancien-*' -Force -ErrorAction SilentlyContinue)) { Supprimer-SansSuivre $v.FullName }
   if (Test-Path -LiteralPath $app) {
-    Supprimer-SansSuivre $app   # une jonction « app » : seul le lien est retiré
-    if (Test-Path -LiteralPath $app) { throw "Je n'ai pas pu remplacer l'ancienne version de Léo ($app). Ferme Léo, puis relance l'installateur." }
+    # On déplace l'ancienne version d'un coup : si un fichier est encore ouvert, rien ne bouge et Léo reste intact.
+    # Elle est gardée à côté jusqu'à ce que la nouvelle soit copiée (en cas d'échec, on la remet en place).
+    $cible = Join-Path $Dossier ('app.ancien-' + [DateTime]::Now.ToString('yyyyMMddHHmmss'))
+    $raison = ''
+    for ($essai = 0; $essai -lt 20 -and -not $vieux; $essai++) {
+      try { [IO.Directory]::Move($app, $cible); $vieux = $cible } catch { $raison = $_.Exception.Message; Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $vieux) { throw "Un programme garde encore un fichier de Léo ouvert ($app), souvent un terminal ou un éditeur ouvert dans ce dossier. Ferme-le, puis relance l'installateur. L'ancienne version de Léo est restée intacte. (Détail : $raison)" }
   }
   New-Item -ItemType Directory -Force $app | Out-Null
   Copy-Item (Join-Path $Source '*') $app -Recurse -Force
   Copy-Item (Join-Path $PSScriptRoot 'desinstaller.ps1'), $gardeFous $Dossier -Force   # garde-fous.ps1 : chargé par desinstaller.ps1
+  if ($vieux) {
+    # La nouvelle version est en place : l'ancienne part (une jonction « app » : seul le lien est retiré).
+    # Un fichier qui résiste (antivirus) partira à la prochaine mise à jour.
+    for ($essai = 0; $essai -lt 3 -and (Test-Path -LiteralPath $vieux); $essai++) { Supprimer-SansSuivre $vieux; if (Test-Path -LiteralPath $vieux) { Start-Sleep -Milliseconds 500 } }
+    $vieux = $null
+  }
   Dire "Installé dans $Dossier"
 
   # Le lanceur : ouvre Léo sans fenêtre noire. « demarrage » = au démarrage de Windows, sans ouvrir le navigateur.
@@ -191,6 +248,18 @@ sh.Run Chr(34) & "$node" & Chr(34) & " " & Chr(34) & "$app\bin\leo.mjs" & Chr(34
 } catch {
   Write-Host ""
   Write-Host "  Oups : $($_.Exception.Message)" -ForegroundColor Red
+  # La copie a échoué après le déplacement : on remet l'ancienne version en place.
+  if ($vieux -and (Test-Path -LiteralPath $vieux)) {
+    try {
+      $app = Join-Path $Dossier 'app'
+      if (Test-Path -LiteralPath $app) { Supprimer-SansSuivre $app }
+      if (-not (Test-Path -LiteralPath $app)) { [IO.Directory]::Move($vieux, $app) }
+    } catch {}
+  }
+  # On avait arrêté Léo pour la mise à jour : on le relance.
+  if ($leoArrete -and -not $SansLancer -and (Test-Path -LiteralPath (Join-Path $Dossier 'leo.vbs')) -and (Test-Path -LiteralPath (Join-Path $Dossier 'app\bin\leo.mjs'))) {
+    Start-Process "$env:SystemRoot\System32\wscript.exe" -ArgumentList ('"' + (Join-Path $Dossier 'leo.vbs') + '"') -ErrorAction SilentlyContinue
+  }
   Message "L'installation n'a pas pu se terminer :`n$($_.Exception.Message)`n`nRelance l'installateur. Si ça recommence, envoie-moi ce message." 'Dis Léo' 'Warning'
   exit 1
 }

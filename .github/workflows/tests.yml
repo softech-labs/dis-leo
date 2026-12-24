@@ -67,9 +67,37 @@ jobs:
           $cheminUtilisateur = [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
           if (@($cheminUtilisateur -split ';' | Where-Object { $_.TrimEnd('\') -ieq $binLeo }).Count -ne 1) { throw 'Le dossier bin de Leo n est pas dans le PATH utilisateur (une fois).' }
           if ((Get-Item 'HKCU:\Environment').GetValueKind('Path') -ne 'ExpandString') { throw 'Le PATH utilisateur n est plus de type ExpandString.' }
+          # Reinstaller pendant que Leo tourne : l installateur arrete seulement Leo, puis remplace ses fichiers.
+          # 1) un Leo lance par la commande leo (script dans bin\..\app), dont le dossier courant est app (ce qui bloque le dossier) ;
+          # 2) un faux Leo lance d ailleurs, qui ecoute sur 4747 et repond comme Leo ;
+          # 3) un autre programme node, qui cite le dossier de Leo en argument et tourne dans un dossier voisin au nom proche : il doit survivre.
+          $nodeExe = (Get-Command node).Source
+          $outils = Join-Path $env:RUNNER_TEMP 'outils-ci'
+          New-Item -ItemType Directory -Force $outils | Out-Null
+          $attente = Join-Path $outils 'attente.js'
+          Set-Content $attente 'setInterval(() => {}, 1000);' -Encoding ASCII
+          $serveur = Join-Path $outils 'faux-leo.js'
+          Set-Content $serveur "require('http').createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end('<title>Dis L\u00e9o</title>'); }).listen(4747, '127.0.0.1'); setInterval(() => {}, 1000);" -Encoding ASCII
+          $voisin = $dossier + '-voisin'
+          New-Item -ItemType Directory -Force (Join-Path $voisin 'app') | Out-Null
+          Copy-Item $attente (Join-Path $dossier 'app\bin\attente-ci.js')
+          $leo = Start-Process $nodeExe -ArgumentList ('"' + (Join-Path $dossier 'bin\..\app\bin\attente-ci.js') + '" tableau') -WorkingDirectory (Join-Path $dossier 'app') -WindowStyle Hidden -PassThru
+          $fauxLeo = Start-Process $nodeExe -ArgumentList ('"' + $serveur + '"') -WorkingDirectory $outils -WindowStyle Hidden -PassThru
+          $autre = Start-Process $nodeExe -ArgumentList ('"' + $attente + '" --log "' + (Join-Path $dossier 'app\journal.txt') + '"') -WorkingDirectory $voisin -WindowStyle Hidden -PassThru
+          $pret = $false
+          for ($i = 0; $i -lt 40 -and -not $pret; $i++) { Start-Sleep -Milliseconds 250; try { $pret = ((Invoke-WebRequest 'http://127.0.0.1:4747/' -UseBasicParsing -TimeoutSec 2).RawContent -match 'Dis L') } catch {} }
+          if (-not $pret) { throw "Le faux Leo ne repond pas sur 4747 (termine : $($fauxLeo.HasExited))." }
           # Une reinstallation n ajoute pas une deuxieme fois le dossier au PATH.
           powershell -NoProfile -ExecutionPolicy Bypass -File installateur/installer.ps1 -Source $source -Dossier $dossier -SansRaccourcis -SansDemarrage -SansLancer -Silencieux
           if ($LASTEXITCODE -ne 0) { throw "Reinstallation en echec (code $LASTEXITCODE)." }
+          if (-not (Test-Path (Join-Path $dossier 'app\bin\leo.mjs'))) { throw 'Reinstallation : app\bin\leo.mjs manquant.' }
+          if (-not $leo.HasExited) { throw 'Le Leo lance par la commande leo tourne encore apres la reinstallation.' }
+          if (-not $fauxLeo.HasExited) { throw 'Le Leo qui ecoute sur 4747 tourne encore apres la reinstallation.' }
+          if ($autre.HasExited) { throw 'Un autre programme node (dossier voisin) a ete arrete : interdit !' }
+          Stop-Process -Id $autre.Id -Force
+          $autre.WaitForExit(10000) | Out-Null
+          if (@(Get-ChildItem $dossier -Filter 'app.ancien-*' -Force).Count -ne 0) { throw 'Une copie app.ancien-* est restee apres la reinstallation.' }
+          Remove-Item $voisin -Recurse -Force
           $cheminUtilisateur = [string](Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
           if (@($cheminUtilisateur -split ';' | Where-Object { $_.TrimEnd('\') -ieq $binLeo }).Count -ne 1) { throw 'Reinstallation : le dossier bin de Leo est en double dans le PATH.' }
           # Temoin : des donnees de Leo qui doivent rester apres la desinstallation silencieuse.
