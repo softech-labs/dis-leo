@@ -85,7 +85,7 @@ test('Cerveaux en ligne en premier : le chat n’attend pas Ollama', async () =>
 test('/api/show muet : sa liste suffit pour savoir que le modèle est ici ; sans liste, « occupé », et rien ne lui est donné', async () => {
   await neuf(); o.muet = true;
   assert.equal((await P.cerveauDuPc()).local?.surPlace, true);
-  assert.equal(await P.ouTourne({ nom: 'Ollama', url: 'https://exemple.invalid/v1', modele: 'x' }), 'inconnu');
+  assert.equal(await P.ouTourne({ nom: 'Ollama', url: 'http://127.0.0.1:1/v1', modele: 'x', surPlace: true }), 'ferme', 'porte fermée : sa vieille liste ne compte plus');
   assert.equal(await P.ouTourne({ nom: 'LM Studio', url: 'http://127.0.0.1:1/v1' }), 'ici');
 });
 
@@ -103,7 +103,7 @@ test('Ollama ne s’ouvre pas : un essai par minute, sauf si tu le demandes', as
   assert.equal(await P.reveillerOllama({ ...x, force: true }), 'ferme'); assert.equal(fois, 2);
   assert.equal(await P.reveillerOllama({ outils: { ...outils, chemin: () => null } }), 'absent');
   const h = process.env.OLLAMA_HOST; process.env.OLLAMA_HOST = 'serveur.exemple.org:11434';
-  try { assert.equal(await P.reveillerOllama({ ...x, force: true }), 'ferme'); assert.equal(fois, 2, 'un Ollama d’une autre machine : la commande n’est pas lancée'); } finally { process.env.OLLAMA_HOST = h; }
+  try { assert.equal(await P.reveillerOllama({ ...x, force: true }), 'absent'); assert.equal(fois, 2, 'un Ollama d’une autre machine : la commande n’est pas lancée'); } finally { process.env.OLLAMA_HOST = h; }
 });
 
 test('Pendant les tests, aucun vrai programme n’est jamais ouvert', async () => { assert.equal(await P.reveillerOllama({ force: true }), 'absent'); });
@@ -157,4 +157,83 @@ test('Où est Ollama : le chemin complet, jamais un « ollama » du dossier cour
 test('OLLAMA_HOST : ce PC ou une autre machine', () => {
   for (const h of ['', undefined, '0.0.0.0', ':11500', 'localhost:11500', 'http://127.0.0.1:11434', '[::1]:11434']) assert.equal(I.ollamaSurCePc(h), true, String(h));
   for (const h of ['serveur.exemple.org:11434', 'http://192.168.1.20:11434', 'https://ollama.com']) assert.equal(I.ollamaSurCePc(h), false, h);
+});
+
+// ---------- Points trouvés par la relecture ----------
+test('Ollama vu il y a un instant, puis fermé : Léo s’en rend compte et l’ouvre', async () => {
+  await neuf(); assert.ok(await I.moteurLocal({ force: true })); await eteindre(); let fois = 0;
+  const x = await P.cerveauDuPc({ outils: { chemin: () => 'ollama', executer: async () => { fois++; await allumer(); return true; } } });
+  assert.equal(fois, 1); assert.equal(x.ouvert, true); assert.equal(x.local?.modele, 'qwen3:4b');
+});
+
+test('Une vieille recherche lente n’efface pas ce qu’une recherche plus récente a trouvé', async () => {
+  await neuf({ allume: false }); const f = globalThis.fetch; let lente = true;
+  globalThis.fetch = async (u, x) => { if (lente && String(u).endsWith('/v1/models')) { await dormir(400); throw new TypeError('fetch failed'); } return f(u, x); };
+  try { const vieille = I.moteurLocal({ force: true }); lente = false; await allumer(); assert.ok(await I.moteurLocal({ force: true })); await vieille; assert.equal((await I.moteurLocal())?.modele, 'qwen3:4b'); assert.equal(I.etatOllama(), 'ok'); } finally { globalThis.fetch = f; }
+});
+
+test('Le document va au modèle vérifié, jamais à un autre choisi entre-temps', async () => {
+  await neuf(); const vus = []; o.repondre = () => 'x'; const f = globalThis.fetch;
+  globalThis.fetch = (u, x) => { if (String(u).endsWith('/chat/completions')) vus.push(JSON.parse(x.body).model); return f(u, x); };
+  try { await demander(async () => { o.modeles = ['qwen-perso', 'qwen3:4b']; return { local: { nom: 'Ollama', url: `http://127.0.0.1:${port}/v1`, modele: 'qwen3:4b', modeles: ['qwen3:4b'] }, souci: null, ouvert: false }; }); await I.moteurLocal({ force: true }); }
+  finally { globalThis.fetch = f; }
+  assert.ok(vus.length); assert.deepEqual([...new Set(vus)], ['qwen3:4b']);
+});
+
+test('« Réessaie avec mon PC » n’envoie pas une photo en ligne, même après un oui ; une photo profite d’Ollama rouvert', async () => {
+  regler(); const chez = [], photo = { refs: [{ chemin: join(DOCS, 'photo.jpg'), nom: 'photo.jpg' }], question: 'décris cette photo', accord: () => ({ image: ['OpenRouter'] }) };
+  let ouvert = false; const voir = { cerveauLocalQuiVoit: async () => (ouvert ? { nom: 'Ollama', modele: 'qwen3.5:4b' } : null), cerveauEnLigneQuiVoit: async () => ({ nom: 'OpenRouter', enLigne: true }), regarder: async m => { chez.push(m.nom); return 'Une maison.'; } };
+  await demander(async () => ({ local: null, souci: 'ferme', ouvert: false }), { ...photo, voir, reessaie: true }); assert.deepEqual(chez, []);
+  await demander(async () => { ouvert = true; return { local: null, souci: null, ouvert: true }; }, { ...photo, voir, reessaie: true }); assert.deepEqual(chez, ['Ollama']);
+});
+
+test('LM Studio lent : « occupé », pas « absent »', async () => {
+  await neuf({ allume: false }); const f = globalThis.fetch;
+  globalThis.fetch = (u, x) => (String(u).startsWith('http://127.0.0.1:1234/') ? new Promise((ok, ko) => { const t = setTimeout(ko, 5000); x.signal.addEventListener('abort', () => { clearTimeout(t); ko(x.signal.reason); }); }) : f(u, x));
+  try { await I.moteurLocal({ force: true, attente: 200 }); assert.equal(I.autreOccupe(), 'LM Studio'); } finally { globalThis.fetch = f; await I.moteurLocal({ force: true }); }
+  assert.equal(I.autreOccupe(), null);
+  const r = await demander(async () => ({ local: null, souci: 'lent', nom: 'LM Studio', ouvert: false })); assert.match(r.texte, /LM Studio est ouvert, mais il est trop occupé/);
+});
+
+test('Ollama réglé à la main dans la config garde les contrôles d’Ollama (modèles « cloud »)', async () => {
+  await neuf({ ia: { url: `http://localhost:${port}/v1`, nom: 'mon moteur' } }); o.modeles = ['gpt-oss:120b-cloud'];
+  assert.equal((await I.moteurLocal({ force: true })).nuage, true); assert.equal((await P.cerveauDuPc()).souci, 'cloud');
+});
+
+test('« Arrêter » avant l’ouverture : rien n’est lancé ; un document sur le PC laisse la page attendre plus longtemps', async () => {
+  const F = await import('../src/flux.mjs'); await neuf({ allume: false }); let fois = 0; const outils = { chemin: () => 'ollama', executer: async () => { fois++; return false; } }, c = new AbortController(); c.abort();
+  await assert.rejects(F.avecFlux({ signal: c.signal }, () => P.reveillerOllama({ outils, force: true }))); assert.equal(fois, 0);
+  let patience = 0; await F.avecFlux({ surPatience: () => { patience++; } }, () => demander(async () => ({ local: { nom: 'Ollama', url: 'http://127.0.0.1:1/v1', modele: 'x' }, souci: null, ouvert: false }), { rediger: async () => null })); assert.equal(patience, 1);
+});
+
+// ---------- Allumé tout seul quand tu ouvres Léo, et visible ----------
+test('Ouvrir la page de Léo allume Ollama ; le voyant suit : éteint, s’allume, allumé', async () => {
+  await neuf({ allume: false }); const outils = { chemin: () => 'ollama', executer: async () => { await dormir(300); await allumer(); return true; } };
+  assert.equal((await P.etatDuPc({ outils })).etat, 'ferme', 'regarder n’allume rien');
+  assert.equal((await P.etatDuPc({ outils, ouvrir: 'auto' })).etat, 'ouverture'); assert.equal((await P.etatDuPc({ outils })).etat, 'ouverture');
+  await P.reveillerOllama({ outils }); const e = await P.etatDuPc({ outils }); assert.equal(e.etat, 'allume'); assert.equal(e.modele, 'qwen3:4b');
+});
+
+test('Le réglage « Non », ou les cerveaux en ligne en premier : la page n’allume rien, un clic si', async () => {
+  for (const ia of [{ ouvrirOllama: false }, { priorite: 'en-ligne' }]) {
+    await neuf({ allume: false, ia }); let fois = 0; const outils = { chemin: () => 'ollama', executer: async () => { fois++; await allumer(); return true; } };
+    const e = await P.etatDuPc({ outils, ouvrir: 'auto' }); assert.equal(e.etat, 'ferme'); assert.equal(e.auto, false); assert.equal(fois, 0);
+    assert.equal((await P.etatDuPc({ outils, ouvrir: 'demande' })).etat, 'ouverture'); await P.reveillerOllama({ outils }); assert.equal(fois, 1);
+  }
+  await neuf({ allume: false }); assert.equal((await P.etatDuPc({ outils: { chemin: () => null }, ouvrir: 'auto' })).etat, 'absent');
+});
+
+test('Pour de vrai : un « ollama » installé au bon endroit est lancé, son appli reste ouverte, et Léo ne l’attend pas', { timeout: 60_000 }, async t => {
+  // Un faux Ollama : une copie de Node nommée ollama(.exe). « ollama list » exécute donc le fichier « list » du dossier personnel,
+  // qui ouvre un serveur en arrière-plan (comme « ollama app.exe ») et se termine.
+  await neuf({ allume: false }); const win = process.platform === 'win32', rep = win ? join(process.env.LOCALAPPDATA, 'Programs', 'Ollama') : join(TMP, 'bin'); mkdirSync(rep, { recursive: true });
+  const exe = join(rep, win ? 'ollama.exe' : 'ollama'); copyFileSync(process.execPath, exe); if (!win) (await import('node:fs')).chmodSync(exe, 0o755);
+  const appli = join(TMP, 'appli.cjs'); writeFileSync(appli, `require('http').createServer((q,r)=>{r.setHeader('Content-Type','application/json');if(q.url==='/fin'){r.end('{}');setTimeout(()=>process.exit(),50);return}r.end(JSON.stringify({data:[{id:'qwen3:4b'}],models:[{name:'qwen3:4b'}]}))}).listen(${port},'127.0.0.1');setTimeout(()=>process.exit(),40000)`);
+  writeFileSync(join(MAISON, 'list'), `require('child_process').spawn(${JSON.stringify(process.execPath)},[${JSON.stringify(appli)}],{detached:true,stdio:'inherit',windowsHide:true}).unref()`);
+  const env = { PATH: process.env.PATH, ctx: process.env.NODE_TEST_CONTEXT }; if (!win) process.env.PATH = `${rep}:${env.PATH}`; delete process.env.NODE_TEST_CONTEXT; const debut = Date.now();
+  try {
+    assert.equal(P.cheminOllama().toLowerCase(), exe.toLowerCase());
+    assert.equal(await P.reveillerOllama({ force: true }), 'allume'); const ms = Date.now() - debut; t.diagnostic(`ouvert en ${ms} ms (${process.platform})`); assert.ok(ms < 14_000, `${ms} ms`);
+    assert.equal((await P.cerveauDuPc()).local?.modele, 'qwen3:4b');
+  } finally { if (env.ctx) process.env.NODE_TEST_CONTEXT = env.ctx; process.env.PATH = env.PATH; await vrai(`http://127.0.0.1:${port}/fin`).catch(() => {}); }
 });

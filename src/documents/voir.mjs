@@ -33,7 +33,7 @@ export async function cerveauLocalQuiVoit() {
     } else ok = noms.find(n => NOMS_QUI_VOIENT.test(n)) || null;
     if (ok) { m = { nom: moteur.nom, url: moteur.url, modele: ok }; break; }
   }
-  if (m || etatOllama() !== 'lent') vus = { t: Date.now(), m }; // trop occupé pour répondre : on ne retient pas « aucun »
+  if (m || !['lent', 'ferme'].includes(etatOllama())) vus = { t: Date.now(), m }; // fermé ou occupé : on ne retient pas « aucun »
   return m;
 }
 // Le premier cerveau en ligne branché qui sait voir : { nom, url, cle, modele, enLigne } ou null.

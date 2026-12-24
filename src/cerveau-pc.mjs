@@ -5,11 +5,11 @@ import { existsSync } from 'node:fs';
 import { join, isAbsolute, delimiter, win32 } from 'node:path';
 import { homedir } from 'node:os';
 import * as ia from './ia.mjs';
+import { config } from './store.mjs';
 import { etape, estArret, signalEnCours, verifierArret } from './flux.mjs';
-import { executerSansShell, trouver } from './lancer.mjs';
+import { lancerSansShell, trouver } from './lancer.mjs';
 import { noterErreur } from './journal.mjs';
 
-const signal = ms => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms); };
 const dormir = ms => new Promise(ok => setTimeout(ok, ms));
 
 // Où est Ollama sur ce PC ? Toujours un chemin complet (jamais un « ollama » qui traînerait dans le dossier courant), sinon null.
@@ -24,23 +24,34 @@ export function cheminOllama({ env = process.env, plateforme = process.platform,
   return dossiers.map(d => join(d, 'ollama')).find(f => existe(f)) || null;
 }
 
-const lancer = (exe, args, ms) => new Promise(ok => { try { executerSansShell(exe, args, { windowsHide: true, timeout: ms, cwd: homedir() }, e => ok(!e)); } catch { ok(false); } });
+// Sans attendre ses sorties : l'appli Ollama, lancée par cette commande, les garderait ouvertes tant qu'elle tourne.
+const lancer = (exe, args) => new Promise(ok => { try { const p = lancerSansShell(exe, args, { windowsHide: true, stdio: 'ignore', cwd: homedir() }); p.once('error', () => ok(false)); p.once('exit', code => ok(code === 0)); p.unref?.(); } catch { ok(false); } });
 // « ollama list » ouvre lui-même l'appli Ollama, cachée, quand elle est fermée (Windows et macOS) : pas de fenêtre noire à garder.
-// → 'allume' (il répond), 'absent' (pas installé), 'ferme' (installé, mais il ne s'ouvre pas).
-let rate = 0; // un réveil raté n'est pas retenté pendant une minute, sauf si tu le demandes
+// → 'allume' (il répond), 'absent' (pas installé ici), 'ferme' (installé, mais il ne s'ouvre pas).
+let rate = 0, reveil = null; // un réveil raté n'est pas retenté pendant une minute, sauf si tu le demandes ; un seul réveil à la fois
 export async function reveillerOllama({ outils = {}, force = false, delai = 20_000, pas = 500 } = {}) {
   const { chemin = cheminOllama, executer = lancer, regarder = () => ia.moteursLocaux({ attente: 3000 }) } = outils;
+  verifierArret();
   // Les tests automatiques n'ouvrent jamais un vrai programme sur le PC de celui qui les lance.
   if (process.env.NODE_TEST_CONTEXT && !outils.executer) return 'absent';
-  const exe = chemin(); if (!exe) return 'absent';
-  if (!ia.ollamaSurCePc()) return 'ferme'; // OLLAMA_HOST vise une autre machine : la commande parlerait à elle, pas à ton PC
-  if (!force && Date.now() - rate < 60_000) return 'ferme';
+  // OLLAMA_HOST vise une autre machine : la commande parlerait à elle, pas à ton PC.
+  const exe = ia.ollamaSurCePc() ? chemin() : null; if (!exe) return 'absent';
+  if (!reveil) {
+    if (!force && Date.now() - rate < 60_000) return 'ferme';
+    reveil = ouvrir({ exe, executer, regarder, delai, pas }).finally(() => { reveil = null; });
+  }
   etape('cerveau', 'Ollama est fermé : je l’ouvre…');
-  const fin = Date.now() + delai, la = async () => (await regarder()).some(m => m.nom.startsWith('Ollama'));
-  let fini = false; const commande = executer(exe, ['list'], Math.min(delai, 15_000)).finally(() => { fini = true; });
-  for (let apres = null; Date.now() < fin;) {
-    verifierArret();
-    if (await la()) { rate = 0; await commande; etape('cerveau', 'Ollama est ouvert', 'fait'); return 'allume'; }
+  // « Arrêter » arrête l'attente, pas l'ouverture : une autre page l'attend peut-être aussi.
+  let r = null; const p = reveil.then(x => { r = x; }, () => { r = 'ferme'; });
+  while (!r) { verifierArret(); await Promise.race([p, dormir(250)]); }
+  if (r === 'allume') etape('cerveau', 'Ollama est ouvert', 'fait');
+  return r;
+}
+async function ouvrir({ exe, executer, regarder, delai, pas }) {
+  const fin = Date.now() + delai; let fini = false, apres = null;
+  executer(exe, ['list']).catch(() => {}).finally(() => { fini = true; });
+  while (Date.now() < fin) {
+    if ((await regarder()).some(m => m.nom.startsWith('Ollama'))) { rate = 0; return 'allume'; }
     // La commande est finie et rien ne vient : encore 5 secondes (un PC lent), pas plus.
     if (fini) { apres ??= Date.now(); if (Date.now() - apres > 5000) break; }
     await dormir(pas);
@@ -51,36 +62,58 @@ export async function reveillerOllama({ outils = {}, force = false, delai = 20_0
 }
 
 // Ollama peut servir de porte à un modèle qui tourne chez un service en ligne (« cloud »), même sous un autre nom : il le dit.
-// → 'ici', 'ailleurs', ou 'inconnu' (il n'a pas répondu). Dans le doute, le document n'est PAS donné : on dit qu'il est occupé.
+// → 'ici', 'ailleurs', 'ferme' (il vient de se fermer) ou 'inconnu' (pas de réponse). Dans le doute, le document n'est PAS donné.
 export async function ouTourne(moteur) {
   if (moteur?.nom !== 'Ollama') return moteur?.enLigne ? 'ailleurs' : 'ici';
   for (const ms of [2500, 10_000]) {
+    const limite = AbortSignal.timeout(ms), s = signalEnCours();
     try {
-      const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: moteur.modele }), signal: signal(ms) });
+      const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: moteur.modele }), signal: s ? AbortSignal.any([s, limite]) : limite });
       if (r.ok) { const x = await r.json(); return x?.remote_host || x?.remote_model ? 'ailleurs' : 'ici'; }
-    } catch (e) { if (estArret(e)) throw e; verifierArret(); /* occupé : un 2e essai */ }
+    } catch (e) { if (estArret(e)) throw e; verifierArret(); if (!limite.aborted) return 'ferme'; /* occupé : un 2e essai */ }
     if (moteur.surPlace) return 'ici'; // sa liste vient de dire, il y a un instant, que ce modèle est sur ce PC
   }
   return 'inconnu';
 }
 
-// Le cerveau du PC, prêt à recevoir un document : { local, souci, ouvert }.
+// Le cerveau du PC, prêt à recevoir un document : { local, souci, nom, ouvert }.
 // souci (quand local est null) : 'absent' | 'ferme' | 'lent' | 'sans-modele' | 'cloud'. ouvert : Léo vient d'ouvrir Ollama.
 // reveiller : false = on regarde seulement (tu as mis les cerveaux en ligne en premier) ; force = tu as appuyé sur « Réessaie ».
 export async function cerveauDuPc({ reveiller = true, force = false, outils } = {}) {
-  const pret = m => (m && !m.enLigne ? m : null);
-  let m = pret(await ia.moteurLocal().catch(() => null)), ouvert = false;
+  const pret = m => (m && !m.enLigne ? m : null), regarder = async () => pret(await ia.moteurLocal({ force: true, attente: ia.ATTENTE_LOCALE }).catch(() => null));
+  let ouvert = false, m = force ? null : pret(await ia.moteurLocal().catch(() => null));
   // Un « éteint » gardé en mémoire, ou vu en vitesse, n'est pas une preuve : on regarde vraiment, en prenant le temps.
-  if (!m) m = pret(await ia.moteurLocal({ force: true, attente: ia.ATTENTE_LOCALE }).catch(() => null));
+  if (!m) m = await regarder();
+  if (m) rate = 0; // il marche de nouveau : un vieux réveil raté ne compte plus
+  let ou = m ? await ouTourne(m) : null;
+  if (ou === 'ferme') { m = await regarder(); ou = m ? await ouTourne(m) : null; } // vu il y a une minute, fermé depuis
+  const occupe = !m && ia.autreOccupe();
+  if (occupe) return { local: null, souci: 'lent', nom: occupe, ouvert };
   if (!m && ia.etatOllama() === 'ferme') {
-    const r = reveiller ? await reveillerOllama({ outils, force }) : (cheminOllama() && !process.env.NODE_TEST_CONTEXT ? 'ferme' : 'absent');
+    const r = reveiller ? await reveillerOllama({ outils, force }) : installe(outils) ? 'ferme' : 'absent';
     if (r !== 'allume') return { local: null, souci: r, ouvert };
-    ouvert = true; m = pret(await ia.moteurLocal({ force: true, attente: ia.ATTENTE_LOCALE }).catch(() => null));
+    ouvert = true; m = await regarder(); ou = m ? await ouTourne(m) : null;
   }
   verifierArret();
   if (!m) return { local: null, souci: { lent: 'lent', vide: 'sans-modele', cloud: 'cloud' }[ia.etatOllama()] || 'absent', ouvert };
-  const ou = await ouTourne(m);
   return ou === 'ici' ? { local: m, souci: null, ouvert } : { local: null, souci: ou === 'ailleurs' ? 'cloud' : 'lent', ouvert };
+}
+const installe = (outils = {}) => !(process.env.NODE_TEST_CONTEXT && !outils.chemin) && ia.ollamaSurCePc() && !!(outils.chemin || cheminOllama)();
+
+// Le voyant du menu : { etat, nom?, modele?, auto }. etat : 'allume' | 'ouverture' | 'lent' | 'ferme' | 'sans-modele' | 'cloud' | 'absent'.
+// ouvrir : 'auto' = la page de Léo vient de s'ouvrir (Ollama s'allume, sauf réglage contraire) ; 'demande' = tu as cliqué.
+// L'ouverture continue toute seule : la page redemande l'état quelques secondes plus tard.
+export async function etatDuPc({ ouvrir = null, outils } = {}) {
+  const { ia: c } = config(), auto = c.ouvrirOllama ?? c.priorite !== 'en-ligne';
+  if (c.fournisseur === 'aucune' && ouvrir !== 'demande') return { etat: 'absent', auto };
+  if (reveil) return { etat: 'ouverture', auto };
+  const m = await ia.moteurLocal({ force: true, attente: 4000 }).catch(() => null);
+  if (m && !m.enLigne) return { etat: 'allume', nom: m.nom, modele: m.modele, auto };
+  const etat = ia.etatOllama();
+  if (etat !== 'ferme') return { etat: { lent: 'lent', vide: 'sans-modele', cloud: 'cloud' }[etat] || 'lent', nom: 'Ollama', auto };
+  if (!installe(outils)) return { etat: 'absent', auto };
+  if (ouvrir === 'demande' || ouvrir === 'auto' && auto) { reveillerOllama({ outils, force: ouvrir === 'demande' }).catch(() => {}); return { etat: reveil ? 'ouverture' : 'ferme', nom: 'Ollama', auto }; }
+  return { etat: 'ferme', nom: 'Ollama', auto };
 }
 
 // Ce que Léo dit quand le cerveau du PC ne peut pas répondre (une phrase, sans point final).

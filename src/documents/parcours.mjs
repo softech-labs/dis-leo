@@ -241,7 +241,7 @@ async function lancer({ refs, question, avant = '', id, S, deps, accord = null, 
 // « Non, garde-le sur mon PC », et le PC n'a rien pour répondre : rien ne part, et Léo dit quoi faire.
 function garderSurPc(id, S, e) {
   S.majConversation(id, { document: { ...e, accords: { ...e.accords, ...Object.fromEntries(e.refs.map(r => [r.cle, { pc: true }])) }, attente: null, demandeAccord: false } });
-  return { texte: 'D’accord, rien ne part en ligne. Pour te répondre sur ton PC, il me faut un cerveau allumé ici : dis « démarre Ollama », puis repose ta question.', humeur: 'content', prive: true, choix: ['Quel cerveau brancher ?'] };
+  return { texte: 'D’accord, rien ne part en ligne. Pour te répondre sur ton PC, il me faut un cerveau prêt ici : ouvre Ollama avec un modèle, puis appuie sur « Réessaie avec mon PC ».', humeur: 'content', prive: true, choix: [REESSAYER, 'Quel cerveau brancher ?'] };
 }
 
 // « Installer Qwen3.5 4B » : une carte de l'Équipement, comme les autres. Rien ne se télécharge sans ton oui sur la carte.

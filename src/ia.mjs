@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
 
 // Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
-const signalPour = (ms = 120_000) => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : undefined; };
+const signalPour = (ms = attenteMax()) => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : undefined; };
 
 // Pour le journal : un problème de réseau devient un message clair en français.
 const pourJournal = e => estErreurReseau(e) ? new Error('Pas de connexion à l’IA (réseau)') : e;
@@ -145,7 +145,7 @@ function demande(m, consigne, extra = {}, ancien = false) {
   };
 }
 async function appeler(m, consigne, { signal } = {}) {
-  return envoyer(m, consigne, {}, signal || AbortSignal.timeout(120_000));
+  return envoyer(m, consigne, {}, signal || AbortSignal.timeout(attenteMax()));
 }
 
 // Une réponse « comme fetch » faite à partir d'un texte déjà lu (pour que rediger lise pareil avec ou sans flux).
@@ -159,6 +159,8 @@ export const FLUX_PREMIER_MS = 120_000, FLUX_SILENCE_MS = 60_000, FLUX_TOTAL_MS 
 // longtemps (près de 5 minutes pour le 1er mot, 10 minutes en tout ; « Arrêter » marche toujours). Seulement dans avecPatience().
 export const FLUX_PATIENT = { premier: 290_000, silence: 120_000, total: 600_000 };
 const patient = new AsyncLocalStorage();
+// Un appel sans flux (morceau d'un long résumé) : 2 minutes, ou la même patience pour un document gardé sur le PC.
+const attenteMax = () => (patient.getStore() ? FLUX_PATIENT.premier : 120_000);
 export const avecPatience = fn => patient.run(true, fn);
 
 // Comme appeler(), mais le texte arrive au fil de l'eau : surMorceau(texte) pour chaque bout reçu.
@@ -402,13 +404,18 @@ const moteursConnus = () => MOTEURS.map(m => (m.nom === 'Ollama' ? { ...m, url: 
 // refuse tout seul (jusqu'à 2 secondes sous Windows) : attendre plus longtemps ne coûte rien quand il est fermé.
 export const ATTENTE_LOCALE = 8000;
 // Ce que chaque moteur a répondu la dernière fois : 'ok', 'vide' (sans modèle), 'cloud', 'lent' (ouvert, trop occupé), 'ferme'.
-const etats = new Map();
-export const etatOllama = () => etats.get(adresseOllama()) || 'ferme';
+// Deux recherches peuvent se croiser (une vieille, lente, finit après une neuve) : la plus récente gagne toujours.
+const etats = new Map(); let recherche = 0;
+const noterEtat = (url, etat, n) => { if (n >= (etats.get(url)?.n ?? 0)) etats.set(url, { etat, n }); };
+const etatDe = url => etats.get(url)?.etat || 'ferme';
+export const etatOllama = () => etatDe(adresseOllama());
+// Un autre cerveau du PC ouvert mais trop occupé (LM Studio, Jan) : son nom. Pas llama.cpp : sa porte (8080) sert à trop d'autres programmes.
+export const autreOccupe = () => MOTEURS.find(m => ['LM Studio', 'Jan'].includes(m.nom) && etatDe(m.url) === 'lent')?.nom || null;
 
 // Demande à un moteur la liste de ses modèles. null = il ne répond pas ; modeles vide = il tourne sans modèle.
-async function sonder(c, attente) {
+async function sonder(c, attente, n = ++recherche) {
   const limite = AbortSignal.timeout(attente), s = await listeDe(c, attente, limite);
-  etats.set(c.url, !s ? (limite.aborted ? 'lent' : 'ferme') : s.nuage ? 'cloud' : s.modeles.length ? 'ok' : 'vide');
+  noterEtat(c.url, !s ? (limite.aborted ? 'lent' : 'ferme') : s.nuage ? 'cloud' : s.modeles.length ? 'ok' : 'vide', n);
   // surPlace : la liste d'Ollama dit elle-même que ce modèle est rangé sur ce PC (voir cerveau-pc.mjs).
   return s && !s.enLigne && ranges.get(c.url)?.has(s.modele) ? { ...s, surPlace: true } : s;
 }
@@ -440,7 +447,7 @@ export async function moteursLocaux({ attente = 4000 } = {}) {
   return vus.filter(Boolean);
 }
 
-let detecte = null, enCours = null, connu = null; // connu : le dernier cerveau du PC vraiment vu
+let detecte = null, enCours = null, connu = null, derniere = 0; // connu : le dernier cerveau du PC vraiment vu
 export function moteurLocal({ force = false, attente } = {}) {
   // Trouvé : gardé une minute. Pas trouvé : gardé 15 secondes seulement (tu viens peut-être d'ouvrir Ollama).
   if (!force && detecte && Date.now() - detecte.t < (detecte.m ? 60_000 : 15_000)) return Promise.resolve(detecte.m);
@@ -448,19 +455,23 @@ export function moteurLocal({ force = false, attente } = {}) {
   const p = chercherLocal(attente).finally(() => { if (enCours === p) enCours = null; });
   return (enCours = p);
 }
-async function chercherLocal(attente) {
-  const { ia } = config();
+// « http://localhost:11434 » écrit à la main dans la config, c'est Ollama : mêmes contrôles (modèles « cloud » compris).
+const estOllama = url => { try { return estLocale(url) && new URL(url).port === new URL(adresseOllama()).port; } catch { return false; } };
+async function chercherLocal(voulue) {
+  const n = ++recherche; let attente = voulue; const { ia } = config();
   // Les cerveaux en ligne passent en premier : celui du PC n'est qu'un secours, on ne le fait pas attendre longtemps.
   attente ??= ia.priorite === 'en-ligne' ? 1500 : ATTENTE_LOCALE;
   const tous = moteursConnus();
-  const candidats = ia.url ? [{ nom: ia.nom || 'moteur configuré', url: ia.url }, ...tous] : tous;
+  const candidats = ia.url && !estOllama(ia.url) ? [{ nom: ia.nom || 'moteur configuré', url: ia.url }, ...tous] : tous;
   // Tous interrogés en même temps, puis pris dans l'ordre : les programmes fermés ne se font plus attendre l'un après l'autre.
-  const sondes = candidats.map(c => sonder(c, c.nom === 'Ollama' || c.url === ia.url ? attente : Math.min(attente, 3000)));
+  const sondes = candidats.map(c => sonder(c, voulue || c.nom === 'Ollama' || c.url === ia.url ? attente : Math.min(attente, 3000), n));
   let m = null;
   for (const s of sondes) { const x = await s; if (x?.modeles.length) { m = x; break; } } // pas lancé, ou lancé sans modèle : suivant
+  if (n < derniere) return m; // une recherche plus récente a déjà répondu : on ne remplace pas ce qu'elle a vu
+  derniere = n;
   if (m) connu = { m, t: Date.now(), modele: ia.modele };
-  // Ouvert mais trop occupé pour redonner sa liste, alors qu'on l'a vu il y a moins de 10 minutes : c'est toujours lui.
-  else if (connu && Date.now() - connu.t < 600_000 && connu.modele === ia.modele && etats.get(connu.m.url) === 'lent' && candidats.some(c => c.url === connu.m.url)) m = connu.m;
+  // Ouvert mais trop occupé pour redonner sa liste, alors qu'on l'a vu il y a moins de 2 minutes : c'est toujours lui.
+  else if (connu && Date.now() - connu.t < 120_000 && connu.modele === ia.modele && etatDe(connu.m.url) === 'lent' && candidats.some(c => c.url === connu.m.url)) m = connu.m;
   detecte = { m, t: Date.now() };
   return m;
 }
@@ -472,8 +483,9 @@ async function chercherLocal(attente) {
 // au fil de l'eau (phrases entières, nettoyées). Sans flux en cours, rien ne change. Seuls les appels qui écrivent
 // la réponse du chat le demandent (jamais un JSON, un mail ou un résumé).
 // ou : 'local' = seulement le cerveau du PC, 'en-ligne' = seulement ceux en ligne (recherche approfondie, ton choix) ; null = l'ordre habituel.
+// seulement : LE cerveau du PC à utiliser, déjà vérifié (documents) ; aucun autre, et on ne recherche pas : un autre modèle pourrait répondre à sa place.
 // maxJetons : longueur maximale de la réponse. delaiMs : temps maximal EN TOUT ; au-delà, repli (un cerveau trop lent ne fait pas attendre).
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
@@ -491,7 +503,8 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   const pour = m => m?.enLigne ? consigneEnLigne : consigneLocale;
   try {
     if (ia.fournisseur !== 'workers-ai' || !enLigne) {
-      let local = ou === 'en-ligne' ? null : await moteurLocal();
+      if (seulement) { ou = 'local'; fournisseur = null; }
+      let local = seulement || (ou === 'en-ligne' ? null : await moteurLocal());
       if (ou === 'en-ligne') { const m = await moteurLocal(); if (m?.enLigne) local = m; } // un moteur configuré hors du PC est « en ligne »
       if (ou === 'local') enLigne = false;
       if (!enLigne && local?.enLigne) local = null; // enLigne:false : un moteur configuré hors du PC ne compte pas
