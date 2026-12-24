@@ -492,6 +492,6 @@ export async function agir(carte, ctx = {}) {
 // lieu d'être, sauf si l'utilisateur veut travailler hors ligne.
 export function encoreValable(c) {
   const local = ['ollama', 'lmstudio', 'jan', 'qwen35-4b', 'qwen35-9b'].includes(c.donnees?.id);
-  if (!local) return true;
+  if (!local || c.donnees?.pourVoir) return true; // séance 29 : demandé pour voir des photos sur le PC
   try { return !!lireJson('config.json', {}).ia?.horsLigne; } catch { return true; }
 }

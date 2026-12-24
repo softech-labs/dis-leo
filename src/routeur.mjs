@@ -52,6 +52,9 @@ export const ACTIONS_CERVEAU = [
   { id: 'linkedin', quand: 'préparer un post LinkedIn, améliorer son profil LinkedIn, relancer ses prospects', risque: 'carte',
     mots: debut(String.raw`linke?d?\s?in|prospects?|relanc|r[ée]seau pro`), phrase: I.linkedin },
   { id: 'profil', quand: 'ce que Léo sait de lui', risque: 'lecture', mots: debut(String.raw`profil|sais de moi|connais`), phrase: I.profil },
+  // Séance 29 : lire un document de son PC (documents/parcours.mjs). La phrase doit nommer un document ; Léo lit, il n'agit pas.
+  { id: 'document', quand: 'lire un document à lui sur son PC (PDF, Word, Excel, PowerPoint, photo) pour répondre ou le résumer', risque: 'lecture',
+    mots: debut(String.raw`fichiers?|documents?|pdf|word|excel|powerpoint|pr[ée]sentations?|tableaux?|contrats?|factures?|relev[ée]s?|fiches? de paie|bulletins?|devis|rapports?|bail|scans?|photos?|cv(?![\p{L}])`), phrase: 'Lis un document de mon PC' },
   { id: 'jetons', quand: 'les jetons d’IA économisés grâce à Léo', risque: 'lecture', mots: debut(String.raw`jetons?|tokens?|[ée]conomi`), phrase: I.jetons },
   // Ses réglages directs (cerveau préféré, « hors ligne ») demandent des mots précis dans la phrase elle-même.
   { id: 'cerveau', quand: 'brancher, choisir ou comparer ses cerveaux d’IA (Ollama, OpenRouter, NVIDIA…), en ligne ou en local', risque: 'lecture',

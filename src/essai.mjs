@@ -239,7 +239,8 @@ export function installerGardes({ http, https, tls, net, http2, dgram, workerThr
   const refuser = (hote, raison) => { c.bloques.push({ hote, methode: 'CONNEXION', raison }); return erreurBloquee(raison); };
   if (http2) http2.connect = a => { const e = refuser((() => { try { return new URL(String(a)).hostname; } catch { return '?'; } })(), 'HTTP/2'); return fauxObjet(e); };
   if (dgram) dgram.createSocket = () => { throw refuser('?', 'UDP'); };
-  if (workerThreads) workerThreads.Worker = class { constructor() { throw refuser('?', 'fil d’exécution (worker)'); } };
+  // Un seul fil permis : celui qui lit un document (documents/ouvrier.mjs). Il se coupe lui-même du réseau et des programmes (garde.mjs).
+  if (workerThreads) { const Vrai = workerThreads.Worker, LECTEUR = new URL('./documents/ouvrier.mjs', import.meta.url).href; workerThreads.Worker = class { constructor(f, o) { if (f instanceof URL && f.href === LECTEUR) return new Vrai(f, o); throw refuser('?', 'fil d’exécution (worker)'); } }; }
   bloquerProgrammes(childProcess, c);
   syncBuiltinESMExports(); // les « import { request } from 'node:https' » voient aussi les gardes
   return c;

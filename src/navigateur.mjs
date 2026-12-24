@@ -1,6 +1,6 @@
 // Le navigateur de Léo : celui que TU choisis (Chrome, Edge, Opera, Brave, Firefox…).
 // Léo y ouvre tes rappels, LinkedIn, les pages des guides. Par défaut : le navigateur de Windows.
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { lireJson, ecrireJson } from './store.mjs';
@@ -34,7 +34,8 @@ function lancer(cmd, args, opts = {}, attente = 3000) {
   return new Promise(res => {
     let fini = false; const fin = v => { if (!fini) { fini = true; res(v); } };
     let p;
-    try { p = execFile(cmd, args, opts, err => fin(!err)); } catch { fin(false); return; }
+    // detached : le navigateur vit sa vie (sinon, sous Windows, éteindre Léo fermerait le navigateur qu'il a ouvert).
+    try { p = opts.detached ? spawn(cmd, args, { stdio: 'ignore', ...opts }) : execFile(cmd, args, opts, err => fin(!err)); if (opts.detached) p.unref?.(); } catch { fin(false); return; }
     p.on?.('error', () => fin(false));
     if (attente === 0) p.on?.('spawn', () => fin(true));
     else if (Number.isFinite(attente)) p.on?.('spawn', () => setTimeout(() => fin(true), attente).unref?.());
@@ -51,7 +52,7 @@ export function ouvrir(url, { copier } = {}) {
   }
   const copie = copier ? lancer('powershell.exe', ['-NoProfile', '-Command', 'Set-Clipboard -Value $env:LEO_TEXTE'], { windowsHide: true, timeout: 15000, env: { ...process.env, LEO_TEXTE: copier } }, Infinity) : Promise.resolve(false);
   const n = /^https?:/i.test(url) && installes().find(x => x.id === choisi());
-  const ouvert = n ? lancer(n.exe, [url], { windowsHide: false }, 0)
+  const ouvert = n ? lancer(n.exe, [url], { windowsHide: false, detached: true }, 0)
     : lancer('powershell.exe', ['-NoProfile', '-Command', 'Start-Process $env:LEO_URL'], { windowsHide: true, timeout: 15000, env: { ...process.env, LEO_URL: url } }, Infinity);
   return Promise.all([ouvert, copie]).then(([o, c]) => ({ ouvert: o, copie: c }));
 }

@@ -10,6 +10,8 @@ process.env.HOME = process.env.USERPROFILE = join(TMP, 'maison');
 process.env.MANDAT_DIR = join(TMP, 'etat'); process.env.MANDAT_RESEAU = 'hors-ligne';
 mkdirSync(process.env.MANDAT_DIR, { recursive: true });
 writeFileSync(join(process.env.MANDAT_DIR, 'config.json'), JSON.stringify({ ia: { fournisseur: 'aucune' } }));
+// « hors-ligne » pour de vrai : sinon, sur une machine connectée, le site de NVIDIA accepte la fausse clé plus bas et un cerveau en ligne se branche.
+globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
 const S = await import('../src/sessions.mjs');
 const { repondre } = await import('../src/discussion.mjs');
 const M = await import('../src/memoire.mjs');

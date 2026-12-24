@@ -85,3 +85,24 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    https://eccc-msc.github.io/open-data/licence/readme_en/
    Le dessin de la neige (public/neige.js) est écrit pour Dis Léo, sans code
    copié et sans bibliothèque.
+
+9. Bibliothèques livrées dans src/tiers/ (pour lire tes documents)
+   Copiées telles quelles depuis leurs paquets officiels sur npm, jamais
+   modifiées (leurs empreintes sont dans src/tiers/empreintes.json). Elles
+   ne se connectent à rien : tout se passe sur le PC. Leurs licences sont
+   compatibles avec l'AGPL-3.0 ; chaque texte complet est à côté.
+   - PDF.js 6.5.438 (Mozilla), licence Apache-2.0 : src/tiers/pdfjs/
+     https://github.com/mozilla/pdf.js (paquet npm pdfjs-dist, dossier
+     legacy). Avec deux décodeurs d'images : jbig2.wasm (PDFium, licence
+     BSD-3-Clause et Apache-2.0) et openjpeg.wasm (OpenJPEG, licence
+     BSD-2-Clause) ; voir les fichiers LICENSE_*.
+   - SheetJS Community Edition 0.20.3, licence Apache-2.0 :
+     src/tiers/sheetjs/ https://sheetjs.com (paquet npm @e965/xlsx, qui
+     republie la version officielle ; le paquet npm « xlsx » s'est arrêté à
+     une version qui a des failles connues).
+   - Tesseract OCR, version WebAssembly tesseract.js-core 7.0.0, licence
+     Apache-2.0 : src/tiers/tesseract/
+     https://github.com/naptha/tesseract.js-core
+     Avec le modèle français fra.traineddata (4.0.0_best_int, du projet
+     tessdata, licence Apache-2.0 ; paquet npm @tesseract.js-data/fra, dont
+     l'emballage est marqué MIT).

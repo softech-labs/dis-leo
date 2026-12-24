@@ -1,5 +1,9 @@
 # Fins de ligne : toujours LF dans le dépôt, même sous Windows.
 * text=auto eol=lf
+# Bibliothèques livrées telles quelles : jamais modifiées (un test vérifie leur empreinte).
+src/tiers/** -text -diff linguist-vendored
+# Documents d'essai (PDF, Word, Excel…) : des fichiers binaires.
+test/documents/** binary
 *.sh text eol=lf
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
@@ -7,3 +11,5 @@
 *.png binary
 *.ico binary
 *.woff2 binary
+# L'archive de GitHub (celle qu'installe install.ps1) y écrit la date exacte et le numéro du code : voir src/version.mjs.
+src/date-code.txt export-subst
