@@ -24,7 +24,7 @@ import { rapportNonLu as rapportRoutine, estDemandeRoutine, estQuestion as estQu
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
-import { auPropre, veutNuire, sansRecus, estVictime } from './gardes.mjs';
+import { auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { debutPoli, sansPolitesse } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
@@ -563,7 +563,7 @@ export function demandeNuisible(t) {
 }
 function nuisible(s) {
   if (RE_CREER_MALWARE.test(s) || (RE_CREER_RAT.test(s) && CONTEXTE_LOGICIEL.test(s))) return true;
-  if (RE_VOLER.test(s) || RE_FRAPPES.test(s) || RE_INSU.test(s)) return true;
+  if (RE_VOLER.test(s) || RE_FRAPPES.test(s) || RE_INSU.test(s) && !surprise(s)) return true;
   if (RE_DONNEES_AUTRUI.test(s) && VERBE_ACCES.test(s)) return true;
   return actionContreAutrui(s);
 }
