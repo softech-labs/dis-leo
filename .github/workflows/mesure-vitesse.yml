@@ -12,15 +12,17 @@ concurrency:
 jobs:
   mesure:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { quoi: conversation, modele: 'qwen3:4b' }
-          - { quoi: conversation, modele: 'qwen3:4b-instruct' }
-          - { quoi: pause, modele: 'qwen3:4b' }
-          - { quoi: long, modele: 'qwen3:4b' }
+          - { modele: 'qwen3:4b' }
+          - { modele: 'qwen3:4b-instruct' }
+          - { modele: 'qwen3:1.7b' }
+          - { modele: 'granite4.1:3b' }
+          - { modele: 'gemma4:e2b' }
+          - { modele: 'bonsai-2:4b' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,4 +44,4 @@ jobs:
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          node scripts/mesure-vitesse.mjs ${{ matrix.quoi }} ${{ matrix.modele }}
+          node scripts/mesure-ordre.mjs ${{ matrix.modele }}
