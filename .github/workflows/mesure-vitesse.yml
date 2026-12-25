@@ -4,6 +4,7 @@ name: Mesure de vitesse
 on:
   push:
     branches: ['claude/project-thread-79h6s3']
+    paths: ['scripts/mesure-ordre.mjs']
 permissions:
   contents: read
 concurrency:
