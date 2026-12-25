@@ -43,15 +43,16 @@ jobs:
           node-version: 22
       - name: Mille personnes, l'examen, les rappels et la lecture des papiers
         run: |
-          mkdir r
-          node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}1" --silencieux --resultat r/foule.sans.0.json &
-          node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}2" --silencieux --resultat r/foule.sans.1.json &
-          node eval/foule/foule.mjs --ecrites --silencieux --resultat r/examen.sans.0.json &
-          node eval/foule/foule.mjs --ecrites eval/foule/questions-neuves.json --silencieux --resultat r/examen.sans.1.json &
-          node eval/rappels/rappels.mjs --resultat r/rappels.sans.0.json &
-          node eval/gardes/gardes.mjs --resultat r/gardes.sans.0.json &
-          node eval/documents/documents.mjs --nombre 60 --graine "$GRAINE" --resultat r/documents.sans.0.json &
-          wait
+          mkdir r; rates=0; travaux=()
+          node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}1" --silencieux --resultat r/foule.sans.0.json & travaux+=($!)
+          node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}2" --silencieux --resultat r/foule.sans.1.json & travaux+=($!)
+          node eval/foule/foule.mjs --ecrites --silencieux --resultat r/examen.sans.0.json & travaux+=($!)
+          node eval/foule/foule.mjs --ecrites eval/foule/questions-neuves.json --silencieux --resultat r/examen.sans.1.json & travaux+=($!)
+          node eval/rappels/rappels.mjs --resultat r/rappels.sans.0.json & travaux+=($!)
+          node eval/gardes/gardes.mjs --resultat r/gardes.sans.0.json & travaux+=($!)
+          node eval/documents/documents.mjs --nombre 60 --graine "$GRAINE" --resultat r/documents.sans.0.json & travaux+=($!)
+          for t in "${travaux[@]}"; do wait "$t" || rates=$((rates + 1)); done
+          if [ "$rates" -gt 0 ]; then echo "::error::$rates essai(s) arrêté(s) avant la fin : le rapport ne montre que les autres."; exit 1; fi
       - &garder
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         if: always()
