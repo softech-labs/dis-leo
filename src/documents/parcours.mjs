@@ -119,10 +119,10 @@ export async function traiter(message, { jointes = [], id, S, sansCartes = false
   const t = String(message || '').replace(/[ \t\u00a0]{2,}/g, ' ').trim();
   if (sansCartes || navigateur) return null;
   // « Je retiens ? » : un clic sur la carte, revoir ou oublier ce qui est retenu (retenir.mjs).
-  if (!jointes.length) { const x = Retenir.repondreClic(t, { id, S }) || Retenir.voirOuOublier(t); if (x) return x; }
+  if (!jointes.length) { const x = await Retenir.repondreClic(t, { id, S, relire: a => relirePapier(a, deps) }) || Retenir.voirOuOublier(t); if (x) return x; }
   if (jointes.length) {
     const docs = jointes.filter(p => lisible(p.nom));
-    if (docs.length === 1 && jointes.length === 1 && Retenir.veutRetenir(t)) { const x = await retenirCeci(docs[0], { id, S }); if (x) return x; }
+    if (docs.length === 1 && jointes.length === 1 && Retenir.veutRetenir(t)) { const x = await retenirCeci(docs[0], { id, S, deps }); if (x) return x; }
     if (AUTRE_ACTION.test(t)) return null;
     // Un format cousin que Léo ne lit pas encore : dire quoi faire, au lieu de proposer seulement de le ranger.
     if (!docs.length) { const l = jointes.filter(p => COUSINS.test(p.nom)); return l.length === jointes.length ? { texte: `Je ne sais pas encore lire ${l.map(p => `« ${p.nom} »`).join(', ')}. ${/\.(?:heic|heif|tiff?|avif)$/i.test(l[0].nom) ? 'Enregistre l’image en JPEG ou en PNG, puis redonne-la-moi.' : CONVERTIR}`, humeur: 'question' } : null; }
@@ -141,8 +141,8 @@ export async function traiter(message, { jointes = [], id, S, sansCartes = false
   if (!e && t.length < 90 && SANS_DOC.test(t) && !(id && dernierLion(S, id)?.artefact)) return { texte: 'Quel document ? Joins-le avec le trombone, ou donne-moi son nom.', humeur: 'question' };
   if (e) {
     const dernier = dernierLion(S, id);
-    if (dernier?.prive && e.refs.length === 1 && Retenir.veutRetenir(t)) { const x = await retenirCeci(e.refs[0], { id, S }); if (x) return x; }
-    if (new RegExp(`^${FERMER}[.!]*$|^ferme (?:ce|le|les|ces) (?:document|fichier)s?[.!]*$`, 'i').test(t)) { S.majConversation(id, { document: null }); return { texte: 'C’est fait : on ne parle plus de ce document.', humeur: 'content', documentsOuverts: [] }; }
+    if (dernier?.prive && e.refs.length === 1 && !(e.attente && e.demandeAccord) && Retenir.veutRetenir(t)) { const x = await retenirCeci(e.refs[0], { id, S, deps }); if (x) return x; }
+    if (new RegExp(`^${FERMER}[.!]*$|^ferme (?:ce|le|les|ces) (?:document|fichier)s?[.!]*$`, 'i').test(t)) { S.majConversation(id, { document: null, aRetenir: null }); return { texte: 'C’est fait : on ne parle plus de ce document.', humeur: 'content', documentsOuverts: [] }; }
     // Envoyer des morceaux du document en ligne : ton oui passe par le bouton de CETTE question (il porte son code).
     // Un « oui » tapé peut répondre à autre chose : Léo remontre la question. « non » tapé suffit pour ne rien envoyer.
     const attend = e.attente && e.demandeAccord, bouton = ACCORD.exec(t);
@@ -243,13 +243,15 @@ async function lancer({ refs, question, avant = '', id, S, deps, accord = null, 
   if (id && neufs.length) S.majConversation(id, { document: { refs: neufs, question: estGlobale(question) && !question ? '' : question, accords: Object.fromEntries(Object.entries(accords).slice(-12)), dits: r.lecture ? [...new Set([...dits, ...documents.map(d => d.cle)])].slice(-12) : [...dits], attente: attente ? { ...attente, code, ...(pose ? { formulaire: reste.formulaire } : {}) } : null, demandeAccord: pose, sansPc: !!r.sansPc, quand: Date.now() } });
   // Un papier vient d'être expliqué en entier : Léo propose d'en garder l'utile. Rien n'est gardé sans un clic.
   let souvenir = null;
-  if (id && refs.length === 1 && neufs.length === 1 && r.lecture && !attente && !r.suite && (!question || estGlobale(question))) try { const p = await (deps.papier || papierDe)(refs[0]); souvenir = p && Retenir.proposer(p, { id, S }); } catch { /* sans la carte, la réponse reste bonne */ }
+  if (id && refs.length === 1 && neufs.length === 1 && r.lecture && !attente && !r.suite && (!question || estGlobale(question))) try { const p = await papierDe(refs[0]); souvenir = p && Retenir.proposer(p, { id, S }); } catch { /* sans la carte, la réponse reste bonne */ }
   return { ...reste, ...(souvenir ? { souvenir } : {}), prive: true, documentsOuverts: neufs.map(x => ({ nom: x.nom })) };
 }
 
 // « Retiens ce document » : la même carte, demandée avec des mots.
-async function retenirCeci(ref, { id, S }) {
-  let p = null; try { p = await papierDe(ref); } catch { return null; }
+// Un fichier du PC : le droit de le lire est revérifié, comme pour une question.
+async function relirePapier(ref, deps) { if (!ref.id) (deps.fichiers || await import('../fichiers.mjs')).autorise(ref.chemin); return papierDe(ref); }
+async function retenirCeci(ref, { id, S, deps }) {
+  let p = null; try { p = await relirePapier(ref, deps); } catch { return null; }
   const souvenir = p && Retenir.proposer(p, { id, S, demande: true });
   return souvenir ? { texte: `D’accord. Qu’est-ce que je garde de « ${ref.nom} » ?`, souvenir, humeur: 'question', prive: true } : null;
 }

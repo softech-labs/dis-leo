@@ -310,9 +310,10 @@ function couverture(d, l) {
 // Renvoie la réponse du chat : { texte, extraits, lecture, choix, formulaire?, prive: true, attente?: {…} }.
 // Le papier seul, pour la carte « Je retiens ? » (retenir.mjs) : sa fiche et ses lignes, sans cerveau.
 export async function papierDe(ref) {
-  const d = await lireDocument(ref.chemin, { nom: ref.nom }), blocs = lesSiens(d).slice(0, 40).map(p => ({ texte: p.texte, lieu: p.lieu }));
+  const d = await lireDocument(ref.chemin, { nom: ref.nom }); if (!aDuTexte(d) && d.attente.length) await lireLesImages(d); // Léo a redémarré depuis : le scan est relu
+  const blocs = lesSiens(d).slice(0, 40).map(p => ({ texte: p.texte, lieu: p.lieu }));
   // La clé vient du texte : le même papier redonné plus tard (autre nom, autre dossier) est reconnu, sans rien garder de son contenu.
-  return blocs.length ? { ...ficheDe(blocs), blocs, nom: ref.nom, chemin: ref.chemin, cle: createHash('sha256').update(blocs.map(b => b.texte).join('\n')).digest('hex').slice(0, 24) } : null;
+  return blocs.length ? { ...ficheDe(blocs), blocs, nom: ref.nom, chemin: ref.chemin, id: ref.id, cle: createHash('sha256').update(blocs.map(b => b.texte).join('\n')).digest('hex').slice(0, 24) } : null;
 }
 export async function repondreDocuments({ refs, question = '', avant = '', accord = () => null, dejaDit = () => false, rediger, voir, cerveauDuPc, destinations, reessaie = false } = {}) {
   const ia = await import('../ia.mjs');

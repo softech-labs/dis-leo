@@ -4,7 +4,7 @@
 // Chaque papier garde son nom, son chemin et sa date, pour retrouver l'original. Tout est écrit par le code, sans cerveau.
 import { randomUUID } from 'node:crypto';
 import { lireJson, ecrireJson } from '../store.mjs';
-import { masquerSecrets } from '../memoire.mjs';
+import { masquer } from '../memoire.mjs';
 
 const FICHIER = 'papiers-retenus.json', MAX_LIGNES = 24, MAX_PAPIERS = 300;
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -12,30 +12,37 @@ const lire = () => { const x = lireJson(FICHIER, {}); return { papiers: Array.is
 export const papiers = () => lire().papiers;
 
 // ---------- Ce qui est décoché d'avance ----------
-const SANTE_SORTE = /analyses de santé|ordonnance/, PAIE_SORTE = /paie/;
 const mot = s => new RegExp(`(?<![\\p{L}])(?:${s})(?![\\p{L}])`, 'iu');
-const SANTE = mot('santé|m[ée]dic\\p{L}*|m[ée]decin|maladies?|malade|diagnostic|traitements?|vaccin\\p{L}*|allergi\\p{L}*|groupe sanguin|h[ôo]pital|clinique|chirurgi\\p{L}*|grossesse|enceinte|handicap\\p{L}*|invalidit[ée]|patiente?|arr[êe]t de travail|glyc[ée]mie|h[ée]moglobine|cholest[ée]rol|tension art[ée]rielle');
-const SALAIRE = mot('salaires?|salariale?|r[ée]mun[ée]r\\p{L}*|brut|net [àa] payer|net imposable|primes?|cotisations?|retenues?|indemnit[ée]s?|traitement mensuel|solde de tout compte');
-const IDENTITE = mot('passeport|cni|c\\.n\\.i\\.?|carte (?:nationale|d.identit[ée]|de s[ée]jour|vitale|consulaire)|titre de s[ée]jour|identit[ée]|s[ée]curit[ée] sociale|cnps|nas|nir|niu|contribuable|identifiant|matricule|permis|visa|num[ée]ro fiscal|iban|rib|compte bancaire|n[ée]e? (?:le|en|[àa])|date de naissance|lieu de naissance|naissance');
-export function sensible({ nom, valeur }, sorte) {
+const SANTE = mot('santé|m[ée]dic\\p{L}*|m[ée]decins?|maladies?|malade|diagnosti\\p{L}*|traitements?|vaccin\\p{L}*|allergi\\p{L}*|groupe(?: sanguin)?|rh[ée]sus|h[ôo]pital|hospitalis\\p{L}*|clinique|chirurgi\\p{L}*|op[ée]ration|grossesse|enceinte|accouchement|handicap\\p{L}*|invalidit[ée]|patiente?|atteinte? (?:de|d.)|arr[êe]t (?:de travail|maladie)|sympt[ôo]mes?|glyc[ée]mie|h[ée]moglobine|cholest[ée]rol|tension|paludisme|malaria|cancer|tumeur|diab[èe]te|diab[ée]tique|asthm\\p{L}*|typho[ïi]de|tuberculose|h[ée]patite|dr[ée]panocyt\\p{L}*|s[ée]ropositi\\p{L}*|s[ée]rologie|vih|sida|d[ée]pression|psy\\p{L}*|posologie|comprim[ée]s?|dose|sang');
+const SALAIRE = mot('salaires?|salariale?|r[ée]mun[ée]r\\p{L}*|appointements?|per[çc](?:oi|ev|u)\\p{L}*|brut|net [àa] payer|net imposable|primes?|cotisations?|retenues?|indemnit[ée]s?|gratification|solde de tout compte|salary|wage');
+const IDENTITE = mot('passe?port|cni|c\\.n\\.i\\.?|carte (?:nationale|d.identit[ée]|de s[ée]jour|vitale|consulaire|d.[ée]lecteur)|titre de s[ée]jour|r[ée]c[ée]piss[ée]|identit[ée]|s[ée]cu(?:rit[ée] sociale)?|cnps|nas|nir|niu|contribuable|matricule|permis|visa|num[ée]ro fiscal|n[ée]e? (?:le|en|[àa])|naissance|birth|nationalit[ée]|t[ée]l(?:[ée]phone)?|portable');
+const PRIVE = mot('religion|religieu\\p{L}*|confession|ethnie|tribu|syndicat|syndiqu[ée]e?|parti politique|orientation sexuelle|condamnation|casier judiciaire');
+const ARGENT = /\d\s?(?:F\s?CFA|FCFA|XAF|XOF|€|euros?|\$|dollars?|CAD|F(?![\p{L}]))/iu, TRAVAIL = /paie|de travail/, SOIN = /analyses de santé|ordonnance/;
+const serre = v => String(v).replace(/(?<=\d)[ \u00a0\u202f.-](?=\d)/g, '');
+// papierSante : le papier entier parle de santé (certificat médical…) : rien n'est coché d'avance.
+export const parleDeSante = (sorte, texte) => SOIN.test(sorte || '') || /certificat|attestation|lettre/.test(sorte || 'lettre') && /certificat m[ée]dical|m[ée]decin|patiente?(?![\p{L}])|atteinte? (?:de|d.)|hospitalis|arr[êe]t (?:maladie|de travail)/iu.test(texte);
+export function sensible({ nom, valeur }, sorte, papierSante = SOIN.test(sorte || '')) {
   const t = `${nom} ${valeur}`;
-  if (SANTE_SORTE.test(sorte || '') || SANTE.test(t)) return 'santé';
-  if (SALAIRE.test(t) || PAIE_SORTE.test(sorte || '') && /\d[\d \u00a0\u202f.,]{3,}/.test(valeur) && !/^(?:Période|Fait|Depuis|Date)/.test(nom)) return 'salaire';
-  if (IDENTITE.test(t) || /(?<![\d,.])(?:\p{Lu}{1,3}[ -]?)?\d{7,}(?![\d,.])/u.test(valeur)) return 'numéro personnel';
-  return null;
+  if (papierSante || SANTE.test(t)) return 'santé';
+  if (SALAIRE.test(t) || TRAVAIL.test(sorte || '') && ARGENT.test(valeur)) return 'salaire';
+  if (IDENTITE.test(t) || !ARGENT.test(valeur) && /\d{7,}/.test(serre(valeur))) return 'numéro ou détail personnel';
+  return PRIVE.test(t) ? 'vie privée' : null;
 }
+// Ce qui ouvre un compte n'est JAMAIS proposé, même décoché : mot de passe, code, clé, carte, compte en banque.
+const OUVRE = mot('mots? de passe|mdp|password|codes?(?! postal)|pin|puk|cvv|cvc|cryptogramme|expiration|expire|token|jeton|cl[ée]s?|key|identifiants?|login|phrase (?:secr[èe]te|de r[ée]cup[ée]ration)|secrets?|iban|rib|bic|swift|(?:n[°o]|num[ée]ro) de (?:compte|carte)|comptes?(?: bancaire)?|carte bancaire|wifi|wi-fi');
+const interdit = (nom, valeur) => { const e = `${nom} : ${valeur}`; return OUVRE.test(nom) || masquer(e) !== e || /\d{20,}/.test(serre(valeur)) || mot('iban|rib|mots? de passe|mdp|code (?:pin|secret|d.acc[èe]s)').test(valeur); };
 
 // ---------- Les lignes qu'on peut garder ----------
 const ESSENTIEL = new Set(['Type de document', 'Personne', 'Poste', 'Période', 'Depuis', 'Montant', 'Montants', 'À faire', 'Fait', 'Signé par']);
 const plat = t => String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
 // fiche : celle de fiche.mjs ; blocs : le texte du papier, pour les lignes « Nom : valeur » qu'elle n'a pas prises.
 export function lignesDe(fiche, blocs = []) {
-  const l = [], vus = [];
+  const l = [], vus = [], sante = parleDeSante(fiche.sorte, blocs.map(b => b.texte).join('\n').slice(0, 20_000));
   const poser = (nom, valeur, essentiel) => {
-    const entier = `${nom} : ${valeur}`; if (masquerSecrets(entier) !== entier) return; // mot de passe, code, carte, IBAN : jamais proposé
+    if (interdit(nom, valeur)) return;
     nom = court(nom, 50); valeur = court(valeur, 200); const p = plat(valeur);
-    if (!p || /^\W*$/.test(valeur) || vus.some(x => x === p || p.length > 5 && x.includes(p)) || l.length >= MAX_LIGNES) return;
-    vus.push(p); const s = sensible({ nom, valeur }, fiche.sorte); l.push({ nom, valeur, essentiel, ...(s ? { sensible: s } : {}) });
+    if (!p || vus.some(x => x === p || p.length > 5 && x.includes(p)) || l.length >= MAX_LIGNES) return;
+    vus.push(p); const s = sensible({ nom, valeur }, fiche.sorte, sante); l.push({ nom, valeur, essentiel, ...(s ? { sensible: s } : {}) });
   };
   if (fiche.sorte) poser('Type de document', fiche.sorte.replace(/^une? /, ''), true);
   for (const c of fiche.champs) for (const v of [].concat(c.valeur)) {
@@ -43,7 +50,8 @@ export function lignesDe(fiche, blocs = []) {
     m ? poser(m[1], m[2].replace(/\s*\|\s*/g, ', '), true) : poser(c.nom, String(v).replace(/\s*\|\s*/g, ', '), ESSENTIEL.has(c.nom));
   }
   for (const b of blocs) for (const x of String(b.texte).split('\n')) {
-    const m = /^\s*[-•]?\s*(\p{L}[^:|\n\d]{2,38}?)\s*:\s*(\S[^|\n]{1,140})$/u.exec(x); if (m && m[1].split(/\s+/).length <= 5) poser(m[1], m[2], false);
+    if (x.length > 200) continue;
+    const m = /^\s*[-•]?\s*(\p{L}[^:|\n\d]{2,38}?)\s*:\s*(\S[^|\n]{0,140})$/u.exec(x); if (m && m[1].split(/\s+/).length <= 5) poser(m[1], m[2], false);
   }
   return l;
 }
@@ -51,41 +59,46 @@ export function lignesDe(fiche, blocs = []) {
 // ---------- La carte ----------
 const PAS_A_TOI = /météo/; // rien à garder : ça change chaque jour
 const CODE = '[a-f0-9]{6}', CLIC = new RegExp(`^\\s*retenir (${CODE}) : (tout|essentiel|cette fois|non|rien|garder ?([\\d, ]*))\\s*$`, 'i');
-export const estClic = t => CLIC.test(t);
 const nomme = p => `« ${court(p.nom, 60)} »`;
 // papier : { sorte, champs, blocs, nom, chemin, cle } → la carte à montrer, ou null (déjà répondu, ou pas un papier dont on garde des faits).
+// Dans la discussion, Léo ne note que QUEL papier attend une réponse : aucun de ses mots avant ton clic.
 export function proposer(papier, { id, S, demande = false }) {
   if (!id || !papier?.cle) return null;
-  const { papiers: l, non } = lire();
-  if (!demande && (l.some(p => p.cle === papier.cle) || non.includes(papier.cle) || !papier.sorte || PAS_A_TOI.test(papier.sorte))) return null;
+  const { papiers: l, non } = lire(), c = S.conversation(id), avant = c.aRetenir?.cle === papier.cle ? c.aRetenir : null;
+  if (!demande && (l.some(p => p.cle === papier.cle) || non.includes(papier.cle) || c.pasRetenir?.includes(papier.cle) || !papier.sorte || PAS_A_TOI.test(papier.sorte))) return null;
   const lignes = lignesDe(papier, papier.blocs); if (!lignes.length || !demande && lignes.length < 3) return null;
-  const date = papier.champs.find(c => c.nom === 'Fait')?.valeur.replace(/^.*, le /, '') || '', code = randomUUID().slice(0, 6);
-  S.majConversation(id, { aRetenir: { code, nom: papier.nom, chemin: papier.chemin, cle: papier.cle, sorte: papier.sorte, date, lignes } });
+  const code = avant?.code || randomUUID().slice(0, 6);
+  S.majConversation(id, { aRetenir: { code, nom: papier.nom, chemin: papier.chemin, cle: papier.cle, ...(papier.id ? { id: papier.id } : {}) } });
   return { question: `Je retiens ${nomme(papier)} ? Tu verras la liste avant, et tout reste sur ton PC.`, autre: false, choix: [
     { label: 'Tout', valeur: `retenir ${code} : tout` }, { label: 'Seulement l’essentiel', valeur: `retenir ${code} : essentiel` },
     { label: 'Juste cette fois', valeur: `retenir ${code} : cette fois` }, { label: 'Non', valeur: `retenir ${code} : non` }] };
 }
-const LISTE = 'Pour revoir la liste : « montre mes papiers retenus ».';
-const POURQUOI = { santé: 'santé', salaire: 'salaire', 'numéro personnel': 'numéro ou date personnels' };
-// Un clic sur la carte. Un vieux bouton (une autre carte est passée depuis) ne garde jamais rien.
-export function repondreClic(t, { id, S }) {
-  const m = CLIC.exec(t), a = id ? S.conversation(id).aRetenir : null; if (!m) return null;
-  if (!a || a.code !== m[1].toLowerCase()) return { texte: 'Ce bouton parlait d’un autre document : je n’ai rien gardé.', humeur: 'question', prive: true };
-  const quoi = m[2].toLowerCase(), fermer = () => S.majConversation(id, { aRetenir: null });
-  if (quoi === 'cette fois') { fermer(); return { texte: `D’accord. On peut encore parler de ${nomme(a)} dans cette discussion, mais je n’en garde rien dans ma mémoire.`, humeur: 'content', prive: true }; }
-  if (quoi === 'rien') { fermer(); return { texte: 'D’accord, je n’ai rien gardé.', humeur: 'content', prive: true }; }
-  if (quoi === 'non') { fermer(); const x = lire(); ecrireJson(FICHIER, { ...x, non: [...new Set([a.cle, ...x.non])].slice(0, 500) }); return { texte: `D’accord, je n’ai rien gardé, et je ne te le redemanderai pas pour ${nomme(a)}.`, humeur: 'content', prive: true }; }
+const dit = (texte, humeur = 'content') => ({ texte, humeur, prive: true });
+// Un clic sur la carte. Un vieux bouton ne change jamais rien. relire(a) : le papier, relu sur le PC au moment du clic.
+export async function repondreClic(t, { id, S, relire }) {
+  const m = CLIC.exec(t); if (!m) return null;
+  const c = id ? S.conversation(id) : {}, a = c.aRetenir;
+  if (!a || a.code !== m[1].toLowerCase()) return dit('Ce bouton n’est plus valable : je n’ai rien changé à ce que j’ai en mémoire.', 'question');
+  const quoi = m[2].toLowerCase(), fermer = () => S.majConversation(id, { aRetenir: null, pasRetenir: [...new Set([a.cle, ...(c.pasRetenir || [])])].slice(0, 20) });
+  if (quoi === 'cette fois') { fermer(); return dit(`D’accord. On peut encore parler de ${nomme(a)} dans cette discussion, mais je n’en garde rien dans ma mémoire.`); }
+  if (quoi === 'rien') { fermer(); return dit('D’accord, je n’ai rien gardé.'); }
+  if (quoi === 'non') { fermer(); const x = lire(); ecrireJson(FICHIER, { ...x, non: [...new Set([a.cle, ...x.non])].slice(0, 500) }); return dit(`D’accord, je n’ai rien gardé, et je ne te le redemanderai pas pour ${nomme(a)}.`); }
+  let papier = null; try { papier = await relire(a); } catch { /* fichier parti ou fermé */ }
+  if (papier?.cle !== a.cle) { S.majConversation(id, { aRetenir: null }); return dit(`Je n’arrive pas à relire ${nomme(a)} comme la première fois (il a changé ou bougé) : je n’ai rien gardé. Redonne-le-moi et dis « retiens ce document ».`, 'question'); }
+  const lignes = lignesDe(papier, papier.blocs).map((x, i) => ({ ...x, n: i + 1 }));
   if (quoi === 'tout' || quoi === 'essentiel') {
-    const l = a.lignes.map((x, i) => ({ ...x, n: i + 1 })).filter(x => quoi === 'tout' || x.essentiel), caches = l.some(x => x.sensible);
-    return { texte: `Voici ce que je garderais de ${nomme(a)}. Décoche ce que tu ne veux pas.${caches ? ' Salaire, santé et numéros personnels sont décochés : coche-les seulement si tu le veux.' : ''}`, humeur: 'question', prive: true,
-      souvenir: { question: 'Ce que je retiens', autre: false, choix: [], cases: l.map(x => ({ n: x.n, nom: x.nom, valeur: x.valeur, coche: !x.sensible, ...(x.sensible ? { note: POURQUOI[x.sensible] } : {}) })), garder: `retenir ${a.code} : garder {}`, rien: `retenir ${a.code} : rien` } };
+    const l = lignes.filter(x => quoi === 'tout' || x.essentiel), caches = l.some(x => x.sensible);
+    if (!l.length) return dit('Je n’ai rien trouvé d’essentiel à garder. Appuie sur « Tout » pour voir les autres lignes.', 'question');
+    return { ...dit(`Voici ce que je garderais de ${nomme(a)}. Décoche ce que tu ne veux pas.${caches ? ' Salaire, santé et détails personnels sont décochés : coche-les seulement si tu le veux.' : ''}`, 'question'),
+      souvenir: { question: 'Ce que je retiens', autre: false, choix: [], cases: l.map(x => ({ n: x.n, nom: x.nom, valeur: x.valeur, coche: !x.sensible, ...(x.sensible ? { note: x.sensible } : {}) })), garder: `retenir ${a.code} : garder {}`, rien: `retenir ${a.code} : rien` } };
   }
-  const voulus = new Set((m[3].match(/\d+/g) || []).map(Number)), faits = a.lignes.filter((x, i) => voulus.has(i + 1)).map(({ nom, valeur }) => ({ nom, valeur }));
-  if (!faits.length) return { texte: 'Aucune ligne n’est cochée : je n’ai rien gardé.', humeur: 'question', prive: true };
-  const x = lire(), p = { id: randomUUID().slice(0, 8), nom: a.nom, chemin: a.chemin, cle: a.cle, ...(faits.some(f => f.nom === 'Type de document') ? { sorte: a.sorte } : {}), ...(faits.some(f => f.nom === 'Fait') && a.date ? { date: a.date } : {}), retenuLe: new Date().toISOString(), faits };
-  if (x.papiers.length >= MAX_PAPIERS && !x.papiers.some(y => y.cle === a.cle)) return { texte: `J’ai déjà ${MAX_PAPIERS} papiers en mémoire : je n’ai rien gardé. Fais un peu de place avec « montre mes papiers retenus ».`, humeur: 'question', prive: true };
+  const voulus = new Set((m[3].match(/\d+/g) || []).map(Number)), faits = lignes.filter(x => voulus.has(x.n)).map(({ nom, valeur }) => ({ nom, valeur })), a1 = n => faits.some(f => f.nom === n);
+  if (!faits.length) return dit('Aucune ligne n’est cochée : je n’ai rien gardé.', 'question');
+  const x = lire(), date = papier.champs.find(y => y.nom === 'Fait')?.valeur.replace(/^.*, le /, '');
+  if (x.papiers.length >= MAX_PAPIERS && !x.papiers.some(y => y.cle === a.cle)) return dit(`J’ai déjà ${MAX_PAPIERS} papiers en mémoire : je n’ai rien gardé. Fais un peu de place avec « montre mes papiers retenus ».`, 'question');
+  const p = { id: randomUUID().slice(0, 8), nom: a.nom, chemin: a.chemin, cle: a.cle, ...(a1('Type de document') ? { sorte: papier.sorte } : {}), ...(a1('Fait') && date ? { date } : {}), retenuLe: new Date().toISOString(), faits };
   ecrireJson(FICHIER, { papiers: [p, ...x.papiers.filter(y => y.cle !== a.cle)], non: x.non.filter(y => y !== a.cle) }); fermer();
-  return { texte: `C’est retenu : ${faits.length} ligne${faits.length > 1 ? 's' : ''} de ${nomme(p)}, sur ton PC seulement.\n${LISTE}`, humeur: 'joie', prive: true };
+  return dit(`C’est retenu : ${faits.length} ligne${faits.length > 1 ? 's' : ''} de ${nomme(p)}, sur ton PC seulement.\nPour revoir la liste : « montre mes papiers retenus ».`, 'joie');
 }
 
 // ---------- Revoir et oublier ----------
@@ -102,4 +115,4 @@ export function voirOuOublier(t) {
   return { texte: `C’est oublié : je n’ai plus rien de ${nomme(p)} en mémoire. Le fichier lui-même n’a pas bougé.`, humeur: 'content', prive: true };
 }
 // « Retiens ce document » dit avec des mots, quand un document est ouvert.
-export const veutRetenir = t => /^\s*(?:retiens|garde|m[ée]morise|souviens[- ]toi de|n.oublie pas)(?:[- ]le)?\s*(?:ceci|[çc]a|cela|ce (?:document|fichier|papier)|(?:tout )?[çc]a|en m[ée]moire|dans ta m[ée]moire|ce (?:document|papier) (?:en|dans ta) m[ée]moire)?\s*[.!]*\s*$/i.test(t);
+export const veutRetenir = t => { t = String(t || ''); return t.length < 80 && /^(?:retiens|garde|m[ée]morise|souviens[- ]toi de|n.oublie pas)(?:[- ]le)?(?: (?:ceci|cela|(?:tout )?[çc]a|ce (?:document|fichier|papier)))?(?: (?:en|dans ta) m[ée]moire)? ?[.!]*$/i.test(t.trim().replace(/\s+/g, ' ')); };

@@ -22,6 +22,7 @@ test('Après l’explication d’un papier : la carte et ses quatre choix, et ri
   const id = S.creer().id, r = await dit(id, CLES, joindre('bulletin-paie.pdf'));
   assert.deepEqual(r.souvenir.choix.map(c => c.label), ['Tout', 'Seulement l’essentiel', 'Juste cette fois', 'Non']);
   assert.match(r.souvenir.question, /tout reste sur ton PC/); assert.deepEqual(garde().papiers, []);
+  const session = () => readFileSync(join(ETAT, 'sessions', id + '.json'), 'utf8'); assert.doesNotMatch(session(), /Mireille|144 000/, 'aucun mot du papier avant le clic');
   const l = await dit(id, clic(r, 'Tout')); assert.deepEqual(garde().papiers, [], 'la liste est montrée avant de garder');
   const cases = l.souvenir.cases, c = n => cases.find(x => x.nom === n);
   assert.deepEqual([c('Net à payer').coche, c('Net à payer').note, c('Total des retenues').coche], [false, 'salaire', false]);
@@ -45,8 +46,9 @@ test('Seulement l’essentiel, puis revoir et oublier ; la date du papier est ga
 });
 
 test('« Non » n’est plus redemandé, même si le papier revient sous un autre nom ; « Juste cette fois » ne garde rien', async () => {
-  const id = S.creer().id, avant = garde().papiers.length;
+  let id = S.creer().id; const avant = garde().papiers.length;
   const r = await dit(id, clic(await dit(id, CLES, joindre('bulletin-scolaire.pdf')), 'Juste cette fois')); assert.match(r.texte, /je n’en garde rien/); assert.deepEqual(garde().non, []);
+  id = S.creer().id; // une autre discussion : Léo peut redemander
   assert.match((await dit(id, clic(await dit(id, CLES, joindre('bulletin-scolaire.pdf')), 'Non'))).texte, /je n’ai rien gardé/);
   const copie = join(ETAT, 'autre-nom.pdf'); copyFileSync(join(DOCS, 'bulletin-scolaire.pdf'), copie);
   assert.equal((await dit(id, CLES, joindre('autre-nom.pdf', copie))).souvenir, undefined); assert.equal(garde().papiers.length, avant);
@@ -59,10 +61,12 @@ test('Santé, salaire, numéros personnels : décochés ; un vieux bouton et une
   const id = S.creer().id, r = await dit(id, CLES, joindre('analyses.pdf')), vieux = clic(r, 'Tout'), l = await dit(id, vieux);
   assert.ok(l.souvenir.cases.length > 2 && l.souvenir.cases.every(x => !x.coche && x.note === 'santé')); const avant = JSON.stringify(garde());
   assert.match((await dit(id, l.souvenir.garder.replace('{}', ''))).texte, /je n’ai rien gardé/);
-  await dit(id, CLES, joindre('contrat.pdf')); assert.match((await dit(id, l.souvenir.garder.replace('{}', '1,2,3'))).texte, /un autre document : je n’ai rien gardé/); assert.equal(JSON.stringify(garde()), avant);
-  for (const [nom, valeur, s] of [['N° de passeport', 'O1234567', 'numéro personnel'], ['Matricule', 'A-42', 'numéro personnel'], ['Date de naissance', '9 mai 1994', 'numéro personnel'], ['Référence', '100200300', 'numéro personnel'], ['Rémunération', '300 000 FCFA', 'salaire'], ['Motif', 'arrêt de travail', 'santé'],
+  await dit(id, CLES, joindre('contrat.pdf')); assert.match((await dit(id, l.souvenir.garder.replace('{}', '1,2,3'))).texte, /n’est plus valable : je n’ai rien changé/); assert.equal(JSON.stringify(garde()), avant);
+  for (const [nom, valeur, s] of [['N° de passeport', 'O1234567', 'numéro ou détail personnel'], ['Matricule', 'A-42', 'numéro ou détail personnel'], ['Date de naissance', '9 mai 1994', 'numéro ou détail personnel'], ['Référence', '100200300', 'numéro ou détail personnel'], ['Rémunération', '300 000 FCFA', 'salaire'], ['Motif', 'arrêt de travail', 'santé'], ['Motif', 'paludisme grave', 'santé'], ['Tension', '14/9', 'santé'], ['Groupe', 'O+', 'santé'], ['Passport No', '12 AB 34567', 'numéro ou détail personnel'], ['N° sécu', '1 94 05 75 123 456 78', 'numéro ou détail personnel'], ['Contact', '6 99 00 11 22', 'numéro ou détail personnel'], ['Religion', 'aucune', 'vie privée'], ['Achat', '1 500 000 FCFA', null],
     ['Loyer', '185 000 FCFA', null], ['Poste', 'Responsable des serres', null], ['Période', 'du 4 mars 2024 au 30 septembre 2026', null]]) assert.equal(T.sensible({ nom, valeur }, null), s, nom);
-  const f = T.lignesDe({ sorte: 'un contrat', champs: [] }, [{ texte: 'Carte : 4539 1488 0343 6467\nMot de passe : Soleil99!\nVille : Yaoundé' }]).map(x => x.valeur).join(' '); assert.doesNotMatch(f, /4539|Soleil/); assert.match(f, /Yaoundé/);
+  assert.equal(T.sensible({ nom: 'Montant', valeur: 'Il recevra 300 000 FCFA par mois.' }, 'un contrat de travail'), 'salaire');
+  const medical = T.lignesDe({ sorte: 'un certificat', champs: [{ nom: 'Personne', valeur: 'Awa Test' }] }, [{ texte: 'Certificat médical\nVille : Yaoundé' }]); assert.ok(medical.length === 3 && medical.every(x => x.sensible === 'santé'));
+  const f = T.lignesDe({ sorte: 'un contrat', champs: [] }, [{ texte: 'Carte : 4539 1488 0343 6467\nMot de passe : Soleil99!\nCode wifi : Soleil99\nIdentifiants : jean / Soleil99!\nCode Orange Money : 45391\nToken : 4539abc\nCryptogramme : 453\nExpiration : 09/27 4539\nClé API : 4539x\nRIB : 10005 00012 45391234567 23\nVirement : 10005 00012 45391234567 23\nVille : Yaoundé' }]).map(x => x.valeur).join(' '); assert.doesNotMatch(f, /453|Soleil/); assert.match(f, /Yaoundé/);
 });
 
 test('Pas de carte pour un article, une météo, une question précise ou deux documents ; « retiens ça » ouvre la carte', async () => {
@@ -77,4 +81,19 @@ test('Pas de carte pour un article, une météo, une question précise ou deux d
 
 test('Ce qui est retenu d’un papier n’entre jamais dans ce que Léo donne à un cerveau', () => {
   assert.ok(garde().papiers.length); const t = M.contexte('Mireille Tamo bulletin de paie congés restants') + M.texteLecons() + JSON.stringify(M.conversations()); assert.doesNotMatch(t, /Mireille|vendeuse/);
+});
+
+test('Dans le vrai chat : « retiens ce document » ouvre la carte, jamais une leçon ; un « non » à l’envoi en ligne reste un non', async () => {
+  const D = await import('../src/discussion.mjs'), id = S.creer().id, lecons = () => M.lecons().length, avant = lecons();
+  await dit(id, 'quel est le loyer ?', joindre('contrat.pdf'));
+  const r = await D.repondre('retiens ce document', { session: id }); assert.equal(r.souvenir?.choix.length, 4, r.texte); assert.equal(lecons(), avant);
+  S.majConversation(id, { document: { ...S.conversation(id).document, attente: { question: 'q', code: 'abcdef' }, demandeAccord: true } }); S.ajouter(id, 'lion', 'J’envoie en ligne ?', { prive: true });
+  assert.equal((await P.traiter('garde-le', { id, S, deps: { repondre } })).souvenir, undefined);
+  const t0 = Date.now(); T.veutRetenir('garde' + '\n'.repeat(7000) + 'x'); assert.ok(Date.now() - t0 < 200);
+});
+
+test('Après « Juste cette fois », plus de carte dans cette discussion ; un papier disparu avant le clic ne garde rien', async () => {
+  const id = S.creer().id; await dit(id, clic(await dit(id, CLES, joindre('facture.jpg')), 'Juste cette fois')); assert.equal((await dit(id, 'Résume ce document')).souvenir, undefined);
+  const { rmSync } = await import('node:fs'), f = join(ETAT, 'bail.pdf'); copyFileSync(join(DOCS, 'contrat.pdf'), f); const b = clic(await dit(id, CLES, joindre('bail.pdf', f)), 'Tout'), n = garde().papiers.length; rmSync(f);
+  assert.match((await dit(id, b)).texte, /je n’ai rien gardé/); assert.equal(garde().papiers.length, n);
 });
