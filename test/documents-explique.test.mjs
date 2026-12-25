@@ -1,0 +1,111 @@
+// « Lis, comprends et explique-moi les points clés » : pour chaque sorte de document, avec un faux Ollama (aucun réseau).
+// L'attestation, les bulletins et l'article de test/documents sont inventés (fabriquer.py).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const DOCS = join(dirname(fileURLToPath(import.meta.url)), 'documents'), ETAT = mkdtempSync(join(tmpdir(), 'leo-explique-'));
+process.env.DISLEO_DIR = ETAT; process.env.MANDAT_DIR = ETAT; process.env.MANDAT_RESEAU = 'bonne'; delete process.env.OLLAMA_HOST;
+const regler = ia => writeFileSync(join(ETAT, 'config.json'), JSON.stringify({ ia: { fournisseur: 'auto', ...ia } })); regler({});
+const L = await import('../src/documents/lecture.mjs'), F = await import('../src/documents/fiche.mjs'), E = await import('../src/documents/ecrire.mjs'), R = await import('../src/documents/repondre.mjs'), { avecFlux } = await import('../src/flux.mjs'), J = await import('../src/journal.mjs');
+const { passages } = await import('../src/documents/passages.mjs');
+const doc = async n => { const d = await L.lireDocument(join(DOCS, n)); return d.attente.length ? L.lireLesImages(d) : d; };
+const fiche = async n => F.ficheDe(passages(await doc(n)).filter(p => !p.calculs)), champ = (f, n) => f.champs.find(c => c.nom === n)?.valeur;
+
+// Le faux Ollama : il écrit ses cases petit bout par petit bout, comme le vrai. « ecrit » : la réponse ; « casse » : il meurt après n bouts.
+const LOCAL = { url: 'http://127.0.0.1:11434/v1', modele: 'qwen3:4b', nom: 'Ollama (sur ton PC)', enLigne: false };
+let appels = [], ollama = () => ({}); const vrai = globalThis.fetch;
+globalThis.fetch = async (u, o = {}) => {
+  u = String(u); if (!/^http:\/\/127\.0\.0\.1:11434\/api\/(?:generate|chat)$/.test(u)) throw new TypeError('fetch failed');
+  const corps = JSON.parse(o.body); appels.push({ u, corps, dit: corps.prompt || corps.messages.map(m => m.content).join('\n') });
+  const r = ollama(appels.at(-1), appels.length); if (r.statut) return new Response('{"error":"non"}', { status: r.statut });
+  const t = typeof r.ecrit === 'string' ? r.ecrit : JSON.stringify(r.ecrit), bouts = t.match(/[\s\S]{1,7}/g) || [], enc = new TextEncoder(); let i = 0;
+  return new Response(new ReadableStream({ pull(c) { if (r.casse !== undefined && i >= r.casse) return c.error(new Error('coupé')); if (i < bouts.length) return c.enqueue(enc.encode(JSON.stringify(corps.prompt ? { response: bouts[i++] } : { message: { content: bouts[i++] } }) + '\n')); c.enqueue(enc.encode(JSON.stringify({ done: true, done_reason: r.fin || 'stop' }) + '\n')); c.close(); } }));
+};
+test.after(() => { globalThis.fetch = vrai; });
+const CLES = 'lis le document, comprends-le et explique-moi les points clés par ordre d’importance';
+async function demander(nom, question = CLES, { modele = 'qwen3:4b', services = [] } = {}) {
+  appels = []; const vu = []; const r = await avecFlux({ surMorceau: t => vu.push(t), surEfface: () => vu.push('<EFFACE>') }, () => R.repondreDocuments({ refs: [{ chemin: join(DOCS, nom), nom }], question, cerveauDuPc: async () => ({ local: { ...LOCAL, modele }, souci: null, ouvert: false }), destinations: async () => services }));
+  return { ...r, vu };
+}
+const POINTS = { document: 'Une attestation de travail de la Pépinière Les Trois Calaos.', points: [{ titre: 'Le poste', explication: 'Ibrahim Fouda Nkolo était responsable des serres. Il s’occupait aussi de l’arrosage.', passage: 1 }, { titre: 'Les dates', explication: 'Il a travaillé du 4 mars 2024 au 30 septembre 2026.', passage: 1 }, { titre: 'Son sérieux', explication: 'La directrice dit qu’il est ponctuel.', passage: 2 }], a_verifier: 'Rien.' };
+
+test('Toutes les sortes de fichiers se lisent : vieux Word et PowerPoint, LibreOffice, RTF, EPUB, page web', async () => {
+  for (const [n, sorte] of [['jardin.doc', 'Word'], ['jardin.odt', 'LibreOffice'], ['jardin.rtf', 'RTF'], ['jardin.epub', 'livre EPUB'], ['jardin.html', 'page web']]) {
+    const d = await doc(n), t = d.unites.flatMap(u => u.paragraphes.map(p => p.texte)).join('\n');
+    assert.equal(d.formatNom, sorte, n); assert.match(t, /L’adhésion coûte 12 000 FCFA par an/, n); assert.match(t, /Motoculteur \| 6 000 FCFA/, n); assert.match(t, /20 m²/, n);
+    assert.deepEqual(d.unites.map(u => u.lieu), ['début du document', '« Article 1 – Adhésion »', '« Article 2 – Parcelles »', '« Article 3 – Eau »'], n); assert.doesNotMatch(t, /[<>{}\\]|\x07/, n);
+  }
+  for (const n of ['fete.ppt', 'fete.odp']) { const d = await doc(n); assert.equal(d.total, 3, n); assert.deepEqual(d.unites.map(u => u.titre), ['Fête du quartier', 'Budget', 'Équipe'], n); assert.match(d.unites[1].paragraphes.map(p => p.texte).join(' '), /850 000 FCFA/); }
+  assert.match((await doc('ancien.doc')).unites[0].paragraphes[0].texte, /12 avril 2027 à 9 h 30/);
+});
+
+test('Fichiers piégés ou coupés dans ces formats : une raison claire, jamais un plantage', async () => {
+  for (const [n, k] of [['jardin.doc', 9000], ['fete.ppt', 20000], ['jardin.odt', 9000], ['jardin.epub', 2000]]) { const f = join(ETAT, n); writeFileSync(f, readFileSync(join(DOCS, n)).subarray(0, k)); await assert.rejects(L.lireDocument(f), e => e.name === 'ErreurDocument', n); }
+  const { lignesHtml, lireRtf } = await import('../src/documents/autres.mjs');
+  assert.deepEqual(lignesHtml('<p>Bonjour<script>alert("<p>non</p>")</script> &eacute;t&eacute; <b>vert</b></p><!-- caché --><li>un</li>').map(x => x.texte), ['Bonjour été vert', '- un']);
+  assert.match(lireRtf(Buffer.from('{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\uc1 Pr\\u233\\\'e9nom : L\\\'e9a\\par{\\*\\secret non} fin}', 'latin1')).unites[0].paragraphes.map(p => p.texte).join('|'), /^Prénom : Léa\|fin$/);
+});
+
+test('La fiche : qui, poste, dates, missions, mot pour mot, avec la page ; les fautes de lecture sûres sont nettoyées', async () => {
+  const f = await fiche('attestation-scan.pdf');
+  assert.equal(f.sorte, 'une attestation de travail'); assert.match(champ(f, 'Personne'), /Fouda Nkolo$/); assert.match(champ(f, 'Poste'), /^Responsable des serres et de l’arrosage$/);
+  assert.equal(champ(f, 'Période'), 'du 4 mars 2024 au 30 septembre 2026'); assert.equal(champ(f, 'Missions').length, 7); assert.ok(champ(f, 'Missions').every(x => /^\p{Ll}/u.test(x)));
+  assert.match(F.texteFiche(f), /\*\*Poste\*\* : Responsable des serres et de l’arrosage \(page 1\)/);
+  assert.equal((await fiche('bulletin-paie.pdf')).sorte, 'un bulletin de paie'); assert.equal((await fiche('bulletin-scolaire.pdf')).sorte, 'un bulletin scolaire'); assert.equal((await fiche('analyses.pdf')).sorte, 'un bulletin d’analyses de santé');
+  assert.equal((await fiche('meteo.txt')).sorte, 'un bulletin météo'); assert.equal((await fiche('contrat.pdf')).sorte, 'un contrat de location'); assert.equal((await fiche('article.docx')).sorte, null);
+  assert.equal(F.nettoyerLu('—*{0)5>]\n|| nous quitte, il à assuré un rendez-vous à 9 h.\n“l\'eau sur 40 m? ;\n1\nM. Ili Atangana'), 'Il nous quitte, il a assuré un rendez-vous à 9 h.\n- l’eau sur 40 m² ;\n1\nM. Ili Atangana');
+});
+
+test('Points clés : la fiche tout de suite, puis la réponse en direct avec la page, sans « [1] » à l’écran', async () => {
+  ollama = () => ({ ecrit: POINTS }); const r = await demander('attestation-scan.pdf');
+  assert.match(r.texte, /^- \*\*Type de document\*\* : attestation de travail\n- \*\*Personne\*\*/); assert.match(r.texte, /\n1\. \*\*Le poste\*\* : Ibrahim Fouda Nkolo était responsable des serres\. Il s’occupait aussi de l’arrosage \(page 1\)/); assert.match(r.texte, /\n3\. \*\*Son sérieux\*\*/);
+  assert.doesNotMatch(r.texte, /À vérifier|\[\d/); assert.equal(r.lecture.ou, 'pc'); assert.ok(r.extraits.length);
+  const direct = r.vu.join(''); assert.match(r.vu[0], /Type de document/); assert.match(direct, /\*\*Les dates\*\* : Il a travaillé[^\n]*\(page 1\)/); assert.doesNotMatch(direct, /\[\d|EFFACE/); assert.ok(r.vu.length > 3);
+  assert.equal(appels.length, 1); assert.ok(appels[0].u.endsWith('/api/generate') && appels[0].corps.raw && appels[0].corps.format.properties.points);
+  // Le même travail avec un autre modèle d'Ollama, et même en réflexion « approfondie » (qwen3:4b y perdait plusieurs minutes).
+  await demander('contrat.pdf', CLES, { modele: 'qwen3:4b-instruct' }); assert.ok(appels[0].u.endsWith('/api/chat') && appels[0].corps.think === false);
+  regler({ reflexion: 'approfondie' }); await demander('contrat.pdf'); assert.ok(appels[0].corps.raw); regler({});
+});
+
+test('« en détail », « en 2 points », une question précise à plusieurs parties', async () => {
+  ollama = a => ({ ecrit: a.corps.format.properties.points ? POINTS : { reponse: 'Ibrahim Fouda Nkolo a travaillé à la pépinière.', passage: 1, details: [{ quoi: 'Poste', texte: 'Responsable des serres et de l’arrosage.', passage: 1 }, { quoi: 'Dates', texte: 'Du 4 mars 2024 au 30 septembre 2026.', passage: 1 }] } });
+  await demander('contrat.pdf', 'explique-moi ce document en détail'); assert.equal(appels[0].corps.format.properties.points.minItems, 4);
+  await demander('contrat.pdf', 'résume ce document en 2 points'); assert.equal(appels[0].corps.format.properties.points.maxItems, 2);
+  const r = await demander('attestation-scan.pdf', 'qui, quel poste, quelles dates, quelles missions ?');
+  assert.match(r.texte, /^Ibrahim Fouda Nkolo a travaillé à la pépinière \(page 1\)[\s\S]*\n- \*\*Poste\*\* : Responsable[\s\S]*\n- \*\*Dates\*\* : Du 4 mars 2024/); assert.doesNotMatch(r.texte, /Type de document/);
+});
+
+test('Le cerveau s’arrête au milieu : ce qui est écrit reste, et Léo le dit', async () => {
+  ollama = () => ({ ecrit: POINTS, casse: 38 }); const r = await demander('attestation-scan.pdf');
+  assert.match(r.texte, /1\. \*\*Le poste\*\*/); assert.match(r.texte, /Ollama s’est arrêté au milieu|Ollama s’est arrêté sur une erreur/); assert.match(r.texte, /J’ai gardé tout ce qui était déjà écrit/); assert.ok(r.choix.includes('Réessaie avec mon PC')); assert.equal(appels.length, 1);
+  assert.doesNotMatch(r.vu.join(''), /EFFACE/);
+});
+
+test('Il raconte ce qu’il va faire, ou n’écrit rien : Léo recommence en plus simple, puis montre la fiche, et note la cause', async () => {
+  J.viderErreurs(); let bon = false; const bavard = { ...POINTS, document: 'Je dois répondre en français avec des phrases courtes.' };
+  ollama = (a, n) => ({ ecrit: n === 1 ? bavard : bon ? POINTS : '{}' });
+  bon = true; let r = await demander('attestation-scan.pdf'); assert.equal(appels.length, 2); assert.match(r.texte, /1\. \*\*Le poste\*\*/); assert.ok(appels[1].dit.length < appels[0].dit.length);
+  bon = false; r = await demander('attestation-scan.pdf', CLES, { services: ['OpenRouter'] });
+  assert.equal(r.fiche, true); assert.match(r.texte, /^Voici la fiche de ton document/); assert.match(r.texte, /\*\*Missions\*\* \(page 1\) :\n {2}- le suivi quotidien de six serres/); assert.doesNotMatch(r.texte, /passages qui parlent|Je dois répondre/);
+  assert.deepEqual(r.formulaire.choix.map(c => c.label), ['Réessaie avec mon PC', 'Oui, envoie à OpenRouter', 'Non, garde-le sur mon PC']);
+  const e = J.erreurs(); assert.equal(e.length, 1); assert.match(JSON.stringify(e[0]), /Ollama/); assert.doesNotMatch(JSON.stringify(e), /Fouda|Calaos|serres/, 'rien du document dans le journal');
+});
+
+test('Un papier de santé : Léo explique, et rappelle qu’il n’est pas soignant ; « à vérifier » reste s’il y a un doute', async () => {
+  ollama = () => ({ ecrit: { document: 'Un bilan de sang.', points: [{ titre: 'Hémoglobine', explication: 'Elle est à 10,4 g/dL, sous les valeurs de référence (12 à 16).', passage: 1 }], a_verifier: 'Le cholestérol est au-dessus de 2,00.' } });
+  const r = await demander('analyses.pdf'); assert.match(r.texte, /seul un soignant peut dire/); assert.match(r.texte, /\*\*À vérifier\*\* : Le cholestérol/); assert.match(appels[0].dit, /Ne dis jamais quelle maladie/);
+});
+
+test('Quelles demandes parlent de tout le document', () => {
+  for (const q of [CLES, 'explique-moi en détail', 'explique en détail ce document', 'lis ce document et explique moi tout', 'analyse ce document', 'explique ce bulletin', 'explique cet article simplement', 'quels sont les points les plus importants ?', 'dis moi tout ce qu’il y a dedans']) assert.ok(R.estGlobale(q), q);
+  for (const q of ['quel est le loyer ?', 'explique la clause de résiliation', 'qui a signé ?', 'qui, quel poste, quelles dates ?', 'explique-moi l’article 3', 'lis la page 3', 'et moi ?', 'que dit ce document sur la caution ?']) assert.ok(!R.estGlobale(q), q);
+});
+
+test('Le lecteur de cases accepte tout découpage, les guillemets et les accents échappés', () => {
+  const j = '{"document":"Un \\"mot\\" \\u00e9crit","points":[{"titre":"A: [1]","explication":"b, {c}","passage":12}]}';
+  for (const pas of [1, 2, 5, 500]) { let t = ''; const lire = E.lecteurForme((c, e, x) => { t += e === 'debut' ? `<${c}>` : x; }); for (let i = 0; i < j.length; i += pas) lire(j.slice(i, i + pas)); assert.equal(t, '<document>Un "mot" écrit<titre>A: [1]<explication>b, {c}<passage>12'); }
+});
