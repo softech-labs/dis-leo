@@ -7,6 +7,8 @@ import { erreur } from './erreurs.mjs';
 const MAX_CASES = 400_000, MAX_LIGNES = 100_000;
 let XLSX = null;
 const lib = () => XLSX ||= createRequire(import.meta.url)('../tiers/sheetjs/xlsx.full.min.js');
+// Un morceau d'un vieux fichier d'Office (avant 2007) : un petit disque avec des fichiers dedans.
+export const morceau = (b, nom) => { const C = lib().CFB, f = C.find(C.read(b, { type: 'buffer' }), nom); return f?.content?.length ? Buffer.from(f.content) : null; };
 
 export const colonne = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
 const propre = t => String(t ?? '').replace(/[\s\u00a0\u202f]+/g, ' ').trim();

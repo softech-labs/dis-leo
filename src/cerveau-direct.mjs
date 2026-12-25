@@ -17,7 +17,7 @@ export const forme = champs => ({ type: 'object', properties: champs, required: 
 export const TEXTE = T, liste = (min, max) => ({ type: 'array', items: T, minItems: min, maxItems: max });
 // Une page web ne peut pas fabriquer un faux tour de parole : les balises du modèle sont retirées de tout ce qu'il lit.
 const net = s => String(s ?? '').replace(/<\|[^|<>]{0,40}\|>|<\/?think>/g, ' ');
-const invite = messages => `${messages.map(m => `<|im_start|>${m.role === 'system' ? 'system' : m.role === 'assistant' ? 'assistant' : 'user'}\n${net(m.content)}<|im_end|>\n`).join('')}<|im_start|>assistant\n<think>\n\n</think>\n\n`;
+export const invite = messages => `${messages.map(m => `<|im_start|>${m.role === 'system' ? 'system' : m.role === 'assistant' ? 'assistant' : 'user'}\n${net(m.content)}<|im_end|>\n`).join('')}<|im_start|>assistant\n<think>\n\n</think>\n\n`;
 const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3 } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
   body: JSON.stringify({ model: m.modele, raw: true, stream, prompt: invite(messages), format, options: { temperature, num_predict: max } }),

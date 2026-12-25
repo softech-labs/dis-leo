@@ -89,7 +89,8 @@ Ce qui est sûr : tout se passe dans un dossier temporaire, avec de faux fichier
 
 Donne un fichier à Léo avec le trombone (ou glisse-le dans la page), puis pose ta question. Ou nomme-le : « quel est le loyer dans Contrat bureau.pdf ? », « résume mon contrat de bail ».
 
-- **Ce qu'il lit** : PDF (même scannés et les formulaires remplis), Word (.docx), Excel (.xlsx, .xls, .ods), CSV, PowerPoint (.pptx), photos de papiers (JPEG, PNG, WebP, GIF, BMP) et textes simples.
+- **Ce qu'il lit** : PDF (même scannés et les formulaires remplis), Word (.docx et vieux .doc), Excel (.xlsx, .xls, .ods), CSV, PowerPoint (.pptx et vieux .ppt), LibreOffice (.odt, .odp), .rtf, livres .epub, pages web enregistrées, photos de papiers (JPEG, PNG, WebP, GIF, BMP) et textes simples.
+- **« Explique-moi les points clés »** : Léo donne d'abord une petite fiche (type de papier, qui, quoi, dates, combien), puis les points par ordre d'importance, écrits en direct, avec la page. Si Ollama s'arrête, ce qui est écrit reste ; s'il n'écrit rien, tu as quand même la fiche, et la raison est notée dans Paramètres, Journal.
 - **Il montre où il a trouvé** : la page, la case, la diapo ou le titre de la partie, avec la ligne du document. Les totaux et moyennes d'un tableau sont calculés par Léo, pas devinés par l'IA.
 - **Il dit ce qu'il n'a pas pu lire** : fichier protégé, abîmé, page floue, image pas encore lue. Un chiffre absent du document est signalé.
 - **Tout est lu sur ton PC**. Avec Ollama, la réponse est écrite sur ton PC aussi. Avec un cerveau en ligne, Léo te demande d'abord, par un bouton, avant d'envoyer des morceaux du document.

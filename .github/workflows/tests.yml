@@ -14,6 +14,10 @@ on:
         description: Seulement l'essai avec le vrai Ollama (Windows, environ 10 minutes)
         type: boolean
         default: false
+      documents:
+        description: "Seulement l'essai du vrai Ollama sur des documents : options de scripts/essai-documents.mjs (ex. --docs=attestation-scan.pdf)"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -21,13 +25,13 @@ permissions:
 # Sur main, chaque fusion a son propre groupe : sinon, avec trois fusions en quelques minutes, GitHub annule
 # le test de celle du milieu et lui laisse une croix (25 déc. 2026, PR n° 38, 40 et 39).
 concurrency:
-  group: tests-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: tests-${{ github.event_name == 'push' && github.sha || github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
     name: ${{ matrix.os }} · Node ${{ matrix.node }}
-    if: inputs.ollama != true
+    if: inputs.ollama != true && !inputs.documents
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -351,25 +355,7 @@ jobs:
       - name: Installer Ollama (installateur officiel) et qwen3:4b
         shell: powershell
         run: |
-          $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
-          $f = Join-Path $env:RUNNER_TEMP 'OllamaSetup.exe'
-          curl.exe -fsSL --retry 3 -o $f https://ollama.com/download/OllamaSetup.exe
-          if ($LASTEXITCODE -ne 0) { throw 'Telechargement en echec.' }
-          $s = Get-AuthenticodeSignature $f
-          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Ollama') { throw "Signature : $($s.Status) $($s.SignerCertificate.Subject)" }
-          # Pas de -Wait : il attendrait aussi l appli Ollama, que l installateur ouvre a la fin.
-          $p = Start-Process $f -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
-          if (-not $p.WaitForExit(300000)) { throw 'Installateur bloque.' }
-          $o = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
-          # L installateur ouvre l appli : on attend qu elle reponde avant de telecharger le modele.
-          $pret = $false
-          for ($i = 1; $i -le 90 -and -not $pret; $i++) { Start-Sleep 1; try { $pret = (Invoke-WebRequest 'http://127.0.0.1:11434/api/version' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch {} }
-          Write-Host "Ollama repond apres $i s : $pret"
-          $ErrorActionPreference = 'Continue'
-          if (-not $pret) { $s = Start-Process $o -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Start-Sleep 10 }
-          cmd /c "`"$o`" pull qwen3:4b >nul 2>&1"
-          cmd /c "`"$o`" list 2>&1"
-          exit $LASTEXITCODE
+          ./scripts/essai-ollama.ps1 qwen3:4b
       - name: Ollama ferme, la page de Leo s'ouvre
         shell: powershell
         run: |
@@ -387,3 +373,38 @@ jobs:
         run: |
           Get-Process | Where-Object { $_.Name -match 'ollama|llama' } | Format-Table Name, Id, StartTime
           foreach ($f in Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Ollama\*.log')) { Write-Host "=== $($f.Name)"; Get-Content $f -Tail 40 }
+
+  documents:
+    name: Documents · ${{ matrix.modele }} · ${{ matrix.vitesse }}
+    if: github.event_name == 'workflow_dispatch' && inputs.documents
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        modele: ['qwen3:4b', 'qwen3:4b-instruct']
+        vitesse: [normale, lente]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Installer Ollama et le modele
+        shell: powershell
+        run: ./scripts/essai-ollama.ps1 ${{ matrix.modele }}
+      - name: La meme demande sur chaque document
+        shell: powershell
+        env:
+          OPTIONS: ${{ inputs.documents }}
+          VITESSE: ${{ matrix.vitesse }}
+          MODELE: ${{ matrix.modele }}
+        run: |
+          Get-Process 'ollama app', 'ollama', 'llama-server' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          $d = Join-Path $env:LOCALAPPDATA 'Programs\Ollama'; $env:PATH = "$d;$env:PATH"
+          $p = Start-Process (Join-Path $d 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden -PassThru
+          # Un PC lent : Ollama n a droit qu a un seul coeur.
+          if ($env:VITESSE -eq 'lente') { $p.ProcessorAffinity = 1 }
+          Start-Sleep 5
+          node scripts/essai-documents.mjs $env:MODELE $env:OPTIONS.Split(' ')

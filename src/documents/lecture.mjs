@@ -6,8 +6,9 @@ import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { cpus, totalmem } from 'node:os';
 import { erreur } from './erreurs.mjs';
+import { nettoyerLu } from './fiche.mjs';
 
-export const EXTENSIONS = /\.(?:pdf|docx|docm|doc|xlsx|xlsm|xls|ods|csv|tsv|pptx|pptm|ppt|jpe?g|png|gif|webp|bmp|txt|md|json|xml|html?|css|js|mjs|ts|tsx|jsx|py|java|kt|php|rb|go|rs|c|cpp|h|cs|sql|yml|yaml|toml|ini|env\.example|log|srt|vtt|sh|ps1|bat)$/i;
+export const EXTENSIONS = /\.(?:pdf|docx|docm|doc|xlsx|xlsm|xls|ods|csv|tsv|pptx|pptm|ppt|odt|odp|rtf|epub|jpe?g|png|gif|webp|bmp|txt|md|json|xml|x?html?|css|js|mjs|ts|tsx|jsx|py|java|kt|php|rb|go|rs|c|cpp|h|cs|sql|yml|yaml|toml|ini|env\.example|log|srt|vtt|sh|ps1|bat)$/i;
 export const lisible = nom => EXTENSIONS.test(String(nom || ''));
 export const FORMATS = { pdf: 'PDF', word: 'Word', tableur: 'tableau', diapos: 'présentation', image: 'image', texte: 'texte' };
 // Un petit fichier piégé peut se déplier en milliards d'octets (images, flux PDF). resourceLimits ne compte pas les tampons :
@@ -39,7 +40,7 @@ export async function lireDocument(chemin, { nom = basename(chemin), signal, sur
   let cle; try { cle = cleDe(chemin); } catch { throw erreur('absent'); }
   if (memoire.has(cle) && hausse === undefined) { const d = memoire.get(cle); memoire.delete(cle); memoire.set(cle, d); return d; }
   const r = await ouvrier({ travail: 'lire', chemin, nom }, { delai, signal, surEtape, hausse });
-  const d = { cle, chemin, nom, ...r, formatNom: FORMATS[r.format] || 'fichier' };
+  const d = { cle, chemin, nom, ...r, formatNom: r.formatNom || FORMATS[r.format] || 'fichier' };
   // Les images à lire : les pages scannées d'un PDF, une photo, ou les images posées dans un Word ou un PowerPoint.
   d.attente = r.format === 'pdf' ? (r.aLire || []).map(n => ({ page: n, unite: n })) : (r.images || []).map((x, i) => ({ ...x, cle: i }));
   const vus = new Set(); if (r.format !== 'pdf') d.attente = d.attente.filter(x => !x.nom || (!vus.has(x.nom) && vus.add(x.nom))); // le même logo sur 30 diapos : une seule fois
@@ -62,7 +63,7 @@ export async function lireLesImages(d, { signal, surEtape = () => {}, delai = DE
     const vrai = lu.mots >= 2 && lu.confiance >= 40;
     if (d.format !== 'pdf' && d.format !== 'image') { if (!vrai) return; d.unites.push(u = { n: d.unites.length + 1, lieu: x.lieu, titre: '', paragraphes: [], apres: x.unite }); }
     u.ocr = { confiance: lu.confiance, mots: lu.mots };
-    u.paragraphes = vrai ? lu.texte.split('\n').filter(l => l.trim()).map((texte, i) => ({ n: i + 1, texte: texte.trim() })) : [];
+    u.paragraphes = vrai ? nettoyerLu(lu.texte).split('\n').filter(l => l.trim()).map((texte, i) => ({ n: i + 1, texte: texte.trim() })) : [];
     if (!vrai) u.sansTexte = true;
     d.passages = null;
   };
