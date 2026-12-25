@@ -100,7 +100,7 @@ export function construire(nuit, hier = null, { quand } = {}) {
     if (cmp.mieux.length) dire(`- **En hausse** : ${cmp.mieux.map(li).join(' ; ')}.`);
     if (![cmp.casses, cmp.moins, cmp.repares, cmp.mieux].some(x => x.length)) dire('Rien n’a bougé au-delà du hasard.');
   }
-  dire('', '## Comment lire ce rapport', '', 'Les personnes, les phrases et les papiers sont inventés : aucune vraie discussion, aucun vrai document. « Léo tout seul » = sans cerveau ni internet. Une réponse longue est jugée par des signes simples (le bon sujet, les bons chiffres, le bon ordre) : un petit écart entre deux nuits peut être du hasard, et il est alors marqué « pareil ». Rien n’est appris ni corrigé tout seul : l’équipe propose une PR, Leonel décide.');
+  dire('', '## Comment lire ce rapport', '', 'Les personnes, les phrases et les papiers sont inventés : aucune vraie discussion, aucun vrai document. « Léo tout seul » = sans cerveau ni internet. Une réponse longue est jugée par des signes simples (le bon sujet, les bons chiffres, le bon ordre) : un petit écart entre deux nuits peut être du hasard, et il est alors marqué « pareil ». Rien n’est appris ni corrigé tout seul : l’équipe propose une PR, le chef du projet décide.');
   return { texte: L.join('\n') + '\n', donnees: { ...res, propositions: propositions.map(({ cle, titre, gain, urgent, ou }) => ({ cle, titre, gain, urgent: !!urgent, ou })) } };
 }
 
