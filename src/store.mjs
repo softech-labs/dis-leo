@@ -56,7 +56,15 @@ function ecrireJson(nom, valeur) {
   const f = join(dossier(), nom);
   const tmp = `${f}.${process.pid}.tmp`; // un nom par Léo : deux lancements au même instant (double-clic) se volaient le même fichier
   writeFileSync(tmp, JSON.stringify(valeur, null, 2));
-  renameSync(tmp, f); // écriture atomique : pas de fichier à moitié écrit
+  remplacer(tmp, f); // écriture atomique : pas de fichier à moitié écrit
+}
+// Windows refuse un court instant de remplacer un fichier qu'un autre programme lit (deux Léo lancés d'un double-clic,
+// un antivirus) : on réessaie pendant une seconde environ, au lieu d'arrêter Léo.
+export function remplacer(tmp, f, { renommer = renameSync, essais = 12 } = {}) {
+  for (let i = 1; ; i++) try { return renommer(tmp, f); } catch (e) {
+    if (i >= essais || !['EPERM', 'EACCES', 'EBUSY'].includes(e?.code)) throw e;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * 15);
+  }
 }
 
 export const CONFIG_DEFAUT = {
