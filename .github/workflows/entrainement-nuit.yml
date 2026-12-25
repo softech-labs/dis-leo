@@ -3,7 +3,7 @@
 #  - à chaque fusion dans main : la partie rapide, sans cerveau (quelques minutes), pour voir tout de suite si quelque chose s'est abîmé.
 # Le rapport s'ouvre dans la page de l'exécution (Actions › Entraînement de Léo) et se télécharge en bas de cette page.
 # Il ne modifie jamais le dépôt : l'équipe le lit, propose UNE correction dans une PR, et Leonel décide.
-# Essai avant fusion : un envoi sur une branche de l'entraîneur dont le message contient [nuit].
+# Essai avant fusion : un envoi sur une branche de l'entraîneur dont le message contient [nuit] ([court] en plus : douze minutes au lieu de quatre-vingt-dix).
 name: Entraînement de Léo
 
 on:
@@ -78,7 +78,7 @@ jobs:
       CERVEAU: ${{ matrix.cerveau }}
       QUOI: ${{ matrix.quoi }}
       PART: ${{ matrix.part }}
-      MINUTES: ${{ inputs.minutes || '90' }}
+      MINUTES: ${{ inputs.minutes || (contains(github.event.head_commit.message, '[court]') && '12' || '90') }}
     steps:
       - *code
       - *node
