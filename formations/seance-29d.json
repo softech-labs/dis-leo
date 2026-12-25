@@ -1,0 +1,28 @@
+{
+  "seance": 29,
+  "date": "2026-12-25",
+  "sujet": "Expliquer un document avec le cerveau du PC : des cases à remplir, une fiche écrite par le code",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Donner au petit cerveau du PC des cases à remplir, pas une page blanche : laissé libre, il raconte ce qu'il va faire au lieu de répondre.",
+        "Regarder la vraie réponse du vrai modèle avant de dire que ça marche : « OK, 45 secondes » peut cacher une réponse vide de sens.",
+        "Ce qui est déjà écrit reste à l'écran, même si le cerveau s'arrête."
+      ],
+      "piege": "Croire que le cerveau est lent alors qu'il répond à côté : il faut noter la raison exacte (rien écrit, coupé, erreur, hors sujet).",
+      "exemple": "« Explique-moi les points clés » : la fiche s'affiche tout de suite (qui, poste, dates), puis les points par ordre d'importance avec la page."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "La fiche recopie le document mot pour mot : un nom ou un chiffre mal lu n'est jamais « corrigé ».",
+        "La cause d'une panne va dans le journal, jamais une phrase du document."
+      ],
+      "piege": "Compléter un champ qui manque avec ce qui semble logique.",
+      "exemple": "La date n'est pas lisible : Léo ne met pas de date dans la fiche."
+    }
+  ]
+}
