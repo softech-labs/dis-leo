@@ -962,7 +962,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
     if (rb) return rb;
   }
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
-    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents() })
+    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents(), indice: (await import('./entraineur/entraineur.mjs')).souffler(brut, Routeur.pourCerveau()) })
       .catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
     verifierArret(); // « Arrêter » : ni action, ni règle
     (await import('./entraineur/entraineur.mjs')).cerveauMuet(!libre);

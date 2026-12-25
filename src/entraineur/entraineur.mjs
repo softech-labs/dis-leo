@@ -54,6 +54,8 @@ export function deviner(texte) {
   if (phrases.length > 1) for (const x of phrases.slice(0, 8)) { const e = tri(x); if (e && e.but !== 'question' && e.sur > (d?.sur ?? 0)) d = e; }
   return d;
 }
+// Avec un cerveau : ce que le tri a reconnu lui est soufflé, comme un indice. C'est lui qui décide.
+export function souffler(texte, actions = []) { if (!actif()) return null; const d = deviner(texte); return d && d.sur >= 0.6 && actions.some(a => a.id === d.but) ? d.but : null; }
 // Le cerveau du PC vient de rester muet (trop lent) : pendant dix minutes, une demande courte et très claire n'attend plus
 // deux minutes de plus. Le cerveau garde la première place dès qu'il répond, et pour tout le reste.
 let muetDepuis = 0;

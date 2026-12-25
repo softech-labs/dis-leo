@@ -155,3 +155,10 @@ test('cerveau trop lent : une demande courte et claire n’attend plus, le reste
   assert.equal(E.sansAttendre('range mes fichiers et réponds à Paul'), null); assert.equal(E.sansAttendre('pourquoi le ciel est bleu'), null);
   E.cerveauMuet(false); assert.equal(E.sansAttendre('range mes fichiers en désordre'), null);
 });
+
+test('avec un cerveau, le tri souffle un indice ; il ne souffle rien quand il n’est pas sûr, ni en pause', async () => {
+  neuf(); const { pourCerveau } = await import('../src/routeur.mjs'), { consigne } = await import('../src/reflexion.mjs'), a = pourCerveau();
+  assert.equal(E.souffler('mon ordinateur n’a plus de place', a), 'pc'); assert.equal(E.souffler('raconte-moi une histoire de pirates', a), null);
+  assert.match(consigne({ message: 'x', actions: a, indice: 'pc' }), /Indice .* ACTION: pc/); assert.doesNotMatch(consigne({ message: 'x', actions: a }), /Indice/);
+  assert.doesNotMatch(consigne({ message: 'x', actions: a, indice: 'pc', web: 'une page' }), /Indice/, 'jamais avec une page web dans la consigne');
+});

@@ -65,10 +65,10 @@ export const GRAPHIQUE = 'Si ta réponse compare des chiffres (3 à 12 valeurs),
 
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
 // webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
-export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, peutValable = false, mode = null, actions = null, recents = [], actualite = '' }) {
+export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, peutValable = false, mode = null, actions = null, recents = [], actualite = '', indice = null }) {
   // Séance 28 : les actions de Léo, seulement sans extraits web (une page ne doit rien pouvoir déclencher).
   const agir = Array.isArray(actions) && actions.length && !web;
-  const blocActions = agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\n\n${recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}` : '';
+  const blocActions = agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\nNe réponds jamais « je ne peux pas » pour une chose de cette liste : Léo sait la faire, écris sa ligne ACTION.\n${indice ? `Indice (ce que Léo a appris de demandes semblables, à vérifier avec sa phrase) : ACTION: ${indice}\n` : ''}\n${recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}` : '';
   const liste = decisions.slice(0, 12).map((d, i) => `${i + 1}. ${court(d.titre, 90)} (${d.module})${carteEnCours === i + 1 ? '  ← celle que tu viens de lui montrer' : ''}`).join('\n');
   return `Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Tu tiens une vraie conversation : tu te souviens de ce qui vient d’être dit et tu réponds à SA phrase, pas à un mot-clé.
 - Réponds en français naturel, au même niveau de langage que lui (expressions familières ou locales comprises).
@@ -246,7 +246,7 @@ async function guidePour(message, mode = null) {
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | { action, texte } (séance 28 : avec actions, il a choisi une action de Léo)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, chercherValable, verifier, maintenant, actualitePermise = true } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], indice = null, rediger, chercher, chercherActu, chercherValable, verifier, maintenant, actualitePermise = true } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   // flux : true = la réponse s'écrit en direct si la page la suit (/api/discuter/flux) ; sinon rien ne change.
   const redigerDonne = rediger;
@@ -348,7 +348,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     }
   }
   const t1 = Date.now();
-  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, critiqueRouteur, peutValable: !actu && !sources.length && !recherche && mode !== 'reviser', ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
+  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, indice, critiqueRouteur, peutValable: !actu && !sources.length && !recherche && mode !== 'reviser', ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (actu) durees.cerveau = Date.now() - t1;
   if (!r) return null;
   if (r.valable) return repondreSurValable(r.valable); // le cerveau a reconnu la question lui-même, sans mot-clé
