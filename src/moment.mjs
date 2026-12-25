@@ -30,7 +30,7 @@ const re = s => new RegExp(AV + s + AP, 'i');
 const R = {
   dansFraction: re("(?:dans|d'ici)\\s+(?:une?\\s+)?(?:petite\\s+)?(demi[- ]?heure|(?:(trois)\\s+)?quarts? d'heure)"),
   dans: re(`(?:dans|d'ici)\\s+(?:environ\\s+|a peu pres\\s+)?(${N})\\s*(minutes?|mins?|mn|heures?|h|jours?|semaines?|mois)(?:\\s*(\\d{2})(?!\\d)|\\s+et\\s+(demie?|quart))?`),
-  repete: re(`(?:(?:chaque|tous les|toutes les)\\s+(?:jours?|matins?|soirs?|nuits?|semaines?|apres-midis?|midis?|week-?ends?|(?:${J})s?)(?:(?:\\s*,\\s*|\\s+et\\s+)(?:les\\s+|le\\s+)?(?:${J})s?)*|quotidiennement|en semaine|du lundi au (?:vendredi|samedi|dimanche)|le week-?end)(?:\\s+(?:sauf|excepte)\\s+(?:(?:le|les|et|,)\\s*)*(?:${J})s?(?:\\s*(?:,|et)\\s*(?:le\\s+|les\\s+)?(?:${J})s?)*)?`),
+  repete: re(`(?:(?:chaque|tous les|toutes les)\\s+(?:jours? ouvres?|jours? ouvrables?|jours?|matins?|soirs?|nuits?|semaines?|apres-midis?|midis?|week-?ends?|(?:${J})s?)(?:(?:\\s*,\\s*|\\s+et\\s+)(?:les\\s+|le\\s+)?(?:${J})s?)*|quotidiennement|en semaine|du lundi au (?:vendredi|samedi|dimanche)|le week-?end)(?:\\s+(?:sauf|excepte)\\s+(?:(?:le|les|et|,)\\s*)*(?:${J})s?(?:\\s*(?:,|et)\\s*(?:le\\s+|les\\s+)?(?:${J})s?)*)?`),
   avance: new RegExp(`${AV}(?:(?:environ|juste)\\s+)?(?:(une?\\s+)?(demi[- ]?heure|quart d'heure)|(${N})\\s*(minutes?|mins?|mn|heures?|h|jours?))\\s+avant${AP}`, 'i'), veille: re('la veille'),
   mensuel: re('(?:(?:chaque|tous les)\\s+(?:mois|ans?|annees?)|toutes les annees)'),
   chiffres: re('(?:pour\\s+|avant\\s+)?(?:le\\s+)?(\\d{1,2})[/.](\\d{1,2})(?:[/.](\\d{4}|\\d{2}))?'),
@@ -45,7 +45,7 @@ const R = {
   heure: re(`${PRE}(${H})\\s*(?:(?:h|:|heures?)\\s*(\\d{2})?)(?:\\s+(et demie?|et quart|moins (?:le )?quart|trente))?(?:\\s+(?:pile|precises?|tapantes?))?(?:\\s+(du matin|du mat|du soir|de l'apres[- ]midi|de la nuit))?(?:\\s+(?:pile|precises?|tapantes?))?`),
   midi: re(`${PRE}(midi|minuit)(?:\\s+(et demie?|et quart|trente|\\d{2}))?(?:\\s+(?:pile|precises?))?`),
   finApres: re("(?:en|pour la|a la)?\\s*fin d'apres[- ]midi"), finJour: re('(?:(?:en|pour la|a la)\\s+)?fin de (?:la )?journee'), finMatin: re('(?:(?:en|a la)\\s+)?fin de matinee'),
-  coucher: re("(?:avant (?:de )?(?:me coucher|dormir|d'aller (?:au lit|dormir|me coucher))|au coucher)"), lever: re('au (?:reveil|lever|saut du lit)'),
+  coucher: re("(?:avant (?:de )?(?:me coucher|dormir|d'aller (?:au lit|dormir|me coucher))|au coucher)"), lever: re('(?:au (?:reveil|lever|saut du lit)|a la premiere heure)'),
   apresmidi: re("(?:(?:cet|dans l'|en|l'|le|d'|pour (?:cet|l'))?\\s*apres[- ]midi)"),
   soir: re('(?:(?:pour\\s+)?(?:ce|le|dans la|en)\\s+)?(?:soir|soiree)'), matin: re('(?:(?:pour\\s+)?(?:ce|le|au|dans la|en)\\s+)?(?:petit\\s+)?(?:matin|matinee)'), nuit: re('(?:pour\\s+)?cette nuit'),
 };
@@ -74,7 +74,7 @@ export function lireMoment(texte, maintenant = new Date()) {
   m = prendre(R.repete);
   if (m) {
     const [oui, sauf = ''] = m[0].split(/sauf|excepte/), dits = t => JOURS.map((x, i) => (t.includes(x) ? i || 7 : 0)).filter(Boolean).sort((a, b) => a - b);
-    jours = /du lundi au samedi/.test(oui) ? [1, 2, 3, 4, 5, 6] : /du lundi au dimanche/.test(oui) ? [1, 2, 3, 4, 5, 6, 7] : /en semaine|du lundi/.test(oui) ? [1, 2, 3, 4, 5] : /week/.test(oui) ? [6, 7] : dits(oui);
+    jours = /du lundi au samedi/.test(oui) ? [1, 2, 3, 4, 5, 6] : /du lundi au dimanche/.test(oui) ? [1, 2, 3, 4, 5, 6, 7] : /en semaine|du lundi|ouvr/.test(oui) ? [1, 2, 3, 4, 5] : /week/.test(oui) ? [6, 7] : dits(oui);
     if (/semaines?$/.test(oui.trim())) { const j = prendre(new RegExp(`${AV}(?:(?:le|les|chaque)\\s+)?(${J})s?${AP}`, 'i')); jours = j ? [JOURS.indexOf(j[1].toLowerCase()) || 7] : [((d.getDay() + 6) % 7) + 1]; }
     if (!jours.length) jours = [1, 2, 3, 4, 5, 6, 7]; jours = jours.filter(j => !dits(sauf).includes(j)); if (!jours.length) jours = null;
     partie = /soir|nuit/.test(oui) ? 'soir' : /apres/.test(oui) ? 'apresmidi' : /midi/.test(oui) ? 'midi' : /matin/.test(oui) ? 'matin' : null;
