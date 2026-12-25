@@ -1,0 +1,137 @@
+# L'entraînement permanent de Léo. Aucun secret, aucune clé, seulement des personnes et des papiers inventés.
+#  - chaque nuit : le vrai Léo sous Windows, avec un vrai cerveau libre (Ollama), sur les questions et sur les documents ;
+#  - à chaque fusion dans main : la partie rapide, sans cerveau (quelques minutes), pour voir tout de suite si quelque chose s'est abîmé.
+# Le rapport s'ouvre dans la page de l'exécution (Actions › Entraînement de Léo) et se télécharge en bas de cette page.
+# Il ne modifie jamais le dépôt : l'équipe le lit, propose UNE correction dans une PR, et Leonel décide.
+# Essai avant fusion : un envoi sur une branche de l'entraîneur dont le message contient [nuit].
+name: Entraînement de Léo
+
+on:
+  schedule:
+    - cron: '23 1 * * *' # 2 h 23 à Paris l'hiver, 3 h 23 l'été
+  workflow_dispatch:
+    inputs:
+      minutes: { description: 'Minutes de questions par machine', default: '90' }
+  push:
+    branches: [main, 'claude/agent-entraineur-*']
+
+permissions:
+  contents: read
+  actions: read # relire le rapport de la fois d'avant
+
+concurrency:
+  group: entrainement-${{ github.event_name == 'push' && github.sha || 'nuit' }}
+
+env:
+  # Une graine par jour : des personnes, des phrases et des papiers nouveaux à chaque nuit, et un essai qu'on peut refaire.
+  GRAINE: ${{ github.run_number }}
+
+jobs:
+  # Sans cerveau : ce que Léo comprend tout seul, sur beaucoup de monde. L'examen, lui, ne change jamais : il montre ce qui s'abîme.
+  rapide:
+    if: github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[nuit]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - &code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Mille personnes, l'examen, les rappels et la lecture des papiers
+        run: |
+          mkdir r
+          node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}1" --silencieux --resultat r/foule.sans.0.json &
+          node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}2" --silencieux --resultat r/foule.sans.1.json &
+          node eval/foule/foule.mjs --ecrites --silencieux --resultat r/examen.sans.0.json &
+          node eval/foule/foule.mjs --ecrites eval/foule/questions-neuves.json --silencieux --resultat r/examen.sans.1.json &
+          node eval/rappels/rappels.mjs --resultat r/rappels.sans.0.json &
+          node eval/documents/documents.mjs --nombre 60 --graine "$GRAINE" --resultat r/documents.sans.0.json &
+          wait
+      - &garder
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        if: always()
+        with:
+          name: morceau-${{ github.job }}-${{ strategy.job-index }}
+          path: r/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Avec un vrai cerveau, sous Windows, comme chez une vraie personne.
+  cerveau:
+    if: (github.event_name != 'push' && github.ref == 'refs/heads/main') || contains(github.event.head_commit.message, '[nuit]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cerveau: 'qwen3:4b', quoi: foule, part: 0 }
+          - { cerveau: 'qwen3:4b', quoi: foule, part: 1 }
+          - { cerveau: 'qwen3:4b', quoi: documents, part: 0 }
+          - { cerveau: 'qwen3:4b-instruct', quoi: foule, part: 0 }
+          - { cerveau: 'qwen3:4b-instruct', quoi: documents, part: 0 }
+    runs-on: windows-latest
+    timeout-minutes: 130
+    env:
+      CERVEAU: ${{ matrix.cerveau }}
+      QUOI: ${{ matrix.quoi }}
+      PART: ${{ matrix.part }}
+      MINUTES: ${{ inputs.minutes || '90' }}
+    steps:
+      - *code
+      - *node
+      - name: Ollama et le cerveau
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
+          $dossier = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $dossier -Force
+          Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 5
+          foreach ($essai in 1..3) {
+            & (Join-Path $dossier 'ollama.exe') pull $env:CERVEAU 2>&1 | Select-Object -Last 1
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep 20
+          }
+          & (Join-Path $dossier 'ollama.exe') list
+      - name: Les questions, ou les papiers à expliquer
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          New-Item -ItemType Directory r | Out-Null
+          $nom = "r/$env:QUOI.$($env:CERVEAU -replace ':', '_').$env:PART.json"
+          node "eval/$env:QUOI/$env:QUOI.mjs" --vrai --personnes 400 --nombre 60 --graine "$env:GRAINE$env:PART" --minutes $env:MINUTES --resultat $nom
+      - *garder
+
+  rapport:
+    needs: [rapide, cerveau]
+    if: ${{ !cancelled() && needs.rapide.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NOM: ${{ needs.cerveau.result == 'skipped' && 'rapport-rapide' || 'rapport-de-nuit' }}
+      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
+    steps:
+      - *code
+      - *node
+      - name: Réunir les morceaux, et reprendre la mesure d'avant
+        run: |
+          mkdir -p resultats sortie
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'morceau-*' --dir resultats || true
+          # Seulement un rapport fait sur main, dans ce dépôt (jamais celui d'une copie).
+          avant=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$NOM&per_page=30" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.repository_id == .workflow_run.head_repository_id)][0].id // empty' || true)
+          if [ -n "$avant" ]; then gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$avant/zip" > avant.zip && unzip -p avant.zip nuit.json > avant.json || true; fi
+      - name: Écrire le rapport
+        run: |
+          node eval/nuit/rapport.mjs resultats --attendus "$ATTENDUS" --hier avant.json --sortie sortie/rapport.md --donnees sortie/nuit.json
+          cat sortie/rapport.md >> "$GITHUB_STEP_SUMMARY"
+          find resultats -name '*.json' -exec cp {} sortie/ \;
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: ${{ env.NOM }}
+          path: sortie/
+          retention-days: 90
