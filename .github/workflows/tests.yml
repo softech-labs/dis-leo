@@ -25,7 +25,7 @@ permissions:
 # Sur main, chaque fusion a son propre groupe : sinon, avec trois fusions en quelques minutes, GitHub annule
 # le test de celle du milieu et lui laisse une croix (25 déc. 2026, PR n° 38, 40 et 39).
 concurrency:
-  group: tests-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: tests-${{ github.event_name == 'push' && github.sha || github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
