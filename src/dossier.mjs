@@ -34,7 +34,7 @@ const lieuxDans = t => { const p = platPays(String(t || '').slice(0, 60_000)); r
 // Une page en anglais qui dit « scholarship » parle bien de bourse.
 export const bilingue = t => (/(?<![a-z])(?:scholarships?|fellowships?|bursar(?:y|ies)|awards?)(?![a-z])/.test(t) ? `${t} bourse` : t);
 // Pour qui ? « citoyens canadiens », « permanent residents », « pour les jeunes Français »… ou au contraire « étudiants internationaux ».
-const ICI = /(?<![a-z])(?:citoyen\w*(?! du monde)|citizens?(?:hip)?|citoyennete|residen(?:ts?|tes?|ce|cy)|ressortissant\w*)(?![a-z])|(?<![a-z])(?:pour|for) (?:les |des |the )?(?:jeunes |young |etudiant\w* )?/, DEHORS = /internationa|(?<!a l.)etrang|foreign|overseas|toutes? (?:les )?nationalit|all nationalit|any nationalit|tous les pays|non[- ]residents?|non[- ]canad|ne (?:pas|d(?:oi|e)\w+ pas) (?:deja )?(?:etre|avoir|detenir) (?:la |un\w* |de )?(?:citoyen|resident|nationalit)|not (?:be|hold) (?:an? )?\w* ?(?:citizen|resident)/;
+const ICI = /(?<![a-z])(?:citoyen\w*(?! du monde)|citizens?(?:hip)?|citoyennete|residen(?:ts?|tes?|ce(?! (?:universitaire|etudiante))|cy)|ressortissant\w*)(?![a-z])|(?<![a-z])(?:pour|for) (?:les |des |the )?(?:jeunes |young |etudiant\w* )?/, DEHORS = /internationa|(?<!a l.)etrang|foreign|overseas|toutes? (?:les )?nationalit|all nationalit|any nationalit|tous les pays|non[- ]residents?|non[- ]canad|ne (?:pas|d(?:oi|e)\w+ pas) (?:deja )?(?:etre|avoir|detenir) (?:la |un\w* |de )?(?:citoyen|resident|nationalit)|not (?:be|hold) (?:an? )?\w* ?(?:citizen|resident)/;
 // Le pays demandé est-il celui des GENS (réservé à ceux qui y vivent déjà) ou bien la bourse sert-elle à partir AILLEURS ? '' : rien ne le dit.
 export function mauvaisSens(nom, textes, voulus, habite = null) {
   if (!voulus.length) return '';
@@ -168,7 +168,7 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
         if (argent) garderMieux(d.montant, x(4 + n + (/par mois|mensuel|annuel|par an|a year|per month/.test(p) ? 1 : 0)), 3);
         else if (COUVRE.test(p) && !A_PAYER.test(p) && COUVRE_QUOI.test(p) && (DIT_ARGENT.test(p) || /financ|couvre|montant|cover/.test(genre))) garderMieux(d.montant, x(2 + n), 3);
         if (cond && !surv && noms.length < 5) garderMieux(d.conditions, x(2 + n + (/condition|qui peut|eligib|criter/.test(genre) ? 3 : 0) + (/nationalit|diplom|\d+ ans|experience|age/.test(p) ? 1 : 0)), 6);
-        if (ICI.test(p) || DEHORS.test(p)) garderMieux(d.publics, x(DEHORS.test(p) ? 3 : 1), 8);
+        if (ICI.test(p) || DEHORS.test(p)) garderMieux(d.publics, x(DEHORS.test(p) ? 9 : /citoyen|citizen|residen|ressortissant/.test(p) ? 6 : 1), 8);
         if (surv) garderMieux(d.attention, x(1 + n + (/attention|rejet|irrecevable|uniquement|exclu|plus tot|anterieure/.test(p) ? 3 : 0)), 4);
         if (FAIRE.test(p) && !/doi(?:t|vent) avoir|must have /.test(p) && (FAIRE_COMMENT.test(p) || /comment|how to|postul|apply|candidat/.test(genre))) garderMieux(d.faire, x(1 + n + (FAIRE_COMMENT.test(p) ? 2 : 0) + (/comment|how to|apply/.test(genre) ? 2 : 0)), 3);
         if (n && p.length >= 40) garderMieux(d.points, x(n * 2 + (/\d/.test(p) ? 1 : 0) + (rubrique && mots.some(m => plat(rubrique).includes(m)) ? 1 : 0) - (REMPLISSAGE.test(p) ? 4 : 0)), 16);
@@ -212,6 +212,7 @@ function liensAvecJetons(liens, jSujet) {
 }
 // Ce qu'on peut dire d'une adresse : 2 = site reconnu officiel ; 1 = une autre page l'appelle « site officiel » et le nom de l'organisme est
 // dans son adresse ; 0 = le reste. Seul 2 donne l'écusson et la priorité sur la date : n'importe quel blog peut écrire « site officiel ».
+const TITRE_VIDE = /^\s*(?:descriptions?|presentation|conditions?|avantages?|details?|criteres?|informations?|a propos|resume|introduction|overview|benefits|eligibility|documents? requis)\s*:?\s*$/;
 const DE_BOURSE = /bours|scholar|fellow/, PAS_UNE_BOURSE = /(?<![a-z])(?:conferences?|colloques?|symposiums?|congres|webinaires?|webinars?|hackathons?|salons?)(?![a-z])/;
 const rangPage = p => (p.officiel ? 2 : p.marque ? 1 : 0);
 export function assembler(pages, { sujet = '', mots = [], ouverture = true, maintenant = new Date(), profil = null, max = 12 } = {}) {
@@ -227,6 +228,7 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
     if (liste) {
       for (const e of detail.slice(0, 20)) {
         const j = jetonsNom(e.nom, jSujet); if (!j.size) continue;
+        if (TITRE_VIDE.test(plat(e.nom))) continue; // « Description » n'est le nom de rien
         if (bourse && PAS_UNE_BOURSE.test(plat(e.nom)) && !/bourse|scholar|fellow|grant/.test(plat(e.nom))) continue; // une conférence rangée dans la même liste
         const l = liensAvecJetons(p.liens, jSujet).find(x => semblables(j, x.j));
         brouillons.push({ nom: e.nom, j, e, page: p, infos: p.parNom.get(e.nom) || vide(), annee: anneeDe(e.nom) || p.annee, suivre: l?.url || null, liste: true });

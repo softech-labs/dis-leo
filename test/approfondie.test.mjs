@@ -550,3 +550,11 @@ test('La page du bureau d’un autre pays passe derrière, et la carte le dit ; 
   const l = D.toutesFiches(D.assembler([f('https://www.turquie.campusfrance.org/k', 'Bourse Koralia France'), f('https://miravel.exemple/m', 'Bourse Miravel France')], o));
   assert.match(l[0].nom, /Miravel/); assert.match(l[1].attention[0].texte, /vivent dans ce pays : Turquie/);
 });
+test('Une condition écrite à l’envers par le petit cerveau est retirée ; « Description » n’est pas une bourse', async () => {
+  const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w);
+  const avis = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async () => ({ preparer: ['Vérifier que tu as déjà reçu la bourse Koralia [1]', 'Vérifier que tu n’as jamais reçu la bourse Koralia [1]'], piege: '' }) });
+  assert.doesNotMatch(avis, /tu as déjà reçu/); assert.match(avis, /jamais reçu/);
+  const bloc = n => `<article><h3>${n}</h3><p>Date limite : 28 février 2027.</p></article>`;
+  const l = fiches(assembler([infos(LISTE, page('Bourses en Belgique', ['Bourse Koralia 2027', 'Description', 'Bourse Miravel 2027', 'Conférence Zelkova 2027'].map(bloc).join('')))]));
+  assert.deepEqual(l.map(f => f.nom.replace(/ 2027/, '')).sort(), ['Bourse Koralia', 'Bourse Miravel']);
+});
