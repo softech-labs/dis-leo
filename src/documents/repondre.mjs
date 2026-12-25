@@ -85,6 +85,8 @@ ${{ points: `- document : une ou deux phrases : ce qu’est ce document et à qu
 const BAVARD = /^\s*(?:je (?:dois|vais)|l.utilisateur|d.accord|voici ma|okay)(?![\p{L}])/iu;
 // Le cerveau s'est arrêté au milieu : on garde ce qui est écrit, jusqu'à la dernière phrase finie.
 const JOUR = '\\d{1,2}(?:er)?\\s+\\p{L}{3,9}\\s+\\d{4}', joli = t => t.replace(new RegExp(`(?<![\\p{L}])de (${JOUR}) (?:à|au) (${JOUR})`, 'giu'), 'du $1 au $2').replace(/\s+(?:dans|au|du) (?:le )?passage \d{1,2}(?!\d)/gi, '').replace(/\s*\(\d{1,3} mots\)/gi, '').replace(/(\*\* : )- (.+)/g, (m, a, b) => a + b.replace(/ - /g, ', ')); // « de 4 mars 2024 à 30 avril 2025 »
+// Un petit cerveau répète parfois ses phrases en boucle dans un même point : chaque phrase n'est gardée qu'une fois par ligne.
+const sansRedite = t => t.split('\n').map(l => { const vues = new Set(); return l.split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(p => { const k = p.toLowerCase().replace(/[^\p{L}\d]/gu, ''); return k.length < 12 || !vues.has(k) && vues.add(k); }).join(' '); }).join('\n');
 const finPropre = t => { const k = Math.max(t.lastIndexOf(']'), ...['. ', '.\n', '! ', '? '].map(x => t.lastIndexOf(x))); return k > 40 ? t.slice(0, k + 1) : ''; };
 
 const PAS_TROUVE = /je ne (?:le |la |les )?(?:trouve|vois) pas|n.(?:est|appara[iî]t) pas dans|aucune (?:information|mention)|rien trouv[ée]/i, INTROUVABLE = 'Je ne le trouve pas dans ce que j’ai lu.';
@@ -201,7 +203,7 @@ async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true
       const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte, sur, cherche: absent })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 4], args[1]] : args, max: essai === 1 || absent ? max : 600, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
       verifierArret(); fil?.finPasse();
       if (!r) { if (fil) fil.retouche = null; break; }
-      const t = joli(r.fini ? r.texte : finPropre(r.texte));
+      const t = sansRedite(joli(r.fini ? r.texte : finPropre(r.texte)));
       // « Je ne le trouve pas » trop vite, alors que tout est sous ses yeux : il relit une fois, avec une autre consigne.
       if (forme === 'question' && r.fini && RIEN.test(t)) { if (essai === 1) { absent = true; continue; } return INTROUVABLE; }
       if (t.length > (r.fini ? 1 : 100) && !BAVARD.test(t)) { if (!r.fini && flux) g.arret = r; fil?.etape('cerveau', 'Réponse écrite', 'fait'); return t; }

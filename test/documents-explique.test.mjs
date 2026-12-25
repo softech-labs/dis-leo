@@ -31,7 +31,7 @@ async function demander(nom, question = CLES, { modele = 'qwen3:4b', services = 
   appels = []; const vu = []; const r = await avecFlux({ surMorceau: t => vu.push(t), surEfface: () => vu.push('<EFFACE>') }, () => R.repondreDocuments({ refs: [{ chemin: join(DOCS, nom), nom }], question, cerveauDuPc: async () => ({ local: { ...LOCAL, modele }, souci: null, ouvert: false }), destinations: async () => services }));
   return { ...r, vu };
 }
-const POINTS = { document: 'Une attestation de travail de la Pépinière Les Trois Calaos.', points: [{ aspect: 'Le poste', explication: 'Ibrahim Fouda Nkolo était responsable des serres. Il s’occupait aussi de l’arrosage.', passage: 1 }, { aspect: 'Les dates', explication: 'Il a travaillé du 4 mars 2024 au 30 septembre 2026.', passage: 1 }, { aspect: 'Son sérieux', explication: 'La directrice dit qu’il est ponctuel. (45 mots)', passage: 2 }], verifier: 'Rien.' };
+const POINTS = { document: 'Une attestation de travail de la Pépinière Les Trois Calaos.', points: [{ aspect: 'Le poste', explication: 'Ibrahim Fouda Nkolo était responsable des serres. Il s’occupait aussi de l’arrosage.', passage: 1 }, { aspect: 'Les dates', explication: 'Il a travaillé du 4 mars 2024 au 30 septembre 2026.', passage: 1 }, { aspect: 'Son sérieux', explication: 'La directrice dit qu’il est ponctuel. Il est sérieux. La directrice dit qu’il est ponctuel. Il est sérieux. (45 mots)', passage: 2 }], verifier: 'Rien.' };
 
 test('Toutes les sortes de fichiers se lisent : vieux Word et PowerPoint, LibreOffice, RTF, EPUB, page web', async () => {
   for (const [n, sorte] of [['jardin.doc', 'Word'], ['jardin.odt', 'LibreOffice'], ['jardin.rtf', 'RTF'], ['jardin.epub', 'livre EPUB'], ['jardin.html', 'page web']]) {
@@ -73,7 +73,7 @@ test('Nettoyage et fiche : aucun montant perdu, aucune fausse correction, aucun 
 
 test('Points clés : la fiche tout de suite, puis la réponse en direct avec la page, sans « [1] » à l’écran', async () => {
   ollama = () => ({ ecrit: POINTS }); const r = await demander('attestation-scan.pdf');
-  assert.match(r.texte, /^- \*\*Type de document\*\* : attestation de travail\n- \*\*Personne\*\*/); assert.match(r.texte, /\n1\. \*\*Le poste\*\* : Ibrahim Fouda Nkolo était responsable des serres\. Il s’occupait aussi de l’arrosage \(page 1\)/); assert.match(r.texte, /\n3\. \*\*Son sérieux\*\*/);
+  assert.match(r.texte, /^- \*\*Type de document\*\* : attestation de travail\n- \*\*Personne\*\*/); assert.match(r.texte, /\n1\. \*\*Le poste\*\* : Ibrahim Fouda Nkolo était responsable des serres\. Il s’occupait aussi de l’arrosage \(page 1\)/); assert.match(r.texte, /\n3\. \*\*Son sérieux\*\*/); assert.equal(r.texte.split('qu’il est ponctuel').length, 2, 'une phrase répétée en boucle n’est écrite qu’une fois');
   assert.doesNotMatch(r.texte, /À vérifier|\[\d|mots\)/); assert.equal(r.lecture.ou, 'pc'); assert.ok(r.extraits.length);
   const direct = r.vu.join(''); assert.match(r.vu[0], /Type de document/); assert.match(direct, /\*\*Les dates\*\* : Il a travaillé[^\n]*\(page 1\)/); assert.doesNotMatch(direct, /\[\d|EFFACE/); assert.ok(r.vu.length > 3);
   assert.equal(appels.length, 1); assert.ok(appels[0].u.endsWith('/api/generate') && appels[0].corps.raw && appels[0].corps.format.properties.points);
