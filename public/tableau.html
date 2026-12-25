@@ -2018,7 +2018,7 @@ function extraitsSurs(l){return(Array.isArray(l)?l:[]).filter(x=>x&&typeof x==='
 // « Voir » si le navigateur sait l'afficher (PDF à la bonne page, image, texte), sinon « Ouvrir » avec le logiciel du PC.
 function boutonExtrait(x){if(!x.chemin)return null;const quoi=[x.doc,x.lieu].filter(Boolean).join(', '),type=typeDeNom(x.chemin);
   // Un fichier qui peut lancer quelque chose (script, Office avec macros, page web) ne s'ouvre jamais d'ici : Léo montre son dossier.
-  const sur=/\.(?:docx?|xlsx?|pptx?|ods|odt|odp|bmp|tsv)$/i.test(x.chemin),agit=!sur&&(type==='autre'||/\.(?:html?|svg|xml|js|mjs|ts|py)$/i.test(x.chemin));
+  const sur=/\.(?:docx?|xlsx?|pptx?|ods|odt|odp|rtf|epub|bmp|tsv)$/i.test(x.chemin),agit=!sur&&(type==='autre'||/\.(?:html?|svg|xml|js|mjs|ts|py)$/i.test(x.chemin));
   if(type==='autre'||agit){const mot=agit?'Voir le dossier':'Ouvrir',b=el('button',{type:'button',class:'lu-voir','aria-label':(agit?'Voir le dossier de ':'Ouvrir ')+quoi},mot);
     b.onclick=async()=>{const r=await api(agit?'fichier/montrer':'fichier/ouvrir',{chemin:x.chemin}).catch(()=>({erreur:'Je n’arrive pas à ouvrir ce fichier.'}));if(r?.erreur)dire(r.erreur,'desole')};return b}
   return el('a',{class:'lu-voir',href:lienFichier(x.chemin)+(type==='pdf'&&x.page?'#page='+x.page:''),target:'_blank',rel:'noopener noreferrer','aria-label':'Voir '+quoi+' (nouvel onglet)'},'Voir')}

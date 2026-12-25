@@ -36,7 +36,7 @@ const docs = option('docs', 'attestation-scan.pdf').split(','), demandes = optio
 for (const nom of docs) for (const k of demandes) {
   appels.length = 0; const t = Date.now(); let premier = null, r;
   try { r = await avecFlux({ surMorceau: () => { premier ??= Date.now(); } }, () => repondreDocuments({ refs: [{ chemin: join(racine, 'test', 'documents', nom), nom }], question: DEMANDES[k] || k })); } catch (e) { r = { texte: `PLANTÉ : ${e.stack}` }; }
-  const fin = Date.now() - t, rate = !r.lecture || /n’a pas fini|PLANTÉ/.test(r.texte) || !!r.fiche;
+  const fin = Date.now() - t, rate = !r.lecture || /n’a pas fini|PLANTÉ|Je dois|Je ne le trouve pas/.test(r.texte) || !!r.fiche;
   bilan.push(`${rate ? 'RATÉ' : 'OK  '} ${nom} · ${k} : ${s(fin)} s (1er mot affiché : ${premier ? s(premier - t) + ' s' : '-'}), ${r.texte.length} lettres`);
   console.log(`\n================ ${modele} · ${nom} · ${DEMANDES[k] || k}\n${r.texte}\n---`); for (const a of appels) console.log(dire(a));
   for (const a of appels) if (process.argv.includes('--brut') || rate) console.log('   brut :', a.brut.slice(0, 300).replace(/\s+/g, ' '), '…', a.brut.slice(-500).replace(/\s+/g, ' '));
