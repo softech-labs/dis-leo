@@ -5,14 +5,15 @@ import { invite, sansSilence } from '../cerveau-direct.mjs';
 import { jetons } from './passages.mjs';
 import { REGLE_SYSTEME } from '../ia.mjs';
 
-const T = { type: 'string' }, N = { type: 'integer' };
+const T = { type: 'string' }, COURT = { type: 'string', maxLength: 500 }, N = { type: 'integer' };
 const objet = champs => ({ type: 'object', properties: champs, required: Object.keys(champs) });
 const liste = (champs, min, max) => ({ type: 'array', items: objet(champs), minItems: min, maxItems: max });
 // Les formes : les cases demandées au cerveau, et comment chaque case est écrite à l'écran [avant, après].
+// 500 lettres au plus par explication : sinon « qwen3:4b » parle d'un seul point pendant 4 minutes.
 // Les noms des cases sont dans l'ordre de l'alphabet EXPRÈS : certains modèles d'Ollama les remplissent dans cet ordre-là, pas dans
 // celui du schéma (mesuré avec « qwen3:4b-instruct » : le titre arrivait après l'explication).
 export const FORMES = {
-  points: { schema: ([min, max] = [4, 7], plus = false) => objet({ document: T, points: liste({ aspect: T, explication: T, passage: N }, min, max), ...(plus ? { verifier: T } : {}) }),
+  points: { schema: ([min, max] = [4, 7], plus = false) => objet({ document: COURT, points: liste({ aspect: T, explication: COURT, passage: N }, min, max), ...(plus ? { verifier: COURT } : {}) }),
     ecrit: { document: ['', '\n\n'], aspect: [n => `${n}. **`, '** : '], explication: ['', ''], passage: [' [', ']\n'], verifier: ['\n**À vérifier** : ', ''] } },
   question: { schema: () => objet({ direct: T, passage: N, suite: liste({ aspect: T, info: T, passage: N }, 0, 8) }),
     ecrit: { direct: ['', ''], passage: [' [', ']\n'], aspect: [n => `${n === 1 ? '\n' : ''}- **`, '** : '], info: ['', ''] } },
