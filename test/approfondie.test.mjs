@@ -484,3 +484,47 @@ test('Question générale : la réponse courte du cerveau du PC, vérifiée', as
   const t = await A.avisDirect('avocat mûr ?', d, { ou: 'local', remplir: async () => ({ reponse: 'Il est mûr s’il est souple [1].', points: ['Appuie doucement [1].', 'Un avocat souple est mûr et souple.', 'Attends 450 jours.'] }) });
   assert.equal(t, 'Il est mûr s’il est souple [1].\n\n- Appuie doucement [1].\n- Un avocat souple est mûr et souple. [1]');
 });
+
+// ---------- « et au Canada ? » : dans quel sens va la bourse, et pour qui ----------
+test('Une bourse qui fait partir du pays demandé, ou réservée à ceux qui y vivent, ne passe jamais en premier', () => {
+  const CA = ['CA'];
+  assert.match(D.mauvaisSens('Programme d’échanges universitaires Canada-Chine', [], CA), /ailleurs : Chine/);
+  assert.match(D.mauvaisSens('Bourse pour étudier en France', [], CA), /ailleurs : France/);
+  for (const t of ['Avoir la citoyenneté ou la résidence permanente au Canada.', 'Pour les étudiants canadiens de premier cycle.', 'You must be a citizen of Canada.']) assert.match(D.mauvaisSens('Bourse Koralia', [t], CA), /déjà dans le pays \(Canada\)/, t);
+  assert.match(D.mauvaisSens('Bourses pour les Canadiens', ['Aussi pour les étudiants étrangers.'], CA), /déjà/);
+  // Celles-ci sont bien pour quelqu'un qui arrive d'ailleurs.
+  for (const [nom, t] of [['Bourse Koralia', 'Citoyens canadiens, résidents permanents et étudiants étrangers.'], ['Bourses Citoyens du monde', 'Bourses Citoyens du monde de l’université, au Canada.'], ['Bourse Koralia', 'Vous ne devez pas être citoyen canadien.'], ['Bourse Koralia au Canada', 'Les candidats africains sont les bienvenus.'], ['Bourse de l’ambassade de France au Canada', '']]) assert.equal(D.mauvaisSens(nom, [t], CA), '', `${nom} ${t}`);
+  assert.equal(D.mauvaisSens('Bourse Koralia', ['Avoir la citoyenneté canadienne ou résider au Canada.'], CA, 'CA'), '', 'la personne y vit déjà');
+  assert.equal(D.mauvaisSens('Bourse Koralia', ['Pour les étudiants canadiens.'], []), '', 'aucun pays demandé');
+});
+const canada = (site, nom, corps, date = '12 janvier 2027') => D.lireInfos(page(nom, `<p>Cette bourse aide des étudiants pendant une année entière, avec un suivi par l’équipe du programme.</p><p>Date limite de candidature : ${date}.</p><p>${corps}</p>`), `https://${site}.exemple/k`, { mots: ['bourse', 'canada'], maintenant: MAINTENANT });
+test('Dossier « au Canada » : la bourse pour étudiants internationaux d’abord, les autres à part, et le résumé le dit', () => {
+  const chine = canada('chine', 'Bourse d’échanges Canada-Chine', 'Montant : 3 500 yuans par mois.'), ici = canada('ici', 'Bourse Koralia Canada', 'Avoir la citoyenneté ou la résidence permanente au Canada.'), venir = canada('venir', 'Bourse Miravel Canada', 'Ouverte aux étudiants internationaux.', '15 mars 2027');
+  const o = { sujet: 'bourses ouvertes au Canada', mots: ['bourse', 'canada'], maintenant: MAINTENANT };
+  const d = D.assembler([chine, ici, venir], o);
+  assert.deepEqual(d.groupes.map(g => [g.id, g.fiches.length]), [['ouvert', 1], ['reserve', 2]]);
+  assert.match(D.essentiel({ ...d, genre: 'ouverture', sources: d.pages }, { maintenant: MAINTENANT }), /1 piste ouverte\.\*\* Commence par \*\*Bourse Miravel/);
+  const seul = D.assembler([chine, ici], o), t = D.essentiel({ ...seul, genre: 'ouverture', sources: seul.pages }, { maintenant: MAINTENANT });
+  assert.match(t, /aucune piste ouverte pour quelqu’un qui arrive d’ailleurs/); assert.doesNotMatch(t, /Commence par/);
+});
+test('Bourse dans un pays nommé : une recherche vise les étudiants internationaux ; un concours, non', () => {
+  assert.ok(A.formulations('bourses ouvertes au Canada', { ouverture: true, maintenant: MAINTENANT }).some(q => /étudiants internationaux 2027/.test(q)));
+  assert.ok(!A.formulations('concours police Cameroun', { ouverture: true, maintenant: MAINTENANT }).some(q => /internationaux/.test(q)));
+  assert.ok(!A.formulations('bourses ouvertes', { ouverture: true, maintenant: MAINTENANT }).some(q => /internationaux/.test(q)));
+});
+
+// ---------- « comment savoir si un avocat est mûr » : la réponse, pas l'anecdote ----------
+test('Question générale : ce que plusieurs sites disent passe devant ce qu’un seul raconte', () => {
+  const p = (site, ...l) => D.lireInfos(page('Comment savoir si un avocat est mûr', l.map(x => `<p>${x}</p>`).join('')), `https://${site}.exemple/a`, { mots: ['avocat', 'mur'], maintenant: MAINTENANT });
+  const pages = [
+    p('verger', 'Ce qui est curieux avec l’avocat, c’est qu’il doit être récolté pour devenir mûr un jour.', 'Dans cette première vidéo, vous pouvez voir un avocat qui n’est pas encore mûr.', 'Un avocat mûr est souple quand on exerce une légère pression du doigt.'),
+    p('sante', 'L’avocat est mûr s’il est légèrement souple sous une pression douce.', 'Si l’avocat est très dur, il n’est pas encore mûr.'),
+    p('cuisine', 'Un avocat mûr cède sous une légère pression, sa chair est souple.', 'Partie 5 - Avocat pas assez mûr, mûr ou trop mûr : les signes à comparer.'),
+    p('marche', 'Pour savoir si un avocat est mûr, exercez une pression légère : il doit être souple.', 'Nos avocats viennent du marché de la ville voisine depuis vingt ans.'),
+  ];
+  const d = D.assembler(pages, { sujet: 'comment savoir si un avocat est mûr', mots: ['avocat', 'mur'], ouverture: false, maintenant: MAINTENANT }), dossier = { ...d, genre: 'general', sources: d.pages };
+  for (const f of D.toutesFiches(d)) assert.match(f.points[0].texte, /pression/, f.points[0].texte);
+  const bref = D.faitsPour(dossier, { max: 1800, bref: true });
+  for (let n = 1; n <= 4; n++) assert.ok(bref.includes(`[${n}]`), `la page ${n} est entendue`);
+  assert.ok(bref.indexOf('pression') < bref.indexOf('récolté') || !bref.includes('récolté')); assert.match(bref.split('\n')[0], /pression/);
+});
