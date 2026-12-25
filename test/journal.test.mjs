@@ -212,13 +212,15 @@ test('Journal : dossier personnel Windows en forme courte et USERPROFILE', () =>
 
 test('Journal : 1000 erreurs en rafale → nb = 1000 et très peu d’écritures', async () => {
   vider();
-  const avant = J.nbEcritures();
+  const avant = J.nbEcritures(), debut = Date.now();
+  // Une écriture par seconde au plus (PAUSE_MS) : sur une machine de CI qui rame, la rafale elle-même dure plusieurs secondes.
+  const auPlus = n => n + Math.floor((Date.now() - debut) / 1000);
   for (let i = 0; i < 1000; i++) J.noterErreur('rafale', new Error('toujours la même'));
   assert.equal(J.erreurs()[0].nb, 1000, 'erreurs() renvoie la copie à jour');
-  assert.ok(J.nbEcritures() - avant <= 2, `écritures : ${J.nbEcritures() - avant}`);
+  assert.ok(J.nbEcritures() - avant <= auPlus(2), `écritures : ${J.nbEcritures() - avant}`);
   await new Promise(r => setTimeout(r, 1200)); // l'écriture groupée passe
   assert.equal(JSON.parse(readFileSync(FICHIER, 'utf8'))[0].nb, 1000);
-  assert.ok(J.nbEcritures() - avant <= 3);
+  assert.ok(J.nbEcritures() - avant <= auPlus(2));
 });
 
 test('Journal : erreurs() coupe à 200 et ignore un fichier de plus de 1 Mo', () => {

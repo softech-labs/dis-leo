@@ -406,11 +406,11 @@ test('Correction 4 : délai court pour l’ouverture, délai long seulement pour
   regler({ active: true });
   const attendre = (ms, init) => new Promise((ok, ko) => { const t = setTimeout(ok, ms); init.signal.addEventListener('abort', () => { clearTimeout(t); ko(init.signal.reason); }); });
   const delais = { sante: 50, ouverture: 50, synthese: 5000 };
-  // initialize lent (200 ms) : refusé au bout du délai court.
+  // initialize lent (5 s) : refusé au bout du délai court (50 ms). L'écart est large : une machine de CI qui se fige ne trompe pas le test.
   const debut = Date.now();
-  const lentInit = fauxFetch({ avant: async (msg, init) => { if (msg.method === 'initialize') await attendre(200, init); return null; } });
+  const lentInit = fauxFetch({ avant: async (msg, init) => { if (msg.method === 'initialize') await attendre(5000, init); return null; } });
   assert.deepEqual(await V.lire('Bonjour', { fetch: lentInit, delais }), { ok: false, message: V.MESSAGES.lent });
-  assert.ok(Date.now() - debut < 190, 'coupé au délai court');
+  assert.ok(Date.now() - debut < 2500, 'coupé au délai court');
   // generate_speech lent (200 ms) : accepté grâce au délai long.
   const lenteSynthese = fauxFetch({ avant: async (msg, init) => { if (msg.params?.name === 'generate_speech') await attendre(200, init); return null; } });
   assert.equal((await V.lire('Bonjour', { fetch: lenteSynthese, delais })).ok, true);

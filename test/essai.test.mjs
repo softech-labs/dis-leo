@@ -14,6 +14,8 @@ import { AUCUNE_SOURCE, PRUDENCE, HORS_LIGNE_WEB } from '../src/sources.mjs';
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const TMP = mkdtempSync(join(tmpdir(), 'leo-essai-test-'));
 const executer = promisify(execFile);
+// Garde-fou contre un essai qui ne finit jamais (10 s d’habitude ; plus de 2 min vu sur une machine de CI qui ramait).
+const PATIENCE = 300_000;
 // Une clé factice SANS préfixe connu : seul le masquage mot pour mot de l'essai peut la cacher.
 const CLE = 'zzFAUSSEcleSANSprefixe0123456789abcdef';
 
@@ -65,7 +67,7 @@ async function essai(nom, source, mode, extra = []) {
   const { env, tmp } = envEssai(nom, mode);
   const rapport = join(TMP, nom + '.md'), json = join(TMP, nom + '.json');
   const r = await executer(process.execPath, ['--import', pathToFileURL(FAUX).href, join(RACINE, 'eval', 'noter.mjs'), '--vrai', '--source', source, '--rapport', rapport, '--resultat', json, ...extra],
-    { cwd: RACINE, env, timeout: 120000 });
+    { cwd: RACINE, env, timeout: PATIENCE });
   return { sortie: r.stdout + r.stderr, md: readFileSync(rapport, 'utf8'), bilan: JSON.parse(readFileSync(json, 'utf8')), tmp };
 }
 const CLES_QWEN = { qwen: { cle: CLE, modele: 'qwen-plus', modeles: { general: 'qwen-plus' }, priorite: 0 } }; // Qwen : essai gratuit limité, puis payant
@@ -267,7 +269,7 @@ test('Essai : seule la partie IA de la config et les clés sont copiées', () =>
 });
 
 // ---------- Essais complets (processus à part, faux réseau) ----------
-test('Essai complet sans internet : rapport écrit, clé factice absente partout, bac à sable effacé', { timeout: 130000 }, async () => {
+test('Essai complet sans internet : rapport écrit, clé factice absente partout, bac à sable effacé', { timeout: PATIENCE + 10_000 }, async () => {
   const source = dossierLeo('sans-internet', { ia: { fournisseur: 'auto' }, cles: CLES_QWEN });
   const avant = lireTout(source);
   const { sortie, md, bilan, tmp } = await essai('sans-internet', source, 'hors-ligne', ['--oui']);
@@ -285,7 +287,7 @@ test('Essai complet sans internet : rapport écrit, clé factice absente partout
   assert.ok(!md.includes(TMP), 'aucun chemin de machine dans le rapport');
 });
 
-test('Essai complet sans cerveau : le rapport le dit en tête, et l’essai se fait quand même', { timeout: 130000 }, async () => {
+test('Essai complet sans cerveau : le rapport le dit en tête, et l’essai se fait quand même', { timeout: PATIENCE + 10_000 }, async () => {
   const source = dossierLeo('sans-cerveau', { ia: { fournisseur: 'aucune' } });
   const { md, bilan, tmp } = await essai('sans-cerveau', source, 'hors-ligne');
   const premieres = md.split('\n').slice(0, 6).join('\n');
@@ -295,7 +297,7 @@ test('Essai complet sans cerveau : le rapport le dit en tête, et l’essai se f
   assert.deepEqual(readdirSync(tmp), []);
 });
 
-test('Essai complet avec un cerveau qui répète la clé : elle est cachée, et le lien inventé n’apparaît pas', { timeout: 130000 }, async () => {
+test('Essai complet avec un cerveau qui répète la clé : elle est cachée, et le lien inventé n’apparaît pas', { timeout: PATIENCE + 10_000 }, async () => {
   const source = dossierLeo('bavard', { ia: { fournisseur: 'auto' }, cles: CLES_QWEN });
   const { sortie, md, bilan, tmp } = await essai('bavard', source, 'cerveau-bavard', ['--oui']);
   assert.ok(bilan.questionsCerveau > 0, 'le cerveau a bien été interrogé');
@@ -307,7 +309,7 @@ test('Essai complet avec un cerveau qui répète la clé : elle est cachée, et 
   assert.deepEqual(readdirSync(tmp), []);
 });
 
-test('Essai avec un cerveau payant, sans terminal et sans --oui : rien n’est dépensé, et le rapport le dit en tête', { timeout: 130000 }, async () => {
+test('Essai avec un cerveau payant, sans terminal et sans --oui : rien n’est dépensé, et le rapport le dit en tête', { timeout: PATIENCE + 10_000 }, async () => {
   const source = dossierLeo('payant', { ia: { fournisseur: 'auto' }, cles: CLES_QWEN });
   const { sortie, md, bilan, tmp } = await essai('payant', source, 'cerveau-bavard');
   assert.ok(md.split('\n').slice(0, 4).join('\n').includes(E.SANS_DEPENSE), 'en tête du rapport');
@@ -321,7 +323,7 @@ test('Essai avec un cerveau payant, sans terminal et sans --oui : rien n’est d
   assert.ok(g.bilan.questionsCerveau > 0, 'le cerveau gratuit est interrogé sans question');
 });
 
-test('Essai qui plante (exception, promesse rejetée) ou arrêté (SIGTERM) : ni dossier temporaire ni clé ne restent ; vieux restes effacés', { timeout: 130000 }, async () => {
+test('Essai qui plante (exception, promesse rejetée) ou arrêté (SIGTERM) : ni dossier temporaire ni clé ne restent ; vieux restes effacés', { timeout: PATIENCE + 10_000 }, async () => {
   const source = dossierLeo('plante', { ia: { fournisseur: 'auto' }, cles: CLES_QWEN });
   for (const mode of ['exception', 'promesse']) {
     const { env, tmp } = envEssai('plante-' + mode, 'hors-ligne', { LEO_ESSAI_TEST_PLANTER: mode });
@@ -331,7 +333,7 @@ test('Essai qui plante (exception, promesse rejetée) ou arrêté (SIGTERM) : ni
     const ilYa2h = new Date(Date.now() - 2 * 3600_000);
     for (const f of [join(vieux, 'etat'), vieux]) utimesSync(f, ilYa2h, ilYa2h);
     const erreur = await executer(process.execPath, ['--import', pathToFileURL(FAUX).href, join(RACINE, 'eval', 'noter.mjs'), '--vrai', '--oui', '--source', source],
-      { cwd: RACINE, env, timeout: 60000 }).then(() => null, e => e);
+      { cwd: RACINE, env, timeout: PATIENCE }).then(() => null, e => e);
     assert.ok(erreur, `${mode} : l’essai doit sortir en erreur`);
     assert.equal(erreur.code, 1);
     const sortie = erreur.stdout + erreur.stderr;
@@ -386,12 +388,12 @@ test('Gardes : src/ ne passe par aucun moyen de sortie que l’essai ne surveill
   assert.deepEqual(quiChargent.filter(f => !/^documents\/(pdf|tableur|ocr|lecture)\.mjs$/.test(f)), []);
 });
 
-test('leo essai : lance l’essai et écrit le rapport dans le dossier de Léo (essais/)', { timeout: 130000 }, async () => {
+test('leo essai : lance l’essai et écrit le rapport dans le dossier de Léo (essais/)', { timeout: PATIENCE + 10_000 }, async () => {
   const source = dossierLeo('commande', { ia: { fournisseur: 'aucune' } });
   const maison = join(TMP, 'commande-maison'); mkdirSync(maison, { recursive: true });
   const env = { ...process.env, DISLEO_DIR: source, HOME: maison, USERPROFILE: maison, NODE_OPTIONS: `--import=${pathToFileURL(FAUX).href}`, ESSAI_FAUX: 'hors-ligne' };
   delete env.MANDAT_DIR; delete env.MANDAT_RESEAU;
-  const r = await executer(process.execPath, [join(RACINE, 'bin', 'leo.mjs'), 'essai'], { cwd: RACINE, env, timeout: 120000 });
+  const r = await executer(process.execPath, [join(RACINE, 'bin', 'leo.mjs'), 'essai'], { cwd: RACINE, env, timeout: PATIENCE });
   assert.match(r.stdout, /Léo en vrai : \d+\/\d+/);
   assert.match(r.stdout, /Rapport complet : .*essais.*essai-\d{4}-\d{2}-\d{2}-\d{4}\.md/);
   const fichiers = readdirSync(join(source, 'essais'));
@@ -401,15 +403,15 @@ test('leo essai : lance l’essai et écrit le rapport dans le dossier de Léo (
   assert.match(aide.stdout, /leo essai/);
   // --rapport est transmis à l'essai.
   const ailleurs = join(TMP, 'commande-rapport.md');
-  await executer(process.execPath, [join(RACINE, 'bin', 'leo.mjs'), 'essai', '--rapport', ailleurs, '--silencieux'], { cwd: RACINE, env, timeout: 120000 });
+  await executer(process.execPath, [join(RACINE, 'bin', 'leo.mjs'), 'essai', '--rapport', ailleurs, '--silencieux'], { cwd: RACINE, env, timeout: PATIENCE });
   assert.ok(readFileSync(ailleurs, 'utf8').startsWith('# Essai de Léo en vrai'));
   assert.equal(readdirSync(join(source, 'essais')).length, 1, 'rien de plus dans essais/');
 });
 
-test('npm run eval reste inchangé : sans réseau, sans les contrôles du vrai, sans dossier d’essai', { timeout: 70000 }, async () => {
+test('npm run eval reste inchangé : sans réseau, sans les contrôles du vrai, sans dossier d’essai', { timeout: PATIENCE + 10_000 }, async () => {
   const tmp = join(TMP, 'eval-tmp'); mkdirSync(tmp, { recursive: true });
   const f = join(TMP, 'eval.json');
-  await executer(process.execPath, [join(RACINE, 'eval', 'noter.mjs'), '--resultat', f, '--silencieux'], { cwd: RACINE, env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp }, timeout: 60000 });
+  await executer(process.execPath, [join(RACINE, 'eval', 'noter.mjs'), '--resultat', f, '--silencieux'], { cwd: RACINE, env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp }, timeout: PATIENCE });
   const b = JSON.parse(readFileSync(f, 'utf8'));
   const { cas } = JSON.parse(readFileSync(join(RACINE, 'eval', 'cas.json'), 'utf8'));
   assert.deepEqual(b.cas.map(x => x.id), cas.map(x => x.id), 'exactement les cas de cas.json');

@@ -1,6 +1,7 @@
 # Tests automatiques : à chaque envoi sur main et à chaque PR, on lance « npm test »
-# sur Linux et sur Windows, puis on essaie les commandes d'installation (install.ps1 ; install.sh sur macOS)
+# sur Linux et sur Windows, puis on essaie la commande d'installation Windows (install.ps1)
 # avec une archive locale du code : rien n'est téléchargé. Aucun secret, aucune clé : lecture seule.
+# (install.sh sur macOS : voir macos.yml.)
 name: Tests
 
 on:
@@ -17,8 +18,10 @@ on:
 permissions:
   contents: read
 
+# Sur main, chaque fusion a son propre groupe : sinon, avec trois fusions en quelques minutes, GitHub annule
+# le test de celle du milieu et lui laisse une croix (25 déc. 2026, PR n° 38, 40 et 39).
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -26,7 +29,7 @@ jobs:
     name: ${{ matrix.os }} · Node ${{ matrix.node }}
     if: inputs.ollama != true
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -331,69 +334,6 @@ jobs:
           if (-not (Test-Path $temoin)) { throw 'La desinstallation a supprime les donnees de Leo !' }
           Remove-Item $temoin -Force
           Write-Host 'Commande install.ps1 : OK'
-
-  # macOS : la commande d'installation en une ligne (install.sh), avec une archive locale et un dossier
-  # personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
-  # (Sous Linux, install.sh est déjà essayé pour de vrai par « npm test » : test/install-sh.test.mjs.)
-  # GitHub manque souvent de Mac libres : le test était annulé après 15 min et la PR ou main passait
-  # au rouge pour rien. Donc il ne tourne que là où il sert : sur une PR qui touche à l'installation
-  # (install.sh, bin/, package.json, ce fichier), ou à la main (« Run workflow »). Jamais sur main :
-  # le même code a déjà passé ce test dans sa PR.
-  changements:
-    name: Fichiers changés
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    outputs:
-      mac: ${{ steps.fichiers.outputs.mac }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: fichiers
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          TETE: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if git diff --name-only "$BASE...$TETE" | grep -qE '^(install\.sh|package\.json|bin/|\.github/workflows/)'; then
-            echo 'mac=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'mac=false' >> "$GITHUB_OUTPUT"
-            echo "Test macOS sauté : cette PR ne touche pas à l'installation."
-          fi
-
-  commande-unix:
-    name: install.sh · macOS
-    needs: changements
-    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && inputs.ollama != true) || needs.changements.outputs.mac == 'true') }}
-    runs-on: macos-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - name: Commande d'installation (install.sh)
-        shell: sh
-        run: |
-          set -eu
-          sh -n install.sh
-          tmp=$(mktemp -d)
-          git archive --format=tar.gz --prefix=dis-leo-main/ HEAD > "$tmp/disleo-main.tar.gz"
-          mkdir -p "$tmp/maison/.disleo"
-          echo 'ne pas supprimer' > "$tmp/maison/.disleo/temoin-ci.txt"
-          HOME="$tmp/maison" DISLEO_ARCHIVE="$tmp/disleo-main.tar.gz" DISLEO_DOSSIER="$tmp/share" DISLEO_BIN="$tmp/bin" sh install.sh
-          attendu="Dis Léo $(node -p 'require("./package.json").version')"
-          obtenu=$(HOME="$tmp/maison" "$tmp/bin/leo" version)
-          if [ "$obtenu" != "$attendu" ]; then echo "leo version : « $obtenu » au lieu de « $attendu »"; exit 1; fi
-          HOME="$tmp/maison" DISLEO_DOSSIER="$tmp/share" DISLEO_BIN="$tmp/bin" sh install.sh --desinstaller
-          if [ -e "$tmp/share/disleo/app" ]; then echo 'app est encore là après la désinstallation'; exit 1; fi
-          if [ -e "$tmp/bin/leo" ]; then echo 'la commande leo est encore là après la désinstallation'; exit 1; fi
-          if [ ! -f "$tmp/maison/.disleo/temoin-ci.txt" ]; then echo 'la désinstallation a supprimé les données de Léo !'; exit 1; fi
-          rm -rf "$tmp"
-          echo 'Commande install.sh : OK'
 
   # À la main seulement : le vrai Ollama, installé puis fermé, avec le petit modèle conseillé. Rien ne quitte la machine de GitHub.
   ollama:

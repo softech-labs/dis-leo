@@ -78,8 +78,11 @@ test('Ollama occupé à écrire (sa liste ne vient plus) : c’est toujours lui,
 });
 
 test('Cerveaux en ligne en premier : le chat n’attend pas Ollama', async () => {
-  await neuf({ ia: { priorite: 'en-ligne' } }); o.delai = 3000; const debut = Date.now();
-  assert.equal((await I.cerveau()).nom, 'OpenRouter'); assert.ok(Date.now() - debut < 1000);
+  await neuf({ ia: { priorite: 'en-ligne' } }); o.delai = 3000;
+  // Montre avancée de 20 s : le « fermé » gardé 15 s par neuf() est oublié, sinon Ollama ne serait jamais interrogé ici, même par erreur.
+  const montre = Date.now; Date.now = () => montre() + 20_000;
+  try { assert.equal((await I.cerveau()).nom, 'OpenRouter'); } finally { Date.now = montre; }
+  assert.deepEqual(o.demandes, [], 'Ollama n’est même pas interrogé');
 });
 
 test('/api/show muet : sa liste suffit pour savoir que le modèle est ici ; sans liste, « occupé », et rien ne lui est donné', async () => {

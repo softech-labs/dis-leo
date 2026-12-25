@@ -158,7 +158,7 @@ test('délais : DNS muet borné par le délai ; échéance globale pour verifier
   const t0 = Date.now();
   const r = await S.verifierLien('https://lent.org/', { qualite: async () => 'bonne', cache: false, delaiMs: 50, resoudre: jamais, requete: async () => ({ statut: 200 }) });
   assert.equal(r.ok, false); assert.match(r.raison, /introuvable/);
-  assert.ok(Date.now() - t0 < 1000, 'le DNS ne bloque pas');
+  assert.ok(Date.now() - t0 < 3000, 'le DNS ne bloque pas'); // délai demandé : 50 ms ; délai d'origine : 5 s
   // Requête qui ne répond jamais : bornée aussi.
   const q = await S.verifierLien('https://muet.org/', { qualite: async () => 'bonne', cache: false, delaiMs: 50, resoudre: async () => ['93.184.216.34'], requete: jamais });
   assert.equal(q.ok, false);
@@ -167,7 +167,7 @@ test('délais : DNS muet borné par le délai ; échéance globale pour verifier
   const l = await S.verifierSources([{ titre: 'Vite', url: 'https://vite.org/' }, { titre: 'Lent', url: 'https://lent.org/' }],
     { echeanceMs: 100, verifierLien: async url => (url.includes('lent') ? jamais() : { ok: true }) });
   assert.deepEqual(l.map(x => x.titre), ['Vite']);
-  assert.ok(Date.now() - t1 < 1000);
+  assert.ok(Date.now() - t1 < 3000, 'échéance de 100 ms suivie, pas celle d’origine (15 s)');
   // rechercheWeb : la lecture des pages s'arrête à l'échéance.
   const avant = { fetch: globalThis.fetch, reseau: process.env.MANDAT_RESEAU };
   const html = '<a class="result__a" href="https://lent1.org/">Lent un unique</a> <a class="result__snippet">page lente unique</a>'

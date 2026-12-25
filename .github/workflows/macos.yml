@@ -1,0 +1,56 @@
+# macOS : la commande d'installation en une ligne (install.sh), avec une archive locale et un dossier
+# personnel temporaire. Les données de Léo (~/.disleo) doivent survivre à la désinstallation.
+# (Sous Linux, install.sh est déjà essayé pour de vrai par « npm test » : test/install-sh.test.mjs.)
+#
+# GitHub manque souvent de Mac libres : le test était annulé après 15 min et la PR passait au rouge pour rien. Donc :
+# - il a son propre fichier, et ne tourne que sur une PR qui touche à l'installation (la liste « paths »), ou à la main
+#   (« Run workflow »). Modifier les tests Windows (tests.yml) ne demande plus de Mac. Jamais sur main : le même code
+#   a déjà passé ce test dans sa PR ;
+# - il demande un Mac Intel (macos-15-intel) : ce sont surtout les Mac « arm64 » (macos-latest) qui manquent.
+#   install.sh est un script sh, le même sur les deux. GitHub garde cette machine jusqu'en août 2027 :
+#   ensuite, revenir à macos-latest.
+name: Tests macOS
+
+on:
+  pull_request:
+    paths: ['install.sh', 'bin/**', 'package.json', '.github/workflows/macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  commande-unix:
+    name: install.sh · macOS
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Commande d'installation (install.sh)
+        shell: sh
+        run: |
+          set -eu
+          sh -n install.sh
+          tmp=$(mktemp -d)
+          git archive --format=tar.gz --prefix=dis-leo-main/ HEAD > "$tmp/disleo-main.tar.gz"
+          mkdir -p "$tmp/maison/.disleo"
+          echo 'ne pas supprimer' > "$tmp/maison/.disleo/temoin-ci.txt"
+          HOME="$tmp/maison" DISLEO_ARCHIVE="$tmp/disleo-main.tar.gz" DISLEO_DOSSIER="$tmp/share" DISLEO_BIN="$tmp/bin" sh install.sh
+          attendu="Dis Léo $(node -p 'require("./package.json").version')"
+          obtenu=$(HOME="$tmp/maison" "$tmp/bin/leo" version)
+          if [ "$obtenu" != "$attendu" ]; then echo "leo version : « $obtenu » au lieu de « $attendu »"; exit 1; fi
+          HOME="$tmp/maison" DISLEO_DOSSIER="$tmp/share" DISLEO_BIN="$tmp/bin" sh install.sh --desinstaller
+          if [ -e "$tmp/share/disleo/app" ]; then echo 'app est encore là après la désinstallation'; exit 1; fi
+          if [ -e "$tmp/bin/leo" ]; then echo 'la commande leo est encore là après la désinstallation'; exit 1; fi
+          if [ ! -f "$tmp/maison/.disleo/temoin-ci.txt" ]; then echo 'la désinstallation a supprimé les données de Léo !'; exit 1; fi
+          rm -rf "$tmp"
+          echo 'Commande install.sh : OK'

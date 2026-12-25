@@ -4,6 +4,7 @@
 // passée depuis un an, une liste de bourses datées, un site officiel qui refuse les robots).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dansLeTemps } from './aide-vitesse.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -103,9 +104,7 @@ test('lirePageValable : une page qui dit « ouvert » avec une date limite pass�
 
 test('page anti-robot reconnue ; page piégée lue vite', () => {
   assert.ok(V.estPageRobot(PAGE_ROBOT)); assert.ok(!V.estPageRobot(PAGE_LISTE));
-  const t0 = Date.now();
-  for (const x of ['<nav '.repeat(60_000), '<'.repeat(300_000), `<h1>${'jusqu au 1 mars 2027 '.repeat(14_000)}`, 'appel a a a a '.repeat(20_000)]) V.lirePageValable(x, { maintenant: MAINTENANT });
-  assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
+  dansLeTemps(() => { for (const x of ['<nav '.repeat(60_000), '<'.repeat(300_000), `<h1>${'jusqu au 1 mars 2027 '.repeat(14_000)}`, 'appel a a a a '.repeat(20_000)]) V.lirePageValable(x, { maintenant: MAINTENANT }); }, 3000, 'pages piégées');
 });
 
 test('rechercheValable : pages anciennes gardées, hors sujet écarté, ouvert d’abord, site qui refuse les robots signalé', async () => {

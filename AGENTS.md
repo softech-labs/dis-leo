@@ -61,6 +61,10 @@ Il avertit si une autre PR ouverte touche les mêmes fichiers, ou si un test éc
 - on fusionne **une PR à la fois**, et on attend que les tests de `main` soient verts avant la suivante (les PR n° 16 et 17 fusionnées à 19 secondes d'écart ont mis `main` au rouge) ;
 - après chaque fusion, la PR suivante qui touche les mêmes fichiers est remise à jour avec `main` et retestée avant d'être fusionnée.
 
-**macOS** : GitHub manque souvent de Mac libres. Le test macOS ne tourne que sur une PR qui touche à l'installation (`install.sh`, `bin/`, `package.json`, la CI), ou à la main. S'il est annulé faute de Mac (« not acquired by Runner »), ce n'est pas le code : on le relance une fois, puis on le note dans la PR.
+**macOS** : les Mac « arm64 » de GitHub manquent souvent, et la PR passait au rouge pour rien. Le test macOS tourne donc sur un Mac Intel (`macos-15-intel`, gardé par GitHub jusqu'en août 2027), et seulement sur une PR qui touche à l'installation (`install.sh`, `bin/`, `package.json`, `.github/workflows/macos.yml`), ou à la main. S'il est quand même annulé faute de Mac (« not acquired by Runner »), ce n'est pas le code : on le relance une fois, puis on le note dans la PR.
+
+**Tests de vitesse** : une machine de GitHub se fige parfois une seconde (PR n° 24 et 36), ou rame dix fois plus que d'habitude (24 déc. 2026). Un test « ce calcul ne bloque pas » passe par `dansLeTemps` (`test/aide-vitesse.mjs`) : même limite sur une machine normale, plusieurs essais, et une limite qui s'allonge quand toute la machine est lente. Un test refuse les limites courtes mesurées une seule fois.
+
+**Une croix rouge ne reste pas sans explication** : avant de dire « prête à fusionner », on lit les résultats GitHub du **dernier** commit. S'il reste une croix, on ouvre son journal : vraie erreur → on corrige ; machine de GitHub → on relance ce test, et on attend le vert.
 
 **Le rapport de PR** dit toujours : tests lancés et résultat, ce qui n'a pas été essayé en vrai (Windows, macOS, vrai service), et les PR ouvertes qui touchent les mêmes fichiers.

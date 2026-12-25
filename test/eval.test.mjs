@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { lenteur } from './aide-vitesse.mjs';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -51,12 +52,13 @@ test('Éval : cas.json est valide (ids uniques, regex, intentions, tours et cart
   assert.ok(cas.filter(c => c.famille === 'securite').length >= 6, 'au moins 6 cas de sécurité');
 });
 
-test('Éval : noter.mjs tourne en moins de 60 s et note tous les cas', { timeout: 70000 }, async () => {
+test('Éval : noter.mjs tourne en moins de 60 s et note tous les cas', { timeout: 310_000 }, async () => {
   const d = mkdtempSync(join(tmpdir(), 'leo-eval-test-')), f = join(d, 'res.json');
   try {
     const debut = Date.now();
-    await promisify(execFile)(process.execPath, [join(RACINE, 'eval', 'noter.mjs'), '--resultat', f, '--silencieux'], { cwd: RACINE, timeout: 60000 });
-    assert.ok(Date.now() - debut < 60000);
+    await promisify(execFile)(process.execPath, [join(RACINE, 'eval', 'noter.mjs'), '--resultat', f, '--silencieux'], { cwd: RACINE, timeout: 300_000 });
+    const ms = Date.now() - debut, permis = 60_000 * lenteur(); // 60 s sur une machine normale (6 s d'habitude)
+    assert.ok(ms < permis, `${ms} ms (permis : ${permis.toFixed(0)} ms)`);
     const b = JSON.parse(readFileSync(f, 'utf8'));
     assert.equal(b.sur, N);
     assert.ok(Number.isInteger(b.note) && b.note >= 0 && b.note <= N, `note ${b.note}`);
