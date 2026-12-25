@@ -158,6 +158,7 @@ The chores' code is in [`src/modules/`](src/modules/) (20 modules): `pc`, `range
 Setting `ia.fournisseur` in `config.json` (see [`src/ia.mjs`](src/ia.mjs)):
 
 - **`auto`** (default): Léo looks for a local engine running on your PC: Ollama, LM Studio, Jan or llama.cpp. Free, private, works offline.
+- **Ollama starts by itself** when you open Léo (if installed). A light in the menu shows whether it is on; you can turn this off in Settings.
 - **Online brains** (optional): OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot). You create your own key; it stays in `~/.disleo/cles.json`. If one is exhausted or down, Léo moves to the next. Note: what you ask them is sent to that service.
 - **`workers-ai`**: Cloudflare's free quota (needs `ia.compte` and the `CLOUDFLARE_API_TOKEN` variable).
 - **`aucune`**: no-AI mode, 0 tokens, rules only.

@@ -177,6 +177,8 @@ export function avecFlux(rappels, fn) {
     toutDunCoup(t) { fil.passe(); tam.tout(t); },
     // Le cerveau a échoué en plein flux et on le réessaie sans flux : ce qui était affiché est effacé.
     effacer: efface,
+    // Un document gardé sur le PC : un petit cerveau peut mettre longtemps, la page l'attend plus de 5 minutes (serveur.mjs).
+    patienter() { sur('surPatience'); },
     etape(id, texte, etat = 'en-cours') { sur('surEtape', { id: String(id), texte: masquer(String(texte)).slice(0, 160), etat: etat === 'fait' ? 'fait' : 'en-cours' }); },
     // Recherche approfondie : le dossier (objet déjà nettoyé, liens lus par Léo) part vers la page à chaque enrichissement.
     dossier(d) { fil.dernierDossier = d; sur('surDossier', d); },

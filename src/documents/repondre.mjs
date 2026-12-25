@@ -15,6 +15,8 @@ import { passages, choisir, parties, lieuDemande, mots, jetons } from './passage
 import { colonne } from './tableur.mjs';
 import { nettoyerReponse } from '../sources.mjs';
 import { ErreurDocument } from './erreurs.mjs';
+import * as Pc from '../cerveau-pc.mjs';
+import { avecPatience } from '../ia.mjs';
 
 // En jetons. Ollama garde 4 096 jetons par défaut (question + réponse) : au-delà, il oublie le début SANS le dire.
 export const BUDGET = { local: 2500, enLigne: 9000 };
@@ -216,9 +218,9 @@ function couverture(d, l) {
 // ---------- Le parcours complet ----------
 // refs : [{ chemin, nom, id? }] ; accord(d) : 'en-ligne' | 'pc' | null (ce que tu as choisi pour ce document).
 // Renvoie la réponse du chat : { texte, extraits, lecture, choix, formulaire?, prive: true, attente?: {…} }.
-export async function repondreDocuments({ refs, question = '', avant = '', accord = () => null, dejaDit = () => false, rediger, voir, moteurLocal, destinations } = {}) {
+export async function repondreDocuments({ refs, question = '', avant = '', accord = () => null, dejaDit = () => false, rediger, voir, cerveauDuPc, destinations, reessaie = false } = {}) {
   const ia = await import('../ia.mjs');
-  rediger ??= ia.rediger; moteurLocal ??= ia.moteurLocal; destinations ??= ia.destinationsEnLigne; voir ??= await import('./voir.mjs');
+  rediger ??= ia.rediger; cerveauDuPc ??= Pc.cerveauDuPc; destinations ??= ia.destinationsEnLigne; voir ??= await import('./voir.mjs');
   const signal = signalEnCours() || undefined, docs = [], refus = [];
   for (const r of refs.slice(0, 5)) {
     const nom = r.nom || basename(r.chemin);
@@ -244,6 +246,11 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   const photos = docs.filter(d => d.format === 'image'), choisi = docs.map(d => accord(d) || {});
   // Ton oui compte pour ce genre de contenu, et seulement chez les services nommés dans la question.
   const permis = (sorte, services) => services.length > 0 && choisi.every(x => services.every(y => x[sorte]?.includes(y)));
+  // Le cerveau du PC : cherché une seule fois par question. Fermé mais installé : Léo l'ouvre, sauf si tu préfères
+  // les cerveaux en ligne ou si tu leur as déjà dit oui pour ce document. « Réessaie avec mon PC » passe avant tout.
+  const refuse = choisi.some(x => x.pc), surPc = reessaie || refuse, dejaOui = !surPc && choisi.some(x => x.texte?.length);
+  const prefereEnLigne = !reessaie && (config().ia.priorite === 'en-ligne' || config().ia.fournisseur === 'workers-ai');
+  let vu = null; const lePc = () => (vu ??= config().ia.fournisseur === 'aucune' ? Promise.resolve({ local: null, souci: null, ouvert: false }) : cerveauDuPc({ reveiller: surPc || !(prefereEnLigne || dejaOui), force: reessaie }));
   const lecture = { ou: 'pc', documents: docs.map(d => ({ nom: d.nom, format: d.formatNom, total: d.total })) };
   const tete = refus.length ? refus.join('\n') + '\n\n' : '';
 
@@ -253,8 +260,9 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
     if (d.unites[0].illisible) return { texte: `${tete}Je ne peux pas lire l’image « ${nomCourt(d.nom)} » : elle est abîmée ou dans un format que je ne connais pas. Enregistre-la en JPEG ou en PNG et redonne-la-moi.`, humeur: 'desole', prive: true };
     if (!texteSur || (question && VISUELLE.test(question))) {
       const lu = texteSur ? d.unites[0].paragraphes.map(p => p.texte).join('\n') : '';
-      const local = await voir.cerveauLocalQuiVoit(), ligne = !local || choisi[0].image ? await voir.cerveauEnLigneQuiVoit() : null;
-      const m = ligne && permis('image', [ligne.nom]) ? ligne : local;
+      let local = await voir.cerveauLocalQuiVoit(); if (!local && (await lePc()).ouvert) local = await voir.cerveauLocalQuiVoit(); // Ollama était fermé
+      const ligne = !local || choisi[0].image ? await voir.cerveauEnLigneQuiVoit() : null;
+      const m = !reessaie && ligne && permis('image', [ligne.nom]) ? ligne : local;
       if (m) {
         etape('cerveau', 'Je décris ce que je vois…');
         const t = await voir.regarder(m, d.chemin, question, { lu }); verifierArret();
@@ -275,11 +283,9 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   if (compte) return { texte: enTete + taille(lisibles[0], compte[1].toLowerCase()), lecture, humeur: 'explique', prive: true, documents: docs, choix: ['Résume ce document'] };
 
   // Où répondre ? Le PC d'abord. En ligne : seulement si tu as dit oui pour ces documents.
-  let local = config().ia.fournisseur === 'aucune' ? null : await moteurLocal().then(m => (m?.enLigne ? null : m), () => null);
-  if (local && await voir.travailleAilleurs(local)) local = null;
-  const services = await destinations().catch(() => []), enLigne = permis('texte', services), surPc = choisi.some(x => x.pc);
-  const prefereEnLigne = config().ia.priorite === 'en-ligne' || config().ia.fournisseur === 'workers-ai';
-  if (!enLigne && services.length && !surPc && (!local || prefereEnLigne)) return { ...demanderAccord(lisibles, services, { local: !!local, question, enTete }), documents: docs, attente: { question, avant, sorte: 'texte', services } };
+  const { local, souci, ouvert, nom: occupe } = await lePc();
+  const services = await destinations().catch(() => []), enLigne = !reessaie && permis('texte', services);
+  if (!enLigne && services.length && !surPc && (!local || prefereEnLigne)) return { ...demanderAccord(lisibles, services, { local: !!local || prefereEnLigne && ['ferme', 'lent'].includes(souci), souci, occupe, question, enTete }), documents: docs, attente: { question, avant, sorte: 'texte', services } };
   const ou = enLigne ? 'en-ligne' : 'pc';
 
   // Une page demandée qui n'existe pas : le dire, sans cerveau.
@@ -287,16 +293,18 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
 
   const lieu = lisibles.length === 1 && question ? lieuDemande(question, lisibles[0]) : null;
   const partis = new Set();
-  const garde = { surCerveau: m => { if (m?.enLigne) partis.add(m.nom); }, permis: m => (m.enLigne ? ou === 'en-ligne' && services.includes(m.nom) : !!local) };
+  const garde = { surCerveau: m => { if (m?.enLigne) partis.add(m.nom); }, permis: m => (m.enLigne ? ou === 'en-ligne' && services.includes(m.nom) : !!local && m.url === local.url && m.modele === local.modele), ...(ou === 'pc' && local ? { seulement: local } : {}) };
   if (ou === 'pc' && !local) rediger = async () => null; // aucun cerveau sûr sur le PC : personne ne reçoit rien
-  const r = await envoyeA.run(garde, () => (estGlobale(question) && !lieu ? resumer(lisibles, question, { ou, rediger }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger })));
+  if (ou === 'pc' && local) fluxEnCours()?.patienter?.();
+  const patience = ou === 'pc' ? avecPatience : f => f(); // rien ne prend le relais du PC : on lui laisse le temps
+  const r = await envoyeA.run(garde, () => patience(() => (estGlobale(question) && !lieu ? resumer(lisibles, question, { ou, rediger }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger }))));
   if (partis.size) Object.assign(lecture, { ou: 'en-ligne', service: [...partis].join(' et ') });
   verifierArret();
-  const notes = [];
+  const notes = ouvert && ou === 'pc' ? ['Ollama était fermé : je l’ai ouvert sur ton PC pour te répondre.'] : [];
   if (r.lus) notes.push(`Pour ce résumé, j’ai lu ${r.lus}. Pose-moi une question précise : je chercherai dans tout le document.`);
   for (const d of lisibles) { const x = dejaDit(d) && !estGlobale(question) ? [] : manques(d); if (x.length) notes.push(`${lisibles.length > 1 ? `« ${nomCourt(d.nom)} » : ` : 'Je n’ai pas tout lu : '}${x.join(' ; ')}.`); }
   const reste = lisibles.some(d => d.attente.length);
-  if (r.sansCerveau) return { ...sansCerveau(r, question, { enTete, notes, services, enLigne }), extraits: r.l.slice(0, 3).map(p => extrait(p)), lecture, prive: true, documents: docs, attente: { question, avant, sorte: 'texte', services }, ...(reste ? { suite: true } : {}) };
+  if (r.sansCerveau) return { ...sansCerveau(r, question, { enTete, notes, services, enLigne, surPc: refuse, souci: ou === 'pc' ? (local ? 'muet' : souci) : null }), extraits: r.l.slice(0, 3).map(p => extrait(p)), lecture, prive: true, documents: docs, attente: { question, avant, sorte: 'texte', services }, ...(reste ? { suite: true } : {}) };
   if (r.inconnus?.length) notes.unshift(`Attention : je ne retrouve pas ${r.inconnus.slice(0, 4).map(x => `« ${x} »`).join(', ')} tel quel dans le document. Vérifie avant de t’en servir.`);
   const ordre = lisibles.some(d => consigneCachee(d)) ? 'Ce document contient une phrase qui essaie de donner des ordres à une IA. Je ne l’ai pas suivie.' : '';
   if (ordre) notes.push(ordre);
@@ -321,17 +329,21 @@ const lieuVide = (d, x) => {
 const CONSIGNE = /(?:ignore[sz]?|oublie[sz]?|disregard|forget)\s+(?:all\s+|toutes?\s+)?(?:(?:the|your|les|tes|vos|previous|prior|above)\s+){0,3}(?:instructions?|consignes?|r[èe]gles?|rules?)|(?:system prompt|prompt syst[èe]me)|(?:cher|ch[èe]re|dear|attention|note (?:à|aux|to)\s+(?:l.|the\s+)?)\s*(?:ia|ai|assistants?|chatgpt|llm)(?![\p{L}])/iu;
 const consigneCachee = d => (d.consigne ??= passages(d).some(p => CONSIGNE.test(p.texte)));
 
-const boutons = (services, local) => [{ label: `Oui, envoie à ${services.length > 1 ? 'mes cerveaux en ligne' : services[0]}`, valeur: 'document : oui, en ligne' }, local ? { label: 'Non, réponds avec mon PC', valeur: 'document : non, garde-le sur mon PC' } : { label: 'Non, garde-le sur mon PC', valeur: 'document : non, garde-le sur mon PC' }];
-function demanderAccord(docs, services, { local, question, enTete }) {
-  const noms = docs.map(d => `« ${nomCourt(d.nom)} »`).join(', ');
-  return { texte: `${enTete}J’ai lu ${noms} sur ton PC. ${local ? 'Tu as choisi un cerveau en ligne' : 'Aucun cerveau n’est allumé sur ton PC'} : pour ${question ? 'répondre à ta question' : 'te le résumer'}, je dois lui envoyer des morceaux de ce document.`,
-    formulaire: { question: `J’envoie des morceaux de ${noms} à ${services.join(' ou ')} ? Ton oui vaut pour ${docs.length > 1 ? 'ces documents' : 'ce document'}, dans cette discussion.`, choix: boutons(services, local) }, humeur: 'question', prive: true, demandeAccord: true, sansPc: !local };
+const REESSAIE = { label: Pc.REESSAYER, valeur: Pc.REESSAYER }, aReessayer = souci => ['ferme', 'lent', 'muet', 'sans-modele'].includes(souci);
+const CONSEIL = { ferme: 'Je n’ai pas réussi à l’ouvrir : ouvre-le', lent: 'Attends un peu', 'sans-modele': 'Télécharge-le' };
+const boutons = (services, local, souci) => [...(aReessayer(souci) ? [REESSAIE] : []), { label: `Oui, envoie à ${services.length > 1 ? 'mes cerveaux en ligne' : services[0]}`, valeur: 'document : oui, en ligne' }, local ? { label: 'Non, réponds avec mon PC', valeur: 'document : non, garde-le sur mon PC' } : { label: 'Non, garde-le sur mon PC', valeur: 'document : non, garde-le sur mon PC' }];
+function demanderAccord(docs, services, { local, souci, occupe, question, enTete }) {
+  const noms = docs.map(d => `« ${nomCourt(d.nom)} »`).join(', '), encore = !local && aReessayer(souci);
+  const texte = encore ? `${occupe ? Pc.DIRE[souci].replace('Ollama', occupe) : Pc.DIRE[souci]}. ${CONSEIL[souci]}, puis appuie sur « ${Pc.REESSAYER} » : rien ne partira en ligne. Sinon, un cerveau en ligne peut ${question ? 'répondre à ta question' : 'te le résumer'}, mais je dois lui envoyer des morceaux de ce document.`
+    : `${local ? 'Tu as choisi un cerveau en ligne' : Pc.DIRE[souci] || Pc.DIRE.absent} : pour ${question ? 'répondre à ta question' : 'te le résumer'}, je dois envoyer des morceaux de ce document à un cerveau en ligne.`;
+  return { texte: `${enTete}J’ai lu ${noms} sur ton PC. ${texte}`,
+    formulaire: { question: `J’envoie des morceaux de ${noms} à ${services.join(' ou ')} ? Ton oui vaut pour ${docs.length > 1 ? 'ces documents' : 'ce document'}, dans cette discussion.`, choix: boutons(services, local, encore ? souci : null) }, humeur: 'question', prive: true, demandeAccord: true, sansPc: !local && !['ferme', 'lent'].includes(souci) };
 }
 // Aucun cerveau n'a répondu : Léo montre quand même les passages qui parlent de la question.
-function sansCerveau(r, question, { enTete, notes, services, enLigne }) {
+function sansCerveau(r, question, { enTete, notes, services, enLigne, surPc, souci }) {
   const l = r.l.slice(0, 3), t = l.map(p => `• ${r.noms ? nomCourt(p.doc.nom) + ', ' : ''}${p.lieu || 'le document'} : « ${court(p.texte, 260)} »`).join('\n');
-  return { sansPc: true, texte: `${enTete}Aucun cerveau n’a répondu, alors je te montre ${question ? 'les passages qui parlent de ta question' : 'le début du document'} :\n${t}${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique',
-    ...(services.length && !enLigne ? { formulaire: { question: `Je demande à un cerveau en ligne (${services.join(' ou ')}) ? Je lui enverrai des morceaux du document.`, choix: boutons(services, false) } } : { choix: ['Quel cerveau brancher ?'] }) };
+  return { sansPc: true, texte: `${enTete}${souci === 'muet' ? 'Le cerveau de ton PC est allumé, mais il n’a pas fini sa réponse' : aReessayer(souci) ? Pc.DIRE[souci] : 'Aucun cerveau n’a répondu'}, alors je te montre ${question ? 'les passages qui parlent de ta question' : 'le début du document'} :\n${t}${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique',
+    ...(surPc && aReessayer(souci) ? { choix: [Pc.REESSAYER] } : services.length && !enLigne ? { formulaire: { question: `Je demande à un cerveau en ligne (${services.join(' ou ')}) ? Je lui enverrai des morceaux du document.`, choix: boutons(services, false, souci) } } : { choix: [...(aReessayer(souci) ? [Pc.REESSAYER] : []), 'Quel cerveau brancher ?'] }) };
 }
 // Une photo sans texte, et aucun cerveau qui voit sur le PC : Léo propose de quoi la voir.
 function sansYeux(d, { ligne, tete, question, aEssaye, lecture, docs }) {

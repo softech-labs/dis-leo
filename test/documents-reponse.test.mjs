@@ -20,7 +20,7 @@ let monde; const vrai = globalThis.fetch;
 const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'Content-Type': 'application/json' } });
 globalThis.fetch = async (url, o = {}) => {
   url = String(url); const corps = o.body ? JSON.parse(o.body) : null, local = url.startsWith(LOCAL), dit = corps?.messages ? corps.messages.map(m => (typeof m.content === 'string' ? m.content : m.content.map(x => x.text || '[image]').join(' '))).join('\n') : '';
-  monde.appels.push({ ou: local ? 'pc' : 'ligne', url, dit, corps });
+  monde.appels.push({ ou: url.startsWith('http://127.0.0.1:') ? 'pc' : 'ligne', url, dit, corps });
   if (local && monde.local) {
     if (url.endsWith('/models')) return json({ data: (monde.modeles || ['qwen3:4b']).map(id => ({ id })) });
     if (url.endsWith('/api/tags')) return monde.tagsMuets ? json({}, 404) : json({ models: (monde.modeles || ['qwen3:4b']).map(name => ({ name, ...((monde.ailleurs || []).includes(name) ? { remote_host: 'https://ollama.com' } : {}) })) });
