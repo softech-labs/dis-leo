@@ -504,6 +504,7 @@ const ORDRES_ARGENT = [
 const TETE_FREQUENCE = /^\s*(?:(?:chaque|tous les|toutes les)\s+[\p{L}]+|en semaine|du lundi au vendredi|le (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))(?:\s+(?:[àa]|vers)\s+\d{1,2}\s*(?:h|:)\s*\d{0,2})?\s*[,:]?\s*/iu;
 // Relu sans les fautes, puis phrase par phrase : « Je vais au marché demain. Tu achètes un pain pour moi ? »
 export function lireOrdrePayer(t) {
+  t = String(t ?? '').replace(/^\s*(?:bonjour|bonsoir|salut|coucou|hello)(?:\s+(?:cher\s+)?l[ée]o)?\s*[,.!:]*\s+/iu, '');
   const propre = auPropre(t), direct = lireOrdre(t) || lireOrdre(propre); if (direct) return direct;
   const phrases = propre.split(/(?<=[.!?…])\s+/); if (phrases.length < 2) return null;
   for (const p of phrases.slice(0, 12)) for (const x of [p, .../,\s*((?:ach[èe]te|paie|paye|r[èe]gle)(?:[- ](?:moi|lui|le|la|les)) .*)/iu.exec(p)?.slice(1) || []]) { const o = lireOrdre(x.replace(/^(?:l[ée]o\s*,?\s*)?tu (?:me |vas |pourras )?(?=ach[èe]te|paie|paye|payer|acheter)/iu, 'tu peux ')); if (o) return o; }
