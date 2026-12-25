@@ -1,0 +1,45 @@
+# Mesure de vitesse de Léo avec le vrai Ollama, sur un vrai Windows. Lecture seule, aucun secret.
+# Seulement sur la branche de travail qui compare les outils ; ce fichier n'est pas destiné à main.
+name: Mesure de vitesse
+on:
+  push:
+    branches: ['claude/project-thread-79h6s3']
+permissions:
+  contents: read
+concurrency:
+  group: mesure-vitesse
+  cancel-in-progress: true
+jobs:
+  mesure:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { quoi: conversation, modele: 'qwen3:4b' }
+          - { quoi: conversation, modele: 'qwen3:4b-instruct' }
+          - { quoi: pause, modele: 'qwen3:4b' }
+          - { quoi: long, modele: 'qwen3:4b' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Installer Ollama et le cerveau
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
+          $dossier = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $dossier -Force
+          Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 5
+          & (Join-Path $dossier 'ollama.exe') pull ${{ matrix.modele }} 2>&1 | Select-Object -Last 1
+      - name: Mesurer
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node scripts/mesure-vitesse.mjs ${{ matrix.quoi }} ${{ matrix.modele }}
