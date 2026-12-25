@@ -703,7 +703,8 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   let r;
   if (rm) r = rm;
   else if (rc) r = rc;
-  else if (d?.source === 'toi') {
+  // « N'oublie pas mon rdv demain à 9h » : un rappel, pas une leçon pour le carnet.
+  else if (d?.source === 'toi' && !(await import('./modules/rappels.mjs')).estRappel(lu?.message ?? message)) {
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
   } else {
@@ -869,8 +870,10 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
         return { texte: `${R.quandTexte(r.quand).replace(/^\p{L}/u, x => x.toUpperCase())}, c’est déjà passé : je ne peux pas te le rappeler dans le passé. Je te le rappelle ${R.quandTexte(r.proposition)} ?`, choix: [phrase], humeur: 'question' };
       }
       const [carte] = ajouterCartes([R.proposer(r)]);
+      const petit = r.objet.charAt(0).toLowerCase() + r.objet.slice(1), encore = r.autre ? `Rappelle-moi ${/^[aeiouyhàâéèêëîïôûù]/i.test(petit) ? 'd’' : 'de '}${petit} ${(r.jours ? R.texteQuand(r) : R.quandTexte(r.quand)).replace(/ à \d+h\d*$/, '')} à ${r.autre}` : null;
+      const plus = `${r.mensuel ? ' Je ne sais pas encore répéter un rappel chaque mois : celui-ci sonnera une fois.' : ''}${encore ? ` Pour ${r.autre}, il en faut un deuxième : touche le bouton.` : ''}`;
       const repete = r.jours ? ` C’est un rappel répété (${R.texteQuand(r)}) : dis « mes rappels » pour l’annuler.` : '';
-      return { texte: `Je te propose un rappel ${R.texteQuand(r)} : « ${r.objet} ». Dis oui sur la carte${sansCartes ? ' (elle t’attend sur le tableau de Léo)' : ''} et je le programme. À l’heure dite, je te préviens dans Léo ; je ne fais rien d’autre à ta place.${repete}`, carte: carte?.id, humeur: 'explique' };
+      return { texte: `Je te propose un rappel ${R.texteQuand(r)} : « ${r.objet} ». Dis oui sur la carte${sansCartes ? ' (elle t’attend sur le tableau de Léo)' : ''} et je le programme. À l’heure dite, je te préviens dans Léo ; je ne fais rien d’autre à ta place.${repete}${plus}`, carte: carte?.id, ...(encore ? { choix: [encore] } : {}), humeur: 'explique' };
     }
   }
   // ---------- Léo Terminal : vérifier les cerveaux, ouvrir une connexion ----------

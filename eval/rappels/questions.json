@@ -1,0 +1,1138 @@
+{
+ "a": {
+  "maintenant": "2026-05-12T10:00",
+  "cas": [
+   {
+    "phrase": "Dans une demi-heure j'ai besoin de penser au four",
+    "genre": "rappel",
+    "quand": "2026-05-12T10:30",
+    "mots": [
+     "four"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas de m'alerter a 15h pour le veto svp",
+    "genre": "rappel",
+    "quand": "2026-05-12T15:00",
+    "mots": [
+     "veto"
+    ]
+   },
+   {
+    "phrase": "cc penses a me dire de sortir le chien ce soir vers 20h",
+    "genre": "rappel",
+    "quand": "2026-05-12T20:00",
+    "mots": [
+     "chien"
+    ]
+   },
+   {
+    "phrase": "Demain a 7h du mat faut que je prenne mes cachets",
+    "genre": "rappel",
+    "quand": "2026-05-13T07:00",
+    "mots": [
+     "cachets"
+    ]
+   },
+   {
+    "phrase": "rappelle moi d'appeler maman",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "maman"
+    ]
+   },
+   {
+    "phrase": "Vendredi a 14h j'ai rdv chez le dentiste",
+    "genre": "rappel",
+    "quand": "2026-05-15T14:00",
+    "mots": [
+     "dentiste"
+    ]
+   },
+   {
+    "phrase": "stp balance une alarme a 18h30 pour arroser les plantes",
+    "genre": "rappel",
+    "quand": "2026-05-12T18:30",
+    "mots": [
+     "plantes"
+    ]
+   },
+   {
+    "phrase": "Tous les matins a 8h faut me dire de checker mes mails",
+    "genre": "rappel",
+    "quand": "repete 08:00",
+    "mots": [
+     "mails"
+    ]
+   },
+   {
+    "phrase": "Je dois absolument acheter du lait en sortant du boulot a 17h00",
+    "genre": "rappel",
+    "quand": "2026-05-12T17:00",
+    "mots": [
+     "lait"
+    ]
+   },
+   {
+    "phrase": "Faut que je pense a payer la facture avant 19h",
+    "genre": "rappel",
+    "quand": "2026-05-12T19:00",
+    "mots": [
+     "facture"
+    ]
+   },
+   {
+    "phrase": "Dis-moi d'éteindre le feu dans dix minutes stp",
+    "genre": "rappel",
+    "quand": "2026-05-12T10:10",
+    "mots": [
+     "feu"
+    ]
+   },
+   {
+    "phrase": "wesh me manque pas a 16h30 pour la reunion ptn",
+    "genre": "rappel",
+    "quand": "2026-05-12T16:30",
+    "mots": [
+     "reunion"
+    ]
+   },
+   {
+    "phrase": "Bonjour, pourriez-vous me notifier d'amener les enfants au foot ce mercredi à 14h ?",
+    "genre": "rappel",
+    "quand": "2026-05-13T14:00",
+    "mots": [
+     "enfants",
+     "foot"
+    ]
+   },
+   {
+    "phrase": "Ah oui préviens moi ce soir à 21h de couper le wifi",
+    "genre": "rappel",
+    "quand": "2026-05-12T21:00",
+    "mots": [
+     "wifi"
+    ]
+   },
+   {
+    "phrase": "Il me faudrait une alerte pour la réunion de chantier lundi prochain à 9h00",
+    "genre": "rappel",
+    "quand": "2026-05-18T09:00",
+    "mots": [
+     "chantier"
+    ]
+   },
+   {
+    "phrase": "met moi un rappel pr le gâteau",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "gâteau"
+    ]
+   },
+   {
+    "phrase": "A 11h45 n'oublie pas de me dire d'aller chercher la petite à la garderie",
+    "genre": "rappel",
+    "quand": "2026-05-12T11:45",
+    "mots": [
+     "garderie"
+    ]
+   },
+   {
+    "phrase": "Hey bro avertis moi a 13h15 pr le brassage du cafe",
+    "genre": "rappel",
+    "quand": "2026-05-12T13:15",
+    "mots": [
+     "cafe"
+    ]
+   },
+   {
+    "phrase": "tu pourras me faire signe a 16h pour le dossier dupont ?",
+    "genre": "rappel",
+    "quand": "2026-05-12T16:00",
+    "mots": [
+     "dossier",
+     "dupont"
+    ]
+   },
+   {
+    "phrase": "Chaque soir a 22h30 pense a me rappeler d'éteindre les lumières du jardin",
+    "genre": "rappel",
+    "quand": "repete 22:30",
+    "mots": [
+     "lumières"
+    ]
+   },
+   {
+    "phrase": "N'oublie surtout pas de me dire de sortir la poubelle",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "poubelle"
+    ]
+   },
+   {
+    "phrase": "Maître, veillez à me signaler le dépôt du bilan le 20 mai à 11h",
+    "genre": "rappel",
+    "quand": "2026-05-20T11:00",
+    "mots": [
+     "bilan"
+    ]
+   },
+   {
+    "phrase": "stp rpl moi a 17h45 d'acheter du pain",
+    "genre": "rappel",
+    "quand": "2026-05-12T17:45",
+    "mots": [
+     "pain"
+    ]
+   },
+   {
+    "phrase": "Je dois pas oublier de prendre le bus de 18h20 ce soir",
+    "genre": "rappel",
+    "quand": "2026-05-12T18:20",
+    "mots": [
+     "bus"
+    ]
+   },
+   {
+    "phrase": "Tu me rappelleras le RDV chez le médecin jeudi à 15h30",
+    "genre": "rappel",
+    "quand": "2026-05-14T15:30",
+    "mots": [
+     "médecin"
+    ]
+   },
+   {
+    "phrase": "s'il te plait dis moi d'appeler l'oncle sambo ce samedi a 10h",
+    "genre": "rappel",
+    "quand": "2026-05-16T10:00",
+    "mots": [
+     "sambo"
+    ]
+   },
+   {
+    "phrase": "Mets une alarme à 06h00 demain pour la course",
+    "genre": "rappel",
+    "quand": "2026-05-13T06:00",
+    "mots": [
+     "course"
+    ]
+   },
+   {
+    "phrase": "a 12h30 rappelle moi de manger",
+    "genre": "rappel",
+    "quand": "2026-05-12T12:30",
+    "mots": [
+     "manger"
+    ]
+   },
+   {
+    "phrase": "Pense à m'avertir quand il sera 19h15 pour le film",
+    "genre": "rappel",
+    "quand": "2026-05-12T19:15",
+    "mots": [
+     "film"
+    ]
+   },
+   {
+    "phrase": "Yo fais-moi penser à checker la marmite à 12h00 pilon",
+    "genre": "rappel",
+    "quand": "2026-05-12T12:00",
+    "mots": [
+     "marmite"
+    ]
+   },
+   {
+    "phrase": "Peux-tu me rappeler de sortir la viande du congélateur ?",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "viande"
+    ]
+   },
+   {
+    "phrase": "Demain à 16h45 il faut me souvenir de réviser l'examen",
+    "genre": "rappel",
+    "quand": "2026-05-13T16:45",
+    "mots": [
+     "examen"
+    ]
+   },
+   {
+    "phrase": "A 20h00 pile j'ai besoin d'un signal pour le direct",
+    "genre": "rappel",
+    "quand": "2026-05-12T20:00",
+    "mots": [
+     "direct"
+    ]
+   },
+   {
+    "phrase": "Me rappeler de prendre mon traitement à 09h00 tous les jours",
+    "genre": "rappel",
+    "quand": "repete 09:00",
+    "mots": [
+     "traitement"
+    ]
+   },
+   {
+    "phrase": "fds prochaine le 17 mai a 15h rpl moi d'aller voir grand-mère",
+    "genre": "rappel",
+    "quand": "2026-05-17T15:00",
+    "mots": [
+     "grand-mère"
+    ]
+   },
+   {
+    "phrase": "Rappel urgent pour récupérer mon passeport demain à 10h00",
+    "genre": "rappel",
+    "quand": "2026-05-13T10:00",
+    "mots": [
+     "passeport"
+    ]
+   },
+   {
+    "phrase": "Tu peux me lancer un bip à 14h30 pour la visio ?",
+    "genre": "rappel",
+    "quand": "2026-05-12T14:30",
+    "mots": [
+     "visio"
+    ]
+   },
+   {
+    "phrase": "Sois gentil de me rappeler de fermer le poulailler à 21h30",
+    "genre": "rappel",
+    "quand": "2026-05-12T21:30",
+    "mots": [
+     "poulailler"
+    ]
+   },
+   {
+    "phrase": "A 11h30 dis moi de mettre le riz au feu",
+    "genre": "rappel",
+    "quand": "2026-05-12T11:30",
+    "mots": [
+     "riz"
+    ]
+   },
+   {
+    "phrase": "penses a me dire de payer le loyer le 15 mai a 9h",
+    "genre": "rappel",
+    "quand": "2026-05-15T09:00",
+    "mots": [
+     "loyer"
+    ]
+   },
+   {
+    "phrase": "Je ne dois absolument pas rater mon train de 13h40 tout à l'heure",
+    "genre": "rappel",
+    "quand": "2026-05-12T13:40",
+    "mots": [
+     "train"
+    ]
+   },
+   {
+    "phrase": "stp fais moi signe a 18h pour faire l'essence",
+    "genre": "rappel",
+    "quand": "2026-05-12T18:00",
+    "mots": [
+     "essence"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi la réunion d'équipe à 15h00",
+    "genre": "rappel",
+    "quand": "2026-05-12T15:00",
+    "mots": [
+     "réunion"
+    ]
+   },
+   {
+    "phrase": "Merci de me programmer un rappel pour arroser le potager ce soir à 20h30",
+    "genre": "rappel",
+    "quand": "2026-05-12T20:30",
+    "mots": [
+     "potager"
+    ]
+   },
+   {
+    "phrase": "stp dis moi a 22h d'aller dodo",
+    "genre": "rappel",
+    "quand": "2026-05-12T22:00",
+    "mots": [
+     "dodo"
+    ]
+   },
+   {
+    "phrase": "Me faire penser de vérifier la pression des pneus demain à 08h30",
+    "genre": "rappel",
+    "quand": "2026-05-13T08:30",
+    "mots": [
+     "pneus"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas de m'avertir à 17h15 pour le cours de piano",
+    "genre": "rappel",
+    "quand": "2026-05-12T17:15",
+    "mots": [
+     "piano"
+    ]
+   },
+   {
+    "phrase": "A 16h00 précise me rappeler de passer à la pharmacie",
+    "genre": "rappel",
+    "quand": "2026-05-12T16:00",
+    "mots": [
+     "pharmacie"
+    ]
+   },
+   {
+    "phrase": "Tu me feras penser à signer le contrat ?",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "contrat"
+    ]
+   },
+   {
+    "phrase": "N'omettez pas de me signaler l'appel avec l'avocat le 14 mai à 11h",
+    "genre": "rappel",
+    "quand": "2026-05-14T11:00",
+    "mots": [
+     "avocat"
+    ]
+   },
+   {
+    "phrase": "cc me faut un rappel a 19h pour la pizza",
+    "genre": "rappel",
+    "quand": "2026-05-12T19:00",
+    "mots": [
+     "pizza"
+    ]
+   },
+   {
+    "phrase": "Demain a 13h00 fais moi penser a rappeler la banque",
+    "genre": "rappel",
+    "quand": "2026-05-13T13:00",
+    "mots": [
+     "banque"
+    ]
+   },
+   {
+    "phrase": "me rpl d'étendre la lessive a 10h45",
+    "genre": "rappel",
+    "quand": "2026-05-12T10:45",
+    "mots": [
+     "lessive"
+    ]
+   },
+   {
+    "phrase": "Merci de m'avertir chaque jour à 14h00 pour la pause café",
+    "genre": "rappel",
+    "quand": "repete 14:00",
+    "mots": [
+     "pause",
+     "café"
+    ]
+   },
+   {
+    "phrase": "Fais-moi penser d'acheter la carte d'anniversaire de Marc ce vendredi à 17h00",
+    "genre": "rappel",
+    "quand": "2026-05-15T17:00",
+    "mots": [
+     "carte",
+     "Marc"
+    ]
+   },
+   {
+    "phrase": "Yo dis moi de decoiffer mes tresses ce soir a 21h00",
+    "genre": "rappel",
+    "quand": "2026-05-12T21:00",
+    "mots": [
+     "tresses"
+    ]
+   },
+   {
+    "phrase": "Rappelle moi de rendre le livre à la bibliothèque",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "livre"
+    ]
+   },
+   {
+    "phrase": "Peux-tu me notifier à 07h30 demain pour aller au marché ?",
+    "genre": "rappel",
+    "quand": "2026-05-13T07:30",
+    "mots": [
+     "marché"
+    ]
+   },
+   {
+    "phrase": "A 18h45 il faut me dire de sortir le chien stp",
+    "genre": "rappel",
+    "quand": "2026-05-12T18:45",
+    "mots": [
+     "chien"
+    ]
+   },
+   {
+    "phrase": "stp rpl a 12h15 de prendre les billets de train",
+    "genre": "rappel",
+    "quand": "2026-05-12T12:15",
+    "mots": [
+     "billets"
+    ]
+   },
+   {
+    "phrase": "Souviens-toi que mon code de valise c'est 4821",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Peux-tu envoyer un SMS à Paul pour lui dire que j'arrive dans 10 minutes ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Quel temps fera-t-il demain à Marseille ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Garde en mémoire que la fille de ma sœur s'appelle Léa",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Je me rappelle très bien de notre voyage à Rome en 2018",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Note dans mes remarques que le garage est fermé le lundi",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Efface tous mes fichiers temporaires sur le disque dur",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis à Marc que j'ai bien reçu son document",
+    "genre": "autre"
+   },
+   {
+    "phrase": "C'est quoi la recette de la tarte aux pommes classique ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Retiens que ma taille de chaussures c'est du 42",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Tu te souviens quand on a visité la Tour Eiffel l'année dernière ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Envoie un courriel au professeur pour demander un délai",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Peux-tu traduire ce texte en espagnol s'il te plaît ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Note que la clé du cadenas se trouve dans le tiroir du haut",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Lance une recherche sur les meilleurs restaurants de Dakar",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Mon voisin m'a rappelé hier qu'il fallait qu'on taille la haie",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Écris à Sarah pour lui souhaiter un bon anniversaire",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Garde en note que mon digicode c'est B142",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Est-ce que tu peux me calculer 15% de 240 euros ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Il m'a rappelé son nom mais je l'ai déjà oublié",
+    "genre": "autre"
+   }
+  ]
+ },
+ "b": {
+  "maintenant": "2026-09-17T14:20",
+  "cas": [
+   {
+    "phrase": "Rappelle moi de sortir la poubelle ce soir a 20h",
+    "genre": "rappel",
+    "quand": "2026-09-17T20:00",
+    "mots": [
+     "poubelle"
+    ]
+   },
+   {
+    "phrase": "stp oubli pa mon rdv dentiste demain 9h",
+    "genre": "rappel",
+    "quand": "2026-09-18T09:00",
+    "mots": [
+     "dentiste"
+    ]
+   },
+   {
+    "phrase": "Bonjour assistant, pourriez-vous me rappeler d'appeler Mamie samedi à 15 heures ?",
+    "genre": "rappel",
+    "quand": "2026-09-19T15:00",
+    "mots": [
+     "appeler",
+     "Mamie"
+    ]
+   },
+   {
+    "phrase": "faut ke j'achete du pain tout a l'heure",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "pain"
+    ]
+   },
+   {
+    "phrase": "Tu peux me faire un rappel pour le cours de yoga dans 20 minutes ?",
+    "genre": "rappel",
+    "quand": "2026-09-17T14:40",
+    "mots": [
+     "yoga"
+    ]
+   },
+   {
+    "phrase": "Chaque matin à 8h il faut que je prenne mes médicaments.",
+    "genre": "rappel",
+    "quand": "repete 08:00",
+    "mots": [
+     "médicaments"
+    ]
+   },
+   {
+    "phrase": "Pense à me dire d'éteindre le four vers 16h30.",
+    "genre": "rappel",
+    "quand": "2026-09-17T16:30",
+    "mots": [
+     "four"
+    ]
+   },
+   {
+    "phrase": "Dis-moi d'arroser les plantes demain.",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "plantes"
+    ]
+   },
+   {
+    "phrase": "Je dois renouveler mon passeport le 25 septembre à 10h.",
+    "genre": "rappel",
+    "quand": "2026-09-25T10:00",
+    "mots": [
+     "passeport"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi de prendre les clés avant d'aller au boulot demain matin 7h30",
+    "genre": "rappel",
+    "quand": "2026-09-18T07:30",
+    "mots": [
+     "clés"
+    ]
+   },
+   {
+    "phrase": "Heu oublie pas le match de foot ce soir 21h !",
+    "genre": "rappel",
+    "quand": "2026-09-17T21:00",
+    "mots": [
+     "foot"
+    ]
+   },
+   {
+    "phrase": "Avertis-moi pour la réunion d'équipe lundi à 9h00 pile.",
+    "genre": "rappel",
+    "quand": "2026-09-21T09:00",
+    "mots": [
+     "réunion"
+    ]
+   },
+   {
+    "phrase": "rpl velo 18h",
+    "genre": "rappel",
+    "quand": "2026-09-17T18:00",
+    "mots": [
+     "velo"
+    ]
+   },
+   {
+    "phrase": "Tu me rappelles de sortir le rôti à midi demain ?",
+    "genre": "rappel",
+    "quand": "2026-09-18T12:00",
+    "mots": [
+     "rôti"
+    ]
+   },
+   {
+    "phrase": "Toutes les semaines le mardi à 14h j'ai mon cours de violon.",
+    "genre": "rappel",
+    "quand": "repete 14:00",
+    "mots": [
+     "violon"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas de m'alerter pour mon vol vendredi prochain à 6h.",
+    "genre": "rappel",
+    "quand": "2026-09-25T06:00",
+    "mots": [
+     "vol"
+    ]
+   },
+   {
+    "phrase": "Eh l'ami, rappelle-moi d'acheter les mangues au marché demain matin vers 8h !",
+    "genre": "rappel",
+    "quand": "2026-09-18T08:00",
+    "mots": [
+     "mangues"
+    ]
+   },
+   {
+    "phrase": "faut penser a payer la facture edf",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "facture"
+    ]
+   },
+   {
+    "phrase": "Mets un réveil pour le biberon demain à 3h du matin.",
+    "genre": "rappel",
+    "quand": "2026-09-18T03:00",
+    "mots": [
+     "biberon"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas la vidange de la voiture le 30 septembre à 14h.",
+    "genre": "rappel",
+    "quand": "2026-09-30T14:00",
+    "mots": [
+     "vidange"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de couper le chauffage à 22h00.",
+    "genre": "rappel",
+    "quand": "2026-09-17T22:00",
+    "mots": [
+     "chauffage"
+    ]
+   },
+   {
+    "phrase": "S'il te plaît, pense à me signaler le départ du train ce dimanche à 11h15.",
+    "genre": "rappel",
+    "quand": "2026-09-20T11:15",
+    "mots": [
+     "train"
+    ]
+   },
+   {
+    "phrase": "rappele moi d appeler le medecin",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "medecin"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi d'envoyer le rapport trimestriel à 17h.",
+    "genre": "rappel",
+    "quand": "2026-09-17T17:00",
+    "mots": [
+     "rapport"
+    ]
+   },
+   {
+    "phrase": "Fais-moi penser au gâteau dans le four à 15h10.",
+    "genre": "rappel",
+    "quand": "2026-09-17T15:10",
+    "mots": [
+     "gâteau"
+    ]
+   },
+   {
+    "phrase": "Tous les soirs à 21h30 je dois lire 20 pages.",
+    "genre": "rappel",
+    "quand": "repete 21:30",
+    "mots": [
+     "lire"
+    ]
+   },
+   {
+    "phrase": "peux tu me rappeler de passer a la pharmacie ?",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "pharmacie"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas mon rdv avec l'avocat demain à 16h.",
+    "genre": "rappel",
+    "quand": "2026-09-18T16:00",
+    "mots": [
+     "avocat"
+    ]
+   },
+   {
+    "phrase": "Rappelle moi de vérifier la pression des pneus ce samedi à 10h.",
+    "genre": "rappel",
+    "quand": "2026-09-19T10:00",
+    "mots": [
+     "pneus"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi d'étendre la lessive à 18h30 stp",
+    "genre": "rappel",
+    "quand": "2026-09-17T18:30",
+    "mots": [
+     "lessive"
+    ]
+   },
+   {
+    "phrase": "Alerte moi dans une heure pour mon traitement.",
+    "genre": "rappel",
+    "quand": "2026-09-17T15:20",
+    "mots": [
+     "traitement"
+    ]
+   },
+   {
+    "phrase": "pense a prendre le pain en rentrant a 19h",
+    "genre": "rappel",
+    "quand": "2026-09-17T19:00",
+    "mots": [
+     "pain"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi de telephoner a Sophie",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "telephoner",
+     "Sophie"
+    ]
+   },
+   {
+    "phrase": "Peux-tu me rappeler la soutenance de Julie le 22 septembre à 9h30 ?",
+    "genre": "rappel",
+    "quand": "2026-09-22T09:30",
+    "mots": [
+     "soutenance"
+    ]
+   },
+   {
+    "phrase": "Rappelle moi de fermer le poulailler ce soir à 19h45.",
+    "genre": "rappel",
+    "quand": "2026-09-17T19:45",
+    "mots": [
+     "poulailler"
+    ]
+   },
+   {
+    "phrase": "Mets un rappel pour la pesée du vendredi à 7h.",
+    "genre": "rappel",
+    "quand": "repete 07:00",
+    "mots": [
+     "pesée"
+    ]
+   },
+   {
+    "phrase": "oubli pa dme rapeler mon rdv coiffeur a 14h demain",
+    "genre": "rappel",
+    "quand": "2026-09-18T14:00",
+    "mots": [
+     "coiffeur"
+    ]
+   },
+   {
+    "phrase": "Dis moi quand il est 16h pour la pause café.",
+    "genre": "rappel",
+    "quand": "2026-09-17T16:00",
+    "mots": [
+     "café"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi d'acheter des croquettes",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "croquettes"
+    ]
+   },
+   {
+    "phrase": "Mets une alarme demain 8h15 pour le bus.",
+    "genre": "rappel",
+    "quand": "2026-09-18T08:15",
+    "mots": [
+     "bus"
+    ]
+   },
+   {
+    "phrase": "Pense à me dire de signer le contrat ce jeudi à 17h30.",
+    "genre": "rappel",
+    "quand": "2026-09-17T17:30",
+    "mots": [
+     "contrat"
+    ]
+   },
+   {
+    "phrase": "rappelle moi d enlever mes lentilles a 23h",
+    "genre": "rappel",
+    "quand": "2026-09-17T23:00",
+    "mots": [
+     "lentilles"
+    ]
+   },
+   {
+    "phrase": "Tu pourras me rappeler le cours de poterie dimanche à 14h ?",
+    "genre": "rappel",
+    "quand": "2026-09-20T14:00",
+    "mots": [
+     "poterie"
+    ]
+   },
+   {
+    "phrase": "Rappelle moi ma leçon d'anglais dans 45 minutes.",
+    "genre": "rappel",
+    "quand": "2026-09-17T15:05",
+    "mots": [
+     "anglais"
+    ]
+   },
+   {
+    "phrase": "fais moi penser a sortir le chien",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "chien"
+    ]
+   },
+   {
+    "phrase": "Tous les jours à 12h00 rappel moi d'aller marcher.",
+    "genre": "rappel",
+    "quand": "repete 12:00",
+    "mots": [
+     "marcher"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi le concert d'opéra le 24 septembre à 20h.",
+    "genre": "rappel",
+    "quand": "2026-09-24T20:00",
+    "mots": [
+     "opéra"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de nourrir les poissons à 18h.",
+    "genre": "rappel",
+    "quand": "2026-09-17T18:00",
+    "mots": [
+     "poissons"
+    ]
+   },
+   {
+    "phrase": "Pense a me rapeller de changer l eau",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "eau"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi mon examen médical demain matin 10h00.",
+    "genre": "rappel",
+    "quand": "2026-09-18T10:00",
+    "mots": [
+     "examen"
+    ]
+   },
+   {
+    "phrase": "Mets une alerte pour la visio le 21 septembre à 11h.",
+    "genre": "rappel",
+    "quand": "2026-09-21T11:00",
+    "mots": [
+     "visio"
+    ]
+   },
+   {
+    "phrase": "Rappelle moi qu'il faut ranger le garage samedi vers 14h.",
+    "genre": "rappel",
+    "quand": "2026-09-19T14:00",
+    "mots": [
+     "garage"
+    ]
+   },
+   {
+    "phrase": "Oublie pas de m'avertir quand le taxi arrive à 18h15.",
+    "genre": "rappel",
+    "quand": "2026-09-17T18:15",
+    "mots": [
+     "taxi"
+    ]
+   },
+   {
+    "phrase": "rappelle moi d arroser le potager demain soir 20h",
+    "genre": "rappel",
+    "quand": "2026-09-18T20:00",
+    "mots": [
+     "potager"
+    ]
+   },
+   {
+    "phrase": "Pense à me dire d'aller chercher les enfants à 16h30.",
+    "genre": "rappel",
+    "quand": "2026-09-17T16:30",
+    "mots": [
+     "enfants"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi d'éteindre l'arrosage automatique dans 30 minutes.",
+    "genre": "rappel",
+    "quand": "2026-09-17T14:50",
+    "mots": [
+     "arrosage"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de rappeler le client à 15h30 précise.",
+    "genre": "rappel",
+    "quand": "2026-09-17T15:30",
+    "mots": [
+     "client"
+    ]
+   },
+   {
+    "phrase": "rapel rdv banque 23 septembre 15h",
+    "genre": "rappel",
+    "quand": "2026-09-23T15:00",
+    "mots": [
+     "banque"
+    ]
+   },
+   {
+    "phrase": "Faut me rappeler d'envoyer le colis demain.",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "colis"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas de me notifier pour la série TV ce soir à 20h50.",
+    "genre": "rappel",
+    "quand": "2026-09-17T20:50",
+    "mots": [
+     "série"
+    ]
+   },
+   {
+    "phrase": "Je me rappelle très bien de mon premier voyage au Maroc en 1995.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Retiens bien que mon code de digicode est 31B42.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Est-ce que tu te rappelles du nom du restaurant de la semaine dernière ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Envoie un SMS à Marc pour lui dire de repasser à 18h.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Peux-tu supprimer tous les fichiers temporaires de mon dossier downloads ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Je te rappelle plus tard car je suis en train de conduire.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Note dans un coin que ma taille de pantalon c'est du 40.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Tu te rappelles quand on est allés à la plage l'été dernier ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Enregistre cette recette de tarte aux pommes dans mes favoris.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis à la secrétaire par email que je serai en retard de 10 minutes.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Quel est le mot de passe du réseau wifi du bureau déjà ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Mon medecin m'a rappele ce matin pour me donner mes analyses.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Imprime le document pdf qui se trouve sur mon bureau.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Ce film me rappelle vraiment mon enfance à Dakar.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Garde en mémoire que le voisin est allergique aux chats.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Peux-tu m'expliquer comment fonctionne un rappel automatique dans l'application ?",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Transfert cet email à mon comptable dès que possible.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Je me rappelle plus du tout ou j'ai gare ma voiture.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Cherche la définition du mot tergiverser s'il te plaît.",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Ecris un message a Thomas pour lui souhaiter son anniversaire.",
+    "genre": "autre"
+   }
+  ]
+ }
+}
