@@ -86,7 +86,7 @@ const BAVARD = /^\s*(?:je (?:dois|vais)|l.utilisateur|d.accord|voici ma|okay)(?!
 // Le cerveau s'est arrêté au milieu : on garde ce qui est écrit, jusqu'à la dernière phrase finie.
 const JOUR = '\\d{1,2}(?:er)?\\s+\\p{L}{3,9}\\s+\\d{4}', joli = t => t.replace(new RegExp(`(?<![\\p{L}])de (${JOUR}) (?:à|au) (${JOUR})`, 'giu'), 'du $1 au $2').replace(/\s+(?:dans|au|du) (?:le )?passage \d{1,2}(?!\d)/gi, '').replace(/\s*\(\d{1,3} mots\)/gi, '').replace(/(\*\* : )- (.+)/g, (m, a, b) => a + b.replace(/ - /g, ', ')); // « de 4 mars 2024 à 30 avril 2025 »
 // Un petit cerveau répète parfois ses phrases en boucle dans un même point : chaque phrase n'est gardée qu'une fois par ligne.
-const sansRedite = t => t.split('\n').map(l => { const vues = new Set(); return l.split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(p => { const k = p.toLowerCase().replace(/[^\p{L}\d]/gu, ''); return k.length < 12 || !vues.has(k) && vues.add(k); }).join(' '); }).join('\n');
+const sansRedite = t => t.split('\n').map(l => { const vues = new Set(); return l.split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(p => { const k = p.replace(/^.*?\*\* : /, '').toLowerCase().replace(/[^\p{L}\d]/gu, ''); return k.length < 12 || !vues.has(k) && vues.add(k); }).join(' '); }).join('\n');
 const finPropre = t => { const k = Math.max(t.lastIndexOf(']'), ...['. ', '.\n', '! ', '? '].map(x => t.lastIndexOf(x))); return k > 40 ? t.slice(0, k + 1) : ''; };
 
 const PAS_TROUVE = /je ne (?:le |la |les )?(?:trouve|vois) pas|n.(?:est|appara[iî]t) pas dans|aucune (?:information|mention)|rien trouv[ée]/i, INTROUVABLE = 'Je ne le trouve pas dans ce que j’ai lu.';
