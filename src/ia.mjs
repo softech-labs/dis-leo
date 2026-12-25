@@ -132,7 +132,8 @@ export const penseToujours = modele => /^qwen3:4b$|(?:^|[-:/])thinking(?:[-:]|$)
 // Un moteur plus ancien peut refuser ce mot (400) : on redemande alors sans lui.
 async function envoyer(m, consigne, extra, signal) {
   // « qwen3:4b » : sans sa réflexion silencieuse (cerveau-direct.mjs), sauf si tu as choisi la réflexion approfondie.
-  if (sansSilence(m) && reflexionReglee() !== 'approfondie') { const d = await envoyerDirect(m, messagesPour(consigne), { stream: !!extra?.stream, signal, max: m.maxJetons }); if (d) return d; }
+  // Pour un document aussi : en « approfondie » il réfléchissait plus de 10 minutes en silence, puis Léo n'avait rien (25 déc. 2026).
+  if (sansSilence(m) && (reflexionReglee() !== 'approfondie' || patient.getStore())) { const d = await envoyerDirect(m, messagesPour(consigne), { stream: !!extra?.stream, signal, max: m.maxJetons }); if (d) return d; }
   const r = await fetch(m.url + '/chat/completions', { ...demande(m, consigne, extra), signal });
   if (r.status !== 400 || !sansReflexionCachee(m, reflexionReglee())) return r;
   try { await r.body?.cancel(); } catch { /* déjà fermé */ }

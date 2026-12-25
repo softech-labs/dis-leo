@@ -21,7 +21,7 @@ let appels = [], ollama = () => ({}); const vrai = globalThis.fetch;
 globalThis.fetch = async (u, o = {}) => {
   u = String(u); if (!/^http:\/\/127\.0\.0\.1:11434\/api\/(?:generate|chat)$/.test(u)) throw new TypeError('fetch failed');
   const corps = JSON.parse(o.body); appels.push({ u, corps, dit: corps.prompt || corps.messages.map(m => m.content).join('\n') });
-  const r = ollama(appels.at(-1), appels.length); if (r.statut) return new Response('{"error":"non"}', { status: r.statut });
+  const r = ollama(appels.at(-1), appels.length); if (r.lent) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_HEADERS_TIMEOUT' } }); if (r.statut) return new Response('{"error":"non"}', { status: r.statut });
   const t = typeof r.ecrit === 'string' ? r.ecrit : JSON.stringify(r.ecrit), bouts = t.match(/[\s\S]{1,7}/g) || [], enc = new TextEncoder(); let i = 0;
   return new Response(new ReadableStream({ pull(c) { if (r.casse !== undefined && i >= r.casse) return c.error(new Error('coupé')); if (i < bouts.length) return c.enqueue(enc.encode(JSON.stringify(corps.prompt ? { response: bouts[i++] } : { message: { content: bouts[i++] } }) + '\n')); c.enqueue(enc.encode(JSON.stringify({ done: true, done_reason: r.fin || 'stop' }) + '\n')); c.close(); } }));
 };
@@ -95,6 +95,12 @@ test('Le cerveau s’arrête au milieu : ce qui est écrit reste, et Léo le dit
   ollama = () => ({ ecrit: POINTS, casse: 38 }); const r = await demander('attestation-scan.pdf');
   assert.match(r.texte, /1\. \*\*Le poste\*\*/); assert.match(r.texte, /Ollama s’est arrêté au milieu|Ollama s’est arrêté sur une erreur/); assert.match(r.texte, /J’ai gardé tout ce qui était déjà écrit/); assert.ok(r.choix.includes('Réessaie avec mon PC')); assert.equal(appels.length, 1);
   assert.doesNotMatch(r.vu.join(''), /EFFACE/);
+});
+
+test('PC très lent : Node abandonne après 5 minutes, Léo redemande ; Ollama en erreur : la fiche', async () => {
+  ollama = (a, n) => (n === 1 ? { lent: true } : { ecrit: POINTS }); assert.match((await demander('attestation-scan.pdf')).texte, /1\. \*\*Le poste\*\*/); assert.equal(appels.length, 2);
+  ollama = () => ({ lent: true }); assert.match((await demander('attestation-scan.pdf')).texte, /Voici la fiche[^\n]*sans écrire un mot/); assert.equal(appels.length, 2);
+  ollama = () => ({ statut: 500 }); assert.match((await demander('attestation-scan.pdf')).texte, /Voici la fiche[^\n]*Ollama s’est arrêté sur une erreur/);
 });
 
 test('Il raconte ce qu’il va faire, ou n’écrit rien : Léo recommence en plus simple, puis montre la fiche, et note la cause', async () => {

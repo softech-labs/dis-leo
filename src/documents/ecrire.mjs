@@ -74,7 +74,9 @@ export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, s
   const lire = versTexte(forme, t => { texte += t; dire(t); });
   const rendre = () => ({ texte: texte.trim(), fini: !raison, raison, secondes: Math.round((Date.now() - debut) / 1000), mots });
   try {
-    const r = await fetch(`${base}/api/${direct ? 'generate' : 'chat'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify(corps) });
+    const demander = () => fetch(`${base}/api/${direct ? 'generate' : 'chat'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify(corps) });
+    // Node abandonne après 5 minutes sans réponse. Sur un PC lent, Ollama lit encore : on redemande une fois, il garde ce qu'il a déjà lu.
+    const r = await demander().catch(e => { if (e?.cause?.code !== 'UND_ERR_HEADERS_TIMEOUT' || ctrl.signal.aborted) throw e; return demander(); });
     if (!r.ok || !r.body) { try { await r.body?.cancel(); } catch { /* fermé */ } if ([400, 404, 405, 501].includes(r.status)) return null; raison = `erreur ${r.status}`; return rendre(); }
     const dec = new TextDecoder(); let reste = '', fin = null, blancs = 0;
     const ligne = l => {
@@ -97,7 +99,7 @@ export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, s
   } catch (e) {
     if (signal?.aborted) throw signal.reason ?? e;
     if (!raison && !mots && !/^(?:AbortError|TimeoutError)$/.test(e?.name) && Date.now() - debut < 2000) return null; // rien au bout du fil : le chemin habituel essaie
-    raison ??= `erreur ${e?.cause?.code || e?.name || ''}`.trim();
+    raison ??= e?.cause?.code === 'UND_ERR_HEADERS_TIMEOUT' ? 'aucun-mot' : `erreur ${e?.cause?.code || e?.name || ''}`.trim();
   } finally { clearTimeout(minuteur); signal?.removeEventListener('abort', arreter); try { ctrl.abort(); } catch { /* fini */ } }
   return rendre();
 }
