@@ -1,0 +1,97 @@
+# Essai réel de l'entraîneur : de vraies machines, un vrai cerveau libre (Ollama), aucun secret, aucune clé.
+#  - questions : des personnes jouées par un cerveau écrivent leurs questions (un examen que l'auteur du code n'a pas écrit) ;
+#  - soiree : une vraie discussion rejouée : une plainte, une correction, un souvenir, un pouce ;
+#  - foule : le vrai Léo, sous Windows, avec qwen3:4b, répond avant et après leçon.
+# À la main, ou par un envoi sur une branche de travail de l'entraîneur dont le message contient [questions], [soiree] ou [foule].
+name: Essai de l'entraîneur
+
+on:
+  workflow_dispatch:
+    inputs:
+      quoi: { description: 'questions ou foule', default: 'foule' }
+  push:
+    branches: ['claude/agent-entraineur-*']
+
+permissions:
+  contents: read
+
+jobs:
+  questions:
+    if: contains(github.event.head_commit.message, '[questions]') || inputs.quoi == 'questions'
+    strategy:
+      fail-fast: false
+      matrix:
+        graine: [21, 22]
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Ollama et qwen3:4b-instruct
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > /tmp/ollama.log 2>&1 &) ; sleep 5
+          ollama pull qwen3:4b-instruct | tail -1
+          curl -sL https://huggingface.co/datasets/nvidia/Nemotron-Personas-France/raw/main/README.md | head -40 || true
+      - run: node eval/foule/ecrire-questions.mjs --nombre 184 --minutes 50 --graine ${{ matrix.graine }} --nemotron 200 --sortie questions.json
+      - run: |
+          echo '===JSON'; cat questions.json; echo '===FIN'
+
+  # La soirée du 24 décembre rejouée : Léo se trompe, on le corrige, il s'en souvient.
+  soiree:
+    if: contains(github.event.head_commit.message, '[soiree]') || inputs.quoi == 'foule'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - &ollama
+        name: Ollama et le cerveau
+        shell: pwsh
+        env:
+          CERVEAU: ${{ contains(github.event.head_commit.message, '[instruct]') && 'qwen3:4b-instruct' || 'qwen3:4b' }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
+          $dossier = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $dossier -Force
+          Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 5
+          & (Join-Path $dossier 'ollama.exe') pull $env:CERVEAU 2>&1 | Select-Object -Last 1
+          & (Join-Path $dossier 'ollama.exe') list
+      - shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node scripts/essai-entraineur.mjs
+
+  # La foule avec un vrai cerveau : les mêmes personnes et les mêmes questions, sans puis avec l'entraîneur.
+  foule:
+    if: contains(github.event.head_commit.message, '[foule]') || inputs.quoi == 'foule'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+        lecons: ['', '--sans-lecons']
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - *ollama
+      - shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node eval/foule/foule.mjs --vrai --ecrites --part ${{ matrix.part }}/4 --minutes 95 ${{ matrix.lecons }} --resultat foule.json
+          echo '===JSON'; Get-Content foule.json -Raw -Encoding utf8; echo '===FIN'

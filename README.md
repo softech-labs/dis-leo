@@ -123,6 +123,16 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 ---
 
+## Léo apprend de ses erreurs
+
+Tu n'as rien à régler. Si Léo répond à côté, dis-le comme à une personne : « c'est pas bon », ou « non, je parle de bourses d'études ». Il recommence tout de suite et s'en souvient. Sous chaque réponse, deux boutons font la même chose : **Bonne réponse** et **Pas bon**.
+
+Dans **Paramètres › Progrès de Léo**, tu vois ce qu'il a raté, ce qu'il a appris et sa note d'examen, avant et maintenant. Une leçon qui le ferait moins bien comprendre n'est pas gardée. Tu peux retirer une leçon ou le mettre en pause. Tout reste sur ton PC ; une page web ou un document ne lui apprennent jamais rien.
+
+Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples à valider ». À partir de 25, il prépare un fichier, ouvre une page gratuite (Google Colab, avec ton compte Google) et tu cliques sur « Tout exécuter ». Environ une heure après, tu lui donnes le résultat : l'ancien et le nouveau cerveau passent le même examen, et il garde le meilleur. C'est toi qui portes le fichier : Léo n'envoie rien.
+
+Pour les développeurs : `npm run foule -- --personnes 1000` fait poser des questions au vrai Léo par des personnes simulées, sur chaque fonction, et écrit un rapport (`--rapport rapport.md` ; le dernier : [eval/foule/RAPPORT.md](eval/foule/RAPPORT.md)). `npm run entrainer` refait son tri à partir de `src/entraineur/phrases.json`. Personnes : table du dépôt, ou [Nemotron-Personas](https://huggingface.co/collections/nvidia/nemotron-personas) (NVIDIA) avec `--nemotron 200`.
+
 ## La neige de l'accueil
 
 L'hiver, il neige sur l'accueil de Léo : la neige s'entasse, ton curseur la racle, et des bonshommes se forment (un coup de curseur vif les casse). Le bouton flocon, en haut de la discussion, donne trois choix :

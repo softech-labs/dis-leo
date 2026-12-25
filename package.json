@@ -15,6 +15,8 @@
     "verifier": "node scripts/verifier-avant-pr.mjs",
     "eval": "node eval/noter.mjs",
     "essai": "node bin/leo.mjs essai",
+    "foule": "node eval/foule/foule.mjs",
+    "entrainer": "node scripts/entrainer-tri.mjs",
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
   },
   "engines": {

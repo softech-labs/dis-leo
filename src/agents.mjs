@@ -107,7 +107,7 @@ export const LEO = { nom: 'Léo', poste: 'Chef de cabinet', visage: '/icone-512.
 // lui aussi — avec Claude Code s'il est connecté, sinon gratuitement avec tes cerveaux branchés.
 import { readdirSync as lireDossier, readFileSync as lireFichier, existsSync as existe } from 'node:fs';
 import { fileURLToPath as versChemin } from 'node:url';
-const VISAGES_SA = { 'chef-de-projet': AV('Woman office worker', 'Medium-Dark'), architecte: AV('Man scientist', 'Dark'), 'dev-moteur': AV('Man technologist', 'Medium-Dark'), 'dev-interface': AV('Woman technologist', 'Dark'), testeur: AV('Woman scientist', 'Medium-Dark'), explorateur: AV('Woman detective', 'Medium-Dark'), 'avis-exterieur': AV('Man judge', 'Medium-Dark'), securite: AV('Man health worker', 'Dark'), relecteur: AV('Man teacher', 'Dark'), documentaliste: AV('Woman teacher', 'Medium') };
+const VISAGES_SA = { 'chef-de-projet': AV('Woman office worker', 'Medium-Dark'), architecte: AV('Man scientist', 'Dark'), 'dev-moteur': AV('Man technologist', 'Medium-Dark'), 'dev-interface': AV('Woman technologist', 'Dark'), testeur: AV('Woman scientist', 'Medium-Dark'), explorateur: AV('Woman detective', 'Medium-Dark'), 'avis-exterieur': AV('Man judge', 'Medium-Dark'), securite: AV('Man health worker', 'Dark'), relecteur: AV('Man teacher', 'Dark'), documentaliste: AV('Woman teacher', 'Medium'), entraineur: AV('Man teacher', 'Medium-Dark') };
 const COMP_SERVICE = { direction: ['planification'], dev: ['code'], qualite: ['tests', 'securite'], com: ['redaction'], commercial: ['prospection'], recherche: ['recherche'], admin: ['automatisation'], juridique: ['juridique'] };
 export function sousAgents() {
   const dossiers = [versChemin(new URL('../.claude/agents', import.meta.url))];

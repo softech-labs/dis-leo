@@ -19,3 +19,5 @@ vitrine/.dev.vars
 *.wav
 *.ogg
 *.opus
+
+entrainement/__pycache__/
