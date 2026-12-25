@@ -1,7 +1,8 @@
 # Essai réel de l'entraîneur : de vraies machines, un vrai cerveau libre (Ollama), aucun secret, aucune clé.
 #  - questions : des personnes jouées par un cerveau écrivent leurs questions (un examen que l'auteur du code n'a pas écrit) ;
+#  - soiree : une vraie discussion rejouée : une plainte, une correction, un souvenir, un pouce ;
 #  - foule : le vrai Léo, sous Windows, avec qwen3:4b, répond avant et après leçon.
-# À la main, ou par un envoi sur une branche de travail de l'entraîneur dont le message contient [questions] ou [foule].
+# À la main, ou par un envoi sur une branche de travail de l'entraîneur dont le message contient [questions], [soiree] ou [foule].
 name: Essai de l'entraîneur
 
 on:
