@@ -492,6 +492,7 @@ test('Une bourse qui fait partir du pays demandé, ou réservée à ceux qui y v
   assert.match(D.mauvaisSens('Bourse pour étudier en France', [], CA), /ailleurs : France/);
   for (const t of ['Avoir la citoyenneté ou la résidence permanente au Canada.', 'Pour les étudiants canadiens de premier cycle.', 'You must be a citizen of Canada.']) assert.match(D.mauvaisSens('Bourse Koralia', [t], CA), /déjà dans le pays \(Canada\)/, t);
   assert.match(D.mauvaisSens('Bourses pour les Canadiens', ['Aussi pour les étudiants étrangers.'], CA), /déjà/);
+  assert.match(D.mauvaisSens('Bourse Koralia', ['Un concours international.', 'Réservée aux citoyens du Canada.'], CA), /déjà/);
   // Celles-ci sont bien pour quelqu'un qui arrive d'ailleurs.
   for (const [nom, t] of [['Bourse Koralia', 'Citoyens canadiens, résidents permanents et étudiants étrangers.'], ['Bourses Citoyens du monde', 'Bourses Citoyens du monde de l’université, au Canada.'], ['Bourse Koralia', 'Vous ne devez pas être citoyen canadien.'], ['Bourse Koralia au Canada', 'Les candidats africains sont les bienvenus.'], ['Bourse de l’ambassade de France au Canada', '']]) assert.equal(D.mauvaisSens(nom, [t], CA), '', `${nom} ${t}`);
   assert.equal(D.mauvaisSens('Bourse Koralia', ['Avoir la citoyenneté canadienne ou résider au Canada.'], CA, 'CA'), '', 'la personne y vit déjà');

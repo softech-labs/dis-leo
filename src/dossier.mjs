@@ -46,7 +46,8 @@ export function mauvaisSens(nom, textes, voulus, habite = null) {
   }
   if (/autochtone|premieres nations|indigenous|first nations/.test(n)) return 'Réservée aux peuples autochtones du pays.';
   const suite = textes.map(platPays); if (DEHORS.test(n)) return '';
-  const lus = suite.some(t => DEHORS.test(t)) ? [n] : [n, ...suite]; // le nom tranche seul : « Bourses pour les Canadiens »
+  // La page parle aussi d'étudiants étrangers : seuls tranchent le nom (« Bourses pour les Canadiens ») et une phrase nette (« réservée aux citoyens canadiens »).
+  const lus = [n, ...(suite.some(t => DEHORS.test(t)) ? suite.filter(t => /reserve|uniquement|seul|only|exclusi/.test(t) && !DEHORS.test(t)) : suite)];
   for (const c of voulus) {
     if (c === habite) continue; // la personne y vit déjà : la bourse est pour elle
     const adj = ADJ.find(([, k]) => k === c)?.[0], ici = t => paysDans(t).includes(c) || adj?.test(t);
