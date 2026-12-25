@@ -21,10 +21,10 @@ const SOUVENIR = /^\s*,?\s*(?:de quoi|ce qu|ce que|ce dont|d'?ou(?![a-z])|ou(?![
 const FINI = '(?![a-z0-9])', INF = "(?:(?:ne pas|me|m'|te|t'|se|s'|le|la|les|l'|l|en|y|bien|vite|vraiment)\\s*)*[a-z-]+(?:er|ir|re|oir)(?![a-z])";
 const DEBUT = [ // ce qu'on dit avant de demander : bonjour, politesses, « il faut », « n'oublie pas de »…
   /^[\s,.!:;-]+/, /^(?:bonjour|bonsoir|salut|coucou|cc|hello|hey|he|eh|yo|wesh|heu|euh|ah|oh|oui|ok|bon|allo|alors|dis donc|dis|donc|tiens|allez|bref|hop|voila|bro|frere|mec|mon ami|l'ami|assistant|leo|et|aussi|sinon|au fait)(?![a-z0-9'-])/,
-  /^(?:stp|svp|s'?il (?:te|vous) plait|merci de|sois (?:gentil|gentille|sympa) de|(?:est[- ]ce que )?(?:tu|vous) (?:peux|peut|pourras|pourrais|pouvez|pourriez|veux bien|dois)|(?:peux|peut|pourrais|pourras|veux)[- ]tu|(?:pouvez|pourriez)[- ]vous|(?:je (?:veux|voudrais)|j'aimerais)(?: que tu)?|j'ai besoin que tu|j'ai besoin(?= que tu)|fais gaffe a|note[rz]? de(?= me )|(?:tu )?(?:n')?oublieras pas de|(?:il )?faut(?: que tu)?|(?:tu )?penses?(?:ras)?(?: bien)? a|(?:veille|veillez|songe|songes) a)(?![a-z])/,
-  /^(?:merci d'avance|merci d'|(?:n'?\s*|ne )?(?:oublie[sz]?|oubli|omettez|omets)(?: surtout)? pas? (?:de(?![a-z])|d'|d(?= |me )))/,
+  /^(?:stp|svp|s'?il (?:te|vous) plait|merci de|sois (?:gentil|gentille|sympa) de|(?:est[- ]ce que )?(?:tu|vous) (?:peux|peut|pourras|pourrais|pouvez|pourriez|veux bien|dois)|(?:peux|peut|pourrais|pourras|veux)[- ]tu|(?:pouvez|pourriez)[- ]vous|(?:je (?:veux|voudrais)|j'aimerais)(?: que tu)?|j'ai besoin que tu|j'ai besoin(?= que tu)|fais gaffe a|note[rz]? de(?= me )|(?:tu )?(?:n')?oublieras pas de|(?:il )?faut(?: absolument| imperativement| vraiment| trop| surtout)?(?: (?:que|ke) tu)?|(?:n')?hesite[sz]? pas a|est[- ]ce (?:que c'est )?possible de|(?:tu )?penses?(?:ras)?(?: bien)? a|(?:veille|veillez|songe|songes) a)(?![a-z])/,
+  /^(?:merci d'avance|merci d'|(?:n'?\s*|ne )?(?:oublie[sz]?|oubli|omettez|omets)(?: surtout)? pas? (?:de(?![a-z])|d'|d(?= |me )|d'?(?=me )))/,
 ];
-const RAPPELER = "(?:r+ap+el+(?:e[sz]?|er|ez|eras?|erez|e)?|rpl|rap)", MOI = '[- ]?(?:moi|mwa|nous)', ME = "(?:tu |vous )?(?:me |m')\\s*(?:le |la |les |l')?";
+const RAPPELER = "(?:r+ap+el+(?:e[sz]?|er|ez|eras?|erez|e)?|rpl|rap)", MOI = '[- ]?(?:moi|moe|mwa|nous)', ME = "(?:tu |vous )?(?:me |m')\\s*(?:le |la |les |l')?";
 const PENSER = '(?:fais|fait|faire|feras|ferez|faites)';
 // Prévenir, sous toutes ses formes : « préviens-moi », « tu m'alertes », « me biper », « réveille-moi », « fais-moi signe », « me le répéter ».
 const PREVENIR = '(?:previen[a-z]*|preven[a-z]*|averti[a-z]*|alert[a-z]*|notifi[a-z]*|signal[a-z]*|bip[a-z]*|sonne[a-z]*|reveill?[a-z]*|repet[a-z]*)';
@@ -33,29 +33,29 @@ const POSER = '(?:met[a-z]*|cal[a-z]+|lanc[a-z]+|balanc[a-z]+|programm[a-z]+|ajo
 const SONNE = '(?:alarmes?|alertes?|reveils?|bips?|signal|minuteur|minuterie|sonnerie|notif(?:ication)?s?|chrono|timer|pense[- ]bete)';
 // Demandes claires, même sans heure (Léo la demande alors).
 const CLAIR = [
-  new RegExp(`^${RAPPELER}${MOI}${FINI}`), new RegExp(`^${ME}${RAPPELER}${FINI}`), new RegExp(`^(?:me |m')\\s*souvenir(?= (?:de |d'))`),
+  new RegExp(`^${RAPPELER}${MOI}${FINI}`), /^rappeler(?= (?:de |d'|que |qu'))/, new RegExp(`^${ME}${RAPPELER}${FINI}`), new RegExp(`^(?:me |m')\\s*souvenir(?= (?:de |d'))`),
   new RegExp(`^(?:${ME}${PENSER} penser|${PENSER}${MOI} penser)${FINI}(?= (?:a|au|aux|de|d'|d |que|qu'))`),
   new RegExp(`^(?:(?:me |m')\\s*di(?:re|ses?|ras|sais)|di[st]${MOI}|${ME}${PREVENIR}|${PREVENIR}${MOI})(?= (?:de |d'|d )${INF})`),
-  new RegExp(`^(?:(?:tu |vous )?(?:me |m')?${POSER}(?:${MOI})?|(?:il )?(?:me |m')?(?:faut|faudrait)|j'ai besoin d'|(?=un ))\\s*un (?:petit )?rappel${FINI}(?! (?:sur|rapide|historique|du|des|de l[a']|de (?:facture|paiement)))`),
+  new RegExp(`^(?:(?:tu |vous )?(?:me |m')?${POSER}(?:${MOI})?|(?:il )?(?:me |m')?(?:faut|faudrait)|j'ai besoin d'|(?=un ))\\s*(?:un (?:petit )?|une (?:petite )?piqure de )rappel${FINI}(?! (?:sur|rapide|historique|du|des|de l[a']|de (?:facture|paiement)))`),
 ];
 // Avec une heure ou un jour seulement : sans, « préviens-moi si le prix baisse » ou « dis-moi quand tu as fini » sont autre chose.
 const AVEC_HEURE = [
   /^(?:rpl|rap)(?= )/, new RegExp(`^di[st]${MOI}(?= (?:pour|pr) )`), new RegExp(`^un (?:petit )?rappel${FINI}`),
   new RegExp(`^(?:${PREVENIR}${MOI}(?: le)?|${ME}(?:${PREVENIR}|${PENSER} signe|(?:manque|rate|loupe) pas)|${PENSER}${MOI} signe)${FINI}`),
-  new RegExp(`^(?:(?:tu |vous )?(?:me |m')?\\s*${POSER}(?:${MOI})?|(?:il )?(?:me |m')?(?:faut|faudrait)|j'ai besoin d')\\s*(?:une? |l'|mon |le )?(?:petite? )?${SONNE}${FINI}`),
+  new RegExp(`^(?:(?:tu |vous )?(?:me |m')?\\s*${POSER}(?:${MOI})?|(?:il )?(?:me |m')?(?:faut|faudrait)|j'ai besoin d')\\s*(?:une? |l'|mon |le )?(?:petite? )?${SONNE}(?: ou (?:une? )?${SONNE})?${FINI}`),
   new RegExp(`^(?:(?:(?:tu |vous )?(?:me |m')\\s*${POSER}|${POSER}${MOI}) (?:un )?(?:petit )?(?:truc|message|mot)|(?:programme[rsz]?|cale[rsz]?) un (?:petit )?truc)${FINI}`), new RegExp(`^${PENSER} sonner (?:mon |le )?(?:telephone|tel|portable|pc|ordi)${FINI}`),
   /^note[rz]? (?:que |qu')(?=il faut |je dois )/, new RegExp(`^(?:alarme|alerte|reveil|minuteur|rappel(?: urgent)?)${FINI}`),
 ];
 // La demande peut venir après son explication : « je veux pas louper la série ce soir donc mets une alarme à 20h55 ».
 const APRES = new RegExp(`(?:^|[\\s,;:.])(?:(?:donc|alors|du coup|et|que) )*(?=(?:(?:${RAPPELER}|${PREVENIR})${MOI}|tu (?:me |m')\\s*(?:le |les )?(?:${RAPPELER}|${PREVENIR})|(?:met[sz]?|programme|lance|cale|regle)(?:${MOI})? (?:une? |l')(?:petite? )?(?:${SONNE}|rappel)|(?:n')?oublie pas(?= (?:de |d'|mon |ma |mes )))${FINI})`), ORDRE = /(?<![a-z])(?:ecris|envoie|redige|demande a|dis a|reponds)(?![a-z])/, RAPPORTE = /(?<![a-z])(?:dit|dis|dire|ecrit|ecris|demande|repond|message|sms|mail)(?: a [a-z]+)?\s*(?:de|que|:)?\s*$/;
 // Tu le dis pour toi : « je dois pas oublier… » (même sans heure), « je dois acheter du lait à 17h », « j'ai rdv chez le dentiste vendredi à 14h ».
-const OUBLI = [/^(?:je (?:ne )?(?:dois|doit)(?: absolument| surtout| vraiment)* pas (?:oublier|rater|manquer|louper)(?: (?:de(?![a-z])|d'))?|(?:il )?(?:ne )?faut (?:surtout |absolument )?pas que j'oublie(?: (?:de(?![a-z])|d'))?|(?:je dois|j'ai besoin de|(?:il )?faut(?: absolument)?(?: que je)?)(?: absolument)? pense[r]? a)(?![a-z])/];
+const OUBLI = [/^(?:je (?:ne )?(?:dois|doit)(?: absolument| surtout| vraiment)* pas (?:oublier|rater|manquer|louper)(?: (?:de(?![a-z])|d'))?|(?:il )?(?:ne )?faut (?:surtout |absolument )?pas que j'oublie|(?:il )?faut (?:trop |absolument |vraiment )?que j'oublie pas(?: (?:de(?![a-z])|d'))?|(?:je dois|j'ai besoin de|(?:il )?faut(?: absolument)?(?: que je)?)(?: absolument)? pense[r]? a)(?![a-z])/];
 const POUR_MOI = [
   /^(?:je dois(?: absolument| vraiment)?|j'ai besoin de?)(?![a-z])(?! (?:te|vous|t'|savoir|comprendre|connaitre)(?![a-z]))/, new RegExp(`^(?:tu )?penses?(?: bien)? a(?= ${INF})`), // « pense à prendre le pain à 19h »
   /^(?:il )?faut(?: absolument)?(?= (?:que|ke) (?:je |j'))/, /^j'ai (?=(?:une? |mon |ma |le |la |mes )?(?:petite? )?(?:rdv|rendez[- ]vous|cours|reunion|examen|entretien|visio|train|vol|bus|match|seance|visite|consultation)(?![a-z]))/,
 ];
 // « n'oublie pas mon rdv demain à 9h » ; mais « n'oublie pas que je suis allergique » ou « … de trier mes mails » s'adressent à Léo.
-const NOUBLIE = /^(?:n'?\s*|ne )?(?:oublie[sz]?|oubli)(?: surtout)? pas?(?! (?:que|qu'|ke)(?! ?(?:j'ai|je dois))| (?:de |d')(?:trier|ranger|sauvegarder|chercher|envoyer|me |m'))(?![a-z])/;
+const NOUBLIE = /^(?:n'?\s*|ne )?(?:oublie[sz]?|oubli)(?: surtout)? pas?(?! (?:que|qu'|ke)(?! ?(?:j'ai|je dois))| (?:de |d')(?:trier|ranger|sauvegarder|chercher|envoyer|effacer|supprimer|vider|nettoyer|me |m'))(?![a-z])/;
 const AUTRE_CHOSE = /\?|(?<![a-z])(?:comment|pourquoi|conseille|explique|aide|prepare|ecris|redige|envoie|cherche|trouve|quoi|resume|traduis|hier|avant-hier|la derniere fois|mais|car|parce|et je|et j|et du coup)(?![a-z])/;
 const RE_PREP = /^[\s,:-]*(?:(de|que|ke|a|pour|pr|quand|absolument|surtout|bien|vraiment|que je pense a|penser a)(?![a-z'])|(d|qu)'|(d)(?= [aeiouyh]))\s*/;
 const FIN = /[\s,.!?;:]*(?:(?<![a-z0-9])(?:stp|svp|s'?il (?:te|vous) plait|merci(?: d'avance| beaucoup| bien)?|ptn|please|pile|precises?|leo|bisous|d'accord|ok)|(?<![a-z0-9])(?:pour|de|a|le|la|en|vers|et|d|pr))?[\s,.!?;:]*$/;

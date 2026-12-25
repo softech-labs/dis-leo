@@ -29,7 +29,7 @@ const AV = "(?<![a-z0-9'/:-])", AP = '(?![a-z0-9])', PRE = "(?:(?:quand|lorsqu'|
 const re = s => new RegExp(AV + s + AP, 'i');
 const R = {
   dansFraction: re("(?:dans|d'ici)\\s+(?:une?\\s+)?(?:petite\\s+)?(demi[- ]?heure|(?:(trois)\\s+)?quarts? d'heure)"),
-  dans: re(`(?:dans|d'ici)\\s+(?:environ\\s+|a peu pres\\s+)?(${N})\\s*(minutes?|mins?|mn|heures?|h|jours?|semaines?|mois)(?:\\s*(\\d{2})(?!\\d)|\\s+et\\s+(demie?|quart))?`),
+  dans: re(`(?:dans|d'ici)\\s+(?:environ\\s+|a peu pres\\s+|exactement\\s+)?(${N})\\s*(minutes?|mins?|mn|heures?|h|jours?|semaines?|mois)(?:\\s*(\\d{2})(?!\\d)|\\s+et\\s+(demie?|quart))?`),
   repete: re(`(?:(?:chaque|tous les|toutes les)\\s+(?:jours? ouvres?|jours? ouvrables?|jours?|matins?|soirs?|nuits?|semaines?|apres-midis?|midis?|week-?ends?|(?:${J})s?)(?:(?:\\s*,\\s*|\\s+et\\s+)(?:les\\s+|le\\s+)?(?:${J})s?)*|quotidiennement|en semaine|du lundi au (?:vendredi|samedi|dimanche)|le week-?end)(?:\\s+(?:sauf|excepte)\\s+(?:(?:le|les|et|,)\\s*)*(?:${J})s?(?:\\s*(?:,|et)\\s*(?:le\\s+|les\\s+)?(?:${J})s?)*)?`),
   avance: new RegExp(`${AV}(?:(?:environ|juste)\\s+)?(?:(une?\\s+)?(demi[- ]?heure|quart d'heure)|(${N})\\s*(minutes?|mins?|mn|heures?|h|jours?))\\s+avant${AP}`, 'i'), veille: re('la veille'),
   mensuel: re('(?:(?:chaque|tous les)\\s+(?:mois|ans?|annees?)|toutes les annees)'),
@@ -122,7 +122,7 @@ export function lireMoment(texte, maintenant = new Date()) {
   for (const k of ['finApres', 'finJour', 'finMatin', 'coucher', 'lever', 'nuit', 'apresmidi', 'soir', 'matin']) {
     const x = R[k].exec(p); if (!x || !x[0].trim()) continue;
     // « acheter le pain du soir », « la soirée de Paul » : pas un moment ; il faut « ce soir », « demain soir », « le matin ».
-    if (['soir', 'matin', 'apresmidi'].includes(k) && !/^\s*(?:pour\s+)?(?:ce|cet|le|dans|en|au)(?![a-z])/i.test(x[0]) && jour === null && !jours) continue;
+    if (['soir', 'matin', 'apresmidi'].includes(k) && !/^\s*(?:pour\s+)?(?:ce|cet|le|dans|en|au)(?![a-z])/i.test(x[0]) && garde.slice(0, x.index + x[0].length - x[0].trimStart().length).join('').trimEnd().at(-1) !== '\u0000' && garde.slice(x.index + x[0].length).join('').trimStart()[0] !== '\u0000') continue;
     if (/(?<![a-z])(?:du|de|d')\s*$/i.test(p.slice(0, x.index)) && !/^\s*(?:pour\s+)?(?:ce|cet)(?![a-z])/i.test(x[0])) continue;
     if (k === 'soir' && /soiree/.test(x[0]) && !/^\s*(?:dans la|en)/.test(x[0])) continue;
     if (/^\s*(?:de|du)(?![a-z])/i.test(p.slice(x.index + x[0].length)) && !/^\s*de\s+[a-z']+(?:er|ir|re|oir)(?![a-z])/i.test(p.slice(x.index + x[0].length)) && k !== 'nuit') continue;

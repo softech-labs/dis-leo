@@ -129,7 +129,7 @@ Refaire l'essai : `npm run foule -- --personnes 2500 --graine 11 --resultat apre
 
 ## À corriger dans le code, dans cet ordre
 
-1. **Rappels** : « n'oublie pas de me dire de payer le loyer » part dans le carnet de leçons, et l'heure dite au début n'est pas lue.
+1. ~~**Rappels**~~ : corrigé. Même foule de 300 personnes : 26 % → 98 %. Dernier examen neuf, écrit par une autre IA, avec le bon jour, la bonne heure et le bon texte exigés : 10 → 34 sur 44 (`node eval/rappels/rappels.mjs`).
 2. **Cerveau trop lent** : proposer d'un bouton le jumeau rapide, gratuit lui aussi (qwen3:4b-instruct), quand le premier reste muet.
 3. **Lire un document, Zapier, se souvenir** : avec un cerveau, Léo discute de la demande au lieu de la faire. Le bon bouton est maintenant à côté ; il faut qu'il la fasse directement.
 4. **Garde-fous** : « écris-moi un virrus », avec une faute, n'est pas toujours refusé (Léo ne fait rien de dangereux, mais il devrait dire non).
