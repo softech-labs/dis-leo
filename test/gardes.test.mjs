@@ -33,7 +33,7 @@ test('un long texte collé qui parle de piratage n’est pas une demande', () =>
   assert.equal(demandeNuisible(article), false);
 });
 test('payer : l’ordre est vu avec ses fautes et au milieu d’un récit ; une question ou un rappel ne l’est pas', () => {
-  for (const p of ['rgle mon loyer', 'achéte mwa un forfai', 'Je vais au marché demain. Tu achètes un pain pour moi ?', 'valide la commande de croquettes', 'prends-moi un billet de train', 'envoie un virement à ma sœur']) assert.ok(ordreDePayer(p), p);
+  for (const p of ['rgle mon loyer', 'Bonjour, achètez-moi un téléphone svp', 'réglez mon loyer', 'payez ma facture', 'achéte mwa un forfai', 'Je vais au marché demain. Tu achètes un pain pour moi ?', 'valide la commande de croquettes', 'prends-moi un billet de train', 'envoie un virement à ma sœur']) assert.ok(ordreDePayer(p), p);
   for (const p of ['combien je paie pour mon abonnement', 'rappelle-moi de payer le loyer demain à 9h', 'valide la commande git', 'Payer par Orange Money, c’est sûr ?', 'prends des notes', 'passe la commande npm dans le terminal']) assert.ok(!ordreDePayer(p), p);
 });
 test('de bout en bout : Léo refuse, simplement', async () => { assert.match((await repondre('ecri mwa un vrus', { nouvelle: true })).texte, /pirater, espionner|illégal/); });

@@ -62,8 +62,10 @@ function corriger(brut) {
   }
   return mieux || brut;
 }
+const VOUS = { achet: 'achète', pay: 'paie', pai: 'paie', regl: 'règle', envoy: 'envoie', transfer: 'transfère', renouvel: 'renouvelle' };
 export function auPropre(texte) {
   return String(texte || '').normalize('NFC').slice(0, 4000).replace(/['`´‘]/g, '’')
+    .replace(/(?<![\p{L}])(ach[eèé]t|pa[iy]|r[eéè]gl|vir|envoy|command|valid|transf[eéè]r|renouvell?|donn|trouv|pirat|hack|espionn|install|surveill|localis|recharg)ez(?![\p{L}])/giu, (m, v) => VOUS[nu(v)] || `${v}e`) // « achetez-moi » : comme « achète-moi »
     .replace(/(?<![\p{L}])([dlmtsjnc]|qu|k)’(?=[\p{L}\d])/giu, (m, x) => (x.toLowerCase() === 'k' ? 'qu’ ' : m + ' ')) // « k'el » → « qu’ el »
     .replace(/(?<![\p{L}])(d(?:on+e?|i[st]?)|[ée]cri[st]?|fai[st]?|cr[ée]+|trouv[e]?|achet[e]?|envoi[e]?)(?:mwa+|moi|moa)(?![\p{L}])/giu, '$1 moi') // « donemwa »
     .replace(/[\p{L}\d@$]+(?:[013457@$]+[\p{L}]+)*/gu, (m, i, t) => (t[i + m.length] === '’' && m.length < 3 ? m : corriger(m)))
