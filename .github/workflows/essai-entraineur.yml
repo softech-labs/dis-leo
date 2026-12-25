@@ -53,8 +53,10 @@ jobs:
         with:
           node-version: 22
       - &ollama
-        name: Ollama et qwen3:4b
+        name: Ollama et le cerveau
         shell: pwsh
+        env:
+          CERVEAU: ${{ contains(github.event.head_commit.message, '[instruct]') && 'qwen3:4b-instruct' || 'qwen3:4b' }}
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
           Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
@@ -62,7 +64,7 @@ jobs:
           Expand-Archive $zip $dossier -Force
           Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
           Start-Sleep 5
-          & (Join-Path $dossier 'ollama.exe') pull qwen3:4b 2>&1 | Select-Object -Last 1
+          & (Join-Path $dossier 'ollama.exe') pull $env:CERVEAU 2>&1 | Select-Object -Last 1
           & (Join-Path $dossier 'ollama.exe') list
       - shell: pwsh
         run: |
