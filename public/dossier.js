@@ -6,7 +6,7 @@
 (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const MAX_GROUPES = 5, MAX_FICHES = 12, MAX_SOURCES = 12;
-  const TITRES = { ouvert: 'Ouvert maintenant', bientot: 'Ouvre bientôt', 'a-confirmer': 'À confirmer', reserve: 'Pas pour quelqu’un qui arrive d’ailleurs', ferme: 'Fermé pour le moment', lire: 'À lire', plus: 'Aussi utile' };
+  const TITRES = { ouvert: 'Ouvert maintenant', bientot: 'Ouvre bientôt', 'a-confirmer': 'À confirmer', reserve: 'Pour ceux qui y vivent déjà, ou pour en partir', ferme: 'Fermé pour le moment', lire: 'À lire', plus: 'Aussi utile' };
   const STATUTS = { ouvert: 'Ouvert', bientot: 'Ouvre bientôt', 'a-confirmer': 'À confirmer', ferme: 'Fermé' };
   const COURBE = 'cubic-bezier(.22,1,.36,1)';
 

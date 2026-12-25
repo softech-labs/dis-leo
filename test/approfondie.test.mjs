@@ -505,7 +505,12 @@ test('Dossier « au Canada » : la bourse pour étudiants internationaux d’abo
   assert.deepEqual(d.groupes.map(g => [g.id, g.fiches.length]), [['ouvert', 1], ['reserve', 2]]);
   assert.match(D.essentiel({ ...d, genre: 'ouverture', sources: d.pages }, { maintenant: MAINTENANT }), /1 piste ouverte\.\*\* Commence par \*\*Bourse Miravel/);
   const seul = D.assembler([chine, ici], o), t = D.essentiel({ ...seul, genre: 'ouverture', sources: seul.pages }, { maintenant: MAINTENANT });
-  assert.match(t, /aucune piste ouverte pour quelqu’un qui arrive d’ailleurs/); assert.doesNotMatch(t, /Commence par/);
+  assert.match(t, /aucune piste ouverte si tu arrives d’un autre pays/); assert.doesNotMatch(t, /Commence par/);
+});
+test('Un concours réservé aux citoyens du pays reste une piste ouverte', () => {
+  const p = canada('concours', 'Concours de la police au Canada', 'Avoir la citoyenneté canadienne.');
+  const d = D.assembler([p], { sujet: 'concours police Canada', mots: ['concour', 'police', 'canada'], maintenant: MAINTENANT });
+  assert.deepEqual(d.groupes.map(g => g.id), ['ouvert']);
 });
 test('Bourse dans un pays nommé : une recherche vise les étudiants internationaux ; un concours, non', () => {
   assert.ok(A.formulations('bourses ouvertes au Canada', { ouverture: true, maintenant: MAINTENANT }).some(q => /étudiants internationaux 2027/.test(q)));
@@ -527,4 +532,21 @@ test('Question générale : ce que plusieurs sites disent passe devant ce qu’u
   const bref = D.faitsPour(dossier, { max: 1800, bref: true });
   for (let n = 1; n <= 4; n++) assert.ok(bref.includes(`[${n}]`), `la page ${n} est entendue`);
   assert.ok(bref.indexOf('pression') < bref.indexOf('récolté') || !bref.includes('récolté')); assert.match(bref.split('\n')[0], /pression/);
+});
+test('Le conseil tutoie : un ordre recopié au « vous » est remis au « tu », le reste n’est pas touché', () => {
+  for (const [vu, attendu] of [['Agissez vite, puis suivez la méthode [3].', 'Agis vite, puis suis la méthode [3].'], ['Laissez agir et rincez, puis séchez.', 'Laisse agir et rince, puis sèche.'], ['Une fois mûr, met l’avocat au frais.', 'Une fois mûr, mets l’avocat au frais.'], ['Assurez-vous que c’est sec.', 'Assure-toi que c’est sec.']]) assert.equal(A.enTu(vu), attendu);
+  for (const t of ['Assez de sel, et chez toi.', 'Vous avez assez de temps.', 'Le rendez-vous est pris.', 'Prends du sel, rince et sèche.']) assert.equal(A.enTu(t), t);
+});
+test('« Comment savoir si… » : la phrase qui donne le signe passe devant ; le cerveau ne reçoit rien d’une bourse réservée', () => {
+  const p = (site, ...l) => D.lireInfos(page('Avocat mûr', l.map(x => `<p>${x}</p>`).join('')), `https://${site}.exemple/a`, { mots: ['avocat', 'mur'], maintenant: MAINTENANT });
+  const d = D.assembler([p('a', 'Une fois mûr, mettez l’avocat au frigo : il reste bon 2 jours de plus.', 'L’avocat est mûr s’il est légèrement souple sous une pression douce.')], { sujet: 'comment savoir si un avocat est mûr', mots: ['avocat', 'mur'], ouverture: false, maintenant: MAINTENANT });
+  assert.match(D.toutesFiches(d)[0].points[0].texte, /souple sous une pression/);
+  const b = D.assembler([canada('ici', 'Bourse Koralia Canada', 'Avoir la citoyenneté ou la résidence permanente au Canada.'), canada('venir', 'Bourse Miravel Canada', 'Ouverte aux étudiants internationaux.')], { sujet: 'bourses ouvertes au Canada', mots: ['bourse', 'canada'], maintenant: MAINTENANT });
+  const faits = D.faitsPour({ ...b, genre: 'ouverture', sources: b.pages }); assert.match(faits, /Miravel/); assert.doesNotMatch(faits, /Koralia|citoyenneté/);
+});
+test('La page du bureau d’un autre pays passe derrière, et la carte le dit ; une conférence n’est pas une bourse', () => {
+  assert.equal(D.paysDuBureau('https://www.turquie.campusfrance.org/fr/x'), 'TR'); assert.equal(D.paysDuBureau('https://ch.diplomatie.gouv.fr/x'), 'CH'); assert.equal(D.paysDuBureau('https://www.campusfrance.org/fr'), null);
+  const o = { sujet: 'bourses ouvertes en France', mots: ['bourse', 'france'], maintenant: MAINTENANT }, f = (u, nom) => D.lireInfos(page(nom, `<p>Cette bourse aide des étudiants à venir étudier en France pendant une année entière, avec un suivi par l’équipe.</p><p>Date limite de candidature : 28 février 2027.</p>`), u, { mots: o.mots, maintenant: MAINTENANT });
+  const l = D.toutesFiches(D.assembler([f('https://www.turquie.campusfrance.org/k', 'Bourse Koralia France'), f('https://miravel.exemple/m', 'Bourse Miravel France')], o));
+  assert.match(l[0].nom, /Miravel/); assert.match(l[1].attention[0].texte, /vivent dans ce pays : Turquie/);
 });
