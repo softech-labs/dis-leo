@@ -1574,5 +1574,584 @@
     "genre": "autre"
    }
   ]
+ },
+ "d": {
+  "maintenant": "2027-02-08T21:15",
+  "cas": [
+   {
+    "phrase": "Rappelle-moi de prendre mes cachets pour la tension demain matin vers 8h30",
+    "genre": "rappel",
+    "quand": "2027-02-09T08:30",
+    "mots": [
+     "cachets",
+     "tension"
+    ]
+   },
+   {
+    "phrase": "Tu pourrais dire à la maîtresse que Lucas ne viendra pas demain mardi",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Hey oublie pas de sortir les poubelles avant que le camion passe demain à 7h",
+    "genre": "rappel",
+    "quand": "2027-02-09T07:00",
+    "mots": [
+     "poubelles",
+     "camion"
+    ]
+   },
+   {
+    "phrase": "J'ai besoin de savoir si le magasin de bricolage est ouvert demain à 18h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me dire de rappeler le garagiste demain dans la matinée",
+    "genre": "rappel",
+    "quand": "2027-02-09T10:00",
+    "ou": "2027-02-09T09:00",
+    "mots": [
+     "garagiste",
+     "rappeler"
+    ]
+   },
+   {
+    "phrase": "Il faut que je prépare le dossier pour la réunion de demain 14h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis-moi d'éteindre le four demain soir à 19h15 merci",
+    "genre": "rappel",
+    "quand": "2027-02-09T19:15",
+    "mots": [
+     "éteindre",
+     "four"
+    ]
+   },
+   {
+    "phrase": "Est-ce que tu peux m'envoyer un mail pour mon rdv demain à 9h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Demain c'est l'anniversaire de maman n'oublie pas de lui passer un coup de fil vers 17h",
+    "genre": "rappel",
+    "quand": "2027-02-09T17:00",
+    "mots": [
+     "anniversaire",
+     "maman"
+    ]
+   },
+   {
+    "phrase": "Je cherche la recette du gratin dauphinois pour demain soir",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Allez hop dis-moi de faire mes abdos demain à 20h",
+    "genre": "rappel",
+    "quand": "2027-02-09T20:00",
+    "mots": [
+     "abdos",
+     "faire"
+    ]
+   },
+   {
+    "phrase": "Tu me rappelles de checker mes mails pro demain à midi pile",
+    "genre": "rappel",
+    "quand": "2027-02-09T12:00",
+    "mots": [
+     "mails",
+     "pro"
+    ]
+   },
+   {
+    "phrase": "C'est quoi la météo prévue demain dans la journée",
+    "genre": "autre"
+   },
+   {
+    "phrase": "N'oublie surtout pas de me dire de sortir le chien demain vers 7h30",
+    "genre": "rappel",
+    "quand": "2027-02-09T07:30",
+    "mots": [
+     "sortir",
+     "chien"
+    ]
+   },
+   {
+    "phrase": "Il faut que j'achète du pain demain matin avant d'aller au boulot",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis-moi de prendre mes vitamines tous les jours à 8h",
+    "genre": "rappel",
+    "quand": "repete 08:00",
+    "mots": [
+     "vitamines",
+     "prendre"
+    ]
+   },
+   {
+    "phrase": "Pense à me rappeler que j'ai cours de guitare demain à 17h30",
+    "genre": "rappel",
+    "quand": "2027-02-09T17:30",
+    "mots": [
+     "cours",
+     "guitare"
+    ]
+   },
+   {
+    "phrase": "J'aimerais que tu me dises de vider le lave-vaisselle demain à 13h",
+    "genre": "rappel",
+    "quand": "2027-02-09T13:00",
+    "mots": [
+     "vider",
+     "lave-vaisselle"
+    ]
+   },
+   {
+    "phrase": "Demain je vais chez le dentiste à 14h tu me le rappelles une heure avant",
+    "genre": "rappel",
+    "quand": "2027-02-09T13:00",
+    "mots": [
+     "dentiste"
+    ]
+   },
+   {
+    "phrase": "Peux-tu rédiger un message pour mon patron demain matin",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Allez sois gentil préviens-moi de faire les courses demain vers 16h",
+    "genre": "rappel",
+    "quand": "2027-02-09T16:00",
+    "mots": [
+     "courses",
+     "faire"
+    ]
+   },
+   {
+    "phrase": "Oublie pas de me dire de payer la facture demain à 10h",
+    "genre": "rappel",
+    "quand": "2027-02-09T10:00",
+    "mots": [
+     "payer",
+     "facture"
+    ]
+   },
+   {
+    "phrase": "Est-ce que tu peux noter de me réveiller demain à 6h15",
+    "genre": "rappel",
+    "quand": "2027-02-09T06:15",
+    "mots": [
+     "réveiller"
+    ]
+   },
+   {
+    "phrase": "Je dois préparer ma présentation pour demain 10h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis-moi d'appeler l'assurance demain à 14h30",
+    "genre": "rappel",
+    "quand": "2027-02-09T14:30",
+    "mots": [
+     "appeler",
+     "assurance"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi de donner à manger au chat demain soir vers 19h",
+    "genre": "rappel",
+    "quand": "2027-02-09T19:00",
+    "mots": [
+     "manger",
+     "chat"
+    ]
+   },
+   {
+    "phrase": "Demain à 18h je serai en réunion, garde cette info en mémoire",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me dire de changer le pansement demain à 9h",
+    "genre": "rappel",
+    "quand": "2027-02-09T09:00",
+    "mots": [
+     "changer",
+     "pansement"
+    ]
+   },
+   {
+    "phrase": "Note qu'il faut arroser les plantes chaque jour à 18h",
+    "genre": "rappel",
+    "quand": "repete 18:00",
+    "mots": [
+     "arroser",
+     "plantes"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de faire une pause demain à 15h",
+    "genre": "rappel",
+    "quand": "2027-02-09T15:00",
+    "mots": [
+     "pause",
+     "faire"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi de vérifier le niveau d'huile demain à 9h",
+    "genre": "rappel",
+    "quand": "2027-02-09T09:00",
+    "mots": [
+     "huile",
+     "vérifier"
+    ]
+   },
+   {
+    "phrase": "Quels sont les horaires de train pour demain vers 8h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "N'oublie pas de me dire de prendre le train demain à 7h",
+    "genre": "rappel",
+    "quand": "2027-02-09T07:00",
+    "mots": [
+     "train",
+     "prendre"
+    ]
+   },
+   {
+    "phrase": "Je voudrais que tu me rappelles de laver ma voiture demain à 11h",
+    "genre": "rappel",
+    "quand": "2027-02-09T11:00",
+    "mots": [
+     "laver",
+     "voiture"
+    ]
+   },
+   {
+    "phrase": "Peux-tu m'envoyer un mail récapitulatif demain à 9h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis-moi de sortir le dossier demain matin à 8h",
+    "genre": "rappel",
+    "quand": "2027-02-09T08:00",
+    "mots": [
+     "sortir",
+     "dossier"
+    ]
+   },
+   {
+    "phrase": "Oublie pas de me dire de rappeler maman demain à 20h",
+    "genre": "rappel",
+    "quand": "2027-02-09T20:00",
+    "mots": [
+     "rappeler",
+     "maman"
+    ]
+   },
+   {
+    "phrase": "Demain à quelle heure est mon examen",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Rappelle-moi de préparer le dîner demain à 18h30",
+    "genre": "rappel",
+    "quand": "2027-02-09T18:30",
+    "mots": [
+     "préparer",
+     "dîner"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de faire du sport demain matin à 7h",
+    "genre": "rappel",
+    "quand": "2027-02-09T07:00",
+    "mots": [
+     "sport",
+     "faire"
+    ]
+   },
+   {
+    "phrase": "Il me faut une liste pour les courses de demain",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me dire de fermer les volets demain soir à 21h",
+    "genre": "rappel",
+    "quand": "2027-02-09T21:00",
+    "mots": [
+     "fermer",
+     "volets"
+    ]
+   },
+   {
+    "phrase": "Demain c'est mon rdv, dis-moi d'y aller à 14h",
+    "genre": "rappel",
+    "quand": "2027-02-09T14:00",
+    "mots": [
+     "rdv",
+     "aller"
+    ]
+   },
+   {
+    "phrase": "Tu peux m'aider à calculer mon trajet pour demain 9h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Rappelle-moi de prendre mes médicaments tous les jours à 20h",
+    "genre": "rappel",
+    "quand": "repete 20:00",
+    "mots": [
+     "médicaments",
+     "prendre"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de lancer la machine à laver demain à 10h",
+    "genre": "rappel",
+    "quand": "2027-02-09T10:00",
+    "mots": [
+     "lancer",
+     "machine"
+    ]
+   },
+   {
+    "phrase": "Demain à 15h je suis au cinéma, ne dérange pas",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Il faut me rappeler de sortir la viande demain à midi",
+    "genre": "rappel",
+    "quand": "2027-02-09T12:00",
+    "mots": [
+     "sortir",
+     "viande"
+    ]
+   },
+   {
+    "phrase": "Oublie pas le rendez-vous chez le coiffeur demain à 16h",
+    "genre": "rappel",
+    "quand": "2027-02-09T16:00",
+    "mots": [
+     "coiffeur",
+     "rendez-vous"
+    ]
+   },
+   {
+    "phrase": "Demain à 18h quel temps fera-t-il",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me rappeler d'envoyer le mail demain à 9h",
+    "genre": "rappel",
+    "quand": "2027-02-09T09:00",
+    "mots": [
+     "envoyer",
+     "mail"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de boire de l'eau tous les jours à 10h",
+    "genre": "rappel",
+    "quand": "repete 10:00",
+    "mots": [
+     "boire",
+     "eau"
+    ]
+   },
+   {
+    "phrase": "Peux-tu m'écrire un message pour demain 8h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Rappelle-moi de remplir le frigo demain à 17h",
+    "genre": "rappel",
+    "quand": "2027-02-09T17:00",
+    "mots": [
+     "remplir",
+     "frigo"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de vérifier mon compte demain matin à 9h",
+    "genre": "rappel",
+    "quand": "2027-02-09T09:00",
+    "mots": [
+     "vérifier",
+     "compte"
+    ]
+   },
+   {
+    "phrase": "Le rendez-vous était bien prévu demain à 10h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me dire de faire la vaisselle demain à 20h",
+    "genre": "rappel",
+    "quand": "2027-02-09T20:00",
+    "mots": [
+     "vaisselle",
+     "faire"
+    ]
+   },
+   {
+    "phrase": "Rappelle-moi de prendre mon parapluie demain matin",
+    "genre": "rappel",
+    "quand": "?",
+    "ou": "2027-02-09T09:00",
+    "mots": [
+     "parapluie",
+     "prendre"
+    ]
+   },
+   {
+    "phrase": "Oublie pas de me dire de payer mon loyer demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "payer",
+     "loyer"
+    ]
+   },
+   {
+    "phrase": "Demain à 18h je prépare le repas",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis-moi de réviser mes cours tous les jours à 17h",
+    "genre": "rappel",
+    "quand": "repete 17:00",
+    "mots": [
+     "réviser",
+     "cours"
+    ]
+   },
+   {
+    "phrase": "Pense à me dire de téléphoner au garage demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "téléphoner",
+     "garage"
+    ]
+   },
+   {
+    "phrase": "Est-ce que je travaille demain à 8h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Rappelle-moi de passer à la pharmacie demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "pharmacie",
+     "passer"
+    ]
+   },
+   {
+    "phrase": "Demain à 9h envoie un mail au professeur",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Dis-moi de sortir les poubelles demain soir",
+    "genre": "rappel",
+    "quand": "?",
+    "ou": "2027-02-09T19:00",
+    "mots": [
+     "poubelles",
+     "sortir"
+    ]
+   },
+   {
+    "phrase": "N'oublie pas de me rappeler de faire mon sport demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "sport",
+     "faire"
+    ]
+   },
+   {
+    "phrase": "Qu'est-ce que je dois faire demain à 10h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me rappeler d'acheter du lait demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "lait",
+     "acheter"
+    ]
+   },
+   {
+    "phrase": "Demain à 20h je regarde le match",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Rappelle-moi de prendre mes clés demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "clés",
+     "prendre"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de ranger mon bureau demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "ranger",
+     "bureau"
+    ]
+   },
+   {
+    "phrase": "Demain à quelle heure commence le travail",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Pense à me dire de nourrir le chien demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "nourrir",
+     "chien"
+    ]
+   },
+   {
+    "phrase": "Oublie pas de me dire de appeler mon frère demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "appeler",
+     "frère"
+    ]
+   },
+   {
+    "phrase": "Demain je vais à la piscine à 18h",
+    "genre": "autre"
+   },
+   {
+    "phrase": "Rappelle-moi de préparer mon sac demain",
+    "genre": "rappel",
+    "quand": "?",
+    "mots": [
+     "sac",
+     "préparer"
+    ]
+   },
+   {
+    "phrase": "Dis-moi de vérifier la porte demain soir",
+    "genre": "rappel",
+    "quand": "?",
+    "ou": "2027-02-09T19:00",
+    "mots": [
+     "porte",
+     "vérifier"
+    ]
+   }
+  ]
  }
 }

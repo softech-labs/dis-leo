@@ -96,17 +96,17 @@ export function lireMoment(texte, maintenant = new Date()) {
     },
   };
   if (!jours && jour === null) {
-    const vus = Object.keys(jourDe).flatMap(k => [...p.matchAll(new RegExp(R[k].source, 'gi'))].map(m => ({ k, m, i: m.index, faire: jourDe[k](m), de: /(?:de|d'|du)\s*$/i.test(p.slice(0, m.index)) || /^(?:de|du) /i.test(m[0]) }))).filter(x => x.faire)
+    const vus = Object.keys(jourDe).flatMap(k => [...p.matchAll(new RegExp(R[k].source, 'gi'))].map(m => ({ k, m, i: m.index, faire: jourDe[k](m), de: /(?<![a-z])(?:de|d'|du)\s*$/i.test(p.slice(0, m.index)) || /^(?:de|du) /i.test(m[0]) }))).filter(x => x.faire)
       .sort((x, y) => x.i - y.i || y.m[0].length - x.m[0].length);
     const choix = vus.find(x => !x.de) || (/(?<![a-z])(?:ce (?:soir|matin|midi)|cet apres[- ]midi|cette nuit)(?![a-z])/i.test(p) ? null : vus[0]);
-    if (choix) { const { i, m } = choix, seul = choix.de ? /(?:de\s+|d'|du\s+)$/i.exec(p.slice(0, i))?.[0].length || 0 : 0; for (let k = i - seul; k < i + m[0].length; k++) garde[k] = '\u0000'; p = p.slice(0, i) + ' '.repeat(m[0].length) + p.slice(i + m[0].length); choix.faire(); }
+    if (choix) { const { i, m } = choix, seul = choix.de ? /(?<![a-z])(?:de\s+|d'|du\s+)$/i.exec(p.slice(0, i))?.[0].length || 0 : 0; for (let k = i - seul; k < i + m[0].length; k++) garde[k] = '\u0000'; p = p.slice(0, i) + ' '.repeat(m[0].length) + p.slice(i + m[0].length); choix.faire(); }
     if (prendre(R.semaine)) { if (jour === null) d.setDate(d.getDate() + 7); else if (d - maintenant < 7 * 864e5 && d.getDay() > new Date(maintenant).getDay()) d.setDate(d.getDate() + 7); jour = 'autre'; }
   }
   // L'heure. Une heure qui fait partie du nom (« le train de 13h40 », « 1h de sport ») reste dans le texte.
   let h = null, mn = 0, heureDite = true, autre = null;
-  const duree = q => /(?:pendant|durant|en|de|d')\s*$/i.test(p.slice(0, q.index)), suite = q => /^\s*(?:de|d')\s*(?!l'apres|la nuit)/i.test(p.slice(q.index + q[0].length)) && !/^\s*d(?:e\s+me|e\s+[a-z']+(?:er|ir|re|oir)(?![a-z])|'[a-z]+(?:er|ir|re|oir)(?![a-z]))/i.test(p.slice(q.index + q[0].length));
+  const duree = q => /(?<![a-z])(?:pendant|durant|en|de|d')\s*$/i.test(p.slice(0, q.index)), suite = q => /^\s*(?:de|d')\s*(?!l'apres|la nuit)/i.test(p.slice(q.index + q[0].length)) && !/^\s*d(?:e\s+me|e\s+[a-z']+(?:er|ir|re|oir)(?![a-z])|'[a-z]+(?:er|ir|re|oir)(?![a-z]))/i.test(p.slice(q.index + q[0].length));
   const heures = [...p.matchAll(new RegExp(R.heure.source, 'gi'))].filter(q => nb(q[1].toLowerCase()) <= 23 && +(q[2] || 0) <= 59 && (/\d/.test(q[1]) || /heures?|h/.test(q[0])));
-  const seule = heures.find(q => !duree(q) && (/^(?:.*\s)?(?:a|vers|pour|des|avant)\s/i.test(q[0]) || !suite(q))), nom = !seule && heures.find(q => duree(q) && !/(?:pendant|durant|en)\s*$/i.test(p.slice(0, q.index)) && (q[2] || nb(q[1].toLowerCase()) >= 6));
+  const seule = heures.find(q => !duree(q) && (/^(?:.*\s)?(?:a|vers|pour|des|avant)\s/i.test(q[0]) || !suite(q))), nom = !seule && heures.find(q => duree(q) && !/(?<![a-z])(?:pendant|durant|en)\s*$/i.test(p.slice(0, q.index)) && (q[2] || nb(q[1].toLowerCase()) >= 6));
   const q = seule || nom;
   if (q) {
     h = nb(q[1].toLowerCase()); mn = +(q[2] || 0); if (/demi|trente/.test(q[3] || '')) mn = 30; else if (/moins/.test(q[3] || '')) { h = (h + 23) % 24; mn = 45; } else if (/quart/.test(q[3] || '')) mn = 15;
@@ -123,7 +123,7 @@ export function lireMoment(texte, maintenant = new Date()) {
     const x = R[k].exec(p); if (!x || !x[0].trim()) continue;
     // « acheter le pain du soir », « la soirée de Paul » : pas un moment ; il faut « ce soir », « demain soir », « le matin ».
     if (['soir', 'matin', 'apresmidi'].includes(k) && !/^\s*(?:pour\s+)?(?:ce|cet|le|dans|en|au)(?![a-z])/i.test(x[0]) && jour === null && !jours) continue;
-    if (/(?:du|de|d')\s*$/i.test(p.slice(0, x.index)) && !/^\s*(?:pour\s+)?(?:ce|cet)(?![a-z])/i.test(x[0])) continue;
+    if (/(?<![a-z])(?:du|de|d')\s*$/i.test(p.slice(0, x.index)) && !/^\s*(?:pour\s+)?(?:ce|cet)(?![a-z])/i.test(x[0])) continue;
     if (k === 'soir' && /soiree/.test(x[0]) && !/^\s*(?:dans la|en)/.test(x[0])) continue;
     if (/^\s*(?:de|du)(?![a-z])/i.test(p.slice(x.index + x[0].length)) && !/^\s*de\s+[a-z']+(?:er|ir|re|oir)(?![a-z])/i.test(p.slice(x.index + x[0].length)) && k !== 'nuit') continue;
     prendre(R[k]); partie = k; if (/^\s*(?:pour\s+)?(?:ce|cet|cette)(?![a-z])/i.test(x[0])) ce = true; break;

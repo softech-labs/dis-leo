@@ -13,7 +13,7 @@ const local = iso => { const d = new Date(iso), n = x => String(x).padStart(2, '
 export function juger(cas, { carte, texte }) {
   const d = carte?.module === 'rappels' && !carte.donnees?.annuler ? carte.donnees : null, demande = !d && /à quelle heure je te le rappelle/i.test(texte);
   if (cas.genre === 'autre') return d || demande ? 'prend pour un rappel' : null;
-  if (cas.quand === '?') { if (d) return 'devine une heure'; if (!demande) return 'pas compris'; return cas.mots.every(m => sans(texte).includes(sans(m))) ? null : 'texte abîmé'; }
+  if (cas.quand === '?' && !(d && cas.ou === local(d.quand))) { if (d) return 'devine une heure'; if (!demande) return 'pas compris'; return cas.mots.every(m => sans(texte).includes(sans(m))) ? null : 'texte abîmé'; }
   if (demande) return 'heure pas lue';
   if (!d) return 'pas compris';
   const [, heure] = /^repete (\d\d:\d\d)$/.exec(cas.quand) || [];
