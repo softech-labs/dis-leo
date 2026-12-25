@@ -161,7 +161,7 @@ test('mode rechercher sans cerveau, hors ligne : il cherche, et n’affirme rien
   assert.equal(r.mode, 'rechercher');
   r = await D.repondre('la population du Cameroun en 2026', { session: id });
   assert.equal(r.sources, undefined);
-  assert.match(r.texte, /connexion|pas pu chercher/i);
+  assert.match(r.texte, /internet|pas pu chercher/i);
   assert.match(r.texte, /à partir des sources vérifiées/, 'en mode rechercher, pas de promesse de réponse non vérifiée');
   assert.equal(r.mode, 'rechercher');
   r = await D.repondre('quels modes ?', { session: id });

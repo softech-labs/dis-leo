@@ -65,10 +65,10 @@ export const GRAPHIQUE = 'Si ta réponse compare des chiffres (3 à 12 valeurs),
 
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
 // webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
-export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, peutValable = false, mode = null, actions = null, recents = [], actualite = '' }) {
+export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, peutValable = false, mode = null, actions = null, recents = [], actualite = '', indice = null }) {
   // Séance 28 : les actions de Léo, seulement sans extraits web (une page ne doit rien pouvoir déclencher).
   const agir = Array.isArray(actions) && actions.length && !web;
-  const blocActions = agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\n\n${recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}` : '';
+  const blocActions = agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\nNe réponds jamais « je ne peux pas » pour une chose de cette liste : Léo sait la faire, écris sa ligne ACTION.\n${indice ? `Indice (ce que Léo a appris de demandes semblables, à vérifier avec sa phrase) : ACTION: ${indice}\n` : ''}\n${recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}` : '';
   const liste = decisions.slice(0, 12).map((d, i) => `${i + 1}. ${court(d.titre, 90)} (${d.module})${carteEnCours === i + 1 ? '  ← celle que tu viens de lui montrer' : ''}`).join('\n');
   return `Tu es Léo, l’assistant personnel de l’utilisateur dans l’application Dis Léo : chaleureux, direct, utile. Tu tiens une vraie conversation : tu te souviens de ce qui vient d’être dit et tu réponds à SA phrase, pas à un mot-clé.
 - Réponds en français naturel, au même niveau de langage que lui (expressions familières ou locales comprises).
@@ -246,7 +246,7 @@ async function guidePour(message, mode = null) {
 // Renvoie : null (aucun cerveau n'a répondu) | { vide: true } (il a répondu, mais rien d'utilisable)
 //           | { action, texte } (séance 28 : avec actions, il a choisi une action de Léo)
 //           | la réponse du chat ({ texte, humeur, choix?, carte?, presentee?, sources? }).
-export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], rediger, chercher, chercherActu, chercherValable, verifier, maintenant, actualitePermise = true } = {}) {
+export async function repondreLibre({ message, moi, guide, decisions, idSession, sansCartes = false, forcerRecherche = false, mode, actions = null, recents = [], indice = null, rediger, chercher, chercherActu, chercherValable, verifier, maintenant, actualitePermise = true } = {}) {
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   // flux : true = la réponse s'écrit en direct si la page la suit (/api/discuter/flux) ; sinon rien ne change.
   const redigerDonne = rediger;
@@ -255,6 +255,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   // (la relecture pourrait effacer la ligne ACTION, et elle double le temps de réponse).
   let critiqueRouteur = false;
   if (actions) { try { critiqueRouteur = (await import('./store.mjs')).config().ia?.reflexion === 'approfondie'; } catch {} }
+  const chercherDonne = chercher;
   chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
   const chercherMasque = async q => chercher(M.masquer(q)); // une clé collée par erreur ne part pas en recherche
   if (moi === undefined) { try { moi = (await import('./profil.mjs')).texteProfil(); } catch { moi = ''; } }
@@ -295,7 +296,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     // chercherValable donné (tests, autre usage) : la recherche courte d'avant.
     let Ap;
     if (!chercherValable && !repli && (demandeOuverture(message) || demandeOuverture(sujet)) && (Ap = await import('./approfondie.mjs')).demandeAppel(`${message} ${sujet}`)) {
-      return Ap.repondreApprofondi({ message: M.masquer(message), sujet, ouverture: true, masquer: M.masquer, ...(maintenant ? { maintenant } : {}), ...(verifier ? { verifier } : {}), ...(redigerDonne ? { rediger: redigerDonne } : {}) });
+      return Ap.repondreApprofondi({ message: M.masquer(message), sujet, ouverture: true, masquer: M.masquer, echanges, ...(maintenant ? { maintenant } : {}), ...(verifier ? { verifier } : {}), ...(redigerDonne ? { rediger: redigerDonne } : {}) });
     }
     chercherValable ??= async (q, o = {}) => R.rechercheValable(q, { ...o, maintenant: quand });
     const t0 = Date.now();
@@ -317,6 +318,22 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     return { ...f, humeur: citees?.length ? 'explique' : 'question', durees: temps, ...(citees?.length ? { sources: citees } : {}) };
   };
   if (type === 'valable') return repondreSurValable(requeteValable(message));
+  // Une vraie question, et seulement un petit cerveau sur le PC pour y répondre : Léo lit des pages d'abord (sens.mjs, approfondie.mjs), un seul tour.
+  // Ce qui parle de toi ou de quelqu'un ne part pas tout seul : le cerveau du PC répond, et un bouton propose la recherche.
+  let proposerWeb = false;
+  if (!type && !mode && !redigerDonne && !chercherDonne && !SUR_MON_PC.test(message) && !parleDeLeo(message)) {
+    const Se = await import('./sens.mjs'), monde = Se.questionDuMonde(sansAppel(message) || message);
+    if (monde) {
+      const Ap = await import('./approfondie.mjs'), { comprendre } = await import('./comprendre.mjs'), c = comprendre(message);
+      if ((c.certitude === 'faible' || ['capacites', 'aide', 'salut', 'merci'].includes(c.meilleure?.id)) && (await Ap.lesCerveaux((await import('./ia.mjs')).cerveauImpose()).catch(() => ({}))).ou === 'local') {
+        if (monde === 'demander') proposerWeb = true;
+        else {
+          const r = await Ap.repondreApprofondi({ message: M.masquer(message), sujet: Se.sansFormule(sansAppel(message) || message), ouverture: false, tours: 1, masquer: M.masquer, ...(maintenant ? { maintenant } : {}) });
+          if (r && !r.sansDossier && r.dossier) return r; // rien trouvé, ou pas de connexion : le cerveau répond seul, comme avant
+        }
+      }
+    }
+  }
   let actualite = '', resActu = null;
   const durees = {}; // temps de chaque étape d'une réponse d'actualité (montré en petit sous la réponse)
   if (actu) {
@@ -348,7 +365,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     }
   }
   const t1 = Date.now();
-  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, critiqueRouteur, peutValable: !actu && !sources.length && !recherche && mode !== 'reviser', ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
+  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, indice, critiqueRouteur, peutValable: !actu && !sources.length && !recherche && mode !== 'reviser', ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (actu) durees.cerveau = Date.now() - t1;
   if (!r) return null;
   if (r.valable) return repondreSurValable(r.valable); // le cerveau a reconnu la question lui-même, sans mot-clé
@@ -380,5 +397,6 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     return { texte: r.texte ? `${p.texte}\n\n${r.texte}` : p.texte, humeur: 'explique', choix: p.choix, carte: montree.id, presentee: true, ...avecSources, ...avecFiches };
   }
   if (!r.texte) return { vide: true };
-  return { texte: r.texte, humeur: 'explique', ...(r.choix.length ? { choix: r.choix } : {}), ...avecSources, ...avecFiches };
+  const choix = [...(proposerWeb ? [(await import('./sens.mjs')).CHERCHER_WEB] : []), ...r.choix].slice(0, 4);
+  return { texte: r.texte, humeur: 'explique', ...(choix.length ? { choix } : {}), ...avecSources, ...avecFiches };
 }

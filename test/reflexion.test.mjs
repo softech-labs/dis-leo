@@ -177,7 +177,7 @@ test('repli sans IA : Léo dit honnêtement pourquoi il ne comprend que les dema
   assert.ok(r.choix.includes('Brancher un cerveau en ligne'));
   reglerCerveau('auto');
   r = await repondre('zorglub flibustier quantique', { nouvelle: true });
-  assert.match(r.texte, /Aucun cerveau ne m’a répondu en ce moment \(hors ligne ou quota épuisé\)/);
+  assert.match(r.texte, /Mon cerveau ne m’a pas répondu/);
   assert.doesNotMatch(r.texte, /Sans cerveau branché/);
   assert.ok(r.choix.includes('Brancher un cerveau en ligne'));
 });

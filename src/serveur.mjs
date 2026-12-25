@@ -126,6 +126,7 @@ function ouvrirFlux(req, res, u, flux) {
 export const MAX_FLUX_DISCUSSION = 3;
 export const PING_MS = 15_000;
 export const DUREE_MAX_DISCUSSION_MS = 5 * 60_000;
+export const DUREE_PATIENTE_MS = 11 * 60_000; // un document gardé sur le PC (ia.mjs, FLUX_PATIENT)
 const evenement = (nom, v) => `event: ${nom}\ndata: ${JSON.stringify(v)}\n\n`;
 // Les arguments de repondre pour /api/discuter et /api/discuter/flux (une seule copie).
 export const argsDiscuter = b => [String(b?.message || '').slice(0, 8000), { session: b?.session, pieces: b?.pieces, nouvelle: !!b && 'session' in b && !b.session, carteVisee: idCarte(b?.carte) }];
@@ -152,8 +153,8 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
   };
   flux.add(suivi);
   const ping = setInterval(() => ecrire(': ping\n\n'), PING_MS); ping.unref?.();
-  const limite = setTimeout(() => { ecrire(evenement('erreur', { erreur: 'La réponse a pris trop de temps. Réessaie.' })); suivi.arreter(); }, duree);
-  limite.unref?.();
+  const trop = () => { ecrire(evenement('erreur', { erreur: 'La réponse a pris trop de temps. Réessaie.' })); suivi.arreter(); };
+  let limite = setTimeout(trop, duree); limite.unref?.();
   res.on('close', () => suivi.arreter());
   ecrire(': bonjour\n\n'); // en-têtes envoyés tout de suite
   let texteEnvoye = false;
@@ -162,6 +163,7 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
     surEtape: e => ecrire(evenement('etape', e)),
     surMorceau: t => { texteEnvoye = true; ecrire(evenement('morceau', { texte: t })); },
     surDossier: d => ecrire(evenement('dossier', d)),
+    surPatience: () => { if (!flux.has(suivi) || duree >= DUREE_PATIENTE_MS) return; clearTimeout(limite); limite = setTimeout(trop, DUREE_PATIENTE_MS); limite.unref?.(); },
     surEfface: () => { texteEnvoye = false; ecrire(evenement('efface', {})); },
   };
   try {
@@ -199,6 +201,7 @@ async function apercu(url) {
 }
 
 STATIQUES['/dossier.js'] = 'text/javascript; charset=utf-8'; // le dossier d'une recherche approfondie
+STATIQUES['/entraineur.js'] = 'text/javascript; charset=utf-8'; // les pouces du chat et la page « Progrès de Léo »
 STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
 
 // instance : la fiche de cette copie de Léo (version, date, dossier, empreinte… voir releve.mjs), donnée par bin/leo.mjs.
@@ -208,6 +211,8 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   let arreterVitrine = () => {};
   const auTravail = () => {
     if (routines) import('./modules/routines.mjs').then(r => r.demarrerPlanificateur()).catch(e => noterErreur('routines', e, { details: { etape: 'démarrage du planificateur' } }));
+    // L'entraîneur relit une seule fois tes discussions récentes pour noter ce qui avait raté (sur ton PC, 5 s après le démarrage).
+    if (routines) setTimeout(() => import('./entraineur/entraineur.mjs').then(e => e.rattraper()).catch(e => noterErreur('entraineur', e)), 5000).unref();
     // Vitrine publique (séance 20) : la boucle ne fait rien tant que tu ne l'as pas activée.
     if (avecVitrine) arreterVitrine = vitrine.demarrerVitrine();
   };
@@ -356,13 +361,15 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         } else if (!R.basculer(idRoutine, action === 'reprendre')) return json(404, { erreur: 'Routine introuvable.' });
         return json(200, { ok: true, ...T.toutes() });
       }
-      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix|ollama)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');
         try { return json(200, await P.enregistrer(req, decodeURIComponent(req.headers['x-nom'] || 'fichier'), String(req.headers['x-session'] || ''))); }
         catch (e) { return json(400, { erreur: e.message }); }
       }
+      // L'entraîneur : les pouces du chat et la page « Progrès de Léo » (api-parametres.mjs).
+      if (/^\/api\/entraineur(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps); if (r !== false) return r; }
       // Les discussions (sessions), comme dans ChatGPT ou Claude.
       if (u.pathname === '/api/sessions' || u.pathname.startsWith('/api/sessions/')) {
         const S = await import('./sessions.mjs');

@@ -2,7 +2,7 @@
 // D'abord un modèle qui voit déjà installé sur le PC (Ollama, LM Studio…) : la photo ne part nulle part.
 // Un cerveau en ligne seulement après ton oui pour cette image.
 import { readFileSync } from 'node:fs';
-import { moteursLocaux, cerveauxEnLigne, REGLE_SYSTEME } from '../ia.mjs';
+import { moteursLocaux, cerveauxEnLigne, REGLE_SYSTEME, ATTENTE_LOCALE, etatOllama } from '../ia.mjs';
 import { config } from '../store.mjs';
 import { signalEnCours, sansPensee, estArret } from '../flux.mjs';
 import { noterErreur } from '../journal.mjs';
@@ -13,23 +13,13 @@ export const CONSEIL = { id: 'qwen35-4b', nom: 'Qwen3.5 4B', modele: 'qwen3.5:4b
 const NOMS_QUI_VOIENT = /qwen3\.[56]|qwen(?:2|2\.5|3)-?vl|gemma-?[34](?!.*\b(?:270m|1b)\b)|llava|bakllava|moondream|minicpm-v|llama-?4|llama-?3\.2-vision|granite.*vision|pixtral|mistral-small-?3\.[1-9]|kimi-k2\.[5-9]|kimi-k3|internvl|glm-4\.\d+v|(?:^|[-_/:])vl(?:[-_:]|$)|vision/i;
 const signal = ms => { const s = signalEnCours(); return s ? AbortSignal.any([s, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms); };
 
-// Ollama peut servir de porte à un modèle qui tourne chez un service en ligne (« cloud »), même sous un autre nom : il le dit.
-// Sans réponse claire (deux essais), Léo ne parie pas : il fait comme si le modèle était en ligne, et demande.
-export async function travailleAilleurs(moteur) {
-  if (moteur?.nom !== 'Ollama') return false;
-  for (const ms of [2500, 8000]) try {
-    const r = await fetch(moteur.url.replace(/\/v1$/, '/api/show'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: moteur.modele }), signal: signal(ms) });
-    if (r.ok) { const x = await r.json(); return !!(x?.remote_host || x?.remote_model); }
-  } catch (e) { if (estArret(e)) throw e; /* occupé : un 2e essai */ }
-  return true;
-}
 let vus = null; // { t, m } : le cerveau local qui voit, gardé une minute
 export const oublierVue = () => { vus = null; };
 export async function cerveauLocalQuiVoit() {
   if (config().ia.fournisseur === 'aucune') return null;
   if (vus && Date.now() - vus.t < 60_000) return vus.m;
   let m = null;
-  for (const moteur of (await moteursLocaux({ attente: 1500 })).filter(x => !x.enLigne)) {
+  for (const moteur of (await moteursLocaux({ attente: ATTENTE_LOCALE })).filter(x => !x.enLigne)) {
     const noms = [moteur.modele, ...moteur.modeles.filter(x => x !== moteur.modele)].filter(Boolean).slice(0, 25);
     let ok = null;
     if (moteur.nom === 'Ollama') { // Ollama dit lui-même ce que chaque modèle sait faire
@@ -43,7 +33,7 @@ export async function cerveauLocalQuiVoit() {
     } else ok = noms.find(n => NOMS_QUI_VOIENT.test(n)) || null;
     if (ok) { m = { nom: moteur.nom, url: moteur.url, modele: ok }; break; }
   }
-  vus = { t: Date.now(), m };
+  if (m || !['lent', 'ferme'].includes(etatOllama())) vus = { t: Date.now(), m }; // fermé ou occupé : on ne retient pas « aucun »
   return m;
 }
 // Le premier cerveau en ligne branché qui sait voir : { nom, url, cle, modele, enLigne } ou null.

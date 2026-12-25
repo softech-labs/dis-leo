@@ -57,12 +57,12 @@ test('moteur en panne : Léo dit qu’il n’a pas pu chercher (et ne garde pas 
     const s = await R.synthese('sujet en panne', r);
     assert.equal(s.texte, R.MOTEUR_EN_PANNE);
     assert.ok(!/rien trouvé de fiable/i.test(s.texte));
-    assert.ok(n <= 3, `une seule formulation essayée en panne (3 moteurs), pas ${n} appels`);
+    assert.ok(n <= 8, `une seule formulation essayée en panne (5 moteurs sans clé et 3 de secours), pas ${n} appels`);
     const avant = n; await R.rechercheWeb('sujet en panne', { lire: async () => '' });
-    assert.equal(n, avant, 'pendant une minute, la panne est reprise du cache (pas de nouvelle attente)');
-    const vraiNow = Date.now; Date.now = () => vraiNow() + 61_000;
+    assert.equal(n, avant, 'juste après, la panne est reprise du cache (pas de nouvelle attente)');
+    const vraiNow = Date.now; Date.now = () => vraiNow() + 11_000;
     try { await R.rechercheWeb('sujet en panne', { lire: async () => '' }); } finally { Date.now = vraiNow; }
-    assert.ok(n > avant, 'après une minute, on réessaie');
+    assert.ok(n > avant, 'plus tard, on réessaie');
   } finally { globalThis.fetch = vrai; }
 });
 

@@ -1,28 +1,33 @@
 // Mandat s'adapte à la connexion : hors-ligne, lente ou bonne.
-// Mesure légère (une petite requête), mise en cache 2 minutes.
-import { isIP } from 'node:net';
+// Mesure légère (une petite requête), mise en cache 2 minutes ; « hors ligne », lui, n'est gardé que 5 secondes.
+import * as net from 'node:net';
+const { isIP } = net;
+
+// Node abandonne chaque adresse d'un site au bout de 250 ms avant d'essayer la suivante. Loin des serveurs (Afrique, 4G, wifi chargé),
+// une adresse répond souvent en 300 à 900 ms : toutes étaient abandonnées et Léo disait « pas de connexion » alors qu'elle marchait.
+export const ATTENTE_ADRESSE_MS = 3000;
+try { net.setDefaultAutoSelectFamilyAttemptTimeout?.(ATTENTE_ADRESSE_MS); } catch { /* vieux Node : son réglage */ }
 
 let cache = null;
 
-const SONDES = ['https://www.gstatic.com/generate_204', 'https://cloudflare.com/cdn-cgi/trace'];
+const SONDES = ['https://www.gstatic.com/generate_204', 'https://cloudflare.com/cdn-cgi/trace', 'https://www.wikipedia.org/robots.txt'];
+const DUREE_MS = 120_000, DUREE_HORS_LIGNE_MS = 5_000;
 
 export async function qualite({ force = false } = {}) {
   if (process.env.MANDAT_RESEAU) return process.env.MANDAT_RESEAU; // forcé (tests, réglage manuel)
-  if (!force && cache && Date.now() - cache.t < 120_000) return cache.q;
-  let q = 'hors-ligne';
-  for (const url of SONDES) {
-    const t0 = Date.now();
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
-      await r.arrayBuffer();
-      const ms = Date.now() - t0;
-      q = ms < 800 ? 'bonne' : 'lente';
-      break;
-    } catch { /* sonde suivante */ }
-  }
+  if (!force && cache && Date.now() - cache.t < (cache.q === 'hors-ligne' ? DUREE_HORS_LIGNE_MS : DUREE_MS)) return cache.q;
+  // Les trois sondes en même temps : une seule qui répond suffit. « Hors ligne » demande que les trois échouent.
+  const t0 = Date.now();
+  const q = await Promise.any(SONDES.map(async url => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    try { await r.body?.cancel(); } catch { /* déjà fermé */ }
+    return Date.now() - t0 < 800 ? 'bonne' : 'lente';
+  })).catch(() => 'hors-ligne');
   cache = { q, t: Date.now() };
   return q;
 }
+// Un site vient de répondre : la connexion marche, inutile de croire une vieille mesure « hors ligne ».
+export function reseauVu() { if (cache?.q === 'hors-ligne') cache = null; }
 
 // Réglages par qualité : taille des lots, IA distante autorisée, délai max par requête.
 export function reglages(q) {

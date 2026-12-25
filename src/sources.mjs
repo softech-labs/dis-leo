@@ -31,7 +31,7 @@ export const RETIRE = '(lien retiré : je n’ai pas pu le vérifier)';
 export const PRUDENCE = 'Je n’ai cité aucune source vérifiée ici : prends cette réponse avec prudence.';
 export const AUCUNE_SOURCE = 'Je n’ai trouvé aucune source que j’ai pu vérifier. Je préfère te le dire plutôt que d’inventer.';
 // Sans connexion, la recherche le dit en tête de sa réponse (recherche.mjs la reprend).
-export const HORS_LIGNE_WEB = 'Pas de connexion pour chercher sur le web : je ne peux vérifier aucune source.';
+export const HORS_LIGNE_WEB = 'Je n’arrive pas à aller sur internet. Vérifie ton Wi-Fi ou tes données mobiles, puis redemande-moi.';
 const PARALLELE = 5;
 const ENTETES = { 'User-Agent': 'Mozilla/5.0 DisLeo', Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
 
@@ -145,7 +145,7 @@ async function resoudreDns(hote) { return (await lookup(hote, { all: true })).ma
 
 // Requête réelle vers l'IP DÉJÀ vérifiée (pas de 2e résolution du nom), sans suivre les redirections.
 // lire = 0 : on s'arrête aux en-têtes (le corps n'est jamais lu). lire > 0 : on lit au plus « lire » octets.
-export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0, binaire = false }) {
+export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, lire = 0, binaire = false, connexionMs = 0, surReponse = () => {} }) {
   const entetes = binaire ? { ...ENTETES, Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9' } : ENTETES;
   const u = new URL(url), https = u.protocol === 'https:';
   const hote = u.hostname.replace(/^\[|\]$/g, '');
@@ -154,6 +154,7 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
       hostname: hote, port: u.port || (https ? 443 : 80), path: u.pathname + u.search, method: methode,
       ...(https && !isIP(hote) ? { servername: hote } : {}), lookup: lookupFixe(ip), agent: false, headers: entetes, timeout: delaiMs,
     }, res => {
+      clearTimeout(attente); surReponse();
       const reponse = { statut: res.statusCode || 0, location: res.headers.location || null, type: String(res.headers['content-type'] || '') };
       if (!lire) { res.destroy(); ok(reponse); return; } // abandon dès les en-têtes
       const morceaux = []; let taille = 0;
@@ -163,6 +164,7 @@ export function requeteVersIp({ url, ip, methode = 'GET', delaiMs = DELAI_MS, li
     });
     req.on('timeout', () => req.destroy(new Error('délai dépassé')));
     // Délai maximum, même si le serveur répond au goutte-à-goutte.
+    const attente = connexionMs ? setTimeout(() => req.destroy(new Error('délai dépassé')), connexionMs) : null; attente?.unref?.();
     const limite = setTimeout(() => req.destroy(new Error('délai dépassé')), delaiMs); limite.unref?.();
     req.on('close', () => clearTimeout(limite));
     req.on('error', ko);
@@ -188,7 +190,19 @@ async function suivre(url, { resoudre = resoudreDns, requete = requeteVersIp, de
     else { try { adresses = (await borne(resoudre(hote), reste(), DELAI)) || []; } catch { adresses = []; } }
     if (!adresses.length) return { ok: false, statut: 0, url, finale: courant, raison: 'site introuvable' };
     if (adresses.some(ipPrivee)) return { ok: false, statut: 0, url, finale: courant, raison: 'le lien mène vers ton ordinateur ou ton réseau local' };
-    const essai = methode => { const d = reste(); return d > 0 ? borne(requete({ url: courant, ip: adresses[0], methode, delaiMs: d, lire, ...(binaire ? { binaire } : {}) }), d, DELAI) : Promise.reject(DELAI); };
+    // Un site a souvent plusieurs adresses, dont une « IPv6 » que beaucoup de connexions n'acheminent pas. Avant, Léo n'essayait que la
+    // première : la page ne répondait jamais alors qu'elle s'ouvrait dans un navigateur. Les IPv4 d'abord, puis une autre adresse si la 1re se tait.
+    adresses = [...adresses].sort((a, b) => isIP(a) - isIP(b)).filter((ip, i, l) => i === 0 || i === 1 || (isIP(ip) === 6 && isIP(l[i - 1]) === 4)).slice(0, 3);
+    const essai = async methode => {
+      for (let i = 0; ; i++) {
+        const d = reste(); if (d <= 0) throw DELAI;
+        const derniere = i >= adresses.length - 1, part = derniere ? d : Math.max(Math.min(d, 1500), Math.min(d / 2, 5000));
+        // « part » ne compte que jusqu'au début de la réponse : une page qui arrive lentement garde tout son temps.
+        let commence = false, minuteur; const muette = new Promise((_, ko) => { minuteur = setTimeout(() => { if (!commence) ko(DELAI); }, part); });
+        try { return await Promise.race([muette, borne(requete({ url: courant, ip: adresses[i], methode, delaiMs: d, connexionMs: part, surReponse: () => { commence = true; }, lire, ...(binaire ? { binaire } : {}) }), d, DELAI)]); }
+        catch (e) { if (derniere) throw e; } finally { clearTimeout(minuteur); }
+      }
+    };
     let r;
     try { r = await essai(methodes[0]); }
     catch {

@@ -49,7 +49,7 @@ export function lireDates(texte, { langue = 'fr' } = {}) {
 const SURS = new RegExp(`${B}(?:(?:dates?|delais?)(?: et heure)? limites?|limites? de (?:depot|candidature|soumission)|dernier (?:jour|delai)|clotur\\w*|closing|closes?|deadlines?|echeances?|due|no later than|last day|fin des (?:candidatures|inscriptions|depots))${E}`, 'gu');
 const FAIBLES = new RegExp(`${B}(?:jusqu.?(?:au|a|en)|au plus tard(?: le)?|avant le|(?:reporte|prolonge|repousse)(?:e|es|s)? au|extended to|ferm(?:e|es|ent|ant|ee|ees|eture)(?: le)?|expire\\w*(?: le)?|prend(?:ra)? fin le|se termine\\w* le|until|till|through|before|by|ends?)${E}`, 'gu');
 const DEBUT = new RegExp(`${B}(?:ouvert(?:e|s|es|ure)?|ouvr\\w+|a partir du|a compter du|des le|debut\\w*|lancement|depuis le|opens?|opening|opened|starting|starts?|from|since)${E}`, 'gu');
-const DEPOT = /candidat|dossier|postul|inscri|depot|depos|soumis|soumettre|demande|appel|apply|applic|submi|regist|enrol|ouvert|(?<![a-z])open/;
+const DEPOT = /candidat|dossier|postul|inscri|depot|depos|soumis|soumettre|demande|appel|apply|applic|submi|regist|enrol|ouvert|(?<![a-z])(?:open|envoy|transm|remis|remettr|remettez|parvenir|introdui|formulaire|sent(?![a-z])|send(?![a-z]))/;
 // Une date de résultats, de cours, de contrat, d'âge, de publication… n'est jamais une date limite.
 const AUTRE_DATE = /resultat|entretien|(?<![a-z])cours(?![a-z])|rentree|contrat|diplom|(?<![a-z])ans(?![a-z])|laureat|selection|(?<![a-z])publi|mis a jour|sejour|travaux|passeport|naissance|(?<![a-z])ne(?:e|s)? (?:le|avant|apres)|(?<![a-z])results?|notif|decision|announc|annonc|graduat|degree|interview|(?<![a-z])classes|semester|born|updated|posted|course|versement|versee?s?(?![a-z])|paiement|payment|(?<![a-z])paid|duree|duration|valable|(?<![a-z])valid(?![a-z])/;
 const FERME_ETAT = /(?<![a-z])(?:ferme(?:e|s|es)?|closed|suspendue?s?|indisponibles?|en travaux)(?![a-z])/;
@@ -60,9 +60,9 @@ export function lireEcheances(texte, opts = {}) {
   dates.forEach((d, i) => {
     if (d.plage) return; // lue avec la date qui suit
     const plage = i && dates[i - 1].plage && d.debut - dates[i - 1].fin <= 2 ? dates[i - 1] : null;
-    // La phrase jusqu'à la date, 160 caractères au plus ; puis seulement ce qui suit la date d'avant.
+    // La phrase jusqu'à la date, 260 caractères au plus ; puis seulement ce qui suit la date d'avant.
     const depart = plage ? plage.debut : d.debut;
-    let phrase = t.slice(Math.max(0, depart - 160), depart);
+    let phrase = t.slice(Math.max(0, depart - 260), depart);
     const coupe = Math.max(...['. ', '! ', '? ', ' | ', '; '].map(x => phrase.lastIndexOf(x))); if (coupe >= 0) phrase = phrase.slice(coupe + 1);
     const libre = i && !plage ? t.slice(dates[i - 1].fin, d.debut) : null;
     const avant = libre !== null && libre.length < phrase.length ? libre : phrase;
@@ -106,7 +106,8 @@ const OUVERT_DIT = new RegExp(`${B}(?:${CHOSE} (?:(?:est|sont|is|are|now|desorma
 const NEGATION = new RegExp(`${B}(?:pas encore|not yet|pas|not|n.est|ne sont)${E}[^.]{0,40}$`, 'u');
 export function ditParLaPage(texte) {
   const t = plat(texte);
-  if (FERME_DIT.test(t) || /(?<!\p{L})clôturé(?:e|s|es)?(?!\p{L})/iu.test(texte)) return 'ferme'; // l'accent sépare « clôturé » de « clôture : 30 mars »
+  // « Le paiement de la bourse est suspendu pendant un stage » : ce n'est pas l'appel qui est fermé.
+  if ((FERME_DIT.test(t) && !/(?<![a-z])(?:paiement|versement|payment)s?(?![a-z])[^.]{0,80}(?:suspend|annul|cancel)/.test(t)) || /(?<!\p{L})clôturé(?:e|s|es)?(?!\p{L})/iu.test(texte)) return 'ferme'; // l'accent sépare « clôturé » de « clôture : 30 mars »
   const m = OUVERT_DIT.exec(t);
   return m && !NEGATION.test(t.slice(Math.max(0, m.index - 50), m.index)) && !/(?:pas encore|not yet)/.test(m[0]) ? 'ouvert' : null;
 }
@@ -172,7 +173,7 @@ export function estPageRobot(html) {
 }
 
 // Un titre de rubrique ne nomme rien : on prend alors le titre de la page.
-export const RUBRIQUE = /^(?:(?:les |nos |quelles? sont les )?(?:dates?|calendrier|echeances?|delais?|deadlines?|important dates|key dates|timeline|comment|how to|conditions?|candidatures?|applications?|inscriptions?|procedure|documents?|en bref|resume|informations?|a propos|ouverture|cloture|faq|questions?|quand|when|toutes? les|liste)(?![a-z]))/;
+export const RUBRIQUE = /^(?:(?:les |nos |quelles? sont les )?(?:dates?|calendrier|echeances?|delais?|deadlines?|important dates|key dates|timeline|comment|how to|conditions?|candidatures?|applications?|inscriptions?|procedure|documents?|en bref|resume|informations?|a propos|ouverture|cloture|faq|questions?|sommaire|(?:opportunites?|offres?|bourses?|articles?) similaires?|similar |notifications?|resultats|(?:la bourse|le programme|l.appel|l.offre) en bref|details?|l.essentiel|annonces?|resultats?|apercu|presentation|objectifs?|contexte|contacts?|montants?|admissibilite|eligibilite|qui (?:peut|est)|les \d+ |quand|when|toutes? les|liste)(?![a-z]))/;
 const CONDITIONS = /(?<![a-z])(?:conditions?|eligib\w*|criteres?|nationalite\w*|ressortissants?|diplomes?|niveau|ages?|moins de \d+ ans|montant|allocation|bourse complete|frais|documents? (?:requis|a fournir)|gratuit\w*|horaires?|lundi|prix|tarifs?|taux|en vigueur|requirements?|citizens?|degree|covers?|opening hours|monday)(?![a-z])/;
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 // Jamais de mise en forme venue d'une page, ni de quoi imiter la ligne « Calculé par Léo ».
@@ -208,7 +209,7 @@ export function lirePageValable(html, { mots = [], maintenant = new Date(), lang
   for (const b of blocs) {
     if (elements.length >= 60) break;
     const t = plat(b.texte);
-    if (b.titre) { rubrique = RUBRIQUE.test(t) ? '' : nomPropre(b.texte); premier ||= rubrique; colonne = null; }
+    if (b.titre) { rubrique = RUBRIQUE.test(t) || /\?$/.test(t) ? '' : nomPropre(b.texte); premier ||= rubrique; colonne = null; }
     const nom = rubrique || page;
     let ech = lireEcheances(b.texte, { langue });
     if (b.ligne) {

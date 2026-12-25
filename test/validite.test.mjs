@@ -133,7 +133,7 @@ test('sa vraie question, avec un cerveau : statuts calculés donnés au cerveau,
   assert.match(vu, /24 décembre 2026/); assert.match(vu, /Calculé par Léo : Bourse KU Leuven Afrique 2027 → ouvert jusqu’au 15 janvier 2027 \(encore 22 jours\)/);
   assert.match(vu, /fermé depuis le 19 septembre 2025/); assert.doesNotMatch(vu, /CHERCHER:|VALABLE:|ACTION:/);
   assert.match(r.texte, /15 janvier 2027/); assert.equal(r.sources[0].url, 'https://liste.exemple/belgique');
-  assert.match(r.texte, /ares\.exemple \(ce site refuse les robots\)/); assert.match(r.texte, /clôturé/);
+  assert.match(r.texte, /ares\.exemple \(il ne me laisse pas entrer\)/); assert.match(r.texte, /clôturé/);
   assert.doesNotMatch(r.texte, /Je n’ai trouvé aucune nouvelle/);
 });
 

@@ -227,3 +227,16 @@ test('un « oui » tapé après « Tu veux dire … ? » vaut un clic, sans bouc
     assert.match(r.texte, /mail|bo[iî]te|Gmail/i, 'le tri des mails a répondu (comme un clic sur « Trier mes mails »)');
   });
 });
+
+test('entraîneur : un cerveau qui dit « je ne peux pas » n’empêche pas Léo de faire ce qu’il sait faire ; sinon, le bouton est à côté', async () => {
+  const q = 'je voudrais faire de la place sur mon ordinateur';
+  await avecCerveau(() => 'Je ne peux pas toucher à ton ordinateur.', async () => {
+    const r = await D.repondre(q, { nouvelle: true }); assert.equal(r.action, 'pc'); assert.doesNotMatch(r.texte, /je ne peux pas toucher/i);
+  });
+  await avecCerveau(() => 'Tu peux commencer par vider la corbeille.', async () => {
+    const r = await D.repondre(q, { nouvelle: true }); assert.match(r.texte, /corbeille/); assert.ok(r.choix.includes(Ro.actionCerveau('pc').phrase));
+  });
+  await avecCerveau(() => 'Je ne peux pas te le dire, je n’en sais rien.', async () => {
+    const r = await D.repondre('raconte-moi une blague', { nouvelle: true }); assert.match(r.texte, /je n’en sais rien/); assert.equal(r.action, undefined);
+  });
+});

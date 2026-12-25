@@ -24,7 +24,7 @@ export const POSTES_PUBLICS = Object.freeze([
   'Opérateur PC', 'Opérateur PC (open source)', 'Monteuse vidéo', 'Voix off', 'Présentateur vidéo', 'Graphiste présentations',
   'Commerciale (prospection)', 'Chargé de prospects', 'Analyste commercial', 'Responsable ventes',
   'Développeuse senior', 'Développeur', 'Développeuse', 'Développeur (binôme)', 'Développeur (open source)', 'Développeur autonome',
-  'Intégrateur web', 'Architecte d’équipes', 'Navigateur web', 'Juriste', 'Testeuse qualité', 'Responsable sécurité', 'Testeur web',
+  'Intégrateur web', 'Architecte d’équipes', 'Navigateur web', 'Juriste', 'Testeuse qualité', 'Entraîneur', 'Responsable sécurité', 'Testeur web',
   // Postes des sous-agents du dépôt (.claude/agents/*.md, champ « poste »)
   'Architecte logiciel', 'Avis extérieur (GPT)', 'Chef de projet', 'Développeuse interface', 'Développeur moteur (Node.js)',
   'Rédacteur de la documentation', 'Éclaireur du code', 'Relecteur de code',

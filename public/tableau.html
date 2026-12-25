@@ -86,9 +86,12 @@ html[data-theme=sombre] .bascule button[aria-pressed=true],html[data-theme=sombr
 .theme-ligne{display:flex;align-items:center;gap:11px;min-height:44px;padding:4px 11px;font-size:14px;font-weight:500}
 #theme{margin-left:auto;min-height:32px;padding:5px 12px;cursor:pointer;font-size:12.5px;font-weight:600;transition:background .2s}
 #theme:hover{background:rgba(255,255,255,.18)}
-/* la version qui tourne, et éteindre Léo */
-header #bEteindre{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:7px 11px;border:0;border-radius:12px;background:transparent;color:#e9f4ed;font-size:14px;font-weight:500;line-height:1.2;text-align:left;cursor:pointer;transition:background .2s}
-header #bEteindre:hover{background:rgba(255,255,255,.08)}
+/* la version qui tourne, Ollama allumé ou éteint, et éteindre Léo */
+header #bOllama{cursor:default}header #bOllama[data-clic]{cursor:pointer}header #bOllama[hidden]{display:none}
+#bOllama .point{width:11px;height:11px;border-radius:50%;background:#8fa79a;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+#bOllama[data-etat=allume] .point{background:#5fd18a}#bOllama[data-etat=ouverture] .point,#bOllama[data-etat=lent] .point{background:#e6a15c}
+header #bEteindre,header #bOllama{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:7px 11px;border:0;border-radius:12px;background:transparent;color:#e9f4ed;font-size:14px;font-weight:500;line-height:1.2;text-align:left;cursor:pointer;transition:background .2s}
+header #bEteindre:hover,header #bOllama[data-clic]:hover{background:rgba(255,255,255,.08)}
 .version-menu{margin:2px 0 0;padding:0 11px;font-size:11.5px;line-height:1.35;opacity:.75;overflow-wrap:anywhere}
 .avis-leo{position:fixed;z-index:80;left:50%;bottom:20px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:16px 18px;border:1px solid var(--ligne-forte);border-radius:16px;background:var(--surface);color:var(--encre);box-shadow:0 18px 50px -18px rgba(0,0,0,.45);font-size:14px;line-height:1.45}
 .avis-leo b{display:block;font-size:15px;margin-bottom:4px}.avis-leo p{margin:0 0 8px}.avis-leo ul{margin:0 0 10px;padding-left:18px}
@@ -106,7 +109,7 @@ header #bEteindre:hover{background:rgba(255,255,255,.08)}
   .marque b,.marque span,.theme-ligne>span:not(.m-tuile){display:none}
   #reseau{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .pastille{padding:6px}
-  .bascule button,header #mParam,header #bEteindre{justify-content:center;padding:7px}
+  .bascule button,header #mParam,header #bEteindre,header #bOllama{justify-content:center;padding:7px}
   .version-menu{padding:0;text-align:center;font-size:10.5px}.version-menu .v-detail{display:none}
   .m-nom{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .theme-ligne{flex-direction:column;gap:4px;padding:4px 0}
@@ -1437,6 +1440,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
   </div>
     <div class="theme-ligne"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span>Thème</span><button class="pastille" id="theme" type="button">Auto</button></div>
     <button id="mParam" type="button" aria-pressed="false" aria-label="Paramètres" title="Paramètres"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></span><span class="m-nom">Paramètres</span></button>
+    <button id="bOllama" type="button" hidden><span class="m-tuile"><span class="point" aria-hidden="true"></span></span><span class="m-nom" role="status"></span></button>
     <button id="bEteindre" type="button" title="Éteindre Léo"><span class="m-tuile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></span><span class="m-nom">Éteindre Léo</span></button>
     <p class="version-menu" id="versionMenu"></p>
   </div>
@@ -1629,6 +1633,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 
 <script src="/rendu.js?v=1"></script>
 <script src="/dossier.js?v=1"></script>
+<script src="/entraineur.js?v=1"></script>
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
@@ -2097,6 +2102,7 @@ function bulle(qui,texte=''){
 async function dire(texte,h='explique',carte,choix,guide,sources,carteBulle){const bulleFlux=arguments[7]; // étape 2 : la bulle déjà remplie en direct (envoyer() la passe), sinon une nouvelle
   humeur(h,4000);parlerLeo(texte||'');figerCartesBulle();const bl=bulleFlux||bulle('lion');await parler(bl,texte||'…');poserSources(bl,sources);
   const ba=typeof barreActions==='function'?barreActions(texte||''):null;if(ba)fil.appendChild(ba); // étape 2 : Copier, puis les puces de suite
+  if(ba&&typeof boutonsAvis==='function')boutonsAvis(ba,bl); // entraîneur : « Bonne réponse » / « Pas bon »
   const cb=carteBulle?poserCarteBulle(carteBulle):null;if(cb)choix=pucesRestantes(choix,carteBulle);
   if(guide){fil.querySelectorAll('.guide').forEach(x=>x.remove());
     const g=el('div',{class:'guide'},el('div',{class:'progres',title:`Étape ${guide.etape} sur ${guide.total}`},...Array.from({length:guide.total},(_,i)=>el('span',{class:i<guide.etape?'ok':''}))));
@@ -2164,7 +2170,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');if(ba.childElementCount)fil.append(ba)}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');fil.append(ba);if(typeof boutonsAvis==='function')boutonsAvis(ba,b);if(!ba.childElementCount)ba.remove()}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   if(typeof reglerDocuments==='function'){const d=s.conversation?.document;reglerDocuments(d&&Date.now()-d.quand<864e5&&Array.isArray(d.refs)?d.refs:[])} // séance 29
@@ -2508,7 +2514,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   const bloc=(id,titre,aide,...c)=>el('section',{class:'pp-bloc',id:'p-'+id},el('h2',{},titre),aide?el('p',{class:'aide'},aide):'',...c);
   const h3=(t,m='16px 0 6px')=>el('h3',{style:`font-size:14px;margin:${m}`},t);
   const w=el('div',{class:'pp'},el('h1',{},'Paramètres'),el('p',{class:'sous'},'Tout ce qui fait Léo : sa mémoire, sa façon de réfléchir, ses cerveaux, ses skills et tes comptes connectés.'),
-    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['voix','Ma voix'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
+    el('nav',{class:'pp-nav'},...[['memoire','Mémoire'],['progres','Progrès de Léo'],['reflexion','Réflexion'],['ia','Cerveaux (IA)'],['skills','Skills'],['connecteurs','Connecteurs'],['voix','Ma voix'],['securite','Sécurité'],['journal','Journal']].map(([i,t])=>el('a',{href:'#p-'+i,id:'nav-'+i,onclick:e=>{e.preventDefault();$('#p-'+i).scrollIntoView({behavior:'smooth'})}},t))));
   // Mémoire
   const lecons=el('div',{},...(d.memoire.lecons.length?d.memoire.lecons.map(l=>el('div',{class:'lecon'},el('span',{},l.texte,el('small',{},`${l.source==='correction'?'Correction':'Dicté'} · ${quandLisible(l.quand)}${l.fois>1?` · rappelé ${l.fois} fois`:''}${l.relue?` · relu ${l.relue} fois`:''}`)),el('button',{title:'Oublier','aria-label':'Oublier',onclick:async e=>{await fetch('/api/memoire/lecon/'+l.id,{method:'DELETE',headers:{'x-mandat':JETON}});e.target.closest('.lecon').remove()}},'×'))):[el('small',{},'Léo n’a encore rien retenu. Dis-lui « retiens que… ».')]));
   const ap=el('input',{placeholder:'Apprends quelque chose à Léo : « je facture toujours en FCFA »'});
@@ -2516,12 +2522,15 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
     el('div',{class:'stats'},el('div',{},el('b',{},String(d.memoire.lecons.length)),el('small',{},'choses retenues')),el('div',{},el('b',{},String(d.memoire.sessions)),el('small',{},'discussions gardées')),el('div',{},el('b',{},String(d.memoire.relues?.relues||0)),el('small',{},'réponses relues'))),
     el('form',{class:'champ',onsubmit:async e=>{e.preventDefault();if(!ap.value.trim())return;await api('memoire/lecon',{texte:ap.value});pageParametres('memoire')}},ap,el('button',{class:'btn vert'},'Retenir')),lecons,
     el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>{mode('discuter');ouvrirTiroir()}},'Voir mes discussions'))));
+  // Progrès de Léo : public/entraineur.js remplit la section
+  const progres=el('div',{});w.append(bloc('progres','Progrès de Léo','J’apprends de mes erreurs, sur ton PC. C’est toi qui décides ce que je garde.',progres));
   // Réflexion
   const seg=el('div',{class:'segments'},...REFLEXION.map(([v,t,a])=>el('button',{type:'button','aria-pressed':String(d.reflexion.mode===v),onclick:async()=>{await api('reglages',{reflexion:v});pageParametres('reflexion')}},el('b',{},t),el('small',{},a))));
   const mini=(lib,cle,val,opts)=>el('div',{class:'choix-mini'},lib,...opts.map(([v,t])=>el('button',{type:'button','aria-pressed':String(val===v),onclick:async()=>{await api('reglages',{[cle]:v});pageParametres('reflexion')}},t)));
   w.append(bloc('reflexion','Capacité de réflexion','Plus Léo réfléchit, meilleure est la réponse, mais plus elle prend de temps et de jetons.',seg,
     mini('Relecture :','autocritique',d.reflexion.autocritique,[['auto','Quand utile'],['toujours','Toujours'],['jamais','Jamais']]),
     mini('Cerveau d’abord :','priorite',d.reflexion.priorite,[['local','Sur mon PC (gratuit, privé)'],['en-ligne','En ligne (plus fort)']]),
+    mini('Allumer Ollama quand j’ouvre Léo :','ouvrirOllama',d.reflexion.ouvrirOllama,[['oui','Oui'],['non','Non']]),
     mini('Avis des recherches approfondies :','recherche',d.reflexion.recherche,[['auto','Comme le cerveau d’abord'],['local','Sur mon PC'],['en-ligne','En ligne (plus rapide)']])));
   // IA
   const loc=d.ia.local?[{nom:`${d.ia.local.nom} · ${d.ia.local.modele}`,local:true}]:[],lig=d.ia.enLigne.filter(x=>x.branche);
@@ -2559,7 +2568,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   const journal=el('div',{},el('small',{},'Léo ouvre son journal…'));
   w.append(bloc('journal','Journal','Ici, Léo note les problèmes qu’il a rencontrés. Rien ne quitte ton PC.',journal));
   if(VERSION_LEO)w.append(el('p',{class:'version-leo'},'Dis Léo '+VERSION_LEO+(INSTANCE?.date?' · code du '+dateCode(INSTANCE.date):''),INSTANCE?.dossier?el('br'):'',INSTANCE?.dossier?'Dossier : '+INSTANCE.dossier:''));
-  z.append(w);pageJournal(journal);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
+  z.append(w);pageJournal(journal);if(typeof pageEntraineur==='function')pageEntraineur(progres);if(section)setTimeout(()=>$('#p-'+section)?.scrollIntoView({behavior:'smooth'}),80)}
 function brancherVoie(v,co,c){co.querySelector('.depliant')?.remove();
   if(v.id==='zapier'){mode('discuter');envoyer('branche zapier');return}
   if(v.id==='direct'&&c.id==='gmail'){const d=el('div',{class:'depliant'});co.append(d);formBoiteMail(d);return}
@@ -3833,6 +3842,19 @@ function eteindreLeo(){const force=!!eteindreLeo.occupe,b=el('button',{type:'but
 $('#bEteindre').onclick=()=>eteindreLeo();
 lireInstance();
 /* ---- fin Toujours la dernière version ---- */
+/* ---- Ollama : allumé ou éteint (24 déc.) ---- */
+// Le voyant du menu. À l'ouverture de la page, Léo allume Ollama s'il est installé mais fermé (réglable dans Paramètres).
+const OLLAMA_DIT={allume:e=>[e.nom+' est allumé',e.modele+', sur ton PC : gratuit et privé'],ouverture:()=>['Ollama s’allume…','Quelques secondes'],lent:()=>['Ollama est occupé','Il est ouvert, mais il met du temps à répondre'],ferme:()=>['Ollama est éteint : allumer','Clique pour l’allumer'],'sans-modele':()=>['Ollama n’a pas de modèle','Dans un terminal : ollama pull qwen3:4b'],cloud:()=>['Ollama travaille en ligne','Le modèle choisi ne tourne pas sur ton PC']};
+async function voirOllama(action){const b=$('#bOllama');let e=null;clearTimeout(voirOllama.minuteur);
+  if(action==='ouvrir')montrerOllama(b,{etat:'ouverture'});
+  try{e=await api('ollama',action?{action}:undefined)}catch{}
+  if(e?.etat)montrerOllama(b,e);
+  voirOllama.minuteur=setTimeout(()=>{if(!document.hidden)voirOllama();else voirOllama.dort=true},e?.etat==='ouverture'?2000:60000)}
+function montrerOllama(b,e){const d=OLLAMA_DIT[e.etat];b.hidden=!d;if(!d)return;const [nom,aide]=d(e),t=b.querySelector('.m-nom');b.dataset.etat=e.etat;b.title=nom+'. '+aide;if(t.textContent!==nom)t.textContent=nom;
+  if(e.etat==='ferme'){b.dataset.clic='1';b.onclick=()=>voirOllama('ouvrir')}else{delete b.dataset.clic;b.onclick=null}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&voirOllama.dort){voirOllama.dort=false;voirOllama()}});
+voirOllama('bonjour');
+/* ---- fin Ollama ---- */
 </script>
 <script src="/neige.js?v=1"></script>
 <script src="/claude-bureau.js?v=5"></script>

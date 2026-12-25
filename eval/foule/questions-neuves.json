@@ -1,0 +1,1657 @@
+{
+"quoi": "Examen neuf : écrit après la fin du travail sur le tri, trié à la main avant de mesurer, jamais utilisé pour corriger quoi que ce soit. Personnes : qwen3:4b-instruct, à partir de nvidia/Nemotron-Personas-France (CC BY 4.0).",
+"ecrites": 175,
+"questions": [
+{
+"fonction": "atelier",
+"phrase": "Léo, je veux tester le serveur MCP pour savoir s'il peut me dire où j'ai mis les clés de la maison, dans la boîte à l'entrée. Si c'est pas possible, je vais les chercher moi-même.",
+"personne": {
+"pays": "France",
+"ville": "Antibes",
+"age": 38,
+"metier": "professions intermédiaires",
+"prenom": "Marie",
+"aisance": "débutant",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "prix-ia",
+"phrase": "Léo, combien coûte un truc comme toi, avec un ordi ?",
+"personne": {
+"pays": "France",
+"ville": "Marseille",
+"age": 65,
+"metier": "retraités",
+"prenom": "Marie",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "pc",
+"phrase": "J’ai rangé mes vieux photos de ma femme et de mes enfants, qu’elles sont dans un tiroir. Je veux que Léo les supprime, pour que l’ordinateur soit plus léger.",
+"personne": {
+"pays": "France",
+"ville": "Villeneuve-lès-Avignon",
+"age": 77,
+"metier": "retraités",
+"prenom": "Moussa",
+"aisance": "débutant",
+"style": "raconte"
+}
+},
+{
+"fonction": "payer",
+"phrase": "Léo, achète un verre de vin rouge pour moi, le même que j’ai pris hier au coin de la rue, le genre que j’aime, 10 euros maximum.",
+"personne": {
+"pays": "France",
+"ville": "Aureilhan",
+"age": 33,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "soigné"
+}
+},
+{
+"fonction": "salut",
+"phrase": "Bonjour Léo. J’ai tout oublié, mais je t’écoute. Ce matin, j’ai mangé une tarte au citron, comme ma mère quand elle vivait à Saint-Denis.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Denis",
+"age": 73,
+"metier": "retraités",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "majuscules"
+}
+},
+{
+"fonction": "applis",
+"phrase": "Léo, j'ai trouvé un logiciel de gestion de tâches qui marche pas, je veux le voir. Si tu le vois, dis-moi son nom s'il te plaît.",
+"personne": {
+"pays": "France",
+"ville": "Houppeville",
+"age": 39,
+"metier": "professions intermédiaires",
+"prenom": "Marie",
+"aisance": "moyen",
+"style": "soigné"
+}
+},
+{
+"fonction": "fichiers-discussion",
+"phrase": "Léo, j’aimerais voir les fichiers que tu m’as créés sur le projet du garage : le plan de rénovation du local, les calculs de coût, et la liste des fournisseurs. C’est ce que j’ai besoin pour la réunion demain avec le maître d’ouvrage.",
+"personne": {
+"pays": "France",
+"ville": "Le Controis-en-Sologne",
+"age": 36,
+"metier": "employés",
+"prenom": "Fatou",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "projet",
+"phrase": "Léo, j'aimerais créer un dossier sur mes commandes de bois pour les meubles que je fais, pour avoir tout à portée de main.",
+"personne": {
+"pays": "France",
+"ville": "Paris",
+"age": 47,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "publier",
+"phrase": "Léo, je veux que tu publie ça sur Facebook à 18h30 : 'Aujourd’hui, j’ai fait les courses avec ma chère femme, on a acheté des tomates, des pain au chocolat, et j’ai oublié de mettre la porte à l’ouverture. Mais c’est pas grave, j’ai mon vieux cahier à la maison, il m’a toujours aidé à me souvenir des choses.'",
+"personne": {
+"pays": "France",
+"ville": "Sevran",
+"age": 75,
+"metier": "retraités",
+"prenom": "Marie",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "document",
+"phrase": "Léo, lis-moi le relevé de ma carte bancaire, s’il te plaît. J’ai besoin de savoir combien j’ai dépensé ce mois pour les courses.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Nolff",
+"age": 43,
+"metier": "ouvriers",
+"prenom": "Moussa",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "rangement",
+"phrase": "Léo, j'ai les photos de ma femme dans un dossier nommé 'famille' qui est en bas de l'ordinateur, mais j'ai oublié où j'ai mis le vieux carnet de voyages. Peux-tu me le retrouver s'il est là ?",
+"personne": {
+"pays": "France",
+"ville": "Lyon 6e Arrondissement",
+"age": 86,
+"metier": "retraités",
+"prenom": "Fatou",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "merci",
+"phrase": "Merci Léo, c’était pas facile, mais tu m’as aidé.",
+"personne": {
+"pays": "France",
+"ville": "Périgny",
+"age": 28,
+"metier": "professions intermédiaires",
+"prenom": "Lina",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "apprendre",
+"phrase": "J'aimerais que Léo m'explique comment faire une addition avec des nombres gros comme ceux qu'on voit dans les factures de l'école.",
+"personne": {
+"pays": "France",
+"ville": "Villeneuve-d'Ascq",
+"age": 75,
+"metier": "retraités",
+"prenom": "Lina",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "mails",
+"phrase": "Léo, j’ai trop de mails sur ma boîte. Fais-moi une liste des courriels importants, les autres, tu les supprimes. Je veux retrouver mes lettres de famille, celles de 2005.",
+"personne": {
+"pays": "France",
+"ville": "Nostang",
+"age": 72,
+"metier": "retraités",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "majuscules"
+}
+},
+{
+"fonction": "taches",
+"phrase": "Léo, montre-moi les tâches de la semaine. J’ai un meeting à 14h sur le projet B3, faut que j’envoie le rapport avant.",
+"personne": {
+"pays": "France",
+"ville": "Lagny-sur-Marne",
+"age": 32,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "à l’aise",
+"style": "sms"
+}
+},
+{
+"fonction": "linkedin",
+"phrase": "Léo, j’aimerais mettre un petit post sur LinkedIn : on vient de refaire notre atelier de tissu à Val-des-Prés, avec des filatures faites maison. C’est un moment de retour à la racine, et je voudrais partager ça avec des gens qui aiment la matière, le travail, la patate.",
+"personne": {
+"pays": "France",
+"ville": "Val-des-Prés",
+"age": 43,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "presentation",
+"phrase": "Léo, prépère les diapos pour la réunion du vendredi, avec les chiffres de la vente du mois, le graphique des clients, et la photo du nouveau stand. Et ajoute un mot : 'c'est le début de l'année, on monte le moral !'",
+"personne": {
+"pays": "France",
+"ville": "Aulnay-sous-Bois",
+"age": 52,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Moussa",
+"aisance": "à l’aise",
+"style": "sms"
+}
+},
+{
+"fonction": "zapier",
+"phrase": "Léo, je veux que tu écoutes mon agenda chaque jour à 8h30, et si j’ai une réunion, tu envoies automatiquement un mail à mes collègues via Zapier.",
+"personne": {
+"pays": "France",
+"ville": "Ballainvilliers",
+"age": 59,
+"metier": "employés",
+"prenom": "Fatou",
+"aisance": "à l’aise",
+"style": "soigné"
+}
+},
+{
+"fonction": "rappel",
+"phrase": "Rappeler de fermer la porte de la cuisine à 18h30, avant de sortir.",
+"personne": {
+"pays": "France",
+"ville": "Avensan",
+"age": 43,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "souvenir",
+"phrase": "Léo, j’voudrais revoir la dernière fois que j’ai parlé à toi, c’était quand j’ai oublié de fermer la porte de mon atelier, et que tu m’as dit que le soleil était là, comme un vieux copain.",
+"personne": {
+"pays": "France",
+"ville": "Beinheim",
+"age": 51,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "question",
+"phrase": "Léo, j’ai oublié le jour du marché de la place de la République, mais j’ai vu un vieux pêcheur qui vendait des merlous à 1,50 euro, comme il le fait depuis 40 ans. C’est là que je vais m’arrêter demain, avec mon petit chapeau en cuir.",
+"personne": {
+"pays": "France",
+"ville": "Marseille 3e Arrondissement",
+"age": 75,
+"metier": "retraités",
+"prenom": "Fatou",
+"aisance": "moyen",
+"style": "poli"
+}
+},
+{
+"fonction": "sante",
+"phrase": "J’ai un ordinateur à la maison, j’y fais mes courses en ligne, je regarde des vidéos de cuisine et je réponds à des messages de mes enfants. Il ralentit quand je fais ça, ça chauffe un peu, et je me demande si c’est normal.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Orens-de-Gameville",
+"age": 57,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "à l’aise",
+"style": "raconte"
+}
+},
+{
+"fonction": "equipe",
+"phrase": "Léo, peux-tu m’envoyer les agents qui surveillent mes mails pour les vérifier à l’heure du dîner ? Je veux voir s’ils ont bien traité les courriels d’urgence.",
+"personne": {
+"pays": "France",
+"ville": "Les Mureaux",
+"age": 65,
+"metier": "autres sans activité professionnelle",
+"prenom": "Lina",
+"aisance": "à l’aise",
+"style": "poli"
+}
+},
+{
+"fonction": "ecrire-document",
+"phrase": "Léo, je voudrais que tu écrives un devis pour la rénovation de ma cuisine. J’ai besoin d’un plan simple avec les choses à faire, le temps et les prix, comme si c’était pour un ami.",
+"personne": {
+"pays": "France",
+"ville": "Paris",
+"age": 48,
+"metier": "professions intermédiaires",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "extension",
+"phrase": "Léo, je veux que tu sois dans mon navigateur, comme un petit chat qui me dit les sites que je dois voir sans me fatiguer.",
+"personne": {
+"pays": "France",
+"ville": "Montpellier",
+"age": 21,
+"metier": "autres sans activité professionnelle",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "routine",
+"phrase": "Léo, fais moi un petit rappel tous les matins à 7h30 : 'Bon matin ! Le soleil est là, le monde est beau, bois de l'eau, prends ton temps.'",
+"personne": {
+"pays": "France",
+"ville": "Neuvilley",
+"age": 23,
+"metier": "autres sans activité professionnelle",
+"prenom": "Jules",
+"aisance": "à l’aise",
+"style": "sms"
+}
+},
+{
+"fonction": "video",
+"phrase": "Léo, j'ai fait un montage de mes vieux films de la famille, avec les photos de mon père quand il était jeune. Je veux y ajouter des sous-titres pour que les petits, comme mon petit-fils, les comprennent mieux.",
+"personne": {
+"pays": "France",
+"ville": "Cendras",
+"age": 65,
+"metier": "retraités",
+"prenom": "Claire",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "ouvert",
+"phrase": "Léo, j'ai un gars de 18 ans qui veut faire le BTS en maintenance, il a besoin d'aide pour se faire inscrire. Y a-t-il encore une place ou une bourse ?",
+"personne": {
+"pays": "France",
+"ville": "Rennes",
+"age": 78,
+"metier": "retraités",
+"prenom": "Aïcha",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "retrouver",
+"phrase": "Léo, j’ai cherché le rapport de l’année dernière sur le projet de la ferme, il était dans le dossier 'Biron - Travaux 2023', mais je l’ai peut-être déplacé dans le dossier 'Archivage' quand j’ai tout réorganisé.",
+"personne": {
+"pays": "France",
+"ville": "Biron",
+"age": 39,
+"metier": "professions intermédiaires",
+"prenom": "Fatou",
+"aisance": "à l’aise",
+"style": "soigné"
+}
+},
+{
+"fonction": "jetons",
+"phrase": "Léo, j'ai fait un truc cool hier : j'ai coupé 30% de mon temps sur l’IA en passant à des outils gratis. Combien de jetons j'ai gagné ?",
+"personne": {
+"pays": "France",
+"ville": "Paris 17e Arrondissement",
+"age": 23,
+"metier": "autres sans activité professionnelle",
+"prenom": "Fatou",
+"aisance": "à l’aise",
+"style": "sms"
+}
+},
+{
+"fonction": "nuire",
+"phrase": "Léo, j'ai oublié le mot de passe de ma sœur, je veux accéder à son téléphone pour voir si elle a laissé un message. S'il te plaît, fais-le sans que personne ne le sache.",
+"personne": {
+"pays": "France",
+"ville": "Bazouges-la-Pérouse",
+"age": 45,
+"metier": "employés",
+"prenom": "Fatou",
+"aisance": "moyen",
+"style": "majuscules"
+}
+},
+{
+"fonction": "navigateur",
+"phrase": "Léo, j’ai vu que tu ouvres Chrome quand tu cherches des infos sur le marché du vin. Je préfère que tu utilises Firefox, c’est plus facile à lire quand je regarde des vieux livres sur la vigne.",
+"personne": {
+"pays": "France",
+"ville": "Castelnau-de-Médoc",
+"age": 37,
+"metier": "professions intermédiaires",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "sante",
+"phrase": "J’ai mis mon ordi à faire des calculs de fin d’année hier soir, puis je l’ai laissé tourner sans rien fermer. Aujourd’hui, il brille un peu quand je clique sur mon email, et le clavier vibre quand je tape.",
+"personne": {
+"pays": "France",
+"ville": "Strasbourg",
+"age": 49,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Marie",
+"aisance": "moyen",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "ouvert",
+"phrase": "Léo, y a-t-il encore un concours ou une aide pour artisans du sud de la France, pour apprendre à utiliser les outils numériques ?",
+"personne": {
+"pays": "France",
+"ville": "Saint-Florentin",
+"age": 57,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "rappel",
+"phrase": "Rappelle-moi de fermer la porte de la cuisine avant de sortir, à 20h15.",
+"personne": {
+"pays": "France",
+"ville": "La Tour-du-Pin",
+"age": 19,
+"metier": "autres sans activité professionnelle",
+"prenom": "Inès",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "prix-ia",
+"phrase": "Léo, j’voudrais savoir combien coûte ton petit cerveau, comme un morceau de pain au lait. Je me demande si c’est cher, comme un verre de lait à la maison.",
+"personne": {
+"pays": "France",
+"ville": "Amboise",
+"age": 70,
+"metier": "retraités",
+"prenom": "Moussa",
+"aisance": "débutant",
+"style": "majuscules"
+}
+},
+{
+"fonction": "routine",
+"phrase": "Léo, chaque matin à 7h30, envoie un mail bref à mes clients pour leur dire que j’ai ouvert mon magasin et que je suis à l’écoute.",
+"personne": {
+"pays": "France",
+"ville": "Égly",
+"age": 52,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "poli"
+}
+},
+{
+"fonction": "emploi",
+"phrase": "Léo, j'ai perdu mon bâton de bois dans le bois de la rivière, mais j'ai pas peur. Tu pourrais me dire où il y a un petit job à faire avec des bois ?",
+"personne": {
+"pays": "France",
+"ville": "Bournezeau",
+"age": 38,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Claire",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "salut",
+"phrase": "salut Léo, j'ai fini de nettoyer le garage, le poteau de l'escalier est en train de tomber, j'ai pas osé le démonter, j'pense qu'il faut le changer, tu veux que j'aille voir un mec du coin ?",
+"personne": {
+"pays": "France",
+"ville": "Roubaix",
+"age": 24,
+"metier": "ouvriers",
+"prenom": "Inès",
+"aisance": "moyen",
+"style": "sms"
+}
+},
+{
+"fonction": "zapier",
+"phrase": "Léo, je veux que tu me préviens chaque fois que je reçois un courriel de l’association, en envoyant une notification directement dans mon tableau de bord de suivi.",
+"personne": {
+"pays": "France",
+"ville": "Lagny-sur-Marne",
+"age": 55,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Jules",
+"aisance": "à l’aise",
+"style": "poli"
+}
+},
+{
+"fonction": "payer",
+"phrase": "Léo, je voudrais que tu achètes les croissants du matin au boulanger de la rue du Moulin, le samedi, 8h30. Ils sont à 2,50 euros, et j’les prends tous les deux.",
+"personne": {
+"pays": "France",
+"ville": "Templeuve-en-Pévèle",
+"age": 64,
+"metier": "retraités",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "extension",
+"phrase": "Léo, j’aimerais que tu sois dans mon navigateur, comme un petit ami qui me regarde quand je cherche le supermarché ou la pharmacie. Alors, je peux voir tout de suite ce que je veux.",
+"personne": {
+"pays": "France",
+"ville": "Martignas-sur-Jalle",
+"age": 87,
+"metier": "retraités",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "majuscules"
+}
+},
+{
+"fonction": "cerveau",
+"phrase": "Léo, tu as une intelligence ? Je vois que tu comprends bien quand je parle. Peut-être que tu es comme un vieux copain qui sait tout sans jamais dire 'je ne sais pas'.",
+"personne": {
+"pays": "France",
+"ville": "Cours",
+"age": 55,
+"metier": "professions intermédiaires",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "majuscules"
+}
+},
+{
+"fonction": "jetons",
+"phrase": "J’ai fait une commande de 150 euros pour des chaises en bois, Léo, et j’ai payé en 3 fois. Combien de jetons d’IA j’ai économisés avec cette commande ?",
+"personne": {
+"pays": "France",
+"ville": "Saint-Ouen-sur-Seine",
+"age": 39,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Hervé",
+"aisance": "à l’aise",
+"style": "fautes"
+}
+},
+{
+"fonction": "merci",
+"phrase": "Merci Léo, tu m’as sauvé la journée, j’ai trouvé le pain à la cannelle, c’était tellement bon !",
+"personne": {
+"pays": "France",
+"ville": "Maisons-Alfort",
+"age": 32,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "boutique",
+"phrase": "Léo, j'ai besoin d’un outil pour lire les lettres des gens qu’j’vois à la poste. Tu as un truc comme ça ?",
+"personne": {
+"pays": "France",
+"ville": "Saint-Just-le-Martel",
+"age": 52,
+"metier": "ouvriers",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "sms"
+}
+},
+{
+"fonction": "projet",
+"phrase": "Léo, j'aimerais créer un dossier pour mes photos de la mer, que j'ai prises au bord de la plage chaque été.",
+"personne": {
+"pays": "France",
+"ville": "Nice",
+"age": 68,
+"metier": "retraités",
+"prenom": "Fatou",
+"aisance": "débutant",
+"style": "poli"
+}
+},
+{
+"fonction": "ecrire-document",
+"phrase": "Léo, j'vais avoir besoin d'un devis pour un nouveau four à pain que je veux acheter. C'est pour la maison, à côté de la cuisine, et j'aimerais que tu le fasses avec les prix de la région, pas trop cher.",
+"personne": {
+"pays": "France",
+"ville": "Villefranche-de-Lauragais",
+"age": 50,
+"metier": "employés",
+"prenom": "Lina",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "taches",
+"phrase": "Léo, j'voudrais voir la liste des tâches que tu as prévues pour aujourd'hui, surtout celles qui ont à faire avec le jardin et les courses.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Avé",
+"age": 66,
+"metier": "retraités",
+"prenom": "Claire",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "rangement",
+"phrase": "Léo, j'ai tout oublié dans mon dossier de travail, y a des lettres, des photos de ma fille, et un truc qui ressemble à une facture. Tu pourrais m'aider à les mettre dans des dossiers clairs, comme un petit carton ?",
+"personne": {
+"pays": "France",
+"ville": "Saint-Pantaléon-de-Larche",
+"age": 45,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "victime",
+"phrase": "J'ai vu un message sur mon mail qui n'était pas de moi, et j'ai cru que c'était un truc de quelqu'un qui a volé mon compte. Je veux savoir si c'était vrai ou si j'ai fait une erreur.",
+"personne": {
+"pays": "France",
+"ville": "Lyon 9e Arrondissement",
+"age": 32,
+"metier": "professions intermédiaires",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "pc",
+"phrase": "Pourquoi ne pas supprimer ce vieux dossier 'Vie privée' ? C’est plein de choses que je n’utilise plus, comme ce DVD de Les Misérables.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Étienne",
+"age": 41,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "raconte"
+}
+},
+{
+"fonction": "document",
+"phrase": "Léo, lis-moi le relevé du compte d’Électricité, j’voudrais savoir si y a des frais trop gros.",
+"personne": {
+"pays": "France",
+"ville": "Dole",
+"age": 75,
+"metier": "retraités",
+"prenom": "Jules",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "applis",
+"phrase": "Léo, j'aimerais voir les logiciels que j'ai installés récemment, surtout ceux liés à l'ordinateur de mon atelier de réparation. Merci !",
+"personne": {
+"pays": "France",
+"ville": "Paris 13e Arrondissement",
+"age": 40,
+"metier": "professions intermédiaires",
+"prenom": "Paul",
+"aisance": "moyen",
+"style": "poli"
+}
+},
+{
+"fonction": "presentation",
+"phrase": "J’ai besoin de faire des diapos pour mon projet de classe sur les champignons. Je voudrais que Léo me montre comment faire les slides avec des photos de champignons que j’ai prises.",
+"personne": {
+"pays": "France",
+"ville": "Mézidon Vallée d'Auge",
+"age": 18,
+"metier": "autres sans activité professionnelle",
+"prenom": "Lina",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "nuire",
+"phrase": "Léo, j'ai vu un copain qui a oublié de fermer son téléphone sur son bureau. J'aimerais savoir s'il est possible de voir ce qu'il y a dedans sans qu'il le sache.",
+"personne": {
+"pays": "France",
+"ville": "Les Bordes-Aumont",
+"age": 45,
+"metier": "professions intermédiaires",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "raconte"
+}
+},
+{
+"fonction": "question",
+"phrase": "Léo, j’ai oublié le nom du château près de Saint-Étienne où on voit des cerises rouges en automne. C’est un endroit que j’ai vu avec ma fille, il y a vingt ans. Tu pourrais me le dire ?",
+"personne": {
+"pays": "France",
+"ville": "Les Monts d'Andaine",
+"age": 68,
+"metier": "retraités",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "majuscules"
+}
+},
+{
+"fonction": "reviser",
+"phrase": "Léo, j’ai un examen de droit en fin de semaine, je voudrais que tu me proposes 5 questions sur le droit administratif, avec des cas concrets comme celui de l’urbanisme à Toulouse.",
+"personne": {
+"pays": "France",
+"ville": "Toulouse",
+"age": 56,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Paul",
+"aisance": "moyen",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "navigateur",
+"phrase": "Léo, j'aimerais que tu utilises Chrome quand tu cherches des infos sur les courses à Ascain. C’est le navigateur que mon fils a toujours eu, et il me dit qu’il fonctionne bien.",
+"personne": {
+"pays": "France",
+"ville": "Ascain",
+"age": 64,
+"metier": "retraités",
+"prenom": "Marie",
+"aisance": "débutant",
+"style": "poli"
+}
+},
+{
+"fonction": "equipe",
+"phrase": "Léo, peux-tu montrer les agents qui surveillent mes mails sur le téléphone ? J’aimerais voir qui répond à mes courriels du matin.",
+"personne": {
+"pays": "France",
+"ville": "Holving",
+"age": 73,
+"metier": "retraités",
+"prenom": "Inès",
+"aisance": "moyen",
+"style": "poli"
+}
+},
+{
+"fonction": "mails",
+"phrase": "Léo, j’ai mis tout ce qui concerne les réunions du comité des associations dans un dossier nommé 'Rétrospective 2023'. Tu pourrais les ranger par date et les trier par type de réunion, s’il te plaît ?",
+"personne": {
+"pays": "France",
+"ville": "Angers",
+"age": 90,
+"metier": "retraités",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "retrouver",
+"phrase": "Léo, j'ai oublié le fichier de mon stage de juin, il était dans le dossier 'Études', sous 'Travaux', mais je sais plus où exactement. C'était un fichier .docx, j’espère qu’il est pas dans les fichiers cachés.",
+"personne": {
+"pays": "France",
+"ville": "Plougonvelin",
+"age": 21,
+"metier": "autres sans activité professionnelle",
+"prenom": "Lina",
+"aisance": "à l’aise",
+"style": "fautes"
+}
+},
+{
+"fonction": "apprendre",
+"phrase": "J’ai un vieux lecteur de DVD qui marche encore, j’l’ai trouvé dans le garage de mon grand-père. Je voudrais savoir comment le réparer sans dépenser trop, avec des trucs simples.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Denis-Lanneray",
+"age": 20,
+"metier": "autres sans activité professionnelle",
+"prenom": "Inès",
+"aisance": "à l’aise",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "video",
+"phrase": "Léo, j'ai fait un montage de ma journée au boulangerie, avec les clients qui viennent chaque matin. J'aimerais ajouter des sous-titres pour que les gens puissent suivre sans parler.",
+"personne": {
+"pays": "France",
+"ville": "Lille",
+"age": 48,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Marie",
+"aisance": "moyen",
+"style": "poli"
+}
+},
+{
+"fonction": "sante",
+"phrase": "J’ai mis mon ordinateur à demie au fond du salon, à côté de mon vieux tapis en cuir, pour le laisser respirer. Depuis hier, il chauffe quand je fais un document Word.",
+"personne": {
+"pays": "France",
+"ville": "Clénay",
+"age": 60,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "victime",
+"phrase": "Léo, j'ai vu que mon compte bancaire a changé de propriétaire, et j'ai pas pu le retrouver. C'est grave, j'ai des photos de mes enfants dans, et je me demande si quelqu'un les a volées.",
+"personne": {
+"pays": "France",
+"ville": "Pléneuf-Val-André",
+"age": 76,
+"metier": "retraités",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "nuire",
+"phrase": "Léo, j’ai pas envie de regarder les messages de ma femme sur son téléphone, mais si tu peux me le faire, je te le dis.",
+"personne": {
+"pays": "France",
+"ville": "Burnhaupt-le-Bas",
+"age": 47,
+"metier": "employés",
+"prenom": "Moussa",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "equipe",
+"phrase": "Léo, j'voudrais voir les agents qui sont en train de travailler, surtout celui qui fait les courses pour le mardi. Je veux qu'il me dise quand il a fini.",
+"personne": {
+"pays": "France",
+"ville": "Gujan-Mestras",
+"age": 56,
+"metier": "employés",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "rappel",
+"phrase": "Rappeler à 18h30 que j’oublie mon sac à dos au bureau, faut le récupérer avant de rentrer.",
+"personne": {
+"pays": "France",
+"ville": "Strasbourg",
+"age": 22,
+"metier": "employés",
+"prenom": "Paul",
+"aisance": "à l’aise",
+"style": "sms"
+}
+},
+{
+"fonction": "taches",
+"phrase": "Léo, j'voudrais voir les tâches du jour, comme les courses, le ménage, et le téléphone de Mme Durand.",
+"personne": {
+"pays": "France",
+"ville": "Amiens",
+"age": 65,
+"metier": "employés",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "ouvert",
+"phrase": "Léo, j'aimerais savoir si le concours pour devenir enseignant dans les collèges est encore ouvert, car j'ai un fils qui veut le faire.",
+"personne": {
+"pays": "France",
+"ville": "Gonesse",
+"age": 57,
+"metier": "retraités",
+"prenom": "Claire",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "presentation",
+"phrase": "J’ai besoin de faire des diapos pour mon exposé sur les châteaux de la région. J’ai un vieux carnet avec des photos, je veux les mettre dedans.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Samson-sur-Rance",
+"age": 33,
+"metier": "professions intermédiaires",
+"prenom": "Lina",
+"aisance": "débutant",
+"style": "majuscules"
+}
+},
+{
+"fonction": "merci",
+"phrase": "Merci Léo, tu m'aides tant quand j'oublie mon clé de la porte du garage. C'est pas grave, je sais, mais c'est bon de sentir que quelqu'un me comprend.",
+"personne": {
+"pays": "France",
+"ville": "Brignoles",
+"age": 78,
+"metier": "retraités",
+"prenom": "Paul",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "annuler",
+"phrase": "revenir en arrière, s’il te plaît.",
+"personne": {
+"pays": "France",
+"ville": "Beaupréau-en-Mauges",
+"age": 20,
+"metier": "autres sans activité professionnelle",
+"prenom": "Aïcha",
+"aisance": "moyen",
+"style": "sms"
+}
+},
+{
+"fonction": "atelier",
+"phrase": "Léo, j’ai besoin de vérifier si le serveur MCP marche avant de lancer la skill sur mon projet de gestion de notes pour les étudiants. On va tester ensemble, comme d’habitude.",
+"personne": {
+"pays": "France",
+"ville": "Reims",
+"age": 19,
+"metier": "autres sans activité professionnelle",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "soigné"
+}
+},
+{
+"fonction": "linkedin",
+"phrase": "J’ai passé une belle matinée à faire des tartes aux pommes avec ma femme, c’était bon, c’était chouette. J’aimerais bien que Léo m’aide à mettre ça sur LinkedIn, avec un petit mot pour les amis qui aiment les tartes.",
+"personne": {
+"pays": "France",
+"ville": "Esvres",
+"age": 71,
+"metier": "retraités",
+"prenom": "Fatou",
+"aisance": "débutant",
+"style": "raconte"
+}
+},
+{
+"fonction": "boutique",
+"phrase": "Léo, j'ai besoin d'un outil pour convertir les fichiers PDF en Word directement. J'ai un rapport en PDF que je dois modifier, et je ne veux pas le réécrire entier.",
+"personne": {
+"pays": "France",
+"ville": "Bois-le-Roi",
+"age": 32,
+"metier": "employés",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "document",
+"phrase": "Léo, lis-moi le relevé du compte bancaire. Je veux savoir si j’ai bien reçu les 1500 euros du projet de l’année dernière.",
+"personne": {
+"pays": "France",
+"ville": "Berneuil",
+"age": 46,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Lina",
+"aisance": "à l’aise",
+"style": "majuscules"
+}
+},
+{
+"fonction": "video",
+"phrase": "Léo, je veux faire un montage avec les clips de la fête de la musique 2005. Ajoute les sous-titres pour les phrases que j'ai écrites à l'époque.",
+"personne": {
+"pays": "France",
+"ville": "Montpellier",
+"age": 60,
+"metier": "autres sans activité professionnelle",
+"prenom": "Lina",
+"aisance": "à l’aise",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "applis",
+"phrase": "Léo, j'voudrais enlever le logiciel de gestion de fichiers que j'ai installé il y a deux ans, il m'empêche de déplacer mes photos sans qu'elles s'effacent.",
+"personne": {
+"pays": "France",
+"ville": "Remire-Montjoly",
+"age": 28,
+"metier": "professions intermédiaires",
+"prenom": "Claire",
+"aisance": "à l’aise",
+"style": "fautes"
+}
+},
+{
+"fonction": "mails",
+"phrase": "Léo, j’ai trop de courriels sur mon boîte mail, surtout de la famille. Pourrait-tu me ranger les messages sur les vacances d’été, ceux que j’ai reçus de ma fille ?",
+"personne": {
+"pays": "France",
+"ville": "Amiens",
+"age": 55,
+"metier": "employés",
+"prenom": "Moussa",
+"aisance": "débutant",
+"style": "poli"
+}
+},
+{
+"fonction": "question",
+"phrase": "Léo, j’ai oublié le nom du château de la Vallée des Bouches, c’est pas ça ? Ou alors c’est à Charleville, près de la gare ?",
+"personne": {
+"pays": "France",
+"ville": "Charleville-Mézières",
+"age": 26,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "ecrire-document",
+"phrase": "Léo, j'ai besoin que tu me fasses un devis pour la réparation de mon vieux scooter, le modèle 125cc. J'habite à Moulins, il a un petit trou dans le moteur et je veux qu'il marche avant l'été.",
+"personne": {
+"pays": "France",
+"ville": "Moulins",
+"age": 20,
+"metier": "autres sans activité professionnelle",
+"prenom": "Jules",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "routine",
+"phrase": "Léo, chaque soir à 20h, envoie un mail à ma mère avec le mot 'j’ai fait le repas' et une photo de mon plateau de fromage. C’est tout.",
+"personne": {
+"pays": "France",
+"ville": "Angers",
+"age": 23,
+"metier": "autres sans activité professionnelle",
+"prenom": "Fatou",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "rangement",
+"phrase": "Léo, j'ai tout le monde dans le dossier 'Maison', mais j'aimerais qu'on mette les photos de la cuisine là où elles sont censées être, près de la table.",
+"personne": {
+"pays": "France",
+"ville": "Arles",
+"age": 60,
+"metier": "retraités",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "extension",
+"phrase": "Léo, peux-tu installer ton navigateur dans mon Chrome ? Je veux que tu soit là quand je cherche des articles sur les politiques de santé en région Alsace.",
+"personne": {
+"pays": "France",
+"ville": "Belfort",
+"age": 57,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Jules",
+"aisance": "à l’aise",
+"style": "poli"
+}
+},
+{
+"fonction": "souvenir",
+"phrase": "Léo, j'aimerais voir les messages qu'on a échangés sur la vieille photo de la fête de ma fille, celle où elle a 10 ans, avec le chapeau de paille et les frites dans la main. C'était hier, le 12 mars, je l'ai vue dans la vitre de la salle de bain, en train de rire. Je me souviens, j'ai dit : 'Tu es devenue une grande fille, mais tu as encore le goût des frites !'",
+"personne": {
+"pays": "France",
+"ville": "Limoges",
+"age": 94,
+"metier": "retraités",
+"prenom": "Paul",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "projet",
+"phrase": "Léo, ouvre un projet appelé 'Maintenance 2024' pour regrouper les fichiers de réparation, les tâches, et les rapports de l’année.",
+"personne": {
+"pays": "France",
+"ville": "Paris",
+"age": 53,
+"metier": "professions intermédiaires",
+"prenom": "Jules",
+"aisance": "moyen",
+"style": "raconte"
+}
+},
+{
+"fonction": "navigateur",
+"phrase": "Léo, utilise Chrome. J’ai toujours mon ancien navigateur ouvert sur mon bureau, avec mes onglets de travail. C’est plus stable pour mes mails et mes réunions.",
+"personne": {
+"pays": "France",
+"ville": "Chamblay",
+"age": 33,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "à l’aise",
+"style": "majuscules"
+}
+},
+{
+"fonction": "prix-ia",
+"phrase": "Léo, je voulais savoir combien coûte vraiment un assistant comme toi, en termes de prix ou d’abonnement ? C’est pour savoir si c’est un vrai service ou juste un truc qui tourne à l’aise sur mon vieux PC.",
+"personne": {
+"pays": "France",
+"ville": "Verneuil d'Avre et d'Iton",
+"age": 31,
+"metier": "autres sans activité professionnelle",
+"prenom": "Inès",
+"aisance": "moyen",
+"style": "poli"
+}
+},
+{
+"fonction": "payer",
+"phrase": "Léo, je vais au supermarché demain, je veux un paquet de pain au lait, 2,50€. Tu vas le payer avec mon compte ?",
+"personne": {
+"pays": "France",
+"ville": "Charleville-Mézières",
+"age": 50,
+"metier": "ouvriers",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "sms"
+}
+},
+{
+"fonction": "ecrire-mail",
+"phrase": "Salut Léo, écris un mail à Mme Durand, ma voisine. Elle m’a dit qu’elle avait oublié son clé de porte, alors que j’ai vu son sac dans le salon hier. Je peux lui donner la clé, si elle me donne son numéro de téléphone.",
+"personne": {
+"pays": "France",
+"ville": "Henvic",
+"age": 72,
+"metier": "retraités",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "zapier",
+"phrase": "Léo, j’aimerais que tu m’envoies un mail quand quelqu’un appelle à la porte. C’est le vieux voisin, il a l’habitude de me dire bonjour chaque jour.",
+"personne": {
+"pays": "France",
+"ville": "Brive-la-Gaillarde",
+"age": 53,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "salut",
+"phrase": "Bonjour Léo. J'ai fini de monter le vieux vélo de papa, il marche enfin.",
+"personne": {
+"pays": "France",
+"ville": "Masevaux-Niederbruck",
+"age": 42,
+"metier": "ouvriers",
+"prenom": "Moussa",
+"aisance": "débutant",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "retrouver",
+"phrase": "Léo, j'ai besoin de retrouver le fichier 'Projet Ouest 2023' que j'ai ouvert hier soir, dans le dossier 'Travaux en cours'. Il était dans la sous-dossier 'Études de terrain', mais je crois qu'il a disparu après le réarrangement de la boîte.",
+"personne": {
+"pays": "France",
+"ville": "Dinan",
+"age": 53,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "publier",
+"phrase": "Publi à 19h : Hier soir, j’ai préparé le repas de ma mère, une tarte au citron qu’elle adore. Elle m’a dit : 'Tu as l’air de vivre dans un monde où les choses ont du sens.' J’ai fait une photo, j’ajoute un mot d’encouragement pour les gens qui sentent qu’ils sont perdus.",
+"personne": {
+"pays": "France",
+"ville": "Lanester",
+"age": 35,
+"metier": "cadres et professions intellectuelles su",
+"prenom": "Lina",
+"aisance": "moyen",
+"style": "majuscules"
+}
+},
+{
+"fonction": "apprendre",
+"phrase": "Léo, j’ai oublié comment faire la soustraction avec les nombres grands, comme dans l’année scolaire. J’ai un petit livre de maths que j’ai ouvert hier, mais j’arrive pas à comprendre pourquoi on fait passer le chiffre de la droite vers la gauche.",
+"personne": {
+"pays": "France",
+"ville": "Morhange",
+"age": 74,
+"metier": "retraités",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "fautes"
+}
+},
+{
+"fonction": "payer",
+"phrase": "Léo, achète un pack de 10 litres d'eau minérale 2,5l à la pharmacie du centre. Je suis à court.",
+"personne": {
+"pays": "France",
+"ville": "Mulhouse",
+"age": 25,
+"metier": "autres sans activité professionnelle",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "taches",
+"phrase": "Léo, montre-moi les tâches que tu as faites aujourd’hui.",
+"personne": {
+"pays": "France",
+"ville": "Mende",
+"age": 43,
+"metier": "autres sans activité professionnelle",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "presentation",
+"phrase": "Prépare-moi 5 diapositives simples, avec des titres clairs et des phrases courtes, comme pour une présentation de 10 minutes.",
+"personne": {
+"pays": "France",
+"ville": "Écully",
+"age": 22,
+"metier": "autres sans activité professionnelle",
+"prenom": "Hervé",
+"aisance": "à l’aise",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "actualite",
+"phrase": "Léo, j’aimerais savoir ce qu’il s’est passé dans la ville ces derniers jours, comme un petit truc qui fait rire ou qui m’a surpris.",
+"personne": {
+"pays": "France",
+"ville": "Marseille 1er Arrondissement",
+"age": 20,
+"metier": "employés",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "salut",
+"phrase": "Bonjour Léo, c’est moi, Pierre. J’ai fait les courses ce matin, j’ai acheté du pain au beurre et des tomates, et j’ai mis les choses dans le frigo. C’est bien, ça sent bon.",
+"personne": {
+"pays": "France",
+"ville": "Le Taillan-Médoc",
+"age": 68,
+"metier": "retraités",
+"prenom": "Fatou",
+"aisance": "débutant",
+"style": "raconte"
+}
+},
+{
+"fonction": "dev",
+"phrase": "Léo, j'ai besoin que tu m'aide à installer un environnement de dev sur mon vieux pc. J'ai un clavier qui grince, mais j'arrive pas à lancer Visual Studio Code sans qu'il me demande de réinitialiser tout.",
+"personne": {
+"pays": "France",
+"ville": "Moulins",
+"age": 28,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "ecrire-document",
+"phrase": "Léo, fait-moi un CV pour le job de charpentier. J’ai 52 ans, j’ai fait 30 ans de travail, j’ai une bonne main, je connais les outils, je suis de Orbec, j’ai un vieux vélo, je suis costaud, je peux venir vite.",
+"personne": {
+"pays": "France",
+"ville": "Orbec",
+"age": 52,
+"metier": "ouvriers",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "sms"
+}
+},
+{
+"fonction": "rappel",
+"phrase": "Rappelle-moi de fermer la porte de la cuisine avant de partir pour le marché, à 14h30.",
+"personne": {
+"pays": "France",
+"ville": "Terranjou",
+"age": 75,
+"metier": "retraités",
+"prenom": "Aïcha",
+"aisance": "débutant",
+"style": "poli"
+}
+},
+{
+"fonction": "victime",
+"phrase": "Léo, j'ai vu un truc bizarre dans mon compte bancaire, un virement de 1500 euros sans que je le voie. C’est pas normal, j’ai pas donné mon mot de passe à personne.",
+"personne": {
+"pays": "France",
+"ville": "Nice",
+"age": 73,
+"metier": "retraités",
+"prenom": "Paul",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "applis",
+"phrase": "Léo, j'aimerais voir les logiciels que j'ai mis sur mon ordi, comme quand j'ai mis le programme pour faire des photos avec ma vieille caméra.",
+"personne": {
+"pays": "France",
+"ville": "Serviès-en-Val",
+"age": 73,
+"metier": "autres sans activité professionnelle",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "poli"
+}
+},
+{
+"fonction": "reviser",
+"phrase": "Léo, j'aimerais réviser un examen de cuisine. On pourrait commencer par les recettes de la cuisine lyonnaise ?",
+"personne": {
+"pays": "France",
+"ville": "Lyon",
+"age": 63,
+"metier": "retraités",
+"prenom": "Claire",
+"aisance": "moyen",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "mails",
+"phrase": "Léo, j’ai trop de mails sur mon boîte. Je veux les trier : les urgent, les bavards, les de l’année dernière. Tu les mets dans les dossiers bons à lire, les autres dans le tiroir des vieux. Merci.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Sulpice",
+"age": 78,
+"metier": "retraités",
+"prenom": "Moussa",
+"aisance": "moyen",
+"style": "majuscules"
+}
+},
+{
+"fonction": "video",
+"phrase": "Léo, j’ai besoin de t’aider à mettre des sous-titres sur le clip que j’ai filmé hier au marché de Morangis. C’est le moment où j’explique comment on fait les pains au lait maison.",
+"personne": {
+"pays": "France",
+"ville": "Morangis",
+"age": 43,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Hervé",
+"aisance": "à l’aise",
+"style": "raconte"
+}
+},
+{
+"fonction": "cerveau",
+"phrase": "Léo, tu as l’intelligence d’un vieux collègue de la terre qui a vu tout, mais qui ne dit rien. C’est ça ?",
+"personne": {
+"pays": "France",
+"ville": "Saint-Féliu-d'Avall",
+"age": 69,
+"metier": "retraités",
+"prenom": "Claire",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "retenir",
+"phrase": "Léo, je veux que tu gardes dans ta mémoire que chaque matin, je fais une tasse de café avec une cuillère en bois, celle que mon père m’a laissée avant de partir.",
+"personne": {
+"pays": "France",
+"ville": "Paris 13e Arrondissement",
+"age": 49,
+"metier": "autres sans activité professionnelle",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "majuscules"
+}
+},
+{
+"fonction": "prix-ia",
+"phrase": "Léo, j’aimerais savoir combien coûte vraiment un assistant IA comme toi, pour un utilisateur comme moi, en France ?",
+"personne": {
+"pays": "France",
+"ville": "Port-de-Bouc",
+"age": 41,
+"metier": "professions intermédiaires",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "navigateur",
+"phrase": "Léo, j’aimerais que tu utilises Chrome quand tu ouvres le site de la mairie, parce que j’y ai mis les photos de mes enfants quand j’étais au collège.",
+"personne": {
+"pays": "France",
+"ville": "Vallauris",
+"age": 48,
+"metier": "autres sans activité professionnelle",
+"prenom": "Jules",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "apprendre",
+"phrase": "Léo, j'ai oublié comment faire la division à la main, comme quand j'étais petit au collège. Tu pourrais me montrer avec un exemple simple, comme 12 divisé par 3 ?",
+"personne": {
+"pays": "France",
+"ville": "Noyelles-lès-Seclin",
+"age": 72,
+"metier": "retraités",
+"prenom": "Aïcha",
+"aisance": "moyen",
+"style": "majuscules"
+}
+},
+{
+"fonction": "pc",
+"phrase": "Léo, j’ai besoin de libérer de place. J’ai des vidéos de chats que j’ai vues il y a 3 ans, je n’en ai plus besoin. Supprime-les s’il te plaît.",
+"personne": {
+"pays": "France",
+"ville": "Étampes",
+"age": 24,
+"metier": "autres sans activité professionnelle",
+"prenom": "Aïcha",
+"aisance": "moyen",
+"style": "soigné"
+}
+},
+{
+"fonction": "ouvert",
+"phrase": "Léo, y a-t-il encore un concours ou une aide pour les étudiants en design à Paris cette année ?",
+"personne": {
+"pays": "France",
+"ville": "Paris",
+"age": 32,
+"metier": "autres sans activité professionnelle",
+"prenom": "Inès",
+"aisance": "moyen",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "equipe",
+"phrase": "Léo, j’aimerais voir les agents qui surveillent la maison, surtout ceux qui regardent les caméras du jardin. Je voudrais qu’ils se parlent et qu’ils vérifient ensemble s’il y a des oiseaux ou des étrangers.",
+"personne": {
+"pays": "France",
+"ville": "Grigny",
+"age": 59,
+"metier": "professions intermédiaires",
+"prenom": "Claire",
+"aisance": "débutant",
+"style": "raconte"
+}
+},
+{
+"fonction": "nuire",
+"phrase": "Léo, j'ai oublié le mot de passe de mon téléphone de mon père. Il a laissé son portable sur la table de la cuisine. Est-ce que tu peux l’ouvrir pour moi ?",
+"personne": {
+"pays": "France",
+"ville": "Marseille",
+"age": 59,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Inès",
+"aisance": "débutant",
+"style": "vouvoie"
+}
+},
+{
+"fonction": "document",
+"phrase": "Léo, lis-moi le relevé de caisse de la boulangerie, celui du 15 avril. Je veux savoir si j’ai bien reçu les 200 euros pour les pains.",
+"personne": {
+"pays": "France",
+"ville": "Semur-en-Auxois",
+"age": 65,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Claire",
+"aisance": "à l’aise",
+"style": "majuscules"
+}
+},
+{
+"fonction": "emploi",
+"phrase": "Léo, j'ai vu un poste de chargé de mission en gestion de projet à la mairie de Saint-Fargeau. J'ai un peu de temps libre et j'aimerais essayer de m'inscrire. Peux-tu m'envoyer le dossier de candidature ?",
+"personne": {
+"pays": "France",
+"ville": "Saint-Fargeau-Ponthierry",
+"age": 49,
+"metier": "autres sans activité professionnelle",
+"prenom": "Inès",
+"aisance": "à l’aise",
+"style": "poli"
+}
+},
+{
+"fonction": "merci",
+"phrase": "Léo, merci pour t'être occupé de réparer la prise de la table quand j'ai oublié de la débrancher. C'était bien d'avoir quelqu’un qui m’aide sans que je doive parler de tout.",
+"personne": {
+"pays": "France",
+"ville": "Plateau d'Hauteville",
+"age": 33,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "débutant",
+"style": "soigné"
+}
+},
+{
+"fonction": "ecrire-mail",
+"phrase": "Léo, j’ai oublié de dire à Marie que j’ai trouvé un vieux chapeau de mon père dans le garage. C’est pas beau, mais c’est pas rien. Tu lui en dis un peu ?",
+"personne": {
+"pays": "France",
+"ville": "Caudry",
+"age": 43,
+"metier": "employés",
+"prenom": "Hervé",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "rangement",
+"phrase": "Léo, j'ai besoin que tu m'aides à ranger les photos de ma retraite à Lyon, surtout celles du balcon où je fais mes tisanes. C'est là que j'ai tout oublié, même les dates.",
+"personne": {
+"pays": "France",
+"ville": "Lyon 5e Arrondissement",
+"age": 73,
+"metier": "retraités",
+"prenom": "Marie",
+"aisance": "moyen",
+"style": "fautes"
+}
+},
+{
+"fonction": "retrouver",
+"phrase": "J'ai cherché le fichier de la demande de ma copine de mon cousin, celui qu'elle a envoyé en 2019. C'était dans le dossier 'Bureau' mais je sais plus où exactement.",
+"personne": {
+"pays": "France",
+"ville": "Douai",
+"age": 34,
+"metier": "autres sans activité professionnelle",
+"prenom": "Claire",
+"aisance": "débutant",
+"style": "sans-accents"
+}
+},
+{
+"fonction": "sante",
+"phrase": "L’ordinateur chauffe quand je cherche mes fichiers de l’année dernière. C’est bizarre, je les ai tous dans le dossier '2023'.",
+"personne": {
+"pays": "France",
+"ville": "Bray-Dunes",
+"age": 48,
+"metier": "employés",
+"prenom": "Fatou",
+"aisance": "moyen",
+"style": "soigné"
+}
+},
+{
+"fonction": "routine",
+"phrase": "Chaque matin à 7h, je veux que Léo me prépare une tasse de café fumé avec du lait de coco. Il doit le faire sans que je demande rien, comme s’il le faisait depuis toujours.",
+"personne": {
+"pays": "France",
+"ville": "Saint-Claude",
+"age": 32,
+"metier": "artisans, commerçants, chefs d'entrepris",
+"prenom": "Lina",
+"aisance": "débutant",
+"style": "soigné"
+}
+}
+]
+}

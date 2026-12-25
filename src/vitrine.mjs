@@ -39,7 +39,7 @@ const REPOS = new Set(['etape-fait', 'etape-echec', 'manque', 'claude-agent-fin'
 // tes projets (même nom de poste, même service) n'en fait pas partie et sort comme « Agent sur mesure ».
 // Un test vérifie que cette liste correspond exactement aux fichiers du dépôt.
 export const SOUS_AGENTS_DISLEO = Object.freeze(['sa-architecte', 'sa-avis-exterieur', 'sa-chef-de-projet', 'sa-dev-interface',
-  'sa-dev-moteur', 'sa-documentaliste', 'sa-explorateur', 'sa-relecteur', 'sa-securite', 'sa-testeur']);
+  'sa-dev-moteur', 'sa-documentaliste', 'sa-entraineur', 'sa-explorateur', 'sa-relecteur', 'sa-securite', 'sa-testeur']);
 const SOUS_AGENTS_OK = new Set(SOUS_AGENTS_DISLEO);
 
 // Le journal parle de « claude:testeur » ou de « claude » ; l'équipe, de « sa-testeur » ou de « claude-code ».
