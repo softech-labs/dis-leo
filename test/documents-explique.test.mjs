@@ -73,7 +73,7 @@ test('Points clés : la fiche tout de suite, puis la réponse en direct avec la 
 
 test('« en détail », « en 2 points », une question précise à plusieurs parties', async () => {
   ollama = a => ({ ecrit: a.corps.format.properties.points ? POINTS : { reponse: 'Ibrahim Fouda Nkolo a travaillé à la pépinière.', passage: 1, details: [{ quoi: 'Poste', texte: 'Responsable des serres et de l’arrosage.', passage: 1 }, { quoi: 'Dates', texte: 'Du 4 mars 2024 au 30 septembre 2026.', passage: 1 }] } });
-  await demander('contrat.pdf', 'explique-moi ce document en détail'); assert.equal(appels[0].corps.format.properties.points.minItems, 4);
+  await demander('contrat.pdf', 'explique-moi ce document en détail'); assert.equal(appels[0].corps.format.properties.points.minItems, 5);
   await demander('contrat.pdf', 'résume ce document en 2 points'); assert.equal(appels[0].corps.format.properties.points.maxItems, 2);
   const r = await demander('attestation-scan.pdf', 'qui, quel poste, quelles dates, quelles missions ?');
   assert.match(r.texte, /^Ibrahim Fouda Nkolo a travaillé à la pépinière \(page 1\)[\s\S]*\n- \*\*Poste\*\* : Responsable[\s\S]*\n- \*\*Dates\*\* : Du 4 mars 2024/); assert.doesNotMatch(r.texte, /Type de document/);
@@ -93,6 +93,12 @@ test('Il raconte ce qu’il va faire, ou n’écrit rien : Léo recommence en pl
   assert.equal(r.fiche, true); assert.match(r.texte, /^Voici la fiche de ton document/); assert.match(r.texte, /\*\*Missions\*\* \(page 1\) :\n {2}- le suivi quotidien de six serres/); assert.doesNotMatch(r.texte, /passages qui parlent|Je dois répondre/);
   assert.deepEqual(r.formulaire.choix.map(c => c.label), ['Réessaie avec mon PC', 'Oui, envoie à OpenRouter', 'Non, garde-le sur mon PC']);
   const e = J.erreurs(); assert.equal(e.length, 1); assert.match(JSON.stringify(e[0]), /Ollama/); assert.doesNotMatch(JSON.stringify(e), /Fouda|Calaos|serres/, 'rien du document dans le journal');
+});
+
+test('« Je ne le trouve pas » trop vite : il relit une fois avant de le dire', async () => {
+  const non = { reponse: 'Je ne le trouve pas dans ce que j’ai lu.', passage: 1, details: [] }; ollama = (a, n) => ({ ecrit: n === 1 ? non : { reponse: 'Le bail dure de 1er mars 2027 à 28 février 2029.', passage: 3, details: [] } });
+  let r = await demander('contrat.pdf', 'jusqu’à quand ?'); assert.equal(r.texte, 'Le bail dure du 1er mars 2027 au 28 février 2029 (page 3).'); assert.match(appels[1].dit, /avec d’autres mots/);
+  ollama = () => ({ ecrit: { ...non, reponse: 'Rien trouvé.' } }); r = await demander('contrat.pdf', 'quel est le nom du chien ?'); assert.equal(r.texte, 'Je ne le trouve pas dans ce que j’ai lu.'); assert.equal(appels.length, 2);
 });
 
 test('Un papier de santé : Léo explique, et rappelle qu’il n’est pas soignant ; « à vérifier » reste s’il y a un doute', async () => {

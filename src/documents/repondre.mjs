@@ -65,24 +65,27 @@ const REGLES_FORME = `Tu expliques un document à la personne qui te l’a donn�
 - Français simple, phrases complètes. Écris directement la réponse, jamais ce que tu vas faire.
 - « passage » : le numéro du passage d’où vient l’information.`;
 // Combien de points, et à quel point les expliquer : « en bref », « en détail », « en 3 points ».
-const niveau = q => { const n = Number(/(\d{1,2})\s*(?:grands? |principaux |premiers? )?(?:points?|id[ée]es?|lignes?|phrases?)/i.exec(q)?.[1]); return { ...(/d[ée]tail|compl[èe]t|\btout(?:e|es)?\b|approfond|bien expliqu/i.test(q) ? { args: [4, 8], phrases: 'trois phrases complètes', max: 1200 } : /r[ée]sum|bref|court|synth/i.test(q) ? { args: [3, 5], phrases: 'une ou deux phrases', max: 700 } : { args: [3, 7], phrases: 'deux ou trois phrases complètes', max: 1000 }), ...(n >= 1 && n <= 8 ? { args: [n, n] } : {}) }; };
+const niveau = q => { const n = Number(/(\d{1,2})\s*(?:grands? |principaux |premiers? )?(?:points?|id[ée]es?|lignes?|phrases?)/i.exec(q)?.[1]); return { ...(/d[ée]tail|compl[èe]t|\btout(?:e|es)?\b|approfond|bien expliqu/i.test(q) ? { args: [5, 8], phrases: 'trois phrases complètes', max: 1200 } : /r[ée]sum|bref|court|synth/i.test(q) ? { args: [3, 5], phrases: 'une ou deux phrases', max: 700 } : { args: [4, 7], phrases: 'deux ou trois phrases complètes', max: 1100 }), ...(n >= 1 && n <= 8 ? { args: [n, n] } : {}) }; };
 // Un bulletin, une facture : chaque chiffre compte.
 const AIDE = { 'un bulletin de paie': 'Explique chaque montant important : le brut, ce qui est retiré, le net.', 'un bulletin scolaire': 'Explique la moyenne, les matières fortes, les matières faibles et l’avis des professeurs.', 'un bulletin d’analyses de santé': 'Pour chaque valeur : dis à quoi elle sert et si elle est dans les valeurs normales écrites sur le papier. Ne dis jamais quelle maladie c’est.', 'un bulletin météo': 'Dis le temps, les températures et les dangers, lieu par lieu, et quoi prévoir.', 'une facture': 'Dis combien payer, à qui, pour quoi et avant quand.' };
 const SOIGNANT = 'Je t’explique ce qui est écrit, mais seul un soignant peut dire ce que ça veut dire pour toi.';
-const consigneForme = (forme, demande, l, { noms, avant, sorte, ocr = l.some(p => p.ocr != null) }) => `${REGLES_FORME}
+const consigneForme = (forme, demande, l, { noms, avant, sorte, cherche = false, ocr = l.some(p => p.ocr != null) }) => `${REGLES_FORME}
 
 ${bloc(l, noms)}
 
 ${avant ? `Question d’avant : ${court(avant, 200)}\n` : ''}Demande : ${demande}
 Remplis les cases :
 ${{ points: `- document : une ou deux phrases : ce qu’est ce document, de qui il vient, pour qui, et à quoi il sert.
-- points : ce qu’il faut retenir, du plus important au moins important, sans répéter. titre : 2 à 6 mots. explication : ${niveau(demande).phrases} : ce que dit le document avec ses noms, ses chiffres et ses dates, puis à quoi ça sert ou ce que ça change.${AIDE[sorte] ? `\n- ${AIDE[sorte]}` : ''}${ocr ? '\n- Le texte vient d’une image : corrige les fautes de lecture évidentes des mots courants, jamais un nom de personne, un chiffre ou une date.' : ''}${AIDE[sorte] || ocr ? '\n- a_verifier : en une phrase, ce qui est mal lu, manque ou semble bizarre dans le document (un total, une date, une valeur). Sinon : Rien.' : ''}`,
-  question: `- reponse : la réponse, en phrases complètes. Si elle n’est nulle part dans les passages : Je ne le trouve pas dans ce que j’ai lu.
+- points : ce qu’il faut retenir, du plus important au moins important. Une seule idée par point (par exemple le poste, les missions, l’argent, les dates, ce qu’il faut faire), sans répéter ni résumer tout dans le premier. titre : 2 à 6 mots qui disent cette idée. explication : ${niveau(demande).phrases} : ce que dit le document avec ses noms, ses chiffres et ses dates, puis à quoi ça sert ou ce que ça change.${AIDE[sorte] ? `\n- ${AIDE[sorte]}` : ''}${ocr ? '\n- Le texte vient d’une image : corrige les fautes de lecture évidentes des mots courants, jamais un nom de personne, un chiffre ou une date.' : ''}${AIDE[sorte] || ocr ? '\n- a_verifier : en une phrase, ce qui est mal lu, manque ou semble bizarre dans le document (un total, une date, une valeur). Sinon : Rien.' : ''}`,
+  question: `- reponse : la réponse, en phrases complètes. ${cherche ? 'Cherche bien : elle est souvent écrite avec d’autres mots. Seulement si aucun passage n’en parle : Rien trouvé.' : `Si aucun passage n’en parle : ${INTROUVABLE}`}
 - details : vide pour une question simple. Si la demande porte sur plusieurs choses, une entrée pour chacune : quoi (1 à 4 mots), texte (l’information complète, sans rien oublier).`,
   notes: '- notes : ce que ces passages disent d’important pour cette demande, une phrase complète par note, avec les noms et les chiffres.' }[forme]}`;
 const BAVARD = /^\s*(?:je (?:dois|vais)|l.utilisateur|d.accord|voici ma|okay)(?![\p{L}])/iu;
 // Le cerveau s'est arrêté au milieu : on garde ce qui est écrit, jusqu'à la dernière phrase finie.
+const JOUR = '\\d{1,2}(?:er)?\\s+\\p{L}{3,9}\\s+\\d{4}', joli = t => t.replace(new RegExp(`(?<![\\p{L}])de (${JOUR}) (?:à|au) (${JOUR})`, 'giu'), 'du $1 au $2'); // « de 4 mars 2024 à 30 avril 2025 »
 const finPropre = t => { const k = Math.max(t.lastIndexOf(']'), ...['. ', '.\n', '! ', '? '].map(x => t.lastIndexOf(x))); return k > 40 ? t.slice(0, k + 1) : ''; };
+
+const PAS_TROUVE = /je ne (?:le |la |les )?(?:trouve|vois) pas|n.(?:est|appara[iî]t) pas dans|aucune (?:information|mention)|rien trouv[ée]/i, INTROUVABLE = 'Je ne le trouve pas dans ce que j’ai lu.';
 
 // ---------- Vérifier la réponse du cerveau ----------
 const normNombre = x => x.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.').replace(/\.0+$|(\.\d*?)0+$/, '$1').replace(/\.$/, '');
@@ -143,7 +146,6 @@ export function verifierReponse(brut, l, { question = '', noms = false } = {}) {
   // Un numéro de passage inventé est retiré ; un renvoi posé après le point rentre dans sa phrase.
   t = t.replace(/\s*\[(\d{1,2})\]/g, (m, n) => (l[n - 1] ? ` [${n}]` : '')).replace(/([.!?])((?:\s*\[\d{1,2}\])+)/g, '$2$1');
   // Le cerveau n'a rien cité (de vrai) : le code cherche lui-même le passage d'où vient chaque ligne, s'il est clair.
-  const PAS_TROUVE = /je ne (?:le |la |les )?(?:trouve|vois) pas|n.(?:est|appara[iî]t) pas dans|aucune (?:information|mention)/i;
   if (!/\[\d{1,2}\]/.test(t) && !PAS_TROUVE.test(t)) t = t.split('\n').map(ligne => {
     if (ligne.trim().length < 12) return ligne;
     const s = l.map((p, i) => ({ i, note: soutien(p, ligne) })).sort((a, b) => b.note - a.note)[0];
@@ -188,13 +190,16 @@ async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true
   const g = envoyeA.getStore(), fil = flux ? fluxEnCours() : null;
   if (ou === 'pc' && g?.formes) {
     const { masquer } = await import('../memoire.mjs');
+    let absent = false;
     for (const essai of [1, 2]) {
-      const ici = essai === 1 ? l : l.slice(0, Math.max(1, Math.ceil(l.length / 2)));
-      if (fil) { fil.retouche = t => t.replace(/\s*\[(\d{1,2})\]/g, (m, n) => (ici[n - 1]?.lieu ? ` (${ici[n - 1].lieu})` : '')); fil.passe(); fil.etape('cerveau', essai === 1 ? 'Ollama lit, puis écrit la réponse…' : 'Je recommence en plus simple…'); }
-      const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 3]] : args, max: essai === 1 ? max : 400, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
+      const ici = essai === 1 || absent ? l : l.slice(0, Math.max(1, Math.ceil(l.length / 2)));
+      if (fil) { fil.retouche = t => joli(t).replace(/\s*\[(\d{1,2})\]/g, (m, n) => (ici[n - 1]?.lieu ? ` (${ici[n - 1].lieu})` : '')); fil.passe(); fil.etape('cerveau', essai === 1 ? 'Ollama lit, puis écrit la réponse…' : absent ? 'Je relis pour être sûr…' : 'Je recommence en plus simple…'); }
+      const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte, cherche: absent })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 3]] : args, max: essai === 1 || absent ? max : 400, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
       verifierArret(); fil?.finPasse();
       if (!r) { if (fil) fil.retouche = null; break; }
-      const t = r.fini ? r.texte : finPropre(r.texte);
+      const t = joli(r.fini ? r.texte : finPropre(r.texte));
+      // « Je ne le trouve pas » trop vite, alors que tout est sous ses yeux : il relit une fois, avec une autre consigne.
+      if (forme === 'question' && r.fini && PAS_TROUVE.test(t.slice(0, 120)) && t.length < 200) { if (essai === 1) { absent = true; continue; } return INTROUVABLE; }
       if (t.length > (r.fini ? 1 : 100) && !BAVARD.test(t)) { if (!r.fini && flux) g.arret = r; fil?.etape('cerveau', 'Réponse écrite', 'fait'); return t; }
       g.echec = { ...r, essai }; if (g.finAu - Date.now() < 60_000 || r.raison === 'aucun-mot') return null;
       if (essai === 2) return null;
