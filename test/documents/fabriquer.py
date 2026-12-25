@@ -35,6 +35,18 @@ a, b = papier(FACTURE), papier(['Conditions', 'Paiement par virement sous 30 jou
 b = b.rotate(90, expand=True)  # la 2e page a été scannée couchée
 a.save(P('scan.pdf'), save_all=True, append_images=[b], resolution=150, quality=60)
 a.resize((930, 1316)).filter(ImageFilter.GaussianBlur(.5)).save(P('facture.jpg'), quality=70)
+# Une attestation de travail passée au scanner : en-tête, cachet, papier gris, un peu penchée. Tout est inventé.
+ATTESTATION = [('PÉPINIÈRE LES TROIS CALAOS', 30), ('Plantes, jardins et formation – Quartier Mvolyé – Tél. 000 00 00 00', 17), ('', 10), ('N/Réf : 014/PTC/DG/2027', 19), ('', 14), ('ATTESTATION DE TRAVAIL', 34), ('', 10),
+  *[(t, 21) for t in ['Je soussignée, Mme Solange Atemengue, Directrice générale de la Pépinière Les Trois', 'Calaos, atteste que Monsieur Ibrahim Fouda Nkolo, né le 9 mai 1994 à Kribi, a travaillé', 'dans notre établissement en qualité de Responsable des serres et de l’arrosage,', 'du 4 mars 2024 au 30 septembre 2026, sous contrat à durée déterminée.', '',
+    'Au cours de cette période, il a assuré les missions suivantes :', '- le suivi quotidien de six serres et la tenue du carnet d’arrosage ;', '- l’installation d’un réseau de goutte-à-goutte sur 2 400 m² ;', '- la commande des semences et le contrôle des livraisons ;', '- la formation de quatre apprentis aux gestes de la taille ;', '- la rédaction d’un guide d’entretien remis aux clients ;', '- l’accueil du public le samedi et la tenue de la caisse ;', '- la participation au Salon des jardins de Kribi, édition 2025.', '',
+    'Monsieur Fouda Nkolo a fait preuve de sérieux, de ponctualité et d’un bon esprit', 'd’équipe. Il nous quitte libre de tout engagement.', '', 'En foi de quoi la présente attestation lui est délivrée pour servir et valoir ce que de', 'droit.', '']], ('Fait à Yaoundé, le 5 octobre 2026', 21), ('La Directrice générale', 21), ('Solange Atemengue', 21)]
+def scanner(lignes):
+    im = Image.new('L', (1240, 1754), 236); d = ImageDraw.Draw(im); y = 120
+    for t, h in lignes: d.text((620, y) if h > 21 or h == 17 else (130, y), t, font=f(h), fill=45, anchor='ma' if h > 21 or h == 17 else 'la'); y += int(h * 1.75) or 20
+    d.ellipse((760, y - 60, 1000, y + 180), outline=120, width=5); d.text((880, y + 60), 'LES TROIS CALAOS', font=f(18), fill=120, anchor='mm'); d.text((150, 60), '~ * (0) § » |:', font=f(26), fill=140)
+    im = im.rotate(-0.8, fillcolor=228).filter(ImageFilter.GaussianBlur(1.5)); random.seed(29); g = Image.effect_noise(im.size, 60)
+    return Image.blend(im, g, .15)
+scanner(ATTESTATION).save(P('attestation-scan.pdf'), resolution=150, quality=38)
 im = Image.new('RGB', (640, 420), (150, 200, 235)); d = ImageDraw.Draw(im); d.rectangle((0, 280, 640, 420), fill=(90, 160, 80)); d.ellipse((480, 40, 570, 130), fill=(250, 220, 120)); d.polygon([(120, 280), (220, 150), (320, 280)], fill=(120, 90, 70)); im.filter(ImageFilter.GaussianBlur(2)).save(P('photo.jpg'), quality=70)
 # Word
 d = docx.Document(); d.add_heading('Règlement du club de sport', 0); d.add_heading('Article 1 – Inscription', 1); d.add_paragraph('L’inscription coûte 25 000 FCFA par an.')
