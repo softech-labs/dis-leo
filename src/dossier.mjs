@@ -31,6 +31,32 @@ export const lieuConnu = m => { const p = platPays(m).replace(/^[dl]'/, ''); ret
 // « universités allemandes », « UK », « à Londres » : la page parle bien de ce pays, sans écrire son nom.
 const ADJ = Object.entries({ FR: 'francais\\w*|french|metropole', BE: 'belges?|belgian|flamand\\w*|flemish|wallon\\w*|bruxell\\w*|brussels', DE: 'allemand\\w*|german|berlin|munich', GB: 'britanni\\w*|british|uk|england|angleterre|anglais\\w*|ecoss\\w*|scotland|wales|great britain|grande-bretagne|londres|london', US: 'americain\\w*|american|u\\.?s\\.?a?|new york', CA: 'canadien\\w*|canadian|quebec\\w*|ontario|montreal|ottawa|toronto', CH: 'suisses?|swiss|geneve|lausanne|zurich', IT: 'italien\\w*|italian|rome|milan', ES: 'espagnol\\w*|spanish|madrid', NL: 'neerlandais\\w*|hollandais\\w*|dutch|amsterdam', CN: 'chinois\\w*|chinese|pekin', JP: 'japonais\\w*|japanese|tokyo', CM: 'camerounais\\w*|cameroonian|yaounde|douala', SN: 'senegalais\\w*|dakar', CI: 'ivoirien\\w*|abidjan', MA: 'marocain\\w*|moroccan|rabat', TN: 'tunisien\\w*|tunis', DZ: 'algerien\\w*', BJ: 'beninois\\w*', TG: 'togolais\\w*', GA: 'gabonais\\w*', TR: 'turcs?|turques?|turkish|istanbul' }).map(([c, r]) => [new RegExp(`(?<![a-z])(?:${r})(?![a-z])`), c]);
 const lieuxDans = t => { const p = platPays(String(t || '').slice(0, 60_000)); return [...paysDans(t), ...ADJ.filter(([re]) => re.test(p)).map(([, c]) => c), ...Object.entries(VILLES).filter(([v]) => new RegExp(`(?<![a-z])${v}(?![a-z])`).test(p)).map(([, c]) => c)]; };
+// Une page en anglais qui dit « scholarship » parle bien de bourse.
+export const bilingue = t => (/(?<![a-z])(?:scholarships?|fellowships?|bursar(?:y|ies)|awards?)(?![a-z])/.test(t) ? `${t} bourse` : t);
+// Pour qui ? « citoyens canadiens », « permanent residents », « pour les jeunes Français »… ou au contraire « étudiants internationaux ».
+const ICI = /(?<![a-z])(?:(?<!immigration et )citoyen\w*(?! du monde)|citizens?(?:hip)?|residen(?:ts?|tes?|ce(?! (?:universitaire|etudiante))|cy)|ressortissant\w*)(?![a-z])|(?<![a-z])(?:pour|for) (?:les |des |the )?(?:jeunes |young |etudiant\w* )?/, DEHORS = /internationa|(?:(?<![a-z])(?:pas|sans|aucune?|not|regardless|without)|quelle que soit)(?![a-z])[^.]{0,45}(?:citoyen|nationalit|resident|citizen)|(?<!a l.)etrang|foreign|overseas|toutes? (?:les )?nationalit|all nationalit|any nationalit|tous les pays|non[- ]residents?|non[- ]canad|ne (?:pas|d(?:oi|e)\w+ pas) (?:deja )?(?:etre|avoir|detenir) (?:la |un\w* |de )?(?:citoyen|resident|nationalit)|not (?:be|hold) (?:an? )?\w* ?(?:citizen|resident)/;
+// Le pays demandé est-il celui des GENS (réservé à ceux qui y vivent déjà) ou bien la bourse sert-elle à partir AILLEURS ? '' : rien ne le dit.
+export function mauvaisSens(nom, textes, voulus, habite = null) {
+  if (!voulus.length) return '';
+  const n = platPays(nom).replace(/[-–/]/g, ' - ').replace(/ +/g, ' '), noms = [...n.matchAll(RE_PAYS)].map(m => ({ c: PAYS.get(m[1]), i: m.index, f: m.index + m[1].length }));
+  for (const x of noms) {
+    if (voulus.includes(x.c)) continue;
+    const avant = n.slice(0, x.i), colle = noms.some(y => voulus.includes(y.c) && (/^\s*[-–/]\s*$/.test(n.slice(y.f, x.i)) || /^\s*[-–/]\s*$/.test(n.slice(x.f, y.i))));
+    if (/(?<![a-z])(?:en|au|aux|vers|in|to)\s+(?:les?\s+|la\s+|the\s+)?$/.test(avant) && !noms.some(y => voulus.includes(y.c)) || colle && /echange|exchange/.test(n)) return `Elle sert à partir étudier ailleurs : ${nomPays(x.c)}.`;
+  }
+  if (/autochtone|premieres nations|indigenous|first nations/.test(n)) return 'Réservée aux peuples autochtones du pays.';
+  const suite = textes.map(platPays); if (DEHORS.test(n)) return '';
+  // La page parle aussi d'étudiants étrangers : seuls tranchent le nom (« Bourses pour les Canadiens ») et une phrase nette (« réservée aux citoyens canadiens »).
+  const lus = [n, ...(suite.some(t => DEHORS.test(t)) ? suite.filter(t => /reserve|uniquement|seul|only|exclusi/.test(t) && !DEHORS.test(t)) : suite)];
+  for (const c of voulus) {
+    if (c === habite) continue; // la personne y vit déjà : la bourse est pour elle
+    const adj = ADJ.find(([, k]) => k === c)?.[0], ici = t => paysDans(t).includes(c) || adj?.test(t);
+    if (lus.some(t => [...t.matchAll(new RegExp(ICI, 'g'))].some(m => ici(t.slice(m.index, m.index + 90)) && (/citoyen|citizen|residen|ressortissant/.test(m[0]) || adj?.test(t.slice(m.index + m[0].length, m.index + m[0].length + 14)))))) return `Réservée à ceux qui vivent déjà dans le pays (${nomPays(c)}) : citoyens ou résidents.`;
+  }
+  return '';
+}
+// Campus France et les ambassades ont une adresse par pays : « turquie. », « ch. ».
+export const paysDuBureau = url => { try { const h = new URL(url).hostname, m = /^(?:www\.)?([a-z-]+)\.(?:campusfrance\.org|diplomatie\.gouv\.fr|ambafrance\.org)$/.exec(h)?.[1]; return !m || m === 'www' ? null : m.length === 2 ? (CODES.includes(m.toUpperCase()) ? m.toUpperCase() : null) : paysDans(m)[0] || null; } catch { return null; } };
 export const nomPays = c => { try { return NOMS_FR.of(c); } catch { return c; } };
 // Le pays de l'utilisateur, d'après SON profil (ville, rôle, présentation). null si on ne sait pas : Léo ne devine pas.
 export function paysProfil(p = {}) {
@@ -97,7 +123,9 @@ export function imagePage(html, url) {
   return imageSure(og) || null;
 }
 
-const vide = () => ({ montant: [], conditions: [], attention: [], faire: [], points: [] });
+const vide = () => ({ montant: [], conditions: [], attention: [], faire: [], points: [], publics: [] });
+// Une phrase qui parle de l'article (« dans cette vidéo », « Partie 5 ») n'apprend rien.
+const REMPLISSAGE = /(?<![a-z])(?:cet(?:te)? (?:article|video|page|guide)|(?:premiere|deuxieme) video|partie \d|vous (?:pouvez voir|allez (?:voir|decouvrir))|voici (?:donc )?(?:quelques|nos|les)|decouvrez|dans ce (?:guide|dossier)|sommaire|newsletter)(?![a-z])/;
 const garderMieux = (l, x, max) => { if (l.some(y => y.texte === x.texte || plat(y.texte).startsWith(plat(x.texte).slice(0, 60)))) return; l.push(x); l.sort((a, b) => b.note - a.note || a.rang - b.rang); if (l.length > max) l.length = max; };
 
 export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langue = 'fr', titre = '', extrait = '' } = {}) {
@@ -132,7 +160,7 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
       const noms = paysDans(ph);
       if (noms.length >= 5) for (const c of noms) (/non elig|exclu|not elig|ne sont pas/.test(p) ? exclus : eligibles).add(c);
       else if (noms.length && /non elig|pas elig|exclu|not elig/.test(p)) for (const c of noms) exclus.add(c);
-      const n = mots.reduce((s, m) => s + (p.includes(m) ? 1 : 0), 0), long = p.length > 260 ? -1 : 0;
+      const pb = bilingue(p), n = mots.reduce((s, m) => s + (pb.includes(m) ? 1 : 0), 0), long = p.length > 260 ? -1 : 0;
       const dans = [tout]; if (rubrique) { if (!parNom.has(rubrique)) { if (parNom.size > 80) continue; parNom.set(rubrique, vide()); } dans.push(parNom.get(rubrique)); }
       const x = note => ({ texte: court(ph, 220), note: note + long - (langue === 'fr' && langueDe(ph) === 'en' ? 3 : 0), rang });
       const argent = ARGENT.test(ph) && !A_PAYER.test(p) && (DIT_ARGENT.test(p) || DIT_ARGENT.test(genre));
@@ -141,19 +169,20 @@ export function lireInfos(brut, url, { mots = [], maintenant = new Date(), langu
         if (argent) garderMieux(d.montant, x(4 + n + (/par mois|mensuel|annuel|par an|a year|per month/.test(p) ? 1 : 0)), 3);
         else if (COUVRE.test(p) && !A_PAYER.test(p) && COUVRE_QUOI.test(p) && (DIT_ARGENT.test(p) || /financ|couvre|montant|cover/.test(genre))) garderMieux(d.montant, x(2 + n), 3);
         if (cond && !surv && noms.length < 5) garderMieux(d.conditions, x(2 + n + (/condition|qui peut|eligib|criter/.test(genre) ? 3 : 0) + (/nationalit|diplom|\d+ ans|experience|age/.test(p) ? 1 : 0)), 6);
+        if (ICI.test(p) || DEHORS.test(p)) garderMieux(d.publics, x(DEHORS.test(p) ? 9 : /citoyen|citizen|residen|ressortissant/.test(p) ? 6 : 1), 8);
         if (surv) garderMieux(d.attention, x(1 + n + (/attention|rejet|irrecevable|uniquement|exclu|plus tot|anterieure/.test(p) ? 3 : 0)), 4);
-        if (FAIRE.test(p) && (FAIRE_COMMENT.test(p) || /comment|how to|postul|apply|candidat/.test(genre))) garderMieux(d.faire, x(1 + n + (FAIRE_COMMENT.test(p) ? 2 : 0) + (/comment|how to|apply/.test(genre) ? 2 : 0)), 3);
-        if (n && p.length >= 40) garderMieux(d.points, x(n * 2 + (/\d/.test(p) ? 1 : 0) + (rubrique && mots.some(m => plat(rubrique).includes(m)) ? 1 : 0)), 6);
+        if (FAIRE.test(p) && !/doi(?:t|vent) avoir|must have /.test(p) && (FAIRE_COMMENT.test(p) || /comment|how to|postul|apply|candidat/.test(genre))) garderMieux(d.faire, x(1 + n + (FAIRE_COMMENT.test(p) ? 2 : 0) + (/comment|how to|apply/.test(genre) ? 2 : 0)), 3);
+        if (n && p.length >= 40) garderMieux(d.points, x(n * 2 + (/\d/.test(p) ? 1 : 0) + (rubrique && mots.some(m => plat(rubrique).includes(m)) ? 1 : 0) - (REMPLISSAGE.test(p) ? 4 : 0)), 16);
       }
     }
   }
   viderPays();
   const fin = new URL(url).hostname.split('.').at(-1).toUpperCase(), lieux = new Set(lieuxDans(`${nomPage} ${titre} ${extrait} ${textes.join(' ')}`)); if (fin === 'UK' || CODES.includes(fin)) lieux.add(fin === 'UK' ? 'GB' : fin); // les pays dont parle la page, et celui de son adresse (« .cm »)
-  const corps = plat(`${nomPage} ${[...parNom.keys()].join(' ')} ${v.passages.join(' ')}`);
+  const corps = bilingue(plat(`${nomPage} ${[...parNom.keys()].join(' ')} ${v.passages.join(' ')}`));
   return { url, titre: nomPage, titreMoteur: net(titre), site: nomSite(url), officiel: estOfficiel(url), date, image, liens, extrait: net(extrait), longueur: mots1,
     elements: v.elements, dit: v.dit, statutPage: statutPage(v), passages: v.passages, infos: tout, parNom, eligibles, exclus, lieux,
     annee: anneeDe(nomPage) || anneeDe(/20\d\d\s*[-–/]\s*20\d\d/.exec(v.passages.join(' '))?.[0] || ''),
-    motsTitre: mots.filter(m => plat(nomPage).includes(m)).length / Math.max(1, mots.length),
+    motsTitre: mots.filter(m => bilingue(plat(nomPage)).includes(m)).length / Math.max(1, mots.length),
     surSujet: mots.filter(m => corps.includes(m)).length };
 }
 
@@ -184,20 +213,24 @@ function liensAvecJetons(liens, jSujet) {
 }
 // Ce qu'on peut dire d'une adresse : 2 = site reconnu officiel ; 1 = une autre page l'appelle « site officiel » et le nom de l'organisme est
 // dans son adresse ; 0 = le reste. Seul 2 donne l'écusson et la priorité sur la date : n'importe quel blog peut écrire « site officiel ».
+const TITRE_VIDE = /^\s*(?:descriptions?|presentation|conditions?|avantages?|details?|criteres?|informations?|a propos|resume|introduction|overview|benefits|eligibility|documents? requis)\s*:?\s*$/;
+const DE_BOURSE = /bours|scholar|fellow/, PAS_UNE_BOURSE = /(?<![a-z])(?:conferences?|colloques?|symposiums?|congres|webinaires?|webinars?|hackathons?|salons?)(?![a-z])/;
 const rangPage = p => (p.officiel ? 2 : p.marque ? 1 : 0);
 export function assembler(pages, { sujet = '', mots = [], ouverture = true, maintenant = new Date(), profil = null, max = 12 } = {}) {
-  const jSujet = new Set(mots), brouillons = [];
+  const jSujet = new Set(mots), brouillons = [], bourse = mots.some(m => DE_BOURSE.test(m));
   // Tu as nommé un pays : une page qui parle d'un AUTRE pays et jamais du tien répond à autre chose (« concours police Cameroun » → les concours français).
   const voulus = paysDans(sujet); if (voulus.length) pages = pages.filter(p => !p.lieux?.size || voulus.some(c => p.lieux.has(c)));
   // Une phrase recopiée sur plusieurs pages d'un même site (« Téléchargez notre application ») est un habillage, pas un fait de la bourse.
-  const parSite = new Map(); for (const p of pages) { const s = parSite.get(p.site) || new Map(); for (const k of ['attention', 'faire']) for (const t of new Set(p.infos[k].map(x => x.texte))) s.set(t, (s.get(t) || 0) + 1); parSite.set(p.site, s); }
-  const sansHabillage = p => { const s = parSite.get(p.site), f = l => l.filter(x => (s.get(x.texte) || 0) < 2); return { ...p.infos, attention: f(p.infos.attention), faire: f(p.infos.faire) }; };
+  const parSite = new Map(); for (const p of pages) { const s = parSite.get(p.site) || new Map(); for (const k of ['attention', 'faire', 'conditions']) for (const t of new Set(p.infos[k].map(x => x.texte))) s.set(t, (s.get(t) || 0) + 1); parSite.set(p.site, s); }
+  const sansHabillage = p => { const s = parSite.get(p.site), f = l => l.filter(x => (s.get(x.texte) || 0) < 2); return { ...p.infos, attention: f(p.infos.attention), faire: f(p.infos.faire), conditions: p.infos.conditions.filter(x => x.texte.length > 90 || /[.;:!?…]$/.test(x.texte) || (s.get(x.texte) || 0) < 2) }; }; // une vraie condition peut se répéter ; un titre de menu, court et sans point, non
   for (const p of pages) {
     const detail = p.elements.filter(e => plat(e.nom) !== plat(p.titre));
     const liste = ouverture && detail.length >= 2 && new Set(detail.map(e => e.nom)).size >= 2 && [...detail].filter(e => jetonsNom(e.nom, jSujet).size).length >= 2;
     if (liste) {
       for (const e of detail.slice(0, 20)) {
         const j = jetonsNom(e.nom, jSujet); if (!j.size) continue;
+        if (TITRE_VIDE.test(plat(e.nom))) continue; // « Description » n'est le nom de rien
+        if (bourse && PAS_UNE_BOURSE.test(plat(e.nom)) && !/bourse|scholar|fellow|grant/.test(plat(e.nom))) continue; // une conférence rangée dans la même liste
         const l = liensAvecJetons(p.liens, jSujet).find(x => semblables(j, x.j));
         brouillons.push({ nom: e.nom, j, e, page: p, infos: p.parNom.get(e.nom) || vide(), annee: anneeDe(e.nom) || p.annee, suivre: l?.url || null, liste: true });
       }
@@ -214,8 +247,10 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
     const g = ouverture ? groupes.find(x => !x.some(y => y.page === b.page) && x.some(y => semblables(y.j, b.j))) : null;
     if (g) g.push(b); else groupes.push([b]);
   }
+  // Question générale : ce que PLUSIEURS sites disent chacun de leur côté est la réponse ; ce qu'un seul raconte est un détail.
+  if (!ouverture) accorder(brouillons, mots, plat(sujet));
   const sources = [], numero = p => { let k = sources.findIndex(s => s.url === p.url); if (k < 0) { if (sources.length >= max) return null; sources.push(p); k = sources.length - 1; } return k + 1; };
-  let fiches = groupes.map(g => faireFiche(g, { ouverture, maintenant, profil, mots })).filter(Boolean);
+  let fiches = groupes.map(g => faireFiche(g, { ouverture, maintenant, profil, mots, voulus })).filter(Boolean);
   fiches.sort((a, b) => b.note - a.note);
   // Un même site (hors site officiel) ne remplit pas toute la réponse : trois pistes au plus, le reste vient d'ailleurs.
   if (ouverture) { const n = new Map(); fiches = fiches.filter(f => { const s = f.lienPage.site; if (f.lienPage.officiel) return true; n.set(s, (n.get(s) || 0) + 1); return n.get(s) <= 3; }); }
@@ -235,9 +270,9 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
     out._manque = manque; out._note = note; return out;
   }).filter(Boolean);
   const ids = new Set(); for (const f of fiches) { let k = f.id, i = 2; while (ids.has(k)) k = `${f.id}-${i++}`; ids.add(f.id = k); }
-  const tete = fiches[0] && (!ouverture || ['ouvert', 'bientot'].includes(fiches[0].statut)) && !fiches[0].pourToi.some(x => x.bon === false) ? fiches[0] : null; if (tete) tete.meilleur = true;
-  const TITRES = ouverture ? [['ouvert', 'Ouvert maintenant'], ['bientot', 'Bientôt ouvert'], ['a-confirmer', 'À confirmer'], ['ferme', 'Fermé']] : [['lire', 'À lire'], ['plus', 'Pour aller plus loin']];
-  const classe = ouverture ? f => f.statut : f => (fiches.indexOf(f) < 4 ? 'lire' : 'plus');
+  const tete = fiches[0] && (!ouverture || ['ouvert', 'bientot'].includes(fiches[0].statut)) && !fiches[0].reserve && !fiches[0].pourToi.some(x => x.bon === false) ? fiches[0] : null; if (tete) tete.meilleur = true;
+  const TITRES = ouverture ? [['ouvert', 'Ouvert maintenant'], ['bientot', 'Bientôt ouvert'], ['a-confirmer', 'À confirmer'], ['reserve', 'Pour ceux qui y vivent déjà, ou pour en partir'], ['ferme', 'Fermé']] : [['lire', 'À lire'], ['plus', 'Pour aller plus loin']];
+  const classe = ouverture ? f => (f.reserve && f.statut !== 'ferme' ? 'reserve' : f.statut) : f => (fiches.indexOf(f) < 4 ? 'lire' : 'plus');
   const manques = [];
   if (profil && !/master|licence|bachelor|dipl[ôo]m|bac ?\+|doctorat|ing[ée]nieur/iu.test([profil.role, profil.resume, profil.experience, profil.etudes, ...(profil.notes || [])].join(' ')) && fiches.some(f => f.conditions.some(c => /diplom|degree|bachelor/.test(plat(c.texte))))) manques.push('Ton dernier diplôme et son année : dis-les-moi (« retiens que j’ai… »), je les comparerai avec les conditions, sur ton PC.');
   for (const f of fiches.slice(0, 5)) if (f.statut !== 'ferme' && f._manque.length) manques.push(`${f.nom} : je n’ai pas trouvé ${f._manque.map(m => ({ date: 'la date limite', montant: 'le montant', conditions: 'les conditions', officiel: 'le site officiel' })[m]).join(', ').replace(/, ([^,]*)$/, ' ni $1')}.`);
@@ -248,7 +283,20 @@ export function assembler(pages, { sujet = '', mots = [], ouverture = true, main
 }
 
 const memeJour = (a, b) => a && b && a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
-function faireFiche(g, { ouverture, maintenant, profil, mots = [] }) {
+// « Comment savoir si… » : la phrase qui répond dit « c'est mûr SI… », pas « une fois mûr, mets-le au frais ».
+const VEUT_UN_SIGNE = /savoir (?:si|quand)|reconnai|how (?:to|do you|can i) (?:know|tell)/, DIT_LE_SIGNE = /(?<![a-z])(?:si|s'ils?|s'elles?|quand|lorsqu\w*|if|when)(?![a-z])/, DIT_L_INVERSE = /pas (?:encore |assez )|trop |not (?:yet|ripe)/;
+function accorder(brouillons, mots, sujet) {
+  const signe = t => { const p = plat(t).replace(/[’`]/g, "'"); return VEUT_UN_SIGNE.test(sujet) && DIT_LE_SIGNE.test(p) && mots.every(m => p.includes(m)) && !/\?\s*$/.test(t) ? (DIT_L_INVERSE.test(p) ? 1 : 6) : 0; };
+  for (const b of brouillons) b.infos = { ...b.infos, points: b.infos.points.map(x => ({ ...x, note: x.note + signe(x.texte) })).sort((x, y) => y.note - x.note) };
+  const vus = new Map(), utiles = t => new Set((plat(t).match(/[a-z]{5,}/g) || []).map(m => m.replace(/(?:ment|ement)$/, '').slice(0, 7)).filter(m => !mots.some(x => m.startsWith(x.slice(0, 5)))));
+  for (const b of brouillons) for (const m of new Set(b.infos.points.flatMap(x => [...utiles(x.texte)]))) { if (!vus.has(m)) vus.set(m, new Set()); vus.get(m).add(b.page.site); }
+  const n = new Set(brouillons.map(b => b.page.site)).size; if (n < 3) return;
+  for (const b of brouillons) {
+    const points = b.infos.points.map(x => { const l = [...utiles(x.texte)].map(m => vus.get(m).size).filter(k => k > 1).sort((p, q) => q - p).slice(0, 4); return { ...x, note: x.note + l.reduce((s, k) => s + (6 * (k - 1)) / (n - 1), 0) }; }).sort((x, y) => y.note - x.note);
+    b.infos = { ...b.infos, points };
+  }
+}
+function faireFiche(g, { ouverture, maintenant, profil, mots = [], voulus = [] }) {
   const officiels = g.filter(b => b.page.officiel), tete = g.find(b => b.page.officiel && !b.liste) || g.find(b => b.page.marque && !b.liste) || g.find(b => !b.liste) || g[0];
   const clarte = b => Math.min(3, b.j.size) * 10 - Math.max(0, b.nom.length - 30) / 5 + (b.page.officiel ? 4 : 0) - (b.nom.length > 100 ? 20 : 0);
   const nom = court([...g].sort((a, b) => clarte(b) - clarte(a))[0].nom.replace(/^\s*(?:faq\s*[:–-]?\s*|\d{1,2}[.)]\s+)(\S)(?=\S{2})/iu, (m, l) => l.toUpperCase()).replace(/\s*[:–-]\s*(?:postul|comment|guide|tout savoir|how to).*$/iu, ''), 90);
@@ -291,6 +339,12 @@ function faireFiche(g, { ouverture, maintenant, profil, mots = [] }) {
   f.image = g.map(b => b.page).sort((a, b) => (b === f.lienPage) - (a === f.lienPage) || b.officiel - a.officiel).find(p => p.image)?.image || undefined;
   const lieu = paysDans(nom)[0] || (!g[0].liste ? paysDans(f.lienPage.titre)[0] : null); if (lieu) f.lieu = nomPays(lieu);
   f.pourToi = comparer(g, f, profil, maintenant);
+  // Seulement pour les bourses : un concours de la police est, lui, toujours réservé aux citoyens du pays.
+  const envers = ouverture && mots.some(m => DE_BOURSE.test(m)) && mauvaisSens(nom, g.flatMap(b => (b.infos.publics || []).map(x => x.texte)), voulus, profil && paysProfil(profil));
+  if (envers) { f.reserve = true; f.attention = [{ texte: envers, page: f.lienPage, note: 100 }, ...f.attention].slice(0, 3); note -= 60; }
+  // La page du bureau d'un AUTRE pays (turquie.campusfrance.org, ch.diplomatie.gouv.fr) parle à ceux qui vivent là-bas : elle passe derrière, et la carte le dit.
+  const bureaux = ouverture ? g.map(b => paysDuBureau(b.page.url)) : [], chez = bureaux[0];
+  if (chez && bureaux.every(Boolean) && !voulus.includes(chez) && chez !== (profil && paysProfil(profil))) { f.attention = [{ texte: `Page faite pour ceux qui vivent dans ce pays : ${nomPays(chez)}. Vérifie que la bourse existe aussi pour le tien.`, page: f.lienPage, note: 90 }, ...f.attention].slice(0, 3); note -= 30; }
   // Tu cherches une bourse : une page qui s'appelle « Bourse X » passe devant la page d'un programme d'études qui en parle.
   if (ouverture && (mots.some(m => plat(nom).includes(m)) || /scholar|grant|fellowship/.test(plat(nom)))) note += 10;
   if (ouverture && !f.pourToi.length && domainesDe(nom).length) note -= 8; // réservée à un domaine et profil inconnu : une bourse pour tous passe devant
@@ -333,18 +387,22 @@ export function essentiel(d, { maintenant = new Date() } = {}) {
   if (!l.length) return '';
   const src = b.sources?.length ? ` [${(d.sources || []).findIndex(s => s.url === b.lien.url) + 1 || n}]` : '';
   if (d.genre === 'ouverture') {
-    const o = l.filter(f => f.statut === 'ouvert').length, q = dateFr(maintenant);
+    const o = l.filter(f => f.statut === 'ouvert' && !f.reserve).length, q = dateFr(maintenant);
+    if (b.reserve) return `**Au ${q}, je n’ai trouvé aucune piste ouverte si tu arrives d’un autre pays.** Celles que j’ai lues sont pour ceux qui y vivent déjà, ou pour en partir : je les ai rangées à part.`;
     if (!o) return `**Au ${q}, je n’ai trouvé aucune piste ouverte avec une date limite sûre.** ${b.statut === 'bientot' ? `La plus proche : **${b.nom}**, ${b.statutTexte}${src}.` : `La plus sérieuse à vérifier : **${b.nom}** (${b.statutTexte})${src}.`}`;
-    const non = l.filter(f => f.statut === 'ouvert' && f.pourToi?.some(x => x.bon === false)).length;
+    const non = l.filter(f => f.statut === 'ouvert' && !f.reserve && f.pourToi?.some(x => x.bon === false)).length;
     return `**Au ${q}, j’ai trouvé ${o} piste${o > 1 ? 's' : ''} ouverte${o > 1 ? 's' : ''}.** ${non && o > 1 ? `Attention : ${non === 1 ? 'une d’elles ne correspond' : `${non} d’elles ne correspondent`} pas à ton profil (c’est marqué dessus). ` : ''}${b.meilleur ? 'Commence par' : 'À regarder'} **${b.nom}** : ${b.statutTexte}${src}.${b.faire ? ` À faire : ${minuscule(court(b.faire.texte, 160)).replace(/[.…\s]*$/, '')} [${b.faire.n}].` : ''}`;
   }
   const pts = l.slice(0, 4).map(f => f.points[0] && `- ${court(f.points[0].texte, 240)} [${f.points[0].n}]`).filter(Boolean);
   return `**Voici ce que disent les pages que j’ai lues.**\n\n${pts.join('\n')}`;
 }
 // Les faits pour le cerveau : courts (il lit vite), numérotés, sans rien de ton profil.
-export function faitsPour(d, { max = 5200 } = {}) {
-  const l = toutesFiches(d).filter(f => f.statut !== 'ferme').slice(0, d.genre === 'ouverture' ? 5 : 7), c = (x, n) => (x ? `${court(x.texte, n)} [${x.n}]` : '');
+export function faitsPour(d, { max = 5200, bref = false } = {}) {
+  const l = toutesFiches(d).filter(f => f.statut !== 'ferme' && !f.reserve).slice(0, d.genre === 'ouverture' ? 5 : 7), c = (x, n) => (x ? `${court(x.texte, n)} [${x.n}]` : '');
   let t = '';
+  // Petit cerveau, question générale : les deux meilleures phrases de CHAQUE page, plutôt que tout ce que dit la première.
+  if (bref && d.genre !== 'ouverture') for (const rang of [0, 1]) for (const f of l) { const x = f.points[rang], y = x && `- ${c(x, 220)}`; if (y && t.length + y.length <= max) t += (t ? '\n' : '') + y; }
+  if (t) return t;
   for (const [i, f] of l.entries()) {
     const k = (d.sources || []).findIndex(s => s.url === f.lien.url) + 1;
     const lignes = [`${i + 1}. ${f.nom}${f.lieu ? ` (${f.lieu})` : ''}${f.statutTexte ? ` : ${f.statutTexte}` : ''} [${k}]`, f.montant && `   Montant : ${c(f.montant, 150)}`, f.conditions.length && `   Conditions : ${f.conditions.slice(0, 3).map(x => c(x, 130)).join(' ')}`, f.attention.length && `   À surveiller : ${f.attention.slice(0, 2).map(x => c(x, 130)).join(' ')}`, f.faire && `   À faire : ${c(f.faire, 140)}`, ...(d.genre === 'ouverture' ? [] : f.points.map(x => `   - ${c(x, 220)}`))].filter(Boolean).join('\n');
@@ -364,7 +422,7 @@ export function dossierSain(d) {
   const fiche = f => {
     const u = url(f?.lien?.url), nom = court(f?.nom, 110); if (!u || !nom) return null;
     const o = { id: String(f.id || '').replace(/[^\w-]/g, '').slice(0, 80), nom, lieu: f.lieu ? court(f.lieu, 40) : undefined, statut: STATUTS.includes(f.statut) ? f.statut : undefined, statutTexte: f.statutTexte ? court(f.statutTexte, 160) : undefined,
-      jours: Number.isInteger(f.jours) && f.jours >= 0 ? f.jours : undefined, meilleur: f.meilleur ? true : undefined, montant: fait(f.montant), conditions: faits(f.conditions, 4), pourToi: (Array.isArray(f.pourToi) ? f.pourToi : []).slice(0, 3).map(x => ({ texte: court(x?.texte, 160), bon: x?.bon === true })).filter(x => x.texte),
+      jours: Number.isInteger(f.jours) && f.jours >= 0 ? f.jours : undefined, meilleur: f.meilleur ? true : undefined, reserve: f.reserve ? true : undefined, montant: fait(f.montant), conditions: faits(f.conditions, 4), pourToi: (Array.isArray(f.pourToi) ? f.pourToi : []).slice(0, 3).map(x => ({ texte: court(x?.texte, 160), bon: x?.bon === true })).filter(x => x.texte),
       attention: faits(f.attention, 3), faire: fait(f.faire), points: faits(f.points, 4), lien: { url: u, site: court(f.lien.site || nomSite(u), 60), titre: court(f.lien.titre || nom, 140), ...(f.lien.selon && !f.lien.officiel ? { selon: court(f.lien.selon, 60) } : {}), ...(f.lien.officiel ? { officiel: true } : {}) }, image: imageSure(f.image) || undefined, sources: (Array.isArray(f.sources) ? f.sources : []).filter(n => ns.has(n)).slice(0, 12) };
     return JSON.parse(JSON.stringify(o));
   };

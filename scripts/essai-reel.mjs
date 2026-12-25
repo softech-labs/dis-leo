@@ -16,7 +16,9 @@ const QUESTIONS = process.argv.length > 2 ? process.argv.slice(2) : [
   'la connexion est disponible',
   'utilise ollama pour répondre : regarde les bourses encore ouvertes en Belgique',
   'et au Canada ?',
+  'et en France ?',
   'comment savoir si un avocat est mûr',
+  'comment enlever une tache de vin rouge sur un tapis',
   'je cherche un avocat à Yaoundé pour un contrat',
 ];
 const port = 4790 + Math.floor(Math.random() * 100), dir = process.env.DISLEO_DIR || mkdtempSync(join(tmpdir(), 'leo-essai-'));
