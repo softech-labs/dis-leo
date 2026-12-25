@@ -962,17 +962,24 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
     if (rb) return rb;
   }
   if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
-    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents(), indice: (await import('./entraineur/entraineur.mjs')).souffler(brut, Routeur.pourCerveau()) })
+    const Ent = await import('./entraineur/entraineur.mjs'), indice = Ent.souffler(brut, Routeur.pourCerveau());
+    const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents(), indice })
       .catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
     verifierArret(); // « Arrêter » : ni action, ni règle
-    (await import('./entraineur/entraineur.mjs')).cerveauMuet(!libre);
+    Ent.cerveauMuet(!libre);
     if (libre?.action) {
       etape('action', 'Je m’en occupe…');
       const r = await lancerActionChoisie(libre.action, message, chemin);
       if (r) { etape('action', 'C’est prêt', 'fait'); return r; }
       apres = 'regle'; texteRouteur = libre.texte || ''; // « commande » : les règles de Léo, sans redemander au cerveau
-    } else if (libre && !libre.vide) return { ...libre, comprisPar: 'cerveau' };
-    else apres = libre ? 'vide' : 'panne';
+    } else if (libre && !libre.vide) {
+      // Le cerveau dit « je ne peux pas » pour une chose que Léo sait faire : Léo la fait (avec ses cartes et ses boutons habituels).
+      const rattrape = indice && Ent.NIE.test(libre.texte || '') ? await lancerActionChoisie(indice, message, chemin) : null;
+      if (rattrape) return rattrape;
+      // Sinon il garde la réponse du cerveau, avec le bouton de l'action à côté : si c'était ça, un clic suffit.
+      const bouton = indice && !libre.sources?.length ? Routeur.actionCerveau(indice)?.phrase : null;
+      return { ...libre, ...(bouton ? { choix: [...new Set([bouton, ...(libre.choix || [])])].slice(0, 4) } : {}), comprisPar: 'cerveau' };
+    } else apres = libre ? 'vide' : 'panne';
   }
   // Sans cerveau : « Je suis cuisinier à Douala. Range mes fichiers » → Léo lit la phrase qui demande (« Range mes fichiers »).
   if (apres === null && !modeRecherche) {

@@ -50,3 +50,6 @@ export function regarder({ message, reponse, avant = [], maintenant = Date.now()
   }
   return { rate: lireReponse(reponse), precedent };
 }
+
+// Un cerveau qui se trompe sur ce que Léo sait faire : « je ne peux pas lire tes documents ».
+export const NIE = /(?:je ne peux pas|je peux pas|je ne suis pas capable|je n['’]ai pas (?:d['’]outil|accès|encore accès)|je ne sais pas (?:lire|ouvrir|voir))/i;

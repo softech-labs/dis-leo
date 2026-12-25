@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { FONCTIONS, pourExamen } from './fonctions.mjs';
+import { NIE } from '../../src/entraineur/observer.mjs';
 import { creerPersonne, ecrire, hasard, chargerNemotron } from './personnes.mjs';
 
 export const JARGON = /(?<![\p{L}\p{N}])(?:MCP|API|JSON|YAML|SearXNG|settings\.yml|quotas?|jetons?|tokens?|prompt|npm|Docker|PATH|localhost|127\.0\.0\.1|HTTP|URL|serveur|LM Studio|Remotion|FFmpeg|IMAP|SMTP|regex|undefined|NaN)(?![\p{L}\p{N}])/u;
@@ -22,7 +23,7 @@ const PRESENTATION = /^Je trie tes mails, je fais de la place/i;
 // Une personne qui bavarde ou qui dit merci ne veut pas voir Léo se lancer dans une vérification.
 export const AGITE = /vérifié (?:sa|la) santé|Je commence par tes Téléchargements|Il me manque|brouillon de post|module emploi|Pour trier tes mails/i;
 // Le cerveau dit « je ne peux pas » pour une chose que Léo sait faire.
-export const NIE = /(?:je ne peux pas|je peux pas|je ne suis pas capable|je n['’]ai pas (?:d['’]outil|accès|encore accès)|je ne sais pas (?:lire|ouvrir|voir))/i;
+export { NIE };
 const HESITE = /^je veux être sûr de bien t['’]aider|^je n['’]ai pas trouvé de réponse fiable|^je me suis embrouillé/i;
 // Le verdict d'une réponse. Les raisons vont du plus grave au moins grave.
 export function juger(f, p, r, { erreur = null, vrai = false, agi = false } = {}) {

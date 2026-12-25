@@ -10,7 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { lireJson, ecrireJson, config } from '../store.mjs';
 import { masquer } from '../memoire.mjs';
 import { normaliser, comprendre } from '../comprendre.mjs';
-import { regarder, plainteSeule, estCorrection, lireReponse, memeQuestion } from './observer.mjs';
+import { regarder, plainteSeule, estCorrection, lireReponse, memeQuestion, NIE } from './observer.mjs';
 import { tirerLecon, preciser } from './lecons.mjs';
 import { ressemblance, lireTri } from './tri.mjs';
 import { BUTS } from './buts.mjs';
@@ -56,6 +56,7 @@ export function deviner(texte) {
 }
 // Avec un cerveau : ce que le tri a reconnu lui est soufflé, comme un indice. C'est lui qui décide.
 export function souffler(texte, actions = []) { if (!actif()) return null; const d = deviner(texte); return d && d.sur >= 0.6 && actions.some(a => a.id === d.but) ? d.but : null; }
+export { NIE };
 // Le cerveau du PC vient de rester muet (trop lent) : pendant dix minutes, une demande courte et très claire n'attend plus
 // deux minutes de plus. Le cerveau garde la première place dès qu'il répond, et pour tout le reste.
 let muetDepuis = 0;
