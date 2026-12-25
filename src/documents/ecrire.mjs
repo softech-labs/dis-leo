@@ -89,6 +89,7 @@ export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, s
       while ((k = reste.indexOf('\n')) >= 0) {
         ligne(reste.slice(0, k)); reste = reste.slice(k + 1);
       }
+      if (raison) break; // Ollama a dit qu'il était en panne : inutile d'attendre la suite
       attendre(SILENCE);
       if (Date.now() > finAu) { raison = 'trop-long'; break; }
       if (blancs > 150) { raison = 'boucle'; break; } // il n'écrit plus que des espaces
