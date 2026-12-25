@@ -18,7 +18,7 @@ export const estCorrection = t => RE_CORRECTION.test(String(t || ''));
 // Ce que la réponse de Léo avoue elle-même. panne : ce n'est pas une question de compréhension, il faudra réessayer.
 const SIGNES = [
   { type: 'sans-cerveau', panne: true, re: /aucun cerveau ne m['’]a répondu|mon cerveau ne (?:m['’]a pas répondu|répond pas)|aucun cerveau (?:n['’]est )?allumé/i, dit: 'Mon cerveau ne m’a pas répondu.' },
-  { type: 'recherche-bloquee', panne: true, re: /m['’]a pris pour un robot|pas de connexion pour chercher|je n['’]ai pas pu ouvrir les pages|aucune page vérifiée à te montrer|hors ligne/i, dit: 'Je n’ai pas réussi à chercher sur internet.' },
+  { type: 'recherche-bloquee', panne: true, re: /m['’]a pris pour un robot|pas de connexion pour chercher|je n['’]ai pas pu ouvrir les pages|aucune page vérifiée à te montrer|hors ligne|je n['’]arrive pas à aller sur internet|la recherche n['’]a pas marché/i, dit: 'Je n’ai pas réussi à chercher sur internet.' },
   { type: 'pas-compris', re: /^je veux être sûr de bien t['’]aider|je n['’]ai pas trouvé de réponse fiable|je me suis embrouillé/i, dit: 'Je n’ai pas compris ta demande.' },
   { type: 'sans-reponse', re: /rien trouvé|aucune source|je ne trouve (?:rien|pas)/i, dit: 'Je n’ai rien trouvé.' },
 ];

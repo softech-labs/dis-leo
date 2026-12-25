@@ -146,7 +146,7 @@ test('« J’ai 70 ans, je débute. Retiens que… » : le carnet garde seulemen
   const l = lireJson('lecons.json', []); assert.match(JSON.stringify(l), /réponses courtes/); assert.doesNotMatch(JSON.stringify(l), /70 ans/);
 });
 test('« quelles bourses d’études sont ouvertes en France ? » cherche, et ne répond pas « je ne te connais pas »', async () => {
-  neuf(); for (const q of ['quelles bourses d’études sont ouvertes en France ?', 'quelles bourses sont ouvertes en France ?']) assert.match((await repondre(q, { nouvelle: true })).texte, /connexion|cherch|source/i, q);
+  neuf(); for (const q of ['quelles bourses d’études sont ouvertes en France ?', 'quelles bourses sont ouvertes en France ?']) assert.match((await repondre(q, { nouvelle: true })).texte, /connexion|internet|cherch|source/i, q);
 });
 
 test('cerveau trop lent : une demande courte et claire n’attend plus, le reste passe toujours par lui', () => {
