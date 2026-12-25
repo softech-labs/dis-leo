@@ -16,6 +16,9 @@
     "eval": "node eval/noter.mjs",
     "essai": "node bin/leo.mjs essai",
     "foule": "node eval/foule/foule.mjs",
+    "documents": "node eval/documents/documents.mjs",
+    "rapport-nuit": "node eval/nuit/rapport.mjs",
+    "dernier-rapport": "node eval/nuit/dernier.mjs",
     "entrainer": "node scripts/entrainer-tri.mjs",
     "installateur": "powershell -NoProfile -ExecutionPolicy Bypass -File installateur/fabriquer.ps1"
   },
