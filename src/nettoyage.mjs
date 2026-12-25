@@ -16,6 +16,7 @@ export const FICHIERS_DISCUSSION = [
   'deja-dit.json',        // mémoire « déjà dit » de discussion.mjs (constante MEMOIRE)
   'lecons.json',          // carnet de leçons dictées ou corrigées
   'pages-vues.json',      // pages lues par l'extension, avec leur résumé
+  'papiers-retenus.json', // ce que tu as choisi de retenir de tes documents
   'souvenirs.json',       // souvenirs gardés par l'extension
 ];
 // Les discussions (sessions.mjs) : un seul niveau, sessions/<id>.json et sessions/index.json.
