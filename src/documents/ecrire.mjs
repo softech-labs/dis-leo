@@ -52,7 +52,7 @@ function versTexte(forme, dire) {
   return lecteurForme((cle, etat, t) => {
     const e = ecrit[cle]; if (!e) return;
     if (etat === 'debut') { vide = true; n[cle] = (n[cle] || 0) + 1; return; }
-    if (etat === 'suite') { if (vide) { t = t.trimStart(); if (!t) return; dire(typeof e[0] === 'function' ? e[0](n[cle]) : e[0]); vide = false; } dire(t); return; }
+    if (etat === 'suite') { if (vide) { t = t.trimStart(); if (!t) return; dire(typeof e[0] === 'function' ? e[0](n[cle]) : e[0]); vide = false; if (cle === 'aspect') t = t[0].toUpperCase() + t.slice(1); } dire(t); return; }
     if (!vide) dire(e[1]);
   });
 }

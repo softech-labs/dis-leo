@@ -84,7 +84,7 @@ test('Points clés : la fiche tout de suite, puis la réponse en direct avec la 
 });
 
 test('« en détail », « en 2 points », une question précise à plusieurs parties', async () => {
-  ollama = a => ({ ecrit: a.corps.format.properties.points ? POINTS : { direct: 'Ibrahim Fouda Nkolo a travaillé à la pépinière.', passage: 1, suite: [{ aspect: 'Poste', info: 'Responsable des serres et de l’arrosage.', passage: 1 }, { aspect: 'Dates', info: 'Du 4 mars 2024 au 30 septembre 2026.', passage: 1 }] } });
+  ollama = a => ({ ecrit: a.corps.format.properties.points ? POINTS : { direct: 'Ibrahim Fouda Nkolo a travaillé à la pépinière.', passage: 1, suite: [{ aspect: 'poste', info: 'Responsable des serres et de l’arrosage.', passage: 1 }, { aspect: 'Dates', info: 'Du 4 mars 2024 au 30 septembre 2026.', passage: 1 }] } });
   await demander('contrat.pdf', 'explique-moi ce document en détail'); assert.equal(appels[0].corps.format.properties.points.minItems, 5);
   await demander('contrat.pdf', 'résume ce document en 2 points'); assert.equal(appels[0].corps.format.properties.points.maxItems, 2);
   const r = await demander('attestation-scan.pdf', 'qui, quel poste, quelles dates, quelles missions ?');
@@ -122,7 +122,7 @@ test('« Je ne le trouve pas » trop vite : il relit une fois avant de le dire',
 test('Une vraie réponse n’est jamais remplacée ; sa mise en page à lui passe avant la nôtre ; pas Ollama : le chemin habituel', async () => {
   ollama = () => ({ ecrit: { direct: 'Non, le locataire n’est pas dans l’obligation de payer la taxe.', passage: 2, suite: [] } }); assert.match((await demander('contrat.pdf', 'dois-je payer la taxe ?')).texte, /^Non, le locataire/); assert.equal(appels.length, 1);
   await demander('contrat.pdf', 'résume ce document en une phrase'); assert.ok(appels[0].corps.format.properties.direct);
-  ollama = () => ({ ecrit: { ...POINTS, verifier: 'Aucune signature n’apparaît en bas.' } }); assert.match((await demander('attestation-scan.pdf')).texte, /À vérifier\*\* : Aucune signature/);
+  ollama = () => ({ ecrit: { ...POINTS, verifier: 'Aucune signature n’apparaît dans le passage 2.' } }); assert.match((await demander('attestation-scan.pdf')).texte, /À vérifier\*\* : Aucune signature n’apparaît\./);
   ollama = () => ({ ecrit: '        '.repeat(80) }); assert.equal((await demander('attestation-scan.pdf')).fiche, true, 'il n’écrit que des espaces : arrêté tout de suite');
 });
 

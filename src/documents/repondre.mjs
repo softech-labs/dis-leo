@@ -84,7 +84,7 @@ ${{ points: `- document : une ou deux phrases : ce qu’est ce document et à qu
   notes: '- notes : ce que ces passages disent d’important pour cette demande, une phrase complète par note, avec les noms et les chiffres.' }[forme]}`;
 const BAVARD = /^\s*(?:je (?:dois|vais)|l.utilisateur|d.accord|voici ma|okay)(?![\p{L}])/iu;
 // Le cerveau s'est arrêté au milieu : on garde ce qui est écrit, jusqu'à la dernière phrase finie.
-const JOUR = '\\d{1,2}(?:er)?\\s+\\p{L}{3,9}\\s+\\d{4}', joli = t => t.replace(new RegExp(`(?<![\\p{L}])de (${JOUR}) (?:à|au) (${JOUR})`, 'giu'), 'du $1 au $2'); // « de 4 mars 2024 à 30 avril 2025 »
+const JOUR = '\\d{1,2}(?:er)?\\s+\\p{L}{3,9}\\s+\\d{4}', joli = t => t.replace(new RegExp(`(?<![\\p{L}])de (${JOUR}) (?:à|au) (${JOUR})`, 'giu'), 'du $1 au $2').replace(/\s+(?:dans|au|du) (?:le )?passage \d{1,2}(?!\d)/gi, ''); // « de 4 mars 2024 à 30 avril 2025 »
 const finPropre = t => { const k = Math.max(t.lastIndexOf(']'), ...['. ', '.\n', '! ', '? '].map(x => t.lastIndexOf(x))); return k > 40 ? t.slice(0, k + 1) : ''; };
 
 const PAS_TROUVE = /je ne (?:le |la |les )?(?:trouve|vois) pas|n.(?:est|appara[iî]t) pas dans|aucune (?:information|mention)|rien trouv[ée]/i, INTROUVABLE = 'Je ne le trouve pas dans ce que j’ai lu.';
