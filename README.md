@@ -211,7 +211,7 @@ Au premier lancement, Léo crée `config.json` :
 
 Le code des corvées est dans [`src/modules/`](src/modules/) (20 modules) : `pc`, `rangement`, `rangement-intelligent`, `mails`, `linkedin`, `emploi`, `messages`, `publications`, `routines`, `rappels`, `projets`, `applis`, `sante`, `reglages`, `dev`, `atelier`, `boutique`, `profil`, `reunion`, `outils-proposes`. Chaque module prépare des cartes ; l'action ne part qu'après ton oui.
 
-Rappels : « rappelle-moi d'appeler maman demain à 18h » → Léo propose une carte, et le rappel n'est programmé que sur ton oui. Deux garde-fous de plus : Léo ne paie jamais à ta place, et il refuse d'aider à pirater.
+Rappels : dis-le comme tu parles (« préviens-moi dans une demi-heure pour le four », « j'ai rdv demain à 9h, rappelle-moi une heure avant », « tous les soirs à 21h dis-moi de fermer les volets ») → Léo propose une carte, et le rappel n'est programmé que sur ton oui. L'examen des rappels : `node eval/rappels/rappels.mjs --rates`. Deux garde-fous de plus : Léo ne paie jamais à ta place, et il refuse d'aider à pirater.
 
 ### Le bureau (Bureau Softech)
 
