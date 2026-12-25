@@ -18,7 +18,7 @@ import { ErreurDocument } from './erreurs.mjs';
 import * as Pc from '../cerveau-pc.mjs';
 import { avecPatience } from '../ia.mjs';
 import { ecrireForme } from './ecrire.mjs';
-import { ficheDe, texteFiche, sorteDe, verifierComptes } from './fiche.mjs';
+import { ficheDe, texteFiche, sorteDe, controles } from './fiche.mjs';
 
 // En jetons. Ollama garde 4 096 jetons par défaut (question + réponse) : au-delà, il oublie le début SANS le dire.
 export const BUDGET = { local: 2500, enLigne: 9000 };
@@ -71,14 +71,14 @@ const AUTRE_FORME = /en (?:une?|deux|trois|quatre|cinq|\d{1,2}) (?:seule )?(?:ph
 // Un bulletin, une facture : chaque chiffre compte.
 const AIDE = { 'un bulletin de paie': 'Explique chaque montant important : le brut, ce qui est retiré, le net.', 'un bulletin scolaire': 'Explique la moyenne, les matières fortes, les matières faibles et l’avis des professeurs.', 'un bulletin d’analyses de santé': 'Pour chaque valeur : dis à quoi elle sert et si elle est dans les valeurs normales écrites sur le papier. Ne dis jamais quelle maladie c’est.', 'un bulletin météo': 'Dis le temps, les températures et les dangers, lieu par lieu, et quoi prévoir.', 'une facture': 'Dis combien payer, à qui, pour quoi et avant quand.' };
 const SOIGNANT = 'Je t’explique ce qui est écrit, mais seul un soignant peut dire ce que ça veut dire pour toi.';
-const consigneForme = (forme, demande, l, { noms, avant, sorte, cherche = false, ocr = l.some(p => p.ocr != null) }) => `${REGLES_FORME}
+const consigneForme = (forme, demande, l, { noms, avant, sorte, sur = [], cherche = false, ocr = l.some(p => p.ocr != null) }) => `${REGLES_FORME}
 
 ${bloc(l, noms)}
-
+${sur.length ? `Calculs exacts faits par Léo :\n${sur.map(x => `- ${x}`).join('\n')}\n` : ''}
 ${avant ? `Question d’avant : ${court(avant, 200)}\n` : ''}Demande : ${demande}
 Remplis les cases :
 ${{ points: `- document : une ou deux phrases : ce qu’est ce document et à quoi il sert ; de qui il vient et pour qui, seulement si c’est écrit.
-- points : ce qu’il faut retenir, du plus important au moins important. Une seule idée par point (par exemple le poste, les missions, l’argent, les dates, ce qu’il faut faire), sans répéter ni résumer tout dans le premier. aspect : 2 à 6 mots qui disent cette idée. explication : ${niveau(demande).phrases} : ce que dit le document avec ses noms, ses chiffres et ses dates, puis à quoi ça sert ou ce que ça change.${AIDE[sorte] ? `\n- ${AIDE[sorte]}` : ''}${ocr ? '\n- Le texte vient d’une image : corrige les fautes de lecture évidentes des mots courants, jamais un nom de personne, un chiffre ou une date.' : ''}${AIDE[sorte] || ocr ? '\n- verifier : en une phrase, ce qui est mal lu, manque ou semble bizarre dans le document (un total, une date, une valeur). Sinon : Rien.' : ''}`,
+- points : ce qu’il faut retenir, du plus important au moins important. Une seule idée par point (par exemple le poste, les missions, l’argent, les dates, ce qu’il faut faire), sans répéter ni résumer tout dans le premier. aspect : 2 à 6 mots qui disent cette idée. explication : ${niveau(demande).phrases} : ce que dit le document sur ce point, avec ses noms, ses chiffres et ses dates, en mots simples ; explique un mot difficile s’il y en a un. N’ajoute aucun pays, aucune raison et aucune conséquence qui ne sont pas écrits.${AIDE[sorte] ? `\n- ${AIDE[sorte]}` : ''}${ocr ? '\n- Le texte vient d’une image : corrige les fautes de lecture évidentes des mots courants, jamais un nom de personne, un chiffre ou une date.' : ''}${AIDE[sorte] || ocr ? '\n- verifier : en une phrase, ce qui est mal lu, manque ou semble bizarre dans le document (un total, une date, une valeur). Sinon : Rien.' : ''}`,
   question: `- direct : la réponse, en phrases complètes. ${cherche ? 'Cherche bien : elle est souvent écrite avec d’autres mots. Seulement si aucun passage n’en parle : Rien trouvé.' : `Si aucun passage n’en parle : ${INTROUVABLE}`}
 - suite : vide pour une question simple. Si la demande porte sur plusieurs choses, une entrée pour chacune : aspect (1 à 4 mots), info (l’information complète, sans rien oublier).`,
   notes: '- notes : ce que ces passages disent d’important pour cette demande, une phrase complète par note, avec les noms et les chiffres.' }[forme]}`;
@@ -190,7 +190,7 @@ async function demander(consigne, { ou, flux = false, rediger }) {
 }
 // Le cerveau du PC remplit des cases, la réponse s'affiche pendant qu'il écrit. S'il cale : une deuxième fois, en plus simple. Il
 // ne connaît pas les cases (pas Ollama), ou c'est un cerveau en ligne : la même demande, en mots.
-async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true, max, args, sorte }) {
+async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true, max, args, sorte, sur }) {
   const g = envoyeA.getStore(), fil = flux ? fluxEnCours() : null;
   if (ou === 'pc' && g?.formes) {
     const { masquer } = await import('../memoire.mjs');
@@ -198,7 +198,7 @@ async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true
     for (const essai of [1, 2]) {
       const ici = l;
       if (fil) { fil.retouche = t => joli(t).replace(/\s*\[(\d{1,2})\]/g, (m, n) => (ici[n - 1]?.lieu ? ` (${ici[n - 1].lieu})` : '')); fil.passe(); fil.etape('cerveau', essai === 1 ? 'Ollama lit, puis écrit la réponse…' : absent ? 'Je relis pour être sûr…' : 'Je recommence en plus simple…'); }
-      const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte, cherche: absent })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 4], args[1]] : args, max: essai === 1 || absent ? max : 600, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
+      const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte, sur, cherche: absent })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 4], args[1]] : args, max: essai === 1 || absent ? max : 600, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
       verifierArret(); fil?.finPasse();
       if (!r) { if (fil) fil.retouche = null; break; }
       const t = joli(r.fini ? r.texte : finPropre(r.texte));
@@ -239,11 +239,19 @@ async function repondreQuestion(docs, question, { ou, avant, rediger }) {
 // Résumer : tout d'un coup si ça tient, sinon partie par partie, puis on rassemble.
 async function resumer(docs, question, { ou, rediger }) {
   const d = docs[0], b = BUDGET[ou === 'en-ligne' ? 'enLigne' : 'local'], demande = question.trim() || RESUME_DEFAUT, nv = niveau(demande);
-  const l = docs.flatMap(x => passages(x).map(p => ({ ...p, doc: x }))), noms = docs.length > 1, sorte = noms ? null : sorteDe(l.slice(0, 6).map(p => p.texte).join('\n')), libre = AUTRE_FORME.test(demande), rendu = libre ? 'question' : 'points', points = { ou, noms, rediger, max: nv.max, args: [nv.args, !!AIDE[sorte] || l.some(p => p.ocr != null)], sorte };
+  const l = docs.flatMap(x => passages(x).map(p => ({ ...p, doc: x }))), noms = docs.length > 1, sorte = noms ? null : sorteDe(l.slice(0, 6).map(p => p.texte).join('\n')), libre = AUTRE_FORME.test(demande), rendu = libre ? 'question' : 'points', sur = noms || l.length > 15 ? [] : controles(l.map(p => p.texte).join('\n'), sorte), points = { ou, noms, rediger, sur, max: nv.max, args: [nv.args, !!AIDE[sorte] || l.some(p => p.ocr != null)], sorte };
   if (l.reduce((t, p) => t + p.cout, 0) <= b) {
     etape('lire', 'J’ai tout lu', 'fait');
     const brut = await ecrire(rendu, demande, l, points); verifierArret();
-    return brut ? { ...verifierReponse(brut, l, { question: demande, noms }), lus: null } : { sansCerveau: true, l, noms };
+    return brut ? { ...verifierReponse(brut, l, { question: [demande, ...sur].join(' '), noms }), lus: null } : { sansCerveau: true, l, noms };
+  }
+  // Un long document et le petit cerveau du PC : lire partie par partie prend plus de 5 minutes et ne voit que le début. Le code choisit
+  // donc les titres et les passages les plus riches, du début à la fin, et le cerveau écrit en une seule fois.
+  if (ou === 'pc' && envoyeA.getStore()?.formes) {
+    const garde = docs.flatMap(x => apercu(x, Math.floor(b / docs.length)));
+    etape('lire', 'J’ai choisi les passages importants, du début à la fin', 'fait');
+    const brut = await ecrire(rendu, demande, garde, points); verifierArret();
+    return brut ? { ...verifierReponse(brut, garde, { question: demande, noms }), lus: docs.map(x => couverture(x, garde.filter(p => p.doc === x && !p.titres))).filter(Boolean).join(' ; ') } : { sansCerveau: true, l: garde, noms };
   }
   const tous = docs.map(x => ({ x, ...parties(x, b, Math.max(1, Math.floor(PARTIES_MAX[ou === 'en-ligne' ? 'enLigne' : 'local'] / docs.length))) }));
   const blocs = tous.flatMap(t => t.blocs.map(y => y.map(p => ({ ...p, doc: t.x })))), debut = Date.now(), notes = [], pris = [];
@@ -273,6 +281,19 @@ async function resumer(docs, question, { ou, rediger }) {
   v.extraits = v.extraits.map(e => { const g = garde.find(x => x.lieu === e.lieu && x.doc.nom === e.doc); return g ? { ...e, texte: extraitDe(g.source, e.texte).texte } : e; });
   const entier = tous.every(x => x.tout) && pris.length >= blocs.reduce((s, x) => s + x.length, 0);
   return { ...v, lus: entier ? null : docs.map(x => couverture(x, pris.filter(p => p.doc === x))).filter(Boolean).join(' ; ') };
+}
+// Les titres du document, puis un passage par tranche : celui qui a le plus de faits (montants, dates, noms, obligations).
+function apercu(d, budget) {
+  const l = passages(d).map(p => ({ ...p, doc: d })); let reste = budget; const out = [];
+  let titres = [...new Set(l.flatMap(p => [p.titre, ...p.texte.split('\n').slice(0, 30)]).map(x => String(x || '').trim()).filter(x => x.length > 5 && x.length < 90 && /^(?:chapitre|article|partie|section|annexe|titre|\d{1,2}(?:\.\d{1,2})*[.)]?\s+\p{Lu}|[IVX]{1,5}[.)]\s)/iu.test(x) && !/[.;,:]$/.test(x)))];
+  if (titres.length > 2) { const max = 24; if (titres.length > max) titres = Array.from({ length: max }, (_, i) => titres[Math.round(i * (titres.length - 1) / (max - 1))]); const t = { ...l[0], titre: '', entete: '', freq: null, titres: true, lieu: 'titres du document', texte: `Des titres du document :\n${titres.join('\n')}` }; t.cout = jetons(t.texte) + 12; if (t.cout < budget / 3) { out.push(t); reste -= t.cout; } }
+  const faits = p => (p.texte.match(/\d[\d .,]*\s?(?:€|F|%|\$|euros?|ans?|mois|jours?|m²|km|kg)|\d{4}|(?:doit|doivent|interdit|obligatoire|important|conclusion|objectif|résultat|responsable|décid\p{L}*)(?!\p{L})/giu) || []).length + (p.calculs ? 9 : 0);
+  const n = Math.max(2, Math.floor(reste / Math.max(1, l.reduce((t, p) => t + p.cout, 0) / l.length)));
+  for (let i = 0; i < n; i++) {
+    const tranche = l.slice(Math.floor(i * l.length / n), Math.max(Math.floor(i * l.length / n) + 1, Math.floor((i + 1) * l.length / n))), p = i === 0 ? l[0] : tranche.reduce((a, x) => (faits(x) > faits(a) ? x : a));
+    if (p.cout > reste || out.includes(p)) continue; out.push(p); reste -= p.cout;
+  }
+  return out;
 }
 function couverture(d, l) {
   const n = [...new Set(l.map(p => p.unite))].sort((a, b) => a - b);
@@ -377,7 +398,8 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   // Pourquoi le cerveau n'a pas fini : gardé dans le journal (Paramètres), sans un mot du document.
   if (rate && (r.sansCerveau || garde.arret)) noterErreur('documents', new Error(`${pourquoi(rate)} (document)`), { details: { etape: 'cerveau', modele: local?.modele, raison: rate.raison || 'réponse inutilisable', secondes: rate.secondes, morceaux: rate.mots } });
   if (garde.arret && !r.sansCerveau) notes.push(`${pourquoi(garde.arret)}. J’ai gardé tout ce qui était déjà écrit.`);
-  const compteFaux = global && blocsFiche.length && blocsFiche.length <= 15 ? verifierComptes(blocsFiche.map(p => p.texte).join('\n'), fiche.sorte) : null; if (compteFaux) notes.push(compteFaux);
+  // Un compte qui n'est pas juste : dit par le code, même si le cerveau ne l'a pas vu.
+  if (global && /paie|facture/.test(fiche.sorte || '')) notes.push(...controles(blocsFiche.map(p => p.texte).join('\n'), fiche.sorte));
   if (global && fiche.sorte === 'un bulletin d’analyses de santé') notes.push(SOIGNANT);
   if (r.sansCerveau) return { ...sansCerveau(r, question, { enTete, notes, services, enLigne, surPc: refuse, souci: ou === 'pc' ? (local ? 'muet' : souci) : null, fiche, rate }), extraits: r.l.slice(0, 3).map(p => extrait(p)), lecture, prive: true, documents: docs, attente: { question, avant, sorte: 'texte', services }, ...(reste ? { suite: true } : {}) };
   if (r.inconnus?.length) notes.unshift(`Attention : je ne retrouve pas ${r.inconnus.slice(0, 4).map(x => `« ${x} »`).join(', ')} tel quel dans le document. Vérifie avant de t’en servir.`);

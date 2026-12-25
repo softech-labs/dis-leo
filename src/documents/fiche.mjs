@@ -66,6 +66,7 @@ export function ficheDe(blocs) {
   if (faire.length) poser('À faire', faire.length > 1 ? faire.map(([x]) => sansTete(x)) : sansTete(faire[0][0]), faire[0][1], faire.length > 1 ? { liste: true } : {});
   m = chercher(RE(`Fait à ([\\p{L}' ’-]{2,40}?)[,.]? le (${DATE})`, 'iu')); if (m) poser('Fait', `à ${m[1]}, le ${m[2]}`, m.index);
   m = chercher(RE(`(?:Je )?soussignée?,? ((?:${CIVIL} )?${NOM})(?:, ([^,.;]{3,90}))?`, 'u')); if (m) poser('Signé par', `${nomPropre(m[1])}${m[2] ? `, ${court(m[2], 90)}` : ''}`, m.index);
+  if (sorte === 'un bulletin d’analyses de santé') { const v = valeursDe(tout), hors = v.filter(x => x.etat !== 'normale'); if (v.length > 1) poser('Hors des valeurs normales', hors.length ? hors.map(enMots) : 'aucune', 0, hors.length ? { liste: true, garde: true } : {}); }
   return { sorte, champs };
 }
 // Les additions d'un bulletin de paie ou d'une facture, refaites par le code : une phrase si le compte n'y est pas, sinon null.
@@ -77,8 +78,26 @@ export function verifierComptes(texte, sorte) {
   const juste = Math.round((a[0] + signe * b[0]) * 100) / 100, dire = n => String(n).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return `Le compte n’y est pas : ${mots[0]} (${a[1]}) ${mots[1]} (${b[1]}) fait ${dire(juste)}, mais ${mots[2]} écrit est ${c[1]}. Demande une explication.`;
 }
+// Un papier de laboratoire : chaque valeur comparée aux valeurs normales ÉCRITES sur la même ligne, par le code (un petit cerveau se trompe
+// de sens). → [{ nom, valeur, etat: 'normale' | 'au-dessus' | 'en dessous', repere }]
+export function valeursDe(texte) {
+  const N = '\\d+(?:[ \\u00a0\\u202f]\\d{3})*(?:[.,]\\d+)?', n = x => Number(x.replace(/[ \u00a0\u202f]/g, '').replace(',', '.')), out = [];
+  const re = new RegExp(`^\\s*(\\p{L}[^|\\n:\\d]{1,40}?)\\s*[|:]?\\s*(${N})\\s*([^|\\n\\d]{0,12}(?:mm3|mm³|10\\^\\d)?[^|\\n\\d]{0,4}?)\\s*[|(]*\\s*(?:(?:normale?s?|réf[^\\d|]{0,12}|N)\\s*:?\\s*)?((?:moins de|inférieure? à|<)\\s*(${N})|(?:plus de|supérieure? à|>)\\s*(${N})|(${N})\\s*(?:à|-|–)\\s*(${N}))`, 'iu');
+  for (const l of String(texte).split('\n')) {
+    if (l.length > 200) continue; const m = re.exec(l); if (!m) continue;
+    const v = n(m[2]), bas = m[6] ? n(m[6]) : m[7] ? n(m[7]) : -Infinity, haut = m[5] ? n(m[5]) : m[8] ? n(m[8]) : Infinity; if (bas > haut) continue;
+    out.push({ nom: m[1].trim(), valeur: `${m[2]} ${m[3].trim()}`.trim(), etat: v < bas ? 'en dessous' : v > haut ? 'au-dessus' : 'normale', repere: m[4].trim() });
+  }
+  return out;
+}
+const enMots = x => `${x.nom} : ${x.valeur}, ${x.etat === 'normale' ? 'dans les valeurs normales' : `${x.etat} des valeurs normales`} (${x.repere})`;
+// Ce que le code a vérifié lui-même, donné au cerveau comme sûr et montré à la fin.
+export function controles(texte, sorte) {
+  if (sorte === 'un bulletin d’analyses de santé') return valeursDe(texte).map(enMots);
+  const c = verifierComptes(texte, sorte); return c ? [c] : [];
+}
 // La fiche en texte. serree : sans les listes longues (en tête d'une explication qui les donnera).
 export function texteFiche({ sorte, champs }, { serree = false, lieux = true } = {}) {
-  const l = champs.filter(c => !serree || !c.liste), ou = c => lieux && c.lieu ? ` (${c.lieu})` : '';
+  const l = champs.filter(c => !serree || !c.liste || c.garde), ou = c => lieux && c.lieu ? ` (${c.lieu})` : '';
   return [...(sorte ? [`**Type de document** : ${sorte.replace(/^une? /, '')}`] : []), ...l.map(c => c.liste ? `**${c.nom}**${ou(c)} :\n${c.valeur.map(x => `  - ${x}`).join('\n')}` : `**${c.nom}** : ${c.valeur}${ou(c)}`)].map(x => `- ${x}`).join('\n');
 }

@@ -123,6 +123,14 @@ test('Une vraie réponse n’est jamais remplacée ; sa mise en page à lui pass
 test('Un papier de santé : Léo explique, et rappelle qu’il n’est pas soignant ; « à vérifier » reste s’il y a un doute', async () => {
   ollama = () => ({ ecrit: { document: 'Un bilan de sang.', points: [{ aspect: 'Hémoglobine', explication: 'Elle est à 10,4 g/dL, sous les valeurs de référence (12 à 16).', passage: 1 }], verifier: 'Le cholestérol est au-dessus de 2,00.' } });
   const r = await demander('analyses.pdf'); assert.match(r.texte, /seul un soignant peut dire/); assert.match(r.texte, /\*\*À vérifier\*\* : Le cholestérol/); assert.match(appels[0].dit, /Ne dis jamais quelle maladie/);
+  assert.match(appels[0].dit, /Calculs exacts faits par Léo :\n- Hémoglobine : 10,4 g\/dL, en dessous des valeurs normales \(12 à 16\)/); assert.match(r.texte, /\*\*Hors des valeurs normales\*\* \(page 1\) :\n {2}- Hémoglobine[^\n]*\n {2}- Cholestérol total : 2,35 g\/L, au-dessus des valeurs normales \(moins de 2,00\)\n/);
+  assert.deepEqual(F.valeursDe('Glycémie : 0,92 g/L (0,70 à 1,10)\nGlobules blancs | 6 200 /mm3 | 4 000 à 10 000\nLe 3 mars 2024 à 7 h').map(x => x.etat), ['normale', 'normale']);
+  ollama = () => ({ ecrit: POINTS }); assert.match((await demander('bulletin-paie.pdf')).texte, /Le compte n’y est pas : le salaire brut \(165 000\) moins les retenues \(11 000\) fait 154 000/);
+});
+
+test('Long document : une seule lecture, du début à la fin, dans la limite du petit cerveau', async () => {
+  ollama = () => ({ ecrit: POINTS }); const r = await demander('guide-long.pdf'); assert.equal(appels.length, 1); assert.ok(appels[0].dit.length < 12_000);
+  assert.match(appels[0].dit, /Des titres du document :\nChapitre 1 /); assert.match(appels[0].dit, /Chapitre 120 /); assert.match(r.texte, /j’ai lu les pages 1, [^\n]*1[01]\d/);
 });
 
 test('Quelles demandes parlent de tout le document', () => {
