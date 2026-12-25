@@ -126,6 +126,10 @@ test('Une vraie réponse n’est jamais remplacée ; sa mise en page à lui pass
   ollama = () => ({ ecrit: '        '.repeat(80) }); assert.equal((await demander('attestation-scan.pdf')).fiche, true, 'il n’écrit que des espaces : arrêté tout de suite');
 });
 
+test('Une facture collée dans un règlement ne fait pas du règlement une facture', async () => {
+  ollama = () => ({ ecrit: POINTS }); const r = await demander('reglement.docx'); assert.doesNotMatch(r.texte, /: facture|Garage du Centre/); assert.match(appels[0].dit, /Garage du Centre/);
+});
+
 test('Un papier de santé : Léo explique, et rappelle qu’il n’est pas soignant ; « à vérifier » reste s’il y a un doute', async () => {
   ollama = () => ({ ecrit: { document: 'Un bilan de sang.', points: [{ aspect: 'Hémoglobine', explication: 'Elle est à 10,4 g/dL, sous les valeurs de référence (12 à 16).', passage: 1 }], verifier: 'Le cholestérol est au-dessus de 2,00.' } });
   const r = await demander('analyses.pdf'); assert.match(r.texte, /seul un soignant peut dire/); assert.match(r.texte, /\*\*À vérifier\*\* : Le cholestérol/); assert.match(appels[0].dit, /Ne dis jamais quelle maladie/);
