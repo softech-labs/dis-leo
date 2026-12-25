@@ -126,6 +126,7 @@ function ouvrirFlux(req, res, u, flux) {
 export const MAX_FLUX_DISCUSSION = 3;
 export const PING_MS = 15_000;
 export const DUREE_MAX_DISCUSSION_MS = 5 * 60_000;
+export const DUREE_PATIENTE_MS = 11 * 60_000; // un document gardé sur le PC (ia.mjs, FLUX_PATIENT)
 const evenement = (nom, v) => `event: ${nom}\ndata: ${JSON.stringify(v)}\n\n`;
 // Les arguments de repondre pour /api/discuter et /api/discuter/flux (une seule copie).
 export const argsDiscuter = b => [String(b?.message || '').slice(0, 8000), { session: b?.session, pieces: b?.pieces, nouvelle: !!b && 'session' in b && !b.session, carteVisee: idCarte(b?.carte) }];
@@ -152,8 +153,8 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
   };
   flux.add(suivi);
   const ping = setInterval(() => ecrire(': ping\n\n'), PING_MS); ping.unref?.();
-  const limite = setTimeout(() => { ecrire(evenement('erreur', { erreur: 'La réponse a pris trop de temps. Réessaie.' })); suivi.arreter(); }, duree);
-  limite.unref?.();
+  const trop = () => { ecrire(evenement('erreur', { erreur: 'La réponse a pris trop de temps. Réessaie.' })); suivi.arreter(); };
+  let limite = setTimeout(trop, duree); limite.unref?.();
   res.on('close', () => suivi.arreter());
   ecrire(': bonjour\n\n'); // en-têtes envoyés tout de suite
   let texteEnvoye = false;
@@ -162,6 +163,7 @@ async function discuterEnFlux(req, res, flux, { duree = DUREE_MAX_DISCUSSION_MS 
     surEtape: e => ecrire(evenement('etape', e)),
     surMorceau: t => { texteEnvoye = true; ecrire(evenement('morceau', { texte: t })); },
     surDossier: d => ecrire(evenement('dossier', d)),
+    surPatience: () => { if (!flux.has(suivi) || duree >= DUREE_PATIENTE_MS) return; clearTimeout(limite); limite = setTimeout(trop, DUREE_PATIENTE_MS); limite.unref?.(); },
     surEfface: () => { texteEnvoye = false; ecrire(evenement('efface', {})); },
   };
   try {
@@ -356,7 +358,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         } else if (!R.basculer(idRoutine, action === 'reprendre')) return json(404, { erreur: 'Routine introuvable.' });
         return json(200, { ok: true, ...T.toutes() });
       }
-      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix|ollama)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');

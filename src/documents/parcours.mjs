@@ -13,9 +13,10 @@ import { etape, estArret } from '../flux.mjs';
 import { veutPlusSimple } from '../reflexion.mjs';
 import { estCommandeSure } from '../routeur.mjs';
 import { estActualite } from '../actualite.mjs';
+import { REESSAYER } from '../cerveau-pc.mjs';
 
 const DUREE = 24 * 3600e3; // un document reste « ouvert » une journée dans sa discussion
-const RESUME = 'Résume ce document', SUITE = 'Lis la suite du document', FERMER = 'Ferme le document';
+const RESUME = 'Résume ce document', SUITE = 'Lis la suite du document', FERMER = 'Ferme le document', ENCORE = new RegExp(`^${REESSAYER}[.!]*$`, 'i');
 // « document a1b2c3 : oui, en ligne » : le code lie ton oui à LA question posée (un vieux bouton resté à l'écran ne compte pas).
 const ACCORD = /^document ([a-z0-9]{6}) : (oui, en ligne|non, garde-le sur mon PC)$/i, YEUX = /^installer le cerveau qui voit$/i;
 const OUI = /^\s*(?:oui|ok|okay|d.accord|vas[- ]y|envoie(?:[- ]le)?)\s*[.!]*\s*$/i, NON = /^\s*(?:non|non merci|pas en ligne|garde[- ]le)\s*[.!]*\s*$/i;
@@ -144,6 +145,8 @@ export async function traiter(message, { jointes = [], id, S, sansCartes = false
     const oui = bouton ? /^oui/i.test(bouton[2]) : attend && dernier?.prive && NON.test(t) ? false : null;
     if (oui === true) return lancer({ refs: e.refs, question: e.attente.question, avant: e.attente.avant, id, S, deps, accord: { sorte: e.attente.sorte || 'texte', services: e.attente.services || [] } });
     if (oui === false) return e.sansPc ? garderSurPc(id, S, e) : lancer({ refs: e.refs, question: e.attente.question, avant: e.attente.avant, id, S, deps, accord: 'pc' });
+    // « Réessaie avec mon PC » : la même question, sans rien envoyer en ligne (même si tu avais dit oui avant).
+    if (ENCORE.test(t)) return lancer({ refs: e.refs, question: e.attente?.question ?? e.question ?? '', avant: e.attente?.avant || '', id, S, deps, reessaie: true });
     if (new RegExp(`^${SUITE}[.!]*$`, 'i').test(t) || /^(?:lis|continue)(?: la)? suite[.!]*$/i.test(t) && dernier?.prive) return lancer({ refs: e.refs, question: e.question || '', id, S, deps });
     if (veutPlusSimple(t) && dernier?.prive) return lancer({ refs: e.refs, question: `${e.question || RESUME} (réponds comme à un enfant de 5 ans, avec des mots très simples)`, id, S, deps });
     if (new RegExp(`^${RESUME}[.!]*$`, 'i').test(t)) return lancer({ refs: e.refs, question: RESUME, id, S, deps });
@@ -216,7 +219,7 @@ async function lireDuPc(f, { id, S, deps, force = false, doux = false }) {
   return { ...r, texte: `J’ai pris « ${l[0].nom} » (${joliLieu(l[0].chemin)}).\n\n${r.texte}` };
 }
 
-async function lancer({ refs, question, avant = '', id, S, deps, accord = null }) {
+async function lancer({ refs, question, avant = '', id, S, deps, accord = null, reessaie = false }) {
   const vieux = id ? S.conversation(id).document : null, accords = { ...(vieux?.accords || {}) }, dits = new Set(vieux?.dits || []);
   // Un accord dit pour quel genre de contenu (texte ou image) et chez quels services : un service de plus, et Léo redemande.
   if (accord) for (const r of refs) if (r.cle) accords[r.cle] = accord === 'pc' ? { pc: true } : { ...(accords[r.cle]?.pc ? {} : accords[r.cle]), [accord.sorte]: accord.services };
@@ -224,7 +227,7 @@ async function lancer({ refs, question, avant = '', id, S, deps, accord = null }
   // Un fichier du PC : le droit de le lire est revérifié à chaque fois (les fichiers joints sont dans le dossier de Léo).
   const F = deps.fichiers || await import('../fichiers.mjs');
   for (const r of refs) if (!r.id) { try { F.autorise(r.chemin); } catch (e) { clore(); return { texte: `Je ne peux plus lire « ${r.nom} » : ${e.message}`, humeur: 'desole' }; } }
-  const r = await (deps.repondre || repondreDocuments)({ refs, question, avant, accord: d => accords[d.cle] || null, dejaDit: d => dits.has(d.cle), ...(deps.ia || {}) });
+  const r = await (deps.repondre || repondreDocuments)({ refs, question, avant, reessaie, accord: d => accords[d.cle] || null, dejaDit: d => dits.has(d.cle), ...(deps.ia || {}) });
   const { documents = [], attente, ...reste } = r; for (const k of ['demandeAccord', 'suite', 'sansPc']) delete reste[k];
   if (!documents.length) clore();
   const neufs = refs.slice(0, 5).map(x => { const d = documents.find(y => y.chemin === x.chemin); return { chemin: x.chemin, nom: x.nom, ...(x.id ? { id: x.id } : {}), ...(d ? { cle: d.cle } : {}) }; }).filter(x => x.cle);
@@ -238,7 +241,7 @@ async function lancer({ refs, question, avant = '', id, S, deps, accord = null }
 // « Non, garde-le sur mon PC », et le PC n'a rien pour répondre : rien ne part, et Léo dit quoi faire.
 function garderSurPc(id, S, e) {
   S.majConversation(id, { document: { ...e, accords: { ...e.accords, ...Object.fromEntries(e.refs.map(r => [r.cle, { pc: true }])) }, attente: null, demandeAccord: false } });
-  return { texte: 'D’accord, rien ne part en ligne. Pour te répondre sur ton PC, il me faut un cerveau allumé ici : dis « démarre Ollama », puis repose ta question.', humeur: 'content', prive: true, choix: ['Quel cerveau brancher ?'] };
+  return { texte: 'D’accord, rien ne part en ligne. Pour te répondre sur ton PC, il me faut un cerveau prêt ici : ouvre Ollama avec un modèle, puis appuie sur « Réessaie avec mon PC ».', humeur: 'content', prive: true, choix: [REESSAYER, 'Quel cerveau brancher ?'] };
 }
 
 // « Installer Qwen3.5 4B » : une carte de l'Équipement, comme les autres. Rien ne se télécharge sans ton oui sur la carte.

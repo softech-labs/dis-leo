@@ -1,0 +1,28 @@
+{
+  "seance": 29,
+  "date": "2026-12-24",
+  "sujet": "Répondre sur un document avec le cerveau du PC : l'attendre, l'ouvrir s'il est fermé, et dire ce qui se passe",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Avant de dire « aucun cerveau n'est allumé », regarder vraiment : un « fermé » gardé en mémoire n'est pas une preuve.",
+        "Distinguer fermé, occupé, sans modèle et absent : chaque cas a sa phrase et son remède.",
+        "Pour un document, proposer « Réessaie avec mon PC » avant l'envoi en ligne."
+      ],
+      "piege": "Prendre un cerveau lent pour un cerveau éteint : sur un PC sans grosse carte graphique, Ollama met parfois plusieurs secondes à répondre.",
+      "exemple": "Ollama est installé mais fermé. Léo l'ouvre, répond, et ajoute : « Ollama était fermé : je l'ai ouvert sur ton PC pour te répondre. »"
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Ouvrir seulement l'Ollama déjà installé, par son chemin complet, jamais un programme du dossier courant.",
+        "Dans le doute sur l'endroit où tourne un modèle, ne pas lui donner le document."
+      ],
+      "piege": "Croire qu'un modèle vu dans Ollama est forcément sur le PC : un modèle « cloud » travaille en ligne.",
+      "exemple": "Ollama ne dit pas où tourne le modèle : Léo dit qu'il est occupé et propose de réessayer, rien ne part."
+    }
+  ]
+}

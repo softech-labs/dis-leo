@@ -8,6 +8,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      ollama:
+        description: Seulement l'essai avec le vrai Ollama (Windows, environ 10 minutes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +24,7 @@ concurrency:
 jobs:
   tests:
     name: ${{ matrix.os }} · Node ${{ matrix.node }}
+    if: inputs.ollama != true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -359,7 +365,7 @@ jobs:
   commande-unix:
     name: install.sh · macOS
     needs: changements
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changements.outputs.mac == 'true') }}
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && inputs.ollama != true) || needs.changements.outputs.mac == 'true') }}
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
@@ -388,3 +394,56 @@ jobs:
           if [ ! -f "$tmp/maison/.disleo/temoin-ci.txt" ]; then echo 'la désinstallation a supprimé les données de Léo !'; exit 1; fi
           rm -rf "$tmp"
           echo 'Commande install.sh : OK'
+
+  # À la main seulement : le vrai Ollama, installé puis fermé, avec le petit modèle conseillé. Rien ne quitte la machine de GitHub.
+  ollama:
+    name: Vrai Ollama · Windows
+    if: inputs.ollama == true
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Installer Ollama (installateur officiel) et qwen3:4b
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+          $f = Join-Path $env:RUNNER_TEMP 'OllamaSetup.exe'
+          curl.exe -fsSL --retry 3 -o $f https://ollama.com/download/OllamaSetup.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Telechargement en echec.' }
+          $s = Get-AuthenticodeSignature $f
+          if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'Ollama') { throw "Signature : $($s.Status) $($s.SignerCertificate.Subject)" }
+          # Pas de -Wait : il attendrait aussi l appli Ollama, que l installateur ouvre a la fin.
+          $p = Start-Process $f -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'Installateur bloque.' }
+          $o = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+          # L installateur ouvre l appli : on attend qu elle reponde avant de telecharger le modele.
+          $pret = $false
+          for ($i = 1; $i -le 90 -and -not $pret; $i++) { Start-Sleep 1; try { $pret = (Invoke-WebRequest 'http://127.0.0.1:11434/api/version' -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch {} }
+          Write-Host "Ollama repond apres $i s : $pret"
+          $ErrorActionPreference = 'Continue'
+          if (-not $pret) { $s = Start-Process $o -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Start-Sleep 10 }
+          cmd /c "`"$o`" pull qwen3:4b >nul 2>&1"
+          cmd /c "`"$o`" list 2>&1"
+          exit $LASTEXITCODE
+      - name: Ollama ferme, la page de Leo s'ouvre
+        shell: powershell
+        run: |
+          Get-Process 'ollama app', 'ollama', 'llama-server' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          node scripts/essai-ollama.mjs --page
+      - name: Ollama ferme, une question sur un document
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          Get-Process 'ollama app', 'ollama', 'llama-server' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          node scripts/essai-ollama.mjs
+      - name: Journaux d'Ollama
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          Get-Process | Where-Object { $_.Name -match 'ollama|llama' } | Format-Table Name, Id, StartTime
+          foreach ($f in Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Ollama\*.log')) { Write-Host "=== $($f.Name)"; Get-Content $f -Tail 40 }
