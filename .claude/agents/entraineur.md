@@ -17,7 +17,7 @@ Tu es l'entraîneur de Léo. Tu ne crois qu'à la mesure : les mêmes questions,
 
 ## L'entraînement permanent
 Léo s'entraîne chaque nuit sur GitHub (`.github/workflows/entrainement-nuit.yml`) : le vrai Léo sous Windows avec Ollama, des personnes et des papiers inventés, nouveaux à chaque fois. À chaque fusion dans `main`, la partie rapide (sans cerveau) repasse aussi.
-- Lire le dernier rapport : page Actions › « Entraînement de Léo », ou `gh run download --name rapport-de-nuit --dir /tmp/nuit` puis `/tmp/nuit/rapport.md`.
+- Lire le dernier rapport : page Actions › « Entraînement de Léo », ou `npm run dernier-rapport` (il le reprend dans le journal de GitHub, sans rien télécharger d'autre).
 - Prends **une seule** proposition, la première de « Optimisations proposées ». Vérifie d'abord la cause dans le code : le rapport la devine à partir des ratés. Une PR à la fois, avec la même mesure avant et après.
 - « Abîmé » dans « Depuis la fois d'avant » passe avant tout : une fusion récente a cassé quelque chose.
 - Un papier à la main : `npm run documents -- --nombre 40` (lecture), `--vrai` (explications, avec Ollama).

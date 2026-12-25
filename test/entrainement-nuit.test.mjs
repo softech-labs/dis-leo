@@ -100,3 +100,7 @@ test('l’entraînement de nuit lit seulement : aucun secret, aucune écriture d
   assert.doesNotMatch(y, /secrets\.|:\s*write\b|git push|pull_request/); assert.match(y, /schedule:/); assert.match(y, /contents: read/);
   for (const [, v] of y.matchAll(/uses: \S+@(\S+)/g)) assert.match(v, /^[0-9a-f]{40}$/);
 });
+test('le dernier rapport se relit dans le journal de GitHub', async () => {
+  const { extraire } = await import('../eval/nuit/dernier.mjs'), h = '2026-12-26T01:30:00.1234567Z ';
+  assert.equal(extraire([`${h}echo '===RAPPORT'`, `${h}===RAPPORT`, `${h}# Titre`, `${h}`, `${h}- un`, `${h}===FIN`, `${h}suite`].join('\r\n')), '# Titre\n\n- un'); assert.equal(extraire('rien'), null);
+});
