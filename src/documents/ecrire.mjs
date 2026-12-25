@@ -98,7 +98,7 @@ export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, s
     raison ??= !fin ? 'coupe' : fin.done_reason === 'length' ? 'trop-long' : null;
   } catch (e) {
     if (signal?.aborted) throw signal.reason ?? e;
-    if (!raison && !mots && !/^(?:AbortError|TimeoutError)$/.test(e?.name) && Date.now() - debut < 2000) return null; // rien au bout du fil : le chemin habituel essaie
+    if (!raison && !mots && !/^(?:AbortError|TimeoutError)$/.test(e?.name) && e?.cause?.code !== 'UND_ERR_HEADERS_TIMEOUT' && Date.now() - debut < 2000) return null; // rien au bout du fil : le chemin habituel essaie
     raison ??= e?.cause?.code === 'UND_ERR_HEADERS_TIMEOUT' ? 'aucun-mot' : `erreur ${e?.cause?.code || e?.name || ''}`.trim();
   } finally { clearTimeout(minuteur); signal?.removeEventListener('abort', arreter); try { ctrl.abort(); } catch { /* fini */ } }
   return rendre();
