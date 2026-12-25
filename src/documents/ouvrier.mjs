@@ -50,7 +50,7 @@ async function lire({ chemin, nom }) {
     if (zip) { for (const n of zip.noms) zip.verifier(n); }
     return (await import('./tableur.mjs')).lireTableur(b);
   }
-  if (['doc', 'ppt', 'odf', 'epub', 'rtf', 'html'].includes(quoi)) { const A = await import('./autres.mjs'); return { doc: () => A.lireVieuxWord(b), ppt: () => A.lireVieuxPowerPoint(b), odf: () => A.lireOdf(zip), epub: () => A.lireEpub(zip), rtf: () => A.lireRtf(b), html: async () => A.lireHtml((await import('./texte.mjs')).decoderTexte(b)) }[quoi](); }
+  if (['doc', 'ppt', 'odf', 'epub', 'rtf', 'html'].includes(quoi)) { const A = await import('./autres.mjs'); return { doc: () => A.lireVieuxWord(b), ppt: () => A.lireVieuxPowerPoint(b), odf: () => A.lireOdf(zip), epub: () => A.lireEpub(zip), rtf: () => A.lireRtf(b), html: async () => { const T = await import('./texte.mjs'), d = A.lireHtml(T.decoderTexte(b)); return d.unites.some(u => u.paragraphes.some(p => p.texte.length > 60)) ? d : T.lireTexte(b); } }[quoi](); }
   if (quoi === 'csv') return (await import('./tableur.mjs')).lireCsv((await import('./texte.mjs')).decoderTexte(b), nom);
   if (quoi === 'image') return { format: 'image', total: 1, unites: [{ n: 1, lieu: 'l’image', titre: '', paragraphes: [] }], images: [{ nom: null, lieu: 'l’image', unite: 1 }], avertissements: [] };
   return (await import('./texte.mjs')).lireTexte(b);

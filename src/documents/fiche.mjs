@@ -7,30 +7,33 @@ const court = (t, n = 160) => { t = String(t || '').replace(/\s+/g, ' ').trim();
 // Seulement ce qui ne peut pas être autre chose. Un nom ou un chiffre n'est jamais « corrigé ».
 export function nettoyerLu(texte) {
   return String(texte || '').split('\n').map(l => {
-    let t = l.replace(/[‘`´]/g, '’').replace(/(?<=\p{L})'(?=\p{L})/gu, '’').trim();
-    t = t.replace(/(?<![\p{L}\d|!])(?:\|\||\|l|l\||I!|!l|I\||\|!|1!|lI|Il|li|I1)(?= (?:a|à|est|était|n|ne|nous|vous|se|s’|y|en|doit|peut|sera|sont|reste|faut|convient)(?![\p{L}]))/gu, 'Il'); // « || nous quitte », « I! est »
-    t = t.replace(/(?<![\p{L}])à(?= (?:travaillé|assuré|occupé|effectué|participé|exercé|réalisé|été|eu|fait preuve|obtenu|suivi|donné|reçu|signé|payé|rempli|quitté)(?![\p{L}]))/gu, 'a'); // « il à assuré »
+    let t = l.replace(/[‘`´]/g, '’').replace(/(?<=\p{L})'(?=\p{L})/gu, '’').replace(/(?:[._·…]\s?){4,}/g, ' … ').trim();
+    t = t.replace(/(?<![\p{L}\d|!])(?:\|\||\|l|l\||I!|!l|I\||\|!|lI|li)(?= (?:a|à|est|était|n|ne|nous|vous|se|s’|y|en|doit|peut|sera|reste|faut|convient)(?![\p{L}]))/gu, 'Il'); // « || nous quitte », « I! est »
+    t = t.replace(/(?<=(?:(?<![\p{L}])(?:il|elle|on|qui)|,) )à(?= (?:travaillé|assuré|occupé|effectué|participé|exercé|réalisé|été|obtenu|rempli|quitté)(?![\p{L}]))/giu, 'a'); // « il à assuré »
     t = t.replace(/(?<![\p{L}\d|])\|a(?= \p{Ll})/gu, 'la'); // « |a commande »
-    t = t.replace(/(\d) ?m[?°’'](?=\s*(?:[;:,.)]|$))/g, '$1 m²');
-    t = t.replace(/^(?:[“"”»~=_•·*+—–-]+\s*)(?=\p{L}+[ ’])/u, '- ');
+    if (!/(?<!\p{L})(?:eau|gaz|volume|litres?|consomm\p{L}+|m3|m³)(?!\p{L})/iu.test(t)) t = t.replace(/(\d) ?m[?°’'](?=\s*(?:[;:,.)]|$))/g, '$1 m²'); // jamais là où ce peut être des m³
+    t = t.replace(/^(?:[“"”»~=_•·*—–-]+\s*)(?=\p{L}+[ ’])/u, '- ');
     return t.replace(/\s{2,}/g, ' ');
-  }).filter(l => { // une ligne de taches et de traits : pas du texte
-    const s = l.replace(/\s/g, ''), bon = (s.match(/[\p{L}\d]/gu) || []).length;
-    return s.length && !(bon / s.length < .5 || (bon < 5 && s.length > 4 && bon / s.length < .7) || bon < 2 && s.length < 4 && !/\d/.test(s));
+  }).filter(l => { // une ligne de taches et de traits : pas du texte. Une ligne avec un vrai nombre, une note (« A+ ») : toujours gardée.
+    const s = l.replace(/[\s…]/g, ''), bon = (s.match(/[\p{L}\d]/gu) || []).length;
+    if (/\d{2,}|\d\s?(?:%|€|\$|F|m|kg|g|h|°)/.test(l) || /^\p{Lu}[+-]?$/u.test(s) || /^\d$/.test(s)) return true;
+    return s.length && !(bon / s.length < .5 || (bon < 5 && s.length > 4 && bon / s.length < .7) || bon < 2);
   }).join('\n');
 }
 
 // ---------- Quelle sorte de document ----------
+const TITRE = m => new RegExp(`(?:^|\\n)[^\\p{L}\\n]{0,6}(?:[^\\n:,.]{0,25} )?${m}[^\\n,.]{0,60}(?:\\n|$)`, 'u'); // sur une ligne courte, comme un titre
 const SORTES = [
-  ['une attestation de travail', /attestation de (?:travail|emploi|service)/], ['un certificat de travail', /certificat de travail/], ['une attestation', /(?:^|\n)[^\n]{0,30}attestation/], ['un certificat', /(?:^|\n)[^\n]{0,20}certificat/],
+  ['un CV', /curriculum vit|(?:exp[ée]riences? professionnelles?)[\s\S]*(?:formation|comp[ée]tences)|(?:formation|comp[ée]tences)[\s\S]*exp[ée]riences? professionnelles?/], ['une lettre', /(?:madame|monsieur|bonjour)[^\n]{0,30},[\s\S]*(?:agr[ée]er|cordialement|salutations)/],
+  ['une attestation de travail', TITRE('attestation de (?:travail|emploi|service)')], ['un certificat de travail', TITRE('certificat de travail')], ['une attestation', TITRE('attestation')], ['un certificat', TITRE('certificat (?:de|d)')],
   ['un bulletin de paie', /bulletin de (?:paie|paye|salaire)|fiche de paie|net [àa] payer[\s\S]*(?:cotisation|salaire)|salaire (?:de base|brut)[\s\S]*net/],
   ['un bulletin scolaire', /bulletin (?:scolaire|de notes|trimestriel|du \S+ (?:trimestre|semestre))|relev[ée] de notes|moyenne g[ée]n[ée]rale[\s\S]*(?:classe|[ée]l[èe]ve)|(?:classe|[ée]l[èe]ve)[\s\S]*moyenne g[ée]n[ée]rale/],
   ['un bulletin d’analyses de santé', /(?:analyses?|bilan|examens?) (?:m[ée]dicale?s?|biologiques?|sanguine?s?|de sang|de laboratoire)|laboratoire[\s\S]*(?:h[ée]moglobine|glyc[ée]mie|valeurs? (?:de r[ée]f[ée]rence|usuelles?))|bulletin de sant[ée]/],
   ['un bulletin météo', /bulletin m[ée]t[ée]o|pr[ée]visions? m[ée]t[ée]o|m[ée]t[ée]o[\s\S]*(?:averses|temp[ée]rature|vent)/], ['une ordonnance', /(?:^|\n)[^\n]{0,20}ordonnance/],
-  ['une facture', /(?:^|\n)[^\n]{0,30}facture/], ['un devis', /(?:^|\n)[^\n]{0,30}devis/], ['une quittance', /(?:^|\n)[^\n]{0,20}quittance/], ['un reçu', /(?:^|\n)[^\n]{0,15}re[çc]u(?! par)/],
+  ['une facture', TITRE('facture')], ['un devis', TITRE('devis')], ['une quittance', TITRE('quittance')], ['un reçu', TITRE('re[çc]u (?:de|n|pour)')],
   ['un contrat de location', /contrat de (?:location|bail)|(?:^|\n)\s*bail/], ['un contrat de travail', /contrat de travail(?![\s\S]{0,40}attest)/], ['un contrat', /(?:^|\n)[^\n]{0,20}contrat/],
-  ['un règlement', /(?:^|\n)[^\n]{0,20}r[èe]glement (?:int[ée]rieur|du|de)/], ['un compte rendu de réunion', /compte[- ]rendu|proc[èe]s[- ]verbal|(?:^|\n)r[ée]union du/], ['un CV', /curriculum vit|(?:exp[ée]riences? professionnelles?)[\s\S]*(?:formation|comp[ée]tences)/],
-  ['un relevé de compte', /relev[ée] (?:de compte|bancaire)/], ['une lettre', /(?:madame|monsieur)\s*,[\s\S]*(?:veuillez agr[ée]er|cordialement|salutations)/],
+  ['un règlement', /(?:^|\n)[^\n]{0,20}r[èe]glement (?:int[ée]rieur|du|de)/], ['un compte rendu de réunion', /compte[- ]rendu|proc[èe]s[- ]verbal|(?:^|\n)r[ée]union du/],
+  ['un relevé de compte', /relev[ée] (?:de compte|bancaire)/],
 ];
 export const sorteDe = texte => { const t = String(texte || '').slice(0, 6000).toLowerCase().replace(/’/g, '\''), tete = t.slice(0, 500); return (SORTES.find(([, r]) => r.test(tete)) || SORTES.find(([, r]) => r.test(t)) || [null])[0]; };
 
@@ -47,9 +50,9 @@ export function ficheDe(blocs) {
   const chercher = r => r.exec(tout), sorte = sorteDe(tout);
   const RE = (s, f = 'u') => new RegExp(s.replace(/ /g, '\\s+'), f);
   // Qui : la personne dont parle le papier, puis celle qui signe.
-  let m = chercher(RE(`(?:atteste|certifie|d[ée]clare|reconna[iî]t)[^.]{0,60}?(?:que|qu’|qu') ?(${CIVIL} ${NOM})`)) || chercher(RE(`(?:atteste|certifie)[^.]{0,40}?que (${NOM})`)) || chercher(/(?:^|\n)\s*(?:Client|Élève|Eleve|Patiente?|Salariée?|Employée?|Nom(?: et prénoms?)?|Destinataire|Locataire|Bénéficiaire)\s*:\s*([^\n]{3,80})/iu);
+  let m = chercher(RE(`(?:atteste|certifie|d[ée]clare|reconna[iî]t)[^.]{0,60}?(?:que|qu’|qu') ?(${CIVIL} ${NOM})`)) || chercher(RE(`(?:atteste|certifie)[^.]{0,40}?que (${NOM})`)) || chercher(/(?:^|\n)\s*(?:Client|Élève|Eleve|Patiente?|Salariée?|Employée?|Nom(?: et prénoms?)?|Destinataire|Locataire|Bénéficiaire)[ \t]*:[ \t]*([^\n]{3,80})/iu);
   if (m) poser('Personne', nomPropre(m[1]), m.index);
-  m = chercher(RE(`(?:en qualité de|en tant que|au poste de|occup[ée][^.]{0,20} (?:le poste|la fonction) de|(?:Poste|Fonction|Emploi) ?:) ?([^.,;]{3,110}?)(?=[.,;]|\\s(?:du|depuis|à compter|au sein|dans)\\s|$)`, 'imu')); if (m) poser('Poste', m[1], m.index);
+  m = chercher(RE(`(?:en qualité de|au poste de|occup[ée][^.]{0,20} (?:le poste|la fonction) de|(?:Poste|Fonction|Emploi) ?:) ?([^.,;]{3,110}?)(?=[.,;]|\\s(?:du \\d|depuis|à compter|au sein)|$)`, 'imu')); if (m) poser('Poste', m[1], m.index);
   m = chercher(RE(`(?:du|de) (${DATE}) (?:au|à|jusqu.au) (${DATE}|ce jour|aujourd.hui)`, 'iu')); if (m) poser('Période', `du ${m[1]} au ${m[2]}`, m.index);
   else if ((m = chercher(RE(`(?:depuis le|à compter du|à partir du) (${DATE})`, 'iu')))) poser('Depuis', `le ${m[1]}`, m.index);
   m = chercher(RE(`(?:missions?|t[âa]ches|responsabilit[ée]s|fonctions)[^\\n:]{0,60}:`, 'iu'));
@@ -58,11 +61,21 @@ export function ficheDe(blocs) {
   const lignes = []; let p = 0; for (const x of tout.split('\n')) { lignes.push([x, p]); p += x.length + 1; }
   const sous = lignes.filter(([x]) => ARGENT.test(x) && x.length < 200), total = sous.filter(([x]) => /total|net [àa] payer|[àa] payer|loyer|montant|co[ûu]te|prix/i.test(x));
   const l = (total.length ? total : sous).slice(0, 3); if (l.length) poser(l.length > 1 ? 'Montants' : 'Montant', l.length > 1 ? l.map(([x]) => court(x.replace(/^[-•]\s*/, ''), 120)) : l[0][0].replace(/^[-•]\s*/, ''), l[0][1], l.length > 1 ? { liste: true } : {});
-  const faire = lignes.filter(([x]) => !x.includes('|') && /date limite|à payer (?:avant|le)|avant le \d|au plus tard|[àa] faire|(?:doit|devez|devra|merci de|pri[èe]re de|veuillez) (?!agr[ée]er)/i.test(x) && x.trim().length > 12).slice(0, 3);
-  if (faire.length) poser('À faire', faire.length > 1 ? faire.map(([x]) => court(x.replace(/^[-•]\s*/, ''), 150)) : faire[0][0], faire[0][1], faire.length > 1 ? { liste: true } : {});
+  const faire = lignes.filter(([x]) => !x.includes('|') && /date limite|à payer (?:avant|le)|avant le \d|au plus tard|[àa] faire|(?:doit|devez|devra|merci de|pri[èe]re de|veuillez) (?!agr[ée]er|trouver|recevoir|accepter|croire)/i.test(x) && x.trim().length > 12).slice(0, 3);
+  const sansTete = x => court(x.replace(/^[-•]\s*/, '').replace(/^[àa] faire\s*:\s*/i, ''), 160);
+  if (faire.length) poser('À faire', faire.length > 1 ? faire.map(([x]) => sansTete(x)) : sansTete(faire[0][0]), faire[0][1], faire.length > 1 ? { liste: true } : {});
   m = chercher(RE(`Fait à ([\\p{L}' ’-]{2,40}?)[,.]? le (${DATE})`, 'iu')); if (m) poser('Fait', `à ${m[1]}, le ${m[2]}`, m.index);
   m = chercher(RE(`(?:Je )?soussignée?,? ((?:${CIVIL} )?${NOM})(?:, ([^,.;]{3,90}))?`, 'u')); if (m) poser('Signé par', `${nomPropre(m[1])}${m[2] ? `, ${court(m[2], 90)}` : ''}`, m.index);
   return { sorte, champs };
+}
+// Les additions d'un bulletin de paie ou d'une facture, refaites par le code : une phrase si le compte n'y est pas, sinon null.
+export function verifierComptes(texte, sorte) {
+  const v = r => { const m = new RegExp(`(?:^|\\n)[^\\n]{0,25}${r}[^\\n\\d]{0,40}(\\d{1,3}(?:[ \\u00a0\\u202f.]\\d{3})+|\\d+)(?:,(\\d{1,2}))?`, 'iu').exec(texte); return m ? [Number(m[1].replace(/\D/g, '')) + Number(`0.${m[2] || 0}`), `${m[1]}${m[2] ? ',' + m[2] : ''}`] : null; };
+  const [a, b, c, signe, mots] = sorte === 'un bulletin de paie' ? [v('(?:salaire|total) brut'), v('total des (?:retenues|cotisations)'), v('net [àa] payer'), -1, ['le salaire brut', 'moins les retenues', 'le net à payer']]
+    : sorte === 'une facture' ? [v('total (?:ht|hors taxes?)'), v('(?:total )?tva(?: [\\d,.]+ ?%)?'), v('total (?:ttc|[àa] payer)'), 1, ['le total hors taxes', 'plus la TVA', 'le total']] : [];
+  if (!a || !b || !c || Math.abs(a[0] + signe * b[0] - c[0]) < 1) return null;
+  const juste = Math.round((a[0] + signe * b[0]) * 100) / 100, dire = n => String(n).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `Le compte n’y est pas : ${mots[0]} (${a[1]}) ${mots[1]} (${b[1]}) fait ${dire(juste)}, mais ${mots[2]} écrit est ${c[1]}. Demande une explication.`;
 }
 // La fiche en texte. serree : sans les listes longues (en tête d'une explication qui les donnera).
 export function texteFiche({ sorte, champs }, { serree = false, lieux = true } = {}) {

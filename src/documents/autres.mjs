@@ -71,7 +71,7 @@ export function lignesHtml(html) {
     if (m[3] !== undefined) { t += lettres(m[3]).replace(/\s+/g, ' '); continue; }
     const b = m[2].toLowerCase(), ferme = !!m[1];
     if (/^h[1-6]$/.test(b)) { poser(); titre = !ferme; } else if (b === 'br') t += '\n';
-    else if (/^t[dh]$/.test(b)) { cellule = !ferme; if (ferme) t += ' | '; } else if (b === 'li') { poser(); if (!ferme) t = '- '; }
+    else if (/^t[dh]$/.test(b)) { if (ferme || cellule) t += ' | '; cellule = !ferme; } else if (b === 'li') { poser(); if (!ferme) t = '- '; }
     else if (/^(?:p|div|section|article|header|footer|main|nav|aside|tr|table|ul|ol|dl|dt|dd|blockquote|pre|figure|figcaption|hr|body|form|fieldset)$/.test(b)) { if (/^(?:tr|table|body)$/.test(b)) cellule = false; poser(); }
   }
   cellule = false; poser(); return out.filter(x => x.texte !== '-');
@@ -102,7 +102,7 @@ export function lireRtf(b) {
       else if (c === 'bin') return enParties(out, { formatNom: 'RTF', avertissements: ['une image au milieu du fichier m’a arrêté'] });
       else dire({ rquote: '’', lquote: '‘', ldblquote: '“', rdblquote: '”', endash: '–', emdash: '–', bullet: '•' }[c] || '');
     } else if (m[4]) { if (m[4] === '*') muet = true; else dire({ '~': ' ', '_': '-', '\\': '\\', '{': '{', '}': '}' }[m[4]] || ''); }
-    else { const x = m[6]; if (passer) { const k = Math.min(passer, x.length); passer -= k; dire(x.slice(k)); } else dire(b.includes(0x80) || /[\x80-\xff]/.test(x) ? win.decode(Buffer.from(x, 'latin1')) : x); }
+    else { const x = m[6]; if (passer) { const k = Math.min(passer, x.length); passer -= k; dire(x.slice(k)); } else if (!muet) dire(/[\x80-\xff]/.test(x) ? win.decode(Buffer.from(x, 'latin1')) : x); }
   }
   poser(); return enParties(out, { formatNom: 'RTF' });
 }

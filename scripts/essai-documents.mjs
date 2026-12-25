@@ -21,7 +21,7 @@ const DEMANDES = {
 const dehors = [], appels = [], vrai = globalThis.fetch, s = t => (t / 1000).toFixed(1);
 globalThis.fetch = async (u, x) => {
   if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(String(u))) { dehors.push(String(u)); throw new TypeError('fetch failed'); }
-  if (!/\/api\/generate|\/chat\/completions/.test(String(u))) return vrai(u, x);
+  if (!/\/api\/(?:generate|chat)|\/chat\/completions/.test(String(u))) return vrai(u, x);
   const a = { quoi: String(u).split(':11434')[1], t0: Date.now(), brut: '' }; appels.push(a);
   let r; try { r = await vrai(u, x); } catch (e) { a.fin = Date.now(); a.erreur = `${e.name} ${e.message} ${e.cause?.code || ''}`; throw e; }
   a.statut = r.status; if (!r.body) return r;

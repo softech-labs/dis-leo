@@ -31,7 +31,7 @@ async function demander(nom, question = CLES, { modele = 'qwen3:4b', services = 
   appels = []; const vu = []; const r = await avecFlux({ surMorceau: t => vu.push(t), surEfface: () => vu.push('<EFFACE>') }, () => R.repondreDocuments({ refs: [{ chemin: join(DOCS, nom), nom }], question, cerveauDuPc: async () => ({ local: { ...LOCAL, modele }, souci: null, ouvert: false }), destinations: async () => services }));
   return { ...r, vu };
 }
-const POINTS = { document: 'Une attestation de travail de la Pépinière Les Trois Calaos.', points: [{ titre: 'Le poste', explication: 'Ibrahim Fouda Nkolo était responsable des serres. Il s’occupait aussi de l’arrosage.', passage: 1 }, { titre: 'Les dates', explication: 'Il a travaillé du 4 mars 2024 au 30 septembre 2026.', passage: 1 }, { titre: 'Son sérieux', explication: 'La directrice dit qu’il est ponctuel.', passage: 2 }], a_verifier: 'Rien.' };
+const POINTS = { document: 'Une attestation de travail de la Pépinière Les Trois Calaos.', points: [{ aspect: 'Le poste', explication: 'Ibrahim Fouda Nkolo était responsable des serres. Il s’occupait aussi de l’arrosage.', passage: 1 }, { aspect: 'Les dates', explication: 'Il a travaillé du 4 mars 2024 au 30 septembre 2026.', passage: 1 }, { aspect: 'Son sérieux', explication: 'La directrice dit qu’il est ponctuel.', passage: 2 }], verifier: 'Rien.' };
 
 test('Toutes les sortes de fichiers se lisent : vieux Word et PowerPoint, LibreOffice, RTF, EPUB, page web', async () => {
   for (const [n, sorte] of [['jardin.doc', 'Word'], ['jardin.odt', 'LibreOffice'], ['jardin.rtf', 'RTF'], ['jardin.epub', 'livre EPUB'], ['jardin.html', 'page web']]) {
@@ -57,7 +57,18 @@ test('La fiche : qui, poste, dates, missions, mot pour mot, avec la page ; les f
   assert.match(F.texteFiche(f), /\*\*Poste\*\* : Responsable des serres et de l’arrosage \(page 1\)/);
   assert.equal((await fiche('bulletin-paie.pdf')).sorte, 'un bulletin de paie'); assert.equal((await fiche('bulletin-scolaire.pdf')).sorte, 'un bulletin scolaire'); assert.equal((await fiche('analyses.pdf')).sorte, 'un bulletin d’analyses de santé');
   assert.equal((await fiche('meteo.txt')).sorte, 'un bulletin météo'); assert.equal((await fiche('contrat.pdf')).sorte, 'un contrat de location'); assert.equal((await fiche('article.docx')).sorte, null);
-  assert.equal(F.nettoyerLu('—*{0)5>]\n|| nous quitte, il à assuré un rendez-vous à 9 h.\n“l\'eau sur 40 m? ;\n1\nM. Ili Atangana'), 'Il nous quitte, il a assuré un rendez-vous à 9 h.\n- l’eau sur 40 m² ;\n1\nM. Ili Atangana');
+  assert.equal(F.nettoyerLu('—*{0)5>]\n|| nous quitte, il à assuré un rendez-vous à 9 h.\n“l\'aire sur 40 m? ;\n1\nM. Ili Atangana'), 'Il nous quitte, il a assuré un rendez-vous à 9 h.\n- l’aire sur 40 m² ;\n1\nM. Ili Atangana');
+});
+
+test('Nettoyage et fiche : aucun montant perdu, aucune fausse correction, aucun champ inventé', () => {
+  for (const l of ['Total à payer 125 000 F', '-5 %', '- 8 %', '-3 €', 'O+', 'A', '1', 'Consommation d’eau : 45 m? ;', 'Le bâtiment I1 est fermé', '+ frais de port 5 €', 'Il a droit à suivi médical']) assert.equal(F.nettoyerLu(l), l);
+  assert.equal(F.nettoyerLu('Loyer mensuel ........................ 450 €'), 'Loyer mensuel … 450 €'); assert.equal(F.nettoyerLu('~ | ° =\n»;:'), '');
+  const f = t => F.ficheDe([{ texte: t, lieu: 'page 1' }]), v = (t, n) => champ(f(t), n);
+  assert.equal(f('Madame,\nJ’ai bien reçu votre lettre du 3 mai. Veuillez trouver ci-joint le contrat.\nCordialement').sorte, 'une lettre'); assert.equal(v('Madame,\nVeuillez trouver ci-joint le contrat de Paul.', 'À faire'), undefined);
+  assert.equal(f('Compétences\nCertificat Scrum Master 2021\nExpérience professionnelle\nVendeur').sorte, 'un CV');
+  assert.equal(v('Elle travaille en qualité de Directrice du marketing du 1er mai 2024 au 2 juin 2025.', 'Poste'), 'Directrice du marketing'); assert.equal(v('En tant que locataire vous devez payer.', 'Poste'), undefined); assert.equal(v('Nom :\nPrénom : Jean', 'Personne'), undefined);
+  assert.match(F.verifierComptes('Salaire brut | 165 000 FCFA\nTotal des retenues | 11 000 FCFA\nNet à payer : 144 000 FCFA', 'un bulletin de paie'), /fait 154 000, mais le net à payer écrit est 144 000/);
+  assert.equal(F.verifierComptes('Total HT 100,00\nTVA 20 % 20,00\nTotal TTC 120,00', 'une facture'), null); assert.equal(F.verifierComptes('Net à payer : 5', 'un bulletin de paie'), null);
 });
 
 test('Points clés : la fiche tout de suite, puis la réponse en direct avec la page, sans « [1] » à l’écran', async () => {
@@ -67,12 +78,13 @@ test('Points clés : la fiche tout de suite, puis la réponse en direct avec la 
   const direct = r.vu.join(''); assert.match(r.vu[0], /Type de document/); assert.match(direct, /\*\*Les dates\*\* : Il a travaillé[^\n]*\(page 1\)/); assert.doesNotMatch(direct, /\[\d|EFFACE/); assert.ok(r.vu.length > 3);
   assert.equal(appels.length, 1); assert.ok(appels[0].u.endsWith('/api/generate') && appels[0].corps.raw && appels[0].corps.format.properties.points);
   // Le même travail avec un autre modèle d'Ollama, et même en réflexion « approfondie » (qwen3:4b y perdait plusieurs minutes).
-  await demander('contrat.pdf', CLES, { modele: 'qwen3:4b-instruct' }); assert.ok(appels[0].u.endsWith('/api/chat') && appels[0].corps.think === false);
+  await demander('contrat.pdf', CLES, { modele: 'gemma3:4b' }); assert.ok(appels[0].u.endsWith('/api/chat') && appels[0].corps.think === false);
+  await demander('contrat.pdf', CLES, { modele: 'qwen3:4b-instruct' }); assert.ok(appels[0].corps.raw && !/<think>/.test(appels[0].corps.prompt));
   regler({ reflexion: 'approfondie' }); await demander('contrat.pdf'); assert.ok(appels[0].corps.raw); regler({});
 });
 
 test('« en détail », « en 2 points », une question précise à plusieurs parties', async () => {
-  ollama = a => ({ ecrit: a.corps.format.properties.points ? POINTS : { reponse: 'Ibrahim Fouda Nkolo a travaillé à la pépinière.', passage: 1, details: [{ quoi: 'Poste', texte: 'Responsable des serres et de l’arrosage.', passage: 1 }, { quoi: 'Dates', texte: 'Du 4 mars 2024 au 30 septembre 2026.', passage: 1 }] } });
+  ollama = a => ({ ecrit: a.corps.format.properties.points ? POINTS : { direct: 'Ibrahim Fouda Nkolo a travaillé à la pépinière.', passage: 1, suite: [{ aspect: 'Poste', info: 'Responsable des serres et de l’arrosage.', passage: 1 }, { aspect: 'Dates', info: 'Du 4 mars 2024 au 30 septembre 2026.', passage: 1 }] } });
   await demander('contrat.pdf', 'explique-moi ce document en détail'); assert.equal(appels[0].corps.format.properties.points.minItems, 5);
   await demander('contrat.pdf', 'résume ce document en 2 points'); assert.equal(appels[0].corps.format.properties.points.maxItems, 2);
   const r = await demander('attestation-scan.pdf', 'qui, quel poste, quelles dates, quelles missions ?');
@@ -88,7 +100,7 @@ test('Le cerveau s’arrête au milieu : ce qui est écrit reste, et Léo le dit
 test('Il raconte ce qu’il va faire, ou n’écrit rien : Léo recommence en plus simple, puis montre la fiche, et note la cause', async () => {
   J.viderErreurs(); let bon = false; const bavard = { ...POINTS, document: 'Je dois répondre en français avec des phrases courtes.' };
   ollama = (a, n) => ({ ecrit: n === 1 ? bavard : bon ? POINTS : '{}' });
-  bon = true; let r = await demander('attestation-scan.pdf'); assert.equal(appels.length, 2); assert.match(r.texte, /1\. \*\*Le poste\*\*/); assert.ok(appels[1].dit.length < appels[0].dit.length);
+  bon = true; let r = await demander('attestation-scan.pdf'); assert.equal(appels.length, 2); assert.match(r.texte, /1\. \*\*Le poste\*\*/); assert.deepEqual([appels[0], appels[1]].map(a => a.corps.format.properties.points.minItems), [4, 2]);
   bon = false; r = await demander('attestation-scan.pdf', CLES, { services: ['OpenRouter'] });
   assert.equal(r.fiche, true); assert.match(r.texte, /^Voici la fiche de ton document/); assert.match(r.texte, /\*\*Missions\*\* \(page 1\) :\n {2}- le suivi quotidien de six serres/); assert.doesNotMatch(r.texte, /passages qui parlent|Je dois répondre/);
   assert.deepEqual(r.formulaire.choix.map(c => c.label), ['Réessaie avec mon PC', 'Oui, envoie à OpenRouter', 'Non, garde-le sur mon PC']);
@@ -96,13 +108,20 @@ test('Il raconte ce qu’il va faire, ou n’écrit rien : Léo recommence en pl
 });
 
 test('« Je ne le trouve pas » trop vite : il relit une fois avant de le dire', async () => {
-  const non = { reponse: 'Je ne le trouve pas dans ce que j’ai lu.', passage: 1, details: [] }; ollama = (a, n) => ({ ecrit: n === 1 ? non : { reponse: 'Le bail dure de 1er mars 2027 à 28 février 2029.', passage: 3, details: [] } });
+  const non = { direct: 'Je ne le trouve pas dans ce que j’ai lu.', passage: 1, suite: [] }; ollama = (a, n) => ({ ecrit: n === 1 ? non : { direct: 'Le bail dure de 1er mars 2027 à 28 février 2029.', passage: 3, suite: [] } });
   let r = await demander('contrat.pdf', 'jusqu’à quand ?'); assert.equal(r.texte, 'Le bail dure du 1er mars 2027 au 28 février 2029 (page 3).'); assert.match(appels[1].dit, /avec d’autres mots/);
-  ollama = () => ({ ecrit: { ...non, reponse: 'Rien trouvé.' } }); r = await demander('contrat.pdf', 'quel est le nom du chien ?'); assert.equal(r.texte, 'Je ne le trouve pas dans ce que j’ai lu.'); assert.equal(appels.length, 2);
+  ollama = () => ({ ecrit: { ...non, direct: 'Rien trouvé.' } }); r = await demander('contrat.pdf', 'quel est le nom du chien ?'); assert.equal(r.texte, 'Je ne le trouve pas dans ce que j’ai lu.'); assert.equal(appels.length, 2);
+});
+
+test('Une vraie réponse n’est jamais remplacée ; sa mise en page à lui passe avant la nôtre ; pas Ollama : le chemin habituel', async () => {
+  ollama = () => ({ ecrit: { direct: 'Non, le locataire n’est pas dans l’obligation de payer la taxe.', passage: 2, suite: [] } }); assert.match((await demander('contrat.pdf', 'dois-je payer la taxe ?')).texte, /^Non, le locataire/); assert.equal(appels.length, 1);
+  await demander('contrat.pdf', 'résume ce document en une phrase'); assert.ok(appels[0].corps.format.properties.direct);
+  ollama = () => ({ ecrit: { ...POINTS, verifier: 'Aucune signature n’apparaît en bas.' } }); assert.match((await demander('attestation-scan.pdf')).texte, /À vérifier\*\* : Aucune signature/);
+  ollama = () => ({ ecrit: '        '.repeat(80) }); assert.equal((await demander('attestation-scan.pdf')).fiche, true, 'il n’écrit que des espaces : arrêté tout de suite');
 });
 
 test('Un papier de santé : Léo explique, et rappelle qu’il n’est pas soignant ; « à vérifier » reste s’il y a un doute', async () => {
-  ollama = () => ({ ecrit: { document: 'Un bilan de sang.', points: [{ titre: 'Hémoglobine', explication: 'Elle est à 10,4 g/dL, sous les valeurs de référence (12 à 16).', passage: 1 }], a_verifier: 'Le cholestérol est au-dessus de 2,00.' } });
+  ollama = () => ({ ecrit: { document: 'Un bilan de sang.', points: [{ aspect: 'Hémoglobine', explication: 'Elle est à 10,4 g/dL, sous les valeurs de référence (12 à 16).', passage: 1 }], verifier: 'Le cholestérol est au-dessus de 2,00.' } });
   const r = await demander('analyses.pdf'); assert.match(r.texte, /seul un soignant peut dire/); assert.match(r.texte, /\*\*À vérifier\*\* : Le cholestérol/); assert.match(appels[0].dit, /Ne dis jamais quelle maladie/);
 });
 
@@ -112,6 +131,6 @@ test('Quelles demandes parlent de tout le document', () => {
 });
 
 test('Le lecteur de cases accepte tout découpage, les guillemets et les accents échappés', () => {
-  const j = '{"document":"Un \\"mot\\" \\u00e9crit","points":[{"titre":"A: [1]","explication":"b, {c}","passage":12}]}';
-  for (const pas of [1, 2, 5, 500]) { let t = ''; const lire = E.lecteurForme((c, e, x) => { t += e === 'debut' ? `<${c}>` : x; }); for (let i = 0; i < j.length; i += pas) lire(j.slice(i, i + pas)); assert.equal(t, '<document>Un "mot" écrit<titre>A: [1]<explication>b, {c}<passage>12'); }
+  const j = '{"document":"Un \\"mot\\" \\u00e9crit","points":[{"aspect":"A: [1]","explication":"b, {c}","passage":12}]}';
+  for (const pas of [1, 2, 5, 500]) { let t = ''; const lire = E.lecteurForme((c, e, x) => { t += e === 'debut' ? `<${c}>` : x; }); for (let i = 0; i < j.length; i += pas) lire(j.slice(i, i + pas)); assert.equal(t, '<document>Un "mot" écrit<aspect>A: [1]<explication>b, {c}<passage>12'); }
 });

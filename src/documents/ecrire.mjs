@@ -2,17 +2,20 @@
 // Pourquoi : laissé libre, « qwen3:4b » raconte ce qu'il va faire (« Je dois répondre… ») ou dit « je ne le trouve pas » sur un document
 // d'une page (mesuré avec le vrai Ollama le 25 décembre 2026). Avec des cases à remplir, il répond. Tout reste sur le PC.
 import { invite, sansSilence } from '../cerveau-direct.mjs';
+import { jetons } from './passages.mjs';
 import { REGLE_SYSTEME } from '../ia.mjs';
 
 const T = { type: 'string' }, N = { type: 'integer' };
 const objet = champs => ({ type: 'object', properties: champs, required: Object.keys(champs) });
 const liste = (champs, min, max) => ({ type: 'array', items: objet(champs), minItems: min, maxItems: max });
 // Les formes : les cases demandées au cerveau, et comment chaque case est écrite à l'écran [avant, après].
+// Les noms des cases sont dans l'ordre de l'alphabet EXPRÈS : certains modèles d'Ollama les remplissent dans cet ordre-là, pas dans
+// celui du schéma (mesuré avec « qwen3:4b-instruct » : le titre arrivait après l'explication).
 export const FORMES = {
-  points: { schema: ([min, max] = [3, 7], plus = false) => objet({ document: T, points: liste({ titre: T, explication: T, passage: N }, min, max), ...(plus ? { a_verifier: T } : {}) }),
-    ecrit: { document: ['', '\n\n'], titre: [n => `${n}. **`, '** : '], explication: ['', ''], passage: [' [', ']\n'], a_verifier: ['\n**À vérifier** : ', ''] } },
-  question: { schema: () => objet({ reponse: T, passage: N, details: liste({ quoi: T, texte: T, passage: N }, 0, 8) }),
-    ecrit: { reponse: ['', ''], passage: [' [', ']\n'], quoi: [n => `${n === 1 ? '\n' : ''}- **`, '** : '], texte: ['', ''] } },
+  points: { schema: ([min, max] = [4, 7], plus = false) => objet({ document: T, points: liste({ aspect: T, explication: T, passage: N }, min, max), ...(plus ? { verifier: T } : {}) }),
+    ecrit: { document: ['', '\n\n'], aspect: [n => `${n}. **`, '** : '], explication: ['', ''], passage: [' [', ']\n'], verifier: ['\n**À vérifier** : ', ''] } },
+  question: { schema: () => objet({ direct: T, passage: N, suite: liste({ aspect: T, info: T, passage: N }, 0, 8) }),
+    ecrit: { direct: ['', ''], passage: [' [', ']\n'], aspect: [n => `${n === 1 ? '\n' : ''}- **`, '** : '], info: ['', ''] } },
   notes: { schema: () => objet({ notes: liste({ note: T, passage: N }, 2, 6) }), ecrit: { note: ['', ''], passage: [' [', ']\n'] } },
 };
 
@@ -59,7 +62,11 @@ const PREMIER_MOT = 480_000, SILENCE = 120_000;
 // null : ce cerveau ne connaît pas les cases à remplir (pas Ollama, modèle ancien) ; l'appelant passe par le chemin habituel.
 export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, signal, dire = () => {}, finAu = Date.now() + 600_000 } = {}) {
   const messages = [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }], base = m.url.replace(/\/v1$/, ''), format = FORMES[forme].schema(...args);
-  const direct = sansSilence(m), corps = { model: m.modele, stream: true, format, options: { temperature: 0.2, num_predict: max }, ...(direct ? { raw: true, prompt: invite(messages) } : { think: false, messages }) };
+  // Ollama garde 4 096 jetons (question + réponse) : la réponse prend ce qui reste, sinon il oublierait le début sans le dire.
+  max = Math.max(300, Math.min(max, 3950 - messages.reduce((t, x) => t + jetons(x.content), 0)));
+  // Les qwen3 reçoivent leur texte prêt à lire : phase de réflexion déjà fermée pour « qwen3:4b », pas de réflexion pour « instruct ».
+  const direct = sansSilence(m) || /^qwen3:[\w.-]*instruct/i.test(m.modele), texteDirect = () => { const t = invite(messages); return sansSilence(m) ? t : t.replace(/<think>\s*<\/think>\s*$/, ''); };
+  const corps = { model: m.modele, stream: true, format, options: { temperature: 0.2, num_predict: max }, ...(direct ? { raw: true, prompt: texteDirect() } : { think: false, messages }) };
   const ctrl = new AbortController(), arreter = () => ctrl.abort(signal.reason); if (signal?.aborted) throw signal.reason; signal?.addEventListener('abort', arreter, { once: true });
   const debut = Date.now(); let texte = '', raison = null, mots = 0, minuteur;
   const attendre = ms => { clearTimeout(minuteur); minuteur = setTimeout(() => { raison = mots ? 'silence' : 'aucun-mot'; ctrl.abort(new Error(raison)); }, Math.max(1000, Math.min(ms, finAu - Date.now()))); };
@@ -69,17 +76,23 @@ export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, s
   try {
     const r = await fetch(`${base}/api/${direct ? 'generate' : 'chat'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify(corps) });
     if (!r.ok || !r.body) { try { await r.body?.cancel(); } catch { /* fermé */ } if ([400, 404, 405, 501].includes(r.status)) return null; raison = `erreur ${r.status}`; return rendre(); }
-    const dec = new TextDecoder(); let reste = '', fin = null;
+    const dec = new TextDecoder(); let reste = '', fin = null, blancs = 0;
+    const ligne = l => {
+      let j; try { j = JSON.parse(l); } catch { return; }
+      if (j.error) { raison = `erreur ${String(j.error).slice(0, 80)}`; return; }
+      const t = j.response ?? j.message?.content ?? ''; if (t) { mots++; blancs = t.trim() ? 0 : blancs + t.length; lire(t); } if (j.done) fin = j;
+    };
     for await (const bloc of r.body) {
       reste += dec.decode(bloc, { stream: true }); let k;
       while ((k = reste.indexOf('\n')) >= 0) {
-        const l = reste.slice(0, k); reste = reste.slice(k + 1); let j; try { j = JSON.parse(l); } catch { continue; }
-        if (j.error) { raison = `erreur ${String(j.error).slice(0, 80)}`; continue; }
-        const t = j.response ?? j.message?.content ?? ''; if (t) { mots++; lire(t); } if (j.done) fin = j;
+        ligne(reste.slice(0, k)); reste = reste.slice(k + 1);
       }
       attendre(SILENCE);
       if (Date.now() > finAu) { raison = 'trop-long'; break; }
+      if (blancs > 150) { raison = 'boucle'; break; } // il n'écrit plus que des espaces
     }
+    if (reste.trim()) ligne(reste);
+    if (!mots && !fin) return null; // une réponse qui n'est pas celle d'Ollama
     raison ??= !fin ? 'coupe' : fin.done_reason === 'length' ? 'trop-long' : null;
   } catch (e) {
     if (signal?.aborted) throw signal.reason ?? e;
