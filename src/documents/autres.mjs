@@ -1,7 +1,7 @@
 // Les autres sortes de documents : LibreOffice (.odt, .odp), livre (.epub), page web enregistrée (.html), .rtf,
 // et les vieux Word et PowerPoint d'avant 2007 (.doc, .ppt). Tout est lu ici, sans programme à installer.
-import { createRequire } from 'node:module';
 import { parcourir, decoder } from './xml.mjs';
+import { morceau } from './tableur.mjs';
 import { erreur } from './erreurs.mjs';
 
 const MAX_LETTRES = 3_000_000;
@@ -108,12 +108,11 @@ export function lireRtf(b) {
 }
 
 // ---------- Word et PowerPoint d'avant 2007 ----------
-const flux = (b, nom) => { const c = createRequire(import.meta.url)('../tiers/sheetjs/xlsx.full.min.js').CFB, d = c.read(b, { type: 'buffer' }), f = c.find(d, nom); return f?.content?.length ? Buffer.from(f.content) : null; };
 // Le texte d'un .doc est rangé en morceaux (la « table des pièces ») : on les remet dans l'ordre.
 export function lireVieuxWord(b) {
-  const d = flux(b, 'WordDocument'); if (!d || d.length < 0x1aa || d.readUInt16LE(0) !== 0xa5ec) throw erreur('ancien');
+  const d = morceau(b, 'WordDocument'); if (!d || d.length < 0x1aa || d.readUInt16LE(0) !== 0xa5ec) throw erreur('ancien');
   const drapeaux = d.readUInt16LE(0x0a); if (drapeaux & 0x0100) throw erreur('protege');
-  const table = flux(b, drapeaux & 0x0200 ? '1Table' : '0Table'), debut = d.readUInt32LE(0x1a2), long = d.readUInt32LE(0x1a6); if (!table || !long || debut + long > table.length) throw erreur('ancien');
+  const table = morceau(b, drapeaux & 0x0200 ? '1Table' : '0Table'), debut = d.readUInt32LE(0x1a2), long = d.readUInt32LE(0x1a6); if (!table || !long || debut + long > table.length) throw erreur('ancien');
   let i = debut; const fin = debut + long; while (i < fin && table[i] === 1) i += 3 + table.readUInt16LE(i + 1);
   if (table[i] !== 2) throw erreur('ancien');
   const n = (table.readUInt32LE(i + 1) - 4) / 12, cps = i + 5; if (!Number.isInteger(n) || n < 1 || cps + (n + 1) * 4 + n * 8 > table.length) throw erreur('ancien');
@@ -128,7 +127,7 @@ export function lireVieuxWord(b) {
   return enParties(l, { formatNom: 'Word' });
 }
 export function lireVieuxPowerPoint(b) {
-  const d = flux(b, 'PowerPoint Document'); if (!d) throw erreur('ancien');
+  const d = morceau(b, 'PowerPoint Document'); if (!d) throw erreur('ancien');
   const win = new TextDecoder('windows-1252'), plan = [], diapos = [];
   // Un fichier .ppt est une suite de boîtes ; certaines en contiennent d'autres.
   const lire = (a, z, ou, prof) => {
