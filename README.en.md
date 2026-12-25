@@ -92,7 +92,9 @@ For scholarships, competitions, calls, grants, enrolments… (or when you say "r
 
 You get an ordered file: best lead first, then open, opening soon, to confirm, closed. Each card has the page's own image, the status, days left, amount, conditions and first thing to do, and every fact points to its page. The "official site" badge is only for recognised addresses. Conditions are compared with your profile **on your PC**: your profile never goes into a search or to an online model. Facts are read by code; your model only writes the short advice.
 
-DuckDuckGo often blocks assistants. Léo asks gently, stops for 10 minutes when refused, and tells you. For a sturdier search with nothing to install, say "branche la recherche Ollama" (free with a free Ollama account; the key stays on your PC).
+Search needs no key and no account: five independent engines open to assistants (Parallel, You.com, Exa, Keenable, Firecrawl), two at a time, rotating; when one refuses, the next takes over. DuckDuckGo and Wikipedia remain as backup. **Only the search words leave your PC**, never your profile, documents or chat. Those engines do see the words and your IP address, and Exa's terms let it keep and use the queries it receives. Free access has per-connection limits and may change. Set `"recherche": { "libres": false }` in `config.json` to opt out.
+
+Léo also works out what words mean ("bourse": a scholarship or a stock exchange?) from the pages found, your sentence and the conversation; when unsure it says what it understood and offers the other meaning on a button. With a small local model, questions about the world are searched first and answered from the pages read.
 
 ## Léo learns from its mistakes
 

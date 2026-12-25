@@ -73,10 +73,10 @@ test('discussion : les questions sur Léo restent de l’aide, une vraie questio
   for (const p of ['tu peux me donner la météo à Douala ?', 'tu sais combien coûte un sac de ciment ?', 'tu peux chercher le prix du ciment ?',
     "tu es au courant du prix de l'essence ?"]) {
     const r = await repondre(p, { nouvelle: true });
-    assert.match(r.texte, /Pas de connexion pour chercher sur le web/, p);
+    assert.match(r.texte, /Je n’arrive pas à aller sur internet/, p);
   }
   const r = await repondre("combien coûte un billet d'avion Douala Paris en ce moment ?", { nouvelle: true });
-  assert.match(r.texte, /Pas de connexion pour chercher sur le web/);
+  assert.match(r.texte, /Je n’arrive pas à aller sur internet/);
   assert.ok(!('sources' in r), 'contrat : pas de clé sources sans source');
 });
 

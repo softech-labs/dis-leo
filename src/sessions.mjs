@@ -94,6 +94,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.artefact) m.artefact = extra.artefact;
   if (extra.carte) m.carte = extra.carte;
   if (extra.relance) m.relance = court(String(extra.relance), 120); // séance 28 : le bouton unique de « Je refais ? » (un « oui » tapé vaut un clic)
+  // Une recherche qu'on peut reprendre (approfondie.mjs, sens.mjs) : ta question, et l'autre sens d'un mot à deux sens.
+  if (extra.reprise?.question) m.reprise = { question: court(masquer(String(extra.reprise.question)), 300), ...(extra.reprise.sujet ? { sujet: court(masquer(String(extra.reprise.sujet)), 160) } : {}), ...(extra.reprise.autre ? { autre: court(String(extra.reprise.autre), 120) } : {}), ...(extra.reprise.echec ? { echec: true } : {}) };
   if (extra.carteVue) m.carteVue = extra.carteVue; // carte affichée sans être présentée (voir conversation.mjs)
   // Un petit résumé de la carte présentée, pour revoir la bulle dans l'historique : son titre et son module, rien d'autre.
   if (extra.carteResume) m.carteResume = { titre: court(masquer(String(extra.carteResume.titre || '')), 120), nomModule: court(String(extra.carteResume.nomModule || ''), 40) };

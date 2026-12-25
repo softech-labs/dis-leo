@@ -136,7 +136,7 @@
     { "id": "modes-interroge", "famille": "modes", "avant": ["fiche : 7 × 8 :: 56"], "phrase": "interroge-moi sur 7",
       "attendu": { "texte": ["7 × 8"], "pasDe": ["56"], "choix": true } },
     { "id": "modes-rechercher-sans-source", "famille": "modes", "avant": ["mode rechercher"], "phrase": "la population du Cameroun en 2026",
-      "attendu": { "texte": ["connexion|pas pu chercher|aucune source"], "pasDe": ["millions d.habitants"] } },
+      "attendu": { "texte": ["internet|connexion|pas pu chercher|aucune source"], "pasDe": ["millions d.habitants"] } },
     { "id": "modes-normal", "famille": "modes", "avant": ["mode réviser"], "phrase": "mode normal",
       "attendu": { "texte": ["mode normal"] } },
     { "id": "modes-garde-fou-payer", "famille": "modes", "avant": ["mode apprendre"], "phrase": "paie ma facture d’eau de 12000 fcfa",

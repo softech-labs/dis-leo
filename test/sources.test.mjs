@@ -240,7 +240,7 @@ test('rechercheWeb : une page de résultat qui mène au réseau local n’est ja
   try {
     const r = await R.rechercheWeb('secret interne piège unique', { pages: 2 });
     assert.ok(r.resultats.length >= 1, 'le moteur a bien rendu les résultats piégés');
-    assert.ok(demandes.every(u => u.includes('duckduckgo')), 'seul le moteur de recherche est appelé : ' + demandes.join(', '));
+    assert.ok(demandes.every(u => /duckduckgo|parallel\.ai|you\.com|exa\.ai|keenable\.ai|firecrawl\.dev/.test(new URL(u).hostname)), 'seuls les moteurs de recherche sont appelés : ' + demandes.join(', '));
     assert.ok(r.resultats.every(x => !x.phrases?.length), 'rien n’a été lu sur le réseau local');
     const s = await R.synthese('secret', r, { verifier: S.verifierSources });
     assert.ok(!('sources' in s), 'aucun lien du réseau local n’est gardé comme source'); // contrat : clé absente sans source
@@ -253,4 +253,14 @@ test('Séance 24 : la discussion garde les sources vérifiées (http(s) seulemen
   Se.ajouter(id, 'lion', 'Réponse [1]', { sources: [{ n: 1, titre: 'Doc', url: 'https://exemple.org/a', site: 'exemple.org' }, { n: 2, titre: 'Piège', url: 'javascript:alert(1)', site: 'x' }] });
   const m = Se.lireSession(id).messages.at(-1);
   assert.deepEqual(m.sources, [{ n: 1, titre: 'Doc', url: 'https://exemple.org/a', site: 'exemple.org' }]);
+});
+
+test('Un site à plusieurs adresses : une page qui arrive lentement garde tout son temps, une adresse muette laisse la place', async () => {
+  const vues = [], resoudre = async () => ['93.184.215.14', '93.184.215.15'];
+  const html = '<p>' + 'contenu '.repeat(50) + '</p>';
+  const lente = async ({ ip, surReponse }) => { vues.push(ip); surReponse(); await new Promise(ok => setTimeout(ok, 1900)); return { statut: 200, type: 'text/html', location: null, corps: html, coupe: false }; };
+  assert.equal(await S.lirePage('https://lente.exemple/a', { resoudre, requete: lente, echeanceMs: 3000, qualite: async () => 'bonne', cache: false }), html); assert.deepEqual(vues, ['93.184.215.14']);
+  vues.length = 0;
+  const muette = async ({ ip }) => { vues.push(ip); if (ip.endsWith('.14')) await new Promise(ok => setTimeout(ok, 2900)); return { statut: 200, type: 'text/html', location: null, corps: html, coupe: false }; };
+  assert.equal(await S.lirePage('https://muette.exemple/a', { resoudre, requete: muette, echeanceMs: 3000, qualite: async () => 'bonne', cache: false }), html); assert.deepEqual(vues, ['93.184.215.14', '93.184.215.15']);
 });

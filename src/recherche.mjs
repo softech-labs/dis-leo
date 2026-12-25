@@ -4,7 +4,8 @@
 // Sans connexion : il le dit et cherche en local. Résultats mis en cache (la même recherche ne coûte qu'une fois).
 // Sources vérifiables : les pages sont lues avec le garde-fou réseau (jamais ton ordinateur ni ton réseau local,
 // 300 Ko au plus) et la synthèse ne cite que des liens vérifiés (voir sources.mjs).
-import { signalEnCours, erreurArret } from './flux.mjs';
+import { verifierArret, signalEnCours, erreurArret, estArret } from './flux.mjs';
+import { chercherLibre } from './moteurs-libres.mjs';
 import { readdir, stat, readFile } from 'node:fs/promises';
 import { join, relative, extname, basename } from 'node:path';
 import { espaces } from './espaces.mjs';
@@ -22,7 +23,7 @@ const TEXTE = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.ts', '.tsx', '.j
 const VIDES = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'et', 'ou', 'a', 'au', 'aux', 'en', 'pour', 'sur', 'dans', 'par', 'avec', 'que', 'qui', 'quoi', 'est', 'sont', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'cherche', 'recherche', 'trouve', 'moi', 'me', 'stp', 'the', 'of', 'to', 'and', 'in', 'what', 'how']);
 
 const cache = new Map();
-const enCache = (cle, ms, fn) => { const c = cache.get(cle); if (c && Date.now() - c.t < ms) return c.v; const v = fn(); cache.set(cle, { v, t: Date.now() }); return v; };
+const enCache = (cle, ms, fn) => { const c = cache.get(cle); if (c && Date.now() - c.t < ms) return c.v; const v = fn(); cache.set(cle, { v, t: Date.now() }); Promise.resolve(v).catch(() => { if (cache.get(cle)?.v === v) cache.delete(cle); }); return v; };
 
 export function motsCles(question) { return [...new Set(normaliser(question).filter(m => m.length > 1 && !VIDES.has(m)))]; }
 const pertinence = (texte, mots) => { const t = normaliser(texte).join(' '); return mots.reduce((s, m) => s + (t.includes(m) ? 1 : 0), 0); };
@@ -77,7 +78,9 @@ function decoder(s) { return entites(String(s).replace(/<[^>]+>/g, ' ')).replace
 // noter({ moteur, etat: 'ok' | 'vide' | 'bloque' | 'panne', n }) : ce que chaque moteur a vraiment répondu (pour dire la vraie raison d'un échec).
 // poli (recherche approfondie) : DuckDuckGo est interrogé une requête à la fois ; s'il bloque, Léo n'insiste pas pendant 10 minutes.
 // cles : les mots importants seuls, pour Wikipédia (elle veut TOUS les mots de la phrase, donc « regarde les bourses… » ne donnait rien).
-export async function moteurWeb(q, { recent = false, large = false, poli = false, cles = '', noter = () => {} } = {}) {
+export async function moteurWeb(q, { recent = false, large = false, poli = false, cles = '', encyclopedie = true, noter = () => {} } = {}) {
+  // Une clé collée par erreur ne part jamais, quel que soit le chemin qui mène ici.
+  try { const { masquer } = await import('./memoire.mjs'); q = masquer(q); cles = masquer(cles); } catch { /* sans carnet */ }
   const r = config().recherche || {};
   const cleOllama = !recent && cleRechercheOllama();
   const suivi = (moteur, f) => f().then(l => { noter({ moteur, etat: l.length ? 'ok' : 'vide', n: l.length }); return l; }, e => { noter({ moteur, etat: e?.bloque || /bloque/.test(String(e?.message)) ? 'bloque' : 'panne', n: 0 }); throw e; });
@@ -90,26 +93,34 @@ export async function moteurWeb(q, { recent = false, large = false, poli = false
     const j = await (await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}${recent ? '&freshness=pm' : ''}`, { headers: { 'X-Subscription-Token': process.env.BRAVE_API_KEY }, signal: AbortSignal.timeout(12000) })).json();
     return (j.web?.results || []).map(x => ({ titre: x.title, url: x.url, extrait: decoder(x.description || ''), ...(x.page_age ? { date: x.page_age } : {}) }));
   }
-  // Sans réglage : DuckDuckGo (version HTML, puis version « lite »), puis Wikipédia en dernier recours.
-  // DuckDuckGo répond parfois par une page anti-robot sans résultat : on passe alors au suivant au lieu de conclure « rien ».
-  // Actualité : les moteurs gratuits en même temps (8 secondes au plus en tout, pas l'un après l'autre),
-  // résultats mis bout à bout (DuckDuckGo d'abord) : un moteur qui bloque les robots ne vide plus la recherche.
+  // Sans réglage : cinq moteurs ouverts aux assistants, sans clé ni compte (moteurs-libres.mjs), deux à la fois. Puis, en secours,
+  // DuckDuckGo et Wikipédia. Avant, tout reposait sur DuckDuckGo : quand il refusait Léo, il ne restait que Wikipédia.
+  // Réglage « recherche.libres: false » (config.json) : ces cinq moteurs ne sont jamais interrogés.
+  const libre = (n = noter) => (r.libres === false ? Promise.reject(new Error('moteurs sans clé coupés')) : chercherLibre(q, { noter: n }));
+  // Actualité : les moteurs gratuits en même temps, résultats mis bout à bout : un moteur qui refuse ne vide plus la recherche.
   if (recent) {
-    const lots = await Promise.allSettled(MOTEURS_ACTU.map(essai => essai(q)));
+    const lots = await Promise.allSettled([libre(), ...MOTEURS_ACTU.map(essai => essai(q))]);
     if (lots.every(l => l.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
     return lots.flatMap(l => (l.status === 'fulfilled' ? l.value : []));
   }
+  const wikipedia = () => suivi('Wikipédia', () => MOTEURS_GRATUITS[2](cles || q)).then(l => l.map(x => ({ ...x, encyclopedie: true })));
+  let premiers = null, erreur = null;
+  try { premiers = await libre(); } catch (e) { if (estArret(e)) throw e; erreur = e; }
   if (large) {
-    const lots = await Promise.allSettled([suivi('DuckDuckGo', () => (poli ? ddgPoli(q) : ddgOuLite(q))), suivi('Wikipédia', () => MOTEURS_GRATUITS[2](cles || q))]);
-    if (lots.every(l => l.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
-    return lots.flatMap((l, i) => (l.status === 'fulfilled' ? l.value.map(x => (i ? { ...x, encyclopedie: true } : x)) : []));
+    // encyclopedie: false (ce qui est ouvert, une bourse, un concours…) : une encyclopédie ne le sait pas, elle ne fait que tromper.
+    if (premiers?.length >= 4) { if (!encyclopedie) return premiers; return [...premiers, ...await wikipedia().catch(() => [])]; }
+    const lots = await Promise.allSettled([suivi('DuckDuckGo', () => (poli ? ddgPoli(q) : ddgOuLite(q))), ...(encyclopedie ? [wikipedia()] : [])]);
+    const l = [...(premiers || []), ...lots.flatMap(x => (x.status === 'fulfilled' ? x.value : []))];
+    if (!l.length && erreur && lots.every(x => x.status === 'rejected')) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
+    return l;
   }
+  if (premiers?.length) return premiers;
   const moteurs = MOTEURS_GRATUITS;
   let erreurs = 0;
   for (const essai of moteurs) {
     try { const l = await essai(q); if (l.length) return l; } catch { erreurs++; }
   }
-  if (erreurs === moteurs.length) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
+  if (erreur && erreurs === moteurs.length) throw new Error('Aucun moteur de recherche gratuit n’a répondu.');
   return [];
 }
 
@@ -277,7 +288,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
           if (!vus.has(cle)) vus.set(cle, { ...r, score: pertinence(r.titre + ' ' + r.extrait, mots) });
           else vus.get(cle).score += 1; // trouvé par plusieurs formulations : plus fiable
         }
-      } catch { pannes++; /* une formulation qui échoue n'arrête pas les autres */ }
+      } catch { verifierArret(); pannes++; /* une formulation qui échoue n'arrête pas les autres */ }
     }
     // Tous les moteurs ont échoué à chaque formulation : ce n'est pas « rien trouvé », c'est « pas pu chercher ».
     if (pannes && !vus.size) return { mots, formulations, resultats: [], moteurEnPanne: true, t: Date.now() };
@@ -295,7 +306,7 @@ export async function rechercheWeb(question, { pages = 2, lire = lirePage, echea
     ]).finally(() => clearTimeout(minuteur));
     return { mots, formulations, resultats };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheWeb(question, { pages, lire, echeanceMs }); } // une panne n'est gardée qu'une minute
+  if (res.moteurEnPanne && Date.now() - res.t > 10_000) { cache.delete(cle); return rechercheWeb(question, { pages, lire, echeanceMs }); } // une panne n'est gardée que 10 secondes : « Réessaie » doit vraiment réessayer
   return res;
 }
 
@@ -316,6 +327,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
     let pannes = 0;
     // Les deux formulations en même temps : la recherche dure le temps du moteur le plus lent, pas la somme.
     const lots = await Promise.allSettled(formulations.map(q => moteur(q, { recent: true })));
+    verifierArret(); // « Arrêter » n'est pas une panne : rien n'est gardé
     for (const lot of lots) {
       if (lot.status === 'rejected') { pannes++; continue; }
       {
@@ -355,7 +367,7 @@ export async function rechercheActualite(sujet, { pages = 5, lire = lirePage, mo
     const resultats = recentes.map(r => ({ ...r, phrases: r.phrases || [], dateTexte: dateFr(r.date) }));
     return { mots, formulations, resultats, recentes: recentes.length, anciennes, sansDate, actualite: true, t: Date.now() };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue }); }
+  if (res.moteurEnPanne && Date.now() - res.t > 10_000) { cache.delete(cle); return rechercheActualite(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue }); }
   return res;
 }
 
@@ -377,7 +389,8 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
     const formulations = [...new Set([sujet, `${sujet} ${ouverture ? (en ? 'deadline ' : 'date limite ') : ''}${annee}`, `${sujet} ${en ? 'official site' : 'site officiel'}`])];
     const vus = new Map();
     const etats = [];
-    const lots = await Promise.allSettled(formulations.map(q => moteur(q, { large: true, cles: mots.slice(0, 4).join(' '), noter: x => etats.push(x) })));
+    const lots = await Promise.allSettled(formulations.map(q => moteur(q, { large: true, encyclopedie: !ouverture, cles: mots.slice(0, 4).join(' '), noter: x => etats.push(x) })));
+    verifierArret(); // « Arrêter » n'est pas une panne : rien n'est gardé
     const pannes = lots.filter(l => l.status === 'rejected').length;
     const trouves = lots.flatMap(l => (l.status === 'fulfilled' && l.value) || []).filter(r => /^https?:\/\//i.test(String(r?.url || '')));
     // Hors sujet : au moins deux mots du sujet (« bourse » seul ramène la Bourse de Paris). Un seul suffit sur un site qui a déjà
@@ -430,7 +443,7 @@ export async function rechercheValable(sujet, { pages = 6, lire = lirePage, mote
     const resultats = lues.sort((a, b) => poids(b) - poids(a)).filter(r => !ouverture || r.statutPage !== 'ferme' || ++fermees <= 2).slice(0, 5);
     return { valable: true, ouverture, mots, formulations, resultats, nonLues: parSite(nonLues), etats, trouves: trouves.length, t: Date.now() };
   });
-  if (res.moteurEnPanne && Date.now() - res.t > 60_000) { cache.delete(cle); return rechercheValable(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue, ouverture }); }
+  if (res.moteurEnPanne && Date.now() - res.t > 10_000) { cache.delete(cle); return rechercheValable(sujet, { pages, lire, moteur, maintenant, echeanceMs, langue, ouverture }); }
   return res;
 }
 // Une ligne par site, celle qui dit le plus (« clôturé », une date) ; trois sites au plus, l'officiel d'abord.
@@ -489,18 +502,18 @@ export function listeValable(sources, { maintenant = new Date(), ouverture = tru
 export function texteNonLues(nonLues) {
   const l = (nonLues || []).filter(x => x.site); if (!l.length) return '';
   const net = t => String(t || '').replace(/[[\]*_`<>|#]/g, ' ').replace(/https?:\/\/\S+|\S+@\S+|(?<![\p{L}\p{N}])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/giu, ' ').replace(/\s+/g, ' ').trim(); // ni lien, ni adresse mail, ni nom de site venu de l'extrait
-  return `**À ouvrir toi-même**\n${l.map(x => `- ${x.site} (${x.refus ? 'ce site refuse les robots' : 'ce site ne m’a pas répondu'}). Le moteur de recherche en dit : « ${couper(net(x.extrait || x.titre), 200)} »`).join('\n')}`;
+  return `**À ouvrir toi-même**\n${l.map(x => `- ${x.site} (${x.refus ? 'il ne me laisse pas entrer' : 'il ne m’a pas répondu'}). On y lit : « ${couper(net(x.extrait || x.titre), 200)} »`).join('\n')}`;
 }
 
 const couper = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 export const RIEN_DE_VALABLE = 'J’ai cherché ce qui est valable aujourd’hui sur ce sujet, avec trois recherches différentes, et je n’ai trouvé aucune page que j’ai pu lire et vérifier. Je ne te réponds pas de mémoire : elle peut être dépassée. Précise un nom, un pays ou un niveau, et je recommence.';
 export function texteSansValable(res) {
-  if (res?.horsLigne) return `${HORS_LIGNE_WEB} Pour savoir ce qui est ouvert ou valable aujourd’hui, je ne veux pas te répondre de mémoire : elle peut être dépassée.`;
+  if (res?.horsLigne) return `${HORS_LIGNE_WEB} Je ne te réponds pas de mémoire : elle peut être dépassée.`;
   if (res?.moteurEnPanne) return MOTEUR_EN_PANNE;
   const autres = texteNonLues(res?.nonLues);
   if (autres) return `Je n’ai pas pu ouvrir les pages qui parlent de ce sujet, alors rien n’est vérifié ici. Voici où regarder.\n\n${autres}`;
   const raison = raisonVide(res?.etats, res?.trouves);
-  return raison ? `Je n’ai aucune page vérifiée à te montrer, et voici pourquoi : ${raison}\n\nJe ne te réponds pas de mémoire : elle peut être dépassée.` : RIEN_DE_VALABLE;
+  return raison && !res?.trouves ? MOTEUR_EN_PANNE : RIEN_DE_VALABLE;
 }
 // La vraie raison d'une recherche vide, d'après ce que les moteurs ont répondu. Avant, DuckDuckGo qui bloque et Wikipédia qui n'a rien
 // donnaient « je n'ai trouvé aucune page » : c'était faux, la recherche n'avait pas eu lieu.
@@ -510,7 +523,7 @@ export function raisonVide(etats = [], trouves = 0) {
   const bloques = muets.filter(([, x]) => x.bloque).map(([m]) => m), pannes = muets.filter(([, x]) => !x.bloque && x.panne).map(([m]) => m), vides = muets.filter(([, x]) => !x.bloque && !x.panne).map(([m]) => m);
   if (!bloques.length && !pannes.length) return trouves ? `les ${trouves} résultats reçus ne parlaient pas vraiment de ce sujet. Donne-moi un nom, un pays ou un niveau, et je recommence.` : '';
   const et = l => l.join(' et ');
-  return [bloques.length ? `${et(bloques)} ${bloques.length > 1 ? 'm’ont pris pour un robot et ont refusé' : 'm’a pris pour un robot et a refusé'} ma recherche` : '', pannes.length ? `${et(pannes)} ${pannes.length > 1 ? 'n’ont' : 'n’a'} pas répondu` : '', vides.length ? `${et(vides)} ${vides.length > 1 ? 'n’ont' : 'n’a'} rien sur cette phrase` : ''].filter(Boolean).join(', ') + '. Ta question n’y est pour rien : réessaie dans 10 minutes, ou donne-moi un moteur qui accepte les assistants (gratuit) : dis « branche la recherche Ollama ».';
+  return [bloques.length ? `${et(bloques)} ${bloques.length > 1 ? 'm’ont pris pour un robot et ont refusé' : 'm’a pris pour un robot et a refusé'} ma recherche` : '', pannes.length ? `${et(pannes)} ${pannes.length > 1 ? 'n’ont' : 'n’a'} pas répondu` : '', vides.length ? `${et(vides)} ${vides.length > 1 ? 'n’ont' : 'n’a'} rien sur cette phrase` : ''].filter(Boolean).join(', ') + '. Ta question n’y est pour rien.';
 }
 export const PAS_OFFICIEL = 'Je n’ai pas reconnu de site officiel parmi ces pages : vérifie la date sur le site de l’organisme avant d’envoyer ton dossier.';
 export const AVANT_REPLI = 'Rien de moins d’un mois sur ce sujet. Voici ce que j’ai trouvé de plus ancien, avec les dates.';
@@ -549,7 +562,7 @@ export function versSourcesActu(res) {
 
 // Le message quand la recherche d'actualité ne donne rien de lisible : jamais une réponse de mémoire.
 export function texteSansActu(res) {
-  if (res?.horsLigne) return `${HORS_LIGNE_WEB} Pour une question d’actualité, je ne veux pas te répondre de mémoire : elle peut être dépassée.`;
+  if (res?.horsLigne) return `${HORS_LIGNE_WEB} Je ne te réponds pas de mémoire : elle peut être dépassée.`;
   if (res?.moteurEnPanne) return MOTEUR_EN_PANNE;
   const vieilles = res?.anciennes || 0, sansDate = res?.sansDate || 0;
   const detail = [vieilles ? `${vieilles} page${vieilles > 1 ? 's' : ''} de plus d’un mois` : '', sansDate ? `${sansDate} page${sansDate > 1 ? 's' : ''} sans date` : ''].filter(Boolean).join(' et ');
@@ -583,7 +596,7 @@ Puis 3 points (4 au plus), du plus important au moins important. Chaque point : 
 // autorises : textes TAPÉS PAR TOI dont les liens restent permis (sans devenir des sources). Rien par défaut :
 // une question écrite par une IA (mission, outil MCP) ne doit pas pouvoir faire passer un lien inventé.
 export { AUCUNE_SOURCE };
-export const MOTEUR_EN_PANNE = 'Je n’ai pas pu chercher sur le web : le moteur de recherche gratuit ne m’a pas répondu (il bloque parfois les robots). Réessaie dans un moment. Pour une recherche plus fiable, tu peux me brancher ton propre moteur open source SearXNG (gratuit, voir le README) : dis « mon moteur searxng » suivi de son adresse.';
+export const MOTEUR_EN_PANNE = 'La recherche n’a pas marché cette fois. Ce n’est pas ta question, c’est la recherche elle-même. Redemande-moi dans un instant.';
 export async function synthese(question, res, { redigerAvec = rediger, verifier = verifierSources, autorises = [] } = {}) {
   if (res.valable) return repondreValable(res, { verifier, repli: !!res.repli, maintenant: res.maintenant || new Date(), ecrire: await moteurLocal() ? async (regles, sources) => {
     const t = await redigerAvec(`${regles}Réponds en français à : « ${question} ». Cite les sources avec [n]. N’écris aucun lien.\n\n${sources.map((r, i) => `[${i + 1}] ${r.titre} — ${r.url}\n${r.extrait}`).join('\n\n')}`, { repli: null, memoire: false });

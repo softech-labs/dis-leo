@@ -647,7 +647,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     S.ajouter(id, 'lion', r?.texte || '', { fichiers: r?.fichiers, artefact: r?.artefact,
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
       carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
-      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance, dossier: r?.dossier,
+      confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance, dossier: r?.dossier, reprise: r?.reprise,
       prive: r?.prive, extraits: r?.extraits, lecture: r?.lecture });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
@@ -711,6 +711,13 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
     if (En && lu) { try { r = En.apres({ message, r, lu, dernier }); if (r.attendCorrection) { S.majConversation(id, { attendCorrection: r.attendCorrection }); const { attendCorrection, ...reste } = r; r = reste; } } catch (e) { noterErreur('entraineur', e); } }
     if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
   }
+  // Une recherche qui n'a pas pu se faire (pas d'internet, moteurs muets), quel que soit le chemin : toujours un bouton pour continuer.
+  if (r?.texte && !r.reprise && !r.sources?.length) try {
+    const { HORS_LIGNE_WEB } = await import('./sources.mjs'), { MOTEUR_EN_PANNE } = await import('./recherche.mjs'), Ap = await import('./approfondie.mjs');
+    const quoi = r.questionReprise || message; // « Réessaie » deux fois : la question reste la première, pas « Réessaie »
+    if (r.texte.includes(HORS_LIGNE_WEB) || r.texte.includes(MOTEUR_EN_PANNE)) r = { ...r, choix: [...new Set([Ap.REESSAYER, ...(r.choix || [])])].slice(0, 3), reprise: { question: quoi, echec: true }, ...(r.bouton || r.texte.includes(HORS_LIGNE_WEB) ? {} : { bouton: Ap.dansNavigateur(quoi) }) };
+  } catch { /* la réponse part sans bouton */ }
+  if (r?.questionReprise) { const { questionReprise, ...x } = r; r = x; }
   // Relecture gratuite de chaque réponse avant l'envoi (bouts de code, trous, clé secrète…).
   try { const { verifier } = await import('./critique.mjs'); const v = verifier(r?.texte, { francais: false });
     if (!v.texte || /undefined|NaN|\[object Object\]/.test(v.texte)) r = { ...r, texte: 'Je me suis embrouillé en préparant ma réponse. Peux-tu reformuler ta demande ?', humeur: 'desole' };
@@ -926,8 +933,25 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
   // « oui » tapé juste après « Je refais ? » ou « Tu veux dire … ? » (un seul bouton) : comme un clic sur ce bouton.
   {
     let dernier = null; try { dernier = id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'lion') : null; } catch {}
-    const relance = Routeur.ouiPourRelance(brut, dernier);
-    if (relance) return repondreBrut(relance, { id, sansCartes });
+    // Une phrase déjà reprise par Léo ne peut pas lancer une autre reprise : il tournerait sans fin (« Réessaie », « Réessaie »).
+    const Se = await import('./sens.mjs'), ApS = await import('./approfondie.mjs'), dejaReprise = Se.dejaReprise();
+    const relance = !dejaReprise && Routeur.ouiPourRelance(brut, dernier);
+    const reprendre = async q => { const r = await Se.uneReprise(() => repondreBrut(q, { id, sansCartes })); return r && !r.reprise ? { ...r, questionReprise: q } : r; };
+    if (relance) return Se.uneReprise(() => repondreBrut(relance, { id, sansCartes }));
+    // La suite d'une recherche (sens.mjs) : « la connexion est disponible », « réessaie », l'autre sens d'un mot, « utilise ollama pour répondre : … ».
+    const consigne = !dejaReprise && Se.consigneCerveau(brut);
+    if (consigne) {
+      let q = consigne.question || dernier?.reprise?.question; try { q ||= id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'moi')?.texte : ''; } catch {}
+      if (q && !Se.consigneCerveau(q)) return (await import('./ia.mjs')).avecCerveau(consigne.ou, () => reprendre(q));
+    }
+    // « Cherche ça sur le web » : ton oui, pour une question que Léo n'avait pas envoyée tout seul (elle parle de toi ou de quelqu'un).
+    if (!dejaReprise && brut === Se.CHERCHER_WEB) {
+      let q = ''; try { q = id ? [...(await import('./sessions.mjs')).lireSession(id).messages].reverse().find(x => x.qui === 'moi' && String(x.texte).trim() !== brut)?.texte : ''; } catch {}
+      const masquer = (await import('./memoire.mjs')).masquer;
+      if (q) return ApS.repondreApprofondi({ message: masquer(q), sujet: Se.sansFormule(q), ouverture: false, tours: 1, masquer });
+    }
+    if (!dejaReprise && dernier?.reprise?.autre && brut.startsWith(ApS.AUTRE_SENS)) return reprendre(`cherche sur le web ${dernier.reprise.sujet || dernier.reprise.question} ${dernier.reprise.autre}`.slice(0, 300));
+    if (!dejaReprise && dernier?.reprise && await Se.estRelance(brut, dernier, { sur: comprendre(brut).certitude === 'sur', ouiNon: (await import('./conversation.mjs')).lireReponse(brut)?.decision || null })) return reprendre(dernier.reprise.question);
     // « Explique plus simplement » juste après une réponse sourcée : la même réponse, en mots simples (reflexion.mjs).
     const Rf = await import('./reflexion.mjs');
     if (Rf.veutPlusSimple(brut) && dernier?.sources?.length) {
@@ -953,7 +977,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
     if ((demande || suite) && !/sur mon (?:pc|ordi)|mes (?:fichiers|documents|dossiers)/i.test(brut)) {
       const avant = Ap.sujetAvant(messages()), sujet = piste || (demande ? Ap.sujetApprofondi(brut) || avant.sujet : Ap.avecContexte(brut, avant.sujet));
       if (!sujet) return { texte: 'Sur quel sujet veux-tu une recherche approfondie ? Dis par exemple : « recherche approfondie sur les bourses de master en Belgique ».', humeur: 'question' };
-      return Ap.repondreApprofondi({ message: piste || (demande && !Ap.sujetApprofondi(brut)) ? sujet : brut, sujet, masquer: (await import('./memoire.mjs')).masquer, ...(suite && avant.dossier ? { ouverture: avant.dossier.genre === 'ouverture' } : {}) });
+      return Ap.repondreApprofondi({ message: piste || (demande && !Ap.sujetApprofondi(brut)) ? sujet : brut, sujet, masquer: (await import('./memoire.mjs')).masquer, echanges: Rf.texteEchanges(messages(), (await import('./memoire.mjs')).masquer), ...(suite && avant.dossier ? { ouverture: avant.dossier.genre === 'ouverture' } : {}) });
     }
   }
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
@@ -1453,7 +1477,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Le cerveau a répondu, mais rien de fiable (même après la recherche) : il le dit, sans parler de cerveau absent.
   if (libre?.vide) return { texte: 'Je n’ai pas trouvé de réponse fiable à ça. Tu peux reformuler, ou partir d’une de ces pistes.', humeur: 'question', choix };
   // Aucun cerveau n'a répondu : il dit honnêtement pourquoi (pas branché, ou injoignable / quota épuisé).
-  const pourquoi = fournisseur === 'aucune' ? 'Sans cerveau branché, je' : 'Aucun cerveau ne m’a répondu en ce moment (hors ligne ou quota épuisé), donc je';
+  const pourquoi = fournisseur === 'aucune' ? 'Sans cerveau branché, je' : 'Mon cerveau ne m’a pas répondu (il est éteint, occupé ou sans connexion), alors je';
   return { texte: `Je veux être sûr de bien t’aider. ${pourquoi} ne comprends que les demandes simples. Tu penses plutôt à l’une de ces choses ? Ou branche un cerveau gratuit pour qu’on discute vraiment.`, humeur: 'question', choix: [...choix.slice(0, 2), 'Brancher un cerveau en ligne'] };
 }
 

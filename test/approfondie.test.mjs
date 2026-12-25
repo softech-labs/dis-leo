@@ -206,10 +206,11 @@ test('Après un dossier, « au revoir » ou « et merci ! » ne relance pas une 
 });
 
 // ---------- 6. Panne ----------
-test('Moteur bloqué et l’autre vide : le texte dit la vraie raison, pas « rien trouvé »', async () => {
+test('Moteur bloqué et l’autre vide : l’écran dit quoi faire, sans mot technique, et jamais « rien trouvé »', async () => {
   const moteur = async (q, o) => { o.noter({ moteur: 'DuckDuckGo', etat: 'bloque', n: 0 }); o.noter({ moteur: 'Wikipédia', etat: 'vide', n: 0 }); return []; };
   const r = await A.repondreApprofondi({ message: SUJET, sujet: SUJET, profil: null, maintenant: MAINTENANT, moteur, lire: async () => '', cerveaux: { ou: null } });
-  assert.equal(r.dossier, undefined); assert.match(r.texte, /DuckDuckGo m’a pris pour un robot/); assert.match(r.texte, /Wikipédia n’a rien/); assert.doesNotMatch(r.texte, /rien trouvé|aucun résultat/i);
+  assert.equal(r.dossier, undefined); assert.match(r.texte, /Ce n’est pas ta question/); assert.deepEqual(r.choix, [A.REESSAYER]); assert.match(r.bouton.url, /^https:\/\/duckduckgo\.com\/\?q=/);
+  assert.doesNotMatch(`${r.texte} ${r.choix} ${r.bouton.label}`, /rien trouvé|aucun résultat|robot|moteur|DuckDuckGo|Ollama|clé|cerveau/i); assert.equal(r.reprise.echec, true); assert.equal(r.reprise.question, SUJET);
 });
 
 test('DuckDuckGo bloque : Léo le respecte, plus aucune demande pendant 10 minutes', async () => {
@@ -404,4 +405,82 @@ test('« Arrêter » pendant qu’un moteur ne répond pas : la main revient tou
   const jamais = new Promise(ok => { fini = setTimeout(ok, 5000, []); });
   await assert.rejects(F.avecFlux({ signal: stop.signal, envoyer() {} }, () => chercher({ moteur: () => jamais, lire: async () => '', verifier: async l => l })), e => F.estArret(e));
   clearTimeout(fini); assert.ok(Date.now() - t < 1500);
+});
+
+// ---------- Séance « recherche robuste » : ce que le vrai web a montré le 24 décembre 2026 ----------
+test('Une bourse dont le PAIEMENT peut être suspendu n’est pas fermée, et sa date est lue', () => {
+  const p = infos('https://wbi.exemple/bourse', page('Bourse MASTER IN', `${REMPLIR}<p>Le formulaire de candidature à la bourse et les documents à joindre à ce formulaire doivent être envoyés (à l’établissement d’enseignement supérieur choisi) au plus tard le mercredi 31 mars 2027.</p><p>Le paiement de la bourse est suspendu pour toute période de mobilité.</p>`));
+  const [f] = fiches(assembler([p])); assert.equal(f.statut, 'ouvert'); assert.match(f.statutTexte, /31 mars 2027/);
+  const ferme = infos('https://b.exemple/x', page('Bourse Beta', `${REMPLIR}<p>L’appel à candidatures est suspendu.</p>`)); assert.equal(fiches(assembler([ferme]))[0].statut, 'ferme');
+});
+test('Tu nommes un pays : une page qui parle seulement d’un autre pays ne répond pas, même officielle', () => {
+  const q = 'concours police Cameroun', mots = A.motsSujet(q), i = (u, h) => D.lireInfos(h, u, { mots, maintenant: MAINTENANT });
+  const autre = i('https://concours.gouv.test/calendrier', page('Concours de la police en France', '<h3>Concours Gardien Alpha</h3><p>Date limite d’inscription : 14 janvier 2027.</p><h3>Concours Officier Beta</h3><p>Date limite d’inscription : 20 janvier 2027.</p>'));
+  const bon = i('https://police.exemple/concours', page('Concours de police au Cameroun', '<p>Le concours de la police est ouvert. Date limite d’inscription : 12 février 2027.</p>'));
+  const parAdresse = i('https://police-nationale.cm/concours', page('Concours de la police 2027', '<p>Le concours de la police est ouvert. Date limite d’inscription : 12 février 2027.</p>'));
+  assert.deepEqual(fiches(D.assembler([autre, bon], { sujet: q, mots, maintenant: MAINTENANT })).map(f => f.lien.site), ['police.exemple']);
+  assert.equal(fiches(D.assembler([parAdresse], { sujet: q, mots, maintenant: MAINTENANT })).length, 1, 'l’adresse en « .cm » suffit');
+});
+test('Un pays dit autrement (« UK », « universités allemandes ») n’est pas pris pour un autre pays', () => {
+  for (const [q, texte] of [['bourses au Royaume-Uni', 'Study at any UK university. Une bourse ouverte aux étudiants du Cameroun et du Sénégal.'], ['bourses en Allemagne', 'Une bourse dans une université allemande, à Berlin, pour les étudiants du Cameroun.'], ['bourses aux États-Unis', 'Une bourse dans une université américaine pour les étudiants du Cameroun.']]) {
+    const mots = A.motsSujet(q), p = D.lireInfos(page('Bourse Zorane', `<p>${texte}</p><p>Date limite de candidature à la bourse : 2 mars 2027.</p>`), 'https://zorane.test/x', { mots, maintenant: MAINTENANT });
+    assert.equal(fiches(D.assembler([p], { sujet: q, mots, maintenant: MAINTENANT })).length, 1, q);
+  }
+});
+test('Un seul site ne remplit pas la réponse, et la même vignette n’est pas mise sur toutes les cartes', () => {
+  const noms = ['Alphane', 'Betulia', 'Cyrane', 'Doriane', 'Elverna', 'Falbane'];
+  const l = noms.map((n, k) => infos(`https://annuaire.exemple/${n}`, page(`Bourse ${n} en Belgique`, `<meta property="og:image" content="https://annuaire.exemple/logo-du-site.png">${REMPLIR}<p>Date limite : ${k + 2} mars 2027.</p>`).replace('</title>', '</title><meta property="og:image" content="https://annuaire.exemple/logo-du-site.png">')));
+  const f = fiches(assembler([...l, infos('https://ailleurs.exemple/z', page('Bourse Zorane en Belgique', `${REMPLIR}<p>Date limite : 9 mars 2027.</p>`))]));
+  assert.equal(f.filter(x => x.lien.site === 'annuaire.exemple').length, 3); assert.ok(f.some(x => x.lien.site === 'ailleurs.exemple'));
+  assert.ok(f.every(x => !x.image));
+});
+test('Un titre plein de codes (« &#x27; ») est lu normalement ; une phrase qui finit par « : » n’est pas un conseil', () => {
+  const p = infos('https://c.exemple/1', page('Bourse Koralia d&#x27;&eacute;tudes', `${REMPLIR}<p>Date limite : 2 mars 2027.</p><h2>Comment postuler</h2><p>Pour postuler, déposez les documents suivants :</p>`));
+  assert.equal(p.titre, 'Bourse Koralia d\'études'); assert.ok(!p.infos.faire.some(x => /suivants\s*:/.test(x.texte)));
+});
+test('Les mouchards d’une adresse sont retirés, le reste ne bouge pas', () => {
+  assert.equal(A.sansMouchard('https://a.exemple/p?id=3&fbclid=abc&utm_source=x'), 'https://a.exemple/p?id=3');
+  assert.equal(A.sansMouchard('pas une adresse'), 'pas une adresse');
+});
+test('Le conseil du cerveau est vérifié phrase par phrase : la phrase fausse part, les autres restent', async () => {
+  const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w), refus = [];
+  const avis = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, noter: x => refus.push(x), remplir: async () => ({ preparer: ['Un dossier pour la bourse Koralia, avant le 28 février 2027.', 'Ton diplôme de licence reconnu.', 'Une caution de 9 999 €.', 'Tu paies 1 150 € par mois.'], piege: '' }) });
+  assert.match(avis, /Koralia, avant le 28 février 2027\. \[1\]/); assert.doesNotMatch(avis, /Tu paies/, 'une bourse donne de l’argent, elle n’en prend pas'); assert.match(avis, /diplôme de licence reconnu\. \[1\]/, 'la source du fait est retrouvée');
+  assert.doesNotMatch(avis, /9 999|piège/); assert.match(refus.join(), /absent des faits/);
+});
+test('Une vraie panne d’internet, puis « la connexion est disponible » : Léo reprend la question tout seul', async t => {
+  const Di = await import('../src/discussion.mjs'); process.env.MANDAT_RESEAU = 'hors-ligne'; t.after(() => { process.env.MANDAT_RESEAU = 'bonne'; });
+  const { id } = S.creer(), dire = m => Di.repondre(m, { session: id }), a = await dire('regarde les bourses encore ouvertes en Belgique');
+  assert.match(a.texte, /Wi-Fi ou tes données mobiles/); assert.ok(a.choix.includes(A.REESSAYER)); assert.equal(a.reprise.echec, true);
+  process.env.MANDAT_RESEAU = 'bonne'; // la connexion revient (les moteurs, eux, sont simulés en panne : on regarde quelle question part)
+  const b = await dire('la connexion est disponible'); assert.equal(b.reprise.question, 'regarde les bourses encore ouvertes en Belgique');
+});
+test('« Réessaie », encore « Réessaie » : Léo ne tourne jamais sans fin, et garde la première question', { timeout: 60_000 }, async t => {
+  const Di = await import('../src/discussion.mjs'); process.env.MANDAT_RESEAU = 'hors-ligne'; t.after(() => { process.env.MANDAT_RESEAU = 'bonne'; });
+  for (const q of ['quoi de neuf en IA ces derniers temps ?', 'dernières nouvelles internet mobile', 'regarde les bourses encore ouvertes en Belgique']) {
+    const { id } = S.creer(); let r = await Di.repondre(q, { session: id });
+    for (const suite of ['Réessaie', 'Réessaie', 'la connexion est disponible']) { r = await Di.repondre(suite, { session: id }); assert.equal(r.reprise?.question, q, `${q} / ${suite}`); assert.equal(r.questionReprise, undefined); }
+  }
+});
+test('Aucun message d’échec ne contient un mot d’informaticien', () => {
+  const JARGON = /DuckDuckGo|moteur|robot|Ollama|cl[ée] |API|quota|serveur|PowerShell|HTTP|\b(?:403|429)\b|requ[êe]te|URL/i;
+  for (const t of [A.SANS_INTERNET, A.NON_OUVERTES, A.rienTrouve({ refusees: [] }, 'x').texte, A.rienTrouve({ refusees: [], panne: true }, 'x').texte]) assert.doesNotMatch(t, JARGON);
+});
+
+test('La carte « Commence par » porte le nom de ce qui est demandé, et le cerveau conseille la même', async () => {
+  const prog = infos('https://univ.exemple/programme', page('Gouvernance et Développement', `${REMPLIR}<p>Date limite de candidature : 1 février 2027.</p>`)), b = infos('https://bourse.exemple/k', page('Bourse Koralia en Belgique', `${REMPLIR}<p>Date limite de candidature : 5 février 2027.</p>`));
+  assert.match(fiches(assembler([prog, b]))[0].nom, /Koralia/);
+  const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w); let vu = '';
+  await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async c => { vu = c; return null; } }); assert.match(vu, /commencer par « Bourse Koralia/); assert.match(vu, /jamais « vous »/);
+});
+test('« FAQ », « 4. » : pas dans le nom d’une bourse ; les étiquettes recopiées par le cerveau sont retirées', async () => {
+  const f = fiches(assembler([infos('https://k.exemple/faq', page('FAQ bourses Koralia', `${REMPLIR}<p>Date limite de candidature : 5 février 2027.</p>`))])); assert.equal(f[0].nom, 'Bourses Koralia');
+  const w = web(WEB_KORALIA, [resultat(OFFICIEL, 'Bourse Koralia en Belgique')]), { dossier: d, pages } = await chercher(w);
+  const t = await A.avisDirect('bourses ?', d, { maintenant: MAINTENANT, ou: 'local', pages, remplir: async () => ({ preparer: ['Ton diplôme de licence (à faire [1])'], piege: '' }) });
+  assert.doesNotMatch(t, /à faire/); assert.match(t, /- Ton diplôme de licence \[1\]/);
+});
+test('Question générale : la réponse courte du cerveau du PC, vérifiée', async () => {
+  const d = { genre: 'general', groupes: [{ id: 'lire', fiches: [{ nom: 'Avocat mûr', lien: { url: 'https://a.exemple' }, conditions: [], attention: [], points: [{ texte: 'L’avocat est mûr s’il est souple.', n: 1 }], sources: [1] }] }], sources: [{ n: 1, url: 'https://a.exemple' }] };
+  const t = await A.avisDirect('avocat mûr ?', d, { ou: 'local', remplir: async () => ({ reponse: 'Il est mûr s’il est souple [1].', points: ['Appuie doucement [1].', 'Un avocat souple est mûr et souple.', 'Attends 450 jours.'] }) });
+  assert.equal(t, 'Il est mûr s’il est souple [1].\n\n- Appuie doucement [1].\n- Un avocat souple est mûr et souple. [1]');
 });

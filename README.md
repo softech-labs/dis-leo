@@ -100,7 +100,15 @@ Pas encore lus : .doc et .ppt d'avant 2007, .odt, .pages, .heic. Enregistre-les 
 
 ## Recherche sur le web
 
-Léo cherche sans clé ni compte : DuckDuckGo (version HTML, puis « lite »), puis Wikipédia en dernier recours. Il ne montre que les liens qu'il a vérifiés. Avec un cerveau branché, il répond même quand il n'a trouvé aucune source sûre, en le disant clairement. Si les moteurs gratuits le bloquent (page anti-robot), il te le dit au lieu de répondre « rien trouvé ».
+Léo cherche sans clé ni compte, avec **cinq moteurs indépendants** ouverts aux assistants : Parallel, You.com, Exa, Keenable et Firecrawl. Il en interroge deux à la fois et change à chaque recherche ; si l'un refuse ou se tait, un autre prend sa place. DuckDuckGo puis Wikipédia restent en secours.
+
+**Ce qui part sur internet** : seulement les mots de la recherche (une clé ou un mot de passe collé par erreur est masqué avant). Jamais ton profil, tes documents ni la discussion. Ces moteurs voient donc ces mots et ton adresse internet, comme tout site que tu visites ; Exa, par exemple, se réserve le droit de garder et d'utiliser les recherches reçues. Leurs accès gratuits ont des limites par connexion (You.com : 100 recherches par jour) et peuvent changer. Pour t'en passer, écris `"recherche": { "libres": false }` dans `config.json` : Léo n'utilise plus que DuckDuckGo et Wikipédia, ou ton propre moteur.
+
+Il ne montre que les liens qu'il a vérifiés. Avec un cerveau branché, il répond même quand il n'a trouvé aucune source sûre, en le disant clairement. S'il ne trouve vraiment rien, il le dit et te donne deux boutons : « Réessaie », ou la même recherche dans ton navigateur.
+
+**Il comprend les mots.** « Bourse » : une aide pour étudier, ou un marché d'actions ? Léo range les pages trouvées par sujet, puis ton cerveau tranche avec ta phrase et la discussion. S'il hésite, il écrit ce qu'il a compris et propose l'autre sens sur un bouton. Sans cerveau, le sujet que montrent le plus de pages gagne. Après une panne, « la connexion est disponible » relance ta question ; « utilise ollama pour répondre : … » est compris comme une consigne, puis la question.
+
+**Avec un petit cerveau sur ton PC**, une question sur le monde (« comment savoir si un avocat est mûr ») est d'abord cherchée sur le web : il répond avec les pages lues, pas de mémoire.
 
 Questions d'actualité (« quoi de neuf en IA ces derniers temps ? », « dernières nouvelles du Cameroun ») : Léo cherche d'office, sans demander l'avis du cerveau. Il demande seulement les pages du dernier mois (SearXNG en catégorie actualités ; sinon DuckDuckGo, Bing Actualités et Google Actualités en même temps, ces deux derniers par leurs flux RSS gratuits), lit les 5 meilleures, écarte celles de plus d'un mois et répond avec des faits datés et leurs liens. S'il ne trouve rien de récent, il le dit au lieu de répondre de mémoire. Le temps de la recherche et de la rédaction s'affiche en petit sous la réponse.
 
@@ -110,7 +118,7 @@ Ce qui est ouvert ou valable aujourd'hui (« quelles bourses sont ouvertes actue
 
 Le résultat est un dossier rangé : la meilleure piste d'abord, puis ouvert, bientôt, à confirmer, fermé. Chaque carte a l'image de la page, l'état, le nombre de jours qui restent, le montant, les conditions et la première chose à faire, et chaque fait renvoie à sa page. L'écusson « site officiel » est réservé aux adresses reconnues ; si c'est seulement un autre site qui le dit, Léo l'écrit. « Pour toi » compare les conditions avec ton profil **sur ton PC** : ton profil n'est jamais mis dans une recherche ni envoyé à un cerveau en ligne. Une suite courte (« et en Suisse ? ») garde le sujet. Les faits sont lus par le code ; ton cerveau n'écrit que le conseil, donc un cerveau lent ne te fait plus attendre pour lire. Dans Paramètres → Réflexion, tu choisis qui écrit ce conseil.
 
-DuckDuckGo bloque souvent les robots : Léo lui parle doucement, et s'il refuse, il n'insiste pas pendant 10 minutes et te le dit. Pour une recherche plus solide sans rien installer, dis « branche la recherche Ollama » : c'est gratuit avec un compte Ollama gratuit, et la clé reste sur ton PC.
+Un moteur qui refuse est laissé tranquille (le temps qu'il demande, 10 minutes sinon) : Léo ne contourne aucune protection. Tu peux aussi ajouter la recherche d'Ollama : dis « branche la recherche Ollama » (compte Ollama gratuit, la clé reste sur ton PC).
 
 Pour savoir quelle version tu as : `leo version` affiche le numéro et la date du code installé (la date du dernier changement sur GitHub au moment où tu as lancé l'installation).
 
