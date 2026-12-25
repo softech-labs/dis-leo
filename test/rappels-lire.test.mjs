@@ -47,6 +47,9 @@ test('rappels : deux heures dans la phrase, chaque mois, et le sujet dit avant',
   R.horloge.maintenant = () => ici;
   const d = await D.repondre('rappelle-moi de prendre mes médicaments à 8h et à 20h', { nouvelle: true }); assert.deepEqual(d.choix, ['Rappelle-moi de prendre mes médicaments demain à 20h']); assert.match(d.texte, /demain à 8h : « Prendre mes médicaments »/);
   assert.equal(quand(R.lirePhrase(d.choix[0], ici).quand), '18/9 20:00', 'le bouton marche');
+  assert.match((await D.repondre('rappelle-moi de prendre le cachet à 8h et le sirop à 20h', { nouvelle: true })).texte, /pour 20h, demande-moi un deuxième rappel/);
+  assert.equal(R.lirePhrase('rappelle-moi à 17h la réunion de 18h', ici).aussi, undefined);
+  for (const t of ['fais-moi signe si le train arrive à 18h', 'préviens-moi à 18h si le train est en retard']) assert.equal(R.estRappel(t), false, t);
   assert.match((await D.repondre('rappelle-moi tous les mois de payer le loyer à 9h', { nouvelle: true })).texte, /pas encore répéter un rappel chaque mois/);
   const s = R.lirePhrase('J’ai rdv chez le dentiste demain à 9h, rappelle-moi une heure avant', ici); assert.equal(s.objet, 'Rdv chez le dentiste'); assert.equal(quand(s.quand), '18/9 8:00');
   assert.equal(R.lirePhrase('rappelle-moi ce soir à 20h de préparer la réunion de demain', ici).objet, 'Préparer la réunion de demain');

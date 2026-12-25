@@ -138,12 +138,12 @@ export function prochaine(h, m, jours, apres) {
   return null;
 }
 
-// Lit la phrase : { objet, quand (ISO), heureDite, passe, proposition, jours, mensuel, autre (2e heure), que }. null si ce n'est pas une demande de rappel.
+// Lit la phrase : { objet, quand (ISO), heureDite, passe, proposition, jours, mensuel, autre (2e heure), aussi (2e chose à une autre heure), que }. null si ce n'est pas une demande de rappel.
 export function lirePhrase(t, maintenant = horloge.maintenant()) {
   const d = decouper(t, maintenant);
   if (!d || d.souvenir) return null;
-  const { q } = d;
-  return { objet: d.objet, heureDite: q.heureDite, passe: q.passe, que: d.que, quand: q.date.toISOString(), proposition: q.proposition.toISOString(), ...(q.jours ? { jours: q.jours } : {}), ...(q.mensuel ? { mensuel: true } : {}), ...(q.autre ? { autre: q.autre } : {}) };
+  const { q } = d, aussi = !d.que && !q.autre && /(?<![a-z])(?:et|puis) .*(?<![a-z])(?:a|vers) (\d{1,2}) ?(?:h|:) ?(\d{2})?(?![a-z0-9])/.exec(plat(d.objet)); // « le cachet à 8h et le sirop à 20h »
+  return { objet: d.objet, heureDite: q.heureDite, passe: q.passe, que: d.que, quand: q.date.toISOString(), proposition: q.proposition.toISOString(), ...(q.jours ? { jours: q.jours } : {}), ...(q.mensuel ? { mensuel: true } : {}), ...(q.autre ? { autre: q.autre } : {}), ...(aussi ? { aussi: `${+aussi[1]}h${aussi[2] || ''}` } : {}) };
 }
 
 // « demain à 18h », « aujourd'hui à 9h30 », « vendredi 25 décembre à 8h », « mardi 5 janvier 2027 à 8h »

@@ -871,7 +871,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
       }
       const [carte] = ajouterCartes([R.proposer(r)]);
       const petit = r.objet.charAt(0).toLowerCase() + r.objet.slice(1), encore = r.autre ? `Rappelle-moi ${/^[aeiouyhàâéèêëîïôûù]/i.test(petit) ? 'd’' : 'de '}${petit} ${(r.jours ? R.texteQuand(r) : R.quandTexte(r.quand)).replace(/ à \d+h\d*$/, '')} à ${r.autre}` : null;
-      const plus = `${r.mensuel ? ' Je ne sais pas encore répéter un rappel chaque mois : celui-ci sonnera une fois.' : ''}${encore ? ` Pour ${r.autre}, il en faut un deuxième : touche le bouton.` : ''}`;
+      const plus = `${r.mensuel ? ' Je ne sais pas encore répéter un rappel chaque mois : celui-ci sonnera une fois.' : ''}${encore ? ` Pour ${r.autre}, il en faut un deuxième : touche le bouton.` : ''}${r.aussi ? ` Il sonnera une seule fois : pour ${r.aussi}, demande-moi un deuxième rappel.` : ''}`;
       const repete = r.jours ? ` C’est un rappel répété (${R.texteQuand(r)}) : dis « mes rappels » pour l’annuler.` : '';
       return { texte: `Je te propose un rappel ${R.texteQuand(r)} : « ${r.objet} ». Dis oui sur la carte${sansCartes ? ' (elle t’attend sur le tableau de Léo)' : ''} et je le programme. À l’heure dite, je te préviens dans Léo ; je ne fais rien d’autre à ta place.${repete}${plus}`, carte: carte?.id, ...(encore ? { choix: [encore] } : {}), humeur: 'explique' };
     }
