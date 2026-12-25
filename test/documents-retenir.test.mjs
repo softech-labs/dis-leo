@@ -6,6 +6,7 @@ import { mkdtempSync, writeFileSync, readFileSync, existsSync, copyFileSync } fr
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { dansLeTemps } from './aide-vitesse.mjs';
 
 const DOCS = join(dirname(fileURLToPath(import.meta.url)), 'documents'), ETAT = mkdtempSync(join(tmpdir(), 'leo-retenir-'));
 process.env.DISLEO_DIR = ETAT; process.env.MANDAT_DIR = ETAT; process.env.MANDAT_RESEAU = 'bonne'; delete process.env.OLLAMA_HOST;
@@ -89,7 +90,7 @@ test('Dans le vrai chat : « retiens ce document » ouvre la carte, jamais une l
   const r = await D.repondre('retiens ce document', { session: id }); assert.equal(r.souvenir?.choix.length, 4, r.texte); assert.equal(lecons(), avant);
   S.majConversation(id, { document: { ...S.conversation(id).document, attente: { question: 'q', code: 'abcdef' }, demandeAccord: true } }); S.ajouter(id, 'lion', 'J’envoie en ligne ?', { prive: true });
   assert.equal((await P.traiter('garde-le', { id, S, deps: { repondre } })).souvenir, undefined);
-  const t0 = Date.now(); T.veutRetenir('garde' + '\n'.repeat(7000) + 'x'); assert.ok(Date.now() - t0 < 200);
+  dansLeTemps(() => T.veutRetenir('garde' + '\n'.repeat(7000) + 'x'), 200);
 });
 
 test('Après « Juste cette fois », plus de carte dans cette discussion ; un papier disparu avant le clic ne garde rien', async () => {
