@@ -35,7 +35,7 @@ export function lecteurForme(sur) {
         else texte += c === '\n' ? ' ' : c;
         continue;
       }
-      if (/[\d-]/.test(c)) { nombre += c; continue; }
+      if (/[\d.-]/.test(c)) { nombre += c; continue; }
       if (nombre) { sur(cle, 'debut', ''); sur(cle, 'suite', nombre); sur(cle, 'fin', ''); nombre = ''; }
       if (c === '"') { dans = o?.type === '{' && !o.valeur ? 'cle' : 'valeur'; if (dans === 'valeur') sur(cle, 'debut', ''); }
       else if (c === '{' || c === '[') pile.push({ type: c, valeur: c === '[' });

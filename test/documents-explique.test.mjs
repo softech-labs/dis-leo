@@ -145,6 +145,6 @@ test('Quelles demandes parlent de tout le document', () => {
 });
 
 test('Le lecteur de cases accepte tout découpage, les guillemets et les accents échappés', () => {
-  const j = '{"document":"Un \\"mot\\" \\u00e9crit","points":[{"aspect":"A: [1]","explication":"b, {c}","passage":12}]}';
-  for (const pas of [1, 2, 5, 500]) { let t = ''; const lire = E.lecteurForme((c, e, x) => { t += e === 'debut' ? `<${c}>` : x; }); for (let i = 0; i < j.length; i += pas) lire(j.slice(i, i + pas)); assert.equal(t, '<document>Un "mot" écrit<aspect>A: [1]<explication>b, {c}<passage>12'); }
+  const j = '{"document":"Un \\"mot\\" \\u00e9crit","points":[{"aspect":"A: [1]","explication":"b, {c}","passage":12.0}]}';
+  for (const pas of [1, 2, 5, 500]) { let t = ''; const lire = E.lecteurForme((c, e, x) => { t += e === 'debut' ? `<${c}>` : x; }); for (let i = 0; i < j.length; i += pas) lire(j.slice(i, i + pas)); assert.equal(t, '<document>Un "mot" écrit<aspect>A: [1]<explication>b, {c}<passage>12.0'); }
 });
