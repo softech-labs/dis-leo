@@ -769,6 +769,15 @@ html[data-theme=sombre] .pers .idee-outil .ampoule::after{background:#76817b}
 .formulaire .opt i{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:var(--surface2);color:var(--doux);flex:none}
 .formulaire .opt.choisi{border-color:var(--vert);background:var(--vert);color:var(--sur-vert)}
 @keyframes glisse{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.formulaire .cases{display:flex;flex-direction:column;gap:2px}
+.formulaire .case{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.formulaire .case:hover{background:var(--vert-pale)}
+.formulaire .case input{margin:3px 0 0;width:17px;height:17px;flex:none;accent-color:var(--vert)}
+.formulaire .case small{margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--surface2);color:var(--doux);font-size:12px;white-space:nowrap}
+.formulaire .fin{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.formulaire .fin button{border:1px solid var(--ligne-forte);background:var(--surface);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;cursor:pointer}
+.formulaire .fin .garder{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
+.formulaire .fin .garder:disabled{opacity:.5;cursor:default}
 .formulaire .autre{display:flex;gap:6px;margin-top:8px;opacity:0;animation:glisse .4s var(--ressort) forwards}
 .formulaire .autre input{flex:1;border:1px dashed var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:10px 12px;font-size:14px}
 .formulaire .autre input:focus{outline:none;border-style:solid;border-color:var(--vert)}
@@ -2147,6 +2156,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   if(r.projet?.nom)$('#titreSession').textContent='📁 '+r.projet.nom+' · '+(r.titre||'Discussion');
   {const d=illus(r.illustration,r.donnees);if(d){fil.append(d);fil.scrollTop=1e9}}
   if(r.formulaire)formulaire(r.formulaire);
+  if(r.souvenir)formulaire(r.souvenir);
   if(r.travail)chantier(r.travail);
   if(r.bouton){const b=el('div',{class:'guide'},el('div',{class:'boutons'},el('button',{class:'ouvrir',onclick:()=>window.open(r.bouton.url,'_blank','noopener')},r.bouton.label+' ↗')));fil.append(b);b.scrollIntoView({block:'nearest'})}
   }finally{if(enDirect){envoyer.enFlux=false;verrouEnvoi(false)}}
@@ -2364,7 +2374,14 @@ function travailEnCours(texte){const b=el('div',{class:'travail'},el('div',{clas
   const etapes=/cherche|trouve|o[uù] est|perdu/i.test(texte||'')?['Je regarde tes dossiers…','Je compare les noms…','Presque fini…']:['Léo réfléchit…','Je prépare ma réponse…'];let i=0;
   const t=setInterval(()=>{i=(i+1)%etapes.length;b.lastChild.textContent=etapes[i]},1400);return()=>{clearInterval(t);b.remove()}}
 function formulaire(f){const lettres='ABCDEFGH';const z=el('div',{class:'formulaire'},el('b',{},f.question));
-  const repondre=(valeur,label,btn)=>{if(btn)btn.classList.add('choisi');z.classList.add('repondu');setTimeout(()=>envoyer(valeur,label),250)};
+  // Léo écrit encore : le clic ne partirait pas. La carte reste ouverte, avec tes cases, et tu recliques après.
+  const repondre=(valeur,label,btn)=>{if(envoyer.enFlux){verrouEnvoi(true,true);return}if(btn)btn.classList.add('choisi');z.classList.add('repondu');setTimeout(()=>envoyer(valeur,label),250)};
+  if(f.cases){const lignes=f.cases.map(c=>{const inp=el('input',{type:'checkbox'});inp.checked=!!c.coche;return{n:c.n,inp,ligne:el('label',{class:'case'},inp,el('span',{},el('strong',{},c.nom+' : '),c.valeur,...(c.note?[el('small',{},c.note)]:[])))}});
+    const coches=()=>lignes.filter(l=>l.inp.checked),ok=el('button',{type:'button',class:'garder'},''),maj=()=>{const n=coches().length;ok.textContent=n?`Retenir ${n} ligne${n>1?'s':''}`:'Coche une ligne';ok.disabled=!n};
+    lignes.forEach(l=>{l.inp.onchange=maj});maj();
+    ok.onclick=()=>repondre(f.garder.replace('{}',coches().map(l=>l.n).join(',')),ok.textContent,ok);
+    const rien=el('button',{type:'button',class:'rien'},'Ne rien garder');rien.onclick=()=>repondre(f.rien,'Ne rien garder',rien);
+    z.append(el('div',{class:'cases'},...lignes.map(l=>l.ligne)),el('div',{class:'fin'},ok,rien));fil.appendChild(z);fil.scrollTop=1e9;return}
   const opts=el('div',{class:'opts'},...f.choix.map((c,i)=>{const b=el('button',{class:'opt',style:`animation-delay:${i*60}ms`},el('i',{},lettres[i]||'•'),c.label);b.onclick=()=>repondre(c.valeur,c.label,b);return b}));z.append(opts);
   if(f.autre!==false){const inp=el('input',{placeholder:f.autre||'Autre…','aria-label':'Autre réponse'});const ok=el('button',{type:'button'},'OK');
     const envoie=()=>{const v=inp.value.trim();if(!v)return;repondre(f.modele?f.modele.replace('{}',v):v,v)};ok.onclick=envoie;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();envoie()}};

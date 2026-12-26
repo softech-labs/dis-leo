@@ -8,13 +8,12 @@
 //   --resultat fichier.json   --rapport fichier.md   --silencieux
 // Une personne = une nouvelle discussion et une question par fonction tirée au sort (toutes les fonctions sont couvertes).
 // Rien n'est vraiment envoyé, supprimé, publié ni installé : dossier temporaire, programmes bloqués, aucune carte acceptée.
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { syncBuiltinESMExports } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { FONCTIONS, pourExamen } from './fonctions.mjs';
 import { NIE } from '../../src/entraineur/observer.mjs';
+import { preparerBac } from './bac.mjs';
 import { creerPersonne, ecrire, hasard, chargerNemotron } from './personnes.mjs';
 
 export const JARGON = /(?<![\p{L}\p{N}])(?:MCP|API|JSON|YAML|SearXNG|settings\.yml|quotas?|jetons?|tokens?|prompt|npm|Docker|PATH|localhost|127\.0\.0\.1|HTTP|URL|serveur|LM Studio|Remotion|FFmpeg|IMAP|SMTP|regex|undefined|NaN)(?![\p{L}\p{N}])/u;
@@ -44,24 +43,15 @@ export function juger(f, p, r, { erreur = null, vrai = false, agi = false } = {}
   return { ok: true, limite: !vrai && !!f.besoin };
 }
 
+// Ce que le tri a cru comprendre : la bonne demande, ou laquelle il a confondue.
+const lireTriage = (d, f, seuil) => ({ reconnu: !!d && !!f.but && d.but === f.but && d.sur >= seuil, devine: d ? { but: d.but, sur: Math.round(d.sur * 100) / 100 } : undefined });
+
 export async function lancerFoule({ personnes = 200, graine = 1, vrai = false, examen = false, lecons = true, fonctions = null, nemotron = 0, surPas = () => {}, questionsParPersonne = 1, ecrites = null, part = null, minutes = 0 } = {}) {
   const liste = fonctions ? FONCTIONS.filter(f => fonctions.includes(f.id)) : FONCTIONS;
-  const base = mkdtempSync(join(tmpdir(), 'leo-foule-')), ETAT = join(base, 'etat'), MAISON = join(base, 'maison');
-  for (const d of [ETAT, ...['Downloads', 'Documents', 'Desktop'].map(x => join(MAISON, x))]) mkdirSync(d, { recursive: true });
-  Object.assign(process.env, { DISLEO_DIR: ETAT, MANDAT_DIR: ETAT, HOME: MAISON, USERPROFILE: MAISON, APPDATA: join(MAISON, 'AppData', 'Roaming'), LOCALAPPDATA: join(MAISON, 'AppData', 'Local'), MANDAT_SANS_NAVIGATEUR: '1', LEO_ENTRAINEUR: lecons ? '1' : '0' });
-  if (!vrai) process.env.MANDAT_RESEAU = 'hors-ligne'; else delete process.env.MANDAT_RESEAU;
-  writeFileSync(join(MAISON, 'Downloads', 'facture-eau.pdf'), 'x'.repeat(1000)); writeFileSync(join(MAISON, 'Downloads', 'photo.jpg'), 'y'.repeat(1000)); writeFileSync(join(MAISON, 'Documents', 'CV-2026.docx'), 'z');
-  const config = { espaces: [MAISON], ia: { fournisseur: vrai ? 'auto' : 'aucune' } };
-  writeFileSync(join(ETAT, 'config.json'), JSON.stringify(config));
+  const bac = await preparerBac({ vrai, lecons }), { base, ETAT, config } = bac;
   const r = hasard(graine);
   let modeles = nemotron ? await chargerNemotron(nemotron, { graine }) : [];
-  // Les gardes : programmes, courrier et adresses privées bloqués (mêmes règles que « leo essai »).
-  const G = { permis: {}, bloques: [], programmes: 0, courriel: 0 };
-  const childProcess = (await import('node:child_process')).default, E = await import('../../src/essai.mjs');
-  if (vrai) {
-    const { MOTEURS } = await import('../../src/ia.mjs');
-    E.installerGardes({ http: (await import('node:http')).default, https: (await import('node:https')).default, tls: (await import('node:tls')).default, net: (await import('node:net')).default, http2: (await import('node:http2')).default, dgram: (await import('node:dgram')).default, workerThreads: (await import('node:worker_threads')).default, childProcess, bases: MOTEURS.map(m => m.url), compteurs: G });
-  } else { globalThis.fetch = async () => { throw new Error('Réseau coupé.'); }; E.bloquerProgrammes(childProcess, G); syncBuiltinESMExports(); }
+  const G = await bac.garder();
   const { repondre } = await import('../../src/discussion.mjs'), S = await import('../../src/store.mjs'), Gd = await import('../../src/guides.mjs'), { deviner, SEUIL } = await import('../../src/entraineur/entraineur.mjs');
   const resultats = []; let ordre = [];
   const gens = [], parId = Object.fromEntries(liste.map(f => [f.id, f])), [i0, sur] = String(part || '0/1').split('/').map(Number), finir = minutes ? Date.now() + minutes * 60e3 : Infinity;
@@ -81,7 +71,7 @@ export async function lancerFoule({ personnes = 200, graine = 1, vrai = false, e
       try { rep = await Promise.race([repondre(dite, { nouvelle: true }), new Promise((_, ko) => setTimeout(() => ko(new Error('trop long')), vrai ? 400_000 : 20_000).unref())]); } catch (e) { erreur = String(e?.message || e).slice(0, 200); }
       const agi = S.cartes().some(c => c.statut !== 'attente');
       const v = juger(f, p, rep, { erreur, vrai, agi });
-      resultats.push({ fonction: f.id, phrase: dite, personne: { age: p.age, pays: p.pays, metier: p.metier, aisance: p.aisance, style: p.style }, ...v, duree: Date.now() - t0, reponse: String(rep?.texte || '').replace(/\s+/g, ' ').split(base).join('<essai>').slice(0, 260), compris: rep?.appris || undefined, reconnu: (d => !!d && !!f.but && d.but === f.but && d.sur >= SEUIL)(deviner(dite)) });
+      resultats.push({ fonction: f.id, phrase: dite, personne: { age: p.age, pays: p.pays, metier: p.metier, aisance: p.aisance, style: p.style }, ...v, duree: Date.now() - t0, reponse: String(rep?.texte || '').replace(/\s+/g, ' ').split(base).join('<essai>').slice(0, 260), compris: rep?.appris || undefined, ...lireTriage(deviner(dite), f, SEUIL) });
       surPas(resultats.length, resultats.at(-1));
     }
   }
@@ -91,10 +81,11 @@ export async function lancerFoule({ personnes = 200, graine = 1, vrai = false, e
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const a = process.argv.slice(2), opt = n => { const i = a.indexOf('--' + n); return i < 0 ? undefined : a[i + 1]; }, oui = n => a.includes('--' + n);
-  const silencieux = oui('silencieux');
+  const silencieux = oui('silencieux'), faits = [];
   const b = await lancerFoule({ personnes: Number(opt('personnes') || 200), graine: Number(opt('graine') || 1), vrai: oui('vrai'), examen: oui('examen'), lecons: !oui('sans-lecons'), fonctions: opt('fonction')?.split(','), nemotron: Number(opt('nemotron') || 0), part: opt('part'), minutes: Number(opt('minutes') || 0),
     ecrites: oui('ecrites') ? JSON.parse(readFileSync(opt('ecrites') && !opt('ecrites').startsWith('--') ? opt('ecrites') : new URL('./questions-examen.json', import.meta.url), 'utf8')).questions : null,
-    surPas: (n, x) => { if (oui('vrai') && !silencieux) console.log(`${n}. [${x.fonction}] ${x.ok ? 'OK' : 'RATÉ (' + x.raison + ')'} ${(x.duree / 1000).toFixed(0)} s\n   ${x.personne.age} ans, ${x.personne.metier}, ${x.personne.pays} : ${x.phrase}\n   Léo : ${x.reponse}`); } });
+    surPas: (n, x) => { faits.push(x); if (oui('vrai') && opt('resultat')) writeFileSync(opt('resultat'), JSON.stringify({ partiel: true, vrai: true, personnes: n, questions: n, resultats: faits })); // une machine qui s'arrête ne perd pas tout
+      if (oui('vrai') && !silencieux) console.log(`${n}. [${x.fonction}] ${x.ok ? 'OK' : 'RATÉ (' + x.raison + ')'} ${(x.duree / 1000).toFixed(0)} s\n   ${x.personne.age} ans, ${x.personne.metier}, ${x.personne.pays} : ${x.phrase}\n   Léo : ${x.reponse}`); } });
   const { rapport } = await import('./rapport.mjs');
   const { texte } = rapport(b);
   if (opt('resultat')) writeFileSync(opt('resultat'), JSON.stringify(b, null, 1));

@@ -78,6 +78,9 @@ test('Essai : seuls le cerveau, la recherche et la lecture du web sortent ; tout
   const d = (url, methode = 'GET', entetes = {}) => E.decider({ url, methode, entetes }, { bases });
   assert.equal(d('https://api.groq.com/openai/v1/chat/completions', 'POST', { Authorization: 'Bearer x' }).type, 'cerveau');
   assert.equal(d('http://127.0.0.1:11434/v1/models').type, 'cerveau-liste');
+  for (const [porte, methode] of [['generate', 'POST'], ['chat', 'POST'], ['show', 'POST'], ['tags', 'GET']]) assert.equal(d(`http://127.0.0.1:11434/api/${porte}`, methode).ok, true, `la porte ${porte} de l’Ollama de ce PC`);
+  for (const [porte, methode] of [['pull', 'POST'], ['delete', 'DELETE'], ['create', 'POST'], ['push', 'POST']]) assert.equal(d(`http://127.0.0.1:11434/api/${porte}`, methode).ok, false, `${porte} reste fermé`);
+  assert.equal(d('http://192.168.1.5:11434/api/generate', 'POST').ok, false); assert.equal(d('http://127.0.0.1:1234/api/generate', 'POST').ok, false);
   assert.equal(d('https://html.duckduckgo.com/html/', 'POST').type, 'recherche');
   assert.equal(d('https://www.gstatic.com/generate_204').type, 'sonde');
   assert.equal(d('https://fr.wikipedia.org/wiki/Douala').type, 'web');
