@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 const opt = n => process.argv.includes('--' + n), sorties = process.argv.find(a => a.startsWith('--sorties='))?.slice(10) || 'essai-animation';
 mkdirSync(sorties, { recursive: true });
+const envDuPc = { ...process.env }; // le navigateur garde le vrai dossier personnel : Edge ne démarre pas sans lui
 const etat = mkdtempSync(join(tmpdir(), 'Léo é animation ')); Object.assign(process.env, { DISLEO_DIR: etat, MANDAT_DIR: etat, HOME: etat, USERPROFILE: etat, MANDAT_RESEAU: opt('ollama') || opt('voix') ? 'bonne' : 'hors-ligne' });
 writeFileSync(join(etat, 'config.json'), JSON.stringify({ ia: { fournisseur: opt('ollama') ? 'auto' : 'aucun' } }));
 const dehors = [], vrai = globalThis.fetch; globalThis.fetch = (u, x) => { const a = String(u?.url || u); if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(a)) dehors.push(a); return vrai(u, x); };
@@ -24,10 +25,11 @@ const srv = await demarrer({ port: 0, routines: false, vitrine: false }); const 
 // ---------- Le navigateur, piloté par sa porte de réglage (rien à installer) ----------
 const PF = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean), nav = [process.env.NAVIGATEUR, ...PF.flatMap(d => [join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')]), '/usr/bin/google-chrome', '/usr/bin/chromium'].find(x => x && existsSync(x));
 if (!nav) { console.log('Aucun navigateur trouvé.'); process.exit(1); }
-const profil = mkdtempSync(join(tmpdir(), 'leo-navigateur-')), p = spawn(nav, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,1000', '--remote-debugging-port=0', `--user-data-dir=${profil}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
+const profil = mkdtempSync(join(tmpdir(), 'leo-navigateur-')), p = spawn(nav, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,1000', '--remote-debugging-port=0', `--user-data-dir=${profil}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore', env: envDuPc });
 const attendre = async (f, ms, pas = 250) => { const fin = Date.now() + ms; for (;;) { const r = await f(); if (r) return r; if (Date.now() > fin) return null; await new Promise(o => setTimeout(o, pas)); } };
-const porte = await attendre(() => { try { return readFileSync(join(profil, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return null; } }, 30_000);
-const cible = await attendre(async () => (await vrai(`http://127.0.0.1:${porte}/json`).then(r => r.json()).catch(() => [])).find(t => t.type === 'page'), 15_000), ws = new WebSocket(cible.webSocketDebuggerUrl); await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
+const porte = await attendre(() => { try { return readFileSync(join(profil, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return null; } }, 60_000);
+const cible = await attendre(async () => (await vrai(`http://127.0.0.1:${porte}/json`).then(r => r.json()).catch(() => [])).find(t => t.type === 'page'), 40_000); if (!cible) { console.log(`RATÉ  le navigateur ne répond pas (porte : ${porte}, ${nav})`); process.exit(1); }
+const ws = new WebSocket(cible.webSocketDebuggerUrl); await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
 let n = 0; const attente = new Map(), erreurs = []; ws.onmessage = m => { const j = JSON.parse(m.data); if (j.id) { attente.get(j.id)?.(j); attente.delete(j.id); } else if (j.method === 'Runtime.exceptionThrown') erreurs.push(j.params.exceptionDetails.exception?.description || j.params.exceptionDetails.text); };
 const cdp = (method, params = {}) => new Promise(ok => { attente.set(++n, j => ok(j.result || j)); ws.send(JSON.stringify({ id: n, method, params })); });
 const js = async code => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result?.value; };
