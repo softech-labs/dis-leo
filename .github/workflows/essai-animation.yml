@@ -49,5 +49,5 @@ jobs:
           node-version: 22
       - run: |
           curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
-          sleep 3; ollama pull ${{ matrix.modele }} > /dev/null 2>&1
+          for i in 1 2 3 4 5; do sleep 4; ollama pull ${{ matrix.modele }} > /tmp/pull.txt 2>&1 && break; tail -c 300 /tmp/pull.txt; done
           node scripts/labo-temp.mjs ${{ matrix.modele }}

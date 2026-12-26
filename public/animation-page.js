@@ -114,7 +114,10 @@
       } else {
         z.append(h('p', 'ani-dit', s.texte)); const simple = x => x.replace(/^À retenir\s*[:.]\s*/, '').replace(/[\s.!?…]+/g, ' ').trim().toLowerCase();
         if (s.fait && simple(s.fait.texte) !== simple(s.texte)) z.append(h('p', 'ani-doux', `Le fait lu : « ${s.fait.texte} »`)); const src = s.fait && !s.modifie && sc.sources.find(x => x.n === s.fait.n), a = src && lien(src); z.append(a || h('span', 'ani-doux', s.modifie ? 'Tes mots' : s.fait ? 'Fait de la réponse' : 'La question'));
-        const l = h('div', 'ani-ligne'); l.append(bouton('Changer', () => { edition = i; montrerScenario(); }, 'petit')); z.append(l);
+        const l = h('div', 'ani-ligne');
+        // Une phrase plus simple que Léo n'ose pas mettre tout seul : elle a des mots que le fait n'a pas. Tu compares, tu décides.
+        if (s.simple) { z.append(h('p', 'ani-doux', `Plus simple, à comparer avec la phrase du dessus : « ${s.simple} »`)); l.append(bouton('Prendre la phrase simple', e => changer(e.currentTarget, { scene: i, texte: s.simple }), 'petit')); }
+        l.append(bouton('Changer', () => { edition = i; montrerScenario(); }, 'petit')); z.append(l);
       }
       li.append(vignette(i), z); return li;
     }

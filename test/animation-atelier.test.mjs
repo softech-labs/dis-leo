@@ -40,6 +40,12 @@ test('La vue : le fait lu, mot pour mot, sous chaque phrase, et une marque stabl
   assert.notEqual(At.modifier(id, { format: 'haut' }).marque, v.marque); assert.equal(At.modifier(id, { format: 'large' }).marque, v.marque);
 });
 
+test('La phrase simple proposée : invisible dans la marque et le fichier rangé ; la prendre en fait une phrase à toi', async () => {
+  const { scenario: s, marque } = await nouvelle(), id = s.id, plus = 'Une phrase plus simple, avec des mots en plus pour les gens.', a = At.lire(id), i = s.scenes.findIndex((x, k) => k && x.fait); a.scenario.scenes[i].simple = plus; writeFileSync(join(DIR, 'animations', `${id}.json`), JSON.stringify(a));
+  assert.equal(At.vue(At.lire(id)).scenario.scenes[i].simple, plus); assert.equal(At.vue(At.lire(id)).marque, marque); const v = await At.valider(id), A = await import('../src/artefacts.mjs'); assert.ok(!JSON.stringify(A.lire(v.artefact.id)).includes('mots en plus'));
+  const x = At.modifier(id, { scene: i, texte: plus }).scenario.scenes[i]; assert.equal(x.texte, plus); assert.equal(x.modifie, true); assert.equal(x.simple, undefined);
+});
+
 test('Une phrase changée : le titre et le chiffre suivent tes mots ; la phrase d’origine remise redevient celle de Léo', async () => {
   const { scenario: s } = await nouvelle(), id = s.id, i = s.scenes.findIndex(x => x.chiffre), avant = s.scenes[i];
   let x = At.modifier(id, { scene: i, texte: 'Mon chat pèse 4 kg et dort au soleil.' }).scenario.scenes[i]; assert.equal(x.modifie, true); assert.equal(x.chiffre, '4 kg'); assert.match(x.court, /^Mon chat/); assert.equal(x.fait.texte, avant.fait.texte);

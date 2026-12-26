@@ -38,7 +38,8 @@ export function lire(id) {
 // Ce que la page reçoit : jamais l'identifiant de la discussion.
 const videoDe = v => (v?.chemin && existsSync(v.chemin) ? { chemin: v.chemin, nom: v.nom, taille: v.taille } : null);
 // marque ne bouge pas quand on valide ou qu'on range : seulement si le titre, une scène ou la forme change.
-export const marqueDe = s => createHash('sha256').update(JSON.stringify([s.titre, s.scenes, s.format])).digest('hex').slice(0, 24);
+const sansSimple = s => ({ ...s, scenes: s.scenes.map(({ simple, ...x }) => x) }); // la phrase seulement proposée ne se voit ni ne s'entend
+export const marqueDe = s => createHash('sha256').update(JSON.stringify([s.titre, sansSimple(s).scenes, s.format])).digest('hex').slice(0, 24);
 // Les phrases écrites par Léo, gardées à part : quand tu en remets une, elle redevient la sienne, avec son titre et son chiffre.
 const origines = (s, avant = []) => [...s.scenes.map(({ texte, court, chiffre, fait }) => ({ texte, court, chiffre, fait: fait?.texte || '' })), ...(Array.isArray(avant) ? avant : [])].slice(0, 60);
 const memePhrase = (x, y) => String(x).replace(/\s+/g, ' ').trim() === String(y).replace(/\s+/g, ' ').trim();
@@ -109,6 +110,7 @@ function changer(a, scene, p) {
   const o = origineDe(a, s.texte, s.fait), source = a.scenario.sources.find(x => x.n === s.fait?.n) || null;
   // La phrase a changé : le titre et le chiffre que tu n'as pas écrits toi-même suivent tes mots (ou reviennent, avec la phrase de Léo).
   if (s.texte !== scene.texte) {
+    delete s.simple;
     if (s.court === scene.court) s.court = o ? o.court : vaAvec(s.court, s.texte) ? s.court : titreDe(s.texte, source);
     if (s.chiffre === scene.chiffre) s.chiffre = o ? o.chiffre : s.fait ? Sc.chiffreDe(s.texte) : '';
   }
@@ -162,7 +164,7 @@ export async function valider(id) { const a = lire(id); a.scenario.etat = 'valid
 const noterValide = a => { a.validees = [...new Set([marqueDe(a.scenario), ...(Array.isArray(a.validees) ? a.validees : [])])].slice(0, 20); };
 // Dans tes fichiers : UN seul fichier par animation, avec ses versions. Mis à la corbeille entre-temps ? Un nouveau est créé.
 export function ranger(a, note = 'Scénario modifié') {
-  const s = a.scenario, contenu = pageAutonome(s);
+  const s = sansSimple(a.scenario), contenu = pageAutonome(s);
   const meta = { genre: 'dessin', scenario: s, scenes: s.scenes.map(x => ({ titre: x.court || x.texte.slice(0, 40) })) };
   let art = null, ancien = null; try { ancien = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille : on en refait un */ }
   const memes = x => JSON.stringify({ ...x, maj: '', etat: '' });

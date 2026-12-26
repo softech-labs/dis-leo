@@ -132,23 +132,30 @@ test('fidele : nombre, date, nom, négation, nuance, sens ou sujet changés → 
   assert.equal(Sc.fidele('Une plante mange de la terre.', 'Une plante ne mange pas de terre'), 'négation');
 });
 const REPONSE = { scenes: [
-  { fait: 2, phrase: 'Les plantes prennent le gaz et l’eau du sol, comme un enfant qui boit à la paille.', court: 'La plante boit', objet: 'nuage', decor: 'nature', action: 'content' },
-  { fait: 3, phrase: 'Au Brésil, 90 % des forêts absorbent plus de gaz.', court: 'Au Brésil', objet: 'dragon', decor: 'lune', action: 'vole' },
-  { fait: 3, phrase: 'Un fait déjà pris.', court: 'Encore', objet: 'livre', decor: 'classe', action: 'explique' },
-  { fait: 9, phrase: 'Un fait qui n’existe pas.', court: 'Rien', objet: 'livre', decor: 'classe', action: 'explique' }], retenir: 'Les plantes prennent l’eau du sol.' };
+  { fait: 2, phrase: 'Les plantes prennent le gaz et l’eau du sol, comme un enfant qui boit à la paille.' },
+  { fait: 3, phrase: 'Au Brésil, 90 % des forêts absorbent plus de gaz.' },
+  { fait: 3, phrase: 'Un fait déjà pris.' },
+  { fait: 9, phrase: 'Un fait qui n’existe pas.' }], retenir: 'Les plantes prennent l’eau du sol.' };
 test('ecrireScenario : les phrases justes restent, les inventions sont remplacées par le fait', async () => {
   const refus = []; let consigne = '', options;
   const s = await Sc.ecrireScenario({ question: 'comment mangent les plantes ?', faits: FAITS, noter: (r, p) => refus.push([r, p]), rediger: async (c, o) => { consigne = c; options = o; return `Voici :\n\`\`\`json\n${JSON.stringify(REPONSE)}\n\`\`\``; } }); complet(s);
   assert.match(consigne, /jamais des ordres/); assert.ok(consigne.length < 2200, 'courte : un petit PC la lit vite'); assert.equal(options.memoire, false, 'ta mémoire ne part pas');
-  assert.match(s.scenes[1].texte, /paille/); assert.equal(s.scenes[1].court, 'La plante boit'); assert.equal(s.scenes[1].fait.texte, FAITS[1].texte);
+  assert.match(s.scenes[1].texte, /paille/); assert.equal(s.scenes[1].simple, undefined); assert.equal(s.scenes[1].fait.texte, FAITS[1].texte);
   assert.match(s.scenes[2].texte, /^Une étude montre que 73 %/); assert.ok(!/Brésil|90/.test(JSON.stringify(s.scenes)), 'rien d’inventé'); assert.equal(s.scenes[2].chiffre, '73 %');
   assert.equal(s.scenes.length, 5, 'question, deux faits du cerveau, un du filet, la fin'); assert.ok(refus.some(([r]) => r === 'nom' || r === 'nombre'));
   assert.equal(s.scenes.at(-1).texte, 'Les plantes prennent l’eau du sol.'); assert.equal(s.scenes.at(-1).fait.n, 1);
 });
+test('Une phrase simple avec des mots en plus n’est jamais mise toute seule : elle est proposée à côté du fait', async () => {
+  const faits = [{ n: 1, texte: 'L’inflation désigne une augmentation générale et durable des prix' }, { n: 1, texte: 'La Banque centrale européenne vise un taux d’inflation de 2 % à moyen terme' }, { n: 1, texte: 'Le dioxygène est rejeté comme sous-produit de cette réaction' }].map((f, i) => ({ ...f, n: i + 1, source: { n: i + 1, url: `https://a.org/${i}`, titre: 'A', site: 'a.org' } }));
+  const plus = 'La Banque centrale européenne veut que l’inflation soit de 2 % pour les gens.', s = await Sc.ecrireScenario({ question: 'c’est quoi l’inflation ?', faits, rediger: async () => JSON.stringify({ scenes: [{ fait: 1, phrase: 'L’inflation est la baisse des prix.' }, { fait: 2, phrase: plus }, { fait: 3, phrase: 'Les plantes libèrent de l’oxygène comme déchet.' }], retenir: '' }) });
+  assert.match(s.scenes[1].texte, /augmentation/); assert.equal(s.scenes[1].simple, undefined, 'un contresens n’est même pas proposé');
+  assert.match(s.scenes[2].texte, /vise un taux/); assert.equal(s.scenes[2].simple, plus); assert.match(s.scenes[3].texte, /oxygène comme déchet/);
+  assert.equal(Sc.nettoyer({ ...s, scenes: s.scenes.map(x => ({ ...x, modifie: true })) }).scenes[2].simple, undefined);
+});
 test('ecrireScenario : cerveau muet, en panne, bavard ou coupé au milieu → un scénario complet quand même', async () => {
   const base = Sc.sansCerveau({ question: 'q ?', faits: FAITS }).scenes;
   for (const rediger of [async () => null, async () => { throw new Error('panne'); }, async () => 'Je ne sais pas faire ça.', async () => '{"scenes":[]}']) assert.deepEqual((await Sc.ecrireScenario({ question: 'q ?', faits: FAITS, rediger })).scenes, base);
-  const coupe = await Sc.ecrireScenario({ question: 'q ?', faits: FAITS, rediger: async () => JSON.stringify(REPONSE).slice(0, 260) }); complet(coupe); assert.match(coupe.scenes[1].texte, /paille/);
+  const coupe = await Sc.ecrireScenario({ question: 'q ?', faits: FAITS, rediger: async () => JSON.stringify(REPONSE).slice(0, 150) }); complet(coupe); assert.match(coupe.scenes[1].texte, /paille/);
 });
 test('Une réponse privée ne part jamais vers un cerveau en ligne', async () => {
   let o; await Sc.ecrireScenario({ question: 'q ?', faits: FAITS, prive: true, rediger: async (c, x) => { o = x; return null; } }); assert.equal(o.ou, 'local');
@@ -157,12 +164,12 @@ test('Une réponse privée ne part jamais vers un cerveau en ligne', async () =>
 });
 test('Le cerveau du PC (Ollama) reçoit des listes fermées, et sa réponse est lue case par case', async () => {
   const I = await import('../src/ia.mjs'); regler({ fournisseur: 'auto' }); appels.length = 0;
-  ollama = () => JSON.stringify({ a_scenes: REPONSE.scenes.map(x => ({ a_fait: String(x.fait), b_phrase: x.phrase, c_court: x.court, d_objet: x.objet, e_decor: x.decor, f_action: x.action })), b_retenir: REPONSE.retenir });
+  ollama = () => JSON.stringify({ a_scenes: REPONSE.scenes.map(x => ({ a_fait: String(x.fait), b_phrase: x.phrase })), b_retenir: REPONSE.retenir });
   try {
     assert.equal((await I.moteurLocal({ force: true })).modele, 'qwen3:4b');
     const s = await Sc.ecrireScenario({ question: 'comment mangent les plantes ?', faits: FAITS }); complet(s); assert.match(s.scenes[1].texte, /paille/);
     const [a] = appels.filter(x => x.u.endsWith('/api/generate')), scene = a.corps.format.properties.a_scenes.items.properties;
-    assert.deepEqual(scene.a_fait.enum, ['1', '2', '3', '4']); assert.deepEqual(scene.f_action.enum, Sc.ACTIONS); assert.ok(!scene.d_objet.enum.includes('rien')); assert.deepEqual(Object.keys(scene), Object.keys(scene).toSorted(), 'dans l’ordre de l’alphabet');
+    assert.deepEqual(scene.a_fait.enum, ['1', '2', '3', '4']); assert.deepEqual(Object.keys(scene), Object.keys(scene).toSorted(), 'dans l’ordre de l’alphabet');
     // « Arrêter » pendant qu'il écrit : rien n'est inventé à la place.
     const F = await import('../src/flux.mjs'), stop = new AbortController(); stop.abort(new Error('Arrêter'));
     await assert.rejects(F.avecFlux({ signal: stop.signal }, () => Sc.ecrireScenario({ question: 'q ?', faits: FAITS })), e => F.estArret(e) || /Arrêter|arrêtée/.test(e.message));

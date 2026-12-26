@@ -10,6 +10,7 @@ const LETTRES = { zero: 0, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 
 const EN_CHIFFRES = new RegExp(`(?<![a-z-])(?:${Object.keys(LETTRES).join('|')})(?![a-z])`, 'g');
 const DUREE = 'seconde|minute|heure|jour|semaine|mois|an(?:nee)?|siecle';
 const PAREIL = [ // [écriture, la même chose autrement] : passe dans l'ordre, sur un texte sans accent ni majuscule
+  [/(?<![a-z])(?:dioxyde de carbone|co[2₂])(?![a-z\d])/g, 'gaz carbonique'], [/(?<![a-z])dioxygene(?![a-z])/g, 'oxygene'],
   [/km\/h/g, 'km par heure'], [/pour ?cents?(?![a-z])/g, '%'], [/\s*°\s?c?(?![a-z])|\sdegres?(?: celsius)?(?![a-z])/g, ' °'], [/(?<=\d )(?:kilometres?)(?![a-z])/g, 'km'], [/(?<=\d )(?:kilogrammes?|kilos?)(?![a-z])/g, 'kg'], [/(?<=\d )grammes?(?![a-z])/g, 'g'], [/(?<=\d )metres?(?![a-z])/g, 'm'], [/(?<=[\ds] )(?:d')?euros?(?![a-z])/g, '€'], [/(?<=[\ds] )(?:de )?dollars?(?![a-z])/g, '$'],
   [new RegExp(`(?<![a-z])(?:chaque|tous les|toutes les|par) (${DUREE})s?(?![a-z])`, 'g'), (m, u) => `par ${u === 'annee' ? 'an' : u}`], [/quotidien\w*/g, 'par jour'], [/(?<![a-z])annuel\w*/g, 'par an'], [/mensuel\w*/g, 'par mois'],
   [/(?<!(?:au|de|pas|et|ou|plus) )(?<![a-z])moins (?=\d+(?:\.\d+)? °)/g, '−'],
@@ -29,7 +30,7 @@ export function pareil(t) {
 // ---------- Les mots de sens ----------
 const VIDES = new Set(('les des une est son ses mes tes nos vos que qui pas par sur aux ces ton mon car ont dit fut eux ils lui toi moi ici peu ans non oui ete cet leur leurs dans avec comme plus pour elle elles etre fait font faire sont tout tous toute toutes beaucoup quand apres avant chaque aussi encore mais ceux celle parce entre pourrait pourraient pourra peuvent peut devrait devra seule seulement tres sans sous vers ainsi enfin puis alors petit petite petits petites grand grande grands grandes gros grosse nous vous notre votre etait etaient avait avaient ont sera seront dont cela cette meme donc ensuite environ moins sauf selon autre autres bien ceci chez contre depuis pendant voici voila imagine regarde rien jamais aucun aucune toi avoir plusieurs million millions milliard milliards millier milliers quelque quelques certain certains certaine certaines parfois souvent surtout presque vraiment juste chose choses truc trucs sorte genre jusqu lorsque lors ' + 'wow super bravo hop attention retiens savais').split(' '));
 // Des mots de tous les jours pour la même idée.
-const FAMILLES = [['prix', 'cout\\w*|chere?s?|tarifs?'], ['fabri', 'fabri\\w*|produi\\w*|cree\\w*|creation'], ['montr', 'montr\\w*|present\\w{1,3}'], ['garde', 'gard\\w*|conserv\\w*|stock\\w*'], ['gens', 'gens|personnes?|habitants?|individus?'], ['mange', 'mang\\w*|avale\\w*|croqu\\w*'], ['utili', 'utilis\\w*|servent|sert'], ['voyag', 'voyag\\w*|deplac\\w*|vite|rapid\\w*'], ['debut', 'debut\\w*|commenc\\w*|demarr\\w*'], ['fini', 'fini\\w*|termin\\w*'], ['medec', 'medecins?|docteurs?'], ['voitu', 'voitures?|autos?'], ['pren', 'pren\\w*'], ['possed', 'poss?ed\\w*'], ['retir', 'retir\\w*|enlev\\w*']].map(([r, m]) => [r, new RegExp(`^(?:${m})$`)]);
+const FAMILLES = [['lumiere', 'lumi\\w*'], ['rejet', 'rejet\\w*|liber\\w*|relach\\w*'], ['prix', 'cout\\w*|chere?s?|tarifs?'], ['fabri', 'fabri\\w*|produi\\w*|cree\\w*|creation'], ['montr', 'montr\\w*|present\\w{1,3}'], ['garde', 'gard\\w*|conserv\\w*|stock\\w*'], ['gens', 'gens|personnes?|habitants?|individus?'], ['mange', 'mang\\w*|avale\\w*|croqu\\w*'], ['utili', 'utilis\\w*|servent|sert'], ['voyag', 'voyag\\w*|deplac\\w*|vite|rapid\\w*'], ['debut', 'debut\\w*|commenc\\w*|demarr\\w*'], ['fini', 'fini\\w*|termin\\w*'], ['medec', 'medecins?|docteurs?'], ['voitu', 'voitures?|autos?'], ['pren', 'pren\\w*'], ['possed', 'poss?ed\\w*'], ['retir', 'retir\\w*|enlev\\w*']].map(([r, m]) => [r, new RegExp(`^(?:${m})$`)]);
 const racine = m => FAMILLES.find(([, re]) => re.test(m))?.[0] || m;
 const debutCommun = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
 const TROMPEURS = /^(?:inter|trans|contr|compr|super|consi|const)/; // « interdit » n'est pas « internet »
@@ -161,6 +162,7 @@ const lisse = t => pareil(t).replace(/[^a-z\d%€$£°−]+/g, ' ').trim();
 // contexte : d'autres faits du même scénario, seulement pour juger si l'on parle bien du sujet (« Elles prennent l'eau » → « La plante boit »).
 export function fidele(phrase, fait, contexte = '') {
   if (!String(phrase || '').trim() || !String(fait || '').trim()) return 'vide';
+  [phrase, fait] = [phrase, fait].map(t => String(t).replace(/(?<!\p{L})CO[2₂](?![\p{L}\d])/gu, 'gaz carbonique')); // un sigle, pas un nom propre ni un nombre
   const p = pareil(phrase), f = pareil(fait); if (lisse(phrase) === lisse(fait)) return null;
   const a = tousNombres(f), n = tousNombres(p); if ([...n].some(x => !a.has(x))) return 'nombre';
   const b = motsNombres(f); if ([...motsNombres(p)].some(x => !b.has(x))) return 'nombre';
