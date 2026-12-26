@@ -36,6 +36,7 @@ const debutCommun = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i])
 const TROMPEURS = /^(?:inter|trans|contr|compr|super|consi|const)/; // « interdit » n'est pas « internet »
 const proche = (a, b) => { if (a === b) return true; const n = Math.min(a.length, b.length); return n >= 4 && debutCommun(a, b) >= (TROMPEURS.test(a) ? Math.min(8, n - 1) : Math.max(4, Math.min(5, n - 2))); };
 const DET = new Set('le la les l un une des du de d ce cet cette ces son sa ses leur leurs mon ma mes ton ta tes notre nos votre vos au aux chaque plusieurs'.split(' '));
+const OUTIL = /(?<![a-z])(?:avec|dans|sur|sous|chez) (?:(?:un|une|des|du|le|la|les|son|sa|ses|leurs?|de) |l'|d')*(?:(?:petit|grand|gros|tout|bon|nouveau|nouvel)\w* )?([a-z]{3,})/g;
 const PREP = new Set('de d du a au aux dans par pour sur sous avec sans chez vers en entre contre depuis pendant grace apres avant'.split(' '));
 // Chaque mot de sens, avec sa place, ce qui le précède, et s'il suit une préposition (« autour de la Terre »).
 function jetons(t) {
@@ -181,6 +182,7 @@ export function fidele(phrase, fait, contexte = '') {
   if (jf.length && jp.length === neufs) return 'hors sujet';
   const ailleurs = deplace(direct, f); if (ailleurs) return ailleurs;
   if (malAttribue(direct, f) || rolesInverses(direct, f)) return 'rôles';
-  if (EXAGERE.some(re => re.test(p) && !re.test(f)) || remplace(jp, jf, autour) || neufs > jp.length - neufs || neufs >= 3 && neufs >= jp.length * .4) return 'ajout';
+  if (EXAGERE.some(re => re.test(p) && !re.test(f)) || remplace(jp, jf, autour) || neufs > jp.length - neufs || neufs >= 3 && neufs >= jp.length * .4
+    || [...direct.matchAll(OUTIL)].some(([, m]) => !VIDES.has(m) && !dans(racine(m), autour))) return 'ajout'; // « on regarde les prix avec un petit livre » : un outil ou un lieu que le fait ne connaît pas
   return null;
 }

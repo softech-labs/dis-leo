@@ -27,6 +27,7 @@ const FAUX = [
   ['La température minimale est de -40 °C en Sibérie.', 'La température minimale est de 40 °C en Sibérie.'],
 ];
 const FAUX_AUSSI = [
+  ['Elle est mesurée en France par l’indice des prix à la consommation, publié chaque mois par l’Insee.', 'On regarde les prix chaque mois avec un petit livre.'], // dit par le vrai qwen3:4b-instruct
   ['La taxe augmente de 3 % en janvier et diminue de 1 % en juillet.', 'La taxe augmente de 1 % en juillet.'],
   ['L’entrée du musée est gratuite pour les enfants.', 'L’entrée du musée est payante pour les enfants.'],
   ['Le musée est fermé le lundi.', 'Le musée est ouvert le lundi.'],

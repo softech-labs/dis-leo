@@ -137,7 +137,7 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 Sous une réponse avec des sources, clique sur **Montre-moi en animation**. Tu peux aussi demander : « fais-moi une animation sur la photosynthèse ». Léo cherche alors les faits d'abord.
 
-1. **Il écrit un scénario** de 3 à 6 scènes, à partir des seuls faits de la réponse. Sam pose la question, Léo explique, Robi le robot joue l'IA. Sous chaque phrase, tu vois le fait lu et le lien vers sa source.
+1. **Il écrit un scénario** de 3 à 6 scènes, à partir des seuls faits de la réponse. Sam pose la question, Léo explique, Robi le robot joue l'IA. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic.
 2. **Tu décides.** Change une phrase, un geste, un lieu ou un objet, déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
 3. **Ça se joue dans la discussion**, en écran large ou en format téléphone. À la fin, les sources s'affichent.
 4. **« Faire la vidéo »** fabrique un fichier vidéo dans Vidéos › Léo Studio. C'est ton navigateur (Edge ou Chrome conseillé) qui le fait : aucun logiciel à ajouter.
