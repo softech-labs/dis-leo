@@ -107,6 +107,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.prive) m.prive = true;
   if (Array.isArray(extra.extraits) && extra.extraits.length) m.extraits = extra.extraits.slice(0, 6).map(x => ({ doc: court(String(x.doc || ''), 120), lieu: court(String(x.lieu || ''), 160), texte: court(masquer(String(x.texte || '')), 240), ...(x.chemin ? { chemin: String(x.chemin) } : {}), ...(Number(x.page) ? { page: Number(x.page) } : {}) }));
   if (extra.lecture?.documents) m.lecture = { ou: extra.lecture.ou === 'en-ligne' ? 'en-ligne' : 'pc', ...(extra.lecture.service ? { service: court(String(extra.lecture.service), 120) } : {}), documents: extra.lecture.documents.slice(0, 5).map(x => ({ nom: court(String(x.nom || ''), 120) })) };
+  // Le dessin animé proposé sous ce message (animation/atelier.mjs) : son numéro seulement, la page demande le reste.
+  if (/^[\w-]{12}$/.test(String(extra.animation?.id || ''))) m.animation = { id: String(extra.animation.id) };
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) {

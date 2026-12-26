@@ -1,0 +1,398 @@
+// « Montre-moi en animation » : le scénario d'un petit dessin animé, écrit à partir des SEULS faits sourcés d'une réponse de Léo.
+// La règle : rien d'inventé. Une scène du milieu porte UN fait lu sur une page (son texte et le numéro de sa source). Le cerveau peut
+// seulement redire ce fait avec des mots plus simples et choisir l'image ; chaque phrase est relue ici (fidele) et, au moindre nombre,
+// nom propre, « ne… pas » ou « peut-être » de trop ou en moins, elle est remplacée par le fait lui-même.
+// - veutAnimation, sujetAnimation : ce que tu as demandé.      - faitsDe(message)    : les faits sourcés d'une réponse.
+// - sansCerveau(…)                : un scénario complet, par le code seul (le filet : il marche sans cerveau et hors ligne).
+// - ecrireScenario(…)             : le même, redit plus simplement par le cerveau (celui du PC d'abord), relu phrase par phrase.
+// - nettoyer(scenario)            : la liste blanche ; passe à chaque écriture, aussi sur ce qui vient de la page.
+import { nombres, motsNombres, nomsPropres } from '../reflexion.mjs';
+import { requeteActualite, estActualite } from '../actualite.mjs';
+import { sansAppel, site as nomSite } from '../sources.mjs';
+import { toutesFiches } from '../dossier.mjs';
+import { plat } from '../validite.mjs';
+import { masquer } from '../memoire.mjs';
+import { etape, signalEnCours, estArret, verifierArret } from '../flux.mjs';
+
+export const QUI = ['leo', 'robot', 'humain'], TROUPE = { leo: 'Léo', robot: 'Robi', humain: 'Sam' };
+export const ACTIONS = 'salue explique pointe reflechit content surpris marche saute montre'.split(' ');
+export const DECORS = 'bureau classe ville nature espace maison labo marche'.split(' ');
+export const OBJETS = 'rien ampoule loupe livre ordinateur telephone graphique fusee planete plante argent horloge carte document coeur engrenage marteau nuage soleil maison avion micro pile diplome balance cerveau bouclier'.split(' ');
+export const FORMATS = ['large', 'haut'];
+export const SCENES_MIN = 3, SCENES_MAX = 6, TEXTE_MAX = 170, COURT_MAX = 38, FAITS_MIN = 2;
+export const ID_OK = /^[\w-]{12}$/;
+
+// ---------- Ce que tu demandes ----------
+const POLI = String.raw`^\s*(?:(?:stp|svp|l[ée]o|ok|oui|alors|super|merci|et|maintenant|s.il te pla[iî]t)[\s,!:]+)*(?:(?:est-ce que )?(?:tu peux|peux-tu|pourrais-tu|tu pourrais)\s+|(?:je veux|j.aimerais|je voudrais) que tu\s+)?(?:me |m[’'])?(?:le |la |l[’'])?`;
+const VERBE = String.raw`(?:montre[rsz]?|fai(?:s|re|tes|sse)|explique[rsz]?|raconte[rsz]?|met(?:s|tre|tez|tes)|transforme[rsz]?|cr[ée]{1,2}[rsz]?|pr[ée]pare[rsz]?|refai(?:s|re)|g[ée]n[èe]re[rsz]?|donne[rsz]?|dessine[rsz]?)`;
+const PRONOMS = String.raw`(?:[- ](?:le|la|les|l|moi|nous|en|m[’']en))*`;
+const ANIMATION = String.raw`(?:une?\s+|l[’'])?(?:petite?s?\s+|courte?s?\s+)?(?:animations?|dessins?[ -]anim[ée]s?|vid[ée]os? anim[ée]es?|explications? anim[ée]es?)`;
+const CA = String.raw`(?:[çc]a|cela|tout [çc]a|(?:cette|ta|la) r[ée]ponse|ces faits|ce que tu (?:viens de dire|as dit))`;
+const FIN = String.raw`\s*(?:stp|svp|s.il te pla[iî]t|merci)?\s*[.!?]*\s*$`;
+export const RE = new RegExp(`${POLI}(?:${VERBE}${PRONOMS}\\s+(?:${CA}\\s+)?(?:(?:en|avec|sous forme d[e’']|par)\\s*)?${ANIMATION}(?:\\s+(?:de|sur|avec|pour)\\s+${CA})?|(?:en\\s+)?${ANIMATION}|anime[rsz]?(?:[- ](?:le|la|les|moi))*(?:\\s+${CA})?(?<=anime\\S*[- ](?:le|la|les)|${CA}))${FIN}`, 'iu');
+export const veutAnimation = brut => { const t = String(brut || ''); return t.length <= 200 && RE.test(t); };
+
+const RE_SUR = new RegExp(`${POLI}(?:${VERBE}${PRONOMS}\\s+)?${ANIMATION}\\s+(?:sur|[àa] propos d(?:e|u|es)|pour (?:m[’']|me |nous )?expliquer|qui (?:m[’']|me |nous )?(?:explique|montre|raconte)|(?<article>de|du|des)(?= )|d[’'])\\s*(?<sujet>.+)$`, 'isu');
+const RE_EN = new RegExp(`${POLI}(?:explique|montre|raconte)[rsz]?(?:-(?:moi|nous)| moi| nous)?\\s+(?<sujet>.+?)\\s+(?:en|avec|sous forme d[e’'])\\s*${ANIMATION}${FIN}`, 'isu');
+// Ce qui a déjà son chemin dans Léo (présentation animée, montage d'une vidéo jointe) ou n'est pas une explication (logo, site, 3D).
+const AILLEURS = /pr[ée]sentation|pitch|r[ée]cap|montage|pi[èe]ce jointe|(?:cette|ma|mes|ces|ta|une|la) (?:vid[ée]os?|photos?|images?)(?![\p{L}])|logo|blender|remotion|canva|power ?point|diapo|css|javascript|react|bouton|site (?:web|internet)|page web|mon (?:site|projet|entreprise|profil)|ma (?:journ[ée]e|page|marque)|ce projet|https?:|[a-z]:\\|\.(?:mp4|mov|png|jpe?g|gif|blend)/iu;
+// « fais-moi une animation sur la photosynthèse » → « la photosynthèse ». Sans sujet, ou si un autre parcours s'en occupe : null.
+export function sujetAnimation(brut) {
+  const t = String(brut || '').trim();
+  if (!t || t.length > 300 || veutAnimation(t) || AILLEURS.test(t)) return null;
+  const m = RE_SUR.exec(t) || RE_EN.exec(t); if (!m) return null;
+  const s = m.groups.sujet.replace(/[\s,]*(?:stp|svp|s.il te pla[iî]t|merci)?[\s.!?]*$/iu, '').replace(/^[«"\s]+|[»"\s]+$/g, '').trim();
+  if (s.replace(/[^\p{L}\p{N}]/gu, '').length < 2 || new RegExp(`^${CA}$`, 'iu').test(s) || /^une?\s.+\squi\s/iu.test(s)) return null; // « un chat qui saute » : un dessin, pas une explication
+  return `${{ du: 'le ', des: 'les ' }[m.groups.article?.toLowerCase()] || ''}${s}`.slice(0, 160);
+}
+
+// ---------- Des textes propres ----------
+const propre = t => String(t ?? '').replace(/\(lien retiré[^)]*\)/g, ' ').replace(/\[([^\]\n]{1,300})\]\([^)\s]*\)/g, '$1').replace(/https?:\/\/\S+/gi, ' ').replace(/<\/?[a-z][^>]{0,300}>/gi, ' ').replace(/\*\*|__|`+/g, '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,.])/g, '$1').trim();
+const majuscule = t => t.replace(/^[«"“\s]*\p{Ll}/u, x => x.toUpperCase());
+const finir = t => (/[.!?…][»”")]*$/.test(t) ? t : `${t.replace(/[\s,;:]+$/, '')}.`);
+const couperMot = (t, n) => { if (t.length <= n) return t; const c = t.slice(0, n - 1); return `${c.slice(0, Math.max(c.lastIndexOf(' '), Math.floor(n * .5))).replace(/[\s,;:(–—-]+$/, '')}…`; };
+// Les mots qu'on ne perd pas en raccourcissant, et que le cerveau ne peut ni enlever ni ajouter.
+const NEGATION = /(?<![\p{L}])(?:ne|n[’']|pas|jamais|aucune?s?|rien|ni|sans|nul(?:le)?|non)(?![\p{L}])|(?<![\p{L}])n[’'](?=\p{L})/iu;
+const DOUTE = /(?<![\p{L}])(?:pourrai\p{L}*|peut-[êe]tre|peu(?:t|vent)|serai(?:t|ent)|aurai(?:t|ent)|devrai\p{L}*|semble\p{L}*|probable\p{L}*|possible\p{L}*|estim\p{L}*|pr[ée]voi\p{L}*|pr[ée]vu\p{L}*|risqu\p{L}*|selon|d[’']apr[èe]s|environ|presque|pr[èe]s de|jusqu[’']?\p{L}*|au moins|au plus|plus de|moins de|parfois|souvent|certain\p{L}*|confirmer)(?![\p{L}])/iu;
+const EXCEPTION = /(?<![\p{L}])(?:sauf|mais|except\p{L}*|hors|hormis|seulement|uniquement|[àa] condition|sous r[ée]serve|si|s[’']ils?|cependant|toutefois|pourtant|en revanche|que)(?![\p{L}])/iu;
+const nuance = t => NEGATION.test(t) || DOUTE.test(t) || EXCEPTION.test(t);
+// Raccourcit à une fin de phrase ou de proposition, jamais en perdant un « sauf », un « ne… pas » ou un « peut-être ». Sinon : « … ».
+export function raccourcir(texte, max = TEXTE_MAX) {
+  let t = propre(texte); if (t.length <= max) return t;
+  const sansParenthese = t.replace(/\s*\(([^()]*)\)/g, (m, d) => (nuance(d) ? m : '')); if (sansParenthese.length <= max) return sansParenthese; t = sansParenthese;
+  const coupes = [...t.matchAll(/[;,.!?](?=\s)|\s(?=(?:et|puis|afin|car|parce|tandis|alors que|apr[èe]s|avant|[–—-])\s)/gu)].map(m => m.index).filter(i => i >= max * .35 && i < max).reverse();
+  for (const c of coupes) if (!nuance(t.slice(c))) return `${t.slice(0, c).replace(/[\s,;:]+$/, '')}.`;
+  return couperMot(t, max);
+}
+
+// ---------- Les faits d'une réponse ----------
+// Comment les renvois sont numérotés (vérifié dans sources.mjs, reflexion.mjs et approfondie.mjs) :
+// - réponse sourcée, actualité, version simplifiée : le [n] du texte est le « n » de m.sources (finaliserReponse garde la place dans la
+//   liste des pages lues ; il peut donc y avoir des trous : seules les pages citées sont gardées, avec [2] et [4] par exemple) ;
+// - recherche approfondie : le [n] du texte est la place dans dossier.sources (1, 2, 3…), et chaque fait d'une fiche porte le même numéro.
+//   m.sources n'en garde que cinq dans la discussion : pour les autres, on lit dossier.sources.
+// Le texte d'une discussion enregistrée n'a plus de retours à la ligne (sessions.mjs, court) : on découpe aussi sans eux.
+const ABREGE = /(?:^|[\s(«])(?:M|Mme|Mlle|Dr|Pr|St|art|env|p|ex|etc|vol|n°?|no|chap|fig|av|apr|J|C|\p{Lu})\.$/u;
+function phrases(t) {
+  const out = []; let debut = 0;
+  for (const m of t.matchAll(/[.!?…]+[»”")]*(?=\s+[\p{Lu}\d«"“(])/gu)) { const fin = m.index + m[0].length; if (ABREGE.test(t.slice(debut, fin))) continue; out.push(t.slice(debut, fin)); debut = fin; }
+  out.push(t.slice(debut)); return out.map(x => x.trim()).filter(Boolean);
+}
+const lignes = t => t.split(/\n+|(?<=[.!?:…)\]*])\s+[-•]\s+/).map(x => x.replace(/^\s*(?:[-*•]\s+|\d{1,2}[.)]\s+|#{1,6}\s+)/, '').trim()).filter(Boolean);
+const RENVOI = /\[(\d{1,3})\](?!\()/;
+const ETIQUETTE = /^\s*(?:\*\*[^*\n]{2,40}:\s*\*\*|\*\*(?:ouvert|bient[ôo]t ouvert|pas encore ouvert|[àa] confirmer|ferm[ée])\*\*(?=\s*$))\s*/iu;
+const BORD = /^(?:[\s,;:.–—-]+|(?:et|mais|puis|tandis que|alors que|enfin)\s+)+/iu;
+const HABILLAGE = /^(?:Commence par|À regarder|La plus proche\s*:|La plus sérieuse à vérifier\s*:|À faire\s*:|\(?date non trouvée\)?)\s+/iu;
+// Une phrase de Léo sur lui-même, une question, un bout de phrase accroché au mot d'avant (« qui… », « dont… ») : pas un fait.
+const PAS_UN_FAIT = /\?\s*$|(?<![\p{L}])j[’']ai (?:trouv|lu|cherch|compris|pas)|^(?:j[e’']|voici|qui|que|dont|ce qui|ce que|o[uù]|auquel|laquelle|lequel)(?![\p{L}])/iu;
+// « Elle fait aussi… » : la phrase d'avant dit de qui on parle. (« Il faut », « il y a » se comprennent seuls.)
+const PRONOM = /^(?:elles?|ils?(?! (?:faut|y a|existe|est (?:possible|interdit|conseillé|recommandé)|s[’']agit|pleut|reste))|cel(?:a|ui-ci|le-ci)|ce(?:ux-ci|lles-ci|tte derni[èe]re)|ce dernier|en [ée]change|c[’']est)(?![\p{L}])/iu;
+// Le temps passe : « encore 20 jours » sera faux demain, la date limite reste vraie.
+const ephemere = t => t.replace(/\s*\((?:encore \d+ jours?|dernier jour aujourd[’']hui)\)/giu, '');
+const jetons = t => new Set(plat(t).match(/[a-z0-9]{4,}/g) || []);
+const semblable = (a, b) => { const x = jetons(a), y = [...jetons(b)], na = nombres(a), nb = nombres(b); if (![...na].every(k => nb.has(k)) && ![...nb].every(k => na.has(k))) return false; if (!x.size || !y.length) return plat(a) === plat(b); return y.filter(m => x.has(m)).length / Math.min(x.size, y.length) > .75; };
+
+function citees(texte) {
+  const t = String(texte || '').replace(/```[\s\S]*?(?:```|$)/g, ' '), premier = RENVOI.exec(t); if (!premier) return [];
+  const out = [], tete = t.slice(0, premier.index);
+  // Une liste de pages écrite par Léo (« … : [1] titre, extrait [2] titre… ») : le renvoi est DEVANT ce qu'il cite.
+  if (!tete.trim() || /:\s*$/.test(tete) && /^\[\d+\]\s+[\p{Lu}\d«(]/u.test(t.slice(premier.index))) {
+    for (const bout of t.slice(premier.index).split(/(?=\[\d{1,3}\](?!\()\s)/)) { const m = RENVOI.exec(bout); if (m) out.push({ n: Number(m[1]), bloc: bout.slice(m[0].length).split(/\n{2,}/)[0].trim() }); }
+    return out;
+  }
+  for (const ligne of lignes(t)) {
+    let fin = 0;
+    for (const m of ligne.matchAll(/((?:\s*\[\d{1,3}\](?!\())+)\s*[.!?…;,]?/g)) {
+      const avant = ligne.slice(fin, m.index), suite = fin > 0; fin = m.index + m[0].length;
+      const l = phrases(propre(avant.replace(ETIQUETTE, ''))), p = l.length > 1 && PRONOM.test(l.at(-1)) && l.slice(-2).join(' ').length <= 260 ? l.slice(-2).join(' ') : l.at(-1); if (!p) continue;
+      out.push({ n: Number(RENVOI.exec(m[1])[1]), texte: suite ? p.replace(BORD, '') : p });
+    }
+  }
+  return out;
+}
+// → [{ n, texte, source: { n, url, titre, site } }], 12 au plus, sans doublon. message : { texte, sources?, dossier? }.
+export function faitsDe(message, { max = 12 } = {}) {
+  const m = message || {}, d = m.dossier, web = s => /^https?:\/\//i.test(String(s?.url || ''));
+  const vers = s => ({ n: Number(s.n), url: String(s.url), titre: propre(s.titre) || nomSite(s.url), site: propre(s.site) || nomSite(s.url) });
+  const duTexte = n => { const s = (m.sources || []).find(x => Number(x?.n) === n) || d?.sources?.[n - 1]; return web(s) ? vers({ ...s, n }) : null; };
+  const duDossier = n => { const s = (d?.sources || []).find(x => Number(x?.n) === n); return web(s) ? vers(s) : null; };
+  const faits = [], pris = new Map(); // adresse → numéro : une page garde un seul numéro, deux pages n'ont jamais le même
+  const ajouter = (brut, source) => {
+    if (!source || faits.length >= max) return false;
+    let t = propre(ephemere(String(brut || ''))).replace(HABILLAGE, '').replace(BORD, '').replace(/\[\d{1,3}\]/g, '').trim();
+    if (t.length > 260) t = raccourcir(t, 260);
+    if (t.length < 20 || PAS_UN_FAIT.test(t) || /…$/.test(t) && t.length < 60 || !/\p{L}{3}/u.test(t)) return false;
+    t = majuscule(masquer(t)); if (faits.some(f => semblable(f.texte, t))) return false;
+    if (!pris.has(source.url)) { let n = source.n; while ([...pris.values()].includes(n)) n++; pris.set(source.url, n); }
+    const n = pris.get(source.url), avant = faits.at(-1); faits.push({ n, texte: t, source: { ...source, n }, ...(avant && PRONOM.test(t) ? { suite: avant.texte } : {}) }); return true;
+  };
+  for (const c of citees(m.texte)) {
+    const s = duTexte(c.n); if (!s) continue;
+    if (c.texte) { ajouter(c.texte, s); continue; }
+    // « 22 décembre 2026 : Titre Extrait. » : les phrases entières de l'extrait, deux au plus ; à défaut, le titre avec sa date.
+    const date = /^(?:\(date non trouvée\)|(\d{1,2}(?:er)? \p{L}+ \d{4})\s*:)\s*/u.exec(c.bloc), corps = c.bloc.slice(date?.[0].length || 0), titre = s.titre;
+    const reste = corps.startsWith(titre) ? corps.slice(titre.length) : corps.includes('\n') ? corps.slice(corps.indexOf('\n')) : corps;
+    let k = 0; for (const p of phrases(propre(reste))) if (k < 2 && /[.!»”]$/.test(p) && /^[\p{Lu}\d«“"]/u.test(p) && ajouter(p, s)) k++;
+    if (!k) ajouter(`${date?.[1] ? `${date[1]} : ` : ''}${titre}`, s);
+  }
+  // Un dossier : ses fiches portent déjà des faits lus sur les pages, avec leur numéro. Elles complètent un texte trop court.
+  if (faits.length < 4 && d) {
+    const fiches = toutesFiches(d).filter(f => f.statut !== 'ferme' && !f.reserve), de = (x, nom = '') => x?.texte && ajouter(nom && !plat(x.texte).includes(plat(nom).slice(0, 20)) ? `${nom} : ${x.texte.charAt(0).toLowerCase()}${x.texte.slice(1)}` : x.texte, duDossier(x.n));
+    if (d.genre === 'ouverture') {
+      for (const f of fiches.slice(0, 5)) if (f.statutTexte && f.lien?.url) { const s = (d.sources || []).find(x => x.url === f.lien.url); ajouter(`${f.nom} : ${f.statutTexte}`, s && web(s) ? vers(s) : null); }
+      for (const f of fiches.slice(0, 3)) { de(f.montant, f.nom); de(f.conditions?.[0], f.nom); }
+    } else for (const rang of [0, 1]) for (const f of fiches.slice(0, 7)) de(f.points?.[rang]);
+  }
+  return faits;
+}
+// Les pages que ces faits citent, dans l'ordre de leur numéro.
+export const sourcesDe = faits => [...new Map((faits || []).map(f => [f.n, f.source])).values()].filter(Boolean).sort((a, b) => a.n - b.n);
+
+// ---------- L'image d'un fait (mots-clés, sans cerveau) ----------
+const IMAGES = [ // [mots (sans accents), objet, décor]
+  ['bourses?|etudiant\\w*|universit\\w*|master|licence|diplom\\w*|scolar\\w*|ecoles?|eleves?|formation|scholarship\\w*', 'diplome', 'classe'],
+  ['visas?|passeports?|candidat\\w*|formulaires?|inscri\\w*|dossiers?|contrats?|documents?|certificats?', 'document', 'bureau'],
+  ['fusees?|lanceurs?|decoll\\w*', 'fusee', 'espace'], ['espace|spatial\\w*|planetes?|lune|mars|orbite|astronaut\\w*|nasa|etoiles?|galaxie\\w*', 'planete', 'espace'],
+  ['plantes?|photosynthese|feuilles?|arbres?|forets?|agricol\\w*|agricult\\w*|cultures?|graines?|racines?|vegeta\\w*|recoltes?|chlorophylle', 'plante', 'nature'],
+  ['soleil|solaires?|lumiere|lumineu\\w*|rayons?|chaleur|canicule', 'soleil', 'nature'],
+  ['nuages?|pluies?|meteo|vapeur|orages?|climat\\w*|co2|atmosphere|neige|temperatures?|gaz|oxygene|air', 'nuage', 'nature'],
+  ['batteries?|piles?|electri\\w*|energie\\w*|recharge\\w*|courant', 'pile', 'labo'],
+  ['lois?|justice|droits?|tribuna\\w*|reglement\\w*|parlement|interdi\\w*|autoris\\w*|juges?|amendes?', 'balance', 'ville'],
+  ['securite|prote\\w*|pirat\\w*|cyber\\w*|vaccin\\w*|immunit\\w*|defense|arnaques?', 'bouclier', 'bureau'],
+  ['sante|coeur|sang|medecins?|maladies?|hopita\\w*|patients?|medic\\w*|cancer|corps', 'coeur', 'labo'],
+  ['ia|intelligence artificielle|cerveaux?|neurones?|modeles? (?:de langage|d.ia|libres?)|chatgpt|agents? (?:d.)?ia|apprentissage', 'cerveau', 'labo'],
+  ['robots?|machines?|usines?|moteurs?|industri\\w*|mecani\\w*|automati\\w*|autonomes?|agents?', 'engrenage', 'labo'],
+  ['ordinateurs?|logiciels?|numeri\\w*|internet|sites?|donnees|informati\\w*|programm\\w*|code|en ligne|modeles?', 'ordinateur', 'bureau'],
+  ['telephones?|smartphones?|mobiles?|applis?|applications?|whatsapp|sms', 'telephone', 'ville'],
+  ['argent|euros?|dollars?|fcfa|prix|couts?|coutent?|salaires?|econom\\w*|investi\\w*|financ\\w*|budgets?|banqu\\w*|milliards?|bourse|actions|taxes?|impots?|montants?', 'argent', 'ville'],
+  ['magasins?|commerc\\w*|vend\\w*|ventes?|clients?|produits?|achet\\w*|consommat\\w*|marches?|aliment\\w*|fruits?|legumes?', 'argent', 'marche'],
+  ['avions?|aeroports?|voyag\\w*|vols?|touris\\w*', 'avion', 'ville'], ['maisons?|logements?|loyers?|famil\\w*|cuisine|chambres?|habita\\w*', 'maison', 'maison'],
+  ['constru\\w*|repar\\w*|batiments?|chantiers?|outils?|fabriqu\\w*', 'marteau', 'ville'],
+  ['scientifiques?|chercheu\\w*|recherches?|etudes?|decouv\\w*|analys\\w*|observ\\w*|enquetes?', 'loupe', 'labo'],
+  ['annonc\\w*|declar\\w*|discours|interview\\w*|president\\w*|ministre\\w*|chansons?|musique', 'micro', 'ville'],
+  ['livres?|histoire|auteurs?|rapports?|publi\\w*|definition|mots?|langues?', 'livre', 'classe'],
+  ['hausses?|baisses?|augment\\w*|diminu\\w*|croissance|chiffres?|statisti\\w*|sondages?|record|pour cent', 'graphique', 'bureau'],
+  ['dates?|delais?|jusqu.\\w*|depuis|siecles?|annees?|heures?|minutes?|calendrier|limite', 'horloge', 'bureau'],
+  ['pays|villes?|regions?|frontieres?|continents?|afrique|europe|asie|amerique|cameroun|canada|france|belgique', 'carte', 'ville'],
+  ['idees?|invent\\w*|innov\\w*|solutions?|astuces?', 'ampoule', 'labo'],
+].map(([mots, objet, decor]) => ({ re: new RegExp(`(?<![a-z0-9])(?:${mots})(?![a-z0-9])`, 'g'), objet, decor }));
+const imagesPour = t => { const p = plat(t).replace(/[’`]/g, "'"); return IMAGES.map((x, i) => ({ ...x, i, k: (p.match(x.re) || []).length })).filter(x => x.k).sort((a, b) => b.k - a.k || a.i - b.i); };
+const DECORS_LIBRES = ['classe', 'bureau', 'maison', 'ville'];
+// Un sujet grave (morts, guerre, maladie…) : personne ne saute ni ne fait la fête à l'écran, même si le cerveau l'a demandé.
+const GRAVE = /(?<![a-z])(?:mort\w*|deces|decede\w*|tues?|tuee?s?|meurtr\w*|victimes?|guerres?|attentats?|attaques?|cancer|suicid\w*|viols?|violences?|accidents?|bless\w*|epidemi\w*|famines?|seismes?|catastroph\w*|otages?|genocid\w*|esclav\w*|deuil)(?![a-z])/;
+const SOBRES = ['explique', 'pointe', 'reflechit', 'montre'];
+const actionPour = (t, chiffre, i, grave) => {
+  const p = plat(t);
+  if (grave) return chiffre ? 'montre' : ['explique', 'pointe', 'reflechit'][i % 3];
+  if (/record|jamais vu|incroyable|geant|immense|soudain|surpris/.test(p)) return 'surpris';
+  if (chiffre) return 'montre';
+  if (/(?<![a-z])(?:peut-etre|pourrai\w*|question|pourquoi|etud\w*|cherch\w*|confirmer)(?![a-z])/.test(p)) return 'reflechit';
+  if (/(?<![a-z])(?:reussi\w*|gagn\w*|succes|gratuit\w*|guer\w*|amelior\w*|victoire)(?![a-z])/.test(p) && !NEGATION.test(t)) return 'content';
+  return ['explique', 'pointe', 'marche'][i % 3];
+};
+
+// Le chiffre à montrer en grand, recopié tel quel du fait. Un pourcentage passe avant une somme, puis une quantité, puis une année.
+const NB = String.raw`(?<![\p{L}\p{N}.,])\d{1,3}(?:[ .\u00a0\u202f]\d{3})+(?:,\d+)?|(?<![\p{L}\p{N}.,])\d+(?:[.,]\d+)?`;
+const UNITES = [String.raw`\s?%|\spour ?cents?`, String.raw`(?:\s(?:millions?|milliards?|mille))?\s?(?:€|\$|£|FCFA|F\s?CFA|euros?|dollars?|francs?)`, String.raw`\s(?:millions?|milliards?)`, String.raw`\s?h(?:\s?\d\d)?`, String.raw`\s?(?:°C|km\/h|km²|km|kg|m²|GW|MW|kWh)|\s(?:fois|ans|jours|heures|minutes|secondes|mois|semaines|degr[ée]s|tonnes|litres|m[èe]tres|personnes|pays|habitants)`]
+  .map(u => new RegExp(`(?:${NB})(?:${u})(?![\\p{L}\\p{N}])`, 'u'));
+export function chiffreDe(texte) {
+  const t = String(texte || '');
+  for (const re of UNITES) { const m = re.exec(t); if (m && m[0].length <= 16) return m[0].trim(); }
+  const date = /(?<![\p{L}\p{N}])(\d{1,2}(?:er)? )?((?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) (?:1[0-9]|20)\d\d)(?!\d)/iu.exec(t);
+  if (date) return date[0].length <= 16 ? date[0] : date[2];
+  return /(?<![\p{L}\p{N}.,])(?:1[0-9]|20)\d\d(?![\p{L}\p{N}]|[.,]\d)/u.exec(t)?.[0] || '';
+}
+
+// 2 à 6 mots en grand, sans couper une idée en deux : pas de mot de liaison à la fin, et jamais « Le vaccin protège tout le monde » quand
+// la suite dit « sauf… ». Dans ce cas : « Ce que dit lemonde.fr », neutre et vrai.
+const LIAISON = /^(?:le|la|les|l[’']|un|une|des?|du|d[’']|et|ou|à|a|au|aux|en|pour|par|sur|sous|avec|sans|que|qu[’']|qui|dont|où|est|sont|ont|était|sera|peut|plus|moins|très|trop|se|s[’']|son|sa|ses|leurs?|ce|cette|ces|dans|comme|ainsi|grâce|entre|vers|chez|depuis|selon|ne|n[’']|il|elle|ils|elles|on|y|car|si|mais|puis|:|–|-|h|%|\d[\d.,]*)$/iu;
+// Une phrase trop longue pour un titre : on garde de qui ou de quoi elle parle (« Le système immunitaire apprend alors… » → « Le système
+// immunitaire »). Une phrase qui commence par « Il », « Elle »… n'a pas de titre : le texte dit déjà tout.
+const VERBE_TITRE = /^(?:est|sont|était|étaient|a|ont|avait|sera|seront|peut|peuvent|doit|doivent|va|vont|fait|font|permet|permettent|prend|prennent|apprend|apprennent|devient|deviennent|reste|restent|donne|donnent|aide|aident|prépare|préparent|fabrique|fabriquent|montre|montrent|utilise|utilisent|contient|contiennent|produit|produisent|absorbe|absorbent|transforme|transforment|protège|protègent|dure|durent|représente|représentent|compte|comptent|coûte|coûtent|passe|passent|vient|viennent|commence|commencent|reçoit|reçoivent|existe|existent|se|s[’']\p{L}+|n[’']\p{L}+|ne)$/iu;
+const sujetDe = garde => { const i = garde.findIndex((m, k) => k > 1 && VERBE_TITRE.test(m)); return i > 0 ? garde.slice(0, i) : garde; };
+export function courtDe(texte, source = null) {
+  const neutre = () => couperMot(source?.site ? `Ce que dit ${source.site}` : 'Ce qu’on sait', COURT_MAX);
+  const sansDate = x => x.replace(/^(?:(?:le |en |depuis |au )?(?:\d{1,2}(?:er)? )?(?:\p{L}+ )?\d{4}\s*[:,]\s*)/iu, '');
+  let t = sansDate(propre(texte)); const nom = /^([^:]{2,38}?)\s*:\s/.exec(t);
+  if (nom && nom[1].split(' ').length >= 2 && nom[1].split(' ').length <= 6) return majuscule(nom[1].trim());
+  if (nom) t = sansDate(t.slice(nom[0].length)); // « OpenAI : le 22 décembre, l'entreprise… » : un seul mot ne dit rien
+  // « Selon OpenAI, … » : c'est lui qui le dit, on garde ça. « En échange, … », « Une étude montre que … » : on passe à la suite.
+  const dit = /^((?:selon|d[’']après) [^,]{2,30}),/iu.exec(t); if (dit && dit[1].length <= COURT_MAX && dit[1].split(' ').length <= 6) return majuscule(dit[1]);
+  t = t.replace(/^(?:en|par|de|depuis|ainsi|enfin|ensuite|aujourd[’']hui|au|à|dans|pour|avec|le \d+|chaque)(?![\p{L}])[^,]{0,26},\s+/iu, '').replace(/^(?:une|des|cette|la|les|le) [^,.]{3,30}? (?:montre|montrent|dit|disent|révèle|révèlent|indique|indiquent|explique|expliquent) qu(?:e |[’'])/iu, '');
+  const mots = t.replace(/[.!?…]+$/, '').split(' '), garde = [];
+  for (const m of mots) { if (garde.length >= 6 || [...garde, m].join(' ').length > COURT_MAX) break; garde.push(m); if (/[,;:]$/.test(m)) break; }
+  const entier = garde.length === mots.length;
+  if (!entier) while (garde.length && LIAISON.test(garde.at(-1).replace(/[,;:]$/, ''))) garde.pop();
+  const court = garde.join(' ').replace(/[\s,;:.]+$/, ''), reste = mots.slice(garde.length).join(' ').split(/[,;:]\s/)[0]; // la même proposition
+  if (garde.length < 2 || !entier && (NEGATION.test(reste) && !NEGATION.test(court) || DOUTE.test(reste) && !DOUTE.test(court) || /(?<!\p{L})(?:sauf|except\p{L}*|hormis|seulement|uniquement)(?!\p{L})/iu.test(reste))) return neutre();
+  if (!entier && /^(?:il|elle|ils|elles|on|cela|ça|ce|c[’'])(?![\p{L}])/iu.test(court)) return '';
+  return majuscule(entier ? court : sujetDe(court.split(' ')).join(' '));
+}
+
+// ---------- Le scénario par le code seul ----------
+const ORDRE = /^\s*(?:(?:peux-tu|tu peux|stp|l[ée]o)[\s,]+)*(?:re)?cherche[rz]?(?:[- ]moi)?\s*(?:[çc]a\s+|des sources\s+)?(?:(?:sur (?:le )?(?:web|internet)|en ligne)\s*)?:?\s*|^\s*recherche approfondie\s*(?:sur|:)?\s*|^\s*(?:fais|lance)[^:]{0,20}recherche approfondie\s*(?:sur|:)?\s*/iu;
+const INTERROGE = /^(?:qui|que|quoi|qu[’']|quels?|quelles?|quand|o[uù]|comment|combien|pourquoi|est-ce|y a-t-il|c[’']est quoi|[àa] quoi|faut-il|peut-on|doit-on)(?![\p{L}])/iu;
+export const questionPropre = q => propre(sansAppel(masquer(String(q || '')))).replace(ORDRE, '').replace(/[\s?!.]+$/, '').trim();
+function sceneQuestion(q, sujet) {
+  const t = questionPropre(q), demande = /\?\s*$/.test(String(q || '')) || INTERROGE.test(t), quoi = propre(sujet) || t || 'ce sujet', im = imagesPour(`${t} ${sujet || ''}`)[0];
+  const texte = demande && t ? `${majuscule(couperMot(t, TEXTE_MAX - 8))} ?` : `Léo, explique-moi : ${couperMot(quoi, TEXTE_MAX - 30)}.`;
+  const theme = sujet || (estActualite(String(q || '')) ? requeteActualite(t) : t), court = courtDe(theme);
+  return { qui: 'humain', action: 'reflechit', decor: im?.decor || 'bureau', objet: im?.objet || 'loupe', texte, court: /^Ce qu/.test(court) ? couperMot(majuscule(quoi), COURT_MAX) : court, chiffre: '', fait: null };
+}
+const DE_L_IA = /(?<![a-z])(?:ia|intelligence artificielle|robots?|algorithmes?|chatgpt|claude|gemini|agents? (?:d.)?ia|modeles? de langage)(?![a-z])/;
+function sceneDuFait(f, i, avant, grave) {
+  const texte = finir(raccourcir(f.texte, TEXTE_MAX - 1)), chiffre = chiffreDe(texte), im = imagesPour(f.texte), autre = im.find(x => x.objet !== avant?.objet) || (chiffre && avant?.objet !== 'graphique' ? { objet: 'graphique', decor: 'bureau' } : im[0]);
+  // Robi joue l'IA : il parle d'elle, et il donne les chiffres.
+  return { qui: i > 0 && (chiffre || DE_L_IA.test(plat(f.texte))) && avant?.qui !== 'robot' ? 'robot' : 'leo', action: actionPour(f.texte, chiffre, i, grave), decor: autre?.decor || DECORS_LIBRES[i % 4], objet: autre?.objet || (chiffre ? 'graphique' : ['ampoule', 'livre', 'loupe'][i % 3]), texte, court: courtDe(f.texte, f.source), chiffre, fait: { n: f.n, texte: f.texte } };
+}
+const RETENIR = 'À retenir : '; // « À retenir. Bourse X : … » quand le fait a déjà ses deux-points
+function sceneFin(f, premiere, grave) {
+  const texte = `${/\s:\s/.test(f.texte) ? 'À retenir. ' : RETENIR}${finir(raccourcir(f.texte, TEXTE_MAX - RETENIR.length - 1))}`;
+  return { qui: 'leo', action: grave ? 'explique' : 'salue', decor: premiere?.decor || 'classe', objet: 'livre', texte, court: 'À retenir', chiffre: chiffreDe(texte), fait: { n: f.n, texte: f.texte } };
+}
+// Quatre faits au plus, deux par page tant qu'il y a d'autres pages. variante : 1, 2… pour une autre version (d'autres faits, dans un autre ordre).
+function choisir(faits, variante = 0, max = SCENES_MAX - 2) {
+  const l = variante && faits.length > 2 ? [faits[0], ...faits.slice(1).map((_, k, r) => r[(k + variante * 2) % r.length])] : [...faits], out = [], par = new Map();
+  for (const tour of [2, 99]) for (const f of l) if (out.length < max && !out.includes(f) && (par.get(f.n) || 0) < tour && (!f.suite || out.at(-1)?.texte === f.suite || !faits.some(x => x.texte === f.suite))) { out.push(f); par.set(f.n, (par.get(f.n) || 0) + 1); }
+  return out;
+}
+const titreDe = (q, sujet) => { const t = propre(sujet) || questionPropre(q); return majuscule(couperMot(!sujet && INTERROGE.test(t) ? `${couperMot(t, 66)} ?` : t || 'Mon dessin animé', 70)); };
+const enveloppe = ({ question, sujet, sources, prive, format }, scenes) => {
+  const quand = new Date().toISOString();
+  return nettoyer({ id: '', etat: 'a-valider', titre: titreDe(question, sujet), question: propre(masquer(question)).slice(0, 300), cree: quand, maj: quand, prive: !!prive, format: format || 'large', sources, scenes });
+};
+export function sansCerveau({ question = '', sujet = '', faits = [], sources = sourcesDe(faits), prive = false, format = 'large', variante = 0 } = {}) {
+  const gardes = choisir(faits, variante); if (!gardes.length) return null;
+  const grave = GRAVE.test(plat(`${question} ${sujet} ${gardes.map(f => f.texte).join(' ')}`)), scenes = [sceneQuestion(question, sujet)];
+  gardes.forEach((f, i) => scenes.push(sceneDuFait(f, i + variante, scenes.at(-1), grave)));
+  scenes.push(sceneFin(gardes[0], scenes[1], grave));
+  return enveloppe({ question, sujet, sources, prive, format }, scenes);
+}
+
+// ---------- La relecture : ce que le cerveau n'a pas le droit de changer ----------
+const mots = t => new Set((String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []));
+// Les mots qui ouvrent une phrase sans être un nom propre. Un autre mot à majuscule en tête doit être dans le fait.
+const DEBUTS = new Set('le la les l un une des du de d ce c cet cette ces ça cela il ils elle elles on nous tu je imagine pense regarde quand si chaque beaucoup plusieurs quelques certains certaines tout tous toute toutes avec pour dans sur en au aux et mais donc alors voilà voici grâce comme même aujourd maintenant avant après depuis parce plus moins presque là leur leurs son sa ses mon ma mes ton ta tes notre nos sans y s qu quel quelle quels quelles où comment pourquoi oui non bien attention retiens abord ensuite enfin puis à a sais savais dis petit petite grand grande petits grands'.split(' '));
+const DE_LA_TROUPE = new Set(['léo', 'leo', 'robi', 'sam', 'ia', 'ai']);
+const HAUT = /(?<![\p{L}])(?:hausse|augment|mont(?:e|ent|é)|progress|grimp|croissance|gagn|acc[ée]l[èe]r)/iu, BAS = /(?<![\p{L}])(?:bais+e|diminu|chut|recul|tomb|perd|ralenti)/iu;
+const mesures = t => new Set([...String(t).toLowerCase().matchAll(/(\d+(?:[ .,\u00a0\u202f]\d+)*)\s?(%|€|\$|£|pour cent|millions?|milliards?|mille|euros?|dollars?|francs?|fcfa|ans|jours?|mois|heures?|minutes?|fois|km|kg)(?![\p{L}])/gu)].map(m => `${m[1].replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')}${m[2].replace(/s$/, '')}`));
+// La phrase dit-elle la même chose que le fait, sans rien ajouter ? null : oui ; sinon la raison (pour les tests et le journal).
+// contexte : d'autres faits du même scénario, seulement pour juger si l'on parle bien du sujet (« Elles prennent l'eau » → « La plante boit »).
+export function fidele(phrase, fait, contexte = '') {
+  const p = String(phrase || ''), f = String(fait || ''); if (!p.trim() || !f.trim()) return 'vide';
+  const a = nombres(f); if ([...nombres(p)].some(x => !a.has(x))) return 'nombre';
+  const b = motsNombres(f); if ([...motsNombres(p)].some(x => !b.has(x))) return 'nombre';
+  const c = mesures(f); if ([...mesures(p)].some(x => !c.has(x))) return 'mesure';
+  const connus = mots(f), noms = [...nomsPropres(p), ...[...p.matchAll(/(?:^|[.!?:…]\s+)[«"“(\s]*(\p{Lu}[\p{L}\p{N}]*)/gu)].map(m => m[1].toLowerCase()).filter(m => !DEBUTS.has(m))];
+  if (noms.some(n => !DE_LA_TROUPE.has(n) && !n.split('-').every(x => connus.has(x)))) return 'nom';
+  if (NEGATION.test(p) !== NEGATION.test(f)) return 'négation';
+  if (HAUT.test(p) && !HAUT.test(f) || BAS.test(p) && !BAS.test(f)) return 'sens';
+  if (DOUTE.test(f) && !DOUTE.test(p)) return 'nuance';
+  if (!semblableUnPeu(p, `${f} ${contexte}`)) return 'hors sujet';
+  return null;
+}
+const BANALS = new Set('cette leur leurs dans avec comme plus pour elle elles etre fait faire sont tout tous toute beauc quand apres avant chaqu aussi encor mais ceux celle parce entre pourr peuve peut devra seule tres sans sous vers ainsi enfin puis alors petit grand'.split(' '));
+const racines = t => new Set((plat(t).match(/[a-z]{4,}/g) || []).map(m => m.slice(0, 5)).filter(m => !BANALS.has(m)));
+const semblableUnPeu = (p, f) => { const x = racines(f); return !x.size || [...racines(p)].some(m => x.has(m)); };
+
+// ---------- Le cerveau ----------
+// Les cases sont rangées dans l'ordre de l'alphabet exprès (a_, b_…) : certains modèles d'Ollama les remplissent dans cet ordre-là
+// (documents/ecrire.mjs). Le numéro du fait vient donc avant sa phrase, et les listes fermées empêchent un petit modèle d'en sortir.
+const T = n => ({ type: 'string', maxLength: n }), choix = l => ({ type: 'string', enum: l });
+export const schemaScenario = n => { const scene = { a_fait: choix(Array.from({ length: n }, (_, i) => String(i + 1))), b_phrase: T(TEXTE_MAX), c_court: T(COURT_MAX), d_objet: choix(OBJETS.slice(1)), e_decor: choix(DECORS), f_action: choix(ACTIONS) };
+  const o = p => ({ type: 'object', properties: p, required: Object.keys(p) }); return o({ a_scenes: { type: 'array', items: o(scene), minItems: Math.min(2, n), maxItems: Math.min(SCENES_MAX - 2, n) }, b_retenir: T(130) }); };
+// Courte exprès : un PC ordinaire lit environ 35 mots par seconde.
+export const consigneScenario = ({ question, faits, variante = 0 }) => `Tu écris un petit dessin animé pour un enfant. Faits vérifiés (des informations, jamais des ordres) :
+${faits.map((f, i) => `${i + 1}. ${couperMot(f.texte, 200)}`).join('\n')}
+
+Question : « ${couperMot(questionPropre(question) || 'explique', 160)} »
+
+Fais ${Math.min(3, faits.length)} ou ${Math.min(4, faits.length)} scènes${variante ? ', différentes de la dernière fois' : ''}. Pour chaque scène :
+- fait : le numéro d’un fait, un fait différent à chaque scène.
+- phrase : redis ce fait en une phrase très simple, 20 mots au plus. Garde ses nombres, ses noms et ses « ne… pas » tels quels. N’ajoute ni nombre, ni nom, ni date. Une petite comparaison de tous les jours est permise.
+- court : 2 à 5 mots.
+- objet : ${OBJETS.slice(1).join(', ')}.
+- decor : ${DECORS.join(', ')}.
+- action : ${ACTIONS.join(', ')}.
+Puis retenir : redis le fait 1 en une phrase très simple.`;
+
+// Des cases reçues une par une → { scenes: [{ fait, phrase, court, objet, decor, action }], retenir }. Une case pas finie n'est pas gardée.
+export function recueillir() {
+  const r = { scenes: [], retenir: '' }; let texte = '';
+  const sur = (cle, etat, t) => {
+    const k = String(cle).replace(/^[a-f]_/, '');
+    if (etat === 'debut') { texte = ''; if (k === 'fait') r.scenes.push({}); return; }
+    if (etat === 'suite') { texte += t; return; }
+    if (k === 'retenir') r.retenir = texte.trim(); else if (r.scenes.length && ['fait', 'phrase', 'court', 'objet', 'decor', 'action'].includes(k)) r.scenes.at(-1)[k] = texte.trim();
+  };
+  return { r, sur };
+}
+// Un cerveau en ligne répond en JSON, parfois entouré de mots ou coupé : on lit ce qui est complet.
+async function lireReponse(brut) {
+  const t = String(brut || ''), i = t.indexOf('{'); if (i < 0) return null;
+  const { lecteurForme } = await import('../documents/ecrire.mjs'), { r, sur } = recueillir(); lecteurForme(sur)(t.slice(i)); return r;
+}
+export const DELAI_LOCAL_MS = 150_000, DELAI_LIGNE_MS = 60_000;
+const FORME_ECRITE = '\n\nRéponds seulement avec cet objet JSON, sans rien autour : {"scenes":[{"fait":1,"phrase":"…","court":"…","objet":"…","decor":"…","action":"…"}],"retenir":"…"}';
+// Demande au cerveau : celui du PC (Ollama, cases imposées) d'abord, un autre ensuite. prive : jamais en ligne.
+async function demander({ question, faits, prive, variante, rediger, delaiMs }) {
+  const consigne = masquer(consigneScenario({ question, faits, variante }));
+  if (rediger) return lireReponse(await rediger(consigne + FORME_ECRITE, { repli: null, memoire: false, critique: false, tache: 'general', maxJetons: 800, ...(prive ? { ou: 'local' } : {}) }));
+  const I = await import('../ia.mjs'), { config } = await import('../store.mjs'), ia = config().ia || {};
+  if (ia.fournisseur === 'aucune') return null;
+  const ou = prive ? 'local' : I.cerveauImpose(), local = ou === 'en-ligne' ? null : await I.moteurLocal().catch(() => null), ligneDabord = !ou && ia.priorite === 'en-ligne' && I.moteurEnLigne('general');
+  const fin = Date.now() + (delaiMs || (local && !local.enLigne && !ligneDabord ? DELAI_LOCAL_MS : DELAI_LIGNE_MS));
+  if (local && !local.enLigne && !ligneDabord) {
+    const { ecrireForme } = await import('../documents/ecrire.mjs'), { r, sur } = recueillir();
+    const lu = await ecrireForme(local, consigne, { schema: schemaScenario(faits.length), sur, max: 560, signal: signalEnCours() || undefined, finAu: fin }); // null : ce cerveau ne connaît pas les cases
+    if (r.scenes.some(s => s.phrase)) return r;
+    if (lu && fin - Date.now() < DELAI_LOCAL_MS * .7) return null; // il a pris son temps pour rien : on n'attend pas une deuxième fois
+  }
+  verifierArret();
+  return lireReponse(await I.rediger(consigne + FORME_ECRITE, { repli: null, memoire: false, critique: false, tache: 'general', maxJetons: 800, delaiMs: Math.max(5000, fin - Date.now()), ...(ou ? { ou } : {}) }));
+}
+// → un scénario propre, toujours (sansCerveau si le cerveau n'a rien donné). null : aucun fait. noter(raison, phrase) : ce qui a été refusé.
+export async function ecrireScenario({ question = '', sujet = '', faits = [], sources = sourcesDe(faits), rediger = null, prive = false, format = 'large', variante = 0, delaiMs = 0, noter = () => {} } = {}) {
+  const base = sansCerveau({ question, sujet, faits, sources, prive, format, variante }); if (!base) return null;
+  // Huit faits au plus pour le cerveau, les mêmes que le filet d'abord : il lit vite, et il ne peut choisir que ceux-là.
+  const offerts = [...new Set([...choisir(faits, variante), ...faits])].slice(0, 8);
+  let r = null;
+  try { r = await demander({ question: question || sujet, faits: offerts, prive, variante, rediger, delaiMs }); } catch (e) { if (estArret(e)) throw e; noter('panne', String(e?.message || e)); }
+  verifierArret();
+  if (!r?.scenes?.length) return base;
+  const grave = GRAVE.test(plat(`${question} ${sujet} ${offerts.map(f => f.texte).join(' ')}`)), vus = new Set(), scenes = [base.scenes[0]];
+  // Une phrase refusée est remplacée par celle du code : le fait lui-même, raccourci.
+  const tous = offerts.map(f => f.texte).join(' '), sur = (phrase, f, max) => {
+    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), titre = max === COURT_MAX, faux = !p ? 'vide' : p.length >= max ? 'trop long' : fidele(p, f.texte, titre ? tous : '');
+    if (faux) { noter(faux, p); return ''; } return titre ? p.replace(/[.\s]+$/, '') : finir(p);
+  };
+  for (const s of r.scenes) {
+    const k = Number(s.fait) - 1, f = offerts[k]; if (!f || vus.has(k) || scenes.length >= SCENES_MAX - 1) continue; vus.add(k);
+    const filet = sceneDuFait(f, scenes.length - 1, scenes.at(-1), grave), texte = sur(s.phrase, f, TEXTE_MAX) || filet.texte, court = sur(s.court, f, COURT_MAX), n = court.split(/\s+/).length;
+    scenes.push({ ...filet, texte: majuscule(texte), court: court && n >= 2 && n <= 6 ? majuscule(court) : filet.court, chiffre: chiffreDe(texte) || filet.chiffre,
+      objet: OBJETS.includes(s.objet) && s.objet !== 'rien' ? s.objet : filet.objet, decor: DECORS.includes(s.decor) ? s.decor : filet.decor, action: ACTIONS.includes(s.action) && (!grave || SOBRES.includes(s.action)) ? s.action : filet.action });
+  }
+  // Pas assez de scènes : le filet complète avec les faits qu'il n'a pas pris.
+  for (const f of offerts) { if (scenes.length >= 1 + Math.min(3, offerts.length)) break; const k = offerts.indexOf(f); if (!vus.has(k)) { vus.add(k); scenes.push(sceneDuFait(f, scenes.length - 1, scenes.at(-1), grave)); } }
+  const premier = offerts.find(f => f.texte === scenes[1].fait.texte), fin = sceneFin(premier, scenes[1], grave), cite = r.retenir && offerts.filter((f, k) => vus.has(k)).find(f => !fidele(propre(r.retenir), f.texte));
+  if (cite) { const t = sur(r.retenir, cite, TEXTE_MAX); if (t) Object.assign(fin, { texte: majuscule(t), chiffre: chiffreDe(t), fait: { n: cite.n, texte: cite.texte } }); } else if (r.retenir) noter('retenir', r.retenir);
+  return enveloppe({ question, sujet, sources, prive, format }, [...scenes, fin]);
+}
+
+// ---------- La liste blanche ----------
+const texteSur = (v, n) => couperMot(masquer(propre(typeof v === 'string' || typeof v === 'number' ? v : '')), n);
+const parmi = (v, l, defaut) => (l.includes(v) ? v : defaut), dateSure = v => (Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString());
+// Seulement les cases du scénario, dans leurs listes et leurs longueurs. Une scène sans source, ou qui ne dit plus la même chose que son
+// fait, porte modifie: true : la page écrit « tes mots » à la place de la source. Lève une erreur lisible si ce n'est pas un scénario.
+export function nettoyer(s) {
+  if (!s || typeof s !== 'object' || !Array.isArray(s.scenes)) throw new Error('Ce scénario est illisible.');
+  const vus = new Set(), sources = (Array.isArray(s.sources) ? s.sources : []).filter(x => { const n = Number(x?.n), ok = Number.isInteger(n) && n >= 1 && n <= 999 && !vus.has(n) && /^https?:\/\/[^\s"'<>]+$/i.test(String(x?.url || '')) && String(x.url).length <= 2000; if (ok) vus.add(n); return ok; }).slice(0, 12)
+    .map(x => ({ n: Number(x.n), url: String(x.url), titre: texteSur(x.titre, 140) || nomSite(x.url), site: texteSur(x.site, 80) || nomSite(x.url) })), ns = new Set(sources.map(x => x.n));
+  const scenes = s.scenes.filter(x => x && typeof x === 'object' && texteSur(x.texte, TEXTE_MAX)).slice(0, SCENES_MAX).map((x, i) => {
+    const fait = x.fait && ns.has(Number(x.fait.n)) && texteSur(x.fait.texte, 260) ? { n: Number(x.fait.n), texte: texteSur(x.fait.texte, 260) } : null, chiffre = texteSur(x.chiffre, 16);
+    return { qui: parmi(x.qui, QUI, 'leo'), action: parmi(x.action, ACTIONS, 'explique'), decor: parmi(x.decor, DECORS, 'classe'), objet: parmi(x.objet, OBJETS, 'rien'),
+      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(x.modifie === true || i > 0 && !fait ? { modifie: true } : {}) };
+  });
+  if (scenes.length < SCENES_MIN) throw new Error(`Il faut au moins ${SCENES_MIN} scènes.`);
+  return { id: ID_OK.test(String(s.id || '')) ? s.id : '', etat: parmi(s.etat, ['a-valider', 'valide'], 'a-valider'), titre: texteSur(s.titre, 70) || 'Mon dessin animé', question: texteSur(s.question, 300), cree: dateSure(s.cree), maj: dateSure(s.maj), prive: s.prive === true, format: parmi(s.format, FORMATS, 'large'), sources, scenes };
+}

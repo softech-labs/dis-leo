@@ -61,8 +61,9 @@ function versTexte(forme, dire) {
 const PREMIER_MOT = 480_000, SILENCE = 120_000;
 // → { texte, fini, raison } : texte = ce qui est écrit (gardé même si le cerveau s'arrête au milieu) ; raison = pourquoi il n'a pas fini.
 // null : ce cerveau ne connaît pas les cases à remplir (pas Ollama, modèle ancien) ; l'appelant passe par le chemin habituel.
-export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, signal, dire = () => {}, finAu = Date.now() + 600_000 } = {}) {
-  const messages = [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }], base = m.url.replace(/\/v1$/, ''), format = FORMES[forme].schema(...args);
+// schema et sur : une forme donnée par l'appelant, et ses cases reçues une par une (animation/scenario.mjs) au lieu d'un texte pour l'écran.
+export async function ecrireForme(m, consigne, { forme, args = [], schema = null, sur = null, max = 1100, signal, dire = () => {}, finAu = Date.now() + 600_000 } = {}) {
+  const messages = [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }], base = m.url.replace(/\/v1$/, ''), format = schema || FORMES[forme].schema(...args);
   // Ollama garde 4 096 jetons (question + réponse) : la réponse prend ce qui reste, sinon il oublierait le début sans le dire.
   max = Math.max(300, Math.min(max, 3950 - messages.reduce((t, x) => t + jetons(x.content), 0)));
   // Les qwen3 reçoivent leur texte prêt à lire : phase de réflexion déjà fermée pour « qwen3:4b », pas de réflexion pour « instruct ».
@@ -72,7 +73,7 @@ export async function ecrireForme(m, consigne, { forme, args = [], max = 1100, s
   const debut = Date.now(); let texte = '', raison = null, mots = 0, minuteur;
   const attendre = ms => { clearTimeout(minuteur); minuteur = setTimeout(() => { raison = mots ? 'silence' : 'aucun-mot'; ctrl.abort(new Error(raison)); }, Math.max(1000, Math.min(ms, finAu - Date.now()))); };
   attendre(PREMIER_MOT);
-  const lire = versTexte(forme, t => { texte += t; dire(t); });
+  const lire = sur ? lecteurForme(sur) : versTexte(forme, t => { texte += t; dire(t); });
   const rendre = () => ({ texte: texte.trim(), fini: !raison, raison, secondes: Math.round((Date.now() - debut) / 1000), mots });
   try {
     const demander = () => fetch(`${base}/api/${direct ? 'generate' : 'chat'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify(corps) });

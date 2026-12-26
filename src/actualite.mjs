@@ -17,6 +17,7 @@ import { parleDeLeo, sansAppel, questionMonde } from './sources.mjs';
 
 export const JOURS_RECENT = 31;
 export const PLUS_SIMPLE = 'Explique plus simplement'; // le bouton sous une réponse d'actualité sourcée (reflexion.mjs)
+export const EN_ANIMATION = 'Montre-moi en animation'; // le bouton sous une réponse sourcée : un petit dessin animé (animation/atelier.mjs)
 export const RIEN_DE_RECENT = 'Je n’ai trouvé aucune nouvelle de moins d’un mois que j’ai pu lire et vérifier sur ce sujet. Je préfère te le dire plutôt que de te répondre de mémoire : ma mémoire s’arrête à la date de mon entraînement. Tu peux préciser le sujet (un nom, un produit, un pays) ou réessayer dans un moment.';
 
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';

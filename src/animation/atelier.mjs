@@ -1,0 +1,218 @@
+// L'atelier des dessins animés : le scénario proposé, relu et corrigé par toi, puis validé.
+// Chaque animation est un fichier de ton PC : ~/.disleo/animations/<id>.json. Rien ne se joue ni ne se range avant ton « valider ».
+// - proposer(…)            : à partir d'une réponse sourcée (scenario.mjs), un scénario à relire. null : moins de deux faits sourcés.
+// - modifier, refaire      : tes changements ; une autre version écrite par le cerveau.
+// - valider                : ton oui. Le dessin animé va dans tes fichiers (artefacts.mjs, une page qui marche seule, sans internet).
+// - enregistrerVideo       : la vidéo fabriquée par la page, écrite dans Vidéos › Léo Studio.
+// - router(…)              : /api/animations/… (le jeton de la page est vérifié avant, dans serveur.mjs).
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, createWriteStream, statSync } from 'node:fs';
+import { join, parse } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { dossier } from '../store.mjs';
+import { EN_ANIMATION } from '../actualite.mjs';
+import { veutPlusSimple } from '../reflexion.mjs';
+import { etape } from '../flux.mjs';
+import * as Sc from './scenario.mjs';
+
+const rep = () => { const d = join(dossier(), 'animations'); mkdirSync(d, { recursive: true }); return d; };
+// Une erreur que la page peut montrer telle quelle ; les autres deviennent un message simple (router).
+export class Refus extends Error {}
+const INCONNUE = 'Je ne retrouve pas cette animation.';
+const fichier = id => { if (!Sc.ID_OK.test(String(id))) throw new Refus(INCONNUE); return join(rep(), `${id}.json`); };
+// Écriture sûre : un fichier à moitié écrit ne remplace jamais le bon. La liste blanche passe à chaque fois.
+function sauver(a) {
+  a.scenario = Sc.nettoyer({ ...a.scenario, id: a.id, maj: new Date().toISOString() });
+  const f = fichier(a.id), t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(a, null, 1)); renameSync(t, f); return a;
+}
+export function lire(id) {
+  const f = fichier(id); if (!existsSync(f)) throw new Refus(INCONNUE);
+  let a; try { a = JSON.parse(readFileSync(f, 'utf8')); a.scenario = Sc.nettoyer(a.scenario); } catch { throw new Refus('Le fichier de cette animation est abîmé. Redemande-la-moi.'); }
+  return a;
+}
+// Ce que la page reçoit : jamais l'identifiant de la discussion.
+const videoDe = v => (v?.chemin && existsSync(v.chemin) ? { chemin: v.chemin, nom: v.nom, taille: v.taille } : null);
+export const vue = a => ({ scenario: a.scenario, artefact: a.artefact || null, video: videoDe(a.video) });
+
+// ---------- Proposer ----------
+const POLITESSE = /^\s*(?:merci(?: beaucoup| l[ée]o)?|ok(?:ay)?|super|top|cool|g[ée]nial|parfait|d.accord|bien|oui)\s*[.!]*\s*$/iu;
+// La réponse que « Montre-moi en animation » vise : la dernière de Léo. Une réponse simplifiée n'a parfois plus de [n], et on peut avoir
+// déjà demandé une animation ou dit merci : on remonte alors à la réponse sourcée d'avant, jamais au-delà d'une autre question.
+// → { message, question, faits } ou { message } (la dernière réponse, sans assez de faits) ou null (discussion vide).
+export function reponseVisee(messages = []) {
+  const l = Array.isArray(messages) ? messages : [], demande = k => l.slice(0, k).findLastIndex(x => x.qui === 'moi');
+  let derniere = null;
+  for (let k = l.findLastIndex(x => x.qui === 'lion'); k >= 0; k = l.slice(0, k).findLastIndex(x => x.qui === 'lion')) {
+    const m = l[k], q = demande(k), t = q >= 0 ? l[q].texte : ''; derniere ??= { message: m, question: t };
+    const faits = m.prive ? [] : Sc.faitsDe(m), relais = veutPlusSimple(t) || Sc.veutAnimation(t) || POLITESSE.test(t);
+    if (faits.length >= Sc.FAITS_MIN) {
+      // La vraie question est plus haut quand celle-ci est « Explique plus simplement ».
+      let d = q; while (d > 0 && (veutPlusSimple(l[d].texte) || Sc.veutAnimation(l[d].texte) || POLITESSE.test(l[d].texte))) { const p = demande(d); if (p < 0) break; d = p; }
+      return { message: m, faits, question: m.reprise?.question || (d >= 0 ? l[d].texte : '') };
+    }
+    if (!relais) return { message: m, question: t };
+  }
+  return derniere;
+}
+// Pas de source dans la réponse : ce bouton va d'abord en chercher (discussion.mjs le reconnaît tel quel), et l'animation devient possible.
+export const CHERCHER_SOURCES = 'Cherche des sources sur le web : ';
+export const boutonSources = q => `${CHERCHER_SOURCES}${q}`.slice(0, 200);
+// Le bouton « Montre-moi en animation » sous une réponse : seulement avec deux faits sourcés ou plus.
+// simplifiee : une réponse « Explique plus simplement » sans renvoi [n] garde le bouton, avec les faits de la réponse d'avant.
+export function avecBouton(r, messages = [], { simplifiee = false } = {}) {
+  if (!r || r.animation || r.prive || !(r.sources?.length || r.dossier) || r.choix?.includes(EN_ANIMATION)) return r;
+  let ok = false; try { ok = Sc.faitsDe(r).length >= Sc.FAITS_MIN || simplifiee && (reponseVisee(messages)?.faits?.length || 0) >= Sc.FAITS_MIN; } catch { /* sans bouton */ }
+  return ok ? { ...r, choix: [...(r.choix || []), EN_ANIMATION] } : r;
+}
+export async function proposer({ question = '', sujet = '', message = null, faits = null, session = null, prive = false, format = 'large', rediger = null, noter } = {}) {
+  etape('faits', 'Je choisis les faits vérifiés…');
+  faits ||= Sc.faitsDe(message); prive = !!(prive || message?.prive); sujet ||= message?.dossier?.sujet || '';
+  if (faits.length < Sc.FAITS_MIN) { etape('faits', 'Pas assez de faits vérifiés', 'fait'); return null; }
+  etape('faits', `${faits.length} faits vérifiés`, 'fait'); etape('scenario', 'J’écris le scénario…');
+  const scenario = await Sc.ecrireScenario({ question, sujet, faits, prive, format, rediger, ...(noter ? { noter } : {}) });
+  const id = randomUUID().slice(0, 12), a = sauver({ v: 1, id, session, sujet, faits, essai: 0, artefact: null, video: null, scenario: { ...scenario, id } });
+  etape('scenario', 'Scénario prêt', 'fait');
+  return vue(a);
+}
+
+// ---------- Tes changements ----------
+const LISTES = { action: Sc.ACTIONS, decor: Sc.DECORS, objet: Sc.OBJETS, qui: Sc.QUI }, TEXTES = { texte: Sc.TEXTE_MAX, court: Sc.COURT_MAX, chiffre: 16 };
+// Une scène changée. Tes mots restent les tiens ; si la phrase ne dit plus la même chose que le fait, la scène le note (modifie) et la
+// page n'affiche plus la source à côté : on ne fait jamais dire à une page ce qu'elle n'a pas dit.
+function changer(scene, p) {
+  const s = { ...scene };
+  for (const k of Object.keys(TEXTES)) if (typeof p[k] === 'string') {
+    const t = p[k].replace(/\s+/g, ' ').trim();
+    if (k === 'texte' && !t) throw new Refus('Écris une phrase, ou retire la scène.');
+    if (t.length > TEXTES[k]) throw new Refus(k === 'texte' ? `Cette phrase est trop longue : ${TEXTES.texte} lettres au plus.` : `Ce texte est trop long : ${TEXTES[k]} lettres au plus.`);
+    s[k] = t;
+  }
+  for (const [k, l] of Object.entries(LISTES)) if (p[k] !== undefined) { if (!l.includes(p[k])) throw new Refus('Ce choix n’existe pas.'); s[k] = p[k]; }
+  if (s.fait) {
+    const avant = ['texte', 'court', 'chiffre'].every(k => s[k] === scene[k]);
+    if (!avant) { const dit = [s.texte.replace(/^À retenir\s*[:.]\s*/, '')].some(t => Sc.fidele(t, s.fait.texte)) || s.court !== scene.court && s.court && ['nombre', 'nom', 'mesure'].includes(Sc.fidele(s.court, s.fait.texte)) || s.chiffre && !s.fait.texte.replace(/\s/g, ' ').includes(s.chiffre.replace(/\s/g, ' ')); if (dit) s.modifie = true; else delete s.modifie; }
+  }
+  return s;
+}
+// patch, au choix (un ou plusieurs) :
+//   { titre }, { format: 'large' | 'haut' }
+//   { scene: 2, texte?, court?, chiffre?, action?, decor?, objet?, qui? }  une scène (numérotée à partir de 0)
+//   { retirer: 2 }                                                         une scène en moins (3 au moins restent)
+//   { ordre: [0, 2, 1, 3] }                                                toutes les scènes, dans le nouvel ordre
+//   { scenes: [ … ] }                                                      la liste entière, comme la page la montre (de: numéro d'avant)
+export function modifier(id, patch = {}) {
+  const a = lire(id), s = a.scenario, p = patch && typeof patch === 'object' ? patch : {}, image = () => JSON.stringify([s.titre, s.scenes, s.format]), avant = JSON.stringify([s.titre, s.scenes]), vue0 = image();
+  const place = i => { if (!Number.isInteger(i) || i < 0 || i >= s.scenes.length) throw new Refus('Cette scène n’existe pas.'); return i; };
+  if (typeof p.titre === 'string') { const t = p.titre.replace(/\s+/g, ' ').trim(); if (!t) throw new Refus('Donne un titre.'); s.titre = t; }
+  if (p.format !== undefined) { if (!Sc.FORMATS.includes(p.format)) throw new Refus('Ce format n’existe pas.'); s.format = p.format; }
+  if (p.scene !== undefined) { const i = place(p.scene); s.scenes[i] = changer(s.scenes[i], p); }
+  if (Array.isArray(p.scenes)) {
+    if (p.scenes.length < Sc.SCENES_MIN) throw new Refus(`Garde au moins ${Sc.SCENES_MIN} scènes.`);
+    // Le fait et sa source viennent toujours du fichier de Léo, jamais de la page.
+    const pris = new Set(), vieilles = s.scenes, trouver = (x, k) => { const memes = i => vieilles[i] && !pris.has(i), n = memes(x?.de) ? x.de : vieilles.findIndex((v, i) => !pris.has(i) && x?.fait && v.fait && v.fait.n === Number(x.fait.n) && v.fait.texte === x.fait.texte && (v.texte === x.texte || i === k)); return n >= 0 ? n : vieilles.findIndex((v, i) => !pris.has(i) && (v.texte === x?.texte || i === k)); };
+    s.scenes = p.scenes.slice(0, Sc.SCENES_MAX).map((x, k) => { const i = trouver(x, k); if (i < 0) throw new Refus('Cette scène n’existe pas.'); pris.add(i); return changer(vieilles[i], x || {}); });
+  }
+  if (Array.isArray(p.ordre)) { if (p.ordre.length !== s.scenes.length || new Set(p.ordre).size !== s.scenes.length) throw new Refus('Il manque une scène dans cet ordre.'); s.scenes = p.ordre.map(i => s.scenes[place(i)]); }
+  if (p.retirer !== undefined) { const i = place(p.retirer); if (s.scenes.length <= Sc.SCENES_MIN) throw new Refus(`Garde au moins ${Sc.SCENES_MIN} scènes.`); s.scenes.splice(i, 1); }
+  // Un scénario changé après ton oui attend un nouveau oui. Le format seul ne change pas ce qui est dit.
+  if (JSON.stringify([s.titre, s.scenes]) !== avant) s.etat = 'a-valider';
+  if (image() !== vue0) a.video = null; // la vidéo d'avant ne montre plus ce scénario (son fichier, lui, reste dans Vidéos › Léo Studio)
+  return vue(sauver(a));
+}
+
+// Une autre version, avec les mêmes faits vérifiés. Si tu as changé le scénario pendant que le cerveau écrivait, ta version reste.
+export async function refaire(id, { rediger = null } = {}) {
+  const a = lire(id), maj = a.scenario.maj, essai = (a.essai || 0) + 1, s = a.scenario;
+  const faits = Array.isArray(a.faits) ? a.faits : []; if (faits.length < Sc.FAITS_MIN) throw new Refus('Je n’ai plus les faits de cette animation. Redemande-la-moi.');
+  const neuf = await Sc.ecrireScenario({ question: s.question, sujet: typeof a.sujet === 'string' ? a.sujet : '', faits, prive: s.prive, format: s.format, variante: essai, rediger });
+  const b = lire(id); if (b.scenario.maj !== maj) throw new Refus('Tu as changé le scénario pendant que j’écrivais : je garde ta version.');
+  return vue(sauver({ ...b, essai, video: null, scenario: { ...neuf, titre: s.titre, cree: s.cree, etat: 'a-valider' } }));
+}
+
+// ---------- Valider et ranger ----------
+export async function valider(id) { const a = lire(id); a.scenario.etat = 'valide'; return vue(await ranger(sauver(a))); }
+// Dans tes fichiers : UN seul fichier par animation, avec ses versions. Mis à la corbeille entre-temps ? Un nouveau est créé.
+export async function ranger(a) {
+  const A = await import('../artefacts.mjs'), S = await import('../sessions.mjs'), s = a.scenario, contenu = pageAutonome(s);
+  const meta = { genre: 'dessin', scenario: s, scenes: s.scenes.map(x => ({ titre: x.court || x.texte.slice(0, 40) })) };
+  let art = null, ancien = null; try { ancien = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille : on en refait un */ }
+  const memes = x => JSON.stringify({ ...x, maj: '', etat: '' });
+  if (ancien) art = memes(ancien.meta?.scenario || {}) === memes(s) ? A.resume(ancien) : A.nouvelleVersion(ancien.id, contenu, 'Scénario modifié', a.session || null, { titre: s.titre, meta, deLeo: true });
+  else { let projet = null; try { projet = a.session ? S.projetDe(a.session) : null; } catch { /* hors projet */ } art = A.creer({ contenu, titre: s.titre, session: a.session || null, projet, consigne: s.question, meta, deLeo: true }); }
+  a.artefact = art; return sauver(a);
+}
+
+// La page qui se joue seule, sans internet : le dessin (public/animation.js), le scénario, et tout le texte avec ses sources en dessous.
+const MOTEUR = fileURLToPath(new URL('../../public/animation.js', import.meta.url));
+const h = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Du code ou des données dans une balise <script> : rien ne doit pouvoir la fermer avant la fin.
+const dansScript = t => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
+export const donneesSures = v => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+export function pageAutonome(scenario, { moteur } = {}) {
+  const s = Sc.nettoyer(scenario); let js = moteur; if (js === undefined) { try { js = readFileSync(MOTEUR, 'utf8'); } catch { js = ''; } }
+  const src = new Map(s.sources.map(x => [x.n, x])), scene = x => { const y = x.fait && !x.modifie && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${y ? ` <a href="${h(y.url)}" target="_blank" rel="noopener noreferrer">${h(y.site)}</a>` : x.fait ? ' <i>(tes mots)</i>' : ''}</li>`; };
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"><title>${h(s.titre)}</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#1d2620;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:${s.format === 'haut' ? '480px' : '1080px'};margin:0 auto;padding:12px}#dessin{min-height:40px}h1{font-size:20px;margin:6px 0 10px}details{margin:14px 0;background:#fff;border:1px solid #dfe4de;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600}a{color:#23683f}</style></head>
+<body><main><h1>${h(s.titre)}</h1><div id="dessin"></div>
+<noscript><p>Le dessin a besoin de JavaScript. Voici tout ce qu’il raconte.</p></noscript>
+<details id="texte"${js ? '' : ' open'}><summary>Le texte et les sources</summary><ol>${s.scenes.map(scene).join('')}</ol><p>Sources lues par Léo :</p><ul>${s.sources.map(x => `<li><a href="${h(x.url)}" target="_blank" rel="noopener noreferrer">${h(x.titre)}</a> (${h(x.site)})</li>`).join('')}</ul></details></main>
+<script>${dansScript(js || '')}</script>
+<script>(function(){var s=${donneesSures(s)};try{globalThis.LeoAnimation.jouerDans(document.getElementById('dessin'),s)}catch(e){document.getElementById('texte').open=true}})()</script>
+</body></html>`;
+}
+
+// ---------- La vidéo ----------
+export const VIDEO_MAX = 400 * 1024 ** 2;
+const RESERVES = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i;
+const nomVideo = titre => { const n = String(titre || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/^[. ]+|[. ]+$/g, ''); return !n || RESERVES.test(n) ? 'Animation de Léo' : n; };
+const genreVideo = b => (b.length >= 12 && b.toString('latin1', 4, 8) === 'ftyp' ? '.mp4' : b.length >= 4 && b.readUInt32BE(0) === 0x1a45dfa3 ? '.webm' : null);
+// Les octets bruts, au fil de l'eau (jamais 400 Mo en mémoire), dans un fichier de passage renommé à la fin.
+export async function enregistrerVideo(id, req, { max = VIDEO_MAX } = {}) {
+  const a = lire(id); if (a.scenario.etat !== 'valide') throw new Refus('Valide d’abord le scénario.');
+  const trop = 'Cette vidéo est trop grosse (400 Mo au plus).';
+  if (Number(req.headers?.['content-length']) > max) { req.resume?.(); throw new Refus(trop); }
+  const { dossierStudio } = await import('../studio.mjs'), { nomLibre } = await import('../annuler.mjs'), d = dossierStudio(), passage = join(d, `.leo-${id}-${randomUUID().slice(0, 8)}.partiel`);
+  let out = null, panne = null, tete = Buffer.alloc(0), taille = 0, ext = null;
+  const ecrire = async b => { if (panne) throw panne; if (!out.write(b)) { const c = new AbortController(); try { await Promise.race([once(out, 'drain', { signal: c.signal }), once(out, 'close', { signal: c.signal })]); } finally { c.abort(); } } if (panne) throw panne; };
+  try {
+    // destroyOnReturn : sans lui, s'arrêter de lire coupe la connexion, et la page ne verrait jamais pourquoi c'est refusé.
+    for await (const c of req.iterator ? req.iterator({ destroyOnReturn: false }) : req) {
+      const b = Buffer.isBuffer(c) ? c : Buffer.from(c); taille += b.length; if (taille > max) throw new Refus(trop);
+      if (out) { await ecrire(b); continue; }
+      tete = Buffer.concat([tete, b]); if (tete.length < 12) continue;
+      ext = genreVideo(tete); if (!ext) break;
+      out = createWriteStream(passage, { flags: 'wx' }); out.on('error', e => { panne = e; }); await ecrire(tete);
+    }
+    if (!out) throw new Refus(taille ? 'Ce fichier n’est pas une vidéo que je sais ranger.' : 'La vidéo est vide.');
+    if (req.complete === false) throw new Refus('La vidéo n’est pas arrivée en entier. Recommence.');
+    await new Promise((ok, ko) => { out.once('error', ko); out.end(ok); }); if (panne) throw panne;
+    const chemin = nomLibre(join(d, nomVideo(a.scenario.titre) + ext)); renameSync(passage, chemin);
+    const video = { chemin, nom: parse(chemin).base, taille: statSync(chemin).size }, b = lire(id); b.video = video; sauver(b); return video;
+  } catch (e) {
+    req.resume?.(); out?.destroy(); if (out && !out.closed) await once(out, 'close').catch(() => {}); try { unlinkSync(passage); } catch { /* jamais écrit */ }
+    throw e instanceof Refus ? e : new Refus(e?.code === 'ENOSPC' ? 'Il n’y a plus de place sur ton disque pour cette vidéo.' : 'Je n’ai pas réussi à enregistrer la vidéo. Recommence.');
+  }
+}
+
+// ---------- Les demandes de la page ----------
+export async function router(req, u, json, corps, brut = null) {
+  const [, , , id, action] = u.pathname.split('/'), m = req.method;
+  if (id === 'voix') { let V; try { V = await import('./voix.mjs'); } catch { return json(503, { erreur: 'La voix n’est pas disponible pour l’instant.' }); } return V.route(req, u, json, corps, brut); }
+  if (!id) return json(404, { erreur: 'Introuvable' });
+  const lireCorps = async () => { try { const b = await corps(req); return b && typeof b === 'object' ? b : {}; } catch { throw new Refus('Demande illisible.'); } };
+  try {
+    if (!action) return m === 'GET' ? json(200, vue(lire(id))) : json(405, { erreur: 'Méthode refusée' });
+    if (!['modifier', 'valider', 'refaire', 'video'].includes(action)) return json(404, { erreur: 'Action inconnue' });
+    if (m !== 'POST') return json(405, { erreur: 'Méthode refusée' });
+    if (action === 'modifier') return json(200, modifier(id, await lireCorps()));
+    if (action === 'valider') return json(200, await valider(id));
+    if (action === 'refaire') return json(200, await refaire(id));
+    return json(200, await enregistrerVideo(id, req));
+  } catch (e) {
+    if (e instanceof Refus) return json(e.message === INCONNUE ? 404 : 400, { erreur: e.message });
+    const { noterErreur } = await import('../journal.mjs'); noterErreur('animation', e, { details: { etape: action || 'lire' } });
+    return json(500, { erreur: 'Je n’y suis pas arrivé cette fois. Recommence dans un instant.' });
+  }
+}

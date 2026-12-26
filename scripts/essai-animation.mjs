@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Essai en vrai de « Montre-moi en animation » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
+//   node scripts/essai-animation.mjs [--voix] [--ollama] [--haut] [--sorties=dossier]
+// --voix : télécharge la voix française comme le ferait le bouton (environ 100 Mo). --ollama : le scénario est écrit par le vrai Ollama,
+// et rien ne doit partir en ligne pendant qu'il écrit. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const opt = n => process.argv.includes('--' + n), sorties = process.argv.find(a => a.startsWith('--sorties='))?.slice(10) || 'essai-animation';
+mkdirSync(sorties, { recursive: true });
+const etat = mkdtempSync(join(tmpdir(), 'Léo é animation ')); Object.assign(process.env, { DISLEO_DIR: etat, MANDAT_DIR: etat, HOME: etat, USERPROFILE: etat, MANDAT_RESEAU: opt('ollama') || opt('voix') ? 'bonne' : 'hors-ligne' });
+writeFileSync(join(etat, 'config.json'), JSON.stringify({ ia: { fournisseur: opt('ollama') ? 'auto' : 'aucun' } }));
+const dehors = [], vrai = globalThis.fetch; globalThis.fetch = (u, x) => { const a = String(u?.url || u); if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(a)) dehors.push(a); return vrai(u, x); };
+const S = await import('../src/sessions.mjs'), { demarrer } = await import('../src/serveur.mjs');
+let rate = 0; const verifier = (ok, quoi) => { console.log(`${ok ? 'OK ' : 'RATÉ'}  ${quoi}`); if (!ok) rate++; return ok; };
+
+const session = S.creer({}); const w = 'https://fr.wikipedia.org/wiki/';
+S.ajouter(session.id, 'moi', 'Comment fonctionne un vaccin ?');
+S.ajouter(session.id, 'lion', 'Un vaccin prépare le corps à se défendre contre une maladie. [1]\n\n- Il présente au corps une forme inoffensive du microbe, ou un petit morceau de ce microbe. [1]\n- Le système immunitaire apprend alors à le reconnaître et garde cette rencontre en mémoire. [2]\n- La variole a été déclarée éradiquée en 1980 grâce à la vaccination. [3]\n- Le premier vaccin a été mis au point par Edward Jenner en 1796. [3]', { sources: [{ n: 1, titre: 'Vaccin', url: w + 'Vaccin', site: 'fr.wikipedia.org' }, { n: 2, titre: 'Système immunitaire', url: w + 'Syst%C3%A8me_immunitaire', site: 'fr.wikipedia.org' }, { n: 3, titre: 'Variole', url: w + 'Variole', site: 'fr.wikipedia.org' }] });
+const srv = await demarrer({ port: 0, routines: false, vitrine: false }); const port = (srv.address?.() || srv.srv?.address?.() || {}).port || srv.port; const page = `http://127.0.0.1:${port}/`;
+
+// ---------- Le navigateur, piloté par sa porte de réglage (rien à installer) ----------
+const PF = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean), nav = [process.env.NAVIGATEUR, ...PF.flatMap(d => [join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')]), '/usr/bin/google-chrome', '/usr/bin/chromium'].find(x => x && existsSync(x));
+if (!nav) { console.log('Aucun navigateur trouvé.'); process.exit(1); }
+const profil = mkdtempSync(join(tmpdir(), 'leo-navigateur-')), p = spawn(nav, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--autoplay-policy=no-user-gesture-required', '--window-size=1280,1000', '--remote-debugging-port=0', `--user-data-dir=${profil}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
+const attendre = async (f, ms, pas = 250) => { const fin = Date.now() + ms; for (;;) { const r = await f(); if (r) return r; if (Date.now() > fin) return null; await new Promise(o => setTimeout(o, pas)); } };
+const porte = await attendre(() => { try { return readFileSync(join(profil, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return null; } }, 30_000);
+const cible = await attendre(async () => (await vrai(`http://127.0.0.1:${porte}/json`).then(r => r.json()).catch(() => [])).find(t => t.type === 'page'), 15_000), ws = new WebSocket(cible.webSocketDebuggerUrl); await new Promise((ok, ko) => { ws.onopen = ok; ws.onerror = ko; });
+let n = 0; const attente = new Map(), erreurs = []; ws.onmessage = m => { const j = JSON.parse(m.data); if (j.id) { attente.get(j.id)?.(j); attente.delete(j.id); } else if (j.method === 'Runtime.exceptionThrown') erreurs.push(j.params.exceptionDetails.exception?.description || j.params.exceptionDetails.text); };
+const cdp = (method, params = {}) => new Promise(ok => { attente.set(++n, j => ok(j.result || j)); ws.send(JSON.stringify({ id: n, method, params })); });
+const js = async code => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result?.value; };
+const photo = async nom => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(sorties, nom + '.png'), Buffer.from(r.data, 'base64')); };
+const texte = () => js(`return [...document.querySelectorAll('.ani')].pop()?.innerText||''`), clic = t => js(`const b=[...[...document.querySelectorAll('.ani')].pop().querySelectorAll('button')].find(x=>x.textContent.startsWith(${JSON.stringify(t)})&&!x.disabled);if(!b)return false;b.click();return true`);
+const chrono = async f => { const t = Date.now(), r = await f(); return [r, ((Date.now() - t) / 1000).toFixed(1)]; };
+
+try {
+  await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Page.navigate', { url: page });
+  await attendre(() => js(`return typeof ouvrirSession==='function'&&document.readyState==='complete'`).catch(() => false), 20_000); await js(`await ouvrirSession(${JSON.stringify(session.id)})`);
+  dehors.length = 0;
+  const [vu, s1] = await chrono(async () => { js(`return envoyer('Montre-moi en animation')`).catch(e => erreurs.push(e.message)); return attendre(async () => /Valider et regarder/.test(await texte()), opt('ollama') ? 280_000 : 20_000); });
+  verifier(vu, `le scénario est proposé en ${s1} s`); console.log(await texte()); await js(`[...document.querySelectorAll('.ani')].pop().scrollIntoView()`); await photo('1-scenario');
+  if (opt('ollama')) { verifier(!dehors.length, `rien n’est parti en ligne pendant l’écriture${dehors.length ? ` (${dehors.join(', ')})` : ''}`); const j = S.lireSession(session.id).messages.at(-1); console.log('--- scénario\n' + readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); }
+  if (opt('haut')) { await clic('Téléphone'); await attendre(async () => js(`return !!document.querySelector('.ani-haut')`), 10_000); }
+  await clic('Valider et regarder'); verifier(await attendre(async () => /Faire la vidéo/.test(await texte()), 30_000), 'l’animation se joue dans la discussion');
+  if (opt('voix')) {
+    verifier(await clic('Ajouter la voix'), 'le bouton de la voix est proposé'); const [ok, s] = await chrono(() => attendre(async () => { const t = await texte(); return /Jessica et Pierre/.test(t) && /Faire la vidéo/.test(t); }, 400_000, 1000)); verifier(ok, `la vraie voix est ajoutée et utilisée (${s} s)`); if (!ok) console.log(await texte());
+    const j = S.lireSession(session.id).messages.at(-1).animation.id, d = join(etat, 'pieces', 'animations', j); if (existsSync(d)) for (const f of readdirSync(d)) copyFileSync(join(d, f), join(sorties, f)); copyFileSync(join(etat, 'animations', j + '.json'), join(sorties, 'scenario.json'));
+  }
+  await js(`[...document.querySelectorAll('.anim-lecteur')].pop().scrollIntoView()`); const image = () => js(`const c=[...document.querySelectorAll('.anim-toile')].pop();return c.toDataURL('image/jpeg',.5).length+':'+document.querySelector('.anim-curseur').value`); const a = await image(); await new Promise(r => setTimeout(r, 4500)); const b = await image(); await photo('2-lecture'); verifier(a !== b, `l’image bouge (${a} → ${b})`);
+  verifier(await clic('Faire la vidéo'), 'le bouton de la vidéo répond'); const [fini, s3] = await chrono(() => attendre(async () => { const t = await texte(); return /Ta vidéo est prête|pas marché|ne sait pas/.test(t) && t; }, 400_000, 500)); const v = await js(`return animationDansChat.derniere||null`);
+  verifier(v, `la vidéo est faite en ${s3} s pour ${v?.duree?.toFixed(1)} s de film (${v?.images} images, son : ${v?.son || 'aucun'}, ${((v?.taille || 0) / 1e6).toFixed(1)} Mo)`); if (!v) console.log(fini); await js(`[...document.querySelectorAll('.ani-video')].pop()?.scrollIntoView()`); await new Promise(r => setTimeout(r, 1500)); await photo('3-video');
+  if (v) { verifier(existsSync(v.chemin), `la vidéo est rangée : ${v.nom}`); copyFileSync(v.chemin, join(sorties, 'film.mp4')); verifier(await js(`const e=[...document.querySelectorAll('.ani-video')].pop();for(let i=0;i<40&&!(e.duration>0);i++)await new Promise(r=>setTimeout(r,250));return e.duration>5`), 'la page sait relire la vidéo'); }
+  await js(`await ouvrirSession(${JSON.stringify(session.id)})`); verifier(await attendre(async () => /Faire la vidéo/.test(await texte()), 20_000), 'après avoir rouvert la discussion, l’animation est toujours là');
+} catch (e) { verifier(false, String(e?.stack || e)); await photo('panne').catch(() => {}); }
+verifier(!erreurs.length, `aucune erreur dans la page${erreurs.length ? ' : ' + erreurs.join('\n') : ''}`);
+ws.close(); p.kill(); await new Promise(r => setTimeout(r, 800)); try { rmSync(profil, { recursive: true, force: true }); rmSync(etat, { recursive: true, force: true }); } catch { /* Windows garde parfois un fichier un instant */ }
+process.exit(rate ? 1 : 0);

@@ -128,6 +128,8 @@ const PERSO = /(?<![\p{L}])(?:je|j[’']\p{L}+|me|moi|m[’']\p{L}+|mes|mon|ma|n
 const nomPropre = q => [...q.matchAll(/(?<=\S\s+[«"(]?|[’'])\p{Lu}[\p{Ll}\p{M}][\p{L}\p{M}’'-]*/gu)].some(m => !lieuConnu(m[0]));
 // « je cherche un avocat à Yaoundé » → « avocat à Yaoundé » : ce qu'on taperait dans un moteur.
 export const sansFormule = t => String(t || '').replace(/^\s*(?:(?:stp|alors|bonjour|salut)[\s,]+)*(?:(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver)|dis-moi|trouve[rz]?(?:-moi)?|(?:je |on )?(?:re)?cherche|j[’']ai besoin)(?![\p{L}])\s*(?:(?:une?|des?|du|d[’'])(?:\s+|(?<=[’'])))*/iu, '').replace(/\s*\?\s*$/, '').trim() || t;
+// Le sujet d'une animation (animation/atelier.mjs) : ni un moment difficile, ni ta vie envoyée toute seule à un moteur de recherche.
+export const estDetresse = t => DETRESSE.test(String(t || '')), parleDeToi = t => PERSO.test(String(t || ''));
 // 'oui' : à lire sur le web ; 'demander' : ça parle de toi ou de quelqu'un, un bouton suffit ; '' : pas une question sur le monde.
 export function questionDuMonde(t) {
   const q = String(t || '').trim(), corps = q.replace(DEMANDE, ' ');

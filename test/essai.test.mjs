@@ -383,9 +383,11 @@ test('Gardes : src/ ne passe par aucun moyen de sortie que l’essai ne surveill
   assert.deepEqual([...lecture.matchAll(/new Worker\(([^,]+),/g)].map(m => m[1]), ["new URL('./ouvrier.mjs'"]);
   assert.ok(!/new Worker/.test(ouvrier));
   assert.match(ouvrier.replace(/^\/\/.*\n/gm, ''), /^import '\.\/garde\.mjs';/);
-  // Hors de l'ouvrier, personne ne charge une bibliothèque livrée.
+  // Hors de l'ouvrier, personne ne charge une bibliothèque livrée. serveur.mjs ne fait qu'envoyer à la page le fichier public/tiers/mediabunny (la vidéo
+  // se fabrique dans le navigateur) : il ne l'exécute jamais.
+  const serveur = readFileSync(join(RACINE, 'src', 'serveur.mjs'), 'utf8'); assert.doesNotMatch(serveur, /(?:import|from|require)\s*\(?\s*['"][^'"]*tiers\//);
   const quiChargent = fichiers.filter(f => !f.includes(join('src', 'tiers') + sep) && /tiers\//.test(readFileSync(f, 'utf8'))).map(f => f.slice(join(RACINE, 'src').length + 1).split(sep).join('/')).sort();
-  assert.deepEqual(quiChargent.filter(f => !/^documents\/(pdf|tableur|ocr|lecture)\.mjs$/.test(f)), []);
+  assert.deepEqual(quiChargent.filter(f => !/^documents\/(pdf|tableur|ocr|lecture)\.mjs$|^serveur\.mjs$/.test(f)), []);
 });
 
 test('leo essai : lance l’essai et écrit le rapport dans le dossier de Léo (essais/)', { timeout: PATIENCE + 10_000 }, async () => {

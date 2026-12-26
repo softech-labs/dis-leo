@@ -1634,6 +1634,8 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 <script src="/rendu.js?v=1"></script>
 <script src="/dossier.js?v=1"></script>
 <script src="/entraineur.js?v=1"></script>
+<script src="/animation.js?v=1"></script>
+<script src="/animation-page.js?v=1"></script>
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
@@ -2135,6 +2137,7 @@ async function envoyer(m,affiche,carte){m=(m||'').trim();const pj=enAttenteJoint
   if(r.extraits||r.lecture)poserLecture(flux.bulle||[...fil.querySelectorAll('.msg.lion')].pop(),r);if(r.documentsOuverts)reglerDocuments(r.documentsOuverts); // séance 29
   if(typeof montrerDurees==='function')montrerDurees(r.durees);
   if(dossier||flux.dossier){const b=flux.bulle||[...fil.querySelectorAll('.msg.lion')].pop();if(b)dossierFinal(fil,b,dossier,{vue:flux.dossier,haut:lecture})}
+  if(r.animation&&typeof animationDansChat==='function')await animationDansChat(fil,flux.bulle||[...fil.querySelectorAll('.msg.lion')].pop(),r.animation.id); // « Montre-moi en animation »
   if(r.fichiers?.length)afficherFichiers(r.fichiers);
   if(r.sessions?.length)afficherSessionsTrouvees(r.sessions);
   if(r.artefact){carteArtefact(r.artefact);ouvrirArtefact(r.artefact.id);if(typeof majFichiers==='function')majFichiers()}
@@ -2170,7 +2173,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
   if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
-  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');fil.append(ba);if(typeof boutonsAvis==='function')boutonsAvis(ba,b);if(!ba.childElementCount)ba.remove()}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact)}}
+  else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');fil.append(ba);if(typeof boutonsAvis==='function')boutonsAvis(ba,b);if(!ba.childElementCount)ba.remove()}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact);if(m.animation&&typeof animationDansChat==='function')animationDansChat(fil,b,m.animation.id)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
   if(typeof reglerDocuments==='function'){const d=s.conversation?.document;reglerDocuments(d&&Date.now()-d.quand<864e5&&Array.isArray(d.refs)?d.refs:[])} // séance 29

@@ -174,12 +174,13 @@ export const veutPlusSimple = t => RE_PLUS_SIMPLE.test(String(t || ''));
 export const SIMPLE_SANS_CERVEAU = 'Pour réexpliquer plus simplement, il me faut un cerveau (local ou en ligne, gratuit). Dis « branche un cerveau en ligne » et je te montre.';
 export const SIMPLE_REFUSE = 'Je n’ai pas réussi à la simplifier sans risquer d’ajouter un chiffre ou un nom qui n’était pas dans les sources. Voici la réponse d’avant :';
 export const SIMPLE_ECHEC = 'Je n’ai pas réussi à la simplifier cette fois (mon cerveau n’a pas répondu). Voici la réponse d’avant :';
-const nombres = t => new Set((String(t).replace(/\[\d{1,2}\]/g, ' ').match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.')));
+// Exportés : le dessin animé (animation/scenario.mjs) passe par les mêmes garde-fous.
+export const nombres = t => new Set((String(t).replace(/\[\d{1,2}\]/g, ' ').match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.')));
 // Nombres écrits en lettres (« deux mille vingt-sept », « quarante pour cent ») : refusés s'ils n'étaient pas dans la réponse d'avant.
 const EN_LETTRES = /(?<![\p{L}])(?:z[ée]ro|deux|trois|quatre|six|sept|huit|neuf|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cent|cents|mille|millions?|milliards?|pour ?cent|dizaines?|centaines?|milliers?)(?![\p{L}])/giu;
-const motsNombres = t => new Set((String(t).toLowerCase().match(EN_LETTRES) || []));
+export const motsNombres = t => new Set((String(t).toLowerCase().match(EN_LETTRES) || []));
 // Noms propres : un mot à majuscule qui n'ouvre pas une phrase (« Elon », « Google »).
-const nomsPropres = t => new Set([...String(t).matchAll(/(?<![.!?:\n]\s|^)(?<=[\s(«"’'-])(\p{Lu}[\p{L}\p{N}-]+)/gmu)].map(m => m[1].toLowerCase()));
+export const nomsPropres = t => new Set([...String(t).matchAll(/(?<![.!?:\n]\s|^)(?<=[\s(«"’'-])(\p{Lu}[\p{L}\p{N}-]+)/gmu)].map(m => m[1].toLowerCase()));
 const COURANTS = new Set(['léo', 'leo', 'ia', 'ai']);
 // dernier : le message de Léo d'avant ({ texte, sources: [{ n, titre, url, site, image? }] }).
 // Renvoie null s'il n'y a rien à simplifier (pas de réponse sourcée juste avant).

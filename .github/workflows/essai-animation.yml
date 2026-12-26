@@ -2,13 +2,19 @@ name: Essai animation (temporaire)
 on:
   push:
     branches: [claude/seance-animation-eebgdd]
-    paths: ['essai-temp/**', '.github/workflows/essai-animation.yml']
 permissions:
   contents: read
+concurrency:
+  group: essai-animation
+  cancel-in-progress: true
 jobs:
-  moteurs:
+  windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cas: [voix, haut, 'ollama qwen3:4b', 'ollama qwen3:4b-instruct']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -16,9 +22,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: node essai-temp/essai.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sons
-          path: sorties/
+      - if: startsWith(matrix.cas, 'ollama')
+        shell: powershell
+        run: ./scripts/essai-ollama.ps1 $('${{ matrix.cas }}'.Split(' ')[1])
+      - shell: bash
+        run: |
+          case "${{ matrix.cas }}" in voix) o="--voix";; haut) o="--haut";; *) o="--ollama";; esac
+          node scripts/essai-animation.mjs $o --sorties=sorties; code=$?
+          ls -la sorties
+          for f in sorties/*.png sorties/*.wav sorties/scenario.json; do [ -f "$f" ] && [ "${{ matrix.cas }}" = voix ] && { echo "@@FICHIER $(basename "$f")"; base64 -w 4000 "$f"; echo "@@FIN"; }; done
+          exit $code

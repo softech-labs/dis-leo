@@ -45,6 +45,8 @@ export async function router(req, u, json, corps, brut = null) {
         return json(200, await V.lire(b.texte));
       }
     }
+    // ---------- Les dessins animés (« Montre-moi en animation ») : scénario, validation, voix, vidéo ----------
+    if (zone === 'animations') return (await import('./animation/atelier.mjs')).router(req, u, json, corps, brut);
     // ---------- Journal des erreurs ----------
     if (zone === 'erreurs') {
       const J = await import('./journal.mjs');
