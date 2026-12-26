@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cas: [voix, haut, 'ollama qwen3:4b', 'ollama qwen3:4b-instruct']
+        cas: ['ollama qwen3:4b', 'ollama qwen3:4b-instruct']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,10 +28,10 @@ jobs:
       - shell: bash
         run: |
           set +e
-          case "${{ matrix.cas }}" in voix) o="--voix";; haut) o="--haut";; *) o="--ollama";; esac
+          case "${{ matrix.cas }}" in voix) o="--voix";; haut) o="--haut";; *) o="--ollama --voix";; esac
           node scripts/essai-animation.mjs $o --sorties=sorties; code=$?
           ls -la sorties
-          for f in sorties/*.png sorties/*.wav sorties/scenario.json; do [ -f "$f" ] && [ "${{ matrix.cas }}" = voix ] && { echo "@@FICHIER $(basename "$f")"; base64 -w 4000 "$f"; echo "@@FIN"; }; done
+          for f in sorties/*.png sorties/*.wav sorties/scenario.json; do [ -f "$f" ] && { echo "@@FICHIER $(basename "$f")"; base64 -w 4000 "$f"; echo "@@FIN"; }; done
           exit $code
   labo:
     runs-on: ubuntu-latest
@@ -49,5 +49,6 @@ jobs:
           node-version: 22
       - run: |
           curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
+          (ollama serve > /dev/null 2>&1 &)
           for i in 1 2 3 4 5; do sleep 4; ollama pull ${{ matrix.modele }} > /tmp/pull.txt 2>&1 && break; tail -c 300 /tmp/pull.txt; done
           node scripts/labo-temp.mjs ${{ matrix.modele }}

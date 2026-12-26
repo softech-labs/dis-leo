@@ -11,7 +11,7 @@
         "Garder la même troupe d'une vidéo à l'autre : Sam demande, Léo explique, Robi joue l'IA.",
         "Calculer chaque image à partir de l'heure du film : ce qu'on regarde est exactement ce qu'on enregistre."
       ],
-      "piege": "Faire écrire le dessin par le cerveau. Il choisit dans des listes (geste, lieu, objet) ; le dessin, lui, est déjà écrit et testé.",
+      "piege": "Demander au cerveau les phrases, les gestes, les lieux et les objets d'un coup : qwen3:4b recopie alors les phrases difficiles. Une seule demande, « redis ce fait simplement », avec un exemple : il simplifie, et deux fois moins de mots à écrire.",
       "exemple": "« Comment fonctionne un vaccin ? » : 6 scènes, 38 secondes, vidéo prête en 12 secondes sous Windows."
     },
     {
@@ -20,6 +20,7 @@
       "regles": [
         "Une scène, un fait, une source. Une phrase simplifiée qui change un nombre, un nom ou un sens est remplacée par le fait.",
         "Un grand chiffre à l'écran garde sa borne et son signe : « moins de 5 % », « −40 °C ». Sinon, pas de chiffre.",
+        "Une phrase simple qui ajoute des mots n'est pas mise d'office : elle est proposée à côté du fait, et l'utilisateur la prend ou non.",
         "Quand l'utilisateur change une phrase, elle devient la sienne : la source n'est plus affichée à côté."
       ],
       "piege": "Croire que le contrôle automatique voit tout : environ 1 contresens nouveau sur 5 passe. Le fait lu reste toujours visible.",

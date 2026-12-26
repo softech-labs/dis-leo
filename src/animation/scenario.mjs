@@ -1,8 +1,9 @@
 // « Montre-moi en animation » : le scénario d'un petit dessin animé, écrit à partir des SEULS faits sourcés d'une réponse de Léo.
 // La règle : rien d'inventé. Une scène du milieu porte UN fait lu sur une page (son texte et le numéro de sa source). Le cerveau peut
-// seulement redire ce fait avec des mots plus simples et choisir l'image ; chaque phrase est relue (fidele.mjs) et, au moindre nombre,
+// seulement redire ce fait avec des mots plus simples ; chaque phrase est relue (fidele.mjs) et, au moindre nombre,
 // nom propre, contraire, « ne… pas » ou « sauf » de trop ou en moins, elle est remplacée par le fait lui-même. Un contrôle par le code reste
-// imparfait : chaque scène garde donc son fait lu, mot pour mot (fait.texte), et la page le montre sous la phrase.
+// imparfait : chaque scène garde donc son fait lu, mot pour mot (fait.texte), et la page le montre sous la phrase. Une phrase simple qui
+// ajoute seulement des mots est proposée (simple) : la page la montre à côté du fait, et c'est toi qui la prends.
 // - veutAnimation, sujetAnimation : ce que tu as demandé.      - faitsDe(message)    : les faits sourcés d'une réponse.
 // - sansCerveau(…)                : un scénario complet, par le code seul (le filet : il marche sans cerveau et hors ligne).
 // - ecrireScenario(…)             : le même, redit plus simplement par le cerveau (celui du PC d'abord), relu phrase par phrase.
