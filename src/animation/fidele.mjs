@@ -10,12 +10,12 @@ const LETTRES = { zero: 0, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 
 const EN_CHIFFRES = new RegExp(`(?<![a-z-])(?:${Object.keys(LETTRES).join('|')})(?![a-z])`, 'g');
 const DUREE = 'seconde|minute|heure|jour|semaine|mois|an(?:nee)?|siecle';
 const PAREIL = [ // [écriture, la même chose autrement] : passe dans l'ordre, sur un texte sans accent ni majuscule
-  [/(?<![a-z])(?:dioxyde de carbone|co[2₂])(?![a-z\d])/g, 'gaz carbonique'], [/(?<![a-z])dioxygene(?![a-z])/g, 'oxygene'],
+  [/(?<![a-z])(?:dans|pour) (?:1|une?) (?=(?:litre|kilo|gramme|metre|heure|minute|seconde|personne|habitant)(?![a-z]))/g, 'par '], [/(?<![a-z])(?:dioxyde de carbone|co[2₂])(?![a-z\d])/g, 'gaz carbonique'], [/(?<![a-z])dioxygene(?![a-z])/g, 'oxygene'],
   [/km\/h/g, 'km par heure'], [/pour ?cents?(?![a-z])/g, '%'], [/\s*°\s?c?(?![a-z])|\sdegres?(?: celsius)?(?![a-z])/g, ' °'], [/(?<=\d )(?:kilometres?)(?![a-z])/g, 'km'], [/(?<=\d )(?:kilogrammes?|kilos?)(?![a-z])/g, 'kg'], [/(?<=\d )grammes?(?![a-z])/g, 'g'], [/(?<=\d )metres?(?![a-z])/g, 'm'], [/(?<=[\ds] )(?:d')?euros?(?![a-z])/g, '€'], [/(?<=[\ds] )(?:de )?dollars?(?![a-z])/g, '$'],
   [new RegExp(`(?<![a-z])(?:chaque|tous les|toutes les|par) (${DUREE})s?(?![a-z])`, 'g'), (m, u) => `par ${u === 'annee' ? 'an' : u}`], [/quotidien\w*/g, 'par jour'], [/(?<![a-z])annuel\w*/g, 'par an'], [/mensuel\w*/g, 'par mois'],
   [/(?<!(?:au|de|pas|et|ou|plus) )(?<![a-z])moins (?=\d+(?:\.\d+)? °)/g, '−'],
   [/(?<![a-z])(?:a peu pres|pres d(?:e |')|plus ou moins |approximativement|quasiment|presque|quelque|aux alentours de|autour de|dans les)\s*(?=\d)/g, 'environ '], [/(?<![a-z])a peu pres(?![a-z])/g, 'environ'],
-  [/(?<![a-z])(?:sans (?:aucun |le moindre )?(?:danger|risque|peril)|inoffensi\w*|en (?:toute )?securite)(?![a-z])/g, 'securise'], [/(?<![a-z])(?:n'existe(?:nt)? plus|(?:a|ont) (?:completement )?disparue?s?|(?:a|ont) ete eradique\w*|eradique\w*)(?![a-z])/g, 'disparu'],
+  [/(?<![a-z])(?:sans (?:aucun |le moindre )?(?:danger|risque|peril)|inoffensi\w*|en (?:toute )?securite)(?![a-z])/g, 'securise'], [/(?<![a-z])(?:n'existe(?:nt)? plus|(?:a|ont) (?:completement )?disparue?s?|(?:a|ont) ete eradique\w*|eradi(?:qu|c)\w*|(?:a|ont) (?:ete )?elimine\w*|elimination)(?![a-z])/g, 'disparu'],
   [/(?<![a-z])(?:excepte\w*|hormis|a part|a l'exception d(?:e|u|es)|mais pas|en dehors d(?:e|u|es))(?![a-z])/g, 'sauf'],
   [/(?<![a-z])n(?:e |')(?!(?:\S+ ){0,3}(?:pas|jamais|plus|rien|aucune?) )((?:\S+ ){1,3}?)qu(?:e |')/g, '$1seulement '],
   [/(?<![a-z])ne peu(?:t|vent)(?![a-z])/g, 'ne'], // « rien ne peut sortir » : c'est sûr, pas un « peut-être »
@@ -176,6 +176,8 @@ export function fidele(phrase, fait, contexte = '') {
   if ((DONNE.test(f) && RECOIT.test(direct) && !RECOIT.test(f) || RECOIT.test(f) && DONNE.test(direct) && !DONNE.test(f)) && jetons(direct)[0]?.r === jetons(f)[0]?.r) return 'sens';
   if (RESERVES.some(([x, y]) => x.test(f) && !y.test(p))) return 'nuance';
   const bf = bornes(f), bp = bornes(p); for (const [x, l] of bp) for (const y of l) if (!bf.get(x).has(y) && !(y === 'environ' && bf.get(x).has(''))) return 'nuance';
+  // « dans les années 1970 » n'est pas « en 1970 ».
+  const dizaines = t => new Set([...t.matchAll(/(?<![a-z])(?:annees|decennies?) (\d{2,4})/g)].map(m => m[1])), df = dizaines(f), dp = dizaines(p); if ([...n].some(x => df.has(x) !== dp.has(x) && (df.has(x) || dp.has(x)))) return 'nuance';
   if (intervalles(f).some(([x, y]) => n.has(x) !== n.has(y))) return 'nuance';
   const parts = t => new Set([...t.matchAll(/(\d+)(?: [a-z]+){0,3} sur (\d+)/g)].map(m => `${m[1]}/${m[2]}`)), sf = parts(f); if ([...parts(p)].some(x => !sf.has(x))) return 'nombre';
   const jp = jetons(direct), jf = jetons(f), autour = [...jf, ...(contexte ? jetons(pareil(contexte)) : [])], neufs = jp.filter(m => !dans(m.r, autour)).length;

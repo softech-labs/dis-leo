@@ -149,7 +149,7 @@ test('Une phrase simple avec des mots en plus n’est jamais mise toute seule : 
   const faits = [{ n: 1, texte: 'L’inflation désigne une augmentation générale et durable des prix' }, { n: 1, texte: 'La Banque centrale européenne vise un taux d’inflation de 2 % à moyen terme' }, { n: 1, texte: 'Le dioxygène est rejeté comme sous-produit de cette réaction' }].map((f, i) => ({ ...f, n: i + 1, source: { n: i + 1, url: `https://a.org/${i}`, titre: 'A', site: 'a.org' } }));
   const plus = 'La Banque centrale européenne veut que l’inflation soit de 2 % pour les gens.', s = await Sc.ecrireScenario({ question: 'c’est quoi l’inflation ?', faits, rediger: async () => JSON.stringify({ scenes: [{ fait: 1, phrase: 'L’inflation est la baisse des prix.' }, { fait: 2, phrase: plus }, { fait: 3, phrase: 'Les plantes libèrent de l’oxygène comme déchet.' }], retenir: '' }) });
   assert.match(s.scenes[1].texte, /augmentation/); assert.equal(s.scenes[1].simple, undefined, 'un contresens n’est même pas proposé');
-  assert.match(s.scenes[2].texte, /vise un taux/); assert.equal(s.scenes[2].simple, plus); assert.match(s.scenes[3].texte, /oxygène comme déchet/);
+  assert.match(s.scenes[2].texte, /vise un taux/); assert.equal(s.scenes[2].simple, plus); assert.equal(s.scenes[2].hesite, 'ajout'); assert.match(s.scenes[3].texte, /oxygène comme déchet/);
   assert.equal(Sc.nettoyer({ ...s, scenes: s.scenes.map(x => ({ ...x, modifie: true })) }).scenes[2].simple, undefined);
 });
 test('ecrireScenario : cerveau muet, en panne, bavard ou coupé au milieu → un scénario complet quand même', async () => {

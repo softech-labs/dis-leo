@@ -357,6 +357,7 @@ async function demander({ question, faits, prive, variante, rediger, delaiMs }) 
   verifierArret();
   return lireReponse(await I.rediger(consigne + FORME_ECRITE, { repli: null, memoire: false, critique: false, tache: 'general', maxJetons: 800, delaiMs: Math.max(5000, fin - Date.now()), ...(ou ? { ou } : {}) }));
 }
+export const HESITE = ['ajout', 'nuance'];
 // → un scénario propre, toujours (sansCerveau si le cerveau n'a rien donné). null : aucun fait. noter(raison, phrase) : ce qui a été refusé.
 export async function ecrireScenario({ question = '', sujet = '', faits = [], sources = sourcesDe(faits), rediger = null, prive = false, format = 'large', variante = 0, delaiMs = 0, noter = () => {} } = {}) {
   const base = sansCerveau({ question, sujet, faits, sources, prive, format, variante }); if (!base) return null;
@@ -368,15 +369,16 @@ export async function ecrireScenario({ question = '', sujet = '', faits = [], so
   if (!r?.scenes?.length) return base;
   const grave = GRAVE.test(plat(`${question} ${sujet} ${offerts.map(f => f.texte).join(' ')}`)), vus = new Set(), scenes = [base.scenes[0]];
   // Une phrase refusée est remplacée par celle du code : le fait lui-même, raccourci. Quand le seul reproche est « ajout » (des mots que le
-  // fait n'a pas ; ses nombres, ses noms et son sens sont bons), elle reste proposée à côté : c'est toi qui la prends ou non.
+  // fait n'a pas) ou « nuance » (un « environ », un « surtout » perdu), ses nombres, ses noms et son sens sont bons : elle reste proposée à
+  // côté, avec ce reproche, et c'est toi qui la prends ou non.
   const sur = (phrase, f) => {
     const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : fidele(p, f.texte);
-    if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: faux === 'ajout' ? majuscule(finir(p)) : '' };
+    if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: HESITE.includes(faux) ? majuscule(finir(p)) : '', hesite: faux };
   };
   for (const s of r.scenes) {
     const k = Number(s.fait) - 1, f = offerts[k]; if (!f || vus.has(k) || scenes.length >= SCENES_MAX - 1) continue; vus.add(k);
-    const filet = sceneDuFait(f, scenes.length - 1, scenes.at(-1), grave), { texte, simple } = sur(s.phrase, f);
-    scenes.push({ ...filet, ...(texte ? { texte, chiffre: chiffreDe(texte) || filet.chiffre } : {}), ...(simple ? { simple } : {}) });
+    const filet = sceneDuFait(f, scenes.length - 1, scenes.at(-1), grave), { texte, simple, hesite } = sur(s.phrase, f);
+    scenes.push({ ...filet, ...(texte ? { texte, chiffre: chiffreDe(texte) || filet.chiffre } : {}), ...(simple ? { simple, hesite } : {}) });
   }
   // Pas assez de scènes : le filet complète avec les faits qu'il n'a pas pris.
   for (const f of offerts) { if (scenes.length >= 1 + Math.min(3, offerts.length)) break; const k = offerts.indexOf(f); if (!vus.has(k)) { vus.add(k); scenes.push(sceneDuFait(f, scenes.length - 1, scenes.at(-1), grave)); } }
@@ -397,7 +399,7 @@ export function nettoyer(s) {
   const scenes = s.scenes.filter(x => x && typeof x === 'object' && texteSur(x.texte, TEXTE_MAX)).slice(0, SCENES_MAX).map((x, i) => {
     const fait = x.fait && ns.has(Number(x.fait.n)) && texteSur(x.fait.texte, 260) ? { n: Number(x.fait.n), texte: texteSur(x.fait.texte, 260) } : null, chiffre = texteSur(x.chiffre, 16);
     return { qui: parmi(x.qui, QUI, 'leo'), action: parmi(x.action, ACTIONS, 'explique'), decor: parmi(x.decor, DECORS, 'classe'), objet: parmi(x.objet, OBJETS, 'rien'),
-      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(fait ? x.modifie === true : i > 0) ? { modifie: true } : fait && texteSur(x.simple, TEXTE_MAX) ? { simple: texteSur(x.simple, TEXTE_MAX) } : {} };
+      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(fait ? x.modifie === true : i > 0) ? { modifie: true } : fait && texteSur(x.simple, TEXTE_MAX) ? { simple: texteSur(x.simple, TEXTE_MAX), hesite: parmi(x.hesite, HESITE, 'ajout') } : {} };
   });
   if (scenes.length < SCENES_MIN) throw new Error(`Il faut au moins ${SCENES_MIN} scènes.`);
   // Seulement les pages citées par ces scènes, dans l'ordre où elles arrivent, avec leur numéro d'origine.
