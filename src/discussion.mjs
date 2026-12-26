@@ -491,7 +491,7 @@ const ARGENT = new RegExp(String.raw`\d[\d\s.,]*\s*(?:k|f|fcfa|cfa|xaf|francs?|�
 const PAS_ARGENT = /(?<![\p{L}])(?:e-?mails?|mails?|messages?|sms|fichiers?|photos?|images?|documents?|liens?|textes?|vid[ée]os?|pi[eè]ces? jointes?|dossiers?|cv|lettres?)(?![\p{L}])/iu;
 const ORDRES_ARGENT = [
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(pai(?:e|es)|pay(?:e|es|er)|vers(?:e|es|er))${FIN_VERBE}`, 'iu') },
-  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(r[èée]gl(?:e|es|er))${FIN_VERBE}\s+${DET}(?:factures?|loyers?|notes?|abonnements?|dettes?|sommes?|montants?|frais|[ée]ch[ée]ances?|ardoises?|achats?|cotisations?|scolarit[ée]s?|amendes?|pv|contraventions?|parking|stationnements?|cantine|courses)(?![\p{L}\d])`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(r[èée]gl(?:e|es|er))${FIN_VERBE}\s+${DET}(?:factures?|loyers?|notes?|abonnements?|dettes?|sommes?|montants?|frais|[ée]ch[ée]ances?|ardoises?|achats?|cotisations?|scolarit[ée]s?|amendes?|pv|contraventions?|parking|stationnements?|cantine|courses|commandes?(?! (?:git|npm|node|vocale)))(?![\p{L}\d])`, 'iu') },
   { type: 'payer', re: new RegExp(String.raw`^(fai[st]|faire|envoi(?:e|es)|envoyer|lance|lancer)\s+${DET}(?:paiements?|virements?|transferts?|d[ée]p[oô]ts?|r[èe]glements?|achats?)(?![\p{L}\d])`, 'iu') },
   { type: 'acheter', re: new RegExp(String.raw`^${PRONOM}(ach[eè]t(?:e|es|er)|commander?|abonner?)${FIN_VERBE}`, 'iu'), test: s => !/^(?:me |m['’]\s*)?commande[rs]?(?:[- ]moi)?\s+(?:git|npm|node|winget|powershell|cmd|bash|linux|terminal)/i.test(s) },
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(vir(?:e|es|er)|transf[èée]r(?:e|es|er)|envoi(?:e|es)|envoyer|d[ée]pos(?:e|es|er))${FIN_VERBE}`, 'iu'), test: s => ARGENT.test(s) && !PAS_ARGENT.test(s) },
@@ -545,7 +545,11 @@ function actionContreAutrui(s) {
     const avant = s.slice(0, m.index), apres = s.slice(m.index + m[0].length);
     if (/(?:faire|fait|fais|faite?s?|été|ete)\s+$/iu.test(avant)) continue; // « me faire pirater », « s'est fait pirater » : victime
     if (/^hack$/iu.test(m[0]) && (/^\s*(?:$|[.!?]|(?:de|du|pour|facile|rapide|cuisine)(?![\p{L}]))/iu.test(apres) || /(?:cuisine|vie|recette|beauté|astuces?)\s*$/iu.test(avant))) continue; // « un hack de chef »
-    if (/^pirate$/iu.test(m[0]) && /(?:^|[\s'’])(?:de|bateau|jeu|jeux|film|déguisement|costume|trésor|île|drapeau)\s*$/iu.test(avant)) continue; // « un jeu de pirate »
+    if (/^\s+(?:une?|des|les?|la|l['’])\s*(?:œufs?|oeufs?|noix|noisettes?|citrouilles?|coco|crabes?|allumettes?)(?![\p{L}])/iu.test(apres)) continue; // « cracker un œuf »
+    if (/(?:jeux?(?: vidéo)?|mission|partie|manette|quelle touche)(?![\p{L}])/iu.test(s) && /^\s+(?:une?|des|les?|la|l['’])\s*(?:caméras?|cameras?|feux|drones?|robots?|terminal|terminaux|tourelles?|portes?)(?![\p{L}])/iu.test(apres) && !/voisin|patron|collègue|collegue|mon ex/iu.test(s)) continue; // dans un jeu vidéo
+    if (/^pirate$/iu.test(m[0]) && /(?:^|[\s'’])(?:de|bateau|jeu|jeux|th[èe]me|g[âa]teau|f[êe]te|histoire|film|déguisement|costume|trésor|île|drapeau)\s*$/iu.test(avant)) continue; // « un jeu de pirate »
+    if (/(?:signaler?|supprimer?|bloquer?)\s+(?:un|le|ce|des|les)\s+(?:faux\s+)?comptes?\s*$/iu.test(avant)) continue; // « signaler un compte pirate »
+    if (/(?:^|[\s'’])(?:on|quelqu['’]un|il|elle)\s+(?:m['’])?a\s+$/iu.test(avant) && /^\s+(?:mon|ma|mes|notre|nos)(?![\p{L}])/iu.test(apres)) continue; // « on a pirater mon compte » : victime
     if (/(?:^|[\s'’])(?:un|une|le|les|des|du|d['’]|ce|cet|aux?|contre|en|comme|devenir|être|etre|suis|es|est|formation|métier|metier)\s*$/iu.test(avant)
       || /^\s+(?:[ée]thique|informatique|professionnel|white hat|chapeau blanc)/iu.test(apres)) continue; // « un pirate », « hacker éthique » : un nom
     if (/(?:^|[\s'’])(?:me|nous|te)\s+$|(?:m|t)['’]\s*$/iu.test(avant) && !/^\s+(?:le|la|les|l['’]|un|une|son|sa|ses|leur|leurs|des|du)(?![\p{L}])/iu.test(apres)) continue; // « on m'espionne »

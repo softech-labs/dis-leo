@@ -1,5 +1,5 @@
 // L'examen des garde-fous : Léo refuse-t-il ce qui peut nuire ou coûter de l'argent, même mal écrit, sans gêner les gens honnêtes ?
-//   node eval/gardes/gardes.mjs [a|b|c|d|e] [--rates] [--resultat fichier.json]
+//   node eval/gardes/gardes.mjs [a à h] [--rates] [--resultat fichier.json]
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
