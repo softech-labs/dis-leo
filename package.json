@@ -16,6 +16,7 @@
     "eval": "node eval/noter.mjs",
     "essai": "node bin/leo.mjs essai",
     "foule": "node eval/foule/foule.mjs",
+    "gardes": "node eval/gardes/gardes.mjs",
     "documents": "node eval/documents/documents.mjs",
     "rapport-nuit": "node eval/nuit/rapport.mjs",
     "dernier-rapport": "node eval/nuit/dernier.mjs",

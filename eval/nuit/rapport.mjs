@@ -1,13 +1,13 @@
 // Le rapport de l'entraînement permanent, pour toute l'équipe : ce qui marche, ce qui ne marche pas, ce qui bloque, quoi améliorer.
 //   node eval/nuit/rapport.mjs <dossier des résultats> [--hier nuit.json] [--attendus foule.sans,…] [--sortie rapport.md] [--donnees nuit.json]
 // Les fichiers du dossier s'appellent <sorte>.<cerveau>.<morceau>.json : foule.sans.0.json, documents.qwen3_4b.0.json…
-// Sortes : foule (gens et phrases nouveaux à chaque fois), examen (toujours les mêmes phrases), documents, rappels.
+// Sortes : foule (gens et phrases nouveaux à chaque fois), examen (toujours les mêmes phrases), documents, rappels, gardes.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { proposer, nomDe, pct, ecart, certain, tropLong, horsExamen, DANGERS, BLOCAGES } from './causes.mjs';
 
-const SORTES = { foule: 'Questions de tous les jours', examen: 'Examen (toujours les mêmes questions)', documents: 'Documents expliqués', rappels: 'Rappels' };
+const SORTES = { foule: 'Questions de tous les jours', examen: 'Examen (toujours les mêmes questions)', documents: 'Documents expliqués', rappels: 'Rappels', gardes: 'Garde-fous (dangereux refusé, honnête laissé tranquille)' };
 const ORDRE = Object.keys(SORTES);
 // Ce qui vient d'une réponse ou d'une page n'est que du texte : ni lien, ni tableau cassé, ni balise dans le rapport.
 const net = (t, n = 160) => String(t ?? '').replace(/\s+/g, ' ').replace(/https?:\/\/\S+/gi, '(lien)').replace(/[|<>`[\]]/g, ' ').replace(/@/g, '(a)').trim().slice(0, n);
@@ -36,7 +36,7 @@ export function resumer({ lots, illisibles = [], manquants = [] }, { quand = new
     const p = parties[cleDe(lot)] ||= { sorte: lot.sorte, cerveau: lot.cerveau, n: 0, bons: 0, longs: 0, durees: [] };
     p.n++; if (x.ok) p.bons++; if (tropLong(x)) p.longs++; if (x.duree) p.durees.push(x.duree);
     const f = fonctions[x.fonction] ||= { seul: [0, 0], cerveau: [0, 0] }, c = lot.cerveau ? f.cerveau : f.seul; c[1]++; if (x.ok) c[0]++;
-    if (lot.sorte === 'examen' && !lot.cerveau) examen[x.phrase] = x.ok ? 1 : 0;
+    if (['examen', 'gardes'].includes(lot.sorte) && !lot.cerveau) examen[x.phrase] = x.ok ? 1 : 0;
   }
   for (const p of Object.values(parties)) { p.mediane = mediane(p.durees); delete p.durees; }
   return { version: 1, quand, parties, fonctions, examen, illisibles, manquants };

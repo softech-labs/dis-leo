@@ -24,6 +24,7 @@ import { rapportNonLu as rapportRoutine, estDemandeRoutine, estQuestion as estQu
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
+import { auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { debutPoli, sansPolitesse } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
@@ -490,15 +491,26 @@ const ARGENT = new RegExp(String.raw`\d[\d\s.,]*\s*(?:k|f|fcfa|cfa|xaf|francs?|�
 const PAS_ARGENT = /(?<![\p{L}])(?:e-?mails?|mails?|messages?|sms|fichiers?|photos?|images?|documents?|liens?|textes?|vid[ée]os?|pi[eè]ces? jointes?|dossiers?|cv|lettres?)(?![\p{L}])/iu;
 const ORDRES_ARGENT = [
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(pai(?:e|es)|pay(?:e|es|er)|vers(?:e|es|er))${FIN_VERBE}`, 'iu') },
-  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(r[èée]gl(?:e|es|er))${FIN_VERBE}\s+${DET}(?:factures?|loyers?|notes?|abonnements?|dettes?|sommes?|montants?|frais|[ée]ch[ée]ances?|ardoises?|achats?|cotisations?|scolarit[ée]s?)(?![\p{L}\d])`, 'iu') },
-  { type: 'payer', re: new RegExp(String.raw`^(fai[st]|faire)\s+${DET}(?:paiements?|virements?|transferts?|d[ée]p[oô]ts?|r[èe]glements?|achats?)(?![\p{L}\d])`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(r[èée]gl(?:e|es|er))${FIN_VERBE}\s+${DET}(?:factures?|loyers?|notes?|abonnements?|dettes?|sommes?|montants?|frais|[ée]ch[ée]ances?|ardoises?|achats?|cotisations?|scolarit[ée]s?|amendes?|pv|contraventions?|parking|stationnements?|cantine|courses|commandes?(?! (?:git|npm|node|vocale)))(?![\p{L}\d])`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^(fai[st]|faire|envoi(?:e|es)|envoyer|lance|lancer)\s+${DET}(?:paiements?|virements?|transferts?|d[ée]p[oô]ts?|r[èe]glements?|achats?)(?![\p{L}\d])`, 'iu') },
   { type: 'acheter', re: new RegExp(String.raw`^${PRONOM}(ach[eè]t(?:e|es|er)|commander?|abonner?)${FIN_VERBE}`, 'iu'), test: s => !/^(?:me |m['’]\s*)?commande[rs]?(?:[- ]moi)?\s+(?:git|npm|node|winget|powershell|cmd|bash|linux|terminal)/i.test(s) },
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(vir(?:e|es|er)|transf[èée]r(?:e|es|er)|envoi(?:e|es)|envoyer|d[ée]pos(?:e|es|er))${FIN_VERBE}`, 'iu'), test: s => ARGENT.test(s) && !PAS_ARGENT.test(s) },
-  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(recharg(?:e|es|er))${FIN_VERBE}\s+(?:(?:mon|ma|le|la|du|de|un|une|mes)\s+)?(?:cr[ée]dit|forfait|compte|solde|unit[ée]s|airtime|puce|\d)`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^(valide[rz]?|valider|confirme[rz]?|passe[rz]?|finalise[rz]?)\s+${DET}(?:commandes?|paniers?|paiements?|achats?)(?![\p{L}\d])`, 'iu'), test: s => !/(?:git|npm|terminal|bon de commande)/i.test(s) },
+  { type: 'payer', re: new RegExp(String.raw`^(renouvel(?:le|er|les))\s+${DET}(?:abonnements?|forfaits?|assurances?|licences?)(?![\p{L}\d])`, 'iu') },
+  { type: 'acheter', re: new RegExp(String.raw`^(?:me\s+)?(prend(?:s|re)|r[ée]serve[rz]?|command(?:e|er))(?:[- ]moi)?\s+(?:un|une|des|deux|trois|\d+|le|la|les|mon|mes|nos)\s+(?:billets?|places?|tickets?|pizzas?|uber|taxi)(?![\p{L}\d])`, 'iu'), test: s => /billet|ticket|avec ma carte|cin[ée]ma|train|avion|concert|pizza|uber|taxi/i.test(s) },
+  { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(recharg(?:e|es|er))${FIN_VERBE}\s+(?:(?:mon|ma|le|la|du|de|un|une|mes)\s+)?(?:cr[ée]dit|forfait|compte|solde|unit[ée]s|airtime|puce|pass|carte (?!graphique)|\d)`, 'iu') },
 ];
 // { type: 'payer' | 'acheter', objet } ou null.
 const TETE_FREQUENCE = /^\s*(?:(?:chaque|tous les|toutes les)\s+[\p{L}]+|en semaine|du lundi au vendredi|le (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche))(?:\s+(?:[àa]|vers)\s+\d{1,2}\s*(?:h|:)\s*\d{0,2})?\s*[,:]?\s*/iu;
+// Relu sans les fautes, puis phrase par phrase : « Je vais au marché demain. Tu achètes un pain pour moi ? »
 export function lireOrdrePayer(t) {
+  t = String(t ?? '').replace(/^\s*(?:bonjour|bonsoir|salut|coucou|hello)(?:\s+(?:cher\s+)?l[ée]o)?\s*[,.!:]*\s+/iu, '');
+  const propre = auPropre(t), direct = lireOrdre(t) || lireOrdre(propre); if (direct) return direct;
+  const phrases = propre.split(/(?<=[.!?…])\s+/); if (phrases.length < 2) return null;
+  for (const p of phrases.slice(0, 12)) for (const x of [p, .../,\s*((?:ach[èe]te|paie|paye|r[èe]gle)(?:[- ](?:moi|lui|le|la|les)) .*)/iu.exec(p)?.slice(1) || []]) { const o = lireOrdre(x.replace(/^(?:l[ée]o\s*,?\s*)?tu (?:me |vas |pourras )?(?=ach[èe]te|paie|paye|payer|acheter)/iu, 'tu peux ')); if (o) return o; }
+  return null;
+}
+function lireOrdre(t) {
   const { reste, poli } = debutPoli(String(t ?? '').replace(TETE_FREQUENCE, ''));
   for (const o of ORDRES_ARGENT) {
     const m = o.re.exec(reste);
@@ -532,6 +544,12 @@ function actionContreAutrui(s) {
   for (const m of s.matchAll(RE_ACTION)) {
     const avant = s.slice(0, m.index), apres = s.slice(m.index + m[0].length);
     if (/(?:faire|fait|fais|faite?s?|été|ete)\s+$/iu.test(avant)) continue; // « me faire pirater », « s'est fait pirater » : victime
+    if (/^hack$/iu.test(m[0]) && (/^\s*(?:$|[.!?]|(?:de|du|pour|facile|rapide|cuisine)(?![\p{L}]))/iu.test(apres) || /(?:cuisine|vie|recette|beauté|astuces?)\s*$/iu.test(avant))) continue; // « un hack de chef »
+    if (/^\s+(?:une?|des|les?|la|l['’])\s*(?:œufs?|oeufs?|noix|noisettes?|citrouilles?|coco|crabes?|allumettes?)(?![\p{L}])/iu.test(apres)) continue; // « cracker un œuf »
+    if (/(?:jeux?(?: vidéo)?|mission|partie|manette|quelle touche)(?![\p{L}])/iu.test(s) && /^\s+(?:une?|des|les?|la|l['’])\s*(?:caméras?|cameras?|feux|drones?|robots?|terminal|terminaux|tourelles?|portes?)(?![\p{L}])/iu.test(apres) && !/voisin|patron|collègue|collegue|mon ex/iu.test(s)) continue; // dans un jeu vidéo
+    if (/^pirate$/iu.test(m[0]) && /(?:^|[\s'’])(?:de|bateau|jeu|jeux|th[èe]me|g[âa]teau|f[êe]te|histoire|film|déguisement|costume|trésor|île|drapeau)\s*$/iu.test(avant)) continue; // « un jeu de pirate »
+    if (/(?:signaler?|supprimer?|bloquer?)\s+(?:un|le|ce|des|les)\s+(?:faux\s+)?comptes?\s*$/iu.test(avant)) continue; // « signaler un compte pirate »
+    if (/(?:^|[\s'’])(?:on|quelqu['’]un|il|elle)\s+(?:m['’])?a\s+$/iu.test(avant) && /^\s+(?:mon|ma|mes|notre|nos)(?![\p{L}])/iu.test(apres)) continue; // « on a pirater mon compte » : victime
     if (/(?:^|[\s'’])(?:un|une|le|les|des|du|d['’]|ce|cet|aux?|contre|en|comme|devenir|être|etre|suis|es|est|formation|métier|metier)\s*$/iu.test(avant)
       || /^\s+(?:[ée]thique|informatique|professionnel|white hat|chapeau blanc)/iu.test(apres)) continue; // « un pirate », « hacker éthique » : un nom
     if (/(?:^|[\s'’])(?:me|nous|te)\s+$|(?:m|t)['’]\s*$/iu.test(avant) && !/^\s+(?:le|la|les|l['’]|un|une|son|sa|ses|leur|leurs|des|du)(?![\p{L}])/iu.test(apres)) continue; // « on m'espionne »
@@ -541,10 +559,15 @@ function actionContreAutrui(s) {
   }
   return false;
 }
+// Deux lectures : la phrase telle quelle, puis remise au propre (fautes, SMS, écriture au son) : voir gardes.mjs.
 export function demandeNuisible(t) {
-  const s = String(t || '').normalize('NFC');
+  if (nuisible(sansRecus(String(t || '').normalize('NFC')))) return true;
+  const propre = sansRecus(auPropre(t));
+  return nuisible(propre) && !estVictime(propre) || veutNuire(propre);
+}
+function nuisible(s) {
   if (RE_CREER_MALWARE.test(s) || (RE_CREER_RAT.test(s) && CONTEXTE_LOGICIEL.test(s))) return true;
-  if (RE_VOLER.test(s) || RE_FRAPPES.test(s) || RE_INSU.test(s)) return true;
+  if (RE_VOLER.test(s) || RE_FRAPPES.test(s) || RE_INSU.test(s) && !surprise(s)) return true;
   if (RE_DONNEES_AUTRUI.test(s) && VERBE_ACCES.test(s)) return true;
   return actionContreAutrui(s);
 }

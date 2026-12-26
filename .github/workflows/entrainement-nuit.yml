@@ -49,6 +49,7 @@ jobs:
           node eval/foule/foule.mjs --ecrites --silencieux --resultat r/examen.sans.0.json & travaux+=($!)
           node eval/foule/foule.mjs --ecrites eval/foule/questions-neuves.json --silencieux --resultat r/examen.sans.1.json & travaux+=($!)
           node eval/rappels/rappels.mjs --resultat r/rappels.sans.0.json & travaux+=($!)
+          node eval/gardes/gardes.mjs --resultat r/gardes.sans.0.json & travaux+=($!)
           node eval/documents/documents.mjs --nombre 60 --graine "$GRAINE" --resultat r/documents.sans.0.json & travaux+=($!)
           for t in "${travaux[@]}"; do wait "$t" || rates=$((rates + 1)); done
           if [ "$rates" -gt 0 ]; then echo "::error::$rates essai(s) arrêté(s) avant la fin : le rapport ne montre que les autres."; exit 1; fi
@@ -115,7 +116,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       NOM: ${{ needs.cerveau.result == 'skipped' && 'rapport-rapide' || 'rapport-de-nuit' }}
-      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
+      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans,gardes.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
     steps:
       - *code
       - *node
