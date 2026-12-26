@@ -59,6 +59,8 @@ test('animation.js et animation-page.js : aucune écriture HTML, couleurs de la 
     const code = brut.split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
     assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write|\beval\(|new Function/.test(code), nom); assert.ok(!/^\s*(import|export)\b/m.test(code), nom); assert.match(code, /prefers-reduced-motion:reduce/);
   }
+  // Mouvement réduit : rien ne part tout seul, mais ton clic sur « Valider et regarder » lance bien l'animation.
+  assert.match(MOTEUR, /if \(auto && \(!reduit \|\| auto === 'clic'\) && !document\.hidden\) jouer\(\)/); assert.match(PAGE, /auto: lire && 'clic'/);
   const css = PAGE.slice(PAGE.indexOf('const CSS = `'), PAGE.indexOf('`;', PAGE.indexOf('const CSS = `'))) + MOTEUR.slice(MOTEUR.indexOf("const STYLE = '"), MOTEUR.indexOf("';", MOTEUR.indexOf("const STYLE = '")));
   assert.ok(css.length > 1500 && !/#[0-9a-f]{3,8}\b|rgba?\(|hsl|purple|violet|yellow/i.test(css)); assert.ok(!/--(ambre|or|lilas|azur)\b|transition:\s*all/.test(css));
   const phrases = [...PAGE.slice(PAGE.indexOf('`;')).matchAll(/['`]([^'`\n]*[a-zà-ÿ]{3} [^'`\n]*)['`]/g)].map(m => m[1]).filter(x => /^[A-ZÀÉ]/.test(x)).join('\n'); assert.ok(phrases.length > 500);

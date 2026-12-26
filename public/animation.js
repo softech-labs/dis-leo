@@ -329,7 +329,7 @@
   // ================= Le lecteur =================
   // jouerDans(element, scenario, options) : dessin + boutons. options.sons / options.bande (AudioBuffer) : la voix de la vidéo.
   // options.preparer : fabrique la voix au premier « Lire » seulement → { sons, bande, contexte }.
-  // Sans bande, « Voix » lit avec une voix française de CE PC (jamais une voix en ligne : le texte partirait). Mouvement réduit : rien ne part tout seul, on avance scène par scène.
+  // Sans bande, « Voix » lit avec une voix française de CE PC (jamais une voix en ligne : le texte partirait). Mouvement réduit (réglage du PC) : rien ne part tout seul, sauf juste après ton clic sur « regarder » (auto: 'clic').
   const h = (tag, classe, texte) => { const n = document.createElement(tag); if (classe) n.className = classe; if (texte != null) n.textContent = texte; return n; };
   let enCours = null; // un seul dessin animé parle à la fois
   function jouerDans(el, sc, { sons = [], bande = null, contexte = null, auto = true, voix = true, preparer = null, surEtat } = {}) {
@@ -369,7 +369,7 @@
     let ro = null; if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => { tailler(); peindre(); }); ro.observe(toile); }
     const cache = () => { if (document.hidden && joue) pause(); }; document.addEventListener('visibilitychange', cache);
     tailler(); t = 0; peindre(); etiquettes(); document.fonts?.ready?.then(() => { if (!ferme) peindre(); }); const moi = { jouer, pause, aller, plan: () => pl, element: boiteL, etat: () => ({ joue, t, duree: pl.duree }), fermer() { ferme = true; pause(); ro?.disconnect(); document.removeEventListener('visibilitychange', cache); boiteL.remove(); } };
-    if (auto && !reduit && !document.hidden) jouer();
+    if (auto && (!reduit || auto === 'clic') && !document.hidden) jouer();
     return moi;
   }
   // Le style du lecteur : les couleurs viennent de la page (variables), avec un repli sobre pour la page autonome.

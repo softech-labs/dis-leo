@@ -33,3 +33,21 @@ jobs:
           ls -la sorties
           for f in sorties/*.png sorties/*.wav sorties/scenario.json; do [ -f "$f" ] && [ "${{ matrix.cas }}" = voix ] && { echo "@@FICHIER $(basename "$f")"; base64 -w 4000 "$f"; echo "@@FIN"; }; done
           exit $code
+  labo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        modele: ['qwen3:4b', 'qwen3:4b-instruct']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
+          sleep 3; ollama pull ${{ matrix.modele }} > /dev/null 2>&1
+          node scripts/labo-temp.mjs ${{ matrix.modele }}
