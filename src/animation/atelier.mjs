@@ -75,13 +75,15 @@ export function avecBouton(r, messages = [], { simplifiee = false } = {}) {
   let ok = false; try { ok = Sc.faitsDe(r).length >= Sc.FAITS_MIN || simplifiee && (reponseVisee(messages)?.faits?.length || 0) >= Sc.FAITS_MIN; } catch { /* sans bouton */ }
   return ok ? { ...r, choix: [...(r.choix || []), EN_ANIMATION] } : r;
 }
+// Les phrases du cerveau que la relecture a refusées, et pourquoi : gardées avec l'animation, sur ce PC, pour améliorer Léo.
+const carnet = refus => (raison, phrase) => { if (refus.length < 12) refus.push([raison, String(phrase).slice(0, 200)]); };
 export async function proposer({ question = '', sujet = '', message = null, faits = null, session = null, prive = false, format = 'large', rediger = null, noter } = {}) {
   etape('faits', 'Je choisis les faits vérifiés…');
   faits ||= Sc.faitsDe(message); prive = !!(prive || message?.prive); sujet ||= message?.dossier?.sujet || '';
   if (faits.length < Sc.FAITS_MIN) { etape('faits', 'Pas assez de faits vérifiés', 'fait'); return null; }
   etape('faits', `${faits.length} faits vérifiés`, 'fait'); etape('scenario', 'J’écris le scénario…');
-  const scenario = await Sc.ecrireScenario({ question, sujet, faits, prive, format, rediger, ...(noter ? { noter } : {}) });
-  const id = randomUUID().slice(0, 12), a = sauver({ v: 1, id, session, sujet, faits, essai: 0, artefact: null, video: null, origines: origines(scenario), scenario: { ...scenario, id } });
+  const refus = [], scenario = await Sc.ecrireScenario({ question, sujet, faits, prive, format, rediger, noter: noter || carnet(refus) });
+  const id = randomUUID().slice(0, 12), a = sauver({ v: 1, id, session, sujet, faits, refus, essai: 0, artefact: null, video: null, origines: origines(scenario), scenario: { ...scenario, id } });
   etape('scenario', 'Scénario prêt', 'fait');
   return vue(a);
 }

@@ -27,6 +27,7 @@ jobs:
         run: ./scripts/essai-ollama.ps1 $('${{ matrix.cas }}'.Split(' ')[1])
       - shell: bash
         run: |
+          set +e
           case "${{ matrix.cas }}" in voix) o="--voix";; haut) o="--haut";; *) o="--ollama";; esac
           node scripts/essai-animation.mjs $o --sorties=sorties; code=$?
           ls -la sorties
