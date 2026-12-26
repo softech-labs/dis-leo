@@ -2421,7 +2421,7 @@ function montrerArtefact(){const a=ART,v=a.versions[ART_V-1],z=$('#vCorps');$('#
   $('#vInfo').textContent=(a.type==='html'?'Page HTML':'Document')+' · '+new Date(v.quand).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})+(v.consigne&&ART_V>1?' · « '+v.consigne.slice(0,60)+' »':'');
   $('#vNum').textContent=`v${ART_V}/${a.versions.length}`;$('#vPrec').disabled=ART_V<=1;$('#vSuiv').disabled=ART_V>=a.versions.length;
   $('#vEnregistrer').textContent=a.projet?'Enregistrer dans le projet':'Enregistrer';
-  if(a.type==='html'){const f=el('iframe',{sandbox:'allow-scripts',title:a.titre});f.srcdoc=v.contenu;z.replaceChildren(f);z.style.padding='0'}
+  if(a.type==='html'){const f=el('iframe',{sandbox:a.meta?.genre==='dessin'?'allow-scripts allow-popups allow-popups-to-escape-sandbox':'allow-scripts',title:a.titre});f.srcdoc=v.contenu;z.replaceChildren(f);z.style.padding='0'}
   else{z.style.padding='';z.innerHTML=`<article class="md">${markdown(v.contenu)}</article>`}}
 $('#vFermer').onclick=()=>{$('#visionneuse').hidden=true;$('#vFichiers').hidden=true};
 $('#vPrec').onclick=()=>{if(ART_V>1){ART_V--;montrerArtefact()}};$('#vSuiv').onclick=()=>{if(ART_V<ART.versions.length){ART_V++;montrerArtefact()}};

@@ -789,9 +789,9 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
 // se joue avant ton « valider ». Sur un sujet (« … sur la photosynthèse »), il lit d'abord des pages. null : ce n'est pas cette demande.
 async function enAnimation(brut, { id, sansCartes = false } = {}) {
   const Sc = await import('./animation/scenario.mjs'), clic = Sc.veutAnimation(brut), sujet = clic ? null : Sc.sujetAnimation(brut);
-  if (!clic && !sujet) return null;
+  if (!clic && !sujet) return Sc.animationLibre(brut) ? { texte: 'Pour l’instant, j’anime seulement une explication, avec des faits lus sur de vraies pages. Une animation libre, je ne sais pas encore la faire. Donne-moi un sujet à expliquer, par exemple : « fais-moi une animation sur la photosynthèse ».', choix: ['Fais-moi une animation sur la photosynthèse'], humeur: 'question' } : null;
   const S = await import('./sessions.mjs'), At = await import('./animation/atelier.mjs'), M = await import('./memoire.mjs');
-  const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. Chaque phrase vient d’un fait vérifié, avec sa source. Relis-le, change ce que tu veux, puis valide : il se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
+  const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. J’y ai redit plus simplement les faits de ma réponse. Le fait d’origine est écrit sous chaque phrase : compare-les et change ce que tu veux avant de valider. Le dessin se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
   if (clic) {
     let v = null; try { v = At.reponseVisee(id ? S.lireSession(id).messages : []); } catch { /* discussion neuve */ }
     if (v?.faits?.length >= Sc.FAITS_MIN) { const a = await At.proposer({ question: v.question, message: v.message, faits: v.faits, session: id }); if (a) return { texte: dire(a), animation: { id: a.scenario.id }, humeur: 'joie' }; }
@@ -802,7 +802,7 @@ async function enAnimation(brut, { id, sansCartes = false } = {}) {
   }
   const Se = await import('./sens.mjs'), Ap = await import('./approfondie.mjs');
   if (Se.estDetresse(sujet)) return null; // un moment difficile : jamais un dessin animé, Léo répond normalement
-  if (Se.parleDeToi(sujet)) return { texte: `« ${sujet} » parle de toi ou d’un proche : je n’envoie pas ça tout seul à un moteur de recherche. Si tu es d’accord, touche le bouton. Je pourrai ensuite en faire un dessin animé.`, choix: [At.boutonSources(sujet)], humeur: 'question' };
+  if (Se.sujetPrive(sujet, { connu: !!typeDeQuestion(sujet) })) return { texte: `« ${sujet} » parle peut-être de toi ou de quelqu’un : je n’envoie pas ça tout seul à un moteur de recherche. Si tu es d’accord, touche le bouton. Je pourrai ensuite en faire un dessin animé.`, choix: [At.boutonSources(sujet)], humeur: 'question' };
   const propre = M.masquer(sujet), type = typeDeQuestion(sujet);
   // La recherche sourcée de Léo, sans son conseil écrit : les faits suffisent, et c'est bien plus rapide.
   const r = type === 'nouvelles' ? await Se.uneReprise(() => repondreBrut(sujet, { id, sansCartes }))
@@ -1328,7 +1328,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (sk) try { K.noterUsage(sk.nom); } catch {}
       let consigne;
       // Un dessin animé (animation/atelier.mjs) se change scène par scène, sur sa carte : le cerveau ne réécrit pas ce qui est sourcé.
-      if (mod && A.lire(mod[1]).meta?.genre === 'dessin') { const idAnim = A.lire(mod[1]).meta.scenario?.id; return { texte: 'Ce dessin animé se change sur sa carte, scène par scène : touche une phrase pour la réécrire, ou demande une autre version. Valide ensuite, et je mets ton fichier à jour.', ...(idAnim ? { animation: { id: idAnim } } : {}), humeur: 'explique' }; }
+      if (mod && A.lire(mod[1]).meta?.genre === 'dessin') {
+        const idAnim = A.lire(mod[1]).meta.scenario?.id; try { (await import('./animation/atelier.mjs')).lire(idAnim); } catch { return { texte: 'Je n’ai plus le scénario de ce dessin animé : sa discussion a sans doute été supprimée. Son fichier marche toujours, mais je ne peux plus le changer. Redemande-moi une animation sur le même sujet.', humeur: 'explique' }; }
+        return { texte: 'Ce dessin animé se change sur sa carte, scène par scène : touche une phrase pour la réécrire, ou demande une autre version. Valide ensuite, et je mets ton fichier à jour.', animation: { id: idAnim }, humeur: 'explique' };
+      }
       if (mod && A.lire(mod[1]).meta?.scenes) {
         const a = A.lire(mod[1]), P = await import('./presentation.mjs');
         const brut = await rediger(`Voici une présentation en JSON. Applique la modification demandée et renvoie UNIQUEMENT le JSON complet, même structure, textes courts.\nModification : ${mod[2]}\n\n${JSON.stringify(a.meta)}`, { repli: null, critique: false, memoire: false });

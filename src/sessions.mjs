@@ -3,7 +3,7 @@
 //  - avant de répondre, Léo relit la session en cours ET les résumés des anciennes sessions qui parlent du même sujet.
 //    Tu n'as donc jamais à lui réexpliquer un travail.
 // Tout reste sur ta machine, dans ~/.disleo/sessions.
-import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, readdirSync, rmSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -65,8 +65,18 @@ export function renommer(id, titre) {
   const s = lireSession(id); s.titre = t; s.titreManuel = true; ecrire(fichier(id), s); majIndex(s); return s;
 }
 export function epingler(id, oui = true) { const s = lireSession(id); s.epingle = !!oui; ecrire(fichier(id), s); majIndex(s); return s; }
+// Les dessins animés de cette discussion (animation/atelier.mjs) partent avec elle : le scénario en préparation et les sons fabriqués pour lui.
+// Restent, comme pour le reste : le fichier rangé (un artefact, avec sa corbeille à lui) et les vidéos de Vidéos › Léo Studio.
+function supprimerAnimations(id) {
+  const vrai = d => { try { return lstatSync(d).isDirectory(); } catch { return false; } }, d = join(dossier(), 'animations'), sons = join(dossier(), 'pieces', 'animations'); if (!vrai(d)) return;
+  for (const n of readdirSync(d)) {
+    const a = /^([\w-]{12})\.json$/.exec(n)?.[1]; if (!a || lire(join(d, n), null)?.session !== id) continue;
+    try { if (vrai(join(dossier(), 'pieces')) && vrai(sons)) rmSync(join(sons, a), { recursive: true, force: true }); } catch { /* un son encore en lecture */ }
+    try { unlinkSync(join(d, n)); } catch { /* encore ouvert */ }
+  }
+}
 export function supprimer(id) {
-  const f = fichier(id); if (existsSync(f)) unlinkSync(f);
+  const f = fichier(id); if (existsSync(f)) unlinkSync(f); supprimerAnimations(id);
   const i = index(); i.liste = i.liste.filter(x => x.id !== id); if (i.courante === id) i.courante = null; sauverIndex(i);
 }
 function majIndex(s) {

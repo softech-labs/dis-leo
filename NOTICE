@@ -122,3 +122,19 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    https://github.com/unslothai/unsloth) et télécharge le cerveau de départ
    Qwen3-4B-Instruct-2507 (Alibaba, licence Apache-2.0). Rien de tout cela
    n'est livré dans ce dépôt. Le carnet est écrit pour Dis Léo, sans code copié.
+
+12. « Montre-moi en animation » (public/animation*.js, src/animation/)
+   Les personnages, les décors, les objets et leurs mouvements sont dessinés
+   pour Dis Léo, sans image ni code copiés.
+   - mediabunny 1.66.8 (Vanilagy et contributeurs), licence MPL-2.0 :
+     public/tiers/mediabunny/, copie telle quelle du paquet npm officiel. Il
+     range les images et le son dans la vidéo, dans la page. Code source :
+     https://github.com/Vanilagy/mediabunny
+   - La voix n'est pas livrée dans ce dépôt. Quand tu cliques sur « Ajouter
+     la voix », Léo télécharge et vérifie :
+     Piper 2023.11.14-2 (licence MIT, https://github.com/rhasspy/piper), qui
+     contient espeak-ng (GPL-3.0) ; et la voix française « UPMC » (Jessica et
+     Pierre, licence CC BY-SA 4.0, https://github.com/marytts/upmc-jessica-data
+     et https://github.com/marytts/upmc-pierre-data), mise en forme pour Piper
+     (https://huggingface.co/rhasspy/piper-voices). Si tu publies une vidéo
+     avec cette voix, cite-la.

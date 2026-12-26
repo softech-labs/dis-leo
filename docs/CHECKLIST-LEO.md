@@ -13,6 +13,7 @@
 - ✅ Ranger, retrouver, renommer et mettre à la corbeille des fichiers, toujours annulable.
 - ✅ Projets avec dossier structuré, plan et instructions relues à chaque discussion.
 - ✅ Montage vidéo (express FFmpeg, animé Remotion) et présentations animées.
+- ✅ **Expliquer en dessin animé** (26 décembre 2026) : scénario à valider, personnages, voix française et vidéo, sur le PC et sans Remotion. 🟡 Pas encore de voix sous macOS.
 - 🟡 Brouillons de mails avec pièces jointes : écrit, mais pas encore testé avec ta boîte.
 - 🟡 Publications programmées (Postiz) : écrit, mais pas encore testé avec un compte.
 - ❌ **Exécuter et tester le code** que l'équipe écrit. Il faudrait un « labo » isolé (dossier temporaire, aucun réseau, temps limité) pour lancer les tests et les corriger jusqu'à ce qu'ils passent.

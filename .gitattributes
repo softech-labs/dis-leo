@@ -2,6 +2,7 @@
 * text=auto eol=lf
 # Bibliothèques livrées telles quelles : jamais modifiées (un test vérifie leur empreinte).
 src/tiers/** -text -diff linguist-vendored
+public/tiers/** -text -diff linguist-vendored
 # Documents d'essai (PDF, Word, Excel…) : des fichiers binaires.
 test/documents/** binary
 *.sh text eol=lf

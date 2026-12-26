@@ -204,7 +204,7 @@ test('valider : UN fichier dans la discussion, une page qui marche seule ; reval
   const a = A.lire(r.artefact.id); assert.equal(a.type, 'html'); assert.equal(a.meta.genre, 'dessin'); assert.equal(a.meta.scenario.id, id); assert.equal(a.titre, 'Comment mangent les plantes ?'); assert.equal(a.versions[0].contenu, At.pageAutonome(a.meta.scenario), 'le programme du dessin n’est pas abîmé en route');
   assert.equal((await At.valider(id)).artefact.versions, 1, 'rien de changé : pas de nouvelle version');
   assert.equal(At.modifier(id, { format: 'haut' }).scenario.etat, 'valide'); assert.equal(At.modifier(id, { titre: 'Le repas des plantes' }).scenario.etat, 'a-valider', 'un changement attend un nouveau oui');
-  const s = (await At.valider(id)).artefact; assert.equal(s.id, r.artefact.id); assert.equal(s.versions, 2); assert.equal(s.titre, 'Le repas des plantes'); assert.equal(A.lire(s.id).meta.scenario.titre, 'Le repas des plantes');
+  const s = (await At.valider(id)).artefact; assert.equal(s.id, r.artefact.id); assert.equal(s.versions, 3, 'la forme changée, puis le titre'); assert.equal(s.titre, 'Le repas des plantes'); assert.equal(A.lire(s.id).meta.scenario.titre, 'Le repas des plantes');
   assert.equal(A.liste({ q: 'forêts' }).some(x => x.id === s.id), true); assert.equal(A.liste({ q: 'LeoAnimation' }).length, 0, 'la recherche lit les phrases, pas le programme');
   A.supprimer(s.id); assert.notEqual((await At.valider(id)).artefact.id, s.id);
 });

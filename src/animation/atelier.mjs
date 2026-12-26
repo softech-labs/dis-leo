@@ -4,16 +4,20 @@
 // - modifier, refaire      : tes changements ; une autre version écrite par le cerveau.
 // - valider                : ton oui. Le dessin animé va dans tes fichiers (artefacts.mjs, une page qui marche seule, sans internet).
 // - enregistrerVideo       : la vidéo fabriquée par la page, écrite dans Vidéos › Léo Studio.
+// - marqueDe(scenario)     : l'empreinte de ce qui se voit et s'entend ; la page la renvoie avec la vidéo, pour savoir quelle version est filmée.
 // - router(…)              : /api/animations/… (le jeton de la page est vérifié avant, dans serveur.mjs).
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, createWriteStream, statSync } from 'node:fs';
 import { join, parse } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { dossier } from '../store.mjs';
 import { EN_ANIMATION } from '../actualite.mjs';
 import { veutPlusSimple } from '../reflexion.mjs';
 import { etape } from '../flux.mjs';
+import * as A from '../artefacts.mjs';
+import { projetDe } from '../sessions.mjs';
+import { pareil } from './fidele.mjs';
 import * as Sc from './scenario.mjs';
 
 const rep = () => { const d = join(dossier(), 'animations'); mkdirSync(d, { recursive: true }); return d; };
@@ -33,7 +37,13 @@ export function lire(id) {
 }
 // Ce que la page reçoit : jamais l'identifiant de la discussion.
 const videoDe = v => (v?.chemin && existsSync(v.chemin) ? { chemin: v.chemin, nom: v.nom, taille: v.taille } : null);
-export const vue = a => ({ scenario: a.scenario, artefact: a.artefact || null, video: videoDe(a.video) });
+// marque ne bouge pas quand on valide ou qu'on range : seulement si le titre, une scène ou la forme change.
+export const marqueDe = s => createHash('sha256').update(JSON.stringify([s.titre, s.scenes, s.format])).digest('hex').slice(0, 24);
+// Les phrases écrites par Léo, gardées à part : quand tu en remets une, elle redevient la sienne, avec son titre et son chiffre.
+const origines = (s, avant = []) => [...s.scenes.map(({ texte, court, chiffre, fait }) => ({ texte, court, chiffre, fait: fait?.texte || '' })), ...(Array.isArray(avant) ? avant : [])].slice(0, 60);
+const memePhrase = (x, y) => String(x).replace(/\s+/g, ' ').trim() === String(y).replace(/\s+/g, ' ').trim();
+const origineDe = (a, texte, fait) => (Array.isArray(a.origines) ? a.origines : []).find(o => o && o.fait === (fait?.texte || '') && memePhrase(o.texte, texte)) || null;
+export const vue = a => ({ scenario: a.scenario, marque: marqueDe(a.scenario), artefact: a.artefact || null, video: videoDe(a.video) });
 
 // ---------- Proposer ----------
 const POLITESSE = /^\s*(?:merci(?: beaucoup| l[ée]o)?|ok(?:ay)?|super|top|cool|g[ée]nial|parfait|d.accord|bien|oui)\s*[.!]*\s*$/iu;
@@ -71,7 +81,7 @@ export async function proposer({ question = '', sujet = '', message = null, fait
   if (faits.length < Sc.FAITS_MIN) { etape('faits', 'Pas assez de faits vérifiés', 'fait'); return null; }
   etape('faits', `${faits.length} faits vérifiés`, 'fait'); etape('scenario', 'J’écris le scénario…');
   const scenario = await Sc.ecrireScenario({ question, sujet, faits, prive, format, rediger, ...(noter ? { noter } : {}) });
-  const id = randomUUID().slice(0, 12), a = sauver({ v: 1, id, session, sujet, faits, essai: 0, artefact: null, video: null, scenario: { ...scenario, id } });
+  const id = randomUUID().slice(0, 12), a = sauver({ v: 1, id, session, sujet, faits, essai: 0, artefact: null, video: null, origines: origines(scenario), scenario: { ...scenario, id } });
   etape('scenario', 'Scénario prêt', 'fait');
   return vue(a);
 }
@@ -80,7 +90,11 @@ export async function proposer({ question = '', sujet = '', message = null, fait
 const LISTES = { action: Sc.ACTIONS, decor: Sc.DECORS, objet: Sc.OBJETS, qui: Sc.QUI }, TEXTES = { texte: Sc.TEXTE_MAX, court: Sc.COURT_MAX, chiffre: 16 };
 // Une scène changée. Tes mots restent les tiens ; si la phrase ne dit plus la même chose que le fait, la scène le note (modifie) et la
 // page n'affiche plus la source à côté : on ne fait jamais dire à une page ce qu'elle n'a pas dit.
-function changer(scene, p) {
+const GRAVES = ['nombre', 'nom', 'mesure', 'sens'], sansRetenir = t => t.replace(/^À retenir\s*[:.]\s*/, '');
+const titreDe = (texte, source) => { const c = Sc.courtDe(sansRetenir(texte).replace(/[\s?!.]+$/, ''), source); return /^Ce (?:qu’on sait|que dit )/.test(c) ? '' : c; };
+// Le grand titre va-t-il encore avec la phrase ? « À retenir » oui ; sinon tous ses mots importants doivent y être.
+const vaAvec = (court, texte) => { const l = t => pareil(t).match(/[a-z0-9]{4,}/g) || [], x = l(texte); return court === 'À retenir' || !!l(court).length && l(court).every(m => x.some(y => y.slice(0, 5) === m.slice(0, 5))) && !/\d/.test(court); };
+function changer(a, scene, p) {
   const s = { ...scene };
   for (const k of Object.keys(TEXTES)) if (typeof p[k] === 'string') {
     const t = p[k].replace(/\s+/g, ' ').trim();
@@ -89,9 +103,16 @@ function changer(scene, p) {
     s[k] = t;
   }
   for (const [k, l] of Object.entries(LISTES)) if (p[k] !== undefined) { if (!l.includes(p[k])) throw new Refus('Ce choix n’existe pas.'); s[k] = p[k]; }
+  if (['texte', 'court', 'chiffre'].every(k => s[k] === scene[k])) return s;
+  const o = origineDe(a, s.texte, s.fait), source = a.scenario.sources.find(x => x.n === s.fait?.n) || null;
+  // La phrase a changé : le titre et le chiffre que tu n'as pas écrits toi-même suivent tes mots (ou reviennent, avec la phrase de Léo).
+  if (s.texte !== scene.texte) {
+    if (s.court === scene.court) s.court = o ? o.court : vaAvec(s.court, s.texte) ? s.court : titreDe(s.texte, source);
+    if (s.chiffre === scene.chiffre) s.chiffre = o ? o.chiffre : s.fait ? Sc.chiffreDe(s.texte) : '';
+  }
   if (s.fait) {
-    const avant = ['texte', 'court', 'chiffre'].every(k => s[k] === scene[k]);
-    if (!avant) { const dit = [s.texte.replace(/^À retenir\s*[:.]\s*/, '')].some(t => Sc.fidele(t, s.fait.texte)) || s.court !== scene.court && s.court && ['nombre', 'nom', 'mesure'].includes(Sc.fidele(s.court, s.fait.texte)) || s.chiffre && !s.fait.texte.replace(/\s/g, ' ').includes(s.chiffre.replace(/\s/g, ' ')); if (dit) s.modifie = true; else delete s.modifie; }
+    const texteFaux = !o && Sc.fidele(sansRetenir(s.texte), s.fait.texte), titreFaux = s.court && s.court !== o?.court && s.court !== 'À retenir' && s.court !== titreDe(s.texte, source) && GRAVES.includes(Sc.fidele(s.court, s.fait.texte));
+    if (texteFaux || titreFaux || s.chiffre && s.chiffre !== o?.chiffre && !Sc.chiffreJuste(s.chiffre, s.fait.texte)) s.modifie = true; else delete s.modifie;
   }
   return s;
 }
@@ -106,19 +127,22 @@ export function modifier(id, patch = {}) {
   const place = i => { if (!Number.isInteger(i) || i < 0 || i >= s.scenes.length) throw new Refus('Cette scène n’existe pas.'); return i; };
   if (typeof p.titre === 'string') { const t = p.titre.replace(/\s+/g, ' ').trim(); if (!t) throw new Refus('Donne un titre.'); s.titre = t; }
   if (p.format !== undefined) { if (!Sc.FORMATS.includes(p.format)) throw new Refus('Ce format n’existe pas.'); s.format = p.format; }
-  if (p.scene !== undefined) { const i = place(p.scene); s.scenes[i] = changer(s.scenes[i], p); }
+  if (p.scene !== undefined) { const i = place(p.scene); s.scenes[i] = changer(a, s.scenes[i], p); }
   if (Array.isArray(p.scenes)) {
     if (p.scenes.length < Sc.SCENES_MIN) throw new Refus(`Garde au moins ${Sc.SCENES_MIN} scènes.`);
     // Le fait et sa source viennent toujours du fichier de Léo, jamais de la page.
     const pris = new Set(), vieilles = s.scenes, trouver = (x, k) => { const memes = i => vieilles[i] && !pris.has(i), n = memes(x?.de) ? x.de : vieilles.findIndex((v, i) => !pris.has(i) && x?.fait && v.fait && v.fait.n === Number(x.fait.n) && v.fait.texte === x.fait.texte && (v.texte === x.texte || i === k)); return n >= 0 ? n : vieilles.findIndex((v, i) => !pris.has(i) && (v.texte === x?.texte || i === k)); };
-    s.scenes = p.scenes.slice(0, Sc.SCENES_MAX).map((x, k) => { const i = trouver(x, k); if (i < 0) throw new Refus('Cette scène n’existe pas.'); pris.add(i); return changer(vieilles[i], x || {}); });
+    s.scenes = p.scenes.slice(0, Sc.SCENES_MAX).map((x, k) => { const i = trouver(x, k); if (i < 0) throw new Refus('Cette scène n’existe pas.'); pris.add(i); return changer(a, vieilles[i], x || {}); });
   }
   if (Array.isArray(p.ordre)) { if (p.ordre.length !== s.scenes.length || new Set(p.ordre).size !== s.scenes.length) throw new Refus('Il manque une scène dans cet ordre.'); s.scenes = p.ordre.map(i => s.scenes[place(i)]); }
   if (p.retirer !== undefined) { const i = place(p.retirer); if (s.scenes.length <= Sc.SCENES_MIN) throw new Refus(`Garde au moins ${Sc.SCENES_MIN} scènes.`); s.scenes.splice(i, 1); }
   // Un scénario changé après ton oui attend un nouveau oui. Le format seul ne change pas ce qui est dit.
   if (JSON.stringify([s.titre, s.scenes]) !== avant) s.etat = 'a-valider';
   if (image() !== vue0) a.video = null; // la vidéo d'avant ne montre plus ce scénario (son fichier, lui, reste dans Vidéos › Léo Studio)
-  return vue(sauver(a));
+  sauver(a);
+  // La forme a changé après ton oui : le fichier déjà rangé la prend aussi (sauf s'il est à la corbeille).
+  if (a.scenario.etat === 'valide' && image() !== vue0) { noterValide(a); let range = null; try { range = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille */ } return vue(range ? ranger(a, 'Forme changée') : sauver(a)); }
+  return vue(a);
 }
 
 // Une autre version, avec les mêmes faits vérifiés. Si tu as changé le scénario pendant que le cerveau écrivait, ta version reste.
@@ -127,19 +151,21 @@ export async function refaire(id, { rediger = null } = {}) {
   const faits = Array.isArray(a.faits) ? a.faits : []; if (faits.length < Sc.FAITS_MIN) throw new Refus('Je n’ai plus les faits de cette animation. Redemande-la-moi.');
   const neuf = await Sc.ecrireScenario({ question: s.question, sujet: typeof a.sujet === 'string' ? a.sujet : '', faits, prive: s.prive, format: s.format, variante: essai, rediger });
   const b = lire(id); if (b.scenario.maj !== maj) throw new Refus('Tu as changé le scénario pendant que j’écrivais : je garde ta version.');
-  return vue(sauver({ ...b, essai, video: null, scenario: { ...neuf, titre: s.titre, cree: s.cree, etat: 'a-valider' } }));
+  return vue(sauver({ ...b, essai, video: null, origines: origines(neuf, b.origines), scenario: { ...neuf, titre: s.titre, cree: s.cree, etat: 'a-valider' } }));
 }
 
 // ---------- Valider et ranger ----------
-export async function valider(id) { const a = lire(id); a.scenario.etat = 'valide'; return vue(await ranger(sauver(a))); }
+export async function valider(id) { const a = lire(id); a.scenario.etat = 'valide'; sauver(a); noterValide(a); return vue(ranger(a)); }
+// Les versions que tu as validées : une vidéo filmée juste avant un changement est gardée si elle vient de l'une d'elles.
+const noterValide = a => { a.validees = [...new Set([marqueDe(a.scenario), ...(Array.isArray(a.validees) ? a.validees : [])])].slice(0, 20); };
 // Dans tes fichiers : UN seul fichier par animation, avec ses versions. Mis à la corbeille entre-temps ? Un nouveau est créé.
-export async function ranger(a) {
-  const A = await import('../artefacts.mjs'), S = await import('../sessions.mjs'), s = a.scenario, contenu = pageAutonome(s);
+export function ranger(a, note = 'Scénario modifié') {
+  const s = a.scenario, contenu = pageAutonome(s);
   const meta = { genre: 'dessin', scenario: s, scenes: s.scenes.map(x => ({ titre: x.court || x.texte.slice(0, 40) })) };
   let art = null, ancien = null; try { ancien = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille : on en refait un */ }
   const memes = x => JSON.stringify({ ...x, maj: '', etat: '' });
-  if (ancien) art = memes(ancien.meta?.scenario || {}) === memes(s) ? A.resume(ancien) : A.nouvelleVersion(ancien.id, contenu, 'Scénario modifié', a.session || null, { titre: s.titre, meta, deLeo: true });
-  else { let projet = null; try { projet = a.session ? S.projetDe(a.session) : null; } catch { /* hors projet */ } art = A.creer({ contenu, titre: s.titre, session: a.session || null, projet, consigne: s.question, meta, deLeo: true }); }
+  if (ancien) art = memes(ancien.meta?.scenario || {}) === memes(s) ? A.resume(ancien) : A.nouvelleVersion(ancien.id, contenu, note, a.session || null, { titre: s.titre, meta, deLeo: true });
+  else { let projet = null; try { projet = a.session ? projetDe(a.session) : null; } catch { /* hors projet */ } art = A.creer({ contenu, titre: s.titre, session: a.session || null, projet, consigne: s.question, meta, deLeo: true }); }
   a.artefact = art; return sauver(a);
 }
 
@@ -151,13 +177,15 @@ const dansScript = t => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<
 export const donneesSures = v => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 export function pageAutonome(scenario, { moteur } = {}) {
   const s = Sc.nettoyer(scenario); let js = moteur; if (js === undefined) { try { js = readFileSync(MOTEUR, 'utf8'); } catch { js = ''; } }
-  const src = new Map(s.sources.map(x => [x.n, x])), scene = x => { const y = x.fait && !x.modifie && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${y ? ` <a href="${h(y.url)}" target="_blank" rel="noopener noreferrer">${h(y.site)}</a>` : x.fait ? ' <i>(tes mots)</i>' : ''}</li>`; };
+  const src = new Map(s.sources.map(x => [x.n, x])), lien = (y, t) => `<a href="${h(y.url)}" target="_blank" rel="noopener noreferrer">${h(t)}</a>`;
+  // Sous chaque phrase, le fait lu, mot pour mot, avec sa page : on peut toujours comparer.
+  const scene = x => { const y = x.fait && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${x.modifie ? ' <i>(tes mots)</i>' : ''}${y ? `<br><small>Lu sur ${lien(y, y.site)} : « ${h(x.fait.texte)} »</small>` : ''}</li>`; };
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"><title>${h(s.titre)}</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#1d2620;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:${s.format === 'haut' ? '480px' : '1080px'};margin:0 auto;padding:12px}#dessin{min-height:40px}h1{font-size:20px;margin:6px 0 10px}details{margin:14px 0;background:#fff;border:1px solid #dfe4de;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600}a{color:#23683f}</style></head>
+<style>*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#1d2620;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:${s.format === 'haut' ? '480px' : '1080px'};margin:0 auto;padding:12px}#dessin{min-height:40px}h1{font-size:20px;margin:6px 0 10px}details{margin:14px 0;background:#fff;border:1px solid #dfe4de;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600}a{color:#23683f}li{margin:0 0 8px}small{color:#55605a}</style></head>
 <body><main><h1>${h(s.titre)}</h1><div id="dessin"></div>
-<noscript><p>Le dessin a besoin de JavaScript. Voici tout ce qu’il raconte.</p></noscript>
-<details id="texte"${js ? '' : ' open'}><summary>Le texte et les sources</summary><ol>${s.scenes.map(scene).join('')}</ol><p>Sources lues par Léo :</p><ul>${s.sources.map(x => `<li><a href="${h(x.url)}" target="_blank" rel="noopener noreferrer">${h(x.titre)}</a> (${h(x.site)})</li>`).join('')}</ul></details></main>
+<noscript><p>Le dessin ne peut pas bouger ici. Voici tout ce qu’il raconte.</p></noscript>
+<details id="texte"${js ? '' : ' open'}><summary>Le texte et les sources</summary><ol>${s.scenes.map(scene).join('')}</ol><p>Sources lues par Léo :</p><ul>${s.sources.map(x => `<li>${lien(x, x.titre)} (${h(x.site)})</li>`).join('')}</ul></details></main>
 <script>${dansScript(js || '')}</script>
 <script>(function(){var s=${donneesSures(s)};try{globalThis.LeoAnimation.jouerDans(document.getElementById('dessin'),s)}catch(e){document.getElementById('texte').open=true}})()</script>
 </body></html>`;
@@ -169,8 +197,11 @@ const RESERVES = /^(?:con|prn|aux|nul|com\d|lpt\d)$/i;
 const nomVideo = titre => { const n = String(titre || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/^[. ]+|[. ]+$/g, ''); return !n || RESERVES.test(n) ? 'Animation de Léo' : n; };
 const genreVideo = b => (b.length >= 12 && b.toString('latin1', 4, 8) === 'ftyp' ? '.mp4' : b.length >= 4 && b.readUInt32BE(0) === 0x1a45dfa3 ? '.webm' : null);
 // Les octets bruts, au fil de l'eau (jamais 400 Mo en mémoire), dans un fichier de passage renommé à la fin.
+// L'en-tête x-marque dit quelle version la page a filmée. Le scénario a changé depuis ? La vidéo est rangée quand même, mais ne devient pas
+// celle de l'animation : { …, ancien: true }. Il faut toujours qu'une version ait eu ton oui.
 export async function enregistrerVideo(id, req, { max = VIDEO_MAX } = {}) {
-  const a = lire(id); if (a.scenario.etat !== 'valide') throw new Refus('Valide d’abord le scénario.');
+  const a = lire(id), dite = String(req.headers?.['x-marque'] || '').trim(), filmee = dite || marqueDe(a.scenario);
+  if (a.scenario.etat !== 'valide' && !(filmee !== marqueDe(a.scenario) && a.validees?.includes(filmee))) throw new Refus('Valide d’abord le scénario.');
   const trop = 'Cette vidéo est trop grosse (400 Mo au plus).';
   if (Number(req.headers?.['content-length']) > max) { req.resume?.(); throw new Refus(trop); }
   const { dossierStudio } = await import('../studio.mjs'), { nomLibre } = await import('../annuler.mjs'), d = dossierStudio(), passage = join(d, `.leo-${id}-${randomUUID().slice(0, 8)}.partiel`);
@@ -189,7 +220,9 @@ export async function enregistrerVideo(id, req, { max = VIDEO_MAX } = {}) {
     if (req.complete === false) throw new Refus('La vidéo n’est pas arrivée en entier. Recommence.');
     await new Promise((ok, ko) => { out.once('error', ko); out.end(ok); }); if (panne) throw panne;
     const chemin = nomLibre(join(d, nomVideo(a.scenario.titre) + ext)); renameSync(passage, chemin);
-    const video = { chemin, nom: parse(chemin).base, taille: statSync(chemin).size }, b = lire(id); b.video = video; sauver(b); return video;
+    const video = { chemin, nom: parse(chemin).base, taille: statSync(chemin).size }, b = lire(id);
+    if (marqueDe(b.scenario) !== filmee) return { ...video, ancien: true };
+    b.video = video; sauver(b); return video;
   } catch (e) {
     req.resume?.(); out?.destroy(); if (out && !out.closed) await once(out, 'close').catch(() => {}); try { unlinkSync(passage); } catch { /* jamais écrit */ }
     throw e instanceof Refus ? e : new Refus(e?.code === 'ENOSPC' ? 'Il n’y a plus de place sur ton disque pour cette vidéo.' : 'Je n’ai pas réussi à enregistrer la vidéo. Recommence.');

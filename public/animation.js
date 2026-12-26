@@ -230,7 +230,8 @@
   const mots = t => String(t || '').replace(/[\s]+([!?:;»%€])/g, '\u00a0$1').replace(/«\s+/g, '«\u00a0').split(/[ \t\n\r]+/).filter(Boolean);
   function lignes(c, texte, large) { const o = []; let l = ''; for (const m of mots(texte)) { const e = l ? l + ' ' + m : m; if (l && c.measureText(e).width > large) { o.push(l); l = m; } else l = e; } if (l) o.push(l); return o; }
   // La plus grande taille qui tient dans la place donnée.
-  function ajuster(c, texte, large, n, tMax, tMin, gras = 800, egal = true) { for (let t = tMax; ; t -= 2) { c.font = `${gras} ${t}px ${POLICE}`; const l = lignes(c, texte, large); if ((l.length <= n && l.every(x => c.measureText(x).width <= large)) || t <= tMin) return { t, l: egal ? equilibrer(c, texte, large, l.slice(0, n)) : l.slice(0, n) }; } }
+  function ajuster(c, texte, large, n, tMax, tMin, gras = 800, egal = true) { for (let t = tMax; ; t -= 2) { c.font = `${gras} ${t}px ${POLICE}`; const l = lignes(c, texte, large); if ((l.length <= n && l.every(x => c.measureText(x).width <= large)) || t <= tMin) return { t, l: l.length > n ? couper(c, l.slice(0, n), large) : egal ? equilibrer(c, texte, large, l) : l }; } }
+  const couper = (c, l, large) => { let d = l.at(-1); while (d && c.measureText(d + '…').width > large) d = d.slice(0, -1); return [...l.slice(0, -1), d.trimEnd() + '…']; };
   // Des lignes de longueur proche : pas un mot tout seul sur la dernière.
   function equilibrer(c, texte, large, l) { if (l.length < 2) return l; let g = l; for (let w = large - 20; w > large * .5; w -= 20) { const e = lignes(c, texte, w); if (e.length > l.length || e.some(x => c.measureText(x).width > w)) break; g = e; } return g; }
   // Un titre dont les mots montent l'un après l'autre.
@@ -327,11 +328,13 @@
 
   // ================= Le lecteur =================
   // jouerDans(element, scenario, options) : dessin + boutons. options.sons / options.bande (AudioBuffer) : la voix de la vidéo.
-  // Sans bande, « Voix » lit avec la voix du navigateur. Mouvement réduit : rien ne part tout seul, on avance scène par scène.
+  // options.preparer : fabrique la voix au premier « Lire » seulement → { sons, bande, contexte }.
+  // Sans bande, « Voix » lit avec une voix française de CE PC (jamais une voix en ligne : le texte partirait). Mouvement réduit : rien ne part tout seul, on avance scène par scène.
   const h = (tag, classe, texte) => { const n = document.createElement(tag); if (classe) n.className = classe; if (texte != null) n.textContent = texte; return n; };
-  function jouerDans(el, sc, { sons = [], bande = null, contexte = null, auto = true, voix = true, surEtat } = {}) {
+  let enCours = null; // un seul dessin animé parle à la fois
+  function jouerDans(el, sc, { sons = [], bande = null, contexte = null, auto = true, voix = true, preparer = null, surEtat } = {}) {
     if (!document.getElementById('style-anim')) { const st = h('style'); st.id = 'style-anim'; st.textContent = STYLE; document.head.append(st); }
-    let pl = plan(sc, sons), t = 0, joue = false, avant = 0, img = 0, source = null, depart = 0, dite = -1, attend = false, ferme = false, parle = voix;
+    let pl = plan(sc, sons), t = 0, joue = false, avant = 0, img = 0, source = null, depart = 0, dite = -1, sonVu = -1, sonQuand = 0, attend = false, ferme = false, parle = voix;
     const [L, H] = TAILLES[sc.format] || TAILLES.large, reduit = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion:reduce)').matches, synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
     const boiteL = h('div', 'anim-lecteur'), toile = h('canvas', 'anim-toile'), barre = h('div', 'anim-barre'), bJ = h('button', 'anim-b anim-jouer'), curs = h('input', 'anim-curseur'), bV = h('button', 'anim-b'), bG = h('button', 'anim-b', 'Plein écran'), dit = h('p', 'anim-dit');
     toile.setAttribute('role', 'img'); toile.setAttribute('aria-label', `Animation : ${sc.titre}. ${sc.scenes.map(s => `${NOMS[s.qui]} : ${s.texte}`).join(' ')}`);
@@ -342,25 +345,32 @@
     const peindre = () => { ctx.setTransform(toile.width / L, 0, 0, toile.width / L, 0, 0); dessiner(ctx, L, H, t, sc, pl); if (document.activeElement !== curs || joue) curs.value = Math.round(t / pl.duree * 1000); };
     const etiquettes = () => { bJ.textContent = joue ? 'Pause' : t >= pl.duree ? 'Rejouer' : 'Lire'; bJ.setAttribute('aria-label', bJ.textContent + ' l’animation'); bV.textContent = parle ? 'Couper la voix' : 'Mettre la voix'; surEtat?.({ joue, t, duree: pl.duree }); };
     const couperSon = () => { try { source?.stop(); } catch { /* déjà fini */ } source = null; synth?.cancel(); attend = false; };
-    const lancerSon = () => { couperSon(); dite = -1; if (!joue || !parle || !bande || !contexte) return; contexte.resume?.(); source = contexte.createBufferSource(); source.buffer = bande; source.connect(contexte.destination); depart = contexte.currentTime - t; source.start(0, min(t, bande.duration)); };
+    const lancerSon = () => { couperSon(); dite = -1; if (!joue || !parle || !bande || !contexte) return; contexte.resume?.(); source = contexte.createBufferSource(); source.buffer = bande; source.connect(contexte.destination); depart = contexte.currentTime - t; sonVu = -1; sonQuand = performance.now(); source.start(0, min(t, bande.duration)); };
     // La voix du navigateur, scène par scène : si elle est plus lente que prévu, la scène l'attend.
-    const dire = i => { dite = i; const s = sc.scenes[i], u = new SpeechSynthesisUtterance(s.texte), v = synth.getVoices().filter(x => /^fr/i.test(x.lang)); u.lang = 'fr-FR'; if (v.length) u.voice = v.find(x => x.localService) || v[0]; u.pitch = { leo: 1, robot: .7, humain: 1.25 }[s.qui]; attend = true; u.onend = u.onerror = () => { if (dite === i) attend = false; }; synth.speak(u); };
+    const voixFr = () => synth?.getVoices().filter(x => /^fr/i.test(x.lang) && x.localService)[0] || null;
+    const dire = i => { if (!voixFr()) return; dite = i; const s = sc.scenes[i], u = new SpeechSynthesisUtterance(s.texte), u0 = voixFr(); u.lang = u0.lang; u.voice = u0; u.pitch = { leo: 1, robot: .7, humain: 1.25 }[s.qui]; attend = true; u.onend = u.onerror = () => { if (dite === i) attend = false; }; synth.speak(u); };
     const tour = maintenant => {
       if (ferme || !toile.isConnected) { couperSon(); joue = false; return; } if (!joue) return;
+      // Le son donne l'heure. S'il n'avance plus (aucun haut-parleur branché), l'image continue toute seule.
+      if (source) { const s = contexte.currentTime; if (s !== sonVu) { sonVu = s; sonQuand = maintenant; } else if (maintenant - sonQuand > 700) { couperSon(); depart = 0; } }
       if (source) t = contexte.currentTime - depart; else { const dt = min(.1, (maintenant - avant) / 1000); let n = t + dt; const i = sceneA(pl, t), p = pl.scenes[i];
         if (parle && synth && !bande && t < pl.finScenes) { if (n >= p.voix && dite !== i && t < p.finVoix) dire(i); if (attend && dite === i && n > p.finVoix && t - p.finVoix < 8) { n = p.finVoix - .01; } } t = n; }
       avant = maintenant; const i = t >= pl.intro && t < pl.finScenes ? sceneA(pl, t) : -1, texte = i < 0 ? '' : `${NOMS[sc.scenes[i].qui]} : ${sc.scenes[i].texte}`; if (dit.textContent !== texte) dit.textContent = texte;
       if (t >= pl.duree) { t = pl.duree; joue = false; couperSon(); etiquettes(); } peindre(); if (joue) img = requestAnimationFrame(tour); };
-    const jouer = () => { if (t >= pl.duree - .02) t = 0; joue = true; avant = performance.now(); lancerSon(); etiquettes(); cancelAnimationFrame(img); img = requestAnimationFrame(tour); };
-    const pause = () => { joue = false; couperSon(); etiquettes(); peindre(); };
+    let prepare = null;
+    const jouer = async () => {
+      if (preparer && !bande) { bJ.disabled = true; bJ.textContent = 'Un instant…'; try { prepare ||= preparer(); const r = await prepare; if (r?.bande) { ({ sons = [], bande, contexte } = r); pl = plan(sc, sons); bV.hidden = false; } } catch { /* la voix du navigateur prend le relais */ } preparer = null; bJ.disabled = false; if (ferme) return; }
+      enCours?.pause(); enCours = moi; if (t >= pl.duree - .02) t = 0; joue = true; avant = performance.now(); lancerSon(); etiquettes(); cancelAnimationFrame(img); img = requestAnimationFrame(tour); };
+    const pause = () => { if (enCours === moi) enCours = null; joue = false; couperSon(); etiquettes(); peindre(); };
     const aller = x => { t = borne(x, 0, pl.duree); if (joue) { avant = performance.now(); lancerSon(); } peindre(); etiquettes(); };
     bJ.onclick = () => joue ? pause() : jouer(); curs.oninput = () => aller(curs.value / 1000 * pl.duree); toile.onclick = () => bJ.click();
     bV.onclick = () => { parle = !parle; if (joue) lancerSon(); else couperSon(); etiquettes(); }; bG.onclick = () => { document.fullscreenElement ? document.exitFullscreen() : boiteL.requestFullscreen?.(); };
     if (!boiteL.requestFullscreen) bG.hidden = true; if (!bande && !synth) bV.hidden = true;
     let ro = null; if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => { tailler(); peindre(); }); ro.observe(toile); }
     const cache = () => { if (document.hidden && joue) pause(); }; document.addEventListener('visibilitychange', cache);
-    tailler(); t = 0; peindre(); etiquettes(); document.fonts?.ready?.then(() => { if (!ferme) peindre(); }); if (auto && !reduit) jouer();
-    return { jouer, pause, aller, plan: () => pl, element: boiteL, etat: () => ({ joue, t, duree: pl.duree }), fermer() { ferme = true; pause(); ro?.disconnect(); document.removeEventListener('visibilitychange', cache); boiteL.remove(); } };
+    tailler(); t = 0; peindre(); etiquettes(); document.fonts?.ready?.then(() => { if (!ferme) peindre(); }); const moi = { jouer, pause, aller, plan: () => pl, element: boiteL, etat: () => ({ joue, t, duree: pl.duree }), fermer() { ferme = true; pause(); ro?.disconnect(); document.removeEventListener('visibilitychange', cache); boiteL.remove(); } };
+    if (auto && !reduit && !document.hidden) jouer();
+    return moi;
   }
   // Le style du lecteur : les couleurs viennent de la page (variables), avec un repli sobre pour la page autonome.
   const STYLE = '.anim-lecteur{display:flex;flex-direction:column;gap:8px;max-width:100%}.anim-toile{display:block;width:100%;border-radius:16px;cursor:pointer;background:var(--surface2,Canvas)}.anim-lecteur:fullscreen{background:var(--surface,Canvas);justify-content:center;padding:12px}.anim-lecteur:fullscreen .anim-toile{width:auto;max-width:100%;max-height:calc(100vh - 110px);margin:auto}.anim-barre{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.anim-curseur{flex:1;min-width:110px;min-height:44px;accent-color:var(--vert,seagreen)}.anim-b{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--ligne-forte,GrayText);background:var(--surface,Canvas);color:var(--encre,CanvasText);font:inherit;font-weight:600;cursor:pointer}.anim-jouer{background:var(--vert,seagreen);border-color:var(--vert,seagreen);color:var(--sur-vert,white)}.anim-b:focus-visible,.anim-curseur:focus-visible{outline:3px solid var(--vert,seagreen);outline-offset:2px}.anim-dit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}';
