@@ -636,6 +636,9 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
       choix: [...(reste.choix || []).slice(0, 3), bouton] };
   }
   else if (S.conversation(id).fichesProposees) S.majConversation(id, { fichesProposees: null }); // propositions d'un autre tour : périmées
+  // « Montre-moi en animation » : sous chaque réponse qui a deux faits sourcés ou plus (pas dans la petite fenêtre du navigateur, qui ne
+  // sait pas la montrer). Un seul endroit : actualité, ce qui est ouvert, recherche approfondie, version simplifiée.
+  if (!sansCartes && !S.horsTableau() && (r?.sources?.length || r?.dossier)) try { r = (await import('./animation/atelier.mjs')).avecBouton(r, S.lireSession(id).messages, { simplifiee: (await import('./reflexion.mjs')).veutPlusSimple(message) }); } catch (e) { noterErreur('animation', e, { details: { etape: 'bouton' } }); }
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
@@ -648,7 +651,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
       carte: presentee ? r.carte : undefined, carteVue: !sansCartes && r?.carte && !presentee ? r.carte : undefined,
       carteResume: bulle ? { titre: bulle.titre, nomModule: bulle.nomModule } : undefined,
       confirmerTout: !sansCartes ? r?.confirmerTout : undefined, sources: r?.sources, relance: r?.relance, dossier: r?.dossier, reprise: r?.reprise,
-      prive: r?.prive, extraits: r?.extraits, lecture: r?.lecture });
+      prive: r?.prive, extraits: r?.extraits, lecture: r?.lecture, animation: r?.animation });
     if (presentee) S.majConversation(id, { carte: r.carte, quand: Date.now() }); // la carte dont on parle maintenant
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
@@ -787,6 +790,32 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [phrase], relance: phrase, humeur: 'question', dejaFait: deja };
   const r = await ACTIONS[action](texte, chemin);
   return { ...r, appris: but, ...(dire && phrase && !['capacites'].includes(but) ? { texte: `J’ai compris : « ${phrase} ». ${r.texte}` } : {}) };
+}
+// « Montre-moi en animation » (animation/atelier.mjs) : Léo écrit un scénario avec les faits sourcés de sa réponse, et te le montre. Rien ne
+// se joue avant ton « valider ». Sur un sujet (« … sur la photosynthèse »), il lit d'abord des pages. null : ce n'est pas cette demande.
+async function enAnimation(brut, { id, sansCartes = false } = {}) {
+  const Sc = await import('./animation/scenario.mjs'), clic = Sc.veutAnimation(brut), sujet = clic ? null : Sc.sujetAnimation(brut);
+  if (!clic && !sujet) return Sc.animationLibre(brut) ? { texte: 'Pour l’instant, j’anime seulement une explication, avec des faits lus sur de vraies pages. Une animation libre, je ne sais pas encore la faire. Donne-moi un sujet à expliquer, par exemple : « fais-moi une animation sur la photosynthèse ».', choix: ['Fais-moi une animation sur la photosynthèse'], humeur: 'question' } : null;
+  const S = await import('./sessions.mjs'), At = await import('./animation/atelier.mjs'), M = await import('./memoire.mjs');
+  const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. J’y ai redit plus simplement les faits de ma réponse. Le fait d’origine est écrit sous chaque phrase : compare-les et change ce que tu veux avant de valider. Le dessin se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
+  if (clic) {
+    let v = null; try { v = At.reponseVisee(id ? S.lireSession(id).messages : []); } catch { /* discussion neuve */ }
+    if (v?.faits?.length >= Sc.FAITS_MIN) { const a = await At.proposer({ question: v.question, message: v.message, faits: v.faits, session: id }); if (a) return { texte: dire(a), animation: { id: a.scenario.id }, humeur: 'joie' }; }
+    if (v?.message?.prive) return { texte: 'Cette réponse vient de ton document, qui reste sur ton PC. Je fais des dessins animés seulement avec des faits lus sur des pages web, pour montrer d’où ils viennent.', humeur: 'explique' };
+    const q = Sc.questionPropre(v?.question || ''), Se = await import('./sens.mjs');
+    if (!q || Sc.veutAnimation(q) || Se.estDetresse(q)) return { texte: 'Pose-moi d’abord une question, ou dis-moi un sujet : « fais-moi une animation sur la photosynthèse ».', humeur: 'question' };
+    return { texte: `Je n’ai pas assez de faits vérifiés dans ma réponse pour en faire un dessin animé : je n’invente rien. Je peux d’abord chercher des sources sur « ${q.slice(0, 120)} ».`, choix: [At.boutonSources(q)], humeur: 'question' };
+  }
+  const Se = await import('./sens.mjs'), Ap = await import('./approfondie.mjs');
+  if (Se.estDetresse(sujet)) return null; // un moment difficile : jamais un dessin animé, Léo répond normalement
+  if (Se.sujetPrive(sujet, { connu: !!typeDeQuestion(sujet) })) return { texte: `« ${sujet} » parle peut-être de toi ou de quelqu’un : je n’envoie pas ça tout seul à un moteur de recherche. Si tu es d’accord, touche le bouton. Je pourrai ensuite en faire un dessin animé.`, choix: [At.boutonSources(sujet)], humeur: 'question' };
+  const propre = M.masquer(sujet), type = typeDeQuestion(sujet);
+  // La recherche sourcée de Léo, sans son conseil écrit : les faits suffisent, et c'est bien plus rapide.
+  const r = type === 'nouvelles' ? await Se.uneReprise(() => repondreBrut(sujet, { id, sansCartes }))
+    : await Ap.repondreApprofondi({ message: propre, sujet: propre, ouverture: type === 'valable' && demandeOuverture(sujet), tours: 1, masquer: M.masquer, cerveaux: { ou: null } });
+  const a = r?.sources?.length || r?.dossier ? await At.proposer({ question: sujet, sujet: propre, message: r, session: id }) : null;
+  if (a) return { ...r, texte: `${r.texte}\n\n${dire(a)}`, animation: { id: a.scenario.id }, humeur: 'joie' };
+  return r?.sources?.length ? { ...r, texte: `${r.texte}\n\nJe n’ai pas trouvé assez de faits vérifiés pour en faire un dessin animé.` } : r;
 }
 // apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
@@ -959,6 +988,11 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
       const masquer = (await import('./memoire.mjs')).masquer;
       if (q) return ApS.repondreApprofondi({ message: masquer(q), sujet: Se.sansFormule(q), ouverture: false, tours: 1, masquer });
     }
+    // Le bouton « Cherche des sources sur le web : … » (dessin animé demandé sous une réponse sans source).
+    {
+      const { CHERCHER_SOURCES } = await import('./animation/atelier.mjs'), q = !dejaReprise && brut.startsWith(CHERCHER_SOURCES) ? brut.slice(CHERCHER_SOURCES.length).trim() : '', masquer = (await import('./memoire.mjs')).masquer;
+      if (q) return typeDeQuestion(q) ? reprendre(q) : ApS.repondreApprofondi({ message: masquer(q), sujet: masquer(Se.sansFormule(q)), ouverture: false, tours: 1, masquer });
+    }
     if (!dejaReprise && dernier?.reprise?.autre && brut.startsWith(ApS.AUTRE_SENS)) return reprendre(`cherche sur le web ${dernier.reprise.sujet || dernier.reprise.question} ${dernier.reprise.autre}`.slice(0, 300));
     if (!dejaReprise && dernier?.reprise && await Se.estRelance(brut, dernier, { sur: comprendre(brut).certitude === 'sur', ouiNon: (await import('./conversation.mjs')).lireReponse(brut)?.decision || null })) return reprendre(dernier.reprise.question);
     // « Explique plus simplement » juste après une réponse sourcée : la même réponse, en mots simples (reflexion.mjs).
@@ -968,6 +1002,8 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
       const simple = await Rf.simplifier(dernier).catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
       if (simple) return { ...simple, comprisPar: 'cerveau' };
     }
+    // « Montre-moi en animation », « fais-moi une animation sur la photosynthèse » : un dessin animé avec les seuls faits sourcés.
+    if (!dejaReprise) { const r = await enAnimation(brut, { id, sansCartes }); if (r) return r; }
     // Recherche approfondie (approfondie.mjs) : demandée en toutes lettres, ou la suite courte d'un dossier (« et en Suisse ? »).
     const Ap = await import('./approfondie.mjs');
     const toujours = Ap.RE_TOUJOURS.exec(brut);
@@ -1255,7 +1291,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const pv = /^pr[ée]sentation ([\w-]+) : vid[ée]o( horizontale| carr[ée]e)?$/i.exec(t);
     if (pv) {
       const A = await import('./artefacts.mjs'), St = await import('./studio.mjs'); const a = A.lire(pv[1]);
-      if (!a.meta?.scenes) return { texte: 'Je ne retrouve pas les scènes de cette présentation. Redemande-la-moi.', humeur: 'desole' };
+      if (!a.meta?.scenes || a.meta.genre === 'dessin') return { texte: 'Je ne retrouve pas les scènes de cette présentation. Redemande-la-moi.', humeur: 'desole' };
       const tr = St.presentationVideo(a.meta, { format: /horizontale/i.test(pv[2] || '') ? 'horizontal' : /carr/i.test(pv[2] || '') ? 'carre' : 'vertical' });
       return { texte: 'Je fabrique la vraie vidéo MP4 avec Remotion. Suis l’avancement ici : je te la montre dès qu’elle est prête.', travail: tr, humeur: 'reflechit' };
     }
@@ -1297,6 +1333,11 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';
       if (sk) try { K.noterUsage(sk.nom); } catch {}
       let consigne;
+      // Un dessin animé (animation/atelier.mjs) se change scène par scène, sur sa carte : le cerveau ne réécrit pas ce qui est sourcé.
+      if (mod && A.lire(mod[1]).meta?.genre === 'dessin') {
+        const idAnim = A.lire(mod[1]).meta.scenario?.id; try { (await import('./animation/atelier.mjs')).lire(idAnim); } catch { return { texte: 'Je n’ai plus le scénario de ce dessin animé : sa discussion a sans doute été supprimée. Son fichier marche toujours, mais je ne peux plus le changer. Redemande-moi une animation sur le même sujet.', humeur: 'explique' }; }
+        return { texte: 'Ce dessin animé se change sur sa carte, scène par scène : touche une phrase pour la réécrire, ou demande une autre version. Valide ensuite, et je mets ton fichier à jour.', animation: { id: idAnim }, humeur: 'explique' };
+      }
       if (mod && A.lire(mod[1]).meta?.scenes) {
         const a = A.lire(mod[1]), P = await import('./presentation.mjs');
         const brut = await rediger(`Voici une présentation en JSON. Applique la modification demandée et renvoie UNIQUEMENT le JSON complet, même structure, textes courts.\nModification : ${mod[2]}\n\n${JSON.stringify(a.meta)}`, { repli: null, critique: false, memoire: false });

@@ -1,0 +1,50 @@
+{
+  "seance": 29,
+  "date": "2026-12-26",
+  "sujet": "Montre-moi en animation : un scénario à valider, des personnages, une voix et une vidéo faite sur le PC",
+  "formations": [
+    {
+      "agent": "leo-studio",
+      "de": "dev-interface",
+      "regles": [
+        "Montrer le scénario avant l'animation : qui parle, ce qu'il fait, ce qu'il dit, et le fait lu juste en dessous.",
+        "Garder la même troupe d'une vidéo à l'autre : Sam demande, Léo explique, Robi joue l'IA.",
+        "Calculer chaque image à partir de l'heure du film : ce qu'on regarde est exactement ce qu'on enregistre."
+      ],
+      "piege": "Demander au cerveau les phrases, les gestes, les lieux et les objets d'un coup : qwen3:4b recopie alors les phrases difficiles. Une seule demande, « redis ce fait simplement », et une case d'abord pour les mots savants et leur sens : il ne recopie plus.",
+      "exemple": "« Comment fonctionne un vaccin ? » : 6 scènes, 38 secondes, vidéo prête en 12 secondes sous Windows."
+    },
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Une scène, un fait, une source. Une phrase simplifiée qui change un nombre, un nom ou un sens est remplacée par le fait.",
+        "Un grand chiffre à l'écran garde sa borne et son signe : « moins de 5 % », « −40 °C ». Sinon, pas de chiffre.",
+        "Une phrase simple qui ajoute des mots n'est pas mise d'office : elle est proposée à côté du fait, et l'utilisateur la prend ou non.",
+        "Quand l'utilisateur change une phrase, elle devient la sienne : la source n'est plus affichée à côté."
+      ],
+      "piege": "Croire que le contrôle automatique voit tout : environ 1 contresens nouveau sur 5 passe. Le fait lu reste toujours visible.",
+      "exemple": "Fait : « interdit aux moins de 16 ans ». Phrase refusée : « autorisé avant 16 ans »."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Ne télécharger un programme que sur un clic, depuis une adresse connue, et vérifier son empreinte avant de l'ouvrir.",
+        "Lire à voix haute avec une voix du PC seulement : certaines voix de navigateur envoient le texte en ligne."
+      ],
+      "piege": "Attacher une vidéo à un scénario qui a changé pendant sa fabrication.",
+      "exemple": "La forme change pendant le film : l'ancienne fabrication s'arrête, et une vidéo en retard n'est pas présentée comme la bonne."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Essayer dans un vrai navigateur sous Windows, du bouton jusqu'au fichier vidéo relu.",
+        "Prévoir un PC sans haut-parleur : l'image doit avancer quand même."
+      ],
+      "piege": "Un essai vert sous Linux : sous Windows, la voix choisie faisait planter le programme avec deux des trois voix essayées.",
+      "exemple": "node scripts/essai-animation.mjs --voix"
+    }
+  ]
+}

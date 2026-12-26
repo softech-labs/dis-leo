@@ -3,7 +3,7 @@
 //  - avant de répondre, Léo relit la session en cours ET les résumés des anciennes sessions qui parlent du même sujet.
 //    Tu n'as donc jamais à lui réexpliquer un travail.
 // Tout reste sur ta machine, dans ~/.disleo/sessions.
-import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, readdirSync, rmSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -65,8 +65,18 @@ export function renommer(id, titre) {
   const s = lireSession(id); s.titre = t; s.titreManuel = true; ecrire(fichier(id), s); majIndex(s); return s;
 }
 export function epingler(id, oui = true) { const s = lireSession(id); s.epingle = !!oui; ecrire(fichier(id), s); majIndex(s); return s; }
+// Les dessins animés de cette discussion (animation/atelier.mjs) partent avec elle : le scénario en préparation et les sons fabriqués pour lui.
+// Restent, comme pour le reste : le fichier rangé (un artefact, avec sa corbeille à lui) et les vidéos de Vidéos › Léo Studio.
+function supprimerAnimations(id) {
+  const vrai = d => { try { return lstatSync(d).isDirectory(); } catch { return false; } }, d = join(dossier(), 'animations'), sons = join(dossier(), 'pieces', 'animations'); if (!vrai(d)) return;
+  for (const n of readdirSync(d)) {
+    const a = /^([\w-]{12})\.json$/.exec(n)?.[1]; if (!a || lire(join(d, n), null)?.session !== id) continue;
+    try { if (vrai(join(dossier(), 'pieces')) && vrai(sons)) rmSync(join(sons, a), { recursive: true, force: true }); } catch { /* un son encore en lecture */ }
+    try { unlinkSync(join(d, n)); } catch { /* encore ouvert */ }
+  }
+}
 export function supprimer(id) {
-  const f = fichier(id); if (existsSync(f)) unlinkSync(f);
+  const f = fichier(id); if (existsSync(f)) unlinkSync(f); supprimerAnimations(id);
   const i = index(); i.liste = i.liste.filter(x => x.id !== id); if (i.courante === id) i.courante = null; sauverIndex(i);
 }
 function majIndex(s) {
@@ -107,6 +117,8 @@ export function ajouter(id, qui, texte, extra = {}) {
   if (extra.prive) m.prive = true;
   if (Array.isArray(extra.extraits) && extra.extraits.length) m.extraits = extra.extraits.slice(0, 6).map(x => ({ doc: court(String(x.doc || ''), 120), lieu: court(String(x.lieu || ''), 160), texte: court(masquer(String(x.texte || '')), 240), ...(x.chemin ? { chemin: String(x.chemin) } : {}), ...(Number(x.page) ? { page: Number(x.page) } : {}) }));
   if (extra.lecture?.documents) m.lecture = { ou: extra.lecture.ou === 'en-ligne' ? 'en-ligne' : 'pc', ...(extra.lecture.service ? { service: court(String(extra.lecture.service), 120) } : {}), documents: extra.lecture.documents.slice(0, 5).map(x => ({ nom: court(String(x.nom || ''), 120) })) };
+  // Le dessin animé proposé sous ce message (animation/atelier.mjs) : son numéro seulement, la page demande le reste.
+  if (/^[\w-]{12}$/.test(String(extra.animation?.id || ''))) m.animation = { id: String(extra.animation.id) };
   if (extra.confirmerTout) m.confirmerTout = extra.confirmerTout; // ce message pose la question « Tout accepter »
   s.messages.push(m); s.maj = m.quand;
   if (qui === 'moi' && !s.titreManuel && s.messages.filter(x => x.qui === 'moi').length === 1) {

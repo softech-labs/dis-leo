@@ -128,6 +128,15 @@ const PERSO = /(?<![\p{L}])(?:je|j[’']\p{L}+|me|moi|m[’']\p{L}+|mes|mon|ma|n
 const nomPropre = q => [...q.matchAll(/(?<=\S\s+[«"(]?|[’'])\p{Lu}[\p{Ll}\p{M}][\p{L}\p{M}’'-]*/gu)].some(m => !lieuConnu(m[0]));
 // « je cherche un avocat à Yaoundé » → « avocat à Yaoundé » : ce qu'on taperait dans un moteur.
 export const sansFormule = t => String(t || '').replace(/^\s*(?:(?:stp|alors|bonjour|salut)[\s,]+)*(?:(?:tu peux|peux-tu|pourrais-tu) (?:me |m[’'])?(?:dire|expliquer|trouver)|dis-moi|trouve[rz]?(?:-moi)?|(?:je |on )?(?:re)?cherche|j[’']ai besoin)(?![\p{L}])\s*(?:(?:une?|des?|du|d[’'])(?:\s+|(?<=[’'])))*/iu, '').replace(/\s*\?\s*$/, '').trim() || t;
+// Le sujet d'une animation (animation/atelier.mjs) : ni un moment difficile, ni ta vie envoyée toute seule à un moteur de recherche.
+export const estDetresse = t => DETRESSE.test(String(t || '')), parleDeToi = t => PERSO.test(String(t || ''));
+// Un sujet qui ne part chez un moteur de recherche qu'avec ton clic : ta vie, ou un nom propre (la même garde que questionDuMonde). connu : une
+// question d'actualité ou de date, que Léo cherche déjà d'habitude même avec un nom (« les nouvelles d'OpenAI ») ; un prénom et un nom y restent gardés.
+const INTIME_DE = /(?<![\p{L}])(?:maladies?|sant[ée]|salaire|op[ée]ration|hospitalisation|d[ée]c[èe]s|mort)\s+d(?:e\s+(?!(?:la|l[’']|le|les|ce\p{L}*|un|une)(?![\p{L}])|l[’'])|[’'](?!une?\s))\p{L}/iu, PERSONNE = /(?<![\p{L}])\p{Lu}[\p{Ll}\p{M}][\p{L}\p{M}’'-]*\s+\p{Lu}[\p{Ll}\p{M}]+/gu;
+export function sujetPrive(t, { connu = false } = {}) {
+  const s = String(t || '').trim().replace(/^(?:L[ea]s?|L(?=[’'])|Une?|Des?|Du)(?![\p{L}])/u, m => m.toLowerCase()); if (PERSO.test(s) || INTIME_DE.test(s)) return true;
+  return connu ? (s.match(PERSONNE) || []).some(m => !lieuConnu(m)) : nomPropre(`sur ${s}`);
+}
 // 'oui' : à lire sur le web ; 'demander' : ça parle de toi ou de quelqu'un, un bouton suffit ; '' : pas une question sur le monde.
 export function questionDuMonde(t) {
   const q = String(t || '').trim(), corps = q.replace(DEMANDE, ' ');

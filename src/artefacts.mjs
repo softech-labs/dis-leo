@@ -30,8 +30,9 @@ export const titreDe = (c, defaut = 'Document') => (/^#\s+(.+)$/m.exec(c)?.[1] |
 // Le cerveau entoure parfois le document de ```markdown … ``` : on l'enlève.
 export const nettoyer = c => String(c || '').replace(/^\s*```(?:markdown|md|html)?\s*\n([\s\S]*?)\n```\s*$/i, '$1').trim();
 
-export function creer({ contenu, titre, session = null, projet = null, consigne = '', meta = null }) {
-  contenu = masquer(nettoyer(contenu));
+// deLeo : une page fabriquée par le code (un dessin animé) : ses textes sont déjà masqués, et masquer() abîmerait son programme.
+export function creer({ contenu, titre, session = null, projet = null, consigne = '', meta = null, deLeo = false }) {
+  contenu = deLeo ? String(contenu) : masquer(nettoyer(contenu));
   const t = new Date().toISOString();
   const a = { id: randomUUID().slice(0, 12), titre: titre || titreDe(contenu), type: typeDe(contenu), session, sessions: session ? [session] : [], projet, cree: t, modifie: t,
     versions: [{ contenu, quand: t, consigne: String(consigne).slice(0, 300), ...(session ? { session } : {}) }], ...(meta ? { meta } : {}) };
@@ -46,11 +47,12 @@ const modifieDe = a => a.modifie || a.versions?.at(-1)?.quand || a.cree;
 // Chaque version note la discussion qui l'a écrite. Un titre choisi à la main n'est plus écrasé.
 // session : la discussion en cours par défaut (une demande faite dans le chat). Un appel qui ne vient pas
 // d'une demande dans le chat (réunion, mission d'agents…) passe null : aucune discussion n'est marquée « Modifié ici ».
-export function nouvelleVersion(id, contenu, consigne = '', session = enCours()) {
-  const a = lire(id); contenu = masquer(nettoyer(contenu));
+export function nouvelleVersion(id, contenu, consigne = '', session = enCours(), { titre = '', meta = null, deLeo = false } = {}) {
+  const a = lire(id); contenu = deLeo ? String(contenu) : masquer(nettoyer(contenu));
+  if (meta) a.meta = meta;
   const t = new Date().toISOString();
   a.versions.push({ contenu, quand: t, consigne: String(consigne).slice(0, 300), ...(session ? { session } : {}) });
-  if (!a.titreManuel) a.titre = titreDe(contenu, a.titre);
+  if (!a.titreManuel) a.titre = titre || titreDe(contenu, a.titre);
   a.type = typeDe(contenu); a.modifie = t;
   a.sessions = sessionsDe(a);
   sauver(a); return resume(a);
@@ -80,6 +82,9 @@ export const resume = a => {
 const simple = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const tous = () => readdirSync(rep()).filter(x => x.endsWith('.json')).map(x => { try { return JSON.parse(readFileSync(join(rep(), x), 'utf8')); } catch { return null; } }).filter(a => a && a.id && Array.isArray(a.versions) && a.versions.length);
 
+// Un dessin animé contient tout son programme : on cherche dans ses phrases, pas dans le code.
+const texteCherche = a => (a.meta?.genre === 'dessin' ? (a.meta.scenario?.scenes || []).map(s => `${s.court} ${s.texte}`).join(' ') : a.versions.at(-1).contenu);
+
 // session : les artefacts créés OU modifiés par cette discussion, avec lien 'cree' ou 'modifie'.
 // q : tous les mots doivent être dans le titre ou la dernière version. Tri : épinglés d'abord, puis le plus récent.
 export function liste({ projet, session, q } = {}) {
@@ -88,7 +93,7 @@ export function liste({ projet, session, q } = {}) {
   return tous()
     .filter(a => !projet || a.projet === projet)
     .filter(a => !session || sessionsDe(a).includes(session))
-    .filter(a => { if (!motsQ.length) return true; const t = simple(a.titre + ' ' + a.versions.at(-1).contenu); return motsQ.every(m => t.includes(m)); })
+    .filter(a => { if (!motsQ.length) return true; const t = simple(a.titre + ' ' + texteCherche(a)); return motsQ.every(m => t.includes(m)); })
     .sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || String(modifieDe(b)).localeCompare(String(modifieDe(a))))
     .map(a => session ? { ...resume(a), lien: a.session === session ? 'cree' : 'modifie' } : resume(a));
 }

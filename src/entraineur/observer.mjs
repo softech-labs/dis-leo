@@ -3,6 +3,7 @@
 // d'un document n'est jamais une leçon (voir lecons.mjs : une leçon ne sort que de tes propres mots).
 import { normaliser } from '../comprendre.mjs';
 import { ressemblance } from './tri.mjs';
+import { PLUS_SIMPLE, EN_ANIMATION } from '../actualite.mjs'; // le même bouton touché deux fois n'est pas une question mal comprise
 
 const A = "['’]?\\s?"; // c'est, c’est, cest, c est
 // Une plainte : la réponse d'avant n'allait pas.
@@ -46,7 +47,7 @@ export function regarder({ message, reponse, avant = [], maintenant = Date.now()
   if (dernier) {
     if (estCorrection(message)) precedent = { type: 'correction', question: dernier, dit: 'Tu m’as corrigé.' };
     else if (estPlainte(message)) precedent = { type: 'plainte', question: dernier, dit: 'Tu m’as dit que ce n’était pas bon.' };
-    else { const deja = moi.slice(-4).find(m => memeQuestion(m.texte, message)); if (deja) precedent = { type: 'repetee', question: deja.texte, dit: 'Tu as dû me redemander la même chose.' }; }
+    else if (![PLUS_SIMPLE, EN_ANIMATION].includes(String(message).trim())) { const deja = moi.slice(-4).find(m => memeQuestion(m.texte, message)); if (deja) precedent = { type: 'repetee', question: deja.texte, dit: 'Tu as dû me redemander la même chose.' }; }
   }
   return { rate: lireReponse(reponse), precedent };
 }

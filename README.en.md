@@ -97,6 +97,14 @@ Search needs no key and no account: five independent engines open to assistants 
 
 Léo also works out what words mean ("bourse": a scholarship or a stock exchange?) from the pages found, your sentence and the conversation; when unsure it says what it understood and offers the other meaning on a button. With a small local model, questions about the world are searched first and answered from the pages read.
 
+## "Show me as an animation"
+
+Under an answer with sources, click **Montre-moi en animation**. Léo writes a 3 to 6 scene script from the facts in that answer only. Each line shows the fact it comes from and its link. You edit it, then approve it. It plays in the chat, wide or phone format, and one button turns it into a video file in Videos › Léo Studio. Your browser makes the video (Edge or Chrome recommended), so there is nothing else to install.
+
+**Voice**: one button adds a free French voice (about 100 MB, once), downloaded from github.com and huggingface.co only when you click, checked, then used offline. Without it the video is silent, with the lines on screen. No voice on macOS yet.
+
+**Good to know**: the AI rewrites the facts in simple words. Léo rejects lines where it sees a changed number, name or meaning, but that check can miss some, so read the fact under each line. If you publish a video with this voice, credit "Jessica and Pierre, UPMC dataset, CC BY-SA 4.0".
+
 ## Léo learns from its mistakes
 
 Nothing to set up. If Léo gets it wrong, tell it the way you would tell a person: "that's not right", or "no, I mean study grants". It starts again right away and remembers. Under each answer, **Good answer** and **Not right** do the same.

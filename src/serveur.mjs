@@ -203,6 +203,10 @@ async function apercu(url) {
 STATIQUES['/dossier.js'] = 'text/javascript; charset=utf-8'; // le dossier d'une recherche approfondie
 STATIQUES['/entraineur.js'] = 'text/javascript; charset=utf-8'; // les pouces du chat et la page « Progrès de Léo »
 STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
+// « Montre-moi en animation » : le moteur de dessin, la carte du chat, et la bibliothèque libre qui fabrique la vidéo dans la page.
+STATIQUES['/animation.js'] = STATIQUES['/animation-page.js'] = STATIQUES['/tiers/mediabunny.mjs'] = 'text/javascript; charset=utf-8';
+// Les fichiers publics dont l'adresse n'est pas le chemin dans public/.
+const CHEMINS = { '/favicon.ico': 'icone-192.png', '/tiers/mediabunny.mjs': 'tiers/mediabunny/mediabunny.min.mjs' };
 
 // instance : la fiche de cette copie de Léo (version, date, dossier, empreinte… voir releve.mjs), donnée par bin/leo.mjs.
 // surArret : appelé quand Léo a été éteint par POST /api/arreter (bin/leo.mjs y termine le programme).
@@ -255,9 +259,9 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         catch { return json(404, { erreur: 'Image introuvable' }); }
       }
       if (req.method === 'GET' && STATIQUES[u.pathname]) {
-        const nom = u.pathname === '/favicon.ico' ? 'icone-192.png' : u.pathname.slice(1);
+        const d = readFileSync(fileURLToPath(new URL('../public/' + (CHEMINS[u.pathname] || u.pathname.slice(1)), import.meta.url)));
         res.writeHead(200, { 'Content-Type': STATIQUES[u.pathname], 'Cache-Control': STATIQUES[u.pathname].startsWith('text/javascript') ? 'no-cache' : 'public, max-age=86400' });
-        return res.end(readFileSync(fileURLToPath(new URL('../public/' + nom, import.meta.url))));
+        return res.end(d);
       }
       // Extension de navigateur : seules ses routes acceptent son origine, avec son propre jeton.
       if (u.pathname.startsWith('/api/ext/')) {
@@ -361,7 +365,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
         } else if (!R.basculer(idRoutine, action === 'reprendre')) return json(404, { erreur: 'Routine introuvable.' });
         return json(200, { ok: true, ...T.toutes() });
       }
-      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix|ollama)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
+      if (/^\/api\/(parametres|reglages|memoire|skills|connecteurs|projets|artefacts|agents|claude|erreurs|voix|ollama|animations)(\/|$)/.test(u.pathname)) { const r = await (await import('./api-parametres.mjs')).router(req, u, json, corps, (code, h, texte) => { res.writeHead(code, h); res.end(texte); return true; }); if (r !== false) return r; }
       // Fichiers joints : envoyés tels quels (pas de JSON), le nom dans l'en-tête x-nom.
       if (req.method === 'POST' && u.pathname === '/api/piece') {
         const P = await import('./pieces.mjs');

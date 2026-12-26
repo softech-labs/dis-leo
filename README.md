@@ -133,6 +133,21 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 ---
 
+## « Montre-moi en animation »
+
+Sous une réponse avec des sources, clique sur **Montre-moi en animation**. Tu peux aussi demander : « fais-moi une animation sur la photosynthèse ». Léo cherche alors les faits d'abord.
+
+1. **Il écrit un scénario** de 3 à 6 scènes, à partir des seuls faits de la réponse. Sam pose la question, Léo explique, Robi le robot joue l'IA. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic si elle te va.
+2. **Tu décides.** Change une phrase, un geste, un lieu ou un objet, déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
+3. **Ça se joue dans la discussion**, en écran large ou en format téléphone. À la fin, les sources s'affichent.
+4. **« Faire la vidéo »** fabrique un fichier vidéo dans Vidéos › Léo Studio. C'est ton navigateur (Edge ou Chrome conseillé) qui le fait : aucun logiciel à ajouter.
+
+**La voix** : un bouton ajoute une voix française gratuite (environ 100 Mo, une seule fois). Elle vient de github.com et huggingface.co, seulement quand tu cliques, et elle parle ensuite sans internet : tes phrases restent sur ton PC. Sans elle, la vidéo est muette, avec les phrases écrites à l'écran. Pas encore de voix sous macOS. Tu peux la retirer dans « Les sources et la voix ».
+
+**À savoir** : le cerveau simplifie les faits. Léo refuse les phrases où il voit un chiffre, un nom ou un sens changé, mais ce contrôle peut en laisser passer : lis le fait sous la phrase avant de valider. Si tu publies une vidéo avec cette voix, cite « Jessica et Pierre, jeu UPMC, CC BY-SA 4.0 ».
+
+Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`).
+
 ## Léo apprend de ses erreurs
 
 Tu n'as rien à régler. Si Léo répond à côté, dis-le comme à une personne : « c'est pas bon », ou « non, je parle de bourses d'études ». Il recommence tout de suite et s'en souvient. Sous chaque réponse, deux boutons font la même chose : **Bonne réponse** et **Pas bon**.

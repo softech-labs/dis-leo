@@ -173,6 +173,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Desinstallation en echec (code $LASTEXITCODE)." }
           if (Test-Path $dossier) { throw 'Le dossier d installation est encore la apres la desinstallation.' }
           Write-Host "Installateur sans Node (Node telecharge et verifie, leo version = $version) : OK"
+      # Windows : « Montre-moi en animation » dans le vrai Edge, du bouton jusqu'à la vidéo relue (sans la voix : rien n'est téléchargé).
+      - name: Animation dans Edge (scénario, lecture, vidéo)
+        if: runner.os == 'Windows' && matrix.node == 22
+        timeout-minutes: 5
+        run: node scripts/essai-animation.mjs
       # Windows : lancer Leo ouvre toujours la version lancee, pour de vrai, avec le lanceur de l'icone (leo.vbs).
       #  1) un autre Leo (autre dossier, autre code) tient le port 4747 : il s'eteint, le Leo installe prend sa place ;
       #  2) leo.cmd arreter l'eteint pour de vrai ;
