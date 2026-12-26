@@ -89,6 +89,7 @@ export async function repondreClic(t, { id, S, relire }) {
   if (quoi === 'non') { fermer(); const x = lire(); ecrireJson(FICHIER, { ...x, non: [...new Set([a.cle, ...x.non])].slice(0, 500) }); return dit(`D’accord, je n’ai rien gardé, et je ne te le redemanderai pas pour ${nomme(a)}.`); }
   let papier = null; try { papier = await relire(a); } catch { /* fichier parti ou fermé */ }
   if (papier?.cle !== a.cle) { S.majConversation(id, { aRetenir: null }); return dit(`Je n’arrive pas à relire ${nomme(a)} comme la première fois (il a changé ou bougé) : je n’ai rien gardé. Redonne-le-moi et dis « retiens ce document ».`, 'question'); }
+  if (S.conversation(id).aRetenir?.code !== a.code) return dit('Ce bouton n’est plus valable : je n’ai rien changé à ce que j’ai en mémoire.', 'question'); // un autre clic est passé pendant la relecture
   const lignes = lignesDe(papier, papier.blocs).map((x, i) => ({ ...x, n: i + 1 }));
   if (quoi === 'tout' || quoi === 'essentiel') {
     const l = lignes.filter(x => quoi === 'tout' || x.essentiel), caches = l.some(x => x.sensible);

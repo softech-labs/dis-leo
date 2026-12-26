@@ -105,6 +105,9 @@ test('Après « Juste cette fois », plus de carte dans cette discussion ; un pa
   const seul = await dit(id, '', joindre('facture.jpg')); assert.deepEqual([seul.souvenir, seul.formulaire.choix.length], [undefined, 1], 'déjà répondu : ni carte, ni vieux bouton « Le retenir »');
   const { rmSync } = await import('node:fs'), f = join(ETAT, 'bail.pdf'); copyFileSync(join(DOCS, 'contrat.pdf'), f); const b = clic(await dit(id, CLES, joindre('bail.pdf', f)), 'Tout'), n = garde().papiers.length; rmSync(f);
   assert.match((await dit(id, b)).texte, /je n’ai rien gardé/); assert.equal(garde().papiers.length, n);
+  // « Ne rien garder » cliqué pendant que Léo relit le papier : le refus gagne.
+  const c = clic(await dit(id, CLES, joindre('contrat.pdf')), 'Tout'), code = c.slice(8, 14), P1 = await R.papierDe({ chemin: join(DOCS, 'contrat.pdf'), nom: 'contrat.pdf' });
+  const r = await T.repondreClic(`retenir ${code} : garder 1`, { id, S, relire: async () => { await T.repondreClic(`retenir ${code} : rien`, { id, S }); return P1; } }); assert.match(r.texte, /rien changé/); assert.equal(garde().papiers.length, n);
 });
 
 test('La page : un clic pendant que Léo écrit ne perd ni la carte ni les cases', () => {
