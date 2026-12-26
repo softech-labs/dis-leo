@@ -6,9 +6,9 @@
 //  - les textes passent par nettoyer() (clés, mots de passe et chemins masqués) ;
 //  - le journal ne casse jamais une mission : toute erreur est avalée.
 // Le tableau suit le bureau « en direct » grâce à abonner() (voir la route /api/bureau/flux).
-import { appendFileSync, statSync, renameSync, openSync, readSync, closeSync } from 'node:fs';
+import { appendFileSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
-import { dossier } from './store.mjs';
+import { dossier, remplacer } from './store.mjs';
 import { nettoyer } from './journal.mjs';
 
 const FICHIER = 'bureau.jsonl';
@@ -101,7 +101,8 @@ export function noter({ qui, nom, quoi, mission, etape, statut, texte } = {}) {
     // Rotation : un fichier trop gros part en « ancien » (l'ancien précédent est remplacé), on repart à neuf.
     let taille = 0; try { taille = statSync(chemin).size; } catch { /* pas encore de fichier */ }
     if (taille !== etat.taille) etat.n = Math.max(etat.n, dernierNumero(d));
-    if (taille > reglages.maxOctets) { renameSync(chemin, join(d, ANCIEN)); taille = 0; }
+    // Lu par un autre au même instant (Windows refuse) : on écrit à la suite, et on rangera la prochaine fois.
+    if (taille > reglages.maxOctets) try { remplacer(chemin, join(d, ANCIEN), { essais: 4 }); taille = 0; } catch { /* la prochaine fois */ }
     const ligne = { n: etat.n + 1, t: new Date().toISOString(), qui: borne(qui, 80), nom: borne(nom, 80), quoi,
       mission: borne(mission, 80), etape: Number.isInteger(etape) ? etape : borne(etape, 120), statut: borne(statut, 40), texte: borne(texte, MAX_TEXTE) };
     for (const k of Object.keys(ligne)) if (ligne[k] === undefined) delete ligne[k];
