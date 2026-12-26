@@ -307,10 +307,12 @@ export function sansCerveau({ question = '', sujet = '', faits = [], sources = s
 // ---------- Le cerveau ----------
 // Il ne fait qu'une chose, la plus utile : redire chaque fait avec des mots simples. Les images et les gestes viennent des mots du fait
 // (essayé avec le vrai qwen3:4b le 26 déc. 2026 : quand il remplit aussi les objets et les lieux, il recopie les phrases difficiles).
+// La case « mots » (« champ gravitationnel = attraction ») ne s'affiche pas : c'est elle qui l'empêche de recopier. Sans elle, qwen3:4b a
+// recopié mot pour mot un sujet sur deux ; avec elle, aucun sur six.
 // Les cases sont rangées dans l'ordre de l'alphabet exprès (a_, b_…) : certains modèles d'Ollama les remplissent dans cet ordre-là
 // (documents/ecrire.mjs). Le numéro du fait vient donc avant sa phrase.
 const T = n => ({ type: 'string', maxLength: n }), o = p => ({ type: 'object', properties: p, required: Object.keys(p) });
-export const schemaScenario = n => o({ a_scenes: { type: 'array', items: o({ a_fait: { type: 'string', enum: Array.from({ length: n }, (_, i) => String(i + 1)) }, b_phrase: T(TEXTE_MAX) }), minItems: n, maxItems: n }, b_retenir: T(130) });
+export const schemaScenario = n => o({ a_scenes: { type: 'array', items: o({ a_fait: { type: 'string', enum: Array.from({ length: n }, (_, i) => String(i + 1)) }, b_mots: T(110), c_phrase: T(TEXTE_MAX) }), minItems: n, maxItems: n }, b_retenir: T(130) });
 // Courte exprès : un PC ordinaire lit environ 35 mots par seconde.
 export const consigneScenario = ({ question, faits, variante = 0 }) => `Tu expliques à un enfant de 8 ans. Question : « ${couperMot(questionPropre(question) || 'explique', 160)} »
 
@@ -319,7 +321,9 @@ ${faits.map((f, i) => `${i + 1}. ${couperMot(f.texte, 220)}`).join('\n')}
 
 Exemple. Fait : « Le cœur est un organe musculaire qui assure la circulation du sang. » Phrase simple : « Le cœur est un muscle qui fait circuler le sang. »
 
-Pour chaque fait, dans l’ordre, écris une phrase simple qui dit la même chose : 18 mots au plus${variante ? ', autrement que la dernière fois' : ''}. Remplace chaque mot savant par des mots de tous les jours, ne recopie pas le fait. Garde les nombres, les noms propres et les « ne… pas ». N’ajoute aucune information.
+Pour chaque fait, dans l’ordre${variante ? ', autrement que la dernière fois' : ''} :
+- mots : un ou deux mots savants de ce fait, chacun avec son sens en mots de tous les jours (« organe musculaire = muscle »).
+- phrase : le fait redit en une phrase simple, 18 mots au plus, sans ces mots savants. Garde les nombres, les noms propres et les « ne… pas ». N’ajoute aucune information.
 Puis retenir : l’idée du fait 1, en une phrase très courte.`;
 
 // Des cases reçues une par une → { scenes: [{ fait, phrase }], retenir }. Une case pas finie n'est pas gardée.
@@ -339,7 +343,7 @@ async function lireReponse(brut) {
   const { lecteurForme } = await import('../documents/ecrire.mjs'), { r, sur } = recueillir(); lecteurForme(sur)(t.slice(i)); return r;
 }
 export const DELAI_LOCAL_MS = 150_000, DELAI_LIGNE_MS = 60_000;
-const FORME_ECRITE = '\n\nRéponds seulement avec cet objet JSON, sans rien autour : {"scenes":[{"fait":1,"phrase":"…"}],"retenir":"…"}';
+const FORME_ECRITE = '\n\nRéponds seulement avec cet objet JSON, sans rien autour : {"scenes":[{"fait":1,"mots":"…","phrase":"…"}],"retenir":"…"}';
 // Demande au cerveau : celui du PC (Ollama, cases imposées) d'abord, un autre ensuite. prive : jamais en ligne.
 async function demander({ question, faits, prive, variante, rediger, delaiMs }) {
   const consigne = masquer(consigneScenario({ question, faits, variante }));

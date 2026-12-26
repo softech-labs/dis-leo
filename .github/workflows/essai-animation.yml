@@ -9,7 +9,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   windows:
-    if: false
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
@@ -34,22 +33,3 @@ jobs:
           ls -la sorties
           for f in sorties/*.png sorties/*.wav sorties/scenario.json; do [ -f "$f" ] && { echo "@@FICHIER $(basename "$f")"; base64 -w 4000 "$f"; echo "@@FIN"; }; done
           exit $code
-  labo:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        modele: ['qwen3:4b', 'qwen3:4b-instruct']
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: |
-          curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
-          (ollama serve > /dev/null 2>&1 &)
-          for i in 1 2 3 4 5; do sleep 4; ollama pull ${{ matrix.modele }} > /tmp/pull.txt 2>&1 && break; tail -c 300 /tmp/pull.txt; done
-          node scripts/labo-temp.mjs ${{ matrix.modele }}

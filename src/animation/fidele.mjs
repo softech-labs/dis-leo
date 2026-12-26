@@ -16,7 +16,7 @@ const PAREIL = [ // [écriture, la même chose autrement] : passe dans l'ordre, 
   [/(?<!(?:au|de|pas|et|ou|plus) )(?<![a-z])moins (?=\d+(?:\.\d+)? °)/g, '−'],
   [/(?<![a-z])(?:a peu pres|pres d(?:e |')|plus ou moins |approximativement|quasiment|presque|quelque|aux alentours de|autour de|dans les)\s*(?=\d)/g, 'environ '], [/(?<![a-z])a peu pres(?![a-z])/g, 'environ'],
   [/(?<![a-z])(?:sans (?:aucun |le moindre )?(?:danger|risque|peril)|inoffensi\w*|en (?:toute )?securite)(?![a-z])/g, 'securise'], [/(?<![a-z])(?:n'existe(?:nt)? plus|(?:a|ont) (?:completement )?disparue?s?|(?:a|ont) ete eradique\w*|eradi(?:qu|c)\w*|(?:a|ont) (?:ete )?elimine\w*|elimination)(?![a-z])/g, 'disparu'],
-  [/(?<![a-z])(?:excepte\w*|hormis|a part|a l'exception d(?:e|u|es)|mais pas|en dehors d(?:e|u|es))(?![a-z])/g, 'sauf'],
+  [/(?<=, )pas (?=(?:contre|pour|a|aux?|dans) )/g, 'sauf '], [/(?<![a-z])(?:excepte\w*|hormis|a part|a l'exception d(?:e|u|es)|mais pas|en dehors d(?:e|u|es))(?![a-z])/g, 'sauf'],
   [/(?<![a-z])n(?:e |')(?!(?:\S+ ){0,3}(?:pas|jamais|plus|rien|aucune?) )((?:\S+ ){1,3}?)qu(?:e |')/g, '$1seulement '],
   [/(?<![a-z])ne peu(?:t|vent)(?![a-z])/g, 'ne'], // « rien ne peut sortir » : c'est sûr, pas un « peut-être »
 ];

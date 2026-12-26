@@ -164,7 +164,7 @@ test('Une réponse privée ne part jamais vers un cerveau en ligne', async () =>
 });
 test('Le cerveau du PC (Ollama) reçoit des listes fermées, et sa réponse est lue case par case', async () => {
   const I = await import('../src/ia.mjs'); regler({ fournisseur: 'auto' }); appels.length = 0;
-  ollama = () => JSON.stringify({ a_scenes: REPONSE.scenes.map(x => ({ a_fait: String(x.fait), b_phrase: x.phrase })), b_retenir: REPONSE.retenir });
+  ollama = () => JSON.stringify({ a_scenes: REPONSE.scenes.map(x => ({ a_fait: String(x.fait), b_mots: 'gaz = air', c_phrase: x.phrase })), b_retenir: REPONSE.retenir });
   try {
     assert.equal((await I.moteurLocal({ force: true })).modele, 'qwen3:4b');
     const s = await Sc.ecrireScenario({ question: 'comment mangent les plantes ?', faits: FAITS }); complet(s); assert.match(s.scenes[1].texte, /paille/);

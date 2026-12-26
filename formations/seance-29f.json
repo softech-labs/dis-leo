@@ -11,7 +11,7 @@
         "Garder la même troupe d'une vidéo à l'autre : Sam demande, Léo explique, Robi joue l'IA.",
         "Calculer chaque image à partir de l'heure du film : ce qu'on regarde est exactement ce qu'on enregistre."
       ],
-      "piege": "Demander au cerveau les phrases, les gestes, les lieux et les objets d'un coup : qwen3:4b recopie alors les phrases difficiles. Une seule demande, « redis ce fait simplement », avec un exemple : il simplifie, et deux fois moins de mots à écrire.",
+      "piege": "Demander au cerveau les phrases, les gestes, les lieux et les objets d'un coup : qwen3:4b recopie alors les phrases difficiles. Une seule demande, « redis ce fait simplement », et une case d'abord pour les mots savants et leur sens : il ne recopie plus.",
       "exemple": "« Comment fonctionne un vaccin ? » : 6 scènes, 38 secondes, vidéo prête en 12 secondes sous Windows."
     },
     {
