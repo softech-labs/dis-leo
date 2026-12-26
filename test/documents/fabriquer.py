@@ -35,6 +35,18 @@ a, b = papier(FACTURE), papier(['Conditions', 'Paiement par virement sous 30 jou
 b = b.rotate(90, expand=True)  # la 2e page a été scannée couchée
 a.save(P('scan.pdf'), save_all=True, append_images=[b], resolution=150, quality=60)
 a.resize((930, 1316)).filter(ImageFilter.GaussianBlur(.5)).save(P('facture.jpg'), quality=70)
+# Une attestation de travail passée au scanner : en-tête, cachet, papier gris, un peu penchée. Tout est inventé.
+ATTESTATION = [('PÉPINIÈRE LES TROIS CALAOS', 30), ('Plantes, jardins et formation – Quartier Mvolyé – Tél. 000 00 00 00', 17), ('', 10), ('N/Réf : 014/PTC/DG/2027', 19), ('', 14), ('ATTESTATION DE TRAVAIL', 34), ('', 10),
+  *[(t, 21) for t in ['Je soussignée, Mme Solange Atemengue, Directrice générale de la Pépinière Les Trois', 'Calaos, atteste que Monsieur Ibrahim Fouda Nkolo, né le 9 mai 1994 à Kribi, a travaillé', 'dans notre établissement en qualité de Responsable des serres et de l’arrosage,', 'du 4 mars 2024 au 30 septembre 2026, sous contrat à durée déterminée.', '',
+    'Au cours de cette période, il a assuré les missions suivantes :', '- le suivi quotidien de six serres et la tenue du carnet d’arrosage ;', '- l’installation d’un réseau de goutte-à-goutte sur 2 400 m² ;', '- la commande des semences et le contrôle des livraisons ;', '- la formation de quatre apprentis aux gestes de la taille ;', '- la rédaction d’un guide d’entretien remis aux clients ;', '- l’accueil du public le samedi et la tenue de la caisse ;', '- la participation au Salon des jardins de Kribi, édition 2025.', '',
+    'Monsieur Fouda Nkolo a fait preuve de sérieux, de ponctualité et d’un bon esprit', 'd’équipe. Il nous quitte libre de tout engagement.', '', 'En foi de quoi la présente attestation lui est délivrée pour servir et valoir ce que de', 'droit.', '']], ('Fait à Yaoundé, le 5 octobre 2026', 21), ('La Directrice générale', 21), ('Solange Atemengue', 21)]
+def scanner(lignes):
+    im = Image.new('L', (1240, 1754), 236); d = ImageDraw.Draw(im); y = 120
+    for t, h in lignes: d.text((620, y) if h > 21 or h == 17 else (130, y), t, font=f(h), fill=45, anchor='ma' if h > 21 or h == 17 else 'la'); y += int(h * 1.75) or 20
+    d.ellipse((760, y - 60, 1000, y + 180), outline=120, width=5); d.text((880, y + 60), 'LES TROIS CALAOS', font=f(18), fill=120, anchor='mm'); d.text((150, 60), '~ * (0) § » |:', font=f(26), fill=140)
+    im = im.rotate(-0.8, fillcolor=228).filter(ImageFilter.GaussianBlur(1.5)); random.seed(29); g = Image.effect_noise(im.size, 60)
+    return Image.blend(im, g, .15)
+scanner(ATTESTATION).save(P('attestation-scan.pdf'), resolution=150, quality=38)
 im = Image.new('RGB', (640, 420), (150, 200, 235)); d = ImageDraw.Draw(im); d.rectangle((0, 280, 640, 420), fill=(90, 160, 80)); d.ellipse((480, 40, 570, 130), fill=(250, 220, 120)); d.polygon([(120, 280), (220, 150), (320, 280)], fill=(120, 90, 70)); im.filter(ImageFilter.GaussianBlur(2)).save(P('photo.jpg'), quality=70)
 # Word
 d = docx.Document(); d.add_heading('Règlement du club de sport', 0); d.add_heading('Article 1 – Inscription', 1); d.add_paragraph('L’inscription coûte 25 000 FCFA par an.')
@@ -67,3 +79,41 @@ if shutil.which('soffice'):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(['soffice', '--headless', '--convert-to', 'xls', '--outdir', tmp, P('ventes.xlsx')], check=True, capture_output=True); shutil.copy(os.path.join(tmp, 'ventes.xls'), P('ventes.xls'))
         subprocess.run(['soffice', '--headless', '--convert-to', 'doc', '--outdir', tmp, P('piege.docx')], check=True, capture_output=True); shutil.copy(os.path.join(tmp, 'piege.doc'), P('ancien.doc'))
+# Le même petit règlement dans les autres sortes de fichiers, et une note en texte simple.
+t = tempfile.mkdtemp(); d = docx.Document(); d.add_heading('Règlement du jardin partagé', 0); d.add_heading('Article 1 – Adhésion', 1); d.add_paragraph('L’adhésion coûte 12 000 FCFA par an. Elle est due avant le 31 janvier.')
+d.add_heading('Article 2 – Parcelles', 1); d.add_paragraph('Chaque membre cultive une parcelle de 20 m². Une parcelle laissée sans soin pendant 3 mois est rendue au jardin.')
+b = d.add_table(rows=3, cols=2)
+for i, (x, y) in enumerate([('Outil', 'Prix du jour'), ('Brouette', '500 FCFA'), ('Motoculteur', '6 000 FCFA')]): b.cell(i, 0).text = x; b.cell(i, 1).text = y
+d.add_heading('Article 3 – Eau', 1); d.add_paragraph('L’arrosage est permis avant 9 h et après 17 h. Le responsable de l’eau est Paul Essomba.'); d.save(os.path.join(t, 'jardin.docx'))
+p = pptx.Presentation()
+for x, y in [('Fête du quartier', 'Samedi 18 avril 2027, place du Marché'), ('Budget', 'Budget total : 850 000 FCFA\nDont 300 000 pour la musique'), ('Équipe', 'Responsable : Clarisse Ngo Biyong\nIl manque encore 6 bénévoles')]:
+    s = p.slides.add_slide(p.slide_layouts[1]); s.shapes.title.text = x; s.placeholders[1].text = y
+p.save(os.path.join(t, 'fete.pptx'))
+for nom, sortes in [('jardin.docx', 'doc odt rtf html epub'), ('fete.pptx', 'ppt odp')]:
+    for x in sortes.split(): subprocess.run(['soffice', '--headless', '--convert-to', x, '--outdir', D, os.path.join(t, nom)], check=True, capture_output=True)
+open(P('note.txt'), 'w', encoding='utf-8').write('Réunion du 14 janvier 2027\n\nPrésents : Awa, Moussa et Chantal.\nDécision : la boutique ouvre le 1er mars 2027. Le loyer sera de 90 000 FCFA par mois.\nÀ faire : Moussa demande trois devis pour l’enseigne avant le 25 janvier.\nChantal appelle la mairie pour l’autorisation. Sans autorisation, l’ouverture est repoussée.\nProchaine réunion : le 28 janvier à 10 h.\n')
+shutil.rmtree(t)
+# Des bulletins et un article (tout est inventé). Chacun cache une chose bizarre, que Léo doit signaler.
+def table(nom, titre, haut, lignes, bas, col=(60, 250, 340, 430)):
+    c = canvas.Canvas(P(nom), pagesize=A4, invariant=1); c.setFont('Helvetica-Bold', 15); c.drawString(60, 790, titre); c.setFont('Helvetica', 11); y = 764
+    for t in haut: c.drawString(60, y, t); y -= 18
+    y -= 8
+    for l in lignes:
+        for x, t in zip(col, l): c.drawString(x, y, t)
+        y -= 18
+    y -= 8
+    for t in bas: c.drawString(60, y, t); y -= 18
+    c.showPage(); c.save()
+table('bulletin-paie.pdf', 'BULLETIN DE PAIE – novembre 2026', ['Employeur : Boulangerie du Lac', 'Salariée : Mireille Tamo, vendeuse', 'Entrée le 2 février 2025'],
+  [('Libellé', 'Base', 'Retenue', 'Montant'), ('Salaire de base', '173 h', '', '150 000 FCFA'), ('Prime de transport', '', '', '15 000 FCFA'), ('Salaire brut', '', '', '165 000 FCFA'), ('Pension vieillesse', '165 000', '6 930 FCFA', ''), ('Impôt sur le salaire', '', '4 070 FCFA', ''), ('Total des retenues', '', '11 000 FCFA', '')],
+  ['Net à payer : 144 000 FCFA', 'Payé par virement le 30 novembre 2026', 'Congés restants : 9 jours'])  # 165 000 - 11 000 = 154 000, pas 144 000
+table('bulletin-scolaire.pdf', 'BULLETIN DU 1er TRIMESTRE 2026-2027', ['Collège Les Flamboyants', 'Élève : Junior Abena, classe de 4e B, 42 élèves'],
+  [('Matière', 'Note sur 20', 'Classe', 'Avis du professeur'), ('Mathématiques', '8,5', '10,2', 'Doit revoir les fractions'), ('Français', '13', '11,4', 'Bon travail'), ('Anglais', '15,5', '12', 'Très bien, continue'), ('Histoire', '11', '10,8', 'Correct'), ('Sciences', '9', '10,5', 'Trop bavard en classe')],
+  ['Moyenne générale : 11,4 sur 20', 'Rang : 14e sur 42', 'Absences : 6 heures, dont 4 sans justification', 'Conseil de classe : des progrès possibles en mathématiques.'])
+table('analyses.pdf', 'LABORATOIRE DU MARCHÉ – BILAN DE SANG', ['Patiente : Odile Mbarga, 41 ans', 'Prélèvement du 3 décembre 2026 à 7 h 40, à jeun'],
+  [('Analyse', 'Résultat', '', 'Valeurs de référence'), ('Hémoglobine', '10,4 g/dL', '', '12 à 16'), ('Glycémie à jeun', '0,92 g/L', '', '0,70 à 1,10'), ('Cholestérol total', '2,35 g/L', '', 'moins de 2,00'), ('Globules blancs', '6 200 /mm3', '', '4 000 à 10 000')],
+  ['Résultats à montrer à votre médecin.'])
+open(P('meteo.txt'), 'w', encoding='utf-8').write('Bulletin météo du samedi 9 janvier 2027\n\nNord : soleil et vent sec, 34 °C l’après-midi, 17 °C la nuit.\nCentre : ciel voilé le matin, averses après 16 h, 29 °C.\nCôte : orages forts entre 14 h et 20 h, 31 °C, rafales à 70 km/h. Vigilance orange pour les pêcheurs.\nOuest : brouillard jusqu’à 9 h, puis éclaircies, 22 °C.\nTendance pour dimanche : pluie sur la côte, sec ailleurs.\n')
+d = docx.Document(); d.add_heading('Les jardins sur les toits gagnent la ville', 0); d.add_paragraph('Par Hortense Bilé, le 12 décembre 2026')
+for x in ['À Port-Azur, 38 immeubles ont transformé leur toit en potager depuis 2023. La mairie prête la terre et les bacs ; les habitants s’occupent du reste.', 'Premier effet mesuré : dans les appartements du dernier étage, la température a baissé de 3 degrés en été, selon une étude de l’école d’architecture menée sur 12 immeubles.', 'Le projet a aussi ses limites. L’arrosage coûte cher en saison sèche, et 5 toits ont été abandonnés faute de volontaires. « Sans une personne responsable par immeuble, le jardin meurt en six mois », explique Rachid Koné, qui coordonne le réseau.', 'La mairie veut atteindre 100 toits en 2028. Elle promet des cuves pour garder l’eau de pluie, mais le budget n’est pas encore voté.']: d.add_paragraph(x)
+d.save(P('article.docx'))

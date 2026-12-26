@@ -22,13 +22,13 @@ const ACCORD = /^document ([a-z0-9]{6}) : (oui, en ligne|non, garde-le sur mon P
 const OUI = /^\s*(?:oui|ok|okay|d.accord|vas[- ]y|envoie(?:[- ]le)?)\s*[.!]*\s*$/i, NON = /^\s*(?:non|non merci|pas en ligne|garde[- ]le)\s*[.!]*\s*$/i;
 // Une demande de faire quelque chose DU fichier joint (le ranger, le garder) : ce n'est pas une question sur son contenu.
 const AUTRE_ACTION = /^\s*(?:range|classe|d[ée]place|mets|garde|retiens|enregistre|copie|renomme|envoie|convertis|transforme|compresse|supprime|efface)(?![\p{L}])/iu;
-const COUSINS = /\.(?:odt|odp|rtf|pages|numbers|key|heic|heif|tiff?|avif|epub|xlsb|wps|pub)$/i;
+const COUSINS = /\.(?:pages|numbers|key|heic|heif|tiff?|avif|xlsb|wps|pub)$/i;
 const CHEMIN_LIRE = /^lis le document «\s*(.+?)\s*»(?:\s*:\s*([\s\S]*))?$/i;
 
 const etat = (S, id) => { const d = S.conversation(id).document; return d && Date.now() - (d.quand || 0) < DUREE && Array.isArray(d.refs) && d.refs.length ? d : null; };
 
 // ---------- Trouver le fichier nommé dans la phrase ----------
-const EXT = 'pdf|docx?|docm|xlsx?|xlsm|ods|csv|tsv|pptx?|pptm|jpe?g|png|webp|gif|bmp|txt|md';
+const EXT = 'pdf|docx?|docm|xlsx?|xlsm|ods|csv|tsv|pptx?|pptm|odt|odp|rtf|epub|html?|jpe?g|png|webp|gif|bmp|txt|md';
 const NOM_FICHIER = new RegExp(`(?:«\\s*([^»\\n]{1,320}?\\.(?:${EXT}))\\s*»|"([^"\\n]{1,320}?\\.(?:${EXT}))"|((?:(?<![a-z\\d])[a-z]:[\\\\/]|(?<![\\p{L}\\d.:/])/|~/)[^\\n"«»*?<>|]{1,300}?\\.(?:${EXT}))(?![\\p{L}\\d])|([^\\s"«»:*?<>|\\\\/][^\\n"«»:*?<>|\\\\/]{0,120}?\\.(?:${EXT}))(?![\\p{L}\\d]))`, 'iu');
 const GENRES = 'fichiers?|documents?|pdf|word|excel|tableaux?|tableurs?|powerpoint|pr[ée]sentations?|diapos?|cv|contrats?|factures?|relev[ée]s?|devis|rapports?|bail|baux|lettres?|cours|scans?|photos?|images?|fiches? de paie|bulletins?|budgets?|attestations?|certificats?|courriers?|quittances?|re[çc]us?|statuts|r[èe]glements?';
 const POLI = '(?:l[ée]o\\s*[,:]?\\s*)?(?:(?:stp|svp|s.il te pla[iî]t)\\s*,?\\s*)?(?:(?:est[- ]ce que )?tu (?:peux|pourrais|veux bien) |peux[- ]tu |pourrais[- ]tu |j.aimerais que tu |je veux que tu |je voudrais que tu )?(?:me |m.|nous )?';
@@ -75,7 +75,7 @@ export function fichierDemande(message) {
   return nom && !sansNom(nom) ? { nom, question: t, sur: false } : null;
 }
 const GENERIQUES = /(?<![\p{L}])(?:fichiers?|documents?|pdf|word|excel|tableaux?|tableurs?|powerpoint|pr[ée]sentations?|diapos?|photos?|images?|scans?|de|du|des|la|le|les|d['’]|l['’])(?![\p{L}])/giu;
-const SORTES = [[/pdf/i, /\.pdf$/i], [/word/i, /\.doc[xm]?$/i], [/excel|tableau|tableur/i, /\.(?:xls[xm]?|ods|csv)$/i], [/powerpoint|pr[ée]sentation|diapo/i, /\.ppt[xm]?$/i], [/photo|image|scan/i, /\.(?:jpe?g|png|webp|bmp|gif|pdf)$/i]];
+const SORTES = [[/pdf/i, /\.pdf$/i], [/word/i, /\.(?:doc[xm]?|odt|rtf)$/i], [/excel|tableau|tableur/i, /\.(?:xls[xm]?|ods|csv)$/i], [/powerpoint|pr[ée]sentation|diapo/i, /\.(?:ppt[xm]?|odp)$/i], [/photo|image|scan/i, /\.(?:jpe?g|png|webp|bmp|gif|pdf)$/i]];
 const CONVERTIR = 'Ouvre-le, enregistre-le en PDF ou en .docx, puis redonne-le-moi.';
 const joliLieu = p => { const h = homedir(), d = dirname(p); return d.startsWith(h) ? d.slice(h.length + 1) || 'ton dossier' : d; };
 

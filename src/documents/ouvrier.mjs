@@ -16,6 +16,8 @@ async function reconnaitre(b, nom) {
   if (b.readUInt32BE(0) === 0xd0cf11e0) { // le vieux format d'Office, ou un fichier récent protégé par mot de passe
     if (b.includes(Buffer.from('EncryptedPackage', 'utf16le'))) throw erreur('protege');
     if (b.includes(Buffer.from('Workbook', 'utf16le')) || b.includes(Buffer.from('Book', 'utf16le').subarray(0, 8)) && /\.xls/i.test(nom)) return { quoi: 'tableur' };
+    if (b.includes(Buffer.from('WordDocument', 'utf16le'))) return { quoi: 'doc' };
+    if (b.includes(Buffer.from('PowerPoint Document', 'utf16le'))) return { quoi: 'ppt' };
     throw erreur('ancien');
   }
   if (b.readUInt16BE(0) === 0x504b) {
@@ -24,13 +26,16 @@ async function reconnaitre(b, nom) {
     if (zip.a('ppt/presentation.xml')) return { quoi: 'diapos', zip };
     if (zip.a('xl/workbook.xml') || zip.a('xl/workbook.bin')) return { quoi: 'tableur', zip };
     if (zip.a('mimetype') && /opendocument\.spreadsheet/.test(zip.texte('mimetype'))) return { quoi: 'tableur', zip };
+    if (zip.a('META-INF/container.xml')) return { quoi: 'epub', zip };
+    if (zip.a('mimetype') && /opendocument\.(?:text|presentation)/.test(zip.texte('mimetype'))) return { quoi: 'odf', zip };
     throw erreur('inconnu');
   }
+  if (b.subarray(0, 5).toString('latin1') === '{\\rtf') return { quoi: 'rtf' };
   const { typeImage } = await import('./ocr.mjs');
   if (typeImage(b)) return { quoi: 'image' };
-  if (/\.(?:pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|ods)$/i.test(nom) || IMAGE.test(nom)) throw erreur('abime'); // le nom promet autre chose que le contenu
+  if (/\.(?:pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|ods|odt|odp|epub)$/i.test(nom) || IMAGE.test(nom)) throw erreur('abime'); // le nom promet autre chose que le contenu
   if (b.subarray(0, 8000).includes(0) && !(b[0] === 0xff && b[1] === 0xfe) && !(b[0] === 0xfe && b[1] === 0xff)) throw erreur('inconnu');
-  return { quoi: TABLEAU.test(nom) ? 'csv' : 'texte' };
+  return { quoi: TABLEAU.test(nom) ? 'csv' : /\.x?html?$/i.test(nom) ? 'html' : 'texte' };
 }
 
 async function lire({ chemin, nom }) {
@@ -45,6 +50,7 @@ async function lire({ chemin, nom }) {
     if (zip) { for (const n of zip.noms) zip.verifier(n); }
     return (await import('./tableur.mjs')).lireTableur(b);
   }
+  if (['doc', 'ppt', 'odf', 'epub', 'rtf', 'html'].includes(quoi)) { const A = await import('./autres.mjs'); return { doc: () => A.lireVieuxWord(b), ppt: () => A.lireVieuxPowerPoint(b), odf: () => A.lireOdf(zip), epub: () => A.lireEpub(zip), rtf: () => A.lireRtf(b), html: async () => { const T = await import('./texte.mjs'), d = A.lireHtml(T.decoderTexte(b)); return d.unites.some(u => u.paragraphes.some(p => p.texte.length > 60)) ? d : T.lireTexte(b); } }[quoi](); }
   if (quoi === 'csv') return (await import('./tableur.mjs')).lireCsv((await import('./texte.mjs')).decoderTexte(b), nom);
   if (quoi === 'image') return { format: 'image', total: 1, unites: [{ n: 1, lieu: 'l’image', titre: '', paragraphes: [] }], images: [{ nom: null, lieu: 'l’image', unite: 1 }], avertissements: [] };
   return (await import('./texte.mjs')).lireTexte(b);

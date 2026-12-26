@@ -14,6 +14,7 @@ import * as travaux from './travaux.mjs';
 import * as boutique from './modules/boutique.mjs';
 import { rechercheWeb, rechercheLocale, synthese, texteAvecSources } from './recherche.mjs';
 import { capacites, utiliser, serveursConnus } from './client-mcp.mjs';
+import { randomUUID } from 'node:crypto';
 import { profil as lireProfil, mettreAJour, texteProfil } from './profil.mjs';
 import { CORBEILLES } from './corbeille.mjs';
 
@@ -262,7 +263,7 @@ async function conversationsIA({ chercher }) {
 
 async function profilMaj(args, ctx) {
   const { avant, apres } = mettreAJour(args, ctx.client);
-  ajouterCartes([{ module: 'profil', cle: 'profil:' + apres.maj, titre: `${ctx.client} a mis à jour ton profil`,
+  ajouterCartes([{ module: 'profil', cle: `profil:${apres.maj}:${randomUUID().slice(0, 6)}`, /* deux mises à jour dans la même milliseconde : deux cartes */ titre: `${ctx.client} a mis à jour ton profil`,
     resume: 'Léo te connaît mieux. Oui pour garder, Non pour annuler cette mise à jour.', details: texteProfil(apres).split('\n'), donnees: { avant } }]);
   return `Profil mis à jour (gardé sur la machine de l’utilisateur, qui peut annuler).\n${texteProfil(apres)}`;
 }

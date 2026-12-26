@@ -96,7 +96,7 @@ test('Images : le texte d’une photo de facture est lu ; une photo sans texte n
 });
 
 test('Protégé, abîmé, ancien, vide, inconnu : Léo dit la vraie raison', async () => {
-  await refus('protege.pdf', 'protege'); await refus('abime.docx', 'abime'); await refus('coupe.pdf', 'abime'); await refus('ancien.doc', 'ancien');
+  await refus('protege.pdf', 'protege'); await refus('abime.docx', 'abime'); await refus('coupe.pdf', 'abime'); 
   writeFileSync(join(TMP, 'vide.pdf'), ''); await assert.rejects(L.lireDocument(join(TMP, 'vide.pdf')), { code: 'vide' });
   writeFileSync(join(TMP, 'faux.docx'), 'ceci n’est pas un document Word'); await assert.rejects(L.lireDocument(join(TMP, 'faux.docx')), { code: 'abime' });
   await assert.rejects(L.lireDocument(join(TMP, 'absent.pdf')), { code: 'absent' });
