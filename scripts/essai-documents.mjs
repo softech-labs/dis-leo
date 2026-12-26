@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Essai avec le VRAI Ollama : la même demande sur plusieurs sortes de documents (tous inventés, dans test/documents).
 // À la main : GitHub → Actions → Tests → Run workflow → « documents ». Ou chez toi : node scripts/essai-documents.mjs qwen3:4b
-//   node scripts/essai-documents.mjs <modèle> [--docs=a.pdf,b.docx] [--reflexion=approfondie] [--demandes=cles,qui]
+//   node scripts/essai-documents.mjs <modèle> [--docs=a.pdf,b.docx] [--reflexion=approfondie] [--demandes=cles,qui] [--retenir]
+// --retenir : par la vraie discussion, puis la carte « Je retiens ? » (Tout, et les lignes cochées d'avance).
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -40,6 +41,24 @@ for (const nom of docs) for (const k of demandes) {
   bilan.push(`${rate ? 'RATÉ' : 'OK  '} ${nom} · ${k} : ${s(fin)} s (1er mot affiché : ${premier ? s(premier - t) + ' s' : '-'}), ${r.texte.length} lettres`);
   console.log(`\n================ ${modele} · ${nom} · ${DEMANDES[k] || k}\n${r.texte}\n---`); for (const a of appels) console.log(dire(a));
   for (const a of appels) if (process.argv.includes('--brut') || rate) console.log('   brut :', a.brut.slice(0, 300).replace(/\s+/g, ' '), '…', a.brut.slice(-500).replace(/\s+/g, ' '));
+}
+// La carte « Je retiens ? », comme dans le chat : explication, « Tout », puis « Retenir » sans rien changer aux cases.
+if (process.argv.includes('--retenir')) {
+  const S = await import('../src/sessions.mjs'), P = await import('../src/documents/parcours.mjs'), { papiers } = await import('../src/documents/retenir.mjs');
+  for (const nom of docs) {
+    const id = S.creer().id, dit = async (t, jointes = []) => { S.ajouter(id, 'moi', t); const r = await P.traiter(t, { id, S, jointes }); S.ajouter(id, 'lion', r.texte, r); return r; };
+    let bon = false, note = 'pas de carte';
+    try {
+      const avant = papiers().length, r = await dit(DEMANDES.cles, [{ id: 'p1', nom, chemin: join(racine, 'test', 'documents', nom), type: 'autre' }]);
+      if (r.souvenir) {
+        const l = await dit(r.souvenir.choix[0].valeur), cases = l.souvenir?.cases || [];
+        console.log(`\n================ carte « Je retiens ? » · ${nom}\n${cases.map(c => `[${c.coche ? 'x' : ' '}] ${c.nom} : ${c.valeur}${c.note ? ` (${c.note})` : ''}`).join('\n')}`);
+        const rienAvant = papiers().length === avant, cochees = cases.filter(c => c.coche), fin = await dit((cochees.length ? l.souvenir.garder : l.souvenir.rien).replace('{}', cochees.map(c => c.n).join(',')));
+        console.log(`→ ${fin.texte}`); bon = rienAvant && cases.length > 0 && papiers().length === avant + (cochees.length ? 1 : 0); note = `${cochees.length} ligne(s) gardée(s) sur ${cases.length}`;
+      } else bon = /météo|article|ventes|stock|projet/.test(nom.replace('meteo', 'météo'));
+    } catch (e) { note = `PLANTÉ : ${e.stack}`; }
+    bilan.push(`${bon ? 'OK  ' : 'RATÉ'} ${nom} · je retiens : ${note}`);
+  }
 }
 console.log(`\n######## BILAN ${modele}\n${bilan.join('\n')}\nParti en ligne : ${dehors.length ? dehors.join(', ') : 'rien'}`);
 process.exit(dehors.length || bilan.some(x => x.startsWith('RATÉ')) ? 1 : 0);

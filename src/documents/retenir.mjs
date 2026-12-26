@@ -112,7 +112,7 @@ export function voirOuOublier(t) {
   const m = OUBLIE.exec(t); if (!m) return null;
   const x = lire(), p = x.papiers[Number(m[1]) - 1]; if (!p) return { texte: 'Je ne trouve pas ce papier. Dis « montre mes papiers retenus » pour voir les numéros.', humeur: 'question', prive: true };
   ecrireJson(FICHIER, { ...x, papiers: x.papiers.filter(y => y !== p) });
-  return { texte: `C’est oublié : je n’ai plus rien de ${nomme(p)} en mémoire. Le fichier lui-même n’a pas bougé.`, humeur: 'content', prive: true };
+  return { texte: `C’est oublié : je n’ai plus rien de ${nomme(p)} en mémoire. Le fichier n’a pas bougé, et nos anciennes discussions gardent ce qui y est écrit.`, humeur: 'content', prive: true };
 }
 // « Retiens ce document » dit avec des mots, quand un document est ouvert.
 export const veutRetenir = t => { t = String(t || ''); return t.length < 80 && /^(?:retiens|garde|m[ée]morise|souviens[- ]toi de|n.oublie pas)(?:[- ]le)?(?: (?:ceci|cela|(?:tout )?[çc]a|ce (?:document|fichier|papier)))?(?: (?:en|dans ta) m[ée]moire)? ?[.!]*$/i.test(t.trim().replace(/\s+/g, ' ')); };
