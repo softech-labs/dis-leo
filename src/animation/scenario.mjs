@@ -229,11 +229,12 @@ export function chiffreDe(texte) {
   }
   const date = /(?<![\p{L}\p{N}])(\d{1,2}(?:er)? )?((?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) (?:1[0-9]|20)\d\d)(?!\d)/iu.exec(t);
   if (date) return date[0].length <= 16 ? date[0] : date[2];
+  const dizaine = /(?<!\p{L})années (?:1[0-9]|20)?\d0(?!\d)/iu.exec(t); if (dizaine) return dizaine[0].toLowerCase(); // « années 1970 », pas « 1970 »
   return /(?<![\p{L}\p{N}.,])(?:1[0-9]|20)\d\d(?![\p{L}\p{N}]|[.,]\d)/u.exec(t)?.[0] || '';
 }
 // Ce chiffre est-il bien celui du fait (même borne, même signe) ? Écrit par toi, il peut avoir d'autres espaces ou un autre tiret.
 export function chiffreJuste(chiffre, fait) {
-  const c = pareil(chiffre), f = pareil(fait); if (!c) return true; if (c === pareil(chiffreDe(fait))) return true;
+  const c = pareil(chiffre), f = pareil(fait); if (!c) return true; if (/^\d{4}$/.test(c) && f.includes(`annees ${c}`)) return false; if (c === pareil(chiffreDe(fait))) return true;
   const bc = bornes(c), bf = bornes(f), brut = c.replace(/^(?:moins de|plus de|au moins|au plus|jusqu'a|au maximum|au minimum|a partir de|au-dela de|environ) /, '');
   return !!bc.size && f.includes(brut) && [...bc].every(([n, l]) => bf.has(n) && [...l].every(x => bf.get(n).has(x)));
 }

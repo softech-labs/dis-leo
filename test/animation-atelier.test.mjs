@@ -29,8 +29,8 @@ const citees = s => [...new Set(s.scenes.map(x => x.fait?.n).filter(Boolean))];
 
 test('chiffreDe : le signe, la borne et l’intervalle restent, sinon rien', () => {
   for (const [t, c] of [['La température descend à -40 °C en hiver.', '−40 °C'], ['Il fait moins 40 °C la nuit.', '−40 °C'], ['Moins de 5 % des patients ont eu de la fièvre.', 'moins de 5 %'], ['Plus de 3 fois sur cinq', 'plus de 3 fois'], ['Entre 10 et 20 % des élèves échouent.', '10 à 20 %'], ['10 à 20 % des élèves', '10 à 20 %'], ['Le trajet dure 3 à 5 ans.', '3 à 5 ans'], ['Le taux passe de 12 % à 4 %.', '12 % à 4 %'], ['Entre −20 °C et 15 °C', '−20 °C à 15 °C'], ['jusqu’à 1 500 € par mois', 'jusqu’à 1 500 €'],
-    ['jusqu’à 11 500 000 € par an', ''], ['20 personnes au moins sont venues', ''], ['Il ne dépasse pas 5 % du total', ''], ['Covid-19 : 5 % des cas', '5 %'], ['En 2020, 30 pays ont signé', '30 pays']]) assert.equal(Sc.chiffreDe(t), c, t);
-  assert.ok(Sc.chiffreJuste('- 5 %'.replace(' ', ''), 'Il fait -5 % de mieux')); assert.ok(!Sc.chiffreJuste('40 °C', 'Il fait -40 °C')); assert.ok(!Sc.chiffreJuste('5 %', 'Moins de 5 % des cas')); assert.ok(Sc.chiffreJuste('100000', 'Il bat 100 000 fois'));
+    ['jusqu’à 11 500 000 € par an', ''], ['20 personnes au moins sont venues', ''], ['Il ne dépasse pas 5 % du total', ''], ['Covid-19 : 5 % des cas', '5 %'], ['En 2020, 30 pays ont signé', '30 pays'], ['La variole a disparu dans les années 1970.', 'années 1970'], ['Dans les années 90, tout change.', 'années 90']]) assert.equal(Sc.chiffreDe(t), c, t);
+  assert.ok(Sc.chiffreJuste('- 5 %'.replace(' ', ''), 'Il fait -5 % de mieux')); assert.ok(!Sc.chiffreJuste('40 °C', 'Il fait -40 °C')); assert.ok(!Sc.chiffreJuste('5 %', 'Moins de 5 % des cas')); assert.ok(Sc.chiffreJuste('100000', 'Il bat 100 000 fois')); assert.ok(!Sc.chiffreJuste('1970', 'Elle a disparu dans les années 1970')); assert.ok(Sc.chiffreJuste('années 1970', 'Elle a disparu dans les années 1970'));
 });
 
 test('La vue : le fait lu, mot pour mot, sous chaque phrase, et une marque stable', async () => {
