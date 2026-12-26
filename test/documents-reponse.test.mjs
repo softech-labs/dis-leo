@@ -53,7 +53,8 @@ test('PDF joint : la réponse cite la vraie page, l’extrait est montré, rien 
   const m = S.lireSession(session).messages.filter(x => x.qui === 'lion'); assert.equal(m[0].extraits[0].lieu, 'page 2'); assert.ok(m[0].prive);
   const ctx = S.contexteSession('loyer', session); assert.doesNotMatch(ctx, /185/); assert.match(ctx, /réponse tirée du document « contrat\.pdf », gardée sur le PC/);
   assert.doesNotMatch(readdirSync(ETAT).filter(f => /conversations|echanges/.test(f)).map(f => readFileSync(join(ETAT, f), 'utf8')).join(''), /185 000/);
-  assert.match((await D.repondre('retiens ça', { session })).texte, /reste sur ton PC/);
+  assert.match((await D.repondre('retiens ça', { session })).souvenir.question, /tout reste sur ton PC/); // la carte « Je retiens ? », jamais une leçon
+  assert.equal((await import('../src/memoire.mjs')).lecons().length, 0);
   assert.match((await D.repondre('Ferme le document', { session })).texte, /ne parle plus/); assert.equal(S.conversation(session).document, undefined);
 });
 

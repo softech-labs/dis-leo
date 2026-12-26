@@ -1,0 +1,17 @@
+{
+  "seance": 29,
+  "date": "2026-12-25",
+  "sujet": "« Je retiens ? » : garder l’utile d’un papier, avec ton accord ligne par ligne",
+  "formations": [
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Rien d’un papier n’est écrit dans la mémoire avant le clic : pas même « en attente » dans la discussion.",
+        "Salaire, santé et détails personnels sont décochés d’avance ; un code, une clé ou un compte en banque n’est jamais proposé."
+      ],
+      "piege": "Tester le module seul : dans le vrai chat, une règle plus ancienne peut répondre avant.",
+      "exemple": "« Retiens ce document » : Léo montre la liste, tu décoches le salaire, puis il garde le reste sur ton PC."
+    }
+  ]
+}
