@@ -83,6 +83,7 @@ Give Léo a file with the paperclip (or drop it on the page) and ask your questi
 - **What it reads**: PDF (scanned pages and filled forms included), Word (.docx and old .doc), Excel (.xlsx, .xls, .ods), CSV, PowerPoint (.pptx and old .ppt), LibreOffice (.odt, .odp), .rtf, .epub books, saved web pages, photos of paper documents and plain text.
 - **It shows where it found the answer**: page, cell, slide or section, with the line itself. Spreadsheet totals and averages are computed by Léo's code, not guessed by the AI.
 - **It says what it could not read**: locked or damaged files, blurry pages, images not read yet.
+- **"Shall I remember this?"**: after explaining a paper (contract, invoice, certificate, payslip…), Léo offers to keep the useful facts: everything, the essentials, just this once, or no. The list comes first and every line can be unticked; salary, health and personal numbers start unticked. Nothing is kept without your click, and it all stays on your PC.
 - **Reading always happens on your PC.** With Ollama the answer is written there too. With an online model, Léo asks first, with a button, before sending pieces of the document.
 - **A document never gives Léo orders**: hidden instructions are reported, not followed.
 
