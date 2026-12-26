@@ -307,8 +307,8 @@ export function sansCerveau({ question = '', sujet = '', faits = [], sources = s
 // ---------- Le cerveau ----------
 // Il ne fait qu'une chose, la plus utile : redire chaque fait avec des mots simples. Les images et les gestes viennent des mots du fait
 // (essayé avec le vrai qwen3:4b le 26 déc. 2026 : quand il remplit aussi les objets et les lieux, il recopie les phrases difficiles).
-// La case « mots » (« champ gravitationnel = attraction ») ne s'affiche pas : c'est elle qui l'empêche de recopier. Sans elle, qwen3:4b a
-// recopié mot pour mot un sujet sur deux ; avec elle, aucun sur six.
+// La case « mots » (« champ gravitationnel = attraction ») ne s'affiche pas : c'est elle qui l'empêche de recopier. Sans elle, qwen3:4b
+// recopiait certains sujets mot pour mot ; avec elle, aucun des six essayés.
 // Les cases sont rangées dans l'ordre de l'alphabet exprès (a_, b_…) : certains modèles d'Ollama les remplissent dans cet ordre-là
 // (documents/ecrire.mjs). Le numéro du fait vient donc avant sa phrase.
 const T = n => ({ type: 'string', maxLength: n }), o = p => ({ type: 'object', properties: p, required: Object.keys(p) });
