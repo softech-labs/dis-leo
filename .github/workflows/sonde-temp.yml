@@ -1,0 +1,21 @@
+name: Sonde Windows (temporaire)
+on:
+  push:
+    branches: [claude/corriger-ci-3w5u6c]
+permissions:
+  contents: read
+jobs:
+  sonde:
+    if: contains(github.event.head_commit.message, '[sonde]')
+    runs-on: windows-latest
+    timeout-minutes: 6
+    strategy:
+      matrix: { node: [22, 24] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node scripts/sonde-windows-temp.mjs
