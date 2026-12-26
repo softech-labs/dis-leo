@@ -170,7 +170,9 @@ export function avecFlux(rappels, fn) {
   const fil = {
     signal: rappels?.signal,
     // Un nouvel appel au cerveau commence : si du texte est déjà affiché (passe d'avant), la page l'efface.
-    passe() { efface(); tam = tamis(t => { ecrit = true; sur('surMorceau', t); }, { effacer: efface }); },
+    passe() { efface(); tam = tamis(t => { ecrit = true; sur('surMorceau', fil.retouche ? fil.retouche(t) : t); }, { effacer: efface }); if (fil.entete) { ecrit = true; sur('surMorceau', masquer(fil.entete)); } },
+    // Documents : la fiche écrite par le code, montrée avant le premier mot du cerveau ; et « [2] » → « (page 3) » pendant qu'il écrit.
+    entete: '', retouche: null,
     morceau(t) { if (!tam) fil.passe(); tam.ajouter(t); },
     finPasse() { tam?.finir(); },
     // Le texte entier en un seul morceau (réessai sans flux), après effacement de ce qui était affiché.

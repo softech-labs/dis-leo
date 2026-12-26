@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { choisirDossier } from '../src/store.mjs';
+import { choisirDossier, remplacer } from '../src/store.mjs';
 
 const MAISON = 'maison';
 const NOUVEAU = join(MAISON, '.disleo');
@@ -108,4 +108,11 @@ test('Dossier : un ~/.disleo vide créé trop tôt ne cache pas les anciennes do
   assert.equal(r.migre, true);
   assert.deepEqual(d.retires, [NOUVEAU]);
   assert.deepEqual(d.renommages, [[ANCIEN, NOUVEAU]]);
+});
+
+test('Windows refuse un instant de remplacer un fichier lu par un autre : Léo réessaie, une vraie erreur est dite', () => {
+  const refus = code => Object.assign(new Error(code), { code }); let n = 0;
+  remplacer('a', 'b', { renommer: () => { if (++n < 3) throw refus('EPERM'); } }); assert.equal(n, 3);
+  n = 0; assert.throws(() => remplacer('a', 'b', { essais: 3, renommer: () => { n++; throw refus('EBUSY'); } }), /EBUSY/); assert.equal(n, 3);
+  n = 0; assert.throws(() => remplacer('a', 'b', { renommer: () => { n++; throw refus('ENOSPC'); } }), /ENOSPC/); assert.equal(n, 1);
 });

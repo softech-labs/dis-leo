@@ -193,7 +193,7 @@ test('Fichiers à ne pas lire : clés, chemins réseau ; format cousin et « ce 
   for (const [f, re] of [['id_rsa.txt', /clés ou des mots de passe/], ['serveur.pem', /clés ou des mots de passe/], ['photo.xyz', /Je ne sais pas lire/]]) { writeFileSync(join(MAISON, 'Documents', f), 'x'); assert.match((await D.repondre(`lis le document « ${join(MAISON, 'Documents', f)} »`, { session })).texte, re, f); }
   assert.match((await D.repondre('lis le document « \\\\serveur\\partage\\a.pdf »', { session })).texte, /pas sur ton PC/);
   assert.match((await D.repondre('résume ce document', { session })).texte, /Quel document \?/);
-  const id = joindre('contrat.pdf'), f = join(ETAT, 'pieces.json'), l = JSON.parse(readFileSync(f, 'utf8')); l[id].nom = 'lettre.odt'; writeFileSync(f, JSON.stringify(l));
+  const id = joindre('contrat.pdf'), f = join(ETAT, 'pieces.json'), l = JSON.parse(readFileSync(f, 'utf8')); l[id].nom = 'lettre.pages'; writeFileSync(f, JSON.stringify(l));
   assert.match((await D.repondre('résume', { session, pieces: [id] })).texte, /enregistre-le en PDF ou en \.docx/);
   assert.deepEqual(monde.appels.filter(a => a.corps?.messages && !/Résume cette discussion/.test(a.dit)).map(a => a.dit.slice(-200)), []);
 });
