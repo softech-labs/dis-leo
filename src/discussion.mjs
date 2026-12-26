@@ -663,7 +663,9 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
-  if (jointes.length === 1 || S.conversation(id).document) try {
+  // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
+  const docOuvert = S.conversation(id).document;
+  if (jointes.length === 1 || docOuvert && !(docOuvert.attente && docOuvert.demandeAccord)) try {
     if ((await import('./documents/retenir.mjs')).veutRetenir(message)) { const rr = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur' }); if (rr?.souvenir) { try { M.noter(message, S.motPrive(rr)); } catch {} return rr; } }
   } catch (e) { if (estArret(e)) throw e; noterErreur('documents', e); }
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.

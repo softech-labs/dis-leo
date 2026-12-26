@@ -2371,7 +2371,8 @@ function travailEnCours(texte){const b=el('div',{class:'travail'},el('div',{clas
   const etapes=/cherche|trouve|o[uù] est|perdu/i.test(texte||'')?['Je regarde tes dossiers…','Je compare les noms…','Presque fini…']:['Léo réfléchit…','Je prépare ma réponse…'];let i=0;
   const t=setInterval(()=>{i=(i+1)%etapes.length;b.lastChild.textContent=etapes[i]},1400);return()=>{clearInterval(t);b.remove()}}
 function formulaire(f){const lettres='ABCDEFGH';const z=el('div',{class:'formulaire'},el('b',{},f.question));
-  const repondre=(valeur,label,btn)=>{if(btn)btn.classList.add('choisi');z.classList.add('repondu');setTimeout(()=>envoyer(valeur,label),250)};
+  // Léo écrit encore : le clic ne partirait pas. La carte reste ouverte, avec tes cases, et tu recliques après.
+  const repondre=(valeur,label,btn)=>{if(envoyer.enFlux){verrouEnvoi(true,true);return}if(btn)btn.classList.add('choisi');z.classList.add('repondu');setTimeout(()=>envoyer(valeur,label),250)};
   if(f.cases){const lignes=f.cases.map(c=>{const inp=el('input',{type:'checkbox'});inp.checked=!!c.coche;return{n:c.n,inp,ligne:el('label',{class:'case'},inp,el('span',{},el('strong',{},c.nom+' : '),c.valeur,...(c.note?[el('small',{},c.note)]:[])))}});
     const coches=()=>lignes.filter(l=>l.inp.checked),ok=el('button',{type:'button',class:'garder'},''),maj=()=>{const n=coches().length;ok.textContent=n?`Retenir ${n} ligne${n>1?'s':''}`:'Coche une ligne';ok.disabled=!n};
     lignes.forEach(l=>{l.inp.onchange=maj});maj();
