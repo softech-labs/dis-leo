@@ -57,6 +57,12 @@ export function decider({ url, methode = 'GET', entetes = {} } = {}, { bases = [
     const bc = base.pathname.replace(/\/+$/, '');
     if (u.origin === base.origin && chemin === bc + '/chat/completions') return { ok: true, type: 'cerveau', raison: '' }; // une question
     if (u.origin === base.origin && chemin === bc + '/models') return { ok: true, type: 'cerveau-liste', raison: '' }; // « es-tu là ? »
+    // L'Ollama de ce PC a aussi ses propres portes : Léo s'en sert pour qwen3:4b (cerveau-direct.mjs) et pour vérifier qu'un cerveau
+    // tourne bien ici (cerveau-pc.mjs). Fermées, l'essai le voyait « trop occupé » alors qu'il répond. Télécharger ou effacer un modèle reste bloqué.
+    if (u.origin === base.origin && nomLocal(h) && u.port === '11434') {
+      if (m === 'POST' && ['/api/generate', '/api/chat'].includes(chemin)) return { ok: true, type: 'cerveau', raison: '' };
+      if (m === 'POST' ? chemin === '/api/show' : m === 'GET' && ['/api/tags', '/api/ps', '/api/version'].includes(chemin)) return { ok: true, type: 'cerveau-liste', raison: '' };
+    }
   }
   if (h === 'api.cloudflare.com' && m === 'POST' && /^\/client\/v4\/accounts\/[^/]+\/ai\/run\//.test(u.pathname)) return { ok: true, type: 'cerveau', raison: '' };
   // 2. La recherche sur le web et les sondes de connexion.
