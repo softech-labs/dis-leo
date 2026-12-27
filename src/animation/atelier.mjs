@@ -6,12 +6,12 @@
 // - enregistrerVideo       : la vidéo fabriquée par la page, écrite dans Vidéos › Léo Studio.
 // - marqueDe(scenario)     : l'empreinte de ce qui se voit et s'entend ; la page la renvoie avec la vidéo, pour savoir quelle version est filmée.
 // - router(…)              : /api/animations/… (le jeton de la page est vérifié avant, dans serveur.mjs).
-import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync, createWriteStream, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, unlinkSync, createWriteStream, statSync } from 'node:fs';
 import { join, parse } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { dossier } from '../store.mjs';
+import { dossier, remplacer } from '../store.mjs';
 import { EN_ANIMATION } from '../actualite.mjs';
 import { veutPlusSimple } from '../reflexion.mjs';
 import { etape } from '../flux.mjs';
@@ -28,7 +28,7 @@ const fichier = id => { if (!Sc.ID_OK.test(String(id))) throw new Refus(INCONNUE
 // Écriture sûre : un fichier à moitié écrit ne remplace jamais le bon. La liste blanche passe à chaque fois.
 function sauver(a) {
   a.scenario = Sc.nettoyer({ ...a.scenario, id: a.id, maj: new Date().toISOString() });
-  const f = fichier(a.id), t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(a, null, 1)); renameSync(t, f); return a;
+  const f = fichier(a.id), t = `${f}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(a, null, 1)); remplacer(t, f); return a;
 }
 export function lire(id) {
   const f = fichier(id); if (!existsSync(f)) throw new Refus(INCONNUE);
@@ -223,7 +223,7 @@ export async function enregistrerVideo(id, req, { max = VIDEO_MAX } = {}) {
     if (!out) throw new Refus(taille ? 'Ce fichier n’est pas une vidéo que je sais ranger.' : 'La vidéo est vide.');
     if (req.complete === false) throw new Refus('La vidéo n’est pas arrivée en entier. Recommence.');
     await new Promise((ok, ko) => { out.once('error', ko); out.end(ok); }); if (panne) throw panne;
-    const chemin = nomLibre(join(d, nomVideo(a.scenario.titre) + ext)); renameSync(passage, chemin);
+    const chemin = nomLibre(join(d, nomVideo(a.scenario.titre) + ext)); remplacer(passage, chemin);
     const video = { chemin, nom: parse(chemin).base, taille: statSync(chemin).size }, b = lire(id);
     if (marqueDe(b.scenario) !== filmee) return { ...video, ancien: true };
     b.video = video; sauver(b); return video;

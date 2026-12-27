@@ -3,10 +3,10 @@
 // Séance « Léo collègue », étape 3 : chaque discussion voit ses fichiers (créés ou modifiés ici), on peut les
 // chercher, les renommer, les épingler, les ranger dans un projet, les télécharger et les mettre à la corbeille
 // (gardée 30 jours, rien n'est effacé tout de suite).
-import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, renameSync, unlinkSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, unlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { dossier } from './store.mjs';
+import { dossier, remplacer } from './store.mjs';
 import { masquer } from './memoire.mjs';
 import { enCours } from './sessions.mjs';
 import { lire as lireProjet } from './projets.mjs';
@@ -18,7 +18,7 @@ const valider = id => { if (!ID_OK.test(String(id))) throw new Error('Artefact i
 const f = id => join(rep(), valider(id) + '.json');
 const fc = id => join(repCorbeille(), valider(id) + '.json');
 // Écriture sûre : un fichier à moitié écrit ne remplace jamais le bon.
-const ecrire = (chemin, a) => { const t = `${chemin}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(a)); renameSync(t, chemin); };
+const ecrire = (chemin, a) => { const t = `${chemin}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(a)); remplacer(t, chemin); };
 const sauver = a => ecrire(f(a.id), a);
 // Une discussion : même forme que dans sessions.mjs.
 export const SESSION_OK = /^[\w-]{6,40}$/;
