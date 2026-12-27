@@ -42,7 +42,7 @@ export function corriger(mot) {
 }
 function chercher(n) {
   const { rang, ecrit, parTaille, parSon, leo, existe, noms } = charger();
-  if (n.length < 4 || n.length > 22 || rang.has(n) || existe.has(n) || !/^[a-z]+$/.test(n)) return null;
+  if (n.length < 4 || n.length > 22 || rang.has(n) || existe.has(n) || !/^[a-z]+$/.test(n) || !/[aeiouy]/.test(n)) return null;
   // « retestée », « cliqués » : un verbe connu, bien accordé, même s'il manque à la liste.
   const verbe = /^(.{3,}?)(?:e|ee|es|ees|ez|ons|ait|aient)$/.exec(n)?.[1]; if (verbe && [verbe, verbe.replace(/^re/, '')].some(v => v.length > 2 && (rang.has(v + 'er') || existe.has(v + 'er')))) return null;
   let mieux = null, note = Infinity;
@@ -55,7 +55,7 @@ function chercher(n) {
     if (d === 2 && (m[0] !== n[0] || !(leo.has(m) || rang.get(m) < 5000))) continue;
     // Deux lettres inversées, une lettre doublée ou oubliée : la faute de doigts la plus fréquente.
     const meme = n.length === k && [...n].sort().join() === [...m].sort().join(), double = n.replace(/(.)\1+/g, '$1') === m.replace(/(.)\1+/g, '$1');
-    // Vers un prénom, une ville ou une marque : seulement si ce sont les mêmes lettres (« Leonel » ne devient pas « Lionel »).
+    // Vers un prénom, une ville ou une marque : seulement si ce sont les mêmes lettres (« mraion » → « marion », mais « lionelo » reste).
     if (noms.has(m) && !leo.has(m) && !meme && !double) continue;
     essayer(m, d - (meme || double ? 0.7 : n.length < k ? 0.3 : 0));
   }
@@ -88,6 +88,8 @@ export function remettreAuPropre(texte) {
   const t = String(texte ?? '');
   // Un long texte collé (lettre, article, code) n'est pas une demande tapée à la main : on n'y touche pas.
   if (t.length < 4 || t.length > 500 || /\n.*\n.*\n/s.test(t)) return t;
+  // Le texte d'un bouton (« document ab3xyz : oui, en ligne ») porte un code : une lettre changée, et ton oui irait ailleurs.
+  if (/^\p{L}+ \S+ : \S/u.test(t)) return t;
   const garde = []; const s = t.replace(INTACT, x => { garde.push(x); return `\u0001${garde.length - 1}\u0002`; });
   const majuscules = s === s.toUpperCase() && /\p{L}{3}/u.test(s);
   const mots = [...s.matchAll(/\p{L}+/gu)], total = mots.length; if (!total) return t;

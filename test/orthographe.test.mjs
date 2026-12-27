@@ -18,7 +18,7 @@ test('écriture SMS, seulement quand le contexte le dit', () => tous([
   ['regarde la pr 45', 'regarde la pr 45'], ['il pèse 5 g environ', 'il pèse 5 g environ'], ['paie avec ma cb', 'paie avec ma cb'], ['ouvre une PR', 'ouvre une PR'],
 ], propre));
 test('ce qui est juste ne change pas : vrais mots, noms, fichiers, adresses, guillemets, anglais, code', () => {
-  for (const p of ['je suis allergique aux arachides', 'écris un mail à Kouame et à Ngono', 'Leonel, trie mes mails', 'ouvre rapprot_final.docx', 'cherche « ficihers »', 'va sur www.exmaple.com', 'écris à jean.dupnot@exemple.fr', 'mon écran se fige',
+  for (const p of ['je suis allergique aux arachides', 'écris un mail à Kouame et à Ngono', 'Lionelo, trie mes mails', 'document zzzzzz : oui, en ligne', 'document abutso : oui, en ligne', 'retenir maisno : tout', 'ouvre rapprot_final.docx', 'cherche « ficihers »', 'va sur www.exmaple.com', 'écris à jean.dupnot@exemple.fr', 'mon écran se fige',
     'what is the weather like in London today', 'la vidéo est retestée et cliquée', 'installe winget puis ollama', 'une recette de ndolé et d’attiéké', 'lance `npm instal`', 'explique la photosynthèse', 'hache les oignons', 'salut', 'ok', '', 'resume la facture']) assert.equal(propre(p), p);
   const long = 'Bonjour madme, je vous ecris au sujet de ma demnade. '.repeat(12); assert.equal(propre(long), long); // un long texte collé reste tel quel
   assert.equal(propre(null), '');
