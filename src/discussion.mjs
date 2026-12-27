@@ -25,6 +25,7 @@ import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
+import { remettreAuPropre } from './orthographe/orthographe.mjs';
 import { debutPoli, sansPolitesse } from './politesse.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
@@ -638,7 +639,8 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   message = propre;
   let r;
   try {
-    r = await repondreDansSession(message, jointes, M, S, id, { sansCartes, carteVisee: visee });
+    // La demande est lue sans ses fautes de frappe ; la discussion garde ta phrase telle que tu l'as écrite.
+    r = await repondreDansSession(lireSansFautes(message), jointes, M, S, id, { sansCartes, carteVisee: visee });
     verifierArret(); // arrêtée pendant que Léo répondait : cette réponse n'a jamais été vue
   } catch (e) {
     if (!estArret(e)) throw e;
@@ -685,6 +687,11 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   // Séance 27 : le mode actif part avec CHAQUE réponse (même si l'enregistrement a échoué) : la pastille dit vrai.
   try { const Mo = await import('./modes.mjs'); const mode = await Mo.modeDe(id); r = { ...r, mode, ...(mode ? { modeNom: Mo.nomDe(mode) } : {}) }; } catch {}
   return r;
+}
+// Une demande dangereuse ou un ordre de payer déjà reconnu n'est pas retouché : le refus doit rester sûr.
+function lireSansFautes(message) {
+  if (process.env.LEO_ORTHOGRAPHE === '0' || demandeNuisible(message) || lireOrdrePayer(message)) return message;
+  try { return remettreAuPropre(message); } catch (e) { noterErreur('orthographe', e); return message; }
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
@@ -1179,7 +1186,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
   {
     const t = brut.trim();
     const veut = /^(je |j.)?(re)?cherche[rz]?\b|^(re)?trouve[rz]?\b|^o[uù] (est|sont|se trouve|j.?ai mis)\b|^(montre|affiche)[- ]moi (mon|ma|mes|le|la|les)\b|^j.?ai perdu\b|^cherche «/i.test(t)
-      && !/\b(web|internet|en ligne|offres?|emplois?|jobs?|stages?|nouveaut|actualit|prix|m[ée]t[ée]o|prospects?|contacts?)\b/i.test(t);
+      && !/\b(web|internet|en ligne|offres?|emplois?|jobs?|stages?|nouveaut|actualit|prix|m[ée]t[ée]o|prospects?|contacts?|en double|doublons?|(?:du|un) (?:petit )?(?:travail|boulot|taf)(?! de recherche))\b/i.test(t);
     if (veut) {
       const F = await import('./fichiers.mjs');
       const quoi = (/«\s*(.+?)\s*»/.exec(t)?.[1] || t.replace(/^(je |j.)?(re)?cherche[rz]?|^(re)?trouve[rz]?(-moi)?|^o[uù] (est|sont|se trouve|j.?ai mis)|^(montre|affiche)[- ]moi|^j.?ai perdu/i, '')
@@ -1462,11 +1469,14 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   let type = typeDeQuestion(t);
   if (type === 'valable' && Routeur.actionAvantValable(c, t)) type = null; // « trouve-moi un stage ouvert à Douala » : son action emploi
   const actu = type === 'nouvelles', valable = type === 'valable';
+  let accord = false;
   // Sans cerveau (ou s'il ne répond pas) : le tri appris reconnaît ta demande dite autrement ou avec des fautes,
   // après toutes les règles exactes de Léo, et seulement s'il est plus sûr que le trieur de mots.
   if ((apres === null || apres === 'panne') && !type && !enRecherche && !(monde && !parleDeLeo(t)) && !Routeur.estCommandeSure(t, { chemin })) {
     const v = (await import('./entraineur/entraineur.mjs')).butAppris(t, c);
-    const rb = v && !(v.but === c.meilleure.id && c.certitude !== 'faible') && await lancerBut(v.but, t, { id, sansCartes, chemin, dire: v.sur < 0.85 });
+    // Le tri appris et le trieur de mots sont d'accord : c'est cette action, pas une question pour le web.
+    accord = !!v && v.but === c.meilleure.id && c.certitude !== 'faible';
+    const rb = v && !accord && await lancerBut(v.but, t, { id, sansCartes, chemin, dire: v.sur < 0.85 });
     if (rb) return rb;
     // Une longue phrase dont il n'est pas sûr : il propose les demandes les plus probables, plutôt que de lancer autre chose.
     const doute = !v && !/(?<![\p{L}])(?:re)?cherche|web|internet/iu.test(t) && (await import('./entraineur/entraineur.mjs')).hesiter(t, c);
@@ -1475,7 +1485,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (choix.length) return { texte: 'Je veux être sûr de bien t’aider. Tu veux plutôt l’une de ces choses ? Sinon, dis-le-moi en une phrase plus courte.', choix, humeur: 'question', doute };
     }
   }
-  if (enRecherche || type || (question && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
+  if (enRecherche || type || (question && !accord && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {

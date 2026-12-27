@@ -156,6 +156,8 @@ Dans **Paramètres › Progrès de Léo**, tu vois ce qu'il a raté, ce qu'il a 
 
 Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples à valider ». À partir de 25, il prépare un fichier, ouvre une page gratuite (Google Colab, avec ton compte Google) et tu cliques sur « Tout exécuter ». Environ une heure après, tu lui donnes le résultat : l'ancien et le nouveau cerveau passent le même examen, et il garde le meilleur. C'est toi qui portes le fichier : Léo n'envoie rien.
 
+**Les fautes de frappe** : Léo lit « trovue les fichiiers en dobule » ou « jveux ke tu verifies mon pc » comme si c'était bien écrit. Il ne touche pas aux noms, aux fichiers, aux adresses, au texte entre guillemets ni aux longs textes collés, et la discussion garde ce que tu as écrit.
+
 Pour les développeurs : `npm run foule -- --personnes 1000` fait poser des questions au vrai Léo par des personnes simulées, sur chaque fonction, et écrit un rapport (`--rapport rapport.md` ; le dernier : [eval/foule/RAPPORT.md](eval/foule/RAPPORT.md)). `npm run entrainer` refait son tri à partir de `src/entraineur/phrases.json`. `npm run documents` fait lire et expliquer à Léo des papiers inventés. Chaque nuit, GitHub refait tout avec un vrai cerveau sous Windows (page Actions › « Entraînement de Léo ») : `npm run dernier-rapport` affiche ce qui marche, ce qui ne marche pas, ce qui bloque et quoi améliorer. Personnes : table du dépôt, ou [Nemotron-Personas](https://huggingface.co/collections/nvidia/nemotron-personas) (NVIDIA) avec `--nemotron 200`.
 
 ## La neige de l'accueil
