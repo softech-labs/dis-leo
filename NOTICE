@@ -138,3 +138,13 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
      et https://github.com/marytts/upmc-pierre-data), mise en forme pour Piper
      (https://huggingface.co/rhasspy/piper-voices). Si tu publies une vidéo
      avec cette voix, cite-la.
+
+13. Liste de mots français (correction des fautes de frappe)
+   Fichier : src/orthographe/mots.br
+   Tirée des fréquences de mots de wordfreq (Robyn Speer,
+   https://github.com/rspeer/wordfreq), données sous licence Creative Commons
+   Attribution - Partage dans les mêmes conditions 4.0 (CC BY-SA 4.0,
+   https://creativecommons.org/licenses/by-sa/4.0/deed.fr). Changements :
+   tri, accents retirés d'une partie des mots, noms d'outils ajoutés,
+   fichier compressé. Ce fichier de données reste sous CC BY-SA 4.0.
+   Il se refait avec scripts/fabriquer-mots.mjs.
