@@ -11,6 +11,7 @@ const tous = (l, f) => { for (const [a, b] of l) assert.equal(f(a), b, a); };
 
 test('fautes de frappe : lettres inversées, oubliées, doublées, écriture au son', () => tous([
   ['trovue les fichiiers en dobule', 'trouve les fichiers en double'], ['mes agnets', 'mes agents'], ['branche zpaier', 'branche zapier'], ['tu sais fére quoi', 'tu sais faire quoi'],
+  ['jai besoin daide', 'j’ai besoin d’aide'], ['lordi rame', 'l’ordi rame'], ['quil trouve lordre', 'qu’il trouve l’ordre'], ['lave une dinde', 'lave une dinde'],
   ['lis mon conntrat de travail', 'lis mon contrat de travail'], ['ouvre firefxo', 'ouvre firefox'], ['VERIFIE MON ORDIATEUR', 'VERIFIE MON ORDINATEUR'], ['Repnods à ce client', 'Réponds à ce client'],
 ], propre));
 test('écriture SMS, seulement quand le contexte le dit', () => tous([

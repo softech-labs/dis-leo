@@ -14,9 +14,12 @@ const son = m => m.replace(/ph/g, 'f').replace(/qu|ck|c(?![eiyh])/g, 'k').replac
 // L'écriture SMS : un mot → un ou plusieurs mots. Passe avant la liste, qui contient aussi « ki » ou « pr ».
 const SMS = Object.fromEntries(Object.entries({
   quoi: 'koi kwa koa', qui: 'ki', que: 'ke', quel: 'kel', quelle: 'kelle', quels: 'kels', quelles: 'kelles', pour: 'pr pour', dans: 'ds dns', avec: 'avc avk avek ac', parce: 'parsk', pourquoi: 'pk pq pkoi pourkoi',
-  'je veux': 'jveux jveu jvx jve jveut', 'je peux': 'jpeux jpeu', 'je suis': 'jsuis chui chuis jsui', 'je sais': 'jsais', 'je dois': 'jdois', 'je n’ai': 'jnai', 'j’ai': 'jai g', 'j’aimerais': 'jaimerai jaimerais', 'c’est': 'cest sest', 'qu’est-ce que': 'kesk keske kesque', 'est-ce que': 'eske esk',
+  'n’oublie': 'noublie', 'je veux': 'jveux jveu jvx jve jveut', 'je peux': 'jpeux jpeu', 'je suis': 'jsuis chui chuis jsui', 'je sais': 'jsais', 'je dois': 'jdois', 'je n’ai': 'jnai', 'j’ai': 'jai g', 'j’aimerais': 'jaimerai jaimerais', 'c’est': 'cest sest', 'qu’est-ce que': 'kesk keske kesque', 'est-ce que': 'eske esk',
   beaucoup: 'bcp bocou boku', toujours: 'tjrs tjr tjs', maintenant: 'mtn mnt', aujourd: 'ojd', rendez: 'rdvz', problème: 'pb prblm', message: 'msg mssg', messages: 'msgs', petit: 'ptit pti', petite: 'ptite', quelque: 'kelke', quelqu: 'kelk', chose: 'choz', faire: 'fr fer fere', comment: 'cmt coman komen koman coment commen', combien: 'cbien kombien', vraiment: 'vrmt', donc: 'dc', 'peux-tu': 'peutu', nouveau: 'nvo', nouvelle: 'nvl', besoin: 'bsn bezoin', photos: 'fotos', photo: 'foto',
 }).flatMap(([bon, l]) => l.split(' ').map(x => [nu(x), bon])));
+
+// Trouvés tels quels sur le web, donc dans la liste des mots protégés, alors que ce sont des apostrophes oubliées.
+const COLLES = new Set('dargent dautres dautre dabord daccord dailleurs davoir daller daction damour dhistoire deau lordi lhomme lannee lequipe lheure largent lamour lecole lenfant lancien langlais laffaire lassociation limpression linstant lunion larrivee letat leau lartiste lempereur lami javais jetais jespere jadore jallais nimporte quon quil quils lordre'.split(' '));
 
 let L = null;
 function charger() {
@@ -42,6 +45,9 @@ export function corriger(mot) {
 }
 function chercher(n) {
   const { rang, ecrit, parTaille, parSon, leo, existe, noms } = charger();
+  // L'apostrophe oubliée : « daide », « lordi », « quil », « jarrive ». Les vrais mots (« laver », « dinde ») restent.
+  const colle = /^(qu|[dljmtsn])([aeiouyh].+)$/.exec(n), reste = colle ? rang.get(colle[2]) ?? Infinity : Infinity;
+  if (COLLES.has(n) || !rang.has(n) && !existe.has(n) && colle?.[2].length > 2 && reste < 3000 && !noms.has(colle[2])) return `${colle[1]}’${ecrit.get(colle[2])}`;
   if (n.length < 4 || n.length > 22 || rang.has(n) || existe.has(n) || !/^[a-z]+$/.test(n) || !/[aeiouy]/.test(n)) return null;
   // « retestée », « cliqués » : un verbe connu, bien accordé, même s'il manque à la liste.
   const verbe = /^(.{3,}?)(?:e|ee|es|ees|ez|ons|ait|aient)$/.exec(n)?.[1]; if (verbe && [verbe, verbe.replace(/^re/, '')].some(v => v.length > 2 && (rang.has(v + 'er') || existe.has(v + 'er')))) return null;
