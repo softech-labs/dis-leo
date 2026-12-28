@@ -176,7 +176,7 @@ export async function brouillonRelance(p) {
   const t = await systeme.rediger(`Écris un message LinkedIn court (60 à 90 mots), en français, ${descriptionAuteur(moi)} à ${p.nom}${p.role ? `, ${p.role}` : ''}${p.entreprise ? ` chez ${p.entreprise}` : ''}.
 Contexte de l’échange : ${p.contexte || 'non précisé'}.
 Objectif : ${p.prochaineAction || 'relancer la conversation'}.
-Méthode : pas de vente directe ; une seule question précise qui l’aide à mesurer son problème, pour qu’il demande lui-même de l’aide. Ton humain, vouvoiement, pas de flatterie, aucun chiffre inventé. ${prenom ? `Signe « ${prenom} ».` : 'Ne signe pas : l’utilisateur ajoutera son nom.'}`, { repli: null });
+Méthode : pas de vente directe ; une seule question précise qui l’aide à mesurer son problème, pour qu’il demande lui-même de l’aide. Ton humain, vouvoiement, pas de flatterie, aucun chiffre inventé. ${prenom ? `Signe « ${prenom} ».` : 'Ne signe pas : l’utilisateur ajoutera son nom.'}`, { repli: null, prive: true });
   let msg = t?.trim();
   if (!msg) return gabaritRelance(p);
   // Un chiffre inventé dans un message à un vrai contact : on reprend le gabarit honnête.

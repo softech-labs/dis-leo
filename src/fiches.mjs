@@ -26,6 +26,9 @@ export const FICHES = {
   kimi: { icone: '🌙', image: 'Kimi, de Moonshot : le spécialiste des très longues tâches (lire un gros projet entier, coder pendant des heures).',
     usages: ['📚 Lire et comprendre un projet entier', '🤖 Les longues tâches de code « agent »'],
     attention: 'C’est le plus cher de la liste : environ 500 questions pour 5 $.' },
+  freellmapi: { icone: '🧺', image: 'Un panier qui réunit les cadeaux de beaucoup d’IA : chacune offre un peu chaque jour, et quand l’une a fini, la suivante prend sa place. C’est une application à installer sur ton PC.',
+    usages: ['💻 Continuer à coder quand Claude Code a atteint sa limite', '🔀 Une seule clé pour plusieurs IA gratuites', '🛟 Une roue de secours de plus quand mes autres cerveaux sont épuisés'],
+    attention: 'Ces IA sont en ligne : elles lisent ce que tu leur montres. Je ne leur donne jamais tes documents. Toi non plus : ni mot de passe, ni code d’un client. Un seul compte par service.' },
 };
 
 const nb = n => new Intl.NumberFormat('fr-FR').format(n).replace(/[\u202f\u00a0]/g, ' ');

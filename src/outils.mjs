@@ -118,7 +118,7 @@ async function chercher({ motif, chemin = '.', max = 40 }) {
 
 async function redigerLocal({ consigne }) {
   if (config().ia.fournisseur === 'aucune') return 'IA locale non configurée. Mets "ia": {"fournisseur": "ollama", "modele": "qwen3:4b"} dans config.json.';
-  return rediger(consigne, { repli: 'L’IA locale ne répond pas (Ollama est-il lancé ?).' });
+  return rediger(consigne, { prive: true, repli: 'L’IA locale ne répond pas (Ollama est-il lancé ?).' });
 }
 
 // ---------- Outils d'action : toujours une carte + ton oui ----------

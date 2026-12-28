@@ -28,6 +28,10 @@ test('lireEtat : pas installé, pas connecté, crédit, délai', () => {
   assert.match(lireEtat(VERSION, { ok: false, sortie: '\n(temps dépassé)' }).detail, /60 s/);
 });
 
+test('lireEtat : limite atteinte = on propose de continuer gratuitement, pas « pas connecté »', () => {
+  assert.match(lireEtat(VERSION, { ok: false, sortie: 'You\'ve hit your session limit · resets 3:45pm' }).detail, /atteint sa limite.*continue gratuitement/);
+});
+
 test('lireEtat : une autre erreur est montrée telle quelle, pas « Pas connecté »', () => {
   const e = lireEtat(VERSION, { ok: false, sortie: 'API Error: model not found\nstack...' });
   assert.equal(e.connecte, false);

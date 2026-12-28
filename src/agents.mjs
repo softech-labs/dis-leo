@@ -344,6 +344,7 @@ function gardeFou(m, rediger) {
     // en tirerait pourrait repartir en ligne à l'étape suivante, à la relecture ou dans le livrable.
     const o = { ...options, memoire: m.envoi === 'local' && options.memoire !== false ? 'local' : false };
     if (surPC) o.enLigne = false;
+    if (detecter(verifier).length) o.prive = true; // même avec ton oui, FreeLLMAPI ne reçoit rien de personnel
     const r = await rediger(consigne, o);
     if (r == null && surPC && etape) bloquer(etape, verifier);
     return r;

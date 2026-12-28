@@ -8,7 +8,7 @@ import { sansPensee } from './flux.mjs';
 
 const BUGS = /\b(undefined|NaN|null|\[object Object\])\b/;
 const TROUS = /\[(nom|prénom|prenom|entreprise|date|poste|ville|xxx|à compléter|a completer|insérer|inserer)[^\]]*\]|\bXXX+\b|\bTODO\b|\{\{[^}]+\}\}|<[A-Z_]{3,}>/i;
-const SECRET = /\b(sk-[\w-]{12,}|gsk_[\w]{12,}|nvapi-[\w-]{12,})\b/;
+const SECRET = /\b(sk-[\w-]{12,}|gsk_[\w]{12,}|nvapi-[\w-]{12,}|freellmapi-[\w-]{16,})\b/;
 const ANGLAIS = /\b(the|and|you|your|with|this|that|have|will|please|thanks)\b/gi;
 const FRANCAIS = /\b(le|la|les|de|des|et|tu|ton|ta|pour|avec|est|une|un|je|vous)\b/gi;
 

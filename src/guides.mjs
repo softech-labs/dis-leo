@@ -3,6 +3,7 @@
 // Si l'utilisateur colle autre chose, Léo lui explique gentiment ce que c'est et ce qu'il faut à la place.
 import { lireJson, ecrireJson } from './store.mjs';
 import { fournisseur } from './ia.mjs';
+import { MAGASIN, TELECHARGER } from './passerelle.mjs';
 import { FICHES, illustrationFiche, dureeSolde, nb } from './fiches.mjs';
 
 // Le guide « cerveau » s'adapte au service choisi : mêmes étapes, bons liens, bonnes explications.
@@ -23,7 +24,23 @@ const RECHARGE = {
 };
 const PAGE_SOLDE = { deepseek: 'https://platform.deepseek.com/top_up', kimi: 'https://platform.moonshot.ai/console/pay' };
 
+// FreeLLMAPI n'est pas un site mais une application : l'installer, y mettre des clés gratuites, puis me donner la sienne.
+const guidePasserelle = () => ({
+  titre: 'Brancher FreeLLMAPI à Léo',
+  fin: 'Bravo ! FreeLLMAPI est branché. Pour coder avec : écris « travaille avec Claude ». Quand Claude atteint sa limite, les IA gratuites prennent le relais.',
+  etapes: [
+    { illustration: 'cerveau-role', donnees: illustrationFiche('freellmapi'), texte: `${FICHES.freellmapi.image}\n\nCe qu’il faut savoir : ${FICHES.freellmapi.attention}`, suite: 'Compris, on le branche' },
+    { texte: 'Installe l’application FreeLLMAPI : ouvre le Microsoft Store avec le bouton, clique sur « Installer », puis ouvre-la. C’est gratuit, et c’est toi qui acceptes leurs conditions.', bouton: { label: 'Ouvrir le Microsoft Store', url: MAGASIN }, verifier: 'L’application FreeLLMAPI est ouverte ?', aide: `Si le Store ne veut pas l’installer, prends le fichier « FreeLLMAPI-Setup » sur cette page, puis double-clique dessus : ${TELECHARGER}` },
+    { texte: 'Donne-lui au moins une IA gratuite. Dans FreeLLMAPI, ouvre la page « Clés » (« Keys ») :\n① choisis un service, par exemple Groq ;\n② suis son lien pour créer ta clé gratuite, puis colle-la.\nPlus tu en ajoutes, plus tu travailles longtemps. Un seul compte par service : c’est leur règle.', bouton: { label: 'Créer une clé Groq (gratuit)', url: fournisseur('groq').pageCle }, verifier: 'Tu vois au moins une clé qui marche dans FreeLLMAPI ?', aide: 'Tu as déjà une clé OpenRouter, NVIDIA ou Groq pour moi ? Tu peux coller la même dans FreeLLMAPI. Évite Cohere : ses règles interdisent l’usage personnel.' },
+    { illustration: 'coller', texte: 'Dernière étape. En bas à droite de l’écran, près de l’heure, clique sur l’icône de FreeLLMAPI, puis sur « Copier la clé » : elle commence par freellmapi-. Clique ensuite ici sur « Coller ma clé ». Je l’essaie, et je la garde seulement sur ton PC.', attend: 'cle' },
+  ],
+  erreurs: [
+    { re: /^\s*(sk-|gsk_|nvapi-|AIza)[\w-]{10,}\s*$/, texte: 'Cette clé-là se colle dans FreeLLMAPI, page « Clés ». Moi, il me faut celle de FreeLLMAPI : elle commence par freellmapi-.' },
+    { re: /freellmapi-[\w-]*[.…*•]{3,}/, texte: 'Tu as copié la clé cachée (avec des points). Dans FreeLLMAPI, utilise le bouton « Copier la clé ».' },
+  ],
+});
 export function guideCerveau(id = 'openrouter') {
+  if (id === 'freellmapi') return guidePasserelle();
   const f = fournisseur(id) || fournisseur('openrouter');
   const payant = /payant/.test(f.prix);
   return {

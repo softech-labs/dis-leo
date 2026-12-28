@@ -181,9 +181,9 @@ export function tarifAbonnement(a, m) {
 }
 
 // L'avis de Léo sur la qualité des réponses (sur 10), pour départager. À revoir quand les modèles changent.
-export const QUALITE = { nvidia: 9, openrouter: 8, groq: 6.5, deepseek: 9, zai: 8, qwen: 8, kimi: 9.5 };
+export const QUALITE = { nvidia: 9, openrouter: 8, groq: 6.5, freellmapi: 6, deepseek: 9, zai: 8, qwen: 8, kimi: 9.5 };
 const RAISON = {
-  gratuit: { nvidia: 'les cerveaux les plus forts sans payer (Nemotron, DeepSeek, Kimi, GLM)', openrouter: 'un seul compte, beaucoup de cerveaux gratuits', groq: 'le plus rapide, beaucoup de questions par jour' },
+  gratuit: { nvidia: 'les cerveaux les plus forts sans payer (Nemotron, DeepSeek, Kimi, GLM)', openrouter: 'un seul compte, beaucoup de cerveaux gratuits', groq: 'le plus rapide, beaucoup de questions par jour', freellmapi: 'réunit beaucoup d’IA gratuites' },
   pasCher: { deepseek: 'très bon et fiable, des milliers de questions pour 5 $', zai: 'le plus de questions pour 5 $, bon en code', qwen: 'bon en français, 90 jours offerts', kimi: 'le plus fort pour les longues tâches' },
 };
 // Meilleur choix gratuit : la meilleure qualité sans payer. Pas cher : qualité × nombre de questions pour 5 $.

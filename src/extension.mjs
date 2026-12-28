@@ -35,7 +35,7 @@ export async function regarder({ url, titre, texte, selection }) {
 Page : ${String(titre).slice(0, 200)} (${String(url).slice(0, 300)})
 ${selection ? 'Passage sélectionné' : 'Contenu'} : ${extrait}
 
-En français simple : 1) dis en 2 phrases ce que c’est ; 2) propose 1 à 3 actions concrètes que tu peux préparer pour lui (brouillon de réponse, rappel, résumé à garder…). Court.`, { repli: null });
+En français simple : 1) dis en 2 phrases ce que c’est ; 2) propose 1 à 3 actions concrètes que tu peux préparer pour lui (brouillon de réponse, rappel, résumé à garder…). Court.`, { repli: null, prive: true });
   if (t) { const l = lireJson('pages-vues.json', []); l.unshift({ url: String(url).slice(0, 500), titre: String(titre).slice(0, 200), resume: t.slice(0, 1500), quand: new Date().toISOString() }); ecrireJson('pages-vues.json', l.slice(0, 10)); }
   return { texte: t || 'Je n’ai pas de cerveau branché pour lire cette page. Branche-en un sur mon tableau (« branche un cerveau »).' };
 }
@@ -124,7 +124,7 @@ ${siteProtege(page.url) ? '- Ce site est PROTÉGÉ (LinkedIn ou ses liens lnkd.i
 - "retenir" : 0 à 3 phrases courtes à garder en mémoire pour lui (offre intéressante + date limite, contact, étape apprise). Rien de sensible (santé, argent personnel, papiers).
 - Sers-toi de ce que tu as retenu avant pour faire des liens utiles (« ça ressemble à l’offre vue mardi »).
 - 5 actions maximum. "fini": true quand l’objectif est atteint ou qu’il ne reste que des actions pour l’utilisateur.`;
-  const brut = await rediger(consigne, { repli: null });
+  const brut = await rediger(consigne, { repli: null, prive: true });
   let p = lireJsonIA(brut);
   if (!p) {
     const titres = elements.filter(e => /^h[12]$/.test(e.role)).slice(0, 4).map(e => e.texte).join(' · ');

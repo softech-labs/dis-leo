@@ -1,0 +1,43 @@
+# Essai réel du relais « leo coder » : un vrai Windows, le vrai Claude Code dans une vraie fenêtre, une fausse limite et un faux FreeLLMAPI.
+# Aucun compte, aucune clé, aucun secret. Lancé à la main, ou par un envoi sur une branche de travail du relais.
+name: Essai relais
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/freellmapi-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essai-relais-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  relais:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Installer Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: De Claude à l'équipe gratuite
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node scripts/essai-relais.mjs --aller
+      - name: De l'équipe gratuite à Claude
+        if: always()
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          node scripts/essai-relais.mjs
+      - name: Les tests du relais et de FreeLLMAPI
+        if: always()
+        run: node --test test/relais.test.mjs test/freellmapi.test.mjs

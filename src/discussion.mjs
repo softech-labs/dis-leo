@@ -600,7 +600,7 @@ async function brancherSearxng(adresse) {
   return { texte: `C’est branché : je cherche maintenant avec ton SearXNG (${base}). S’il ne répond pas, je reprends les moteurs gratuits.`, humeur: 'joie' };
 }
 // Une clé d'IA, telle que Léo la reconnaît plus bas pour la brancher.
-const CLE_IA = String.raw`(?<![\w-])(?:nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w-]{8,})(?![\w-])`;
+const CLE_IA = String.raw`(?<![\w-])(?:freellmapi-[\w-]{20,}|nvapi-[\w-]{20,}|sk-or-[\w-]{20,}|gsk_\w{20,}|sk-[\w-]{20,}|[a-f0-9]{32}\.[\w-]{8,})(?![\w-])`;
 const CLE_OU_LIEN = new RegExp(String.raw`(${CLE_IA}|https:\/\/mcp\.zapier\.com\/api\/v1\/connect\?token=[\w.-]{10,})`, 'gi');
 const MEMOIRE = 'deja-dit.json', FENETRE = 6 * 3600e3;
 // sansCartes : pour un appel qui n'affiche pas les cartes. Pas de « oui / non » aux cartes,
@@ -956,6 +956,8 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
         ? `C’est fait : ${l.nom} · ${l.modele} passe en premier. Il est gratuit et ta discussion reste sur ton PC.${secours.length ? ` S’il est éteint ou ne répond pas, je passe à ${[...new Set(secours)].join(' puis ')}.` : ''}`
         : `C’est noté : ton cerveau sur le PC passera en premier. Il n’est pas allumé en ce moment${secours.length ? `, donc j’utilise ${secours[0]} en attendant` : ''}. Dis « démarre Ollama » pour l’allumer.`, humeur: 'joie' };
     }
+    // « Travaille avec Claude », « continue gratuitement » : Claude Code dans une fenêtre, avec le relais des IA gratuites (relais.mjs).
+    { const Re = await import('./relais.mjs'); if (Re.RE_RELAIS.test(t)) return Re.repondre(t, { sansCartes }); }
     const cx = /^(connecte|lance|ouvre|d[ée]marre|configure|branche)\s+(claude(?: code)?|codex|gemini(?: cli)?|ollama)\b/i.exec(t);
     if (cx) {
       const V = await import('./verif.mjs'); const q = /claude/i.test(cx[2]) ? 'claude' : /codex/i.test(cx[2]) ? 'codex' : /gemini/i.test(cx[2]) ? 'gemini' : 'ollama';
@@ -992,7 +994,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
   if (cle) {
     const g = guides.enCours();
     const id = (g?.fournisseur) || (/^nvapi-/i.test(cle) || /nvidia/i.test(brut) ? 'nvidia' : /openrouter/i.test(brut) ? 'openrouter' : /groq/i.test(brut) ? 'groq' : /deepseek/i.test(brut) ? 'deepseek' : /kimi|moonshot/i.test(brut) ? 'kimi' : /z\.?ai|glm|zhipu/i.test(brut) ? 'zai' : /qwen|dashscope|alibaba/i.test(brut) ? 'qwen' : undefined);
-    try { const r = await enregistrerCle(cle, id); const suite = guides.enCours()?.id === 'cerveau' ? (guides.enCours().suivants || []) : []; if (guides.enCours()?.id === 'cerveau') guides.arreter(); const prochain = suite.length ? guides.commencer('cerveau', suite[0], { suivants: suite.slice(1) }) : null; const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${r.sature ? `Ta clé ${r.fournisseur.nom} est bonne et je l’ai gardée. Le service est juste saturé en ce moment : je m’en servirai dès qu’il se libère, et en attendant j’utilise tes autres cerveaux.` : `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}.`} Ta clé reste sur ton PC.${prochain ? `\n\nOn enchaîne avec le suivant.\n\n${guides.formuler(prochain)}` : ''}`, guide: prochain || undefined, humeur: 'joie' }; }
+    try { const r = await enregistrerCle(cle, id); const suite = guides.enCours()?.id === 'cerveau' ? (guides.enCours().suivants || []) : []; if (guides.enCours()?.id === 'cerveau') guides.arreter(); const prochain = suite.length ? guides.commencer('cerveau', suite[0], { suivants: suite.slice(1) }) : null; if (r.message) return { texte: `${r.message}${prochain ? `\n\nOn enchaîne avec le suivant.\n\n${guides.formuler(prochain)}` : ''}`, guide: prochain || undefined, choix: prochain ? undefined : ['Travaille avec Claude'], humeur: 'joie' }; const essai = await rediger('Dis bonjour en une phrase courte et chaleureuse, en français, à ton utilisateur qui vient de te brancher. Signe Léo.', { repli: null }); return { texte: `${r.sature ? `Ta clé ${r.fournisseur.nom} est bonne et je l’ai gardée. Le service est juste saturé en ce moment : je m’en servirai dès qu’il se libère, et en attendant j’utilise tes autres cerveaux.` : `${essai ? `Mon cerveau marche ! Il dit : « ${essai.slice(0, 200)} »\n\n` : ''}C’est branché : j’utilise maintenant ${r.modele} chez ${r.fournisseur.nom}.`} Ta clé reste sur ton PC.${prochain ? `\n\nOn enchaîne avec le suivant.\n\n${guides.formuler(prochain)}` : ''}`, guide: prochain || undefined, humeur: 'joie' }; }
     catch (e) { return { texte: e.message, humeur: 'desole', ...(e.bouton ? { bouton: e.bouton, illustration: e.solde ? 'solde' : undefined } : {}) }; }
   }
   // ---------- Séance 28 : le cerveau décide d'abord ----------
