@@ -1,4 +1,4 @@
-// Le moteur de dessin des animations de Léo (séance « Montre-moi en animation »).
+// Le moteur de dessin des animations de Léo (séance « Explication animée détaillée »).
 // Une troupe fixe, dessinée ici trait par trait : Léo le lion (crinière de nuages) explique, Robi le robot joue l'IA,
 // Sam pose les questions. Tout est calculé à partir du temps : dessiner(ctx, L, H, t, …) donne toujours la même image pour
 // le même instant. La même fonction sert donc à jouer dans la discussion, dans la page autonome et à fabriquer la vidéo.
@@ -274,7 +274,7 @@
     c.font = `600 ${st.t}px ${POLICE}`; c.textBaseline = 'alphabetic'; const total = st.l.join(' ').length, lu = borne((t - p.voix) / p.parole) * total + 1; let n = 0;
     st.l.forEach((lig, k2) => { let x = xB + 32; const y = yB + (haut ? 31 : 17) + hL * k2 + st.t, e = c.measureText(' ').width; for (const m of lig.split(' ')) { c.fillStyle = n <= lu && t >= p.voix ? C.encre : '#98a29c'; c.fillText(m, x, y); x += c.measureText(m).width + e; n += m.length + 1; } });
     pastille(c, NOMS[s.qui], sens > 0 ? xB + decale : xB + lB - 24, yB - 17, haut ? 21 : 18, { leo: C.vert, robot: '#4a5753', humain: C.brique }[s.qui], '#fff', sens > 0 ? 'left' : 'right');
-    const so = s.fait && !s.modifie && sc.sources.find(x => x.n === s.fait.n); if (so) pastille(c, `Source ${so.n} · ${siteDe(so)}`.slice(0, 46), sens > 0 ? xB + lB - 24 : xB + 24, yB - 17, haut ? 21 : 17, C.vertP, C.vertF, sens > 0 ? 'right' : 'left');
+    const so = s.fait && !s.modifie && sc.sources.find(x => x.n === s.fait.n); if (so) pastille(c, `${s.dit ? 'D’après' : 'Source'} ${so.n} · ${siteDe(so)}`.slice(0, 46), sens > 0 ? xB + lB - 24 : xB + 24, yB - 17, haut ? 21 : 17, C.vertP, C.vertF, sens > 0 ? 'right' : 'left');
     c.restore(); return yB;
   }
 

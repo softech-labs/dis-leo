@@ -164,6 +164,7 @@ const lisse = t => pareil(t).replace(/[^a-z\d%€$£°−]+/g, ' ').trim();
 export function fidele(phrase, fait, contexte = '') {
   if (!String(phrase || '').trim() || !String(fait || '').trim()) return 'vide';
   [phrase, fait] = [phrase, fait].map(t => String(t).replace(/(?<!\p{L})CO[2₂](?![\p{L}\d])/gu, 'gaz carbonique')); // un sigle, pas un nom propre ni un nombre
+  [phrase, fait] = [phrase, fait].map(t => t.replace(/,?\s*(?:qui |et )?(?:ne présente(?:nt)?|n[’']offre(?:nt)?|ne pose(?:nt)?|n[’']ont|n[’']a) aucun (danger|risque)/giu, ' sans $1').replace(/,\s*(?=sans (?:danger|risque))/giu, ' ')); // « qui ne présente aucun danger » = « sans danger »
   const p = pareil(phrase), f = pareil(fait); if (lisse(phrase) === lisse(fait)) return null;
   const a = tousNombres(f), n = tousNombres(p); if ([...n].some(x => !a.has(x))) return 'nombre';
   const b = motsNombres(f); if ([...motsNombres(p)].some(x => !b.has(x))) return 'nombre';

@@ -137,8 +137,10 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 Sous une réponse avec des sources, clique sur **Explication animée détaillée**. Tu peux aussi demander : « fais-moi une animation sur la photosynthèse ». Léo cherche alors les faits d'abord.
 
+L'animation montre la chose elle-même : le virus qui entre, le vaccin et ce qu'il apporte, la réaction du corps ; le magma qui monte ; les prix qui grimpent. Elle ne démarre que si tu cliques ou si tu la demandes.
+
 1. **Il cherche les étapes, puis écrit un scénario** de 3 à 10 scènes : les faits de la réponse, complétés par des phrases exactes de Vikidia et de Wikipédia (textes sous licence CC BY-SA, toujours cités). Pour chaque phrase, Léo choisit ce qu'il faut dessiner : le virus entre, les anticorps se collent dessus… Dans le doute, il montre l'objet sans inventer de geste. Avec un document privé, rien n'est cherché sur le web. Sam pose la question, Léo explique, Robi le robot joue l'IA. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic si elle te va.
-2. **Tu décides.** Change une phrase, un geste, un lieu ou un objet, déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
+2. **Tu décides.** Change une phrase (le dessin suit), déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
 3. **Ça se joue dans la discussion**, en écran large ou en format téléphone. À la fin, les sources s'affichent.
 4. **« Faire la vidéo »** fabrique un fichier vidéo dans Vidéos › Léo Studio. C'est ton navigateur (Edge ou Chrome conseillé) qui le fait : aucun logiciel à ajouter.
 

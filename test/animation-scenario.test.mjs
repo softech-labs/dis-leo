@@ -1,4 +1,4 @@
-// « Montre-moi en animation » : le scénario (faits sourcés, filet sans cerveau, relecture), le rangement, les routes, la discussion.
+// « Explication animée détaillée » : le scénario (faits sourcés, filet sans cerveau, relecture), le rangement, les routes, la discussion.
 // Aucun réseau, aucun vrai cerveau : moteurs, pages et Ollama sont simulés. Les faits et les sites sont inventés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

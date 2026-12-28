@@ -6,7 +6,7 @@
 //   Chaque fait ajouté est au format de faitsDe (scenario.mjs), avec rang (sa place), etape (celle du gabarit, s'il y en a une), role
 //   ('retenir' : la dernière scène) et reserve (une autre phrase pour la même étape : elle sert à « Une autre version »).
 import { analyser, pronomPerdu } from './metteur.mjs';
-import { trouver, lisse, forme } from './lexique.mjs';
+import { trouver, lisse, forme, rares } from './lexique.mjs';
 import { gabaritDe, soutient } from './gabarits.mjs';
 import { phrases, propre, semblable, majuscule, questionPropre, PAS_UN_FAIT } from './scenario.mjs';
 import { masquer } from '../memoire.mjs';
@@ -103,7 +103,7 @@ const SAVANT = /(?<!\p{L})\p{L}{13,}(?!\p{L})/gu, NOM_PROPRE = /(?<=[\p{Ll},]\s)
 export function note(c, titre) {
   const t = c.texte.replace(/[[\]]/g, ''), n = t.length, a = analyser(t, { contexte: titre });
   return (a.gestes.length ? 3 : 0) + (a.choses.length ? 1 : 0) + (SECTIONS_OUI.test(c.section || '') ? 1.5 : c.intro ? 1 : 0) + (c.site === 'fr.vikidia.org' ? 2 : 0) + (n >= 40 && n <= 130 ? 1 : n > 150 ? -1 : 0) + (clesDe(titre).some(k => lisse(t).includes(k.slice(0, 6))) ? 1 : 0)
-    - (t.match(SAVANT) || []).filter(m => !trouver(m).length).length * 1.2 - (t.match(NOM_PROPRE) || []).filter(m => !CONNUS.test(m)).length * 1.2 - (/(?<!\d)1\d{3}(?!\d)|(?<!\d)20\d\d(?!\d)|siecle/.test(lisse(t)) ? 2 : 0) - (/[(;:]/.test(t) ? 1 : 0) - (/(?<!\p{L})(?:par exemple|notamment|appel[ée]e?s?|nomm[ée]e?s?)(?!\p{L})/iu.test(t) ? .5 : 0);
+    - (t.match(SAVANT) || []).filter(m => !trouver(m).length).length * 1.2 - Math.min(3, rares(t).length) * .8 - (/(?<!\p{L})(?:cet|cette|ces|ce) (?!qui|que|qu[’']|sont|n[’'])\p{L}/iu.test(t) ? 2.5 : 0) - (t.match(NOM_PROPRE) || []).filter(m => !CONNUS.test(m)).length * 1.2 - (/(?<!\d)1\d{3}(?!\d)|(?<!\d)20\d\d(?!\d)|siecle/.test(lisse(t)) ? 2 : 0) - (/[(;:]/.test(t) ? 1 : 0) - (/(?<!\p{L})(?:par exemple|notamment|appel[ée]e?s?|nomm[ée]e?s?)(?!\p{L})/iu.test(t) ? .5 : 0);
 }
 const DEFINITION = /^(?:un|une|le|la|les|l[’']|des)\s?[^,.;]{2,40}? (?:est|sont|désigne|correspond à|consiste) /iu;
 const cle = t => lisse(t).replace(/[^a-z0-9]+/g, ' ').trim();

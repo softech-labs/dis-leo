@@ -6,6 +6,7 @@
 // - connu(dessin)                : ce dessin existe-t-il ? (MAISON et les dessins libres)
 import { readFileSync } from 'node:fs';
 import { plat } from '../validite.mjs';
+import { rangDuMot } from '../orthographe/orthographe.mjs';
 
 const LIBRES = JSON.parse(readFileSync(new URL('./dessins-fr.json', import.meta.url), 'utf8')).dessins;
 export const MAISON = 'virus virus-affaibli morceau-de-virus bacterie anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire corps eau dioxyde oxygene sucre atome magma bulles roche etiquette-prix panier trou-noir rayon neurone onde chaleur foule vapeur coeur piston electron estomac eolienne'.split(' ');
@@ -429,4 +430,16 @@ const LIEUX = [
 export function mondeDe(texte, sujet = '') {
   const t = lisse(texte), s = lisse(sujet), k = LIEUX.map(([re, m], i) => ({ m, i, p: (t.match(new RegExp(re.source, 'g')) || []).length * 2 + (re.test(s) ? 1.5 : 0) })).filter(x => x.p).sort((a, b) => b.p - a.p || a.i - b.i);
   return k[0]?.m || 'neutre';
+}
+
+// ---------- Facile à écouter ? ----------
+// Les mots qu'on n'entend pas tous les jours. rares : ni courants, ni dessinables (« lithosphère », « tuf ») : aucune image ne les explique.
+const PEU_COURANTS = t => (String(t).match(/(?<![\p{L}’'-])\p{Ll}{4,}(?!\p{L})/gu) || []).filter(m => rangDuMot(m) > 12_000);
+export const rares = t => PEU_COURANTS(t).filter(m => !trouver(m).length);
+// Une phrase dure à suivre à l'oreille : un mot savant, trop longue, ou qui renvoie à une phrase qu'on n'a pas entendue (« ce magma… »).
+// Les mots que l'animation montre et nomme (« anticorps », « globules », « magma »…) ne comptent pas.
+const APPRIS = /^(?:anticorps|globules?|magma|volcans?|vaccins?|microbes?|electrons?|planetes?|graines?|racines?|pollen|germes?|vapeurs?|nuages?|gouttes?|poumons?|estomac|intestins?|respirons?|respirer?|oxygene|carbone|carbonique|galaxies?|gravite|marees?|piston|bulletins?|urne|serveurs?|cables?|inflation|glaciers?|feuilles?|fleurs?|fond(?:ent|ue?s?)|refroidit?)$/;
+export function dure(t) {
+  const x = String(t), savants = PEU_COURANTS(x).filter(m => !APPRIS.test(lisse(m))).length; if (/\d/.test(x)) return savants > 1 || x.length > 150; // un nombre se perdrait : on y touche moins
+  return savants > 0 || x.length > 110 || /^(?:ce|cet|cette|ces)\s(?!qui|que|sont)/iu.test(x);
 }

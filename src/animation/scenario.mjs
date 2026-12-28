@@ -19,6 +19,7 @@ import { etape, signalEnCours, estArret, verifierArret } from '../flux.mjs';
 import { fidele, pareil, bornes } from './fidele.mjs';
 import { mettreEnScene, tableauSur, prudent, analyser, VERBES } from './metteur.mjs';
 import { trouver, lisse } from './lexique.mjs';
+import { motConnu } from '../orthographe/orthographe.mjs';
 
 export { fidele };
 export const QUI = ['leo', 'robot', 'humain'], TROUPE = { leo: 'Léo', robot: 'Robi', humain: 'Sam' };
@@ -419,6 +420,8 @@ async function demanderGestes(scenes, { prive, rediger, cerveau, noter, debut })
   return out;
 }
 export const HESITE = ['ajout', 'nuance'];
+// « … pour érupter » : un petit cerveau invente parfois un mot. Ni le français ni le fait ne le connaissent : la phrase est refusée.
+export const invente = (phrase, fait) => [...String(phrase).matchAll(/(?<![\p{L}\d’'-])\p{Ll}{5,}(?![\p{L}\d])/gu)].some(([m]) => !motConnu(m) && !lisse(fait).includes(lisse(m).slice(0, 6)));
 // → un scénario propre, toujours (sansCerveau si le cerveau n'a rien donné). null : aucun fait. noter(raison, phrase) : ce qui a été refusé.
 export async function ecrireScenario({ question = '', sujet = '', faits = [], sources = sourcesDe(faits), rediger = null, prive = false, format = 'large', variante = 0, delaiMs = 0, noter = () => {} } = {}) {
   const base = sansCerveau({ question, sujet, faits, sources, prive, format, variante }); if (!base) return null;
@@ -435,7 +438,7 @@ export async function ecrireScenario({ question = '', sujet = '', faits = [], so
   // fait n'a pas) ou « nuance » (un « environ », un « surtout » perdu), ses nombres, ses noms et son sens sont bons : elle reste proposée à
   // côté, avec ce reproche, et c'est toi qui la prends ou non.
   const sur = (phrase, f) => {
-    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : fidele(p, f.texte);
+    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : fidele(p, f.texte) || (invente(p, f.texte) ? 'mot inventé' : null);
     if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: HESITE.includes(faux) ? majuscule(finir(p)) : '', hesite: faux };
   };
   // Une histoire garde toutes ses étapes, dans l'ordre : une phrase refusée ou oubliée est remplacée par le fait lui-même.
@@ -470,7 +473,7 @@ export function nettoyer(s) {
   const scenes = s.scenes.filter(x => x && typeof x === 'object' && texteSur(x.texte, TEXTE_MAX)).slice(0, SCENES_MAX).map((x, i) => {
     const fait = x.fait && ns.has(Number(x.fait.n)) && texteSur(x.fait.texte, 260) ? { n: Number(x.fait.n), texte: texteSur(x.fait.texte, 260) } : null, chiffre = texteSur(x.chiffre, 16), tableau = x.tableau ? tableauSur(x.tableau, { net: t => texteSur(t, 40) }) : null;
     return { qui: parmi(x.qui, QUI, 'leo'), action: parmi(x.action, ACTIONS, 'explique'), decor: parmi(x.decor, DECORS, 'classe'), objet: parmi(x.objet, OBJETS, 'rien'),
-      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(fait ? x.modifie === true : i > 0) ? { modifie: true } : fait && texteSur(x.simple, TEXTE_MAX) ? { simple: texteSur(x.simple, TEXTE_MAX), hesite: parmi(x.hesite, HESITE, 'ajout') } : {}, ...(tableau ? { tableau } : {}) };
+      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(fait ? x.modifie === true : i > 0) ? { modifie: true } : fait && x.dit === true ? { dit: true } : fait && texteSur(x.simple, TEXTE_MAX) ? { simple: texteSur(x.simple, TEXTE_MAX), hesite: parmi(x.hesite, HESITE, 'ajout') } : {}, ...(tableau ? { tableau } : {}) };
   });
   if (scenes.length < SCENES_MIN) throw new Error(`Il faut au moins ${SCENES_MIN} scènes.`);
   // Seulement les pages citées par ces scènes, dans l'ordre où elles arrivent, avec leur numéro d'origine.

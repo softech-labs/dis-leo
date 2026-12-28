@@ -43,7 +43,7 @@ const videoDe = v => (v?.chemin && existsSync(v.chemin) ? { chemin: v.chemin, no
 const sansSimple = s => ({ ...s, scenes: s.scenes.map(({ simple, hesite, ...x }) => x) }); // la phrase seulement proposée ne se voit ni ne s'entend
 export const marqueDe = s => createHash('sha256').update(JSON.stringify([s.titre, sansSimple(s).scenes, s.format])).digest('hex').slice(0, 24);
 // Les phrases écrites par Léo, gardées à part : quand tu en remets une, elle redevient la sienne, avec son titre et son chiffre.
-const origines = (s, avant = []) => [...s.scenes.map(({ texte, court, chiffre, fait, tableau }) => ({ texte, court, chiffre, fait: fait?.texte || '', ...(tableau ? { tableau } : {}) })), ...(Array.isArray(avant) ? avant : [])].slice(0, 60);
+const origines = (s, avant = []) => [...s.scenes.map(({ texte, court, chiffre, fait, tableau, dit }) => ({ texte, court, chiffre, ...(dit ? { dit } : {}), fait: fait?.texte || '', ...(tableau ? { tableau } : {}) })), ...(Array.isArray(avant) ? avant : [])].slice(0, 60);
 const memePhrase = (x, y) => String(x).replace(/\s+/g, ' ').trim() === String(y).replace(/\s+/g, ' ').trim();
 const origineDe = (a, texte, fait) => (Array.isArray(a.origines) ? a.origines : []).find(o => o && o.fait === (fait?.texte || '') && memePhrase(o.texte, texte)) || null;
 export const vue = a => ({ scenario: a.scenario, marque: marqueDe(a.scenario), artefact: a.artefact || null, video: videoDe(a.video) });
@@ -120,7 +120,7 @@ function changer(a, scene, p) {
   const o = origineDe(a, s.texte, s.fait), source = a.scenario.sources.find(x => x.n === s.fait?.n) || null;
   // La phrase a changé : le titre et le chiffre que tu n'as pas écrits toi-même suivent tes mots (ou reviennent, avec la phrase de Léo).
   if (s.texte !== scene.texte) {
-    delete s.simple; delete s.hesite; delete s.tableau; if (o?.tableau) s.tableau = o.tableau; else s.aDessiner = true; // l'image suit les mots (redessiner)
+    delete s.simple; delete s.hesite; delete s.dit; if (o?.dit) s.dit = true; delete s.tableau; if (o?.tableau) s.tableau = o.tableau; else s.aDessiner = true; // l'image suit les mots (redessiner)
     if (s.court === scene.court) s.court = o ? o.court : vaAvec(s.court, s.texte) ? s.court : titreDe(s.texte, source);
     if (s.chiffre === scene.chiffre) s.chiffre = o ? o.chiffre : s.fait ? Sc.chiffreDe(s.texte) : '';
   }
@@ -207,7 +207,7 @@ export function pageAutonome(scenario, { moteur, scenes } = {}) {
   const s = Sc.nettoyer(scenario), avecTableaux = s.scenes.some(x => x.tableau), decor = avecTableaux ? scenes ?? (moteur === undefined ? lireOu(PUBLIC('animation-scene.js'), '') : '') : '', dessins = decor ? dessinsUtiles(s) : {}; let js = moteur; if (js === undefined) { try { js = readFileSync(MOTEUR, 'utf8'); } catch { js = ''; } }
   const src = new Map(s.sources.map(x => [x.n, x])), lien = (y, t) => `<a href="${h(y.url)}" target="_blank" rel="noopener noreferrer">${h(t)}</a>`;
   // Sous chaque phrase, le fait lu, mot pour mot, avec sa page : on peut toujours comparer.
-  const scene = x => { const y = x.fait && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${x.modifie ? ' <i>(tes mots)</i>' : ''}${y ? `<br><small>Lu sur ${lien(y, y.site)} : « ${h(x.fait.texte)} »</small>` : ''}</li>`; };
+  const scene = x => { const y = x.fait && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${x.modifie ? ' <i>(tes mots)</i>' : x.dit ? ' <i>(expliqué simplement par Léo)</i>' : ''}${y ? `<br><small>Lu sur ${lien(y, y.site)} : « ${h(x.fait.texte)} »</small>` : ''}</li>`; };
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"><title>${h(s.titre)}</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#1d2620;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:${s.format === 'haut' ? '480px' : '1080px'};margin:0 auto;padding:12px}#dessin{min-height:40px}h1{font-size:20px;margin:6px 0 10px}details{margin:14px 0;background:#fff;border:1px solid #dfe4de;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600}a{color:#23683f}li{margin:0 0 8px}small{color:#55605a}</style></head>
