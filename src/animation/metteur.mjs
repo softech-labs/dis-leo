@@ -189,7 +189,7 @@ function gestesDe(f, { s, ap, passif, se, causatif, but }) {
     case 'objet': {
       if (passif) return parQui && s ? G(f.g, parQui, s) : s && f.g === 'detruit' ? G('disparait', s) : null;
       if (se || !s || !o || ap.trouble) return null;
-      if (f.g === 'mange' && s && !/^(?:trou-noir|lion|wolf|globule-blanc|person|child|man|cow|goat|ewe|rabbit|paw|bird|fish|corps|virus|bacterie|microbe|frog|chicken|whale|foule|baby|farmer|mouse|cat|bug)/.test(s.dessin)) return s && o ? G('entre', o, s) : null; // « la plante absorbe l'eau » : elle entre
+      if (f.g === 'mange' && s && !/^(?:trou-noir|lion|wolf|globule-blanc|person|child|man|cow|goat|ewe|rabbit|paw|bird|fish|corps|virus|bacterie|microbe|frog|chicken|whale|foule|baby|farmer|mouse|cat|dog|bug|honeybee|horse|pig|monkey|bear|shark|snake|elephant|sauropod|t-rex|boy|girl|old|microbe|mosquito|butterfly|ant$|hamster|chipmunk)/.test(s.dessin)) return s && o ? G('entre', o, s) : null; // « la plante absorbe l'eau » : elle entre
       const l = G(f.g, s, o); return l && ap.objet[1] && ap.objet[1].dessin !== s.dessin ? [...l, ...(G(f.g, s, ap.objet[1]) || [])] : l;
     }
     case 'protege': { if (passif) return parQui && s ? G('protege', parQui, s) : null; if (!s) return null; if (o && !ap.trouble) return [...(G('protege', s, o) || []), ...(ap.comp.contre || ap.comp.de ? G('bloque', s, ap.comp.contre || ap.comp.de) || [] : [])]; return ap.comp.contre ? G('bloque', s, ap.comp.contre) : null; }

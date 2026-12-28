@@ -1,6 +1,7 @@
 // Les grands mécanismes, étape par étape : « le virus entre », « il se multiplie », « le vaccin apporte un virus affaibli »…
 // Un gabarit = un sujet, les pages d'encyclopédie à lire, et des étapes dans l'ordre (cause → étapes → effet). Une étape n'apparaît QUE si
 // une phrase lue la dit : ses mots (si) doivent tous y être, et une phrase négative ne compte pas (sauf nie: true, quand l'étape EST une négation).
+// avec / ensemble : quand une autre étape a été lue mais n'a pas eu de place (« les anticorps se fixent »), celle-ci la montre aussi.
 // affiche : l'image de la question (null : les mots de la question suffisent).
 // Une étape : { id, court (le titre), si: [regex sur un texte sans accent], sauf?, nie?, prio (1 à 3 : 3 se retire en premier), tableau }.
 // tableau s'écrit « monde | acteurs | gestes » : « corps | virus*3 Virus, corps Corps | entre virus corps; multiplie virus ». Une liste
@@ -15,7 +16,7 @@ export function tableauEcrit(t) {
   return { monde, acteurs: l.map(({ cle, ...a }) => a), gestes: gestes.split(';').map(g => { const [verbe, a, b, c] = g.trim().split(' '); return { verbe, a: id(a), ...(b ? { b: id(b) } : {}), ...(c ? { c: id(c) } : {}) }; }) };
 }
 // e(id, titre, 'mots | mots', tableau, { … })   les mots séparés par « & » doivent tous y être.
-const e = (id, court, si, tableau, o = {}) => ({ id, court, prio: 2, ...o, si: si.split(' & ').map(x => new RegExp(`(?<![a-z])(?:${x})`)), ...(o.sauf ? { sauf: new RegExp(`(?<![a-z])(?:${o.sauf})`) } : {}), versions: (Array.isArray(tableau) ? tableau : [tableau]).map(v => (Array.isArray(v) ? { re: new RegExp(v[0]), t: tableauEcrit(v[1]) } : { t: tableauEcrit(v) })) });
+const e = (id, court, si, tableau, o = {}) => ({ id, court, prio: 2, ...o, ...(o.ensemble ? { ensemble: tableauEcrit(o.ensemble) } : {}), si: si.split(' & ').map(x => new RegExp(`(?<![a-z])(?:${x})`)), ...(o.sauf ? { sauf: new RegExp(`(?<![a-z])(?:${o.sauf})`) } : {}), versions: (Array.isArray(tableau) ? tableau : [tableau]).map(v => (Array.isArray(v) ? { re: new RegExp(v[0]), t: tableauEcrit(v[1]) } : { t: tableauEcrit(v) })) });
 
 const MICROBE = 'virus|microbe|bacterie|pathogene|agent pathogene|agent infectieux|germe|antigene', GARDES = 'systeme immunitaire|globules? blancs?|lymphocyte|macrophage|defenses?|organisme|corps', BLANC = 'globule-blanc*3 Globules blancs';
 const IMMUNITE = {
@@ -31,7 +32,7 @@ const IMMUNITE = {
   memoire: e('memoire', 'Le corps s’en souvient', "memoire|souvien|se souvenir|memoris|retien", 'corps | cellule-memoire*2 Cellules mémoire, virus Virus | memorise cellule-memoire virus', { prio: 1, sauf: 'ordinateur' }),
   revient: e('retour', 'Le vrai microbe arrive : reconnu !', `veritable|vrai |revien|rencontr|a nouveau|nouvelle (?:infection|contamination)|contamination ulterieure|future infection|plus tard|prochaine fois|si le|si la|si un|une deuxieme fois & ${MICROBE}|infection|contamination|maladie & reconnu|reconnai|rapid|immediatement|pret|aussitot|vite`, 'corps | virus Vrai virus, corps Corps, cellule-memoire*2 Cellules mémoire | entre virus corps; reconnait cellule-memoire virus', { prio: 1 }),
   fixe: e('fixe', 'Les anticorps se collent au microbe', `anticorps|molecules & se fix|fixent|se coll|s'accroch|s'attach|se lient|neutralis|bloqu`, 'corps | anticorps*5 Anticorps, virus Virus | fixe anticorps virus; bloque anticorps virus', { prio: 2 }),
-  detruit: e('detruit', 'Le microbe est détruit', `${MICROBE}|corps etranger|intrus & detrui|elimin|tue|neutralis`, [['anticorps', 'corps | anticorps*5 Anticorps, virus Virus, globule-blanc Globule blanc | fixe anticorps virus; detruit globule-blanc virus'], 'corps | globule-blanc*2 Globules blancs, virus Virus | detruit globule-blanc virus'], { prio: 1, sauf: 'savon|antibiotique|alcool|estomac|chaleur|certains globules' }),
+  detruit: e('detruit', 'Le microbe est détruit', `${MICROBE}|corps etranger|intrus & detrui|elimin|tue|neutralis`, [['anticorps', 'corps | anticorps*5 Anticorps, virus Virus, globule-blanc Globule blanc | fixe anticorps virus; detruit globule-blanc virus'], 'corps | globule-blanc*2 Globules blancs, virus Virus | detruit globule-blanc virus'], { prio: 1, sauf: 'savon|antibiotique|alcool|estomac|chaleur|certains globules', avec: 'fixe', ensemble: 'corps | anticorps*5 Anticorps, virus Virus, globule-blanc Globule blanc | fixe anticorps virus; detruit globule-blanc virus' }),
 };
 
 export const GABARITS = [
@@ -106,8 +107,9 @@ export const GABARITS = [
   { id: 'saisons', affiche: tableauEcrit('espace | sun Soleil, globe-showing-europe-africa Terre | montre sun; montre globe-showing-europe-africa'), sujet: /saisons?(?![a-z])|(?<![a-z])ete(?![a-z]).*hiver|equinoxe|solstice/, monde: 'espace', pages: ['Saison', 'Terre'], etapes: [
     e('tourne', 'La Terre tourne autour du Soleil', "terre & tourne|revolution|fait le tour|orbite & soleil", 'espace | globe-showing-europe-africa Terre, sun Soleil | tourne globe-showing-europe-africa sun', { prio: 1, sauf: 'incline|penche|axe' }),
     e('axe', 'La Terre est penchée', "axe|terre & inclin|penche|oblique", 'espace | globe-showing-europe-africa Terre penchée, sun Soleil | montre globe-showing-europe-africa; tourne globe-showing-europe-africa sun', { prio: 1 }),
-    e('ete', 'C’est l’été : plus de soleil', "ete(?![a-z]) & soleil|chaud|rayons?|jours?|lumiere", 'espace | rayon*3 Rayons, globe-showing-europe-africa Terre | entre rayon globe-showing-europe-africa; chauffe globe-showing-europe-africa', { prio: 1, sauf: 'hiver|a ete|ont ete' }),
-    e('hiver', 'C’est l’hiver : moins de soleil', "hiver & soleil|froid|rayons?|jours?|lumiere", 'espace | rayon Rayons, globe-showing-europe-africa Terre | entre rayon globe-showing-europe-africa; refroidit globe-showing-europe-africa', { prio: 1 }),
+    // Pas la Terre entière : quand c'est l'été d'un côté, c'est l'hiver de l'autre.
+    e('ete', 'C’est l’été : plus de soleil', "ete(?![a-z]) & soleil|chaud|rayons?|jours?|lumiere", 'nature | sun Soleil, thermometer Température | montre sun; augmente thermometer', { prio: 1, sauf: 'hiver|a ete|ont ete' }),
+    e('hiver', 'C’est l’hiver : moins de soleil', "hiver & soleil|froid|rayons?|jours?|lumiere", 'nature | sun Soleil, thermometer Température | montre sun; diminue thermometer', { prio: 1 }),
     e('inverse', 'De l’autre côté, c’est l’inverse', "hemispheres? & inverse|oppose|sud|contraire", 'espace | globe-showing-europe-africa Terre, sun Soleil | montre globe-showing-europe-africa; montre sun', { prio: 2 })] },
   { id: 'eclipse', affiche: tableauEcrit('espace | sun Soleil, full-moon Lune, globe-showing-europe-africa Terre | montre sun; montre full-moon; montre globe-showing-europe-africa'), sujet: /eclipse/, monde: 'espace', pages: ['Éclipse', 'Éclipse solaire', 'Éclipse lunaire', 'Lune'], etapes: [
     e('lune', 'La Lune tourne autour de la Terre', "lune & tourne|orbite & terre", 'espace | full-moon Lune, globe-showing-europe-africa Terre | tourne full-moon globe-showing-europe-africa', { prio: 1 }),
@@ -226,5 +228,5 @@ const tableauPour = (etape, texte) => { const t = lisse(texte); return etape.ver
 export const etapesDites = (gab, texte) => [...gab.etapes, ...(gab.retenir ? [gab.retenir] : [])].filter(x => soutient(x, texte));
 // L'étape que montre cette phrase : la première dans l'ordre du mécanisme, sauf celles déjà montrées. null : aucune.
 export function etapeDe(gab, texte, faites = new Set(), dite = '') {
-  const l = etapesDites(gab, texte), x = l.find(y => y.id === dite) || l.find(y => !faites.has(y.id)); return x ? { ...x, tableau: tableauPour(x, texte) } : null;
+  const [voulue, plus] = dite.split('+'), l = etapesDites(gab, texte), x = l.find(y => y.id === voulue) || l.find(y => !faites.has(y.id)); return x ? { ...x, tableau: plus && x.id === voulue && x.avec === plus ? x.ensemble : tableauPour(x, texte) } : null;
 }

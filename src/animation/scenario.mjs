@@ -297,7 +297,7 @@ function sceneFin(f, premiere, grave) {
 const enHistoire = faits => faits.some(f => Number.isInteger(f?.rang));
 const aRetenir = faits => faits.find(f => f.role === 'retenir') || null;
 function choisir(faits, variante = 0, max = SCENES_MAX - 2) {
-  if (enHistoire(faits)) { const l = faits.filter(f => !f.reserve && f.role !== 'retenir'); return (variante % 2 ? l.map(f => faits.find(x => x.reserve && x.etape && x.etape === f.etape) || f) : l).slice(0, max); }
+  if (enHistoire(faits)) { const l = faits.filter(f => !f.reserve && f.role !== 'retenir'); return (variante % 2 ? l.map(f => faits.find(x => x.reserve && x.etape && x.etape === f.etape?.split('+')[0]) || f) : l).slice(0, max); }
   const l = variante && faits.length > 2 ? [faits[0], ...faits.slice(1).map((_, k, r) => r[(k + variante * 2) % r.length])] : [...faits], out = [], par = new Map();
   for (const tour of [2, 99]) for (const f of l) if (out.length < max && !out.includes(f) && (par.get(f.n) || 0) < tour && (!f.suite || out.at(-1)?.texte === f.suite || !faits.some(x => x.texte === f.suite))) { out.push(f); par.set(f.n, (par.get(f.n) || 0) + 1); }
   return out;

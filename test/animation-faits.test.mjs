@@ -17,10 +17,10 @@ const gestes = s => s.scenes.map(x => x.tableau?.gestes.map(g => `${g.verbe} ${[
 
 test('Le vaccin : le microbe entre, se multiplie, le vaccin, les défenses, les anticorps, la mémoire, le retour, la fin', async () => {
   const c = cas('vaccin'), l = await F.enrichir(c), h = histoire(l);
-  assert.deepEqual(h.map(f => f.etape), ['entree', 'multiplie', 'vaccin', 'reconnait', 'anticorps', 'memoire', 'retour', 'detruit']);
+  assert.deepEqual(h.map(f => f.etape), ['entree', 'multiplie', 'vaccin', 'reconnait', 'anticorps', 'memoire', 'retour', 'detruit+fixe']);
   assert.equal(l.find(f => f.role === 'retenir').texte, c.faits[0].texte, 'la réponse de Léo reste, à la fin');
   const g = gestes(Sc.sansCerveau({ ...c, faits: l })); assert.equal(g.length, 10);
-  for (const [i, x] of [[0, 'montre corps ; montre virus ; montre syringe'], [1, 'entre virus corps'], [2, 'attaque virus cellule ; multiplie virus'], [3, 'contient syringe virus-affaibli ; entre virus-affaibli corps'], [4, 'reconnait globule-blanc virus-affaibli'], [5, 'produit globule-blanc anticorps'], [6, 'memorise cellule-memoire virus'], [7, 'entre virus corps ; reconnait cellule-memoire virus'], [8, 'detruit globule-blanc virus'], [9, 'protege syringe corps']]) assert.equal(g[i], x, String(i + 1));
+  for (const [i, x] of [[0, 'montre corps ; montre virus ; montre syringe'], [1, 'entre virus corps'], [2, 'attaque virus cellule ; multiplie virus'], [3, 'contient syringe virus-affaibli ; entre virus-affaibli corps'], [4, 'reconnait globule-blanc virus-affaibli'], [5, 'produit globule-blanc anticorps'], [6, 'memorise cellule-memoire virus'], [7, 'entre virus corps ; reconnait cellule-memoire virus'], [8, 'fixe anticorps virus ; detruit globule-blanc virus'], [9, 'protege syringe corps']]) assert.equal(g[i], x, String(i + 1));
 });
 test('Les phrases sont exactes, courtes, sourcées ; le numéro d’une page ne change jamais', async () => {
   for (const c of EPREUVE) {
@@ -36,7 +36,7 @@ test('Les phrases sont exactes, courtes, sourcées ; le numéro d’une page ne 
 });
 test('Chaque étape d’un gabarit est soutenue par la phrase qui la montre, et les étapes sont dans l’ordre', async () => {
   const { gabaritDe, soutient } = await import('../src/animation/gabarits.mjs');
-  for (const c of EPREUVE) { const g = gabaritDe(`${c.sujet} ${c.question}`), l = await F.enrichir(c); if (!g) continue; const places = histoire(l).filter(f => f.etape).map(f => { const i = g.etapes.findIndex(e => e.id === f.etape); assert.ok(soutient(g.etapes[i], nu(f.texte)), f.texte); return i; }); assert.ok(places.length >= 3, `${c.question} : ${places.length} étapes`); assert.deepEqual(places, [...places].sort((a, b) => a - b), c.question); }
+  for (const c of EPREUVE) { const g = gabaritDe(`${c.sujet} ${c.question}`), l = await F.enrichir(c); if (!g) continue; const places = histoire(l).filter(f => f.etape).map(f => { const i = g.etapes.findIndex(e => e.id === f.etape.split('+')[0]); assert.ok(soutient(g.etapes[i], nu(f.texte)), f.texte); return i; }); assert.ok(places.length >= 3, `${c.question} : ${places.length} étapes`); assert.deepEqual(places, [...places].sort((a, b) => a - b), c.question); }
 });
 test('« Il » devient le sujet, entre crochets, seulement quand c’est sûr', () => {
   const art = (titre, texte) => F.phrasesDe({ titre, texte }).map(x => x.texte);

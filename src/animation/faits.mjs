@@ -115,7 +115,7 @@ function parEtapes(gab, candidats, reponse, max) {
   if (choix.size < 3) return null;
   let etapes = [...choix.values()].sort((a, b) => a.i - b.i); const restes = reponse.filter(f => ![...pris].some(c => c.f === f)), garde = Math.min(2, restes.length), jeter = p => { const k = etapes.findLastIndex(x => x.etape.prio === p && !x.c.f); if (k < 0) return false; etapes.splice(k, 1); return true; };
   while (etapes.length > max - garde && jeter(3)); while (etapes.length > max - garde && jeter(2)); while (etapes.length > max && (jeter(1) || etapes.pop()));
-  const out = etapes.map(x => ({ ...x.c, etape: x.etape.id })), utilise = c => out.some(y => cle(y.texte) === cle(c.texte));
+  const la = id => etapes.some(x => x.etape.id === id), out = etapes.map(x => ({ ...x.c, etape: x.etape.avec && choix.has(x.etape.avec) && !la(x.etape.avec) ? `${x.etape.id}+${x.etape.avec}` : x.etape.id })), utilise = c => out.some(y => cle(y.texte) === cle(c.texte));
   for (const x of etapes) { const r = x.l.find(c => !utilise(c) && c.note > -1 && !out.some(y => semblable(y.texte, c.texte))); if (r) out.push({ ...r, etape: x.etape.id, reserve: true }); }
   // « À retenir » : un fait de la réponse d'abord (celui qui n'a pas trouvé sa place), sinon la définition lue dans l'article.
   const libre = tous.filter(c => !utilise(c)), definit = libre.filter(c => !c.f && DEFINITION.test(c.texte.replace(/[[\]]/g, '')) && clesDe(c.art.titre).every(k => lisse(c.texte).slice(0, 40).includes(k)) && c.page === 1).sort((a, b) => b.note - a.note)[0];
@@ -145,7 +145,7 @@ export async function enrichir({ question = '', sujet = '', faits = [], prive = 
   const seuls = faits.filter(f => !f.suite); // « Elle fait aussi… » ne va pas sans la phrase d'avant
   const titres = gab ? gab.pages : titre ? [titre] : []; if (!titres.length) return faits;
   await lireSite(SITES[0], titres, true); let l = ranger();
-  const manque = !l || l.filter(x => !x.reserve && x.role !== 'retenir').length < 6 || gab && gab.etapes.some(x => x.prio === 1 && !l.some(y => y.etape === x.id));
+  const manque = !l || l.filter(x => !x.reserve && x.role !== 'retenir').length < 6 || gab && gab.etapes.some(x => x.prio === 1 && !l.some(y => y.etape?.split('+')[0] === x.id));
   if (manque) { await lireSite(SITES[1], titres.slice(0, 3), true); l = ranger(); }
   if (!l) return faits;
   // Un numéro par page : ceux de la réponse ne bougent pas, les nouvelles pages prennent les suivants.
