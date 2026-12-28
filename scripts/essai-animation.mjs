@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Essai en vrai de « Explication animée détaillée » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
 //   node scripts/essai-animation.mjs [--voix] [--ollama] [--haut] [--sorties=dossier]
-// --voix : télécharge la voix française comme le ferait le bouton (environ 100 Mo). --ollama : le scénario est écrit par le vrai Ollama,
+// --voix : télécharge la voix française comme le ferait le bouton (environ 245 Mo). --ollama : le scénario est écrit par le vrai Ollama,
 // et rien ne doit partir en ligne pendant qu'il écrit. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';

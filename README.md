@@ -142,11 +142,11 @@ Sous une réponse avec des sources, clique sur **Explication animée détaillée
 3. **Ça se joue dans la discussion**, en écran large ou en format téléphone. À la fin, les sources s'affichent.
 4. **« Faire la vidéo »** fabrique un fichier vidéo dans Vidéos › Léo Studio. C'est ton navigateur (Edge ou Chrome conseillé) qui le fait : aucun logiciel à ajouter.
 
-**La voix** : un bouton ajoute une voix française gratuite (environ 100 Mo, une seule fois). Elle vient de github.com et huggingface.co, seulement quand tu cliques, et elle parle ensuite sans internet : tes phrases restent sur ton PC. Sans elle, la vidéo est muette, avec les phrases écrites à l'écran. Pas encore de voix sous macOS. Tu peux la retirer dans « Les sources et la voix ».
+**La voix** : un bouton ajoute des voix françaises naturelles et gratuites, une pour Léo, une pour Sam, une pour Robi (environ 245 Mo, une seule fois). Elles viennent de github.com et huggingface.co, seulement quand tu cliques, et elles parlent ensuite sans internet : tes phrases restent sur ton PC. Léo lit alors aussi ses réponses avec sa voix (bouton haut-parleur de la discussion), sauf si « Ma voix » est cochée. Sur un ordinateur ancien (avant 2013 environ), il prend une voix plus légère. Sans voix ajoutée, la vidéo est muette, avec les phrases écrites à l'écran. Pas encore de voix sous macOS. Tu peux la retirer dans « Les sources et la voix ».
 
-**À savoir** : le cerveau simplifie les faits. Léo refuse les phrases où il voit un chiffre, un nom ou un sens changé, mais ce contrôle peut en laisser passer : lis le fait sous la phrase avant de valider. Si tu publies une vidéo avec cette voix, cite « Jessica et Pierre, jeu UPMC, CC BY-SA 4.0 ».
+**À savoir** : le cerveau simplifie les faits. Léo refuse les phrases où il voit un chiffre, un nom ou un sens changé, mais ce contrôle peut en laisser passer : lis le fait sous la phrase avant de valider. Si tu publies une vidéo avec cette voix, dis qu'elle est faite par une machine et cite « Pocket TTS, Kyutai, CC BY 4.0 » (la page affiche la phrase exacte à recopier).
 
-Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`).
+Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`). La voix seule : `node scripts/essai-voix.mjs --sorties=mes-sons`.
 
 ## Léo apprend de ses erreurs
 
