@@ -50,7 +50,9 @@ export function lecteurSSE() {
 
 // ---------- Le tamis : ce qui a le droit de partir vers la page ----------
 // Les lignes d'outils que le cerveau écrit pour Léo. Une seule liste, partagée avec lireOutils (reflexion.mjs).
-export const MOTS_OUTILS = Object.freeze(['CHOIX', 'MONTRER', 'CHERCHER', 'VALABLE', 'FICHE', 'ACTION']);
+// Un petit cerveau les traduit parfois en anglais (« CHOICE: a | b ») : ces mots-là valent les mêmes outils.
+export const OUTILS_TRADUITS = Object.freeze({ CHOICE: 'CHOIX', CHOICES: 'CHOIX', SHOW: 'MONTRER', SEARCH: 'CHERCHER', VALID: 'VALABLE', CARD: 'FICHE', FLASHCARD: 'FICHE' });
+export const MOTS_OUTILS = Object.freeze(['CHOIX', 'MONTRER', 'CHERCHER', 'VALABLE', 'FICHE', 'ACTION', ...Object.keys(OUTILS_TRADUITS)]);
 const OUTIL = new RegExp(String.raw`^\s*(?:[-*•]\s+)?[\x60*]*\s*(${MOTS_OUTILS.join('|')})\s*[\x60*]*\s*:`);
 // Une ligne pas encore finie qui POURRAIT devenir une ligne d'outil : on l'attend.
 function peutDevenirOutil(ligne) {

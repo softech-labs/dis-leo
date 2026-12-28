@@ -969,6 +969,15 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
         ? `C’est fait : ${l.nom} · ${l.modele} passe en premier. Il est gratuit et ta discussion reste sur ton PC.${secours.length ? ` S’il est éteint ou ne répond pas, je passe à ${[...new Set(secours)].join(' puis ')}.` : ''}`
         : `C’est noté : ton cerveau sur le PC passera en premier. Il n’est pas allumé en ce moment${secours.length ? `, donc j’utilise ${secours[0]} en attendant` : ''}. Dis « démarre Ollama » pour l’allumer.`, humeur: 'joie' };
     }
+    // « branche freellmapi », « brancher open routeur stp » : toutes les façons de le dire, fautes comprises, sans passer par le cerveau.
+    {
+      const o = (await import('./brancher.mjs')).ordreDeBrancher(brut);
+      if (o?.sorte === 'ia') return ACTIONS.cerveau(o.phrase);
+      if (o?.sorte === 'zapier') return ACTIONS.zapier(o.phrase);
+      if (o?.sorte === 'navigateur') return ACTIONS.extension(o.phrase);
+      if (o && o.phrase !== brut.trim()) return repondreBrut(o.phrase, { id, sansCartes });
+    }
+    if (/^comment me pr[ée]senter [àa] l[ée]o\s*\??$/i.test(t)) return ACTIONS.profil(); // le bouton de l'accueil : il partait chercher sur le web
     // « Travaille avec Claude », « continue gratuitement » : Claude Code dans une fenêtre, avec le relais des IA gratuites (relais.mjs).
     { const Re = await import('./relais.mjs'); if (Re.RE_RELAIS.test(t)) return Re.repondre(t, { sansCartes }); }
     const cx = /^(connecte|lance|ouvre|d[ée]marre|configure|branche)\s+(claude(?: code)?|codex|gemini(?: cli)?|ollama)\b/i.exec(t);
