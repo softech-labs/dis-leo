@@ -1,5 +1,5 @@
 // ---------- L'entraîneur de Léo, côté page ----------
-// 1. Sous chaque réponse de Léo : « Bonne réponse » / « Pas bon », puis « Qu’est-ce que tu voulais ? ».
+// 1. Sous chaque réponse de Léo : « Bonne réponse » / « Pas bon », puis « Qu’est-ce que tu voulais ? » et, si tu l'as, la bonne réponse.
 // 2. Paramètres → « Progrès de Léo » : ses examens, ce qu'il a raté, ce qu'il a appris, les exemples à valider.
 // Même règle que dossier.js : TOUT est construit avec createElement / textContent, jamais avec du HTML collé.
 // Les données viennent de /api/entraineur, sur le PC. Utilise api(), SESSION et fil de tableau.html.
@@ -115,20 +115,26 @@
       const ok = h('button', 'ent-btn vert', 'Envoyer');
       ok.setAttribute('type', 'submit');
       const passer = bouton('discret', 'Passer', () => { fermer(); dit.textContent = 'C’est noté.'; envoi?.then(r => { if (r.erreur && choix === 'pas-bien') { montrer(''); dit.textContent = r.erreur; } }); pas.focus(); });
-      const ligne = h('div', 'ent-champ');
-      ligne.append(champ, ok, passer);
-      f.append(lab, ligne, mot);
+      const ligne = h('div', 'ent-champ'), bas = h('div', 'ent-boutons');
+      // La bonne réponse (un texte, qui devient un exemple à valider) n'est pas « ce que tu voulais » (une demande, qui devient une leçon).
+      const labBonne = h('label', '', 'La bonne réponse, si tu l’as (facultatif)'), bonne = h('textarea');
+      labBonne.setAttribute('for', id + '-bonne');
+      for (const [k, v] of Object.entries({ id: id + '-bonne', rows: '3', maxlength: String(MAX_TEXTE), placeholder: 'Écris ce que j’aurais dû te répondre' })) bonne.setAttribute(k, v);
+      ligne.append(champ);
+      bas.append(ok, passer);
+      f.append(lab, ligne, labBonne, bonne, bas, mot);
       f.champ = champ;
       f.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation?.(); passer.onclick(); } };
       f.onsubmit = async e => {
         e.preventDefault();
-        const attendu = texte(champ.value, 1000);
-        if (!attendu) { mot.textContent = 'Écris en quelques mots ce que tu voulais, ou choisis « Passer ».'; champ.focus(); return; }
+        const attendu = texte(champ.value, 1000), bonneReponse = texte(bonne.value, MAX_TEXTE);
+        if (!attendu && !bonneReponse) { mot.textContent = 'Écris en quelques mots ce que tu voulais, ou choisis « Passer ».'; champ.focus(); return; }
         if (ok.disabled) return;
         const moi = tour;
         ok.disabled = true; mot.textContent = 'Je note…';
         const premier = envoi ? await envoi : null, idErreur = cleDe(objet(premier?.d?.erreur)?.id);
-        const r = await appel('/avis', idErreur != null ? { erreurId: idErreur, attendu } : { session: session(), question, note: 'pas-bien', attendu }, PAS_NOTE);
+        const entier = { session: session(), question, note: 'pas-bien', ...(attendu ? { attendu } : {}) };
+        const r = await appel('/avis', bonneReponse ? { ...entier, bonneReponse, ...(idErreur != null ? { erreurId: idErreur } : {}) } : idErreur != null ? { erreurId: idErreur, attendu } : entier, PAS_NOTE);
         ok.disabled = false;
         if (moi !== tour) return;
         if (r.erreur) { mot.textContent = r.erreur; return; }
@@ -167,7 +173,8 @@
       examen: maintenant || avant ? { avant: avant || maintenant, maintenant: maintenant || avant, quand: x.quand, historique: liste(x.historique).map(y => ({ ...noteSur(y), quand: y?.quand, note: texte(y?.note, 160) })).filter(y => y.total) } : null,
       erreurs: d.erreurs.map(y => ({ id: cleDe(y?.id), question: texte(y?.question, MAX_TEXTE), probleme: texte(y?.probleme), etat: texte(y?.etat, 20), quand: y?.quand, lecon: lecon(y?.lecon) })).filter(y => y.id != null && y.question && y.etat !== 'ignoree'),
       lecons,
-      aValider: liste(d.aValider).map(y => ({ id: cleDe(y?.id), question: texte(y?.question, MAX_TEXTE), reponse: texte(y?.reponse, 20000) })).filter(y => y.id != null && y.question),
+      aValider: liste(d.aValider).map(y => ({ id: cleDe(y?.id), question: texte(y?.question, MAX_TEXTE), reponse: texte(y?.reponse, 20000), corrige: y?.corrige === true, remplace: y?.remplace === true })).filter(y => y.id != null && y.question),
+      acceptes: liste(d.acceptes).map(y => ({ id: cleDe(y?.id), question: texte(y?.question, MAX_TEXTE), reponse: texte(y?.reponse), corrige: y?.corrige === true })).filter(y => y.id != null && y.question),
       exemples: { acceptes: nombre(e.acceptes), vises: nombre(e.vises) },
       cerveau: { etat: texte(b.etat, 20), texte: texte(b.texte, 400), lien: adresse(b.lien), avant: noteSur(b.avant), apres: noteSur(b.apres) },
     };
@@ -262,12 +269,27 @@
       return c;
     }
     // Les longues listes montrent d'abord 5 éléments.
-    function lignes(cle, l, dessin) {
+    function lignes(cle, l, dessin, section = cle) {
       const tout = depliees.has(cle) || l.length <= MONTRES + 1, ul = h('ul', 'ent-liste');
       ul.append(...(tout ? l : l.slice(0, MONTRES)).map(dessin));
-      return [ul, tout ? null : bouton('discret', `Voir les ${l.length - MONTRES} autres`, () => { depliees.add(cle); dessiner(); S[cle].titre.focus({ preventScroll: true }); }, cle + ':tout')];
+      return [ul, tout ? null : bouton('discret', `Voir les ${l.length - MONTRES} autres`, () => { depliees.add(cle); dessiner(); S[section].titre.focus({ preventScroll: true }); }, cle + ':tout')];
     }
     const vide = t => h('p', 'ent-vide', t);
+    const intitule = x => { const haut = h('div', 'ent-haut'); haut.append(h('b', 'ent-question', x.question)); if (x.corrige) haut.append(h('span', 'ent-etat ok', 'corrigé par toi')); return haut; };
+    // Les exemples déjà acceptés : repliés, et chacun peut être retiré.
+    function pliables(l) {
+      if (!l.length) return [];
+      const ouvert = depliees.has('acceptes'), plier = bouton('discret', ouvert ? 'Cacher les exemples acceptés' : `Voir ${pluriel(l.length, 'exemple accepté', 'exemples acceptés')}`, () => { if (!depliees.delete('acceptes')) depliees.add('acceptes'); dessiner(); }, 'acceptes:plier');
+      plier.setAttribute('aria-expanded', String(ouvert));
+      return [plier, ...(ouvert ? lignes('acceptes:liste', l, x => {
+        const li = h('li', 'ent-item ent-lecon ent-accepte'), t = h('div', 'ent-txt');
+        const b = bouton('', 'Retirer', () => agir('valider', b, '/exemple', { id: x.id, decision: 'non' }, { reussi: 'D’accord, je ne le garde plus.' }), 'acceptes:' + x.id);
+        b.setAttribute('aria-label', 'Retirer : ' + x.question);
+        t.append(intitule(x), h('p', 'ent-doux', x.reponse));
+        li.append(t, b);
+        return li;
+      }, 'valider') : [])];
+    }
     const passerExamen = (cle, mot, classe) => {
       const b = bouton(classe, mot, () => agir(cle, b, '/examen', {}, { reussi: 'C’est parti. Tu peux continuer à me parler pendant ce temps.' }), cle + ':examen');
       b.disabled = !!etat.enCours;
@@ -349,7 +371,7 @@
         return li;
       }) : [vide('Je n’ai pas encore de leçon. Dis-moi ce que tu voulais, et j’en écris une ici.')]));
 
-      poser('valider', d.aValider, () => (d.aValider.length ? [h('p', 'ent-doux', 'Relis chaque réponse et corrige-la si tu veux. Je garde seulement celles que tu acceptes.'), ...lignes('valider', d.aValider, x => {
+      poser('valider', [d.aValider, d.acceptes], () => [...(d.aValider.length ? [h('p', 'ent-doux', 'Relis chaque réponse et corrige-la si tu veux. Je garde seulement celles que tu acceptes.'), ...lignes('valider', d.aValider, x => {
         const li = h('li', 'ent-item'), cle = 'valider:' + x.id, bas = h('div', 'ent-boutons');
         const c = champ('textarea', cle, x.reponse, { rows: '3', maxlength: '20000', 'aria-label': 'Ma réponse à : ' + x.question });
         const decider = (b, decision) => {
@@ -361,9 +383,9 @@
         oui.setAttribute('aria-label', 'Oui, garde-le : ' + x.question);
         non.setAttribute('aria-label', 'Non : ' + x.question);
         bas.append(oui, non);
-        li.append(h('b', 'ent-question', x.question), c, bas);
+        li.append(intitule(x), ...(x.remplace ? [h('p', 'ent-doux', 'Si tu dis oui, il remplace celui que tu avais accepté pour cette question.')] : []), c, bas);
         return li;
-      })] : [vide('Rien à relire. Les bonnes réponses que tu me signales arriveront ici.')]));
+      })] : [vide('Rien à relire. Les bonnes réponses que tu me signales, ou que tu écris, arriveront ici.')]), ...pliables(d.acceptes)]);
 
       const { acceptes, vises } = d.exemples, b = d.cerveau;
       poser('cerveau', [d.exemples, b, badge, fichier], () => {
@@ -433,10 +455,11 @@
 .ent-boite{max-width:560px;scroll-margin-bottom:26px;margin-bottom:14px;padding:12px 14px;border:1px solid var(--ligne-forte);border-radius:14px;background:var(--surface);font-size:14.5px}
 .ent-boite label{display:block;font-weight:650}
 .ent-champ{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.ent-champ input,.ent-page textarea{box-sizing:border-box;min-width:0;border:1px solid var(--ligne-forte);border-radius:10px;background:var(--surface2);color:var(--encre);font:inherit;font-size:14.5px;padding:8px 11px}
+.ent-champ input,.ent-boite textarea,.ent-page textarea{box-sizing:border-box;min-width:0;border:1px solid var(--ligne-forte);border-radius:10px;background:var(--surface2);color:var(--encre);font:inherit;font-size:14.5px;padding:8px 11px}
 .ent-champ input{flex:1 1 220px}
-.ent-champ input::placeholder{color:var(--doux);opacity:1}
-.ent-champ input:focus-visible,.ent-page textarea:focus-visible{outline:2px solid var(--vert);outline-offset:1px;border-color:var(--vert)}
+.ent-champ+label{margin-top:12px}
+.ent-champ input::placeholder,.ent-boite textarea::placeholder{color:var(--doux);opacity:1}
+.ent-champ input:focus-visible,.ent-boite textarea:focus-visible,.ent-page textarea:focus-visible{outline:2px solid var(--vert);outline-offset:1px;border-color:var(--vert)}
 .ent-btn{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 13px;border:1px solid var(--ligne-forte);border-radius:10px;background:var(--surface);color:var(--encre);font:inherit;font-size:13.5px;font-weight:600;line-height:1.3;text-decoration:none;text-align:center;cursor:pointer;transition:background .2s,border-color .2s}
 .ent-btn:hover{background:var(--surface2);border-color:var(--vert)}
 .ent-btn.vert{background:var(--vert);border-color:var(--vert);color:var(--sur-vert)}
@@ -487,7 +510,7 @@
 .ent-txt small{color:var(--doux);font-size:12.5px}
 .ent-lecon .ent-btn{flex:none}
 .ent-lecon.retiree .ent-txt p{color:var(--doux);text-decoration:line-through}
-.ent-page textarea{display:block;width:100%;min-height:84px;margin-top:8px;resize:vertical}
+.ent-boite textarea,.ent-page textarea{display:block;width:100%;min-height:84px;margin-top:8px;resize:vertical}
 .ent-valider .ent-doux+.ent-liste{margin-top:12px}
 .ent-boutons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ent-avance{margin:12px 0 4px}
@@ -511,7 +534,7 @@
 .ent-pause:has(>.ent-btn) .ent-txt{flex-basis:100%}
 .ent-pause>.ent-btn{flex:1}
 }
-@media (pointer:coarse){.ent-avis::before{content:"";position:absolute;inset:-6px -2px}.ent-btn{min-height:44px}.ent-champ input,.ent-page textarea{font-size:16px;min-height:44px}}
+@media (pointer:coarse){.ent-avis::before{content:"";position:absolute;inset:-6px -2px}.ent-btn{min-height:44px}.ent-champ input,.ent-boite textarea,.ent-page textarea{font-size:16px;min-height:44px}}
 @media (prefers-reduced-motion:reduce){.ent-page *,.ent-page *::after,.ent-btn{animation:none!important;transition:none!important}.ent-file::after{inset:0 50% 0 0}}
 `;
   function poserStyle() {

@@ -212,8 +212,28 @@ export function noterExamen(note = '') {
 }
 
 // ---------- Ton avis (les pouces) ----------
-export function avis({ session, question, note, attendu, erreurId } = {}, { reponse = null } = {}) {
+// Jamais un exemple : une réponse privée, tirée d'un document ou du web, ni une simple carte.
+export const horsExemple = r => !!(r.prive || r.extraits || r.lecture || r.sources?.length || r.dossier || r.carte);
+// Mot pour mot la même question. memeQuestion est trop large ici : elle confond « 17 fois 6 » et « 17 fois 8 ».
+const nette = t => t.toLowerCase().replace(/[’`]/g, "'").replace(/[\s.!?…]+$/, ''), identique = (a, b) => nette(a) === nette(b);
+// La bonne réponse que tu as écrite devient un exemple à valider. Celui qui attendait pour la même question est remplacé
+// (nouveau numéro : un « Oui » donné à l'ancien texte ne vaut pas pour le nouveau). Un exemple déjà accepté ne bouge pas.
+function corriger(question, bonne, reponse) {
+  if (!reponse || question.length < 2) return 'Je ne retrouve plus ma réponse dans la discussion : je ne garde pas la tienne comme exemple.';
+  if (horsExemple(reponse)) return 'Je ne garde pas ta bonne réponse comme exemple : la mienne était privée, ou venait d’un document, du web ou d’une carte.';
+  const d = lire(); d.exemples = d.exemples.filter(x => x.etat !== 'a-valider' || !identique(x.question, question));
+  d.exemples.unshift({ id: id(), question, reponse: bonne, quand: jour(), etat: 'a-valider', corrige: true });
+  garder(d); return 'Ta bonne réponse t’attend dans « Progrès de Léo » : je la garde seulement si tu l’acceptes.';
+}
+// attendu : ce que tu voulais demander → une leçon. bonneReponse : le texte que j'aurais dû écrire → un exemple. L'un, l'autre, ou les deux.
+export function avis({ session, question, note, attendu, erreurId, bonneReponse } = {}, { reponse = null } = {}) {
   question = court(question, 300);
+  const bonne = note === 'pas-bien' && typeof bonneReponse === 'string' ? masquer(bonneReponse).trim().slice(0, 4000) : '';
+  if (bonne) {
+    if ((bonne.replace(/\[[^\]]*masqué[^\]]*\]/g, '').match(/\p{L}/gu) || []).length < 20) throw new Error('Écris une bonne réponse un peu plus longue : au moins 20 lettres.');
+    const r = String(attendu || '').trim() ? avis({ question, note, attendu, erreurId }) : erreurId ? { texte: 'C’est noté.', erreur: { id: erreurId } } : avis({ question, note });
+    return { ...r, texte: `${r.texte} ${corriger(question, bonne, reponse)}` };
+  }
   if (erreurId || (note === 'pas-bien' && attendu)) {
     const d = lire(), e = erreurId ? d.erreurs.find(x => x.id === erreurId) : noterErreur({ type: 'plainte', question, dit: 'Tu m’as dit que ce n’était pas bon.' });
     if (!e) throw new Error('Je ne retrouve plus cette question.');
@@ -226,8 +246,7 @@ export function avis({ session, question, note, attendu, erreurId } = {}, { repo
   if (note === 'pas-bien') { const e = noterErreur({ type: 'plainte', question, dit: 'Tu m’as dit que ce n’était pas bon.' }); return { texte: 'C’est noté.', erreur: { id: e.id } }; }
   if (note !== 'bien') throw new Error('Dis-moi si c’était bien ou pas.');
   const d = lire(); for (const e of d.erreurs) if (memeQuestion(e.question, question)) e.etat = 'reparee';
-  // Un exemple à garder : jamais une réponse tirée du web, d'un document, ni une simple carte.
-  const bon = reponse && !reponse.prive && !reponse.extraits && !reponse.lecture && !reponse.sources?.length && !reponse.dossier && !reponse.carte && String(reponse.texte || '').length > 20 && !lireReponse(reponse);
+  const bon = reponse && !horsExemple(reponse) && String(reponse.texte || '').length > 20 && !lireReponse(reponse);
   if (bon && !d.exemples.some(x => memeQuestion(x.question, question))) d.exemples.unshift({ id: id(), question, reponse: masquer(String(reponse.texte)).slice(0, 4000), quand: jour(), etat: 'a-valider' });
   garder(d); return { texte: 'Merci, je continue comme ça.', erreur: null };
 }
@@ -235,7 +254,9 @@ export function decider(quoi, b = {}) {
   const d = lire(), trouver = l => { const x = l.find(y => y.id === b.id); if (!x) throw new Error('Je ne retrouve plus cette ligne.'); return x; };
   if (quoi === 'erreur') trouver(d.erreurs).etat = 'ignoree';
   else if (quoi === 'lecon') { const l = trouver(d.lecons); l.etat = b.action === 'remettre' ? 'active' : 'retiree'; l.pourquoi = b.action === 'remettre' ? 'Tu l’as remise.' : 'Tu l’as retirée.'; }
-  else if (quoi === 'exemple') { const x = trouver(d.exemples); if (b.decision === 'oui') { x.etat = 'accepte'; if (typeof b.reponse === 'string' && b.reponse.trim()) x.reponse = masquer(b.reponse).slice(0, 4000); } else d.exemples = d.exemples.filter(y => y !== x); }
+  else if (quoi === 'exemple') { const x = trouver(d.exemples); if (b.decision === 'oui') { x.etat = 'accepte'; if (typeof b.reponse === 'string' && b.reponse.trim()) x.reponse = masquer(b.reponse).slice(0, 4000);
+      if (x.corrige) d.exemples = d.exemples.filter(y => y === x || y.etat !== 'accepte' || !identique(y.question, x.question)); } // ton oui remplace l'ancien : jamais deux réponses pour une question
+    else d.exemples = d.exemples.filter(y => y !== x); }
   else if (quoi === 'pause') d.pause = b.pause === true;
   garder(d); if (quoi === 'lecon') noterExamen(b.action === 'remettre' ? 'Leçon remise' : 'Leçon retirée');
   return etat();
@@ -274,7 +295,8 @@ export function etat() {
     examen: x.total ? { avant: { ok: sans.ok, total: sans.total }, maintenant: { ok: x.ok, total: x.total }, quand: d.historique.at(-1)?.quand || jour(), historique: d.historique.slice(-12) } : null,
     erreurs: d.erreurs.filter(e => e.etat !== 'ignoree').slice(0, 30).map(e => ({ id: e.id, question: e.question, probleme: e.dit + (e.fois > 1 ? ` (${e.fois} fois)` : ''), quand: e.quand, etat: e.etat, lecon: d.lecons.find(l => l.id === e.lecon)?.texte })),
     lecons: d.lecons.map(l => ({ id: l.id, type: l.type, texte: l.texte, etat: l.etat, pourquoi: l.pourquoi, quand: l.quand })),
-    aValider: d.exemples.filter(e => e.etat === 'a-valider').slice(0, 20).map(({ id, question, reponse }) => ({ id, question, reponse })),
+    aValider: d.exemples.filter(e => e.etat === 'a-valider').slice(0, 20).map(({ id, question, reponse, corrige }) => ({ id, question, reponse, ...(corrige ? { corrige, remplace: d.exemples.some(y => y.etat === 'accepte' && identique(y.question, question)) } : {}) })),
+    acceptes: d.exemples.filter(e => e.etat === 'accepte').map(({ id, question, reponse, corrige }) => ({ id, question, reponse: court(reponse, 240), ...(corrige ? { corrige } : {}) })),
     exemples: { acceptes: d.exemples.filter(e => e.etat === 'accepte').length, vises: EXEMPLES_VISES } };
 }
 export { BUTS };

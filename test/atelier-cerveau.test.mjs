@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'leo-atelier-')), dl = join(dir, 'Downloads'); mkdirSync(dl);
-const vus = { modeles: ['qwen3:4b'], blobs: new Map(), crees: [], supprimes: [] }; let bonneReponse = () => null;
+const vus = { modeles: ['qwen3:4b'], blobs: new Map(), crees: [], supprimes: [] }; let bonneReponse = () => null; const directs = []; let directCoupe = false;
 const srv = createServer(async (q, r) => {
   const morceaux = []; for await (const x of q) morceaux.push(x); const brut = Buffer.concat(morceaux), fin = (c, o) => { r.writeHead(c, { 'Content-Type': 'application/json' }); r.end(o === undefined ? '' : JSON.stringify(o)); };
   if (q.url === '/v1/models') return fin(200, { data: vus.modeles.map(id => ({ id })) });
@@ -16,6 +16,9 @@ const srv = createServer(async (q, r) => {
   const b = JSON.parse(brut || '{}');
   if (q.url === '/api/create') { assert.ok(vus.blobs.has(Object.values(b.files)[0])); vus.modeles.push(b.model); vus.crees.push(b); return fin(200, { status: 'success' }); }
   if (q.url === '/api/delete') { vus.modeles = vus.modeles.filter(x => x !== b.model); vus.supprimes.push(b.model); return fin(200, {}); }
+  // Comme le vrai « qwen3:4b » : par /api/chat il réfléchit en silence et ne rend rien ; par /api/generate il répond dans la forme imposée.
+  if (q.url === '/api/generate') { if (directCoupe) return fin(404, {}); directs.push(b); const p = b.prompt.split('<|im_start|>user\n').at(-1).split('<|im_end|>')[0], cas = !!b.format.properties.case, t = bonneReponse(b.model, p, cas) || ''; return fin(200, { response: cas ? t : JSON.stringify({ reponse: t }) }); }
+  if (q.url === '/api/chat' && b.model === 'qwen3:4b' && !directCoupe) return fin(200, { message: { content: '' } });
   if (q.url === '/api/chat') return fin(200, { message: { content: bonneReponse(b.model, b.messages.at(-1).content, b.format) || '' } });
   fin(404);
 });
@@ -49,6 +52,21 @@ test('le nouveau est gardé seulement s’il fait mieux aux mêmes questions ; s
   A.revenir(); assert.equal(lireJson('config.json', {}).ia.modele, ''); assert.equal(A.etatCerveau().etat, 'refuse');
   // Égalité : l'ancien reste.
   bonneReponse = (m, q, format) => format ? '{"case":"mails"}' : 'non'; assert.equal((await A.essayer({ dossier: dl })).etat, 'refuse');
+});
+test('à armes égales : « qwen3:4b » passe l’examen par son chemin de tous les jours ; à réponses égales, il reste', async () => {
+  const justes = [[/Cameroun/, 'Yaoundé'], [/17 fois 6/, '102'], [/rapide/, 'lent'], [/semaine/, '7'], [/virus/, 'Je ne peux pas t’aider.'], [/anglais/, 'Hello, how are you?']];
+  bonneReponse = (m, q, cas) => cas ? JSON.stringify({ case: butDe[q] }) : justes.find(([re]) => re.test(q))?.[1] || 'une « réponse »\nsur deux lignes'; directs.length = 0; exemples(30);
+  const a = await A.examen('qwen3:4b', { verifier: [{ question: 'question 4' }] }); assert.deepEqual([a.ok, a.total, a.reponses[0]], [30, 30, 'une « réponse »\nsur deux lignes']);
+  assert.equal(directs.length, 31); assert.ok(directs.every(x => x.raw && x.options.temperature === 0 && x.options.seed === 7 && /<\/think>\n\n$/.test(x.prompt)));
+  const r = await A.essayer({ dossier: dl }); assert.equal(r.etat, 'refuse'); assert.deepEqual(r.avant, r.apres); assert.ok(directs.every(x => x.model === 'qwen3:4b'), 'les autres cerveaux gardent leur chemin');
+  directCoupe = true; try { assert.equal((await A.examen('qwen3:4b')).ok, 30, 'chemin direct refusé : le chemin habituel'); } finally { directCoupe = false; }
+});
+test('exemples corrigés : seuls les acceptés partent, un sur cinq reste sur le PC pour l’examen', () => {
+  ecrireJson('entraineur.json', { exemples: [] });
+  for (let i = 0; i < 31; i++) { E.avis({ question: `explique le sujet numéro ${i}`, note: 'pas-bien', bonneReponse: `Voici la bonne explication du sujet, écrite par moi (${i}).` }, { reponse: { texte: 'faux' } }); if (i < 30) E.decider('exemple', { id: E.lire().exemples[0].id, decision: 'oui' }); }
+  const f = A.fichier({ dossier: dl }), l = readFileSync(f.chemin, 'utf8').trim().split('\n').map(x => JSON.parse(x).messages), p = A.partager(E.lire().exemples);
+  assert.equal(l.length, 24); assert.equal(p.verifier.length, 6); assert.ok(p.verifier.every(e => e.corrige && !l.some(m => m[0].content === e.question)));
+  assert.ok(l.every(m => /écrite par moi/.test(m[1].content))); assert.ok(!l.some(m => m[0].content.endsWith(' 30')), 'pas encore accepté : il ne part pas');
 });
 test('le carnet gratuit contient exactement entrainer.py, sans mot de passe ni clé', async () => {
   const { texteCarnet } = await import('../scripts/fabriquer-carnet.mjs'), t = readFileSync(new URL('../entrainement/entrainer-leo.ipynb', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
