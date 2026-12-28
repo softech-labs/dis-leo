@@ -4,8 +4,8 @@
   "sujet": "Un Léo plus rapide : le cerveau du PC ne relit que ce qui est nouveau, et se prépare pendant que tu écris",
   "formations": [
     {
-      "agent": "leo-dev",
-      "de": "dev-moteur",
+      "agent": "leo-chef",
+      "de": "architecte",
       "regles": [
         "Dans une consigne, ce qui ne change pas va devant, ce qui change va à la fin : un cerveau du PC garde en tête le début tant qu'il est pareil, mot pour mot.",
         "Ne rien couper en silence : compter avant d'envoyer, raccourcir d'abord la mémoire, puis les listes, puis l'échange, et la phrase de la personne en tout dernier, en le lui disant.",
@@ -26,8 +26,8 @@
       "exemple": "node scripts/essai-vitesse.mjs --racine ../avant, puis --racine . : le même tableau de temps, deux fois."
     },
     {
-      "agent": "leo-chef",
-      "de": "architecte",
+      "agent": "leo-securite",
+      "de": "securite",
       "regles": [
         "Une demande difficile : le cerveau du PC répond d'abord, puis un bouton propose le cerveau en ligne. Rien ne part sans un clic.",
         "Un exemple d'entraînement déjà parti à l'atelier ne sert plus jamais à l'examen."
