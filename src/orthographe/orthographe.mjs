@@ -37,6 +37,8 @@ function charger() {
 // Plus un mot est courant, moins il coûte. Ces réglages viennent d'un essai : 1 200 mots courants abîmés exprès, 87 % retrouvés, 4 % changés en un autre mot.
 const prix = (i, leo) => Math.log10(i + 30) * 0.3 - (leo ? 0.45 : 0);
 
+// Un mot français courant, écrit juste (ni un nom propre, ni une faute) : il ne faut pas le prendre pour un autre.
+export function vraiMot(mot) { const { rang, noms } = charger(), n = nu(mot); return rang.has(n) && !noms.has(n); }
 // Pour les textes que Léo lit ou écrit (animations) : ce mot existe-t-il, et est-il courant ? rangDuMot : 0 = le plus courant ; Infinity = absent des mots courants.
 export const motConnu = mot => { const n = nu(mot), { rang, existe } = charger(), v = /^(.{3,}?)(?:e|ee|es|ees|ez|ons|ait|aient|ent|ant|era|eront)$/.exec(n)?.[1]; return rang.has(n) || existe.has(n) || !!v && (rang.has(v + 'er') || existe.has(v + 'er')) || /s$|x$/.test(n) && (rang.has(n.slice(0, -1)) || existe.has(n.slice(0, -1))); };
 export const rangDuMot = mot => {
@@ -46,15 +48,16 @@ export const rangDuMot = mot => {
 
 const memo = new Map();
 // Le mot corrigé, ou null s'il existe déjà ou si rien ne s'impose.
-export function corriger(mot) {
-  const n = nu(mot); if (memo.has(n)) return memo.get(n);
-  const v = chercher(n); if (memo.size > 5000) memo.clear(); memo.set(n, v); return v;
+// apresArticle : « une letre » cherche un nom (« lettre »), jamais « l’être ».
+export function corriger(mot, { apresArticle = false } = {}) {
+  const n = nu(mot), cle = (apresArticle ? '_' : '') + n; if (memo.has(cle)) return memo.get(cle);
+  const v = chercher(n, apresArticle); if (memo.size > 5000) memo.clear(); memo.set(cle, v); return v;
 }
-function chercher(n) {
+function chercher(n, apresArticle) {
   const { rang, ecrit, parTaille, parSon, leo, existe, noms } = charger();
   // L'apostrophe oubliée : « daide », « lordi », « quil », « jarrive ». Les vrais mots (« laver », « dinde ») restent.
-  const colle = /^(qu|[dljmtsn])([aeiouyh].+)$/.exec(n), reste = colle ? rang.get(colle[2]) ?? Infinity : Infinity;
-  if (COLLES.has(n) || !rang.has(n) && !existe.has(n) && colle?.[2].length > 2 && reste < 3000 && !noms.has(colle[2])) return `${colle[1]}’${ecrit.get(colle[2])}`;
+  const colle = !apresArticle && /^(qu|[dljmtsn])([aeiouyh].+)$/.exec(n), reste = colle ? rang.get(colle[2]) ?? Infinity : Infinity;
+  if (colle && COLLES.has(n) || colle && !rang.has(n) && !existe.has(n) && colle?.[2].length > 2 && reste < 3000 && !noms.has(colle[2])) return `${colle[1]}’${ecrit.get(colle[2])}`;
   if (n.length < 4 || n.length > 22 || rang.has(n) || existe.has(n) || !/^[a-z]+$/.test(n) || !/[aeiouy]/.test(n)) return null;
   // « retestée », « cliqués » : un verbe connu, bien accordé, même s'il manque à la liste.
   const verbe = /^(.{3,}?)(?:e|ee|es|ees|ez|ons|ait|aient)$/.exec(n)?.[1]; if (verbe && [verbe, verbe.replace(/^re/, '')].some(v => v.length > 2 && (rang.has(v + 'er') || existe.has(v + 'er')))) return null;
@@ -97,6 +100,7 @@ const sms = (m, avant, apres, majuscules) => {
   return bon;
 };
 
+const ARTICLE = /^(?:une?|l[ea]s?|des|du|m(?:on|a|es)|t(?:on|a|es)|s(?:on|a|es)|ces?|cette|nos|vos|leurs?|votre|notre)$/;
 export function remettreAuPropre(texte) {
   const t = String(texte ?? '');
   // Un long texte collé (lettre, article, code) n'est pas une demande tapée à la main : on n'y touche pas.
@@ -115,7 +119,7 @@ export function remettreAuPropre(texte) {
       // Un mot avec une majuscule au milieu de la phrase est un nom : « écris à Kouame ».
       const nom = !majuscules && m[0] !== m[0].toLowerCase() && (i > 0 && !/[.!?…:]\s*$/.test(s.slice(0, x.index)) || m.slice(1) !== m.slice(1).toLowerCase());
       const colle = !majuscules && /\p{Ll}\p{Lu}/u.test(m); // « lesCartes » : un nom de code
-      bon = nom || colle ? null : corriger(m); if (bon) inconnus++; else if (!nom && !colle) bon = accent(m);
+      bon = nom || colle ? null : corriger(m, { apresArticle: ARTICLE.test(nu(avant)) }); if (bon) inconnus++; else if (!nom && !colle) bon = accent(m);
     }
     if (bon) change.push([x.index, m, majuscules ? bon.toUpperCase() : m[0] !== m[0].toLowerCase() ? bon[0].toUpperCase() + bon.slice(1) : bon]);
   }
