@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sujet: [vaccin, volcan, miel, sujets] # essai 5
+        sujet: [vaccin, volcan, inflation, sujets] # essai 6
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

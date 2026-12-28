@@ -10,6 +10,7 @@ import { trouver, lisse, forme, rares, dure } from './lexique.mjs';
 import { gabaritDe, soutient, clesDe, etranger } from './gabarits.mjs';
 import { phrases, propre, semblable, majuscule, questionPropre, PAS_UN_FAIT } from './scenario.mjs';
 import { masquer } from '../memoire.mjs';
+import { phraseSimple } from './phrases-simples.mjs';
 import { sujetPrive } from '../sens.mjs';
 import { qualite } from '../reseau.mjs';
 import { signalEnCours, estArret, verifierArret } from '../flux.mjs';
@@ -66,7 +67,7 @@ export function titreProbable(question, sujet = '') {
 }
 
 // ---------- Des phrases qui se comprennent seules ----------
-const SECTIONS_NON = /voir aussi|histoire|etymolog|notes?(?: et|$)|references?|bibliograph|liens?|galerie|sources?$|culture|croyance|mytholog|fiction|polemique|controverse|celebre|anecdote|records?|liste|extraterrestre|cinema|litterature|informatique$|terminolog/;
+const SECTIONS_NON = /voir aussi|histoire|etymolog|notes?(?: et|$)|references?|bibliograph|liens?|galerie|sources?$|culture|croyance|mytholog|fiction|polemique|controverse|celebre|anecdote|records?|liste|extraterrestre|symbol|folklore|legende|superstition|astrolog|cinema|litterature|informatique$|terminolog/;
 const SECTIONS_OUI = /fonction|comment|deroul|etape|cause|pourquoi|role|mecanisme|fabrication|elaboration|production|recolte|naissance|developpement|composition|principe|formation|processus|explication|consequence|effet|cycle|phase/;
 const DEBUT_LIAISON = /^(?:mais|et|donc|or|puis|ensuite|enfin|en effet|de plus|en outre|par ailleurs|par conséquent|ainsi|alors|cependant|toutefois|néanmoins|en fait|d[’']abord|tout d[’']abord|autrement dit|bien sûr|en résumé|finalement)(?:\s*,\s*|\s+(?=(?:le|la|les|l[’']|un|une|des|ce|cette|ces|chaque|quand|si)(?![\p{L}-])))/iu;
 const PERDUE = /ci-dessous|ci-dessus|ci-contre|cet article|cette (?:page|image|section)|sur (?:la photo|le schéma|l[’']image)|voir (?:aussi|l[’']article)|\bcf\b|(?<!\p{L})(?:je|j[’']|nous (?:verrons|avons vu)|tu|vous)(?!\p{L})|\?|https?:|\{|\\|displaystyle|\[|\]|exemple\s*:$/iu;
@@ -101,11 +102,12 @@ export function phrasesDe(art) {
   return out;
 }
 // Ni la vie des mots, ni les formules, ni un bout de liste sans verbe (« Diminution de la mortalité en période de… », « Bitcoin, la première à… »).
-const JARGON = /par métonymie|abus de langage|étymolog|vient du (?:grec|latin)|issus? du (?:grec|latin)|analogie avec|\bet al\b|=|à \p{Ll} côtés|selon l[’'](?:ADEME|OMS|INSEE)|ci-après|cf\./iu;
+const JARGON = /par métonymie|abus de langage|étymolog|vient du (?:grec|latin)|issus? du (?:grec|latin)|analogie avec|\bet al\b|=|à \p{Ll} côtés|selon l[’'](?:ADEME|OMS|INSEE)|ci-après|cf\.|légende|sirène|loup-garou|superstition|folklore/iu;
 const SANS_VERBE = /^(?:(?!(?:Le|La|Les|Un|Une|Des|Ce|Cette|Ces|Cet|Du|Quand|Lorsque|Si|Dans|En|Pour|Avec|Sans|Chaque|Beaucoup|Plus|Certains|Certaines|Plusieurs|Il|Elle|On|Au|Aux|À|Sur|Sous|Par|Tout|Toute|Tous|Toutes|Deux|Trois|Notre|Nos|Leur|Leurs|Son|Sa|Ses)\s)\p{Lu}\p{Ll}{5,}(?:tion|ment|age|ité|ence|ance|ure) (?:de |d[’']|du |des )|[\p{Lu}][^,]{1,40}, (?:qui|dont|la (?:première|plus)|le (?:premier|plus))(?!\p{L})(?!.*, ))/u;
+const BOUT = /^De \p{Ll}+ |^(?:\S+ ){2,4}ou (?:\S+ ?){1,3}\.$/u; // « De commandes de vol… », « La nouvelle lune ou lune nouvelle. »
 // Se comprend-elle toute seule ?
 export function seule(p, remplacee = false) {
-  const nue = p.replace(/^\[([^\]]+)\]/, '$1'); if (nue.length < 25 || nue.length > PHRASE_MAX || !/[.!]$/.test(nue) || !/^[\p{Lu}«]/u.test(nue) || nue.split(' ').length < 5 || PERDUE.test(nue) || PAS_UN_FAIT.test(nue) || JARGON.test(nue) || SANS_VERBE.test(nue) || /\(\s*\)|…$/.test(nue)) return false;
+  const nue = p.replace(/^\[([^\]]+)\]/, '$1'); if (nue.length < 25 || nue.length > PHRASE_MAX || !/[.!]$/.test(nue) || !/^[\p{Lu}«]/u.test(nue) || nue.split(' ').length < 5 || PERDUE.test(nue) || PAS_UN_FAIT.test(nue) || JARGON.test(nue) || SANS_VERBE.test(nue) || BOUT.test(nue) || /\(\s*\)|…$/.test(nue)) return false;
   if (!remplacee && (VAGUE.test(nue) && !IMPERSONNEL.test(nue) || SOUS_PRONOM.test(nue))) return false;
   const ce = /^(?:ce|cet|cette|ces)\s+(\p{L}+)/iu.exec(nue); if (ce && !trouver(nue).some(m => m.d <= ce[0].length)) return false; // « Cette phase… » : laquelle ?
   if ((nue.match(/\(/g) || []).length !== (nue.match(/\)/g) || []).length || (nue.match(/[«»]/g) || []).length % 2) return false;
@@ -122,9 +124,11 @@ export function note(c, titre) {
 const DEFINITION = /^(?:un|une|le|la|les|l[’']|des)\s?[^,.;]{2,40}? (?:est|sont|désigne|correspond à|consiste) /iu;
 const cle = t => lisse(t).replace(/[^a-z0-9]+/g, ' ').trim();
 
+// Combien de mots importants la phrase lue partage-t-elle avec la phrase simple de l'étape ? La plus proche est la meilleure page à lire.
+const mots5 = t => new Set((lisse(t).match(/[a-z]{4,}/g) || []).map(x => x.slice(0, 5))), communs = (a, b) => { const x = mots5(b); return Math.min(4, [...mots5(a)].filter(m => x.has(m)).length); };
 // L'histoire : une phrase par étape du gabarit, dans l'ordre du mécanisme. → des faits rangés, ou null si le mécanisme n'est pas assez dit.
 function parEtapes(gab, candidats, reponse, max) {
-  const tous = [...reponse.map(f => ({ f, texte: f.texte, note: 12 })), ...candidats], va = (etape, c) => c.note + Math.min(3, etape.si.reduce((k, re) => k + (lisse(c.texte).match(new RegExp(re.source, 'g')) || []).length, 0) - etape.si.length) * .7, pris = new Set(), choix = new Map(), dits = gab.etapes.map((etape, i) => ({ etape, i, l: tous.filter(c => soutient(etape, c.texte.replace(/[[\]]/g, ''))).sort((a, b) => va(etape, b) - va(etape, a)) })).filter(x => x.l.length);
+  const tous = [...reponse.map(f => ({ f, texte: f.texte, note: 12 })), ...candidats], va = (etape, c) => c.note + communs(phraseSimple(gab.id, etape.id), c.texte) * .9 + Math.min(3, etape.si.reduce((k, re) => k + (lisse(c.texte).match(new RegExp(re.source, 'g')) || []).length, 0) - etape.si.length) * .7, pris = new Set(), choix = new Map(), dits = gab.etapes.map((etape, i) => ({ etape, i, l: tous.filter(c => soutient(etape, c.texte.replace(/[[\]]/g, ''))).sort((a, b) => va(etape, b) - va(etape, a)) })).filter(x => x.l.length);
   for (const x of [...dits].sort((a, b) => a.etape.prio - b.etape.prio || a.l.length - b.l.length)) { const c = x.l.find(y => !pris.has(y) && ![...pris].some(z => cle(z.texte) === cle(y.texte) || semblable(z.texte, y.texte))); if (c && (c.f || c.note > -1)) { pris.add(c); choix.set(x.etape.id, { ...x, c }); } }
   if (choix.size < 3) return null;
   let etapes = [...choix.values()].sort((a, b) => a.i - b.i); const restes = reponse.filter(f => ![...pris].some(c => c.f === f)), garde = Math.min(2, restes.length), jeter = p => { const k = etapes.findLastIndex(x => x.etape.prio === p && !x.c.f); if (k < 0) return false; etapes.splice(k, 1); return true; };

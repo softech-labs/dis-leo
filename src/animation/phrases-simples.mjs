@@ -1,5 +1,6 @@
 // Une phrase toute simple par étape, écrite et relue par l'équipe : elle remplace une phrase d'encyclopédie trop difficile à écouter.
-// Elle ne sert QUE si l'étape a été lue dans un article (gabarits.mjs) : la phrase lue et sa page restent affichées juste en dessous,
+// Elle ne sert QUE si un article parle de cette étape (gabarits.mjs). Ces mots sont les nôtres, pas ceux de la page : l'image écrit donc
+// « À lire » (une page sur le même sujet), jamais « Source ». La phrase lue et sa page restent affichées juste en dessous,
 // et tu peux toujours écrire la tienne. Elle ne porte ni nombre, ni nom propre, ni promesse (« toujours », « jamais malade »).
 import { lisse } from './lexique.mjs';
 

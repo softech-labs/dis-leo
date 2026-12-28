@@ -25,7 +25,7 @@
         "Une réponse privée ne déclenche aucune recherche en ligne."
       ],
       "piege": "Suivre les mots sans le sens : « une cellule de crise » n'est pas une cellule du corps, « par cœur » n'est pas le cœur.",
-      "exemple": "28 sujets essayés, du trou noir au crédit bancaire, avant de montrer le premier film."
+      "exemple": "Une question sur la climatisation ouvrait l'histoire du climat : un seul mot ne fait pas le sujet, la réponse sourcée doit le confirmer."
     },
     {
       "agent": "leo-testeur",
