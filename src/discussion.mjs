@@ -27,6 +27,7 @@ import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from 
 import { auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { remettreAuPropre } from './orthographe/orthographe.mjs';
 import { debutPoli, sansPolitesse } from './politesse.mjs';
+import { ordreDeBrancher, refusDeBrancher } from './brancher.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
 // Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
@@ -690,7 +691,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
 }
 // Une demande dangereuse ou un ordre de payer déjà reconnu n'est pas retouché : le refus doit rester sûr.
 function lireSansFautes(message) {
-  if (process.env.LEO_ORTHOGRAPHE === '0' || demandeNuisible(message) || lireOrdrePayer(message)) return message;
+  if (process.env.LEO_ORTHOGRAPHE === '0' || demandeNuisible(message) || lireOrdrePayer(message) || ordreDeBrancher(message)) return message; // « groc » deviendrait « gros »
   try { return remettreAuPropre(message); } catch (e) { noterErreur('orthographe', e); return message; }
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
@@ -971,7 +972,8 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
     }
     // « branche freellmapi », « brancher open routeur stp » : toutes les façons de le dire, fautes comprises, sans passer par le cerveau.
     {
-      const o = (await import('./brancher.mjs')).ordreDeBrancher(brut);
+      const o = ordreDeBrancher(brut), refus = o ? null : refusDeBrancher(brut);
+      if (refus) return { texte: refus === 'non' ? 'D’accord, je ne branche rien.' : 'D’accord. Je ne sais pas encore débrancher un service depuis la discussion : je n’ai rien changé.', humeur: 'explique' };
       const g = guides.enCours(); // déjà en train de le brancher : on reste à la même étape
       if (o?.sorte === 'ia' && g?.id === 'cerveau' && String(fournisseursCites(o.phrase)) === g.fournisseur) { const v = guides.vue(); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
       if (o?.sorte === 'ia') return ACTIONS.cerveau(o.phrase);
