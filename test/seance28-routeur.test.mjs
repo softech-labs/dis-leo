@@ -119,7 +119,7 @@ test('cerveau branché : le cerveau choisit une action qui prépare des cartes ;
   const dossier = mkdtempSync(join(tmpdir(), 'leo-s28-bazar-'));
   for (const f of ['a.pdf', 'b.pdf', 'photo1.jpg', 'photo2.jpg', 'notes.txt']) writeFileSync(join(dossier, f), 'x');
   await avecCerveau(c => routeur(c) ? 'ACTION: rangement' : '?', async corps => {
-    const r = await D.repondre(`range un peu ce dossier, c’est le bazar : ${dossier}`, { nouvelle: true });
+    const r = await D.repondre(`range un peu ce dossier et dis-moi si c’est encore le bazar : ${dossier}`, { nouvelle: true });
     assert.equal(r.comprisPar, 'cerveau'); assert.equal(r.action, 'rangement');
     const carte = store.cartes().find(c => c.id === r.carte);
     assert.ok(carte, r.texte); assert.equal(carte.module, 'rangement'); assert.equal(carte.statut, 'attente', 'rien ne bouge avant son oui');
@@ -172,7 +172,7 @@ test('cerveau branché : garde-fous, clé collée et boutons ne partent jamais a
 
 test('cerveau en panne : même réponse que sans cerveau, sans second appel', async () => {
   await avecCerveau(() => null, async corps => {
-    const r = await D.repondre('mon ordi est super lent depuis hier', { nouvelle: true });
+    const r = await D.repondre('mon ordi est super lent depuis hier et je ne sais pas pourquoi', { nouvelle: true });
     assert.ok(r.texte.length > 0);
     assert.notEqual(r.comprisPar, 'cerveau');
     assert.equal(corps.length, 1, 'le cerveau en panne n’est pas rappelé');
@@ -196,7 +196,7 @@ test('déjà fait : Léo dit la date et demande s’il refait (avec et sans cerv
   assert.ok(Ro.faitsRecents().some(f => f.titre === 'Vider les fichiers temporaires' && f.module === 'sante'));
   // Avec cerveau : il voit ce qui a été fait, et l'action choisie est d'abord signalée.
   await avecCerveau(c => routeur(c) ? 'ACTION: sante' : '?', async corps => {
-    const r = await D.repondre('mon ordi rame encore beaucoup depuis ce matin', { nouvelle: true });
+    const r = await D.repondre('mon ordi rame encore beaucoup depuis ce matin et hier aussi', { nouvelle: true });
     assert.equal(r.texte, `Je l’ai déjà fait le ${quand} (« Vider les fichiers temporaires »). Je refais ?`);
     assert.deepEqual(r.choix, ['Vérifier la santé de mon ordinateur']);
     assert.match(corps[0].messages.at(-1).content, /déjà fait récemment[\s\S]*Vider les fichiers temporaires \(sante\)/);

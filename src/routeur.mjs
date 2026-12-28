@@ -2,6 +2,7 @@
 // Avec un cerveau branché, chaque message part au cerveau avec la liste des actions de Léo (ci-dessous).
 // Le cerveau répond librement, comme ChatGPT ou Claude, ou choisit UNE action (ligne « ACTION: id », lue par reflexion.mjs).
 // Sans cerveau (ou s'il ne répond pas), le trieur de phrases (comprendre.mjs) et les règles de discussion.mjs font comme avant.
+// Une demande simple que Léo reconnaît à coup sûr n’attend pas le cerveau non plus (entraineur.certain, lu dans discussion.mjs).
 // Ce qui ne part JAMAIS au cerveau d'abord (estCommandeSure) : les commandes exactes, les boutons et formulaires de Léo,
 // et les mots très courts (« salut », « merci », « annule »). Les garde-fous (payer, nuire, compte volé, clé collée) passent
 // avant tout, dans discussion.mjs, sans aucun appel réseau.
@@ -86,7 +87,7 @@ export const COPIES_REGLES = [
   /^(retrouve|reprends|rouvre|ouvre|cherche)[- ]?(moi)?\s+(la |notre |mes |nos |une |l.)?(discussions?|conversations?|sessions?)\s*(sur|o[uù] on (a )?parl[ée] (de|du|des|d.)|de|du|des|à propos de|d.)?\s*(.*)$/i,
   /^doublons\s*:\s*(garder le plus r[ée]cent|garder le plus ancien|tout garder)/i,
   /^(?:lance une mission|confie(?:-le)? [àa] (?:l.)?[ée]quipe|mission|fais travailler (?:les|tes) agents(?: sur)?|utilise (?:des|les|plusieurs|tes) agents (?:pour)?)\s*:?\s*([\s\S]{6,})$/i,
-  /^(quels? agents?|mes agents|montre(-moi)? (les |mes |ton |ta )?(agents|[ée]quipe)|ton [ée]quipe|g[èe]re (les |mes )?agents)\b/i,
+  /^(quels? agents?|mes agents?|montre(-moi)? (les |mes |ton |ta )?(agents|[ée]quipe)|ton [ée]quipe|g[èe]re (les |mes )?agents)\b/i,
   /^(cr[ée]e|cr[ée]er|lance|d[ée]marre|ouvre|nouveau)\s+(un\s+|le\s+|mon\s+)?(nouveau\s+)?projet\s*(?:«\s*(.+?)\s*»|:?\s*(.+))?$/i,
   /^(ouvre|reprends|va dans|travaillons sur|on travaille sur)\s+(le\s+|mon\s+)?projet\s*«?\s*(.+?)\s*»?$/i,
   /^(mes|liste (de )?mes|montre(-moi)? mes)\s+projets\b/i,
@@ -152,7 +153,8 @@ const PHRASES = new Set([...INTENTIONS.map(i => i.phrase), ...ACTIONS_CERVEAU.fi
 export const estPhraseExacte = t => PHRASES.has(cle(t));
 
 // Une commande que les règles de Léo savent faire telle quelle : elle ne part pas au cerveau d'abord.
-export function estCommandeSure(texte, { chemin } = {}) {
+// metier : false → sans les règles de métier, qui réagissent à un seul mot (« réviser » = études, « secrétaire » = bureautique).
+export function estCommandeSure(texte, { chemin, metier = true } = {}) {
   const t = String(texte || '').trim();
   if (!t) return true;
   if (PHRASES.has(cle(t))) return true; // un bouton ou une phrase claire de Léo (« Trier mes mails »)
@@ -162,9 +164,9 @@ export function estCommandeSure(texte, { chemin } = {}) {
   if (/https:\/\/mcp\.zapier\.com\//i.test(t) || (/\b(mcp|skills?)\b/i.test(t) && /https?:\/\/|\b(?:npx|uvx)\s/i.test(t))) return true;
   if (RE_MONNAIE.test(t) || RE_TARIFS_IA.test(t) || RE_CONSEIL_CERVEAU.test(t)) return true;
   if (fournisseursCites(t).length === 1 && QUESTION_FICHE.test(t) && !/(tarif|prix|co[uû]t|combien)/i.test(t)) return true;
-  if (METIER.test(t) && deviner(t)[0]) return true;
+  if (metier && METIER.test(t) && deviner(t)[0]) return true;
   // Une tâche de métier dite en commande (« dessine-moi un lion », « monte cette vidéo ») : Léo pilote ses outils.
-  if ((VERBE_METIER.test(t) || /https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t)) && deviner(t)[0]) return true;
+  if (metier && (VERBE_METIER.test(t) || /https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t)) && deviner(t)[0]) return true;
   try { if (estSouvenir(t)) return true; } catch {}
   // « programme le tri de mes mails chaque matin », « tous les vendredis à 18h vérifie la santé du PC » : une routine.
   if (estDemandeRoutine(t)) return true;

@@ -2,6 +2,8 @@
 // abréviations SMS, synonymes. Sans IA, 0 jeton, hors ligne.
 // Il ne dit jamais "je n'ai pas compris" : s'il hésite, il reformule et propose des choix.
 
+import { vraiMot } from './orthographe/orthographe.mjs';
+
 const ABREV = {
   stp: 's il te plait', svp: 's il vous plait', pk: 'pourquoi', pq: 'pourquoi', koi: 'quoi', kwa: 'quoi', ki: 'qui',
   kes: 'qu est', ske: 'ce que', jsp: 'je sais pas', jveux: 'je veux', chui: 'je suis', tt: 'tout', ts: 'tous', bcp: 'beaucoup',
@@ -44,8 +46,13 @@ export function distance(a, b) {
 }
 
 // Ressemblance entre un mot tapé et un mot-clé : 1 = identique, 0 = rien à voir.
+// Un vrai mot n'est pas une faute : « coûter » n'est pas « cours », « école » n'est pas « cool », « prennent » n'est pas « présente ».
+// Il ne compte que pour un mot de sa famille : « applications » et « application », « rangé » et « ranger ».
+const racine = m => m.replace(/(?:ements?|ations?|ateurs?|ant|ante?s|aient|ait|ais|ent|ons|ez|er|ees?|es?|s|x)$/, '');
+const memeFamille = (a, b) => { const x = racine(a), y = racine(b); return x.length >= 3 && x === y; };
 export function ressemble(mot, cle) {
   if (mot === cle) return 1;
+  if (mot.length >= 4 && process.env.LEO_ORTHOGRAPHE !== '0' && !memeFamille(mot, cle) && !(mot.length >= 5 && mot.startsWith(cle) && cle.length >= 5) && vraiMot(mot)) return 0;
   if (cle.length >= 4 && mot.length >= 4 && (mot.startsWith(cle) || cle.startsWith(mot))) return 0.95;
   const sm = son(mot), sc = son(cle);
   if (sm.length >= 2 && sm === sc) return 0.9;

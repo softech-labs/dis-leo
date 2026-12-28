@@ -811,8 +811,8 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   if (b.dit) return { texte: b.dit, humeur: 'explique', appris: but };
   if (b.retenir) { const quoi = b.retenir(texte); if (!quoi) return null; if (quoi.refus) return { texte: quoi.refus, humeur: 'explique', appris: but }; const l = (await import('./memoire.mjs')).ajouterLecon(quoi, { source: 'toi' }); return { texte: `C’est noté dans mon carnet : « ${l.texte} »\nPour voir le carnet ou l’enlever : « montre tes leçons ».`, humeur: 'joie', appris: but }; }
   if (b.demande) return Routeur.estPhraseExacte(texte) ? null : { texte: `Tu veux que ${b.demande} ?`, choix: [b.phrase], relance: b.phrase, humeur: 'question', appris: but };
-  if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes }); return { ...r, appris: but }; }
-  if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes }), appris: but };
+  if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes, regles: true }); return { ...r, appris: but }; }
+  if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes, regles: true }), appris: but };
   const action = b.action === 1 ? but : b.action; if (!ACTIONS[action]) return null;
   // « ne supprime surtout pas mes mails » : une négation ne lance rien, Léo demande.
   if (Routeur.actionCerveau(action) && /(?<![\p{L}])(?:ne|n['’]|surtout pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:supprime|trie|range|touche|efface|d[ée]place|enl[eè]ve|cherche)/iu.test(texte)) return null;
@@ -820,6 +820,18 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   if (deja) return { texte: `Je l’ai déjà fait le ${deja.quand} (« ${deja.titre} »). Je refais ?`, choix: [phrase], relance: phrase, humeur: 'question', dejaFait: deja };
   const r = await ACTIONS[action](texte, chemin);
   return { ...r, appris: but, ...(dire && phrase && !['capacites'].includes(but) ? { texte: `J’ai compris : « ${phrase} ». ${r.texte}` } : {}) };
+}
+// La demande est sûre (entraineur.certain). Ce qui demande de la rédaction garde le cerveau, mais par la bonne porte :
+// l'écriture d'un mail ou d'un document, le mode apprendre ou réviser. null : le chemin habituel continue.
+const PORTES = { 'ecrire-mail': 'Écris un mail', 'ecrire-document': 'Écris un document', presentation: 'Fais une présentation' };
+async function pageToute(but) { const b = (await import('./entraineur/buts.mjs')).BUTS[but]; return !!b?.phrase; }
+async function lancerSur(but, texte, o) {
+  if (but === 'question' || /lettres? de motivation/i.test(texte) || but === 'video' && (o.chemin || /https?:|\.[a-z0-9]{3,4}(?![\p{L}])/iu.test(texte))) return null;
+  const porte = PORTES[but], mode = ['apprendre', 'reviser'].includes(but);
+  if ((porte || mode) && !await cerveauDispo()) return lancerBut(but, texte, o);
+  if (porte) return { ...await repondreBrut(`${porte} : ${texte}`, { id: o.id, sansCartes: o.sansCartes, regles: true }), appris: but };
+  if (mode) { const r = await (await import('./reflexion.mjs')).repondreLibre({ message: texte, idSession: o.id, sansCartes: o.sansCartes, mode: but }).catch(e => { if (estArret(e)) throw e; return null; }); return r && !r.vide ? { ...r, appris: but } : null; }
+  return lancerBut(but, texte, o);
 }
 // « Explication animée détaillée » (animation/atelier.mjs) : Léo écrit un scénario avec les faits sourcés de sa réponse, et te le montre. Rien ne
 // se joue avant ton « valider ». Sur un sujet (« … sur la photosynthèse »), il lit d'abord des pages. null : ce n'est pas cette demande.
@@ -849,7 +861,8 @@ async function enAnimation(brut, { id, sansCartes = false } = {}) {
 }
 // apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
-async function repondreBrut(message, { id, sansCartes = false, but = null } = {}) {
+// regles : la phrase vient d'être réécrite par Léo pour une de ses règles, elle ne repart ni au tri ni au cerveau.
+async function repondreBrut(message, { id, sansCartes = false, but = null, regles = false } = {}) {
   message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
@@ -1056,14 +1069,24 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
     }
   }
   // En mode rechercher (séance 27), les règles gardent la main : une demande sûre agit, le reste cherche des sources.
-  let apres = null, texteRouteur = '';
+  let apres = regles ? 'regle' : null, texteRouteur = '';
   let modeRecherche = false; try { modeRecherche = !!id && (await import('./sessions.mjs')).conversation(id).mode === 'rechercher'; } catch {}
-  if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin })) {
-    const v = (await import('./entraineur/entraineur.mjs')).sansAttendre(brut), rb = v && await lancerBut(v.but, brut, { id, sansCartes, chemin, dire: true });
-    if (rb) return rb;
+  // Quand Léo reconnaît la demande à coup sûr, il s'en occupe tout de suite : ni le cerveau (lent, il ne connaît pas tous les pouvoirs
+  // de Léo) ni une règle de métier (« réviser » → études, « je suis secrétaire » → bureautique) ne répondent à sa place.
+  const Ent = await import('./entraineur/entraineur.mjs'), coeur = Ent.actif() ? Ent.noyau(brut) : brut, raconte = coeur !== brut;
+  let questionSure = false, butSur = null;
+  if (apres === null && !modeRecherche) {
+    if (raconte && Routeur.estCommandeSure(coeur, { chemin, metier: false })) return repondreBrut(coeur, { id, sansCartes });
+    if (!Routeur.estCommandeSure(brut, { chemin, metier: false })) {
+      const v = Ent.certain(brut) || Ent.sansAttendre(brut);
+      questionSure = v?.but === 'question';
+      // Une page toute faite (« Mes routines ») : ta phrase passe d'abord par les règles, qui lisent ses détails (« arrête la routine du matin »).
+      if (v && await pageToute(v.but)) { butSur = v.but; apres = 'regle'; }
+      else { const rb = v && await lancerSur(v.but, coeur, { id, sansCartes, chemin, dire: v.sur < 0.95 }); if (rb) return rb; }
+    }
   }
-  if (!modeRecherche && !Routeur.estCommandeSure(brut, { chemin }) && await cerveauDispo()) {
-    const Ent = await import('./entraineur/entraineur.mjs'), indice = Ent.souffler(brut, Routeur.pourCerveau());
+  if (apres === null && !modeRecherche && !Routeur.estCommandeSure(brut, { chemin, metier: !raconte && !questionSure }) && await cerveauDispo()) {
+    const indice = Ent.souffler(brut, Routeur.pourCerveau());
     const libre = await (await import('./reflexion.mjs')).repondreLibre({ message, idSession: id, sansCartes, actions: Routeur.pourCerveau(), recents: Routeur.faitsRecents(), indice })
       .catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'le cerveau décide' } }); return null; });
     verifierArret(); // « Arrêter » : ni action, ni règle
@@ -1084,8 +1107,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
   }
   // Sans cerveau : « Je suis cuisinier à Douala. Range mes fichiers » → Léo lit la phrase qui demande (« Range mes fichiers »).
   if (apres === null && !modeRecherche) {
-    const En = await import('./entraineur/entraineur.mjs'), coeur = En.actif() ? En.noyau(brut) : brut;
-    if (coeur !== brut && !await cerveauDispo()) return repondreBrut(coeur, { id, sansCartes });
+    if (raconte && !await cerveauDispo()) return repondreBrut(coeur, { id, sansCartes });
   }
   // Le cerveau a déjà été appelé pour ce message (réponse, panne ou rien d'utile) : on ne le rappelle pas.
   const sansRelance = apres !== null;
@@ -1233,7 +1255,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
       if (m.statut === 'oui-attendu') return { texte: `Ta demande contient ${(await import('./donnees-perso.mjs')).resume(m.perso)}. Je n’envoie rien de personnel en ligne (${m.services.join(', ')}) sans ton oui : relance la mission depuis l’onglet Agents en choisissant d’autoriser l’envoi ou de tout garder sur ton PC.`, ouvrirAgents: true, humeur: 'explique' };
       return { texte: 'Je réunis l’équipe. Regarde le schéma : je découpe la mission, je donne chaque tâche à l’agent le plus adapté, puis j’assemble.', mission: m.id, humeur: 'reflechit' };
     }
-    if (/^(quels? agents?|mes agents|montre(-moi)? (les |mes |ton |ta )?(agents|[ée]quipe)|ton [ée]quipe|g[èe]re (les |mes )?agents)\b/i.test(t)) return { texte: 'Voici mon équipe et les agents que je te conseille, classés selon ton travail.', ouvrirAgents: true, humeur: 'explique' };
+    if (/^(quels? agents?|mes agents?|montre(-moi)? (les |mes |ton |ta )?(agents|[ée]quipe)|ton [ée]quipe|g[èe]re (les |mes )?agents)\b/i.test(t)) return { texte: 'Voici mon équipe et les agents que je te conseille, classés selon ton travail.', ouvrirAgents: true, humeur: 'explique' };
   }
   // ---------- Projets (comme sur Claude, mais avec un vrai dossier bien rangé) ----------
   {
@@ -1409,7 +1431,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
 
   // « Je suis graphiste », « je fais du montage » : Léo retient ton métier et t'équipe.
   const t0 = String(message || '').trim();
-  if (/^(je suis|je fais|je travaille|je bosse|mon metier|mon métier|je veux faire|je debute|je débute)/i.test(t0)) {
+  if (!raconte && /^(je suis|je fais|je travaille|je bosse|mon metier|mon métier|je veux faire|je debute|je débute)/i.test(t0)) {
     const [m] = deviner(t0);
     if (m) {
       const cfg = config();
@@ -1428,12 +1450,12 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   // Léo voit ce qu'il a, ce qui manque, et pilote l'outil s'il a un cerveau local.
   const metierTache = deviner(t0)[0];
   // « Écris un mail à… », « supprime mes vieux mails », « crée un dossier pour… » ne sont pas des travaux de graphiste : le tri appris passe avant.
-  if (metierTache && (apres === null || apres === 'panne') && !Routeur.estCommandeSure(t0, { chemin })) {
+  if (metierTache && (apres === null || apres === 'panne' || butSur) && !Routeur.estCommandeSure(t0, { chemin })) {
     const v = (await import('./entraineur/entraineur.mjs')).butAppris(t0);
     const rb = v && v.sur >= 0.8 && !['video', 'boutique', 'question'].includes(v.but) && await lancerBut(v.but, t0, { id, sansCartes, chemin });
     if (rb) return rb;
   }
-  if (metierTache && /\b(dessine|dessiner|cree|crée|créer|fais|fait|monte|monter|retouche|retoucher|genere|génère|anime|modelise|modélise|edite|édite|coupe|sous-titre)\b|https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t0)) {
+  if (metierTache && !questionSure && /\b(dessine|dessiner|cree|crée|créer|fais|fait|monte|monter|retouche|retoucher|genere|génère|anime|modelise|modélise|edite|édite|coupe|sous-titre)\b|https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t0)) {
     const env = await boutique.environnement();
     const outils = outilsDuMetier(metierTache.metier);
     const prets = outils.filter(o => boutique.estInstalle(o, env)).map(o => o.nom);
@@ -1472,7 +1494,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
   let accord = false;
   // Sans cerveau (ou s'il ne répond pas) : le tri appris reconnaît ta demande dite autrement ou avec des fautes,
   // après toutes les règles exactes de Léo, et seulement s'il est plus sûr que le trieur de mots.
-  if ((apres === null || apres === 'panne') && !type && !enRecherche && !(monde && !parleDeLeo(t)) && !Routeur.estCommandeSure(t, { chemin })) {
+  if ((apres === null || apres === 'panne' || butSur) && !type && !enRecherche && !(monde && !parleDeLeo(t)) && !Routeur.estCommandeSure(t, { chemin })) {
     const v = (await import('./entraineur/entraineur.mjs')).butAppris(t, c);
     // Le tri appris et le trieur de mots sont d'accord : c'est cette action, pas une question pour le web.
     accord = !!v && v.but === c.meilleure.id && c.certitude !== 'faible';
@@ -1485,7 +1507,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (choix.length) return { texte: 'Je veux être sûr de bien t’aider. Tu veux plutôt l’une de ces choses ? Sinon, dis-le-moi en une phrase plus courte.', choix, humeur: 'question', doute };
     }
   }
-  if (enRecherche || type || (question && !accord && !parleDeLeo(t) && (c.certitude !== 'sur' || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
+  if (enRecherche || type || (question && !accord && !parleDeLeo(t) && (c.certitude !== 'sur' || questionSure || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {
