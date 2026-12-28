@@ -177,13 +177,13 @@ test('les tâches de Claude Code, nouvelle forme, et les secrets d’un projet',
   assert.equal(R.cacher('Le 28/12/2026, 1024 x 768, port 31415, token suivant'), 'Le 28/12/2026, 1024 x 768, port 31415, token suivant');
 });
 test('gratuit, puis gratuit encore : la deuxième note reste masquée ; Claude, lui, reçoit tout', async () => {
-  const journal = join(T, 'secret.jsonl'); writeFileSync(journal, JSON.stringify({ type: 'user', message: { content: 'Écris à paul@exemple.com, DATABASE_PASSWORD=' + 'Soleil2024' } })); let tour = 0; const notes = [];
-  const g = { url: libre.url, cle: CLE, ias: [], fenetre: 0 }, prete = async () => (++tour > 1 ? { ...g, saut: 16 * 60_000 } : g), limite = { signal: { journal }, lire: x => notes.push(x) };
-  const r = await surPlace([limite, limite, { ...limite, signal: undefined }], { prete }); assert.equal(r.vus.length, 3); assert.equal(notes[0], '');
+  const journal = join(T, 'secret.jsonl'); writeFileSync(journal, JSON.stringify({ type: 'user', message: { content: 'Écris à paul@exemple.com, DATABASE_PASSWORD=' + 'Soleil2024' } })); const notes = [];
+  const g = { url: libre.url, cle: CLE, ias: [], fenetre: 0 }, prete = async () => g, limite = { signal: { journal }, lire: x => notes.push(x) };
+  const r = await surPlace([limite, limite, { ...limite, signal: undefined }], { prete, options: ['--gratuit'], vite: 5 * 60_000 }); assert.equal(r.vus.length, 3); assert.equal(notes[0], '');
   for (const n of notes.slice(1)) assert.ok(n.includes('À faire maintenant') && !n.includes('paul@') && !n.includes('Soleil'), n);
-  tour = 0; const c = await surPlace([{ signal: { journal, message: 'You\'ve hit your Opus limit' } }, { lire: x => notes.push(x) }], { prete }); assert.equal(c.vus.length, 2); assert.ok(notes.at(-1).includes('paul@'));
+  const c = await surPlace([{ signal: { journal, message: 'You\'ve hit your Opus limit' } }, { lire: x => notes.push(x) }], { prete }); assert.equal(c.vus.length, 2); assert.ok(notes.at(-1).includes('paul@'));
 });
-test('un très long mot collé ne bloque pas le masquage', () => dansLeTemps(300, () => { for (const x of ['a', 'a.', 'KEY', 'x@', '6', '//:']) R.cacher(x.repeat(100_000)); }));
+test('un très long mot collé ne bloque pas le masquage', () => dansLeTemps(() => { for (const x of ['a', 'a.', 'KEY', 'x@', '6', '//:']) R.cacher(x.repeat(100_000)); }, 300));
 test('un seul sous-agent en panne ne ferme pas la séance, et ne bloque pas le retour', async () => {
   const r = await relais([{ agent: true, agentEnPanne: true }], { options: ['--gratuit'] }); assert.equal(r.vus.length, 1); assert.equal(r.code, 0, r.sortie); assert.doesNotMatch(r.sortie, /épuisées/);
 });
@@ -192,14 +192,14 @@ test('Ctrl+C dans l’écran d’attente : le relais s’arrête et efface la no
   assert.equal(r.code, 130, r.sortie); assert.deepEqual(readdirSync(join(r.leo, 'relais')), []);
 });
 // Le relais dans ce programme même, avec de faux lancements : pour avancer l'horloge sans attendre.
-async function surPlace(etapes, { prete, accord = 'oui' }) {
+async function surPlace(etapes, { prete, accord = 'oui', vite = 0, options = [] }) {
   const { EventEmitter } = await import('node:events'), projet = mkdtempSync(join(T, 'sur place ')), vus = []; R.garderAccord(projet, accord);
-  const vrai = Date.now; let saut = 0; Date.now = () => vrai() + saut;
+  const vrai = Date.now; let saut = 0; Date.now = () => vrai() + saut; const horloge = vite ? setInterval(() => { saut += vite; }, 100) : null;
   const lancer = (cmd, args) => {
     const p = Object.assign(new EventEmitter(), { pid: 0, exitCode: null, signalCode: null, kill() { this.exitCode = 0; this.emit('exit', 0); return true; } }), e = etapes[vus.push(args) - 1] || {};
     setImmediate(() => { const dir = args.includes('--settings') && join(args[args.indexOf('--settings') + 1], '..'); e.lire?.(existsSync(join(dir, 'passage.md')) ? readFileSync(join(dir, 'passage.md'), 'utf8') : ''); if (e.absent) return p.emit('error', new Error('ENOENT')); if (!e.signal) return p.emit('exit', e.code || 0); const d = join(args[args.indexOf('--settings') + 1], '..'); writeFileSync(join(d, 'signal.json'), JSON.stringify({ type: 'limite', erreur: 'rate_limit', message: 'You\'ve hit your session limit', ...e.signal })); saut += e.saut || 0; p.exitCode = 0; p.emit('exit', 0); }); return p;
   };
-  try { return { code: await R.coder([], { cwd: projet, lancer, prete: async () => { const g = await prete(); saut += g.saut || 0; return g; }, tour: 250 }), vus }; } finally { Date.now = vrai; R.garderAccord(projet, null); }
+  try { return { code: await R.coder(options, { cwd: projet, lancer, prete: async () => { const g = await prete(); saut += g.saut || 0; return g; }, tour: 250 }), vus }; } finally { clearInterval(horloge); Date.now = vrai; R.garderAccord(projet, null); }
 }
 test('personne n’a remplacé Claude : à son retour, sa séance est rouverte telle quelle ; introuvable, on repart avec la note', async () => {
   const prete = async () => ({ souci: 'fermee', texte: 'FreeLLMAPI est fermé.', saut: 2 * 3600_000 }), signal = { session: 'abc-123' };
