@@ -83,6 +83,7 @@ test('Essai : seuls le cerveau, la recherche et la lecture du web sortent ; tout
   assert.equal(d('http://192.168.1.5:11434/api/generate', 'POST').ok, false); assert.equal(d('http://127.0.0.1:1234/api/generate', 'POST').ok, false);
   assert.equal(d('https://html.duckduckgo.com/html/', 'POST').type, 'recherche');
   assert.equal(d('https://www.gstatic.com/generate_204').type, 'sonde');
+  for (const h of ['fr.wikipedia.org', 'fr.vikidia.org']) { assert.equal(d(`https://${h}/w/api.php?action=query&titles=Vaccin`).type, 'recherche'); assert.equal(d(`https://${h}/w/api.php?action=edit`, 'POST').ok, false, 'lire, jamais écrire'); }
   assert.equal(d('https://fr.wikipedia.org/wiki/Douala').type, 'web');
   assert.equal(d('https://api.cloudflare.com/client/v4/accounts/abc/ai/run/@cf/x', 'POST').type, 'cerveau');
   for (const [url, methode, entetes] of [
@@ -389,8 +390,10 @@ test('Gardes : src/ ne passe par aucun moyen de sortie que l’essai ne surveill
   // Hors de l'ouvrier, personne ne charge une bibliothèque livrée. serveur.mjs ne fait qu'envoyer à la page le fichier public/tiers/mediabunny (la vidéo
   // se fabrique dans le navigateur) : il ne l'exécute jamais.
   const serveur = readFileSync(join(RACINE, 'src', 'serveur.mjs'), 'utf8'); assert.doesNotMatch(serveur, /(?:import|from|require)\s*\(?\s*['"][^'"]*tiers\//);
+  // animation/atelier.mjs lit les dessins libres (public/tiers/fluent/dessins.json) comme des données, pour la page qui se joue seule : il n'en charge aucun programme.
+  const atelier = readFileSync(join(RACINE, 'src', 'animation', 'atelier.mjs'), 'utf8'); assert.deepEqual([...atelier.matchAll(/['"`]([^'"`\n]*tiers\/[^'"`\n]*)['"`]/g)].map(m => m[1]), ['tiers/fluent/dessins.json']); assert.doesNotMatch(atelier, /(?:import|from|require)\s*\(?\s*['"][^'"]*tiers\//); assert.match(atelier, /JSON\.parse\(lireOu\(PUBLIC\('tiers\/fluent\/dessins\.json'\)/);
   const quiChargent = fichiers.filter(f => !f.includes(join('src', 'tiers') + sep) && /tiers\//.test(readFileSync(f, 'utf8'))).map(f => f.slice(join(RACINE, 'src').length + 1).split(sep).join('/')).sort();
-  assert.deepEqual(quiChargent.filter(f => !/^documents\/(pdf|tableur|ocr|lecture)\.mjs$|^serveur\.mjs$/.test(f)), []);
+  assert.deepEqual(quiChargent.filter(f => !/^documents\/(pdf|tableur|ocr|lecture)\.mjs$|^serveur\.mjs$|^animation\/atelier\.mjs$/.test(f)), []);
 });
 
 test('leo essai : lance l’essai et écrit le rapport dans le dossier de Léo (essais/)', { timeout: PATIENCE + 10_000 }, async () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Essai en vrai de « Montre-moi en animation » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
+// Essai en vrai de « Explication animée détaillée » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
 //   node scripts/essai-animation.mjs [--voix] [--ollama] [--haut] [--sorties=dossier]
 // --voix : télécharge la voix française comme le ferait le bouton (environ 100 Mo). --ollama : le scénario est écrit par le vrai Ollama,
 // et rien ne doit partir en ligne pendant qu'il écrit. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
@@ -41,7 +41,7 @@ try {
   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Page.navigate', { url: page });
   await attendre(() => js(`return typeof ouvrirSession==='function'&&document.readyState==='complete'`).catch(() => false), 20_000); await js(`await ouvrirSession(${JSON.stringify(session.id)})`);
   dehors.length = 0;
-  const [vu, s1] = await chrono(async () => { js(`return envoyer('Montre-moi en animation')`).catch(e => erreurs.push(e.message)); return attendre(async () => /Valider et regarder/.test(await texte()), opt('ollama') ? 280_000 : 20_000); });
+  const [vu, s1] = await chrono(async () => { js(`return envoyer('Explication animée détaillée')`).catch(e => erreurs.push(e.message)); return attendre(async () => /Valider et regarder/.test(await texte()), opt('ollama') ? 280_000 : 20_000); });
   verifier(vu, `le scénario est proposé en ${s1} s`); console.log(await texte()); await js(`[...document.querySelectorAll('.ani')].pop().scrollIntoView()`); await photo('1-scenario');
   if (opt('ollama')) { verifier(!dehors.length, `rien n’est parti en ligne pendant l’écriture${dehors.length ? ` (${dehors.join(', ')})` : ''}`); const j = S.lireSession(session.id).messages.at(-1); const a = JSON.parse(readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); for (const x of a.scenario.scenes) console.log(`  ${x.simple ? '(proposé : ' + x.simple + ') ' : ''}${x.qui}/${x.action}/${x.decor}/${x.objet} [${x.court}] ${x.chiffre || ''} : ${x.texte}`); console.log('--- phrases refusées'); for (const x of a.refus || []) console.log('  ' + x.join(' : ')); }
   // La phrase simple que Léo propose sans oser la mettre : le bouton la prend, et la scène dit que ce sont tes mots.
