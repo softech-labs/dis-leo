@@ -50,8 +50,11 @@ export function lecteurSSE() {
 
 // ---------- Le tamis : ce qui a le droit de partir vers la page ----------
 // Les lignes d'outils que le cerveau écrit pour Léo. Une seule liste, partagée avec lireOutils (reflexion.mjs).
-export const MOTS_OUTILS = Object.freeze(['CHOIX', 'MONTRER', 'CHERCHER', 'VALABLE', 'FICHE', 'ACTION']);
-const OUTIL = new RegExp(String.raw`^\s*(?:[-*•]\s+)?[\x60*]*\s*(${MOTS_OUTILS.join('|')})\s*[\x60*]*\s*:`);
+// Un petit cerveau traduit parfois « CHOIX: a | b » en « CHOICE: a | b ». Pas les autres mots : « SEARCH: », « CARD: » se lisent dans une leçon
+// d'anglais ou du code. Et il faut le « | » : « CHOICE: choix » reste du vocabulaire.
+export const OUTILS_TRADUITS = Object.freeze({ CHOICES: 'CHOIX', CHOICE: 'CHOIX' });
+export const MOTS_OUTILS = Object.freeze(['CHOIX', 'MONTRER', 'CHERCHER', 'VALABLE', 'FICHE', 'ACTION', ...Object.keys(OUTILS_TRADUITS)]);
+const OUTIL = new RegExp(String.raw`^\s*(?:[-*•]\s+)?[\x60*]*\s*(?:(?:CHOICES?)\s*[\x60*]*\s*:.*\||(?!CHOICE)(?:${MOTS_OUTILS.join('|')})\s*[\x60*]*\s*:)`);
 // Une ligne pas encore finie qui POURRAIT devenir une ligne d'outil : on l'attend.
 function peutDevenirOutil(ligne) {
   const r = ligne.replace(/^\s*(?:[-*•]\s+)?[`*]*\s*/, '');
