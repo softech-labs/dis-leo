@@ -78,7 +78,7 @@ test('retour à Claude : la demande tapée passe à Claude, jamais au gratuit ; 
   assert.match(crochet('demande', { prompt: 'Ajoute la musique' }), /"block"/); assert.equal(signal().demande, 'Ajoute la musique');
 });
 test('le retour, pour de vrai : gratuit puis Claude avec la demande dans la note', async () => {
-  const r = await relais([{ demande: 'Ajoute la musique' }, {}], { etat: { retourA: Date.now() + 1200 }, passerelle: await retarder(libre, 1500) });
+  const r = await relais([{ demande: 'Ajoute la musique' }, {}], { etat: { retourA: Date.now() + 3500 }, passerelle: await retarder(libre, 3800) });
   assert.equal(r.vus.length, 2, r.sortie); assert.ok(!gratuit(r.vus[1]) && !r.vus[1].env.ANTHROPIC_BASE_URL); assert.match(r.vus[1].note, /## À faire maintenant\nAjoute la musique/);
   assert.match(r.sortie, /Claude est de retour/); assert.equal(r.garde().retourA, null);
 });

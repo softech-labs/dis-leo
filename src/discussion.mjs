@@ -664,7 +664,8 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   else if (S.conversation(id).fichesProposees) S.majConversation(id, { fichesProposees: null }); // propositions d'un autre tour : périmées
   // « Explication animée détaillée » : sous chaque réponse qui a deux faits sourcés ou plus (pas dans la petite fenêtre du navigateur, qui ne
   // sait pas la montrer). Un seul endroit : actualité, ce qui est ouvert, recherche approfondie, version simplifiée.
-  if (!sansCartes && !S.horsTableau() && (r?.sources?.length || r?.dossier)) try { r = (await import('./animation/atelier.mjs')).avecBouton(r, S.lireSession(id).messages, { simplifiee: (await import('./reflexion.mjs')).veutPlusSimple(message) }); } catch (e) { noterErreur('animation', e, { details: { etape: 'bouton' } }); }
+  // Une réponse du cerveau sans source, mais qui explique le monde, l'a aussi : au clic, Léo cherche les sources et continue.
+  if (!sansCartes && !S.horsTableau() && (r?.sources?.length || r?.dossier || r?.comprisPar === 'cerveau')) try { const At = await import('./animation/atelier.mjs'); r = At.avecBouton(r, S.lireSession(id).messages, { simplifiee: (await import('./reflexion.mjs')).veutPlusSimple(message), expliquee: !r?.sources?.length && !r?.dossier && At.explique(message, r) }); } catch (e) { noterErreur('animation', e, { details: { etape: 'bouton' } }); }
   try {
     S.ajouter(id, 'moi', message, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
@@ -834,31 +835,43 @@ async function lancerSur(but, texte, o) {
   if (mode) { const r = await (await import('./reflexion.mjs')).repondreLibre({ message: texte, idSession: o.id, sansCartes: o.sansCartes, mode: but }).catch(e => { if (estArret(e)) throw e; return null; }); return r && !r.vide ? { ...r, appris: but } : null; }
   return lancerBut(but, texte, o);
 }
+// Ce que Léo dit des nouvelles demandées avec l'explication : la liste datée, ou qu'il n'en a pas trouvé.
+const direActu = (N, liste = N?.liste) => (N?.faits.length ? `Les nouvelles les plus récentes que j’ai pu lire :\n${liste}\n\n` : 'Je n’ai pas trouvé de nouvelle de moins d’un mois que j’ai pu lire sur ce sujet : le dessin animé explique ce qui ne change pas.\n\n');
 // « Explication animée détaillée » (animation/atelier.mjs) : Léo écrit un scénario avec les faits sourcés de sa réponse, et te le montre. Rien ne
 // se joue avant ton « valider ». Sur un sujet (« … sur la photosynthèse »), il lit d'abord des pages. null : ce n'est pas cette demande.
 async function enAnimation(brut, { id, sansCartes = false } = {}) {
-  const Sc = await import('./animation/scenario.mjs'), clic = Sc.veutAnimation(brut), sujet = clic ? null : Sc.sujetAnimation(brut);
+  brut = (await import('./memoire.mjs')).masquer(brut); // avant toute coupe : un bout de clé ne se reconnaît plus
+  const Sc = await import('./animation/scenario.mjs'), clic = Sc.veutAnimation(brut); let sujet = clic ? null : Sc.sujetAnimation(brut);
   if (!clic && !sujet) return Sc.animationLibre(brut) ? { texte: 'Pour l’instant, j’anime seulement une explication, avec des faits lus sur de vraies pages. Une animation libre, je ne sais pas encore la faire. Donne-moi un sujet à expliquer, par exemple : « fais-moi une animation sur la photosynthèse ».', choix: ['Fais-moi une animation sur la photosynthèse'], humeur: 'question' } : null;
-  const S = await import('./sessions.mjs'), At = await import('./animation/atelier.mjs'), M = await import('./memoire.mjs');
+  const S = await import('./sessions.mjs'), At = await import('./animation/atelier.mjs'), M = await import('./memoire.mjs'), De = await import('./animation/demande.mjs'), Se = await import('./sens.mjs'), Ap = await import('./approfondie.mjs');
+  const actu = !!De.lireDemande(brut)?.actualite, nouvelles = async q => (actu ? (await import('./animation/actu.mjs')).faitsRecents(q).catch(e => { if (estArret(e)) throw e; noterErreur('animation', e, { details: { etape: 'actualite' } }); return null; }) : null);
   const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. J’y ai redit plus simplement les faits de ma réponse${a.scenario.sources.some(x => /(?:vikidia|wikipedia)\.org$/.test(x.site)) ? ', avec des étapes lues dans une encyclopédie' : ''}. Le fait d’origine est écrit sous chaque phrase : compare-les et change ce que tu veux avant de valider. Le dessin se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
+  const demander = s => ({ texte: `« ${s} » parle peut-être de toi ou de quelqu’un : je n’envoie pas ça tout seul à un moteur de recherche. Si tu es d’accord, touche le bouton. Je pourrai ensuite en faire un dessin animé.`, choix: [At.boutonSources(s)], humeur: 'question' });
+  const P = await import('./animation/prive.mjs');
   if (clic) {
     let v = null; try { v = At.reponseVisee(id ? S.lireSession(id).messages : []); } catch { /* discussion neuve */ }
-    if (v?.faits?.length >= Sc.FAITS_MIN) { const a = await At.proposer({ question: v.question, message: v.message, faits: v.faits, session: id }); if (a) return { texte: dire(a), animation: { id: a.scenario.id }, humeur: 'joie' }; }
+    if (v?.faits?.length >= Sc.FAITS_MIN) { const N = P.resteChezToi(De.sujetDe(v.question)) ? null : await nouvelles(De.sujetDe(v.question)), a = await At.proposer({ question: v.question, message: v.message, faits: v.faits, recents: N?.faits, session: id }); if (a) return { texte: `${actu ? direActu(N) : ''}${dire(a)}`, animation: { id: a.scenario.id }, humeur: 'joie' }; }
     if (v?.message?.prive) return { texte: 'Cette réponse vient de ton document, qui reste sur ton PC. Je fais des dessins animés seulement avec des faits lus sur des pages web, pour montrer d’où ils viennent.', humeur: 'explique' };
-    const q = Sc.questionPropre(v?.question || ''), Se = await import('./sens.mjs');
-    if (!q || Sc.veutAnimation(q) || Se.estDetresse(q)) return { texte: 'Pose-moi d’abord une question, ou dis-moi un sujet : « fais-moi une animation sur la photosynthèse ».', humeur: 'question' };
-    return { texte: `Je n’ai pas assez de faits vérifiés dans ma réponse pour en faire un dessin animé : je n’invente rien. Je peux d’abord chercher des sources sur « ${q.slice(0, 120)} ».`, choix: [At.boutonSources(q)], humeur: 'question' };
+    const q = Sc.questionPropre(v?.question || '');
+    if (!q || Sc.veutAnimation(q) || Se.estDetresse(q)) return { texte: 'Une vidéo pour expliquer quoi ? Donne-moi le sujet, par exemple : « fais-moi une animation sur la photosynthèse ».', humeur: 'question' };
+    sujet = De.sujetDe(q); // les faits manquent : Léo cherche les sources, et continue jusqu'au scénario dans la même demande
+    if (P.resteChezToi(sujet)) return demander(sujet); // rien n'est encore parti sur le web : au moindre doute, c'est toi qui cliques
   }
-  const Se = await import('./sens.mjs'), Ap = await import('./approfondie.mjs');
   if (Se.estDetresse(sujet)) return null; // un moment difficile : jamais un dessin animé, Léo répond normalement
-  if (Se.sujetPrive(sujet, { connu: !!typeDeQuestion(sujet) })) return { texte: `« ${sujet} » parle peut-être de toi ou de quelqu’un : je n’envoie pas ça tout seul à un moteur de recherche. Si tu es d’accord, touche le bouton. Je pourrai ensuite en faire un dessin animé.`, choix: [At.boutonSources(sujet)], humeur: 'question' };
+  if (P.resteChezToi(sujet, { connu: !!typeDeQuestion(sujet) })) return demander(sujet);
   const propre = M.masquer(sujet), type = typeDeQuestion(sujet);
   // La recherche sourcée de Léo, sans son conseil écrit : les faits suffisent, et c'est bien plus rapide.
+  // « … et l'actualité » : les nouvelles datées d'abord ; l'encyclopédie apporte l'explication (animation/faits.mjs).
+  const N = await nouvelles(propre);
+  // L'encyclopédie d'abord quand une réponse est déjà là, ou avec des nouvelles : quelques secondes, et une histoire complète. Sinon, le web.
+  const encyclopedie = async () => { const a = await At.proposer({ question: sujet, sujet: propre, faits: [], recents: N?.faits, encyclopedie: true, session: id }); return a && { texte: `${actu ? direActu(N) : ''}${dire(a)}`, ...(N?.faits.length ? { sources: N.faits.map(f => ({ n: f.n, url: f.source.url, titre: f.source.titre })) } : {}), animation: { id: a.scenario.id }, humeur: 'joie' }; };
+  if (clic || N?.faits.length) { const e = await encyclopedie(); if (e) return e; }
   const r = type === 'nouvelles' ? await Se.uneReprise(() => repondreBrut(sujet, { id, sansCartes }))
     : await Ap.repondreApprofondi({ message: propre, sujet: propre, ouverture: type === 'valable' && demandeOuverture(sujet), tours: 1, masquer: M.masquer, cerveaux: { ou: null } });
-  const a = r?.sources?.length || r?.dossier ? await At.proposer({ question: sujet, sujet: propre, message: r, session: id }) : null;
-  if (a) return { ...r, texte: `${r.texte}\n\n${dire(a)}`, animation: { id: a.scenario.id }, humeur: 'joie' };
-  return r?.sources?.length ? { ...r, texte: `${r.texte}\n\nJe n’ai pas trouvé assez de faits vérifiés pour en faire un dessin animé.` } : r;
+  const a = r?.sources?.length || r?.dossier ? await At.proposer({ question: sujet, sujet: propre, message: r, recents: N?.faits, session: id }) : null;
+  if (a) return { ...r, texte: `${actu ? direActu(N, N?.sansNumero) : ''}${r.texte}\n\n${dire(a)}`, animation: { id: a.scenario.id }, humeur: 'joie' };
+  if (!clic && !N?.faits.length) { const e = await encyclopedie(); if (e) return e; }
+  return r?.sources?.length ? { ...r, texte: `${actu ? direActu(N, N?.sansNumero) : ''}${r.texte}\n\nJe n’ai pas trouvé assez de faits vérifiés pour en faire un dessin animé.` } : r;
 }
 // apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
@@ -1492,7 +1505,9 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
 
   // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
   const t = String(message || '').trim();
-  const question = /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t) && !PAPOTE.test(t);
+  // « Explique-moi la politique aux États-Unis » demande une chose du monde, pas ce que Léo sait faire.
+  const aExpliquer = c.meilleure.id === 'aide' && !parleDeLeo(t) && (await import('./animation/demande.mjs')).aExpliquer(t);
+  const question = aExpliquer || /\?\s*$|^(re)?cherch|^trouv|^c ?['’]?est quoi|^qu ?['’]?est.ce que|^qui (est|a)|^comment|^pourquoi|^combien|^quel|\b(lien|site) officiel/i.test(t) && !PAPOTE.test(t);
   // Séance 24 : une question sur le monde (prix, tarif, coût, horaires, météo, taux, lien officiel) part chercher
   // des sources vérifiées, même si elle a été comprise comme « ce que Léo sait faire ». « Aujourd'hui » ou
   // « en ce moment » seuls ne suffisent pas, et une phrase qui parle de Léo (« tu peux… », « comment je t'utilise ») reste de l'aide.
@@ -1522,7 +1537,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (choix.length) return { texte: 'Je veux être sûr de bien t’aider. Tu veux plutôt l’une de ces choses ? Sinon, dis-le-moi en une phrase plus courte.', choix, humeur: 'question', doute };
     }
   }
-  if (enRecherche || type || (question && !accord && !parleDeLeo(t) && (c.certitude !== 'sur' || questionSure || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
+  if (enRecherche || type || (question && !accord && !parleDeLeo(t) && (c.certitude !== 'sur' || questionSure || aExpliquer || (monde && ['capacites', 'aide'].includes(c.meilleure.id))))) {
     const local = !type && /fichier|document|dossier|sur mon (pc|ordi)|chez moi|mes notes|mon cv/i.test(t);
     const sujet = t.replace(/^(re)?cherche[rz]?\s*(sur le web|sur internet|en ligne)?\s*:?\s*/i, '');
     if (local) {

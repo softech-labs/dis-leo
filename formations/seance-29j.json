@@ -1,0 +1,50 @@
+{
+  "seance": 29,
+  "date": "2026-12-28",
+  "sujet": "« fait une explication animé » : comprendre la demande et rester sur le sujet de la conversation",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "« montage », « vidéo », « animation », « etc. » disent la forme voulue ; le sujet, c'est ce qui reste, ou ce dont on parlait.",
+        "Quand il manque des sources, les chercher et finir la demande, sans renvoyer le travail à la personne.",
+        "Une nouvelle, c'est le titre d'un journal de moins d'un mois, mot pour mot, avec sa date. Une phrase prise au milieu d'un article dit « il » ou « cette loi » : on ne la comprend pas seule.",
+        "Le nom d'une page (« Les causes du climat - Un site ») n'est pas un fait."
+      ],
+      "piege": "Lire un mot sans la conversation : « explications montages vidéos » après une question de politique ne demande pas un cours de montage.",
+      "exemple": "Politique aux États-Unis, puis « fait une explications montages vidéos etc... » : le dessin animé de la politique, pas une page sur les logiciels."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Garder les phrases exactes qui ont raté comme tests, dans la même conversation, avec et sans cerveau.",
+        "Essayer aussi ce qui doit rester dehors : un vrai fichier à monter, « plus d'animation », « explique-moi un film ».",
+        "Lire les phrases du film une par une après un vrai essai : les tests verts ne disent pas si une nouvelle est bien choisie."
+      ],
+      "piege": "Essayer seulement le bouton : la personne écrit, avec ses fautes.",
+      "exemple": "node scripts/essai-animation.mjs --sujet=politique --ollama \"--demande=fait une explication animé\""
+    },
+    {
+      "agent": "leo-studio",
+      "de": "dev-interface",
+      "regles": [
+        "Deux camps : même cadre, même geste, même nombre d'idées, leurs propres mots, et la page de leur propre programme.",
+        "Une nouvelle montre sa date dans l'image et dans la liste des sources."
+      ],
+      "piege": "Montrer un camp quand l'autre n'a pas de phrase : les deux, ou aucun.",
+      "exemple": "L'âne et l'éléphant ont chacun leur mégaphone, l'un après l'autre."
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Avant une recherche lancée toute seule, être plus prudent que pour une recherche demandée : au moindre doute, un bouton.",
+        "Cacher les clés avant de couper une phrase : un bout de clé ne se reconnaît plus."
+      ],
+      "piege": "Croire qu'un prénom a toujours sa majuscule.",
+      "exemple": "« la dispute entre sophie et kevin » attend un clic."
+    }
+  ]
+}

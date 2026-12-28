@@ -315,6 +315,18 @@ export const PHRASES = {
     temps: 'Le téléphone mesure combien de temps le message a voyagé : il connaît alors la distance du satellite.',
     position: 'Avec les distances de plusieurs satellites, un seul endroit est possible : c’est là que tu es.',
     definition: 'Le GPS trouve ta place en mesurant la distance de plusieurs satellites.' },
+  // Politique : aucun avis. Trois idées par camp, prises dans les titres de leurs propres programmes de 2024 (PROGRAMMES, plus bas, lus le 28 déc. 2026) :
+  // démocrates, chapitres « Lowering Costs », « Tackling the Climate Crisis », « … Protecting Freedoms » ; républicains, promesses 6 (impôts), 1 (frontière), 12 (armée).
+  // À relire à chaque nouveau programme.
+  usa: {
+    partis: 'Aux États-Unis, deux grands partis se disputent le pouvoir : le Parti démocrate et le Parti républicain.',
+    democrates: 'Dans son programme de 2024, le Parti démocrate dit vouloir baisser le coût de la vie, agir pour le climat et protéger les libertés.',
+    republicains: 'Dans son programme de 2024, le Parti républicain dit vouloir baisser les impôts, mieux garder la frontière et renforcer l’armée.',
+    election: 'Pour choisir le président, on vote dans chaque État. Chaque État envoie ensuite des grands électeurs, qui élisent le président.',
+    congres: 'Le Congrès vote les lois. Il a deux chambres : la Chambre des représentants et le Sénat.',
+    president: 'Le président dirige le gouvernement et l’armée. Il peut refuser une loi : c’est le veto.',
+    cour: 'Les juges de la Cour suprême vérifient que les lois respectent la Constitution, la règle la plus haute du pays.',
+    definition: 'Aux États-Unis, le pouvoir est partagé entre le Congrès, le président et les juges, et chacun surveille les autres.' },
 };
 // La phrase simple doit rester vraie pour CE fait-là. il faut : le fait en parle ; sauf : il dit autre chose (une bactérie n'est pas un
 // virus, un vaccin à ARN n'apporte pas de microbe). Sinon, une autre phrase, ou aucune : le fait lu reste tel quel.
@@ -332,3 +344,9 @@ export function phraseSimple(gabarit, etape, fait = null) {
   const r = REGLES[`${gabarit}.${etape}`] || (gabarit === 'vaccin' || gabarit === 'infection' ? REGLES[etape] : null), t = lisse(fait); if (!r) return p;
   if (r.sauf?.test(t)) return ''; return !r.faut || r.faut.test(t) ? p : r.sinon?.(t) || '';
 }
+// Ce que chaque camp écrit lui-même : la page de son programme passe avant l'encyclopédie, pour que chacun puisse vérifier à la source.
+const lu = (titre, chemin, texte) => ({ texte, art: { url: `https://www.presidency.ucsb.edu/documents/${chemin}`, titre, nom: 'The American Presidency Project' }, site: 'presidency.ucsb.edu' });
+export const PROGRAMMES = { usa: {
+  democrates: lu('Programme du Parti démocrate, 2024, en anglais', '2024-democratic-party-platform', 'Le Parti démocrate défend dans son programme de 2024 (titres traduits de l’anglais) : « Baisser les coûts », « S’attaquer à la crise climatique », « Protéger les libertés ».'),
+  republicains: lu('Programme du Parti républicain, 2024, en anglais', '2024-republican-party-platform', 'Le Parti républicain défend dans son programme de 2024 (promesses traduites de l’anglais) : « De grandes baisses d’impôts », « Verrouiller la frontière », « Renforcer et moderniser notre armée ».'),
+} };
