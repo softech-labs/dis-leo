@@ -18,11 +18,11 @@
 //   ACTION: id            → Léo lance son action (avec TA phrase) ; jamais avec des extraits web dans le contexte,
 //                           jamais à la 2e passe (après CHERCHER), et seulement un id de la liste.
 
+import { difficulte, EN_PEU, PLUS_FORT } from './difficulte.mjs';
 import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from './modes.mjs';
 import { verifierSources, finaliserReponse, nettoyerReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
 import { typeDeQuestion, demandeOuverture, requeteActualite, requeteValable, langue, PLUS_SIMPLE } from './actualite.mjs';
 import { etape, MOTS_OUTILS, verifierArret } from './flux.mjs';
-import { difficulte, EN_PEU, PLUS_FORT } from './difficulte.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
