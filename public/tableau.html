@@ -2915,7 +2915,7 @@ function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne 
   reco.onerror=e=>{if(e.error==='not-allowed')dire('Autorise le micro pour Léo (icône dans la barre d’adresse), puis réessaie.','desole');else if(e.error!=='no-speech'&&e.error!=='aborted')dire('Le micro a eu un souci : '+e.error,'desole')};
   reco.onend=()=>{ecoute=false;b.classList.remove('ecoute');$('#saisie').placeholder='Parle à Léo…';const t=$('#saisie').value.trim();if(final.trim()&&t){voixLeo=voixLeo||false;envoyer(t)}};
   reco.start()}
-{const v=$('#bVoix');const maj=()=>{v.classList.toggle('actif',voixLeo);v.title=voixLeo?'Léo lit ses réponses (cliquer pour couper)':'Lire les réponses à voix haute'};maj();v.onclick=()=>{voixLeo=!voixLeo;try{localStorage.setItem('leo-voix',voixLeo?'oui':'non')}catch{};if(!voixLeo){speechSynthesis?.cancel();arreterMaVoix()}maj();if(voixLeo)parlerLeo('D’accord, je te lis mes réponses.')}}
+{const v=$('#bVoix');const maj=()=>{v.classList.toggle('actif',voixLeo);v.title=voixLeo?'Léo lit ses réponses (cliquer pour couper)':'Lire les réponses à voix haute'};maj();v.onclick=()=>{voixLeo=!voixLeo;try{localStorage.setItem('leo-voix',voixLeo?'oui':'non')}catch{};if(!voixLeo){speechSynthesis?.cancel();arreterMaVoix();arreterVoixLeo()}maj();if(voixLeo)parlerLeo('D’accord, je te lis mes réponses.')}}
 /* ---- Séance 22 : ma voix ---- */
 // Léo lit ses messages avec la voix de l'utilisateur, créée dans VoiceStudio sur son PC.
 // La page ne parle qu'au serveur de Léo (/api/voix…), jamais directement à VoiceStudio.
@@ -2923,10 +2923,10 @@ function basculerMicro(){const b=$('#bMicro');if(!Reco){dire('Ton navigateur ne 
 const MA_VOIX={active:(()=>{try{return localStorage.getItem('leo-ma-voix')==='oui'}catch{return false}})(),audio:null,enCours:'',tour:0,arret:null};
 function garderMaVoix(oui){MA_VOIX.active=!!oui;try{localStorage.setItem('leo-ma-voix',oui?'oui':'non')}catch{}}
 // Au-delà de 2000 caractères : on coupe à la dernière fin de phrase (. ! ? ou retour à la ligne), sinon au dernier espace.
-function texteAVoix(t){let s=String(t||'').replace(/(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*[\s\S]*?(\n[ \t]*\2[`~]*[ \t]*(?=\n|$)|$)/g,'$1').replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').replace(/[^\S\n]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
+function texteAVoix(t,lignes){let s=String(t||'').replace(/(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*[\s\S]*?(\n[ \t]*\2[`~]*[ \t]*(?=\n|$)|$)/g,'$1').replace(/[#*_`>|]/g,'').replace(/https?:\S+/g,'').replace(/[^\S\n]+/g,' ').replace(/\s*\n\s*/g,'\n').trim();
   if(s.length>2000){let fin=0;for(const m of s.slice(0,2001).matchAll(/[.!?](?=\s)|\n/g))fin=m[0]==='\n'?m.index:m.index+1;
     if(fin>0)s=s.slice(0,fin);else{const e=s.lastIndexOf(' ',2000);s=s.slice(0,e>0?e:2000)}}
-  return s.replace(/\s+/g,' ').trim()}
+  return(lignes?s:s.replace(/\s+/g,' ')).trim()}
 function arreterMaVoix(){MA_VOIX.tour++;MA_VOIX.enCours='';const c=MA_VOIX.arret;MA_VOIX.arret=null;if(c)try{c.abort()}catch{};const a=MA_VOIX.audio;if(a){a.onerror=null;a.onended=null;try{a.pause();a.currentTime=0}catch{}}}
 // Demande le fichier au serveur puis le joue avec un seul élément <audio> réutilisé.
 async function lireAvecMaVoix(t){const texte=texteAVoix(t);if(!texte)return{ok:false,message:'Rien à lire.'};
@@ -2941,9 +2941,9 @@ async function lireAvecMaVoix(t){const texte=texteAVoix(t);if(!texte)return{ok:f
   const a=MA_VOIX.audio||(MA_VOIX.audio=document.createElement('audio'));a.preload='auto';
   return new Promise(fin=>{a.onerror=()=>{a.onerror=null;fin({ok:false,message:''})};
     a.src=lienFichier(r.chemin);a.play().then(()=>fin({ok:true}),()=>{a.onerror=null;fin({ok:false,message:''})})})}
-// Point d'entrée de dire() : sans « Ma voix », rien ne change (voix du navigateur).
-function parlerLeo(t){if(!voixLeo||!MA_VOIX.active){lireAVoixHaute(t);return}
-  lireAvecMaVoix(t).then(r=>{if(!r.ok)lireAVoixHaute(t)},()=>lireAVoixHaute(t))}
+// Point d'entrée de dire() : « Ma voix » si elle est cochée, sinon la voix de Léo si elle est sur ce PC, sinon celle du navigateur.
+function parlerLeo(t){if(!voixLeo||!MA_VOIX.active){lireAvecLeo(t);return}
+  arreterVoixLeo();lireAvecMaVoix(t).then(r=>{if(!r.ok)lireAvecLeo(t)},()=>lireAvecLeo(t))}
 // Réglages : section « Ma voix ». L'état n'est chargé que quand la section s'affiche.
 function blocMaVoix(){
   const coche=el('input',{type:'checkbox',disabled:''});coche.checked=MA_VOIX.active;
@@ -2989,6 +2989,20 @@ function blocMaVoix(){
   if('IntersectionObserver'in window){const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){io.disconnect();charger()}});io.observe(s)}else charger();
   return s}
 /* ---- fin Séance 22 voix ---- */
+/* ---- La voix de Léo ---- */
+// Ajoutée sur ce PC (src/animation/voix.mjs), elle lit les réponses phrase par phrase : la première part vite, la suivante se prépare pendant ce temps.
+const VOIX_LEO={audio:null,arret:null,fin:null};
+function arreterVoixLeo(){VOIX_LEO.arret?.abort();VOIX_LEO.arret=null;try{VOIX_LEO.audio?.pause()}catch{};VOIX_LEO.fin?.(false);VOIX_LEO.fin=null}
+async function lireAvecLeo(t){arreterVoixLeo();if(!voixLeo)return;const texte=texteAVoix(t,true);if(!texte)return;if('speechSynthesis'in window)speechSynthesis.cancel();
+  const arret=VOIX_LEO.arret=new AbortController(),coupe=()=>arret.signal.aborted;
+  const son=n=>fetch('/api/animations/voix/lire',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify({texte,n}),signal:arret.signal}).then(async r=>r.ok?{total:Number(r.headers.get('x-phrases'))||1,blob:await r.blob()}:null).catch(()=>null);
+  let s=await son(0);if(coupe())return;if(!s){lireAVoixHaute(t);return}
+  const a=VOIX_LEO.audio||(VOIX_LEO.audio=document.createElement('audio')),total=s.total;
+  for(let n=0;n<total;n++){const suite=n+1<total?son(n+1):null;
+    if(s){const adresse=URL.createObjectURL(s.blob),lu=await new Promise(fin=>{VOIX_LEO.fin=fin;a.onended=()=>fin(true);a.onerror=()=>fin(false);a.src=adresse;a.play().catch(()=>fin(false))});URL.revokeObjectURL(adresse);
+      if(coupe())return;if(!lu&&!n){arret.abort();lireAVoixHaute(t);return}}
+    s=await suite;if(coupe())return}}
+/* ---- fin La voix de Léo ---- */
 
 
 /* ================= LE BUREAU : l'équipe de Léo comme un vrai bureau ================= */
