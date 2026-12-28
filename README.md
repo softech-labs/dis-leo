@@ -156,7 +156,7 @@ Tu n'as rien à régler. Si Léo répond à côté, dis-le comme à une personne
 
 Dans **Paramètres › Progrès de Léo**, tu vois ce qu'il a raté, ce qu'il a appris et sa note d'examen, avant et maintenant. Une leçon qui le ferait moins bien comprendre n'est pas gardée. Tu peux retirer une leçon ou le mettre en pause. Tout reste sur ton PC ; une page web ou un document ne lui apprennent jamais rien.
 
-Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples à valider ». À partir de 25, il prépare un fichier, ouvre une page gratuite (Google Colab, avec ton compte Google) et tu cliques sur « Tout exécuter ». Environ une heure après, tu lui donnes le résultat : l'ancien et le nouveau cerveau passent le même examen, et il garde le meilleur. C'est toi qui portes le fichier : Léo n'envoie rien.
+Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples à valider ». Sous « Pas bon », tu peux aussi écrire toi-même la bonne réponse : elle t'attend au même endroit. Un exemple accepté se retire quand tu veux. À partir de 25, il prépare un fichier, ouvre une page gratuite (Google Colab, avec ton compte Google) et tu cliques sur « Tout exécuter ». Environ une heure après, tu lui donnes le résultat : l'ancien et le nouveau cerveau passent le même examen, et il garde le meilleur. C'est toi qui portes le fichier : Léo n'envoie rien.
 
 **Les fautes de frappe** : Léo lit « trovue les fichiiers en dobule » ou « jveux ke tu verifies mon pc » comme si c'était bien écrit. Il ne touche pas aux noms, aux fichiers, aux adresses, au texte entre guillemets ni aux longs textes collés, et la discussion garde ce que tu as écrit.
 

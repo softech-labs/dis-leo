@@ -178,6 +178,14 @@ test('moteur injoignable ou phrase d’erreur : dit simplement, le texte écrit 
   assert.equal(barre.parClasse('ent-merci')[0].textContent, 'Je suis en pause.');
 });
 
+test('« Pas bon » : la bonne réponse, facultative, part à côté de « ce que tu voulais » et ne le remplace pas', async () => {
+  const C = charger({ '/avis': c => ({ texte: 'ok', erreur: c.erreurId ? null : { id: 'e9' } }) }), { fil, barre } = chat(C, [['moi', 'q'], ['lion', 'r']]);
+  const ecrire = async (voulu, bonne) => { await barre.bouton('Pas bon').onclick(); const f = fil.parClasse('ent-boite')[0], z = f.par('textarea')[0]; assert.equal(f.par('label')[1].getAttribute('for'), z.getAttribute('id')); assert.match(f.par('label')[1].textContent, /facultatif/); f.par('input')[0].value = voulu; z.value = bonne; await f.onsubmit(evt); return simple(C.appels.at(-1)[1]); };
+  assert.deepEqual(await ecrire('', ' La vraie\nréponse. '), { session: 's1', question: 'q', note: 'pas-bien', bonneReponse: 'La vraie\nréponse.', erreurId: 'e9' });
+  await barre.bouton('Bonne réponse').onclick();
+  assert.deepEqual(await ecrire('autre chose', 'La vraie réponse.'), { session: 's1', question: 'q', note: 'pas-bien', attendu: 'autre chose', bonneReponse: 'La vraie réponse.', erreurId: 'e9' });
+});
+
 // ---------- La page ----------
 const etat = (plus = {}) => ({
   pause: false, enCours: null, resume: 'Je réussis 9 questions sur 12, contre 7 au début.', compteurs: { erreurs: 2, reparees: 1, lecons: 2, exemples: 1 },
@@ -227,6 +235,20 @@ test('page : chaque geste envoie la bonne demande et la réponse du moteur s’a
   const inter = sect('reglages').parClasse('ent-inter')[0]; assert.equal(inter.getAttribute('aria-checked'), 'false');
   await inter.onclick(); assert.deepEqual(suite(), ['entraineur/pause', { pause: true }]);
   assert.equal(sect('reglages').parClasse('ent-inter')[0].getAttribute('aria-checked'), 'true');
+});
+
+test('page : exemples acceptés repliés, « Retirer » pour chacun, étiquette « corrigé par toi »', async () => {
+  const acceptes = Array.from({ length: 8 }, (_, i) => ({ id: 'a' + i, question: 'Question ' + i, reponse: 'Réponse ' + i, corrige: i === 1 }));
+  const avec = () => etat({ acceptes, aValider: [{ id: 'x1', question: 'Une ?', reponse: 'R.', corrige: true, remplace: true }, { id: 'x2', question: 'Deux ?', reponse: 'R.' }] });
+  const { C, z } = await page({ '': avec, '/exemple': () => { acceptes.splice(1, 1); return avec(); } }), s = z.parClasse('ent-valider')[0];
+  const etiquettes = () => s.parClasse('ent-etat').map(n => n.textContent);
+  assert.deepEqual(etiquettes(), ['corrigé par toi']); assert.match(s.textContent, /il remplace celui que tu avais accepté/);
+  assert.equal(s.parClasse('ent-accepte').length, 0, 'repliés par défaut'); const b = s.bouton('Voir 8 exemples acceptés'); assert.equal(b.getAttribute('aria-expanded'), 'false');
+  b.onclick(); assert.equal(s.parClasse('ent-accepte').length, 5); assert.equal(etiquettes().length, 2);
+  s.bouton('Voir les 3 autres').onclick(); assert.equal(s.parClasse('ent-accepte').length, 8);
+  await s.parClasse('ent-accepte')[1].bouton('Retirer').onclick();
+  assert.deepEqual(C.appels.at(-1), ['entraineur/exemple', { id: 'a1', decision: 'non' }]); assert.equal(s.parClasse('ent-accepte').length, 7); assert.equal(etiquettes().length, 1);
+  s.bouton('Cacher les exemples acceptés').onclick(); assert.equal(s.parClasse('ent-accepte').length, 0);
 });
 
 test('page : une erreur du moteur est dite dans la section, rien ne disparaît', async () => {

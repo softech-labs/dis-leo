@@ -22,9 +22,9 @@ const net = s => String(s ?? '').replace(/<\|[^|<>]{0,40}\|>|<\/?think>/g, ' ');
 export const invite = messages => `${messages.map(m => `<|im_start|>${m.role === 'system' ? 'system' : m.role === 'assistant' ? 'assistant' : 'user'}\n${net(m.content)}<|im_end|>\n`).join('')}<|im_start|>assistant\n<think>\n\n</think>\n\n`;
 // Le même texte, arrêté juste après le dernier mot : ce que Léo fait lire d'avance (preparer.mjs), et que la vraie demande continuera.
 export const inviteDebut = messages => { const t = invite(messages); return t.slice(0, t.lastIndexOf('<|im_end|>')); };
-const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3 } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
+export const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3, seed } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-  body: JSON.stringify({ model: m.modele, raw: true, stream, keep_alive: GARDER, prompt: invite(messages), format, options: { temperature, num_predict: max } }),
+  body: JSON.stringify({ model: m.modele, raw: true, stream, keep_alive: GARDER, prompt: invite(messages), format, options: { temperature, num_predict: max, ...(seed === undefined ? {} : { seed }) } }),
 });
 
 // Le texte d'un champ « reponse » au fil de l'eau, alors que le JSON n'est pas fini : {"reponse":"Bon<ici>…

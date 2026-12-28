@@ -75,7 +75,9 @@ export async function router(req, u, json, corps, brut = null) {
         if (id === 'avis') {
           // La réponse jugée est relue dans la discussion (jamais prise dans la page) : on sait si elle vient du web ou d'un document.
           let reponse = null;
-          if (b.note === 'bien' && b.session) { try { const l = (await import('./sessions.mjs')).lireSession(String(b.session)).messages, k = l.findLastIndex(x => x.qui === 'moi' && x.texte.trim() === String(b.question || '').trim()); if (k >= 0 && l[k + 1]?.qui === 'lion') reponse = l[k + 1]; } catch { /* discussion effacée */ } }
+          if ((b.note === 'bien' || b.bonneReponse) && b.session) { try { const l = (await import('./sessions.mjs')).lireSession(String(b.session)).messages, k = l.findLastIndex(x => x.qui === 'moi' && x.texte.trim() === String(b.question || '').replace(/\s+/g, ' ').trim()); if (k >= 0 && l[k + 1]?.qui === 'lion') reponse = l[k + 1];
+            // Même question posée deux fois : si une seule des réponses était privée, ta correction n'en fait pas un exemple.
+            if (reponse && b.bonneReponse) reponse = l.find((x, i) => x.qui === 'lion' && l[i - 1]?.qui === 'moi' && l[i - 1].texte === l[k].texte && E.horsExemple(x)) || reponse; } catch { /* discussion effacée */ } }
           return json(200, E.avis(b, { reponse }));
         }
         if (id === 'examen') { E.noterExamen('Examen repassé'); return json(200, { ...E.etat(), cerveau: (await import('./entraineur/cerveau-appris.mjs')).etatCerveau() }); }
