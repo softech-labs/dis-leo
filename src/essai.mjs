@@ -68,7 +68,7 @@ export function decider({ url, methode = 'GET', entetes = {} } = {}, { bases = [
   // 2. La recherche sur le web et les sondes de connexion.
   if (h === 'html.duckduckgo.com' && m === 'POST' && chemin === '/html') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'lite.duckduckgo.com' && m === 'POST' && chemin === '/lite') return { ok: true, type: 'recherche', raison: '' };
-  if (h === 'fr.wikipedia.org' && m === 'GET' && chemin === '/w/api.php') return { ok: true, type: 'recherche', raison: '' };
+  if ((h === 'fr.wikipedia.org' || h === 'fr.vikidia.org') && m === 'GET' && chemin === '/w/api.php') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'api.search.brave.com' && m === 'GET' && chemin === '/res/v1/web/search') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'ollama.com' && m === 'POST' && chemin === '/api/web_search') return { ok: true, type: 'recherche', raison: '' };
   if (m === 'GET' && ((h === 'www.gstatic.com' && chemin === '/generate_204') || (h === 'cloudflare.com' && chemin === '/cdn-cgi/trace'))) return { ok: true, type: 'sonde', raison: '' };

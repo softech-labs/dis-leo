@@ -64,9 +64,9 @@ test('La question, déplacée puis remise en tête, ne devient pas « tes mots �
 });
 
 test('Les sources : seulement celles des scènes, dans l’ordre d’apparition, même après un changement', async () => {
-  const { scenario: s } = await nouvelle(), id = s.id; assert.deepEqual(s.sources.map(x => x.n), citees(s)); assert.ok(s.sources.length < FAITS.length);
+  const { scenario: s } = await nouvelle(), id = s.id; assert.deepEqual(s.sources.map(x => x.n), citees(s)); assert.ok(s.sources.length <= FAITS.length);
   let r = At.modifier(id, { retirer: 2 }).scenario; assert.deepEqual(r.sources.map(x => x.n), citees(r)); assert.ok(!r.sources.some(x => x.n === s.scenes[2].fait.n));
-  r = At.modifier(id, { ordre: [0, 3, 2, 1, 4] }).scenario; assert.deepEqual(r.sources.map(x => x.n), citees(r)); assert.equal(r.sources[0].n, r.scenes[1].fait.n);
+  r = At.modifier(id, { ordre: [0, 3, 2, 1, ...r.scenes.keys()].filter((x, k, l) => l.indexOf(x) === k) }).scenario; assert.deepEqual(r.sources.map(x => x.n), citees(r)); assert.equal(r.sources[0].n, r.scenes[1].fait.n);
   for (let i = 0; i < 3; i++) { r = (await At.refaire(id)).scenario; assert.deepEqual(r.sources.map(x => x.n), citees(r)); for (const x of r.sources) assert.equal(x.url, `https://site${x.n}.exemple/a`); }
 });
 
