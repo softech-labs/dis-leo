@@ -446,6 +446,13 @@ export async function trierPhrases({ question = '', phrases = [], rediger = null
 export const HESITE = ['ajout', 'nuance'];
 // Une phrase proposée parle au moins du même sujet : deux mots importants en commun, ou un sur trois (un petit cerveau recopie parfois l'exemple de la consigne).
 export const proche = (phrase, fait) => { const m = t => [...new Set((lisse(t).match(/[a-z]{4,}/g) || []).map(x => x.slice(0, 5)))], f = m(fait), p = m(phrase), n = p.filter(x => f.includes(x)).length; return n >= 2 || n * 3 >= p.length && n > 0; };
+// « Fait à partir de feuilles d'arbre » quand l'article dit « de fibres végétales » : la phrase montre une chose que le fait ne nomme pas. Elle est
+// proposée à côté, jamais mise d'office. Une comparaison (« comme une éponge ») et « les gens », « les plantes » restent permis.
+const COMMUNS = /^(?:gens|personnes?|hommes?|humains?|plantes?|cerveau|dechets?)$/;
+export const choseNouvelle = (phrase, fait) => {
+  const debuts = t => (lisse(t).match(/[a-z]{3,}/g) || []).map(x => x.slice(0, 4)), mots = new Set(debuts(fait)), vues = new Set(trouver(fait, { contexte: fait }).map(x => x.dessin));
+  return trouver(String(phrase).split(/(?<!\p{L})comme (?:une?|si|quand|dans|sur|les?|la)(?!\p{L})/u)[0], { contexte: fait }).some(x => !COMMUNS.test(lisse(x.mot)) && !vues.has(x.dessin) && !debuts(x.mot).some(m => mots.has(m)));
+};
 // « … pour érupter » : un petit cerveau invente parfois un mot. Ni le français ni le fait ne le connaissent : la phrase est refusée.
 export const invente = (phrase, fait) => [...String(phrase).matchAll(/(?<![\p{L}\d’'-])\p{Ll}{5,}(?![\p{L}\d])/gu)].some(([m]) => !motConnu(m) && !lisse(fait).includes(lisse(m).slice(0, 6)));
 // → un scénario propre, toujours (sansCerveau si le cerveau n'a rien donné). null : aucun fait. noter(raison, phrase) : ce qui a été refusé.
@@ -466,7 +473,7 @@ export async function ecrireScenario({ question = '', sujet = '', faits = [], so
   // fait n'a pas) ou « nuance » (un « environ », un « surtout » perdu), ses nombres, ses noms et son sens sont bons : elle reste proposée à
   // côté, avec ce reproche, et c'est toi qui la prends ou non.
   const sur = (phrase, f) => {
-    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : (invente(p, f.texte) ? 'mot inventé' : p.includes(':') && !f.texte.includes(':') ? 'phrase cassée' : null) || fidele(p, f.texte);
+    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : (invente(p, f.texte) ? 'mot inventé' : p.includes(':') && !f.texte.includes(':') ? 'phrase cassée' : null) || fidele(p, f.texte) || (choseNouvelle(p, f.texte) ? 'ajout' : null);
     if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: HESITE.includes(faux) && proche(p, f.texte) ? majuscule(finir(p)) : '', hesite: faux };
   };
   // Une histoire garde toutes ses étapes, dans l'ordre : une phrase refusée ou oubliée est remplacée par le fait lui-même.

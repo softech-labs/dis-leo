@@ -5,7 +5,7 @@ import { GABARITS } from '../src/animation/gabarits.mjs';
 import { PHRASES, phraseSimple } from '../src/animation/phrases-simples.mjs';
 import { dure } from '../src/animation/lexique.mjs';
 import { mettreEnScene } from '../src/animation/metteur.mjs';
-import { invente, nettoyer, proche } from '../src/animation/scenario.mjs';
+import { choseNouvelle, invente, nettoyer, proche } from '../src/animation/scenario.mjs';
 import { fidele } from '../src/animation/fidele.mjs';
 import { motConnu, rangDuMot } from '../src/orthographe/orthographe.mjs';
 
@@ -26,6 +26,10 @@ test('Une phrase savante laisse la place à la phrase simple ; le fait lu et sa 
   const clair = 'Le magma monte vers la surface.', c = jouer([scene(clair)])[1]; assert.equal(c.texte, clair); assert.equal(c.dit, undefined);
   const moi = jouer([scene('Le magma file dans la lithosphère.', { modifie: true })])[1]; assert.equal(moi.texte, 'Le magma file dans la lithosphère.', 'tes mots restent les tiens');
   const fin = jouer([scene(lu), scene(`À retenir : ${lu}`, { court: 'À retenir', fait: fait(lu) })])[2]; assert.equal(fin.texte, `À retenir : ${PHRASES.volcan.monte}`);
+});
+test('La dernière image résume : la phrase du sujet, pas une étape de plus', () => {
+  const lu = 'La lave est une roche fondue qui est produite par un volcan lors d’une éruption, un phénomène effusif.', s = jouer([scene('Le magma monte vers la surface.'), scene(`À retenir : ${lu}`, { court: 'À retenir', fait: fait(lu) })])[2];
+  assert.equal(s.texte, `À retenir : ${PHRASES.volcan.definition}`);
 });
 test('Un vaccin à ARN n’apporte pas de microbe affaibli : sa phrase reste', () => {
   const lu = 'Un vaccin à ARN contient une molécule d’ARN messager encapsulée qui est introduite dans les cellules.', s = jouer([scene(lu)], 'comment fonctionne un vaccin ?')[1]; assert.equal(s.texte, lu); assert.equal(s.dit, undefined);
@@ -74,4 +78,10 @@ test('Une raison ou un but que le fait ne donne pas : la phrase n’est pas pris
 test('Le cerveau recopie l’exemple de la consigne : la phrase n’est pas proposée', () => {
   assert.equal(proche('Le cœur est un muscle qui fait circuler le sang.', 'Un vaccin est donc spécifique à une maladie mais pas à une autre.'), false);
   assert.equal(proche('Les abeilles collectent le nectar des fleurs.', 'Les abeilles butineuses récoltent le nectar.'), true);
+});
+test('Une chose que le fait ne nomme pas n’est pas mise d’office : ni arbre, ni sable ; « les gens » et « les plantes » passent', () => {
+  const papier = 'Le papier est un matériau en feuilles minces fabriqué à partir de fibres végétales.';
+  assert.ok(choseNouvelle('Le papier est fait à partir de feuilles d’arbre.', papier)); assert.ok(!choseNouvelle('Le papier est fait de fibres minces de plantes.', papier));
+  assert.ok(choseNouvelle('L’imprimante ajoute du sable, couche après couche.', 'L’imprimante 3D fabrique un objet par ajout progressif de matière.'));
+  assert.ok(!choseNouvelle('Les gens utilisent le papier en Chine depuis longtemps.', 'L’usage du papier est ancien en Chine.'));
 });

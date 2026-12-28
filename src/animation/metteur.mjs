@@ -346,6 +346,7 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
       const dite = etapes?.get(s.fait.texte) || ''; // l'étape pour laquelle ce fait a été choisi (faits.mjs)
       etape = etapeDe(gab, texte, faites, dite);
       if (!s.modifie && (!etape || dite && etape.id !== dite.split('+')[0])) { const lue = etapeDe(gab, nu(s.fait.texte), faites, dite); if (lue && (!etape || lue.id === dite.split('+')[0])) etape = lue; } // l'ordre de l'histoire passe avant les mots changés
+      if (s.court === 'À retenir' && !s.modifie) etape = etapeDe({ ...gab, etapes: [] }, nu(s.fait.texte)) || etape; // la dernière image résume, elle ne raconte pas une étape de plus
       if (etape) { faites.add(etape.id); t = tableauSur(habiller(etape.tableau, choses, idDe)); }
     }
     if (!t) { const a = analyser(texte, { contexte }), monde = gab && mondeDe(texte, '') === 'neutre' ? gab.monde : mondeDe(texte, theme); if (s.fait || !vedette.length) t = tableauDe(a, monde, idDe); }

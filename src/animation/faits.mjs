@@ -102,7 +102,7 @@ export function phrasesDe(art) {
   return out;
 }
 // Ni la vie des mots, ni les formules, ni un bout de liste sans verbe (« Diminution de la mortalité en période de… », « Bitcoin, la première à… »).
-const JARGON = /par métonymie|abus de langage|étymolog|vient du (?:grec|latin)|issus? du (?:grec|latin)|analogie avec|\bet al\b|=|à \p{Ll} côtés|selon l[’'](?:ADEME|OMS|INSEE)|ci-après|cf\.|légende|sirène|loup-garou|superstition|folklore/iu;
+const JARGON = /par métonymie|abus de langage|étymolog|vient du (?:grec|latin)|issus? du (?:grec|latin)|analogie avec|\bet al\b|=|à \p{Ll} côtés|selon l[’'](?:ADEME|OMS|INSEE)|ci-après|cf\.|légende|mytholog|sirène|loup-garou|superstition|folklore/iu;
 const SANS_VERBE = /^(?:(?!(?:Le|La|Les|Un|Une|Des|Ce|Cette|Ces|Cet|Du|Quand|Lorsque|Si|Dans|En|Pour|Avec|Sans|Chaque|Beaucoup|Plus|Certains|Certaines|Plusieurs|Il|Elle|On|Au|Aux|À|Sur|Sous|Par|Tout|Toute|Tous|Toutes|Deux|Trois|Notre|Nos|Leur|Leurs|Son|Sa|Ses)\s)\p{Lu}\p{Ll}{5,}(?:tion|ment|age|ité|ence|ance|ure) (?:de |d[’']|du |des )|[\p{Lu}][^,]{1,40}, (?:qui|dont|la (?:première|plus)|le (?:premier|plus))(?!\p{L})(?!.*, ))/u;
 const BOUT = /^De \p{Ll}+ |^(?:\S+ ){2,4}ou (?:\S+ ?){1,3}\.$/u; // « De commandes de vol… », « La nouvelle lune ou lune nouvelle. »
 // Se comprend-elle toute seule ?
@@ -131,13 +131,13 @@ function parEtapes(gab, candidats, reponse, max) {
   const tous = [...reponse.map(f => ({ f, texte: f.texte, note: 12 })), ...candidats], va = (etape, c) => c.note + communs(phraseSimple(gab.id, etape.id), c.texte) * .9 + Math.min(3, etape.si.reduce((k, re) => k + (lisse(c.texte).match(new RegExp(re.source, 'g')) || []).length, 0) - etape.si.length) * .7, pris = new Set(), choix = new Map(), dits = gab.etapes.map((etape, i) => ({ etape, i, l: tous.filter(c => soutient(etape, c.texte.replace(/[[\]]/g, ''))).sort((a, b) => va(etape, b) - va(etape, a)) })).filter(x => x.l.length);
   for (const x of [...dits].sort((a, b) => a.etape.prio - b.etape.prio || a.l.length - b.l.length)) { const c = x.l.find(y => !pris.has(y) && ![...pris].some(z => cle(z.texte) === cle(y.texte) || semblable(z.texte, y.texte))); if (c && (c.f || c.note > -1)) { pris.add(c); choix.set(x.etape.id, { ...x, c }); } }
   if (choix.size < 3) return null;
-  let etapes = [...choix.values()].sort((a, b) => a.i - b.i); const restes = reponse.filter(f => ![...pris].some(c => c.f === f)), garde = Math.min(2, restes.length), jeter = p => { const k = etapes.findLastIndex(x => x.etape.prio === p && !x.c.f); if (k < 0) return false; etapes.splice(k, 1); return true; };
+  let etapes = [...choix.values()].sort((a, b) => a.i - b.i); const restes = reponse.filter(f => ![...pris].some(c => c.f === f)), garde = etapes.length < 6 ? Math.min(2, restes.length) : 0, jeter = p => { const k = etapes.findLastIndex(x => x.etape.prio === p && !x.c.f); if (k < 0) return false; etapes.splice(k, 1); return true; };
   while (etapes.length > max - garde && jeter(3)); while (etapes.length > max - garde && jeter(2)); while (etapes.length > max && (jeter(1) || etapes.pop()));
   const la = id => etapes.some(x => x.etape.id === id), out = etapes.map(x => ({ ...x.c, etape: x.etape.avec && choix.has(x.etape.avec) && !la(x.etape.avec) ? `${x.etape.id}+${x.etape.avec}` : x.etape.id })), utilise = c => out.some(y => cle(y.texte) === cle(c.texte));
   for (const x of etapes) { const r = x.l.find(c => !utilise(c) && c.note > -1 && !out.some(y => semblable(y.texte, c.texte))); if (r) out.push({ ...r, etape: x.etape.id, reserve: true }); }
   // « À retenir » : un fait de la réponse d'abord (celui qui n'a pas trouvé sa place), sinon la définition lue dans l'article.
   const libre = tous.filter(c => !utilise(c)), definit = libre.filter(c => !c.f && DEFINITION.test(c.texte.replace(/[[\]]/g, '')) && clesDe(c.art.titre).every(k => lisse(c.texte).slice(0, 40).includes(k)) && c.page === 1).sort((a, b) => b.note - a.note)[0];
-  const fin = (gab.retenir && libre.filter(c => soutient(gab.retenir, c.texte.replace(/[[\]]/g, ''))).sort((a, b) => b.note - a.note)[0]) || definit || (reponse[0] ? { f: reponse[0], texte: reponse[0].texte } : null), place = max - etapes.length;
+  const fin = (gab.retenir && libre.filter(c => soutient(gab.retenir, c.texte.replace(/[[\]]/g, ''))).sort((a, b) => b.note - a.note)[0]) || definit || (reponse[0] ? { f: reponse[0], texte: reponse[0].texte } : null), place = etapes.length < 6 ? max - etapes.length : 0; // un mécanisme bien raconté n'a pas besoin de phrases en plus
   const plus = restes.filter(f => f !== fin?.f && !utilise(f)).slice(0, Math.max(0, place)).map(f => ({ f, texte: f.texte }));
   return [...out.filter(x => !x.reserve), ...plus, ...(fin ? [{ ...fin, role: 'retenir' }] : []), ...out.filter(x => x.reserve)];
 }
