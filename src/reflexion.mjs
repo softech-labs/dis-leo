@@ -271,7 +271,7 @@ async function guidePour(message, mode = null) {
     const duMode = estMode(mode) && A.skills().find(x => x.nom === MODES[mode].skill);
     const sk = duMode || A.skillPour(message); if (!sk) return '';
     (await import('./skills.mjs')).noterUsage(sk.nom);
-    return `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).slice(0, 5000)}\n\n`;
+    return `Savoir-faire utile (skill « ${sk.nom} ») :\n${A.lireSkillInstallee(sk.nom).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n\s*/, '').slice(0, 5000)}\n\n`;
   } catch { return ''; }
 }
 

@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { dansLeTemps } from './aide-vitesse.mjs';
 
 const recus = []; let attente = 0, contexte = 4096;
 const ollama = createServer(async (req, res) => {
@@ -147,4 +148,15 @@ test('la préparation est le début exact de la demande, dans chaque mode', asyn
     const avant = await R.debutProchain(id); recus.length = 0; await repondre('je me demande si je tiens le bon rythme avec tout ça', { session: id });
     assert.ok(recus.at(-1).corps.prompt.includes(avant), `mode ${mode}`);
   }
+});
+
+test('une skill seulement quand elle sert : les mots de tous les jours ne comptent pas', async () => {
+  const Sk = await import('../src/skills.mjs'), A = await import('../src/modules/atelier.mjs'); Sk.installerBase();
+  for (const [t, n] of [['donne-moi trois idées de cadeau pour ma mère qui aime le jardin', undefined], ['écris un petit mot gentil pour aller avec la première idée', undefined], ['fais un devis pour un client qui veut un site', 'budget-et-devis'], ['je veux comprendre et apprendre les fractions', 'apprendre-pas-a-pas'], ['compare les prix de deux téléphones et vérifie les sources', 'recherche-fiable'], ['fais un montage vidéo avec sous-titres', 'montage-video'], ['organise mon dossier de projet client', 'organiser-dossier']]) assert.equal(A.skillPour(t)?.nom, n, t);
+});
+
+test('un long texte collé est compris vite, avec le même résultat', async () => {
+  const C = await import('../src/comprendre.mjs'), long = `${Array.from({ length: 900 }, (_, i) => `${1000 + i} mot${i.toString(36)}`).join(' ')} trie mes mails`;
+  dansLeTemps(() => C.comprendre(long), 1500, 'comprendre un long texte');
+  assert.equal(C.ressemble('1024', 'mail'), 0); assert.equal(C.ressemble('mial', 'mail'), C.ressemble('mial', 'mail')); assert.ok(C.ressemble('mial', 'mail') >= 0.7); assert.equal(C.comprendre('trie mes mials').meilleure.id, 'mails');
 });

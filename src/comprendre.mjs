@@ -50,15 +50,27 @@ export function distance(a, b) {
 // Il ne compte que pour un mot de sa famille : « applications » et « application », « rangé » et « ranger ».
 const racine = m => m.replace(/(?:ements?|ations?|ateurs?|ant|ante?s|aient|ait|ais|ent|ons|ez|er|ees?|es?|s|x)$/, '');
 const memeFamille = (a, b) => { const x = racine(a), y = racine(b); return x.length >= 3 && x === y; };
+// Chaque message passe ici plusieurs fois, contre des centaines de mots-clés : Léo garde en tête ce qu'il a déjà comparé.
+// Un long texte collé (5 000 lettres) prenait 4 à 10 secondes avant même d'appeler le cerveau (28 déc. 2026).
+const VUS = new Map(); let orthographe = process.env.LEO_ORTHOGRAPHE;
 export function ressemble(mot, cle) {
   if (mot === cle) return 1;
+  if (VUS.size > 4000 || orthographe !== process.env.LEO_ORTHOGRAPHE) { VUS.clear(); orthographe = process.env.LEO_ORTHOGRAPHE; }
+  let m = VUS.get(mot); if (!m) VUS.set(mot, m = new Map());
+  let v = m.get(cle); if (v === undefined) m.set(cle, v = comparer(mot, cle));
+  return v;
+}
+const LETTRE = /[a-z]/;
+function comparer(mot, cle) {
+  if (!LETTRE.test(mot) && LETTRE.test(cle)) return 0; // « 1024 » ne ressemble à aucun mot
   if (mot.length >= 4 && process.env.LEO_ORTHOGRAPHE !== '0' && !memeFamille(mot, cle) && !(mot.length >= 5 && mot.startsWith(cle) && cle.length >= 5) && vraiMot(mot)) return 0;
   if (cle.length >= 4 && mot.length >= 4 && (mot.startsWith(cle) || cle.startsWith(mot))) return 0.95;
   const sm = son(mot), sc = son(cle);
   if (sm.length >= 2 && sm === sc) return 0.9;
   if (Math.min(mot.length, cle.length) < 4) return 0;
   const tol = cle.length >= 7 ? 2 : 1;
-  const d = Math.min(distance(mot, cle), distance(sm, sc));
+  const ecart = (a, b) => (Math.abs(a.length - b.length) > tol ? 9 : distance(a, b)); // trop de lettres d'écart : inutile de compter
+  const d = Math.min(ecart(mot, cle), ecart(sm, sc));
   return d <= tol ? 0.85 - 0.1 * d : 0;
 }
 

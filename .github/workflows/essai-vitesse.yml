@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        quoi: [avant, apres]
+        ordre: ['avant apres', 'apres avant']
         part: [0, 1, 2]
     runs-on: windows-latest
     timeout-minutes: 75
@@ -79,6 +79,9 @@ jobs:
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-          cd ${{ matrix.quoi }}
-          node eval/foule/foule.mjs --vrai --ecrites --part ${{ matrix.part }}/3 --minutes 50 --silencieux --resultat foule.json
-          echo '===JSON'; Get-Content foule.json -Raw -Encoding utf8; echo '===FIN'
+          foreach ($q in '${{ matrix.ordre }}'.Split(' ')) {
+            Push-Location $q
+            node eval/foule/foule.mjs --vrai --ecrites --part ${{ matrix.part }}/3 --minutes 30 --silencieux --resultat foule.json
+            echo "===JSON $q"; Get-Content foule.json -Raw -Encoding utf8; echo '===FIN'
+            Pop-Location
+          }

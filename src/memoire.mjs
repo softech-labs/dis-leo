@@ -191,8 +191,8 @@ export function contexte(tache = '', { echanges = 4, max = 1200, sansDerniers = 
   let session = '';
   try { session = sessions?.contexteSession(tache, undefined, { sansDerniers }) || ''; } catch {}
   if (session) return (txt + session).slice(0, max + 3200);
-  const recents = conversations().slice(-echanges);
-  const anciens = q.length ? rechercherConversations(tache, 2).filter(e => !recents.includes(e)) : [];
+  const recents = conversations().slice(-echanges), dits = new Set((sansDerniers ? conversations().slice(-8) : recents).map(e => e.quand + e.moi)); // déjà dits : jamais deux fois
+  const anciens = q.length ? rechercherConversations(tache, 2).filter(e => !dits.has(e.quand + e.moi)) : [];
   const fil = [...anciens, ...(sansDerniers ? [] : recents)];
   if (fil.length) txt += 'Échanges utiles :\n' + fil.map(e => `- Lui : ${court(e.moi, 160)} | Léo : ${court(e.leo, 160)}`).join('\n') + '\n';
   return txt.slice(0, max);
