@@ -587,7 +587,7 @@ test('afficherMessage() et relierRenvois() : l’historique passe par le markdow
 });
 
 test('voix : les blocs de code (dont ```graphique) ne sont pas lus à voix haute', () => {
-  const texteAVoix = new Function(entre('function texteAVoix(t){', '\nfunction arreterMaVoix(') + '\nreturn texteAVoix;')();
+  const texteAVoix = new Function(entre('function texteAVoix(t,lignes){', '\nfunction arreterMaVoix(') + '\nreturn texteAVoix;')();
   const t = 'Voici le graphique :\n```graphique\n{"type":"barres","valeurs":[{"nom":"A","valeur":3}]}\n```\nEt du code :\n```js\nconst a = 1;\n```\nFin.';
   assert.equal(texteAVoix(t), 'Voici le graphique : Et du code : Fin.');
   assert.equal(texteAVoix('Un `petit` mot'), 'Un petit mot', 'le code en ligne reste lu');

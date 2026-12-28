@@ -37,6 +37,13 @@ function charger() {
 // Plus un mot est courant, moins il coûte. Ces réglages viennent d'un essai : 1 200 mots courants abîmés exprès, 87 % retrouvés, 4 % changés en un autre mot.
 const prix = (i, leo) => Math.log10(i + 30) * 0.3 - (leo ? 0.45 : 0);
 
+// Pour les textes que Léo lit ou écrit (animations) : ce mot existe-t-il, et est-il courant ? rangDuMot : 0 = le plus courant ; Infinity = absent des mots courants.
+export const motConnu = mot => { const n = nu(mot), { rang, existe } = charger(), v = /^(.{3,}?)(?:e|ee|es|ees|ez|ons|ait|aient|ent|ant|era|eront)$/.exec(n)?.[1]; return rang.has(n) || existe.has(n) || !!v && (rang.has(v + 'er') || existe.has(v + 'er')) || /s$|x$/.test(n) && (rang.has(n.slice(0, -1)) || existe.has(n.slice(0, -1))); };
+export const rangDuMot = mot => {
+  const { rang } = charger(), n = nu(mot), s = n.replace(/s$/, ''), v = /^(.{3,}?)(?:e|ee|es|ees|ent|ant|ait|aient|era|eront)$/.exec(n)?.[1] || ''; // « fabriquent » est aussi courant que « fabriquer »
+  return Math.min(...[n, s, s.replace(/e$/, ''), v && v + 'er', v && v + 'r', v && v.replace(/iss$/, 'ir')].map(x => rang.get(x) ?? Infinity));
+};
+
 const memo = new Map();
 // Le mot corrigé, ou null s'il existe déjà ou si rien ne s'impose.
 export function corriger(mot) {
