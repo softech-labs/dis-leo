@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Essai en vrai de « Explication animée détaillée » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
-//   node scripts/essai-animation.mjs [--voix] [--ollama] [--haut] [--sorties=dossier]
+//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation] [--voix] [--ollama] [--haut] [--sorties=dossier]
 // --voix : télécharge la voix française comme le ferait le bouton (environ 245 Mo). --ollama : le scénario est écrit par le vrai Ollama,
-// et rien ne doit partir en ligne pendant qu'il écrit. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
+// et seules les pages de Vikidia et de Wikipédia sont lues pendant qu'il travaille. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -17,9 +17,14 @@ const dehors = [], vrai = globalThis.fetch; globalThis.fetch = (u, x) => { const
 const S = await import('../src/sessions.mjs'), { demarrer } = await import('../src/serveur.mjs');
 let rate = 0; const verifier = (ok, quoi) => { console.log(`${ok ? 'OK ' : 'RATÉ'}  ${quoi}`); if (!ok) rate++; return ok; };
 
-const session = S.creer({}); const w = 'https://fr.wikipedia.org/wiki/';
-S.ajouter(session.id, 'moi', 'Comment fonctionne un vaccin ?');
-S.ajouter(session.id, 'lion', 'Un vaccin est une préparation biologique administrée à un organisme vivant afin d’y stimuler son système immunitaire. [1]\n\n- La réaction immunitaire primaire met en mémoire l’antigène menaçant présenté. [1]\n- Un vaccin est donc spécifique à une maladie mais pas à une autre. [1]\n- Grâce au vaccin, l’éradication mondiale de la variole humaine a été obtenue dans les années 1970. [1]', { sources: [{ n: 1, titre: 'Vaccin', url: w + 'Vaccin', site: 'fr.wikipedia.org' }] }); // des phrases de cette page, lue le 26 déc. 2026
+const w = 'https://fr.wikipedia.org/wiki/', source = (titre, page = titre) => ({ n: 1, titre, url: w + encodeURIComponent(page), site: 'fr.wikipedia.org' });
+const SUJETS = {
+  // des phrases de ces pages, mot pour mot (lues en décembre 2026)
+  vaccin: ['Comment fonctionne un vaccin ?', 'Un vaccin est une préparation biologique administrée à un organisme vivant afin d’y stimuler son système immunitaire. [1]\n\n- La réaction immunitaire primaire met en mémoire l’antigène menaçant présenté. [1]\n- Un vaccin est donc spécifique à une maladie mais pas à une autre. [1]\n- Grâce au vaccin, l’éradication mondiale de la variole humaine a été obtenue dans les années 1970. [1]', source('Vaccin')],
+  volcan: ['Comment un volcan entre en éruption ?', 'Une éruption volcanique survient lorsque la chambre magmatique sous le volcan est mise sous pression. [1]\n\n- Le matériau le plus connu émis par les volcans est la lave sous forme de coulées. [1]', source('Volcan')],
+  inflation: ['C’est quoi l’inflation ?', 'L’inflation est la perte du pouvoir d’achat de la monnaie qui se traduit par une augmentation générale et durable des prix. [1]\n\n- Lorsque le niveau général des prix augmente, une quantité donnée de monnaie permet d’acheter moins de biens et services. [1]\n- L’inflation par la demande est causée par un déséquilibre entre la demande et l’offre. [1]', source('Inflation')],
+}, sujet = process.argv.find(a => a.startsWith('--sujet='))?.slice(8) || 'vaccin', [question, reponse, page0] = SUJETS[sujet];
+const session = S.creer({}); S.ajouter(session.id, 'moi', question); S.ajouter(session.id, 'lion', reponse, { sources: [page0] });
 const srv = await demarrer({ port: 0, routines: false, vitrine: false }); const port = (srv.address?.() || srv.srv?.address?.() || {}).port || srv.port; const page = `http://127.0.0.1:${port}/`;
 
 // ---------- Le navigateur, piloté par sa porte de réglage (rien à installer) ----------
@@ -43,13 +48,13 @@ try {
   dehors.length = 0;
   const [vu, s1] = await chrono(async () => { js(`return envoyer('Explication animée détaillée')`).catch(e => erreurs.push(e.message)); return attendre(async () => /Valider et regarder/.test(await texte()), opt('ollama') ? 280_000 : 20_000); });
   verifier(vu, `le scénario est proposé en ${s1} s`); console.log(await texte()); await js(`[...document.querySelectorAll('.ani')].pop().scrollIntoView()`); await photo('1-scenario');
-  if (opt('ollama')) { verifier(!dehors.length, `rien n’est parti en ligne pendant l’écriture${dehors.length ? ` (${dehors.join(', ')})` : ''}`); const j = S.lireSession(session.id).messages.at(-1); const a = JSON.parse(readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); for (const x of a.scenario.scenes) console.log(`  ${x.simple ? '(proposé : ' + x.simple + ') ' : ''}${x.qui}/${x.action}/${x.decor}/${x.objet} [${x.court}] ${x.chiffre || ''} : ${x.texte}`); console.log('--- phrases refusées'); for (const x of a.refus || []) console.log('  ' + x.join(' : ')); }
+  if (opt('ollama')) { const autres = dehors.filter(a => !/^https:\/\/fr\.(?:vikidia|wikipedia)\.org\/w\/api\.php\?/.test(a)); verifier(!autres.length, `seules les encyclopédies sont lues : ${dehors.length} pages demandées${autres.length ? ` (et ${autres.join(', ')})` : ''}`); for (const a of dehors) console.log('  ' + decodeURIComponent(a).slice(0, 220)); const j = S.lireSession(session.id).messages.at(-1); const a = JSON.parse(readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); for (const x of a.scenario.scenes) console.log(`  ${x.tableau ? `{${x.tableau.monde} : ${x.tableau.gestes.map(g => [g.verbe, ...['a', 'b', 'c'].map(k => x.tableau.acteurs.find(q => q.id === g[k])?.nom).filter(Boolean)].join(' ')).join(' ; ')}} ` : '{ancien dessin} '}${x.simple ? '(proposé : ' + x.simple + ') ' : ''}${x.qui}/${x.action}/${x.decor}/${x.objet} [${x.court}] ${x.chiffre || ''} : ${x.texte}`); console.log('--- phrases refusées'); for (const x of a.refus || []) console.log('  ' + x.join(' : ')); }
   // La phrase simple que Léo propose sans oser la mettre : le bouton la prend, et la scène dit que ce sont tes mots.
   if (await clic('Prendre la phrase simple')) { verifier(await attendre(async () => /Tes mots/.test(await texte()), 10_000), 'la phrase simple proposée se prend d’un clic'); await photo('1-simple'); }
   if (opt('haut')) { await clic('Téléphone'); await attendre(async () => js(`return !!document.querySelector('.ani-haut')`), 10_000); }
   await clic('Valider et regarder'); verifier(await attendre(async () => /Faire la vidéo/.test(await texte()), 30_000), 'l’animation se joue dans la discussion');
   if (opt('voix')) {
-    verifier(await clic('Ajouter la voix'), 'le bouton de la voix est proposé'); const [ok, s] = await chrono(() => attendre(async () => { const t = await texte(); return /et la voix/.test(t) && /Faire la vidéo/.test(t); }, 400_000, 1000)); verifier(ok, `la vraie voix est ajoutée et utilisée (${s} s)`); if (!ok) console.log(await texte());
+    verifier(await clic('Ajouter ma voix'), 'le bouton de la voix est proposé'); const [ok, s] = await chrono(() => attendre(async () => { const t = await texte(); return /et la voix/.test(t) && /Faire la vidéo/.test(t); }, 400_000, 1000)); verifier(ok, `la vraie voix est ajoutée et utilisée (${s} s)`); if (!ok) console.log(await texte());
     const j = S.lireSession(session.id).messages.at(-1).animation.id, d = join(etat, 'pieces', 'animations', j); if (existsSync(d)) for (const f of readdirSync(d)) copyFileSync(join(d, f), join(sorties, f)); copyFileSync(join(etat, 'animations', j + '.json'), join(sorties, 'scenario.json'));
   }
   await js(`[...document.querySelectorAll('.anim-lecteur')].pop().scrollIntoView()`); const image = () => js(`const c=[...document.querySelectorAll('.anim-toile')].pop();return c.toDataURL('image/jpeg',.5).length+':'+document.querySelector('.anim-curseur').value`); const a = await image(); await new Promise(r => setTimeout(r, 4500)); const b = await image(); await photo('2-lecture'); verifier(a !== b, `l’image bouge (${a} → ${b}) ${a === b ? await js(`return 'cachée : '+document.hidden+', bouton : '+document.querySelector('.anim-jouer').textContent+', mouvement réduit : '+matchMedia('(prefers-reduced-motion:reduce)').matches`) : ''}`);

@@ -16,7 +16,7 @@ function toile() {
 function charger() { const c = vm.createContext({ Path2D: class { constructor(d) { this.d = d; } }, URL }); vm.runInContext(SCENE, c); vm.runInContext(MOTEUR, c); return { S: c.LeoScene, A: c.LeoAnimation }; }
 const rvb = f => { const h = /^#([0-9a-f]{6})$/i.exec(f), m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(f); return h ? [0, 2, 4].map(i => parseInt(h[1].slice(i, i + 2), 16)) : m ? m.slice(1, 4).map(Number) : null; };
 const interdite = f => { const c = rvb(f); if (!c) return false; const [r, g, b] = c; return b > g + 45 && r > g + 25 || r > 225 && g > 195 && b < 90; };
-const LISTE = ['virus', 'virus-affaibli', 'morceau-de-virus', 'bacterie', 'anticorps', 'globule-blanc', 'globule-rouge', 'cellule', 'cellule-malade', 'cellule-memoire', 'corps', 'eau', 'dioxyde', 'oxygene', 'sucre', 'atome', 'magma', 'bulles', 'roche', 'etiquette-prix', 'panier', 'trou-noir', 'rayon', 'neurone', 'onde', 'chaleur', 'foule', 'vapeur'];
+const LISTE = ['coeur', 'piston', 'electron', 'estomac', 'eolienne', 'virus', 'virus-affaibli', 'morceau-de-virus', 'bacterie', 'anticorps', 'globule-blanc', 'globule-rouge', 'cellule', 'cellule-malade', 'cellule-memoire', 'corps', 'eau', 'dioxyde', 'oxygene', 'sucre', 'atome', 'magma', 'bulles', 'roche', 'etiquette-prix', 'panier', 'trou-noir', 'rayon', 'neurone', 'onde', 'chaleur', 'foule', 'vapeur'];
 const MONDES = ['corps', 'sang', 'nature', 'ciel', 'mer', 'sousterre', 'espace', 'ville', 'marche', 'maison', 'labo', 'usine', 'ecole', 'neutre'];
 const VERBES = ['montre', 'entre', 'sort', 'avance', 'monte', 'descend', 'grandit', 'retrecit', 'multiplie', 'disparait', 'attaque', 'detruit', 'fixe', 'mange', 'bloque', 'protege', 'reconnait', 'memorise', 'produit', 'contient', 'transforme', 'donne', 'relie', 'attire', 'tourne', 'circule', 'chauffe', 'refroidit', 'augmente', 'diminue', 'compare', 'explose', 'casse'];
 const trie = l => JSON.stringify([...l].sort()), tableau = (monde, verbe, dessins = ['virus', 'cellule', 'anticorps'], n = 1) => ({ monde, acteurs: dessins.map((dessin, i) => ({ id: 'abcd'[i], dessin, nom: `Acteur ${i + 1}`, n: i ? 1 : n })), gestes: [{ verbe, a: 'a', b: 'b', c: 'c' }] });
@@ -82,4 +82,16 @@ test('dans le film : le tableau remplace l’ancien dessin, l’histoire continu
 test('animation-scene.js : ni réseau, ni hasard, ni horloge, ni écriture HTML (il est aussi collé dans la page autonome)', () => {
   const code = SCENE.split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
   assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document|window|\beval\(|new Function|fetch\(|XMLHttp|import\b|https?:|Math\.random|\bDate\b|performance|shadowBlur|\.filter\s*=/.test(code)); assert.ok(!/<\/script|<!--/i.test(SCENE));
+});
+
+test('ce que montre le vaccin reste visible dans la loupe, puis part de là vers le corps', () => {
+  const { S } = charger(), t = { monde: 'neutre', acteurs: [{ id: 's', dessin: 'syringe', nom: 'Vaccin' }, { id: 'v', dessin: 'virus-affaibli', nom: 'Virus affaibli', n: 3 }, { id: 'c', dessin: 'corps', nom: 'Corps' }], gestes: [{ verbe: 'contient', a: 's', b: 'v' }, { verbe: 'entre', a: 'v', b: 'c' }] };
+  const w = u => S.dessiner(toile().ctx, 1280, 720, u, 8, t, { t: u, voix: [.5, 7.5] }).S.v, dans = w(3.6), fin = w(7.9); assert.ok(dans.dansLoupe && dans.a > .9 && dans.x < 900, 'dans la loupe'); assert.ok(!fin.dansLoupe && fin.dedans === 'c', 'puis dans le corps');
+});
+
+test('rien de faux dans le décor : un volcan sous terre seulement si l’histoire en parle, un trou noir ne rend rien, et des microbes (pas des cailloux) frappent au corps', () => {
+  const { S } = charger(), couleurs = (t, u = 5.5) => { const f = toile(); S.dessiner(f.ctx, 1280, 720, u, 6, t, { t: u }); return f.couleurs; };
+  assert.ok(!couleurs(tableau('sousterre', 'descend', ['droplet'])).has('#dd6d38'), 'pas de magma sous la pluie'); assert.ok(couleurs(tableau('sousterre', 'monte', ['magma'])).has('#dd6d38'));
+  const w = (t, u) => S.dessiner(toile().ctx, 1280, 720, u, 6, t, { t: u }).S; assert.ok(w(tableau('espace', 'attire', ['trou-noir', 'rayon']), 5.8).b.a < .05); assert.ok(w(tableau('espace', 'attire', ['earth', 'star']), 5.8).b.a > .9);
+  assert.ok(couleurs(tableau('neutre', 'protege', ['syringe', 'corps']), 5.2).has('#c4533f') || couleurs(tableau('neutre', 'protege', ['syringe', 'corps']), 5.2).size > 20);
 });

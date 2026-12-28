@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { plat } from '../validite.mjs';
 
 const LIBRES = JSON.parse(readFileSync(new URL('./dessins-fr.json', import.meta.url), 'utf8')).dessins;
-export const MAISON = 'virus virus-affaibli morceau-de-virus bacterie anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire corps eau dioxyde oxygene sucre atome magma bulles roche etiquette-prix panier trou-noir rayon neurone onde chaleur foule vapeur'.split(' ');
+export const MAISON = 'virus virus-affaibli morceau-de-virus bacterie anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire corps eau dioxyde oxygene sucre atome magma bulles roche etiquette-prix panier trou-noir rayon neurone onde chaleur foule vapeur coeur piston electron estomac eolienne'.split(' ');
 const TOUS = new Set([...MAISON, ...Object.keys(LIBRES)]);
 export const connu = d => TOUS.has(d);
 
@@ -182,8 +182,7 @@ scroll: loi, constitution, texte de loi, projet de loi, décret, règlement, par
 balance-scale: justice, tribunal, procès, balance, cour de justice, droits de l'homme, égalité, équilibre
 judge: juge, magistrat
 police-officer: policier, police, gendarme, force de l'ordre
-person-with-crown: roi, empereur, monarque, pharaon, souverain
-crown: couronne, monarchie, royaume, empire
+crown: roi, reine, royaute, empereur, monarque, pharaon, souverain, couronne, monarchie, royaume, empire
 castle: château, forteresse, château fort
 crossed-swords: guerre, bataille, combat militaire, conflit armé
 military-helmet: soldat, armée, militaire
@@ -201,7 +200,10 @@ desktop-computer: serveur informatique, serveur web, centre de données, data ce
 globe-with-meridians: internet, web, réseau internet, réseau informatique, toile mondiale, réseau mondial, réseau social
 mobile-phone: téléphone, smartphone, téléphone portable, appli, application mobile, téléphone mobile
 robot: robot, intelligence artificielle, ia, chatbot, agent conversationnel, modèle de langage, chatgpt, assistant vocal, modèle d'ia, androïde
-gear: engrenage, algorithme, mécanisme, machine, moteur, turbine, piston, roue dentée, processeur, automate, alternateur, moteur électrique, moteur à explosion, moteur thermique, vilebrequin, machine à vapeur, générateur
+piston: piston, cylindre du moteur
+eolienne: éolienne, parc éolien, champ d'éoliennes
+electron: électron
+gear: engrenage, algorithme, mécanisme, machine, moteur, turbine, roue dentée, processeur, automate, alternateur, moteur électrique, moteur à explosion, moteur thermique, vilebrequin, machine à vapeur, générateur
 card-file-box: donnée, base de données, information, archive, fichier, donnée personnelle, données d'entraînement
 speech-balloon: message, mot, parole, réponse, conversation, langage, sms, phrase, question
 page-facing-up: texte, document, page, article, feuille de papier, formulaire, dossier, courrier, lettre, contrat de travail
@@ -327,8 +329,8 @@ const PIEGES = {
   marche: [[/fruit|legume|vend|achet|marchand|client/, 'convenience-store']],
   etat: [[/impot|gouvern|citoyen|budget|loi|taxe|dette|pays|public|vote/, 'classical-building']],
   moteur: [[/recherche/, 'magnifying-glass-tilted-left'], [/./, 'gear']],
-  coeur: [[/./, null]],
-  estomac: [[/./, null]],
+  coeur: [[/etoile|supernova|galaxie|noyau|terre|reacteur|centrale|ville|probleme|(?<![a-z])(?:par|a) coeur/, null], [/sang|pomp|batt|(?<![a-z])bat(?![a-z])|muscle|organe|poumon|corps|arter|veine|cardia|oreillette|ventricule|circul|santé|sante/, 'coeur']],
+  estomac: [[/./, 'estomac']],
   ballon: [[/foot|joueur|but|match|sport|equipe/, 'soccer-ball'], [/helium|gonfl|s'envole/, 'balloon']],
   joueur: [[/foot|ballon|match|equipe|sport|tennis|rugby|basket/, 'person-running']],
   son: [[/oreille|onde|vibr|entend|bruit|instrument|tympan|musique|vitesse du/, 'onde']],
@@ -351,7 +353,7 @@ const PIEGES = {
   article: [[/(?<![a-z])loi|constitution|code/, 'scroll'], [/journal|presse/, 'newspaper'], [/magasin|prix|vend/, 'package']], etoile: [[/hotel|restaurant/, null], [/./, 'star']],
   assurance: [[/./, null]], consommation: [[/achat|prix|menage|produit/, 'shopping-cart']], lien: [[/web|internet|page|site|cliqu/, 'link']], liste: [[/electoral|candidat/, null], [/./, 'memo']],
   alveole: [[/poumon|respir|oxygene/, 'lungs'], [/cire|ruche|miel/, null]], fer: [[/aimant|rouille|metal|acier|fonte|minerai/, 'nut-and-bolt']], clou: [[/aimant|marteau|planche/, 'nut-and-bolt']], trombone: [[/aimant|papier/, 'linked-paperclips'], [/musi|orchestre/, null]], cage: [[/ballon|foot|gardien/, 'goal-net']],
-  reine: [[/abeille|ruche|fourmi|pond/, 'honeybee'], [/(?<![a-z])rois?(?![a-z])|royaume|couronn|pays|palais|angleterre|trone|monarch/, 'person-with-crown']], casque: [[/musique|(?<![a-z])son(?![a-z])|ecout|audio|oreille/, 'headphone'], [/./, 'rescue-workers-helmet']], manteau: [[/froid|laine|habit|vetement|porter/, 'coat']], sommeil: [[/./, 'person-in-bed']], defense: [[/immuni|corps|organisme|microb|virus|vaccin/, 'globule-blanc'], [/elephant|ivoire/, 'elephant']],
+  reine: [[/abeille|ruche|fourmi|pond/, 'honeybee'], [/(?<![a-z])rois?(?![a-z])|royaume|couronn|pays|palais|angleterre|trone|monarch/, 'crown']], casque: [[/musique|(?<![a-z])son(?![a-z])|ecout|audio|oreille/, 'headphone'], [/./, 'rescue-workers-helmet']], manteau: [[/froid|laine|habit|vetement|porter/, 'coat']], sommeil: [[/./, 'person-in-bed']], defense: [[/immuni|corps|organisme|microb|virus|vaccin/, 'globule-blanc'], [/elephant|ivoire/, 'elephant']],
 };
 const PIEGE = new Map(Object.entries(PIEGES).map(([m, l]) => [forme(m), l]));
 // Des noms de dessins qui sont aussi un verbe, un autre mot courant ou une chose trop particulière : pas d'image par leur seul libellé.

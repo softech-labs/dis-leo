@@ -20,7 +20,7 @@ test('Le vaccin : le microbe entre, se multiplie, le vaccin, les défenses, les 
   assert.deepEqual(h.map(f => f.etape), ['entree', 'multiplie', 'vaccin', 'reconnait', 'anticorps', 'memoire', 'retour', 'detruit+fixe']);
   assert.equal(l.find(f => f.role === 'retenir').texte, c.faits[0].texte, 'la réponse de Léo reste, à la fin');
   const g = gestes(Sc.sansCerveau({ ...c, faits: l })); assert.equal(g.length, 10);
-  for (const [i, x] of [[0, 'montre corps ; montre virus ; montre syringe'], [1, 'entre virus corps'], [2, 'attaque virus cellule ; multiplie virus'], [3, 'contient syringe virus-affaibli ; entre virus-affaibli corps'], [4, 'reconnait globule-blanc virus-affaibli'], [5, 'produit globule-blanc anticorps'], [6, 'memorise cellule-memoire virus'], [7, 'entre virus corps ; reconnait cellule-memoire virus'], [8, 'fixe anticorps virus ; detruit globule-blanc virus'], [9, 'protege syringe corps']]) assert.equal(g[i], x, String(i + 1));
+  for (const [i, x] of [[0, 'montre corps ; montre virus ; montre syringe'], [1, 'entre virus'], [2, 'attaque virus cellule ; multiplie virus'], [3, 'contient syringe virus-affaibli ; entre virus-affaibli corps'], [4, 'reconnait globule-blanc virus-affaibli'], [5, 'produit globule-blanc anticorps'], [6, 'memorise cellule-memoire virus'], [7, 'entre virus ; reconnait cellule-memoire virus'], [8, 'fixe anticorps virus ; detruit globule-blanc virus'], [9, 'protege syringe corps']]) assert.equal(g[i], x, String(i + 1));
 });
 test('Les phrases sont exactes, courtes, sourcées ; le numéro d’une page ne change jamais', async () => {
   for (const c of EPREUVE) {

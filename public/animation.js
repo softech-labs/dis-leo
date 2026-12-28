@@ -246,7 +246,7 @@
   const dureeLue = texte => borne(.9 + String(texte || '').length / 14.5, 2, 13); // lecture à voix posée, quand on n'a pas de son
   // sons : [{duree, niveaux?:[…], pas?:1/30} | null], une case par scène.
   function plan(sc, sons = []) {
-    let d = INTRO; const scenes = sc.scenes.map((s, i) => { const parole = sons[i]?.duree || dureeLue(s.texte), av = AVANT + (s.action === 'marche' ? .8 : 0), o = { debut: d, voix: d + av, finVoix: d + av + parole, parole, son: sons[i] || null }; d = o.fin = o.finVoix + APRES; return o; });
+    let d = INTRO; const scenes = sc.scenes.map((s, i) => { const parole = sons[i]?.duree || dureeLue(s.texte), av = AVANT + (s.action === 'marche' && !s.tableau ? .8 : 0), o = { debut: d, voix: d + av, finVoix: d + av + parole, parole, son: sons[i] || null }; o.finGestes = max(o.finVoix, o.voix + 1.7 * (s.tableau?.gestes?.length || 0)); d = o.fin = o.finGestes + APRES; return o; });
     return { intro: INTRO, scenes, finScenes: d, duree: d + OUTRO };
   }
   // Le mouvement de la bouche : le vrai volume de la voix, sinon une cadence qui suit les mots.
@@ -289,7 +289,7 @@
     dans(c, x, y + { leo: 150, robot: 160, humain: 190 }[qui] * e, [e * (1 + pp.pli), e * (1 - pp.pli)], () => TROUPE[qui](c, pp, t), pp.penche); c.restore();
   }
   function dessinerTableau(c, L, H, t, sc, pl, i) {
-    const s = sc.scenes[i], p = pl.scenes[i], u = t - p.debut, haut = H > L, duree = p.fin - p.debut, ici = q => ({ tableau: sc.scenes[q].tableau, duree: pl.scenes[q].fin - pl.scenes[q].debut, voix: [pl.scenes[q].voix - pl.scenes[q].debut, pl.scenes[q].finVoix - pl.scenes[q].debut] });
+    const s = sc.scenes[i], p = pl.scenes[i], u = t - p.debut, haut = H > L, duree = p.fin - p.debut, ici = q => ({ tableau: sc.scenes[q].tableau, duree: pl.scenes[q].fin - pl.scenes[q].debut, voix: [pl.scenes[q].voix - pl.scenes[q].debut, pl.scenes[q].finGestes - pl.scenes[q].debut] });
     let d = i; while (d > 0 && passage(sc.scenes[d - 1], sc.scenes[d]) === 'suite') d--;
     // la plongée : on avance vers la poitrine, puis on se retrouve dedans
     const D = .55, vers = sc.scenes[i + 1] && passage(s, sc.scenes[i + 1]) === 'plonge' ? borne((u - duree + D) / D) : 0, de = i && passage(sc.scenes[i - 1], s) === 'plonge' ? borne(1 - u / D) : 0; c.save();
@@ -297,7 +297,7 @@
     LeoScene.dessiner(c, L, H, u, duree, s.tableau, { histoire: Array.from({ length: i - d }, (_, n) => ici(d + n)), voix: ici(i).voix, t, i, haut }); c.restore();
     const flash = vers > 0 ? doux((vers - .45) / .5) : doux(de * 1.1); if (flash > 0) { c.save(); c.globalAlpha *= flash; c.fillStyle = '#f7ddd2'; c.fillRect(0, 0, L, H); c.restore(); }
     // en haut : le titre court, le chiffre, et le rappel que c'est un dessin
-    c.textAlign = 'left'; const k = sortie((u - .25) / .4), sort = 1 - borne((u - duree + .25) / .25) * (passage(s, sc.scenes[i + 1]) === 'suite' ? 1 : 0), x0 = haut ? 36 : 40, note = haut ? 19 : 17, tit = ajuster(c, s.court || '', haut ? L - 128 : L * (s.chiffre ? .5 : .66), haut ? 2 : 1, haut ? 46 : 38, 22), hT = tit.l.length * tit.t * 1.1 + (haut ? 26 : 24), lT = tit.l.length ? max(...tit.l.map(x => c.measureText(x).width)) + 50 : 0, yT = haut ? 74 : 20;
+    c.textAlign = 'left'; const k = sortie((u - .25) / .4), sort = 1 - borne((u - duree + .25) / .25) * (passage(s, sc.scenes[i + 1]) === 'suite' ? 1 : 0), x0 = haut ? 36 : 40, note = haut ? 19 : 17, court = /^Ce (?:que dit |qu’on sait)/.test(s.court || '') ? 'Le savais-tu ?' : s.court || '', tit = ajuster(c, court, haut ? L - 128 : L * (s.chiffre ? .5 : .66), haut ? 2 : 1, haut ? 46 : 38, 22), hT = tit.l.length ? tit.l.length * tit.t * 1.1 + (haut ? 26 : 24) : 0, lT = tit.l.length ? max(...tit.l.map(x => c.measureText(x).width)) + 50 : 0, yT = haut ? 74 : 20;
     if (k > 0 && tit.l.length) { c.save(); c.globalAlpha *= k * sort; boite(c, x0, yT + 5, lT, hT, 18, 'rgba(18,35,27,.14)'); boite(c, x0, yT, lT, hT, 18, C.papier); boite(c, x0, yT, 9, hT, 4.5, C.vert); titreAnime(c, tit, x0 + 28, yT + (haut ? 13 : 11) + tit.t * .86, u - .25, C.encre, false); c.restore(); }
     if (s.chiffre && u > .9) { const q = ressort((u - .9) / .7) * sort; let n = haut ? 48 : 40; for (; n > 22; n -= 2) { c.font = `850 ${n}px ${POLICE}`; if (c.measureText(s.chiffre).width <= (haut ? L * .8 : L * .3)) break; } const l = c.measureText(s.chiffre).width + n, h2 = haut ? n * 1.4 : hT || n * 1.5, x = haut ? x0 : tit.l.length ? x0 + lT + 16 : x0, y = haut ? yT + (tit.l.length ? hT + 14 : 0) : yT; if (q > .01) dans(c, x + l / 2, y + h2 / 2, q, () => { boite(c, -l / 2, -h2 / 2, l, h2, 18, C.vert); c.font = `850 ${n}px ${POLICE}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.chiffre, 0, 2); }); }
     pastille(c, 'Dessin simplifié', L - (haut ? 24 : 26), haut ? 22 : 24, note, 'rgba(255,255,255,.82)', C.doux, 'right');
@@ -409,5 +409,5 @@
   // Le style du lecteur : les couleurs viennent de la page (variables), avec un repli sobre pour la page autonome.
   const STYLE = '.anim-lecteur{display:flex;flex-direction:column;gap:8px;max-width:100%}.anim-toile{display:block;width:100%;border-radius:16px;cursor:pointer;background:var(--surface2,Canvas)}.anim-lecteur:fullscreen{background:var(--surface,Canvas);justify-content:center;padding:12px}.anim-lecteur:fullscreen .anim-toile{width:auto;max-width:100%;max-height:calc(100vh - 110px);margin:auto}.anim-barre{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.anim-curseur{flex:1;min-width:110px;min-height:44px;accent-color:var(--vert,seagreen)}.anim-b{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--ligne-forte,GrayText);background:var(--surface,Canvas);color:var(--encre,CanvasText);font:inherit;font-weight:600;cursor:pointer}.anim-jouer{background:var(--vert,seagreen);border-color:var(--vert,seagreen);color:var(--sur-vert,white)}.anim-b:focus-visible,.anim-curseur:focus-visible{outline:3px solid var(--vert,seagreen);outline-offset:2px}.anim-dit{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}';
 
-  Object.assign(globalThis, { LeoAnimation: { ACTIONS, DECORS, OBJETS: Object.keys(OBJETS), NOMS, TAILLES, plan, niveau, dessiner, jouerDans, objet: (c, nom, t) => OBJETS[nom]?.(c, t), personnage: (c, qui, action, t) => personnage(c, qui, 0, 0, 1, pose(action, t, 1, 0, 0), t) } });
+  Object.assign(globalThis, { LeoAnimation: { ACTIONS, DECORS, OBJETS: Object.keys(OBJETS), NOMS, TAILLES, plan, niveau, passage, dessiner, jouerDans, objet: (c, nom, t) => OBJETS[nom]?.(c, t), personnage: (c, qui, action, t) => personnage(c, qui, 0, 0, 1, pose(action, t, 1, 0, 0), t) } });
 })();

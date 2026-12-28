@@ -327,6 +327,9 @@ const nu = t => String(t ?? '').replace(/^À retenir\s*[:.]\s*/, '').replace(/[[
 
 // seulement : les numéros des scènes à refaire (les autres gardent leur tableau et leurs ids). etapes : fait → étape du gabarit (faits.mjs).
 // titres : la longueur permise ; le titre d'une étape reconnue (« Le virus entre dans le corps ») remplace alors un bout de phrase.
+// L'intérieur du corps ne montre que ce qui est minuscule. Une silhouette entière, une pomme ou des poumons y seraient absurdes : fond neutre.
+const MINUSCULES = new Set('virus virus-affaibli morceau-de-virus bacterie microbe anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire eau dioxyde oxygene sucre atome neurone dna'.split(' '));
+const bonneTaille = t => (t && (t.monde === 'corps' || t.monde === 'sang') && (t.acteurs.some(a => a.dessin === 'corps') || !t.acteurs.some(a => MINUSCULES.has(a.dessin))) ? { ...t, monde: 'neutre' } : t);
 export function mettreEnScene(scenes, { question = '', sujet = '', seulement = null, etapes = null, titres = 0 } = {}) {
   const theme = `${sujet} ${question}`.trim(), gab = gabaritDe(theme), idDe = registre(), faites = new Set(), montres = new Map(), refaire = i => !seulement || seulement.includes(i);
   scenes.forEach((s, i) => { if (!refaire(i)) for (const a of s.tableau?.acteurs || []) idDe(a.dessin, a.nom, new Set()); });
@@ -344,7 +347,7 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
     if (!t) { const a = analyser(texte, { contexte }), monde = gab && mondeDe(texte, '') === 'neutre' ? gab.monde : mondeDe(texte, theme); if (s.fait || !vedette.length) t = tableauDe(a, monde, idDe); }
     if (gab?.affiche && !s.modifie && (!s.fait || !t)) t = tableauSur(habiller(gab.affiche, choses, idDe)); // la question, ou une phrase sans image : l'affiche du sujet
     if (!t && vedette.length && !s.modifie) t = tableauDe({ gestes: [], choses: vedette }, gab?.monde || mondeDe(theme), idDe); // le sujet lui-même : jamais faux
-    if (t && s.fait) montres.set(s.fait.texte, t);
+    t = bonneTaille(t); if (t && s.fait) montres.set(s.fait.texte, t);
     return { ...reste, ...(etape && titres && s.court !== 'À retenir' && etape.court.length <= titres ? { court: etape.court } : {}), ...(t ? { tableau: t } : {}) };
   });
 }
