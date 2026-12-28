@@ -36,12 +36,13 @@ export function epurer(texte) {
   return normaliser(s).length >= 2 && s.length >= 6 ? s.trim() : t;
 }
 // « J'ai 70 ans, je débute. Range mes fichiers » → « Range mes fichiers » : la phrase qui demande (la dernière, si le début raconte).
+const SEUL = /^\s*(?:coucou|salut|bonjour|bonsoir|merci|super|parfait|annule)[\s!.]*$/iu;
 export function noyau(texte) {
   const s = epurer(texte), p = s.split(/(?<=[.!?…])\s+/).filter(x => x.trim());
   if (p.length < 2) return s;
   const raconte = /^\s*(?:je suis|j['’]ai \d+ ans|j['’]ai un (?:petit )?(?:probl[èe]me|souci)|je d[ée]bute|je ne (?:m['’]y |suis )|voil[àa]|mon probl[èe]me|je m['’]appelle|moi c['’]est|bon)(?![\p{L}])/iu;
   const reste = p.filter((x, i) => i === p.length - 1 || !raconte.test(x)).join(' ');
-  return normaliser(reste).length >= 2 ? reste : s;
+  return normaliser(reste).length >= 2 || SEUL.test(reste) ? reste : s;
 }
 
 // ---------- Le tri appris ----------
@@ -66,6 +67,21 @@ export function sansAttendre(texte) {
   const n = noyau(texte), mots = n.split(/\s+/).length; if (mots < 2 || mots > 16 || /(?<![\p{L}])(?:et|puis|ensuite|sauf|mais|sinon|si)(?![\p{L}])/iu.test(n)) return null;
   const d = deviner(texte), b = d && BUTS[d.but]; return d?.sur >= 0.85 && b?.action === 1 ? d : null;
 }
+// Une demande simple que Léo reconnaît presque à coup sûr : elle passe avant le cerveau et avant les règles qui réagissent à un seul mot
+// (un métier, « comment », un nom d'outil). Sur 594 phrases jamais apprises, ce tri s'est trompé 4 fois sur 255 à ce niveau de confiance.
+// Une négation, une condition ou deux demandes à la fois : ce n'est plus simple, les autres décident.
+export const CERTAIN = 0.85;
+const COMPLIQUE = /(?<![\p{L}])(?:et|puis|ensuite|sauf|mais|sinon|si|quand|pas|jamais|sans)(?![\p{L}])/iu;
+export function certain(texte) {
+  if (!actif()) return null;
+  const n = noyau(texte), mots = n.split(/\s+/).length; if (mots < 2 || mots > 16) return null;
+  const d = deviner(n); if (questionDuMonde(n, d)) return { ...d, but: 'question' };
+  return d?.sur >= CERTAIN && !COMPLIQUE.test(n) && !PRUDENCE[d.but] && d.but !== 'victime' ? d : null;
+}
+// « Pourquoi le ciel est bleu en plein jour ? » : ni toi, ni Léo, ni ton ordinateur. « plein » ne parle pas de ton disque.
+const INTERROGE = /^\s*(?:pourquoi|comment|quel(?:le)?s?|qui|combien|c.?est quoi|qu.?est.ce qu|quand|depuis quand)(?![\p{L}])/iu;
+const PAS_LE_MONDE = /(?<![\p{L}])(?:m(?:on|a|es|oi)|t(?:on|a|es|oi|u)|nos?|notre|vos?|votre|vous|je|j['’]|me|te|l[ée]o|ici|discussion|ordi\p{L}*|pc|windows|applis?|applications?|logiciels?|programmes?|fichiers?|dossiers?|documents?|disque|mails?|agents?|[ée]quipe|routines?|rappels?|t[âa]ches?|projets?|ia|cerveaux?|mcp|skills?|navigateur|extension|zapier|linkedin|outils?|jetons?|place|espace|stockage|photos?|vid[ée]os?|factures?|contrats?|emplois?|stages?|boulot|taf|offres?|cv|lettres?|profil|wifi)(?![\p{L}])/iu;
+function questionDuMonde(n, d) { return INTERROGE.test(n) && !PAS_LE_MONDE.test(n) && (!d || d.but === 'question' || d.sur < 0.5); }
 // Quand il hésite sur une longue phrase : les demandes les plus probables, en boutons (« Tu penses plutôt à… »).
 export function hesiter(texte, regle = null) {
   if (!actif() || normaliser(noyau(texte)).length < 12) return null;

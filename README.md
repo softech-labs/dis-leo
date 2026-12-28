@@ -158,6 +158,8 @@ Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples �
 
 **Les fautes de frappe** : Léo lit « trovue les fichiiers en dobule » ou « jveux ke tu verifies mon pc » comme si c'était bien écrit. Il ne touche pas aux noms, aux fichiers, aux adresses, au texte entre guillemets ni aux longs textes collés, et la discussion garde ce que tu as écrit.
 
+**Les demandes simples** : quand Léo est sûr d'avoir compris (« trouve les fichiers en double », « fais-moi réviser mon permis »), il s'en occupe tout de suite, sans attendre le cerveau. Tout ce qui est moins clair, ou qui contient plusieurs demandes, va au cerveau comme avant. Rien n'est changé sur ton PC sans ton oui.
+
 Pour les développeurs : `npm run foule -- --personnes 1000` fait poser des questions au vrai Léo par des personnes simulées, sur chaque fonction, et écrit un rapport (`--rapport rapport.md` ; le dernier : [eval/foule/RAPPORT.md](eval/foule/RAPPORT.md)). `npm run entrainer` refait son tri à partir de `src/entraineur/phrases.json`. `npm run documents` fait lire et expliquer à Léo des papiers inventés. Chaque nuit, GitHub refait tout avec un vrai cerveau sous Windows (page Actions › « Entraînement de Léo ») : `npm run dernier-rapport` affiche ce qui marche, ce qui ne marche pas, ce qui bloque et quoi améliorer. Personnes : table du dépôt, ou [Nemotron-Personas](https://huggingface.co/collections/nvidia/nemotron-personas) (NVIDIA) avec `--nemotron 200`.
 
 ## La neige de l'accueil
