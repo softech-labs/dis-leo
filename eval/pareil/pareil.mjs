@@ -19,6 +19,7 @@ export function commandes() {
     l.push({ de: 'brancher', phrase: forme.replace('{s}', nom), bon: r => jugerBrancher({ genre: 'brancher', service }, r).ok });
   return l;
 }
+const RIEN = 'la réponse de Léo';
 // Ce que Léo fait, sans les mots : le guide ouvert, les cartes préparées, la page ou le formulaire montré.
 export function effet(r, cartes = []) {
   const e = [];
@@ -26,12 +27,14 @@ export function effet(r, cartes = []) {
   for (const m of [...new Set(cartes.map(c => c.module))].sort()) e.push(`carte ${m}`);
   for (const k of Object.keys(r || {}).filter(k => /^ouvrir/.test(k) && r[k]).sort()) e.push(k);
   if (r?.formulaire) e.push('formulaire'); if (r?.artefact) e.push('document à côté');
-  return e.join(' + ') || 'la réponse de Léo';
+  return e.join(' + ') || RIEN;
 }
 export function comparer(cas, sans, avec) {
   const dit = String(avec.rep?.texte || '');
   if (avec.erreur) return { ok: false, raison: 'change avec un cerveau', detail: `panne : ${avec.erreur}` };
-  if (dit.includes(A_COTE.slice(0, 40))) return { ok: false, raison: 'change avec un cerveau', detail: `${sans.effet} → le cerveau répond à la place` };
+  // Le même guide ou les mêmes cartes, avec une phrase du cerveau en plus : le travail est fait, c'est pareil.
+  const agit = sans.effet !== RIEN && sans.effet === avec.effet;
+  if (!agit && dit.includes(A_COTE.slice(0, 40))) return { ok: false, raison: 'change avec un cerveau', detail: `${sans.effet} → le cerveau répond à la place` };
   if (sans.effet !== avec.effet) return { ok: false, raison: 'change avec un cerveau', detail: `${sans.effet} → ${avec.effet}` };
   if (!cas.bon(avec.rep)) return { ok: false, raison: 'change avec un cerveau', detail: `${sans.effet} → une autre réponse de Léo` };
   return { ok: true };

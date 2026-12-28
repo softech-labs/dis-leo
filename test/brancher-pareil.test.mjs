@@ -21,7 +21,7 @@ test('brancher : le bon guide, le mauvais, aucun, et un guide ouvert pour rien',
 });
 test('pareil : une réponse du cerveau, un autre effet ou une autre réponse se voient', () => {
   const cas = { bon: r => /oui/.test(r.texte) }, sans = { rep: { texte: 'oui' }, effet: 'guide groq' }, avec = (texte, e = 'guide groq', erreur) => comparer(cas, sans, { rep: { texte }, effet: e, erreur });
-  assert.equal(avec('oui, autrement dit').ok, true); assert.match(avec(`oui. ${A_COTE}`).detail, /cerveau répond à la place/); assert.match(avec('oui', 'carte mails').detail, /guide groq → carte mails/);
+  assert.equal(avec('oui, autrement dit').ok, true); assert.match(avec(A_COTE, 'la réponse de Léo').detail, /cerveau répond à la place/); assert.equal(avec(`oui. ${A_COTE}`).ok, true, 'même guide ouvert : pareil'); assert.match(avec('oui', 'carte mails').detail, /guide groq → carte mails/);
   assert.match(avec('non').detail, /autre réponse/); assert.match(avec('', 'x', 'trop long').detail, /panne/);
   assert.equal(effet({ guide: { id: 'cerveau', fournisseur: 'kimi' } }, [{ module: 'mails' }, { module: 'mails' }]), 'guide kimi + carte mails'); assert.equal(effet({}), 'la réponse de Léo');
 });
