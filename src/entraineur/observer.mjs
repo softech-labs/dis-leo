@@ -47,7 +47,7 @@ export function regarder({ message, reponse, avant = [], maintenant = Date.now()
   if (dernier) {
     if (estCorrection(message)) precedent = { type: 'correction', question: dernier, dit: 'Tu m’as corrigé.' };
     else if (estPlainte(message)) precedent = { type: 'plainte', question: dernier, dit: 'Tu m’as dit que ce n’était pas bon.' };
-    else if (![PLUS_SIMPLE, EN_ANIMATION].includes(String(message).trim())) { const deja = moi.slice(-4).find(m => memeQuestion(m.texte, message)); if (deja) precedent = { type: 'repetee', question: deja.texte, dit: 'Tu as dû me redemander la même chose.' }; }
+    else if (![PLUS_SIMPLE, EN_ANIMATION, 'Montre-moi en animation'].includes(String(message).trim())) { const deja = moi.slice(-4).find(m => memeQuestion(m.texte, message)); if (deja) precedent = { type: 'repetee', question: deja.texte, dit: 'Tu as dû me redemander la même chose.' }; }
   }
   return { rate: lireReponse(reponse), precedent };
 }

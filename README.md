@@ -133,20 +133,22 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 ---
 
-## « Montre-moi en animation »
+## « Explication animée détaillée »
 
-Sous une réponse avec des sources, clique sur **Montre-moi en animation**. Tu peux aussi demander : « fais-moi une animation sur la photosynthèse ». Léo cherche alors les faits d'abord.
+Sous une réponse avec des sources, clique sur **Explication animée détaillée**. Tu peux aussi demander : « fais-moi une animation sur la photosynthèse ». Léo cherche alors les faits d'abord.
 
-1. **Il écrit un scénario** de 3 à 6 scènes, à partir des seuls faits de la réponse. Sam pose la question, Léo explique, Robi le robot joue l'IA. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic si elle te va.
-2. **Tu décides.** Change une phrase, un geste, un lieu ou un objet, déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
+L'animation montre la chose elle-même : le virus qui entre, le vaccin et ce qu'il apporte, la réaction du corps ; le magma qui monte ; les prix qui grimpent. Elle ne démarre que si tu cliques ou si tu la demandes.
+
+1. **Il cherche les étapes, puis écrit un scénario** de 3 à 10 scènes : les faits de la réponse, complétés par des phrases exactes de Vikidia et de Wikipédia (textes sous licence CC BY-SA, toujours cités). Pour chaque phrase, Léo choisit ce qu'il faut dessiner : le virus entre, les anticorps se collent dessus… Dans le doute, il montre l'objet sans inventer de geste. Avec un document privé, rien n'est cherché sur le web. Sam pose la question, Léo explique, Robi le robot joue l'IA. Pour 41 sujets fréquents (vaccin, volcan, inflation, frigo, avion, orage, GPS…), une phrase d'encyclopédie trop savante laisse la place à une phrase toute simple, écrite et relue par l'équipe ; l'image porte alors « À lire » (une page sur le même sujet), et non « Source ». Pour les autres sujets, ton cerveau (Ollama) choisit et range les phrases lues : l'histoire est moins simple, mais elle reste fidèle. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic si elle te va.
+2. **Tu décides.** Change une phrase (le dessin suit), déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
 3. **Ça se joue dans la discussion**, en écran large ou en format téléphone. À la fin, les sources s'affichent.
 4. **« Faire la vidéo »** fabrique un fichier vidéo dans Vidéos › Léo Studio. C'est ton navigateur (Edge ou Chrome conseillé) qui le fait : aucun logiciel à ajouter.
 
-**La voix** : un bouton ajoute une voix française gratuite (environ 100 Mo, une seule fois). Elle vient de github.com et huggingface.co, seulement quand tu cliques, et elle parle ensuite sans internet : tes phrases restent sur ton PC. Sans elle, la vidéo est muette, avec les phrases écrites à l'écran. Pas encore de voix sous macOS. Tu peux la retirer dans « Les sources et la voix ».
+**La voix** : un bouton ajoute des voix françaises naturelles et gratuites, une pour Léo, une pour Sam, une pour Robi (environ 245 Mo, une seule fois). Elles viennent de github.com et huggingface.co, seulement quand tu cliques, et elles parlent ensuite sans internet : tes phrases restent sur ton PC. Léo lit alors aussi ses réponses avec sa voix (bouton haut-parleur de la discussion), sauf si « Ma voix » est cochée. Sur un ordinateur ancien (avant 2013 environ), il prend une voix plus légère. Sans voix ajoutée, la vidéo est muette, avec les phrases écrites à l'écran. Pas encore de voix sous macOS. Tu peux la retirer dans « Les sources et la voix ».
 
-**À savoir** : le cerveau simplifie les faits. Léo refuse les phrases où il voit un chiffre, un nom ou un sens changé, mais ce contrôle peut en laisser passer : lis le fait sous la phrase avant de valider. Si tu publies une vidéo avec cette voix, cite « Jessica et Pierre, jeu UPMC, CC BY-SA 4.0 ».
+**À savoir** : le cerveau simplifie les faits. Léo refuse les phrases où il voit un chiffre, un nom ou un sens changé, mais ce contrôle peut en laisser passer : lis le fait sous la phrase avant de valider. Si tu publies une vidéo avec cette voix, dis qu'elle est faite par une machine et cite « Pocket TTS, Kyutai, CC BY 4.0 » (la page affiche la phrase exacte à recopier).
 
-Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`).
+Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`). La voix seule : `node scripts/essai-voix.mjs --sorties=mes-sons`.
 
 ## Léo apprend de ses erreurs
 

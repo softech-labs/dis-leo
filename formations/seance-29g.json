@@ -1,0 +1,51 @@
+{
+  "seance": 29,
+  "date": "2026-12-28",
+  "sujet": "Explication animée détaillée : montrer le mécanisme lui-même, étape par étape, pour n'importe quel sujet",
+  "formations": [
+    {
+      "agent": "leo-studio",
+      "de": "dev-interface",
+      "regles": [
+        "Montrer la chose dont on parle, pas des personnages à côté d'une icône : le virus, le vaccin, ce qu'il apporte, la réaction du corps.",
+        "Couper le son et cacher le texte : si l'image seule ne se comprend pas, la refaire.",
+        "Une phrase, un geste : entrer, attaquer, se multiplier, reconnaître, produire, retenir. L'effet reste visible après le geste.",
+        "Garder le même acteur d'une scène à l'autre, à la même place, avec le même nom."
+      ],
+      "piege": "Laisser un décor dire quelque chose de faux : la coupe du sol montrait un volcan sous la pluie et sous un séisme. Le décor suit l'histoire, sinon il se tait.",
+      "exemple": "Vaccin : la loupe montre le virus affaibli dans la seringue, il passe dans le corps, le globule blanc le reconnaît, fabrique des anticorps, puis garde son portrait."
+    },
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Pour expliquer COMMENT, lire d'abord l'encyclopédie des 8-13 ans, puis la grande : cause, étapes, effet.",
+        "Une étape connue n’apparaît que si une page lue en parle ; nos phrases simples portent « À lire », jamais « Source ».",
+        "Un mot sans dessin juste ne reçoit pas de dessin.",
+        "Une réponse privée ne déclenche aucune recherche en ligne."
+      ],
+      "piege": "Suivre les mots sans le sens : « une cellule de crise » n'est pas une cellule du corps, « par cœur » n'est pas le cœur.",
+      "exemple": "Une question sur la climatisation ouvrait l'histoire du climat : un seul mot ne fait pas le sujet, la réponse sourcée doit le confirmer."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Regarder les images de plusieurs sujets côte à côte : une faute d'un sujet se répète dans les autres.",
+        "Écouter la voix, puis lui faire lire des années, des prix et des sigles : c'est là qu'elle se trompe."
+      ],
+      "piege": "Croire un dessin libre parce qu'il s'affiche : 290 dessins sur 1 111 avaient perdu un morceau, abîmés par un arrondi.",
+      "exemple": "node scripts/essai-animation.mjs --sujet=volcan --voix"
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Vérifier la licence de chaque voix, pas seulement celle du programme : deux voix du même paquet interdisaient l'usage commercial.",
+        "Ne jamais copier la voix d'une vraie personne sans son accord."
+      ],
+      "piege": "Prendre la plus jolie voix avant d'avoir lu d'où elle vient.",
+      "exemple": "Giovanni vient de Common Voice, donnée par son auteur (CC0) : on peut l'utiliser et le dire."
+    }
+  ]
+}

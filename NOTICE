@@ -123,21 +123,39 @@ Ces composants ne sont pas sous AGPL-3.0 : chacun garde sa propre licence.
    Qwen3-4B-Instruct-2507 (Alibaba, licence Apache-2.0). Rien de tout cela
    n'est livré dans ce dépôt. Le carnet est écrit pour Dis Léo, sans code copié.
 
-12. « Montre-moi en animation » (public/animation*.js, src/animation/)
-   Les personnages, les décors, les objets et leurs mouvements sont dessinés
-   pour Dis Léo, sans image ni code copiés.
+12. « Explication animée détaillée » (public/animation*.js, src/animation/)
+   Les personnages, les décors, les gestes et les dessins du corps (virus,
+   globule blanc, anticorps…) sont dessinés pour Dis Léo, sans image ni code
+   copiés.
+   - Fluent Emoji (© Microsoft, licence MIT) : 1 111 dessins de tous les jours
+     dans public/tiers/fluent/, avec la licence et la liste des changements.
+     Source : https://github.com/microsoft/fluentui-emoji
+   - emojibase (© Miles Johnson, licence MIT, https://emojibase.dev) : les
+     noms français de ces dessins, dans src/animation/dessins-fr.json.
+   - Vikidia et Wikipédia (textes en CC BY-SA) : rien n'est livré ici. Léo lit
+     leurs pages quand tu demandes une explication, et cite chaque page.
    - mediabunny 1.66.8 (Vanilagy et contributeurs), licence MPL-2.0 :
      public/tiers/mediabunny/, copie telle quelle du paquet npm officiel. Il
      range les images et le son dans la vidéo, dans la page. Code source :
      https://github.com/Vanilagy/mediabunny
    - La voix n'est pas livrée dans ce dépôt. Quand tu cliques sur « Ajouter
-     la voix », Léo télécharge et vérifie :
+     ma voix », Léo télécharge et vérifie Pocket TTS 4.0.1 de Kyutai :
+     le programme (licence MIT, https://github.com/kyutai-labs/pocket-tts) et
+     le modèle français (licence CC BY 4.0,
+     https://huggingface.co/kyutai/pocket-tts-without-voice-cloning).
+     Voix utilisées, d'après https://huggingface.co/kyutai/tts-voices :
+     Estelle (enregistrements de Kyutai, CC0), Giovanni (Common Voice, CC0),
+     Michael (VCTK, CC BY 4.0) ; Daan (CML-TTS, CC BY 4.0) si on le choisit.
+     Le fichier src/animation/voix-reglages.yaml vient de
+     pocket_tts/config/french.yaml (MIT) ; seuls les chemins ont changé.
+     Si tu publies une vidéo avec cette voix, cite Kyutai, dis que la voix est
+     faite par une machine, et ne la fais pas passer pour une vraie personne.
+   - Sur un ordinateur trop ancien pour Pocket TTS, Léo télécharge à la place
      Piper 2023.11.14-2 (licence MIT, https://github.com/rhasspy/piper), qui
      contient espeak-ng (GPL-3.0) ; et la voix française « UPMC » (Jessica et
      Pierre, licence CC BY-SA 4.0, https://github.com/marytts/upmc-jessica-data
      et https://github.com/marytts/upmc-pierre-data), mise en forme pour Piper
-     (https://huggingface.co/rhasspy/piper-voices). Si tu publies une vidéo
-     avec cette voix, cite-la.
+     (https://huggingface.co/rhasspy/piper-voices). Même règle : cite-la.
 
 13. Liste de mots français (correction des fautes de frappe)
    Fichier : src/orthographe/mots.br

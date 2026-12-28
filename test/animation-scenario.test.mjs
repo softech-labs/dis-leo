@@ -1,4 +1,4 @@
-// « Montre-moi en animation » : le scénario (faits sourcés, filet sans cerveau, relecture), le rangement, les routes, la discussion.
+// « Explication animée détaillée » : le scénario (faits sourcés, filet sans cerveau, relecture), le rangement, les routes, la discussion.
 // Aucun réseau, aucun vrai cerveau : moteurs, pages et Ollama sont simulés. Les faits et les sites sont inventés.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,8 +59,15 @@ const sansBlancs = t => t.replace(/\s+/g, ' ');
 
 // ---------- La demande ----------
 test('veutAnimation : le bouton et les tournures proches, pas les autres parcours', () => {
-  for (const t of [EN_ANIMATION, 'fais-en une animation', 'explique-moi ça en dessin animé', 'Montre-le-moi en animation stp', 'Léo, tu peux me faire une animation ?', 'anime ça', 'fais une animation de ça', 'en dessin animé', 'mets ta réponse en animation', 'raconte-moi ça en vidéo animée']) assert.ok(Sc.veutAnimation(t), t);
+  for (const t of [EN_ANIMATION, 'Montre-moi en animation', 'explication animée plus détaillée', 'fais-moi une explication animée détaillée', 'fais-en une animation', 'explique-moi ça en dessin animé', 'Montre-le-moi en animation stp', 'Léo, tu peux me faire une animation ?', 'anime ça', 'fais une animation de ça', 'en dessin animé', 'mets ta réponse en animation', 'raconte-moi ça en vidéo animée']) assert.ok(Sc.veutAnimation(t), t);
   for (const t of ['fais une présentation animée', 'anime cette vidéo', 'fais-moi une animation sur la photosynthèse', 'montre mes mails', 'montage animé', 'pièce ab12 : montage animé', 'montre-moi mes tâches', PLUS_SIMPLE, 'c’est quoi une animation de Pâques ?', '']) assert.ok(!Sc.veutAnimation(t), t);
+});
+test('Le bouton s’appelle « Explication animée détaillée » ; sans clic ni demande, aucune animation ne part', async () => {
+  assert.equal(EN_ANIMATION, 'Explication animée détaillée');
+  const id = S.creer().id; for (const m of [{ qui: 'moi', texte: 'comment mangent les plantes ?' }, PHOTO]) S.ajouter(id, m.qui, m.texte, m);
+  for (const t of ['merci', 'explique plus simplement', 'et les arbres ?', 'je veux plus de détails']) { assert.ok(!Sc.veutAnimation(t), t); assert.equal(Sc.sujetAnimation(t), null, t); }
+  assert.equal((await D.repondre('merci', { session: id })).animation, undefined); assert.equal(existsSync(join(DIR, 'animations')) && readdirSync(join(DIR, 'animations')).length > 0, false, 'rien n’est préparé d’avance');
+  assert.ok((await D.repondre('Montre-moi en animation', { session: id })).animation, 'l’ancien texte, tapé, marche toujours');
 });
 test('sujetAnimation : le sujet, ou rien si un autre parcours s’en occupe', () => {
   const cas = { 'fais-moi une animation sur la photosynthèse': 'la photosynthèse', 'fais-moi une animation du cycle de l’eau stp': 'le cycle de l’eau', 'explique-moi la photosynthèse en dessin animé': 'la photosynthèse', 'une animation pour expliquer comment vole un avion ?': 'comment vole un avion', 'crée un dessin animé qui explique l’inflation': 'l’inflation' };
@@ -98,7 +105,7 @@ test('faitsDe : un dossier complète un texte trop court ; un renvoi au-delà de
 });
 
 // ---------- Le filet ----------
-const complet = s => { assert.ok(s.scenes.length >= 3 && s.scenes.length <= 6); assert.equal(s.scenes[0].qui, 'humain'); assert.equal(s.scenes[0].fait, null); assert.ok(s.scenes.at(-1).fait && s.scenes.at(-1).qui === 'leo');
+const complet = s => { assert.ok(s.scenes.length >= 3 && s.scenes.length <= 10); assert.equal(s.scenes[0].qui, 'humain'); assert.equal(s.scenes[0].fait, null); assert.ok(s.scenes.at(-1).fait && s.scenes.at(-1).qui === 'leo');
   for (const x of s.scenes) { assert.ok(Sc.QUI.includes(x.qui) && Sc.ACTIONS.includes(x.action) && Sc.DECORS.includes(x.decor) && Sc.OBJETS.includes(x.objet)); assert.ok(x.texte.length <= 170 && /[.!?…]$/.test(x.texte), x.texte); assert.ok(x.court.length <= 38 && x.court.split(' ').length <= 9, x.court); }
   for (const x of s.scenes.slice(1)) { assert.ok(s.sources.some(y => y.n === x.fait.n)); if (x.chiffre) assert.ok(x.fait.texte.includes(x.chiffre), x.chiffre); assert.equal(x.modifie, undefined); } };
 test('sansCerveau : un scénario complet, chaque scène recopie un fait sans rien ajouter', () => {
@@ -176,12 +183,22 @@ test('Le cerveau du PC (Ollama) reçoit des listes fermées, et sa réponse est 
   } finally { ollama = null; regler({ fournisseur: 'aucune' }); await I.moteurLocal({ force: true }); }
 });
 
+test('Neuf faits : deux petits lots pour le cerveau du PC, et chaque phrase revient à son fait', async () => {
+  const I = await import('../src/ia.mjs'); regler({ fournisseur: 'auto' }); appels.length = 0;
+  const animaux = ['Le chat', 'Le chien', 'Le cheval', 'La vache', 'Le lapin', 'Le canard', 'La poule', 'Le mouton'], faits = animaux.map((a, i) => ({ n: 1, texte: `${a} mange dans son champ préféré pendant la matinée.`, rang: i, source: src(1, 'a.exemple') }));
+  ollama = c => { const l = [...String(c.prompt || c.messages?.at(-1).content).matchAll(/^(\d)\. (\S+ \S+) mange/gm)]; return JSON.stringify({ a_scenes: l.map(m => ({ a_fait: m[1], b_mots: 'matinée = matin', c_phrase: `${m[2]} mange dans son champ préféré.` })), b_retenir: '' }); };
+  try {
+    await I.moteurLocal({ force: true }); const s = await Sc.ecrireScenario({ question: 'que font les animaux ?', faits }); complet(s); const l = appels.filter(x => x.u.endsWith('/api/generate') && /Faits vérifiés/.test(x.corps.prompt));
+    assert.equal(l.length, 2); assert.deepEqual(l.map(x => x.corps.format.properties.a_scenes.minItems), [4, 4]); assert.deepEqual(s.scenes.slice(1, 9).map(x => x.texte), animaux.map(a => `${a} mange dans son champ préféré.`));
+  } finally { ollama = null; regler({ fournisseur: 'aucune' }); await I.moteurLocal({ force: true }); }
+});
+
 // ---------- La liste blanche ----------
 test('nettoyer : seulement les cases connues, dans leurs listes et leurs longueurs', () => {
   const s = Sc.nettoyer({ id: '../../x', etat: 'fini', titre: `<b>Bonjour</b> ${'x'.repeat(200)}`, format: 'rond', prive: 'oui', extra: 1, sources: [src(1, 'a.exemple'), { n: 2, url: 'javascript:alert(1)' }, { n: 1, url: 'https://double.exemple/' }, { n: 'x', url: 'https://x.exemple' }],
     scenes: [{ qui: 'chat', action: 'vole', decor: 'enfer', objet: 'bombe', texte: 'Bonjour <script>alert(1)</script> https://pub.test/x', court: 'y'.repeat(99), chiffre: 'beaucoup', fait: null, onclick: 'x' }, { texte: 'Un fait.', fait: { n: 1, texte: 'Un fait.' } }, { texte: 'Sans source.', fait: { n: 8, texte: 'Faux' } }, null, { texte: '' }, ...Array(9).fill({ texte: 'Encore.', fait: { n: 1, texte: 'Un fait.' } })] });
   assert.equal(s.id, ''); assert.equal(s.etat, 'a-valider'); assert.equal(s.format, 'large'); assert.equal(s.prive, false); assert.ok(s.titre.length <= 70 && !/</.test(s.titre)); assert.equal(s.extra, undefined);
-  assert.deepEqual(s.sources.map(x => x.url), ['https://a.exemple/p1']); assert.equal(s.scenes.length, 6);
+  assert.deepEqual(s.sources.map(x => x.url), ['https://a.exemple/p1']); assert.equal(s.scenes.length, 10);
   assert.deepEqual(Object.keys(s.scenes[0]), ['qui', 'action', 'decor', 'objet', 'texte', 'court', 'chiffre', 'fait']); assert.deepEqual([s.scenes[0].qui, s.scenes[0].action, s.scenes[0].decor, s.scenes[0].objet, s.scenes[0].chiffre], ['leo', 'explique', 'classe', 'rien', '']);
   assert.doesNotMatch(s.scenes[0].texte, /<|https?:/); assert.equal(s.scenes[0].court.length <= 38, true); assert.equal(s.scenes[1].modifie, undefined); assert.equal(s.scenes[2].fait, null); assert.equal(s.scenes[2].modifie, true, 'sans source : « tes mots »');
   for (const x of [null, 'x', {}, { scenes: [] }, { scenes: [{ texte: 'a' }, { texte: 'b' }] }]) assert.throws(() => Sc.nettoyer(x));

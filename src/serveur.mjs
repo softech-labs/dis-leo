@@ -203,8 +203,9 @@ async function apercu(url) {
 STATIQUES['/dossier.js'] = 'text/javascript; charset=utf-8'; // le dossier d'une recherche approfondie
 STATIQUES['/entraineur.js'] = 'text/javascript; charset=utf-8'; // les pouces du chat et la page « Progrès de Léo »
 STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accueil
-// « Montre-moi en animation » : le moteur de dessin, la carte du chat, et la bibliothèque libre qui fabrique la vidéo dans la page.
-STATIQUES['/animation.js'] = STATIQUES['/animation-page.js'] = STATIQUES['/tiers/mediabunny.mjs'] = 'text/javascript; charset=utf-8';
+// « Explication animée détaillée » : les deux moteurs de dessin, les dessins libres, la carte du chat, et la bibliothèque libre qui fabrique la vidéo dans la page.
+STATIQUES['/tiers/fluent/dessins.json'] = 'application/json; charset=utf-8';
+STATIQUES['/animation-scene.js'] = STATIQUES['/animation.js'] = STATIQUES['/animation-page.js'] = STATIQUES['/tiers/mediabunny.mjs'] = 'text/javascript; charset=utf-8';
 // Les fichiers publics dont l'adresse n'est pas le chemin dans public/.
 const CHEMINS = { '/favicon.ico': 'icone-192.png', '/tiers/mediabunny.mjs': 'tiers/mediabunny/mediabunny.min.mjs' };
 

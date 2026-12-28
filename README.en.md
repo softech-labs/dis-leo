@@ -97,13 +97,13 @@ Search needs no key and no account: five independent engines open to assistants 
 
 Léo also works out what words mean ("bourse": a scholarship or a stock exchange?) from the pages found, your sentence and the conversation; when unsure it says what it understood and offers the other meaning on a button. With a small local model, questions about the world are searched first and answered from the pages read.
 
-## "Show me as an animation"
+## "Detailed animated explanation"
 
-Under an answer with sources, click **Montre-moi en animation**. Léo writes a 3 to 6 scene script from the facts in that answer only. Each line shows the fact it comes from and its link. You edit it, then approve it. It plays in the chat, wide or phone format, and one button turns it into a video file in Videos › Léo Studio. Your browser makes the video (Edge or Chrome recommended), so there is nothing else to install.
+Under an answer with sources, click **Explication animée détaillée**. Léo writes a 3 to 10 scene script from the facts in that answer, completed with exact sentences from Vikidia and Wikipedia (always credited; nothing is looked up for a private document). Each scene shows the thing itself: the virus gets in, antibodies stick to it, magma rises. For 41 common topics (vaccines, volcanoes, inflation, fridges, planes, GPS…), a sentence that is too technical is replaced by a plain one written by the team, tagged “À lire” (further reading) instead of “Source”. Each line shows the fact it comes from and its link. You edit it, then approve it. It plays in the chat, wide or phone format, and one button turns it into a video file in Videos › Léo Studio. Your browser makes the video (Edge or Chrome recommended), so there is nothing else to install.
 
-**Voice**: one button adds a free French voice (about 100 MB, once), downloaded from github.com and huggingface.co only when you click, checked, then used offline. Without it the video is silent, with the lines on screen. No voice on macOS yet.
+**Voice**: one button adds free, natural French voices for Léo, Sam and Robi (about 245 MB, once), downloaded from github.com and huggingface.co only when you click, checked, then used offline. Léo then also reads its chat answers with its own voice (speaker button), unless "Ma voix" is on. Older computers (before about 2013) get a lighter voice. Without it the video is silent, with the lines on screen. No voice on macOS yet.
 
-**Good to know**: the AI rewrites the facts in simple words. Léo rejects lines where it sees a changed number, name or meaning, but that check can miss some, so read the fact under each line. If you publish a video with this voice, credit "Jessica and Pierre, UPMC dataset, CC BY-SA 4.0".
+**Good to know**: the AI rewrites the facts in simple words. Léo rejects lines where it sees a changed number, name or meaning, but that check can miss some, so read the fact under each line. If you publish a video with this voice, say it is machine-made and credit "Pocket TTS, Kyutai, CC BY 4.0" (the page shows the exact line to copy).
 
 ## Léo learns from its mistakes
 

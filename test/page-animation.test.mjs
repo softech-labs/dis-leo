@@ -1,4 +1,4 @@
-// « Montre-moi en animation », côté page : le moteur de dessin (animation.js), la carte (animation-page.js) et leur branchement.
+// « Explication animée détaillée », côté page : le moteur de dessin (animation.js), la carte (animation-page.js) et leur branchement.
 // Le vrai navigateur (jouer, ajouter la voix, faire la vidéo) est essayé par scripts/essai-animation.mjs, sous Windows, à chaque PR.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +70,7 @@ test('animation.js et animation-page.js : aucune écriture HTML, couleurs de la 
 
 test('branchement : fichiers servis, chargés avant le script principal, carte posée en direct et à la relecture', () => {
   const a = html.indexOf('<script src="/animation.js'), b = html.indexOf('<script src="/animation-page.js'), k = html.indexOf("<script>\nconst JETON='__JETON__';"); assert.ok(a > 0 && a < b && b < k);
-  assert.match(serveur, /STATIQUES\['\/animation\.js'\] = STATIQUES\['\/animation-page\.js'\]/);
+  assert.match(serveur, /STATIQUES\['\/animation-scene\.js'\] = STATIQUES\['\/animation\.js'\] = STATIQUES\['\/animation-page\.js'\]/);
   assert.match(html, /if\(r\.animation&&typeof animationDansChat==='function'\)await animationDansChat\(/); assert.match(html, /if\(m\.animation&&typeof animationDansChat==='function'\)animationDansChat\(/);
 });
 
