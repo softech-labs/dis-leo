@@ -44,7 +44,7 @@ export function lireOutils(texte, { max = 4, fiches = false } = {}) {
   const garde = [];
   for (const ligne of String(texte || '').split('\n')) {
     const m = RE_OUTIL.exec(ligne); // puce, gras ou `code` tolérés // MAJUSCULES seulement : « Choix : … » reste du texte
-    if (!m) { garde.push(ligne); continue; }
+    if (!m || (OUTILS_TRADUITS[m[1]] && !m[2].includes('|'))) { garde.push(ligne); continue; }
     const val = m[2], k = OUTILS_TRADUITS[m[1]] || m[1];
     if (k === 'CHOIX') out.choix.push(...val.split('|').map(x => court(x.replace(/^[\s"«»-]+|[\s"«»]+$/g, ''), 40)).filter(Boolean));
     else if (k === 'MONTRER') { const n = parseInt(val, 10); if (n >= 1 && n <= 50) out.montrer = n; }

@@ -6,23 +6,29 @@
 import { distance } from './comprendre.mjs';
 import { EN_LIGNE } from './ia.mjs';
 
-const mots = t => String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe').match(/[a-z0-9]+/g) || [];
+const sansAccent = t => t.normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/g, 'oe');
+const mots = t => String(t || '').toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]+/gu) || [];
 const formes = (racines, fins) => racines.flatMap(r => fins.map(f => r + f));
 const FINS = ['', 'e', 'er', 'es', 'ez', 'ons', 'ee', 'ees'];
-const BRANCHER = formes(['branch', 'rebranch', 'connect', 'reconnect'], FINS).concat('relie', 'relier', 'relies', 'reliez', 'branchement', 'connexion');
-const AJOUTER = formes(['ajout', 'rajout', 'activ', 'configur'], FINS.slice(1)); // seulement pour les IA : « ajoute claude » peut vouloir dire autre chose
-const NOM = new Set('la une cette ma ta les des de mes tes sur dans'.split(' '));
+const BRANCHER = formes(['branch', 'rebranch', 'connect', 'reconnect'], FINS);
+const RELIER = new Set(['relie', 'relier', 'relies', 'reliez', 'reliee']); // au mot près : « relis mon mail » est à une lettre
+const AJOUTER = formes(['ajout', 'rajout', 'activ', 'configur', 'install'], FINS.slice(1)); // seulement pour les IA : « ajoute claude » peut vouloir dire autre chose
+const NOM = new Set('la une cette ma ta les des de mes tes sur dans nouvelle nouvelles nouveau'.split(' '));
+// À une lettre d'un ordre, mais d'autres mots.
+const AUTRES_MOTS = new Set('action actions blanche blanches tranche tranches franche franches bronche connecteur connecteurs connexion connexions connection connections manche manches'.split(' '));
 const DEFAIRE = /^(?:de|des)(?:branch|connect|activ|conect|brach)/;
 // Les noms de chaque service, comme on les écrit collés. zai : « Z.ai », « Z ia ».
-const IA = { freellmapi: ['freellmapi', 'freellm', 'freellmapis'], openrouter: ['openrouter', 'openrouteur'], zai: ['zai', 'zia', 'glm', 'zhipu'], nvidia: ['nvidia', 'nemotron'], groq: ['groq', 'grok'],
-  deepseek: ['deepseek'], qwen: ['qwen', 'alibaba', 'dashscope'], kimi: ['kimi', 'moonshot'] };
-const AUTRES = { claude: ['claude', 'claudecode'], codex: ['codex'], gemini: ['gemini', 'geminicli'], ollama: ['ollama'], zapier: ['zapier'], navigateur: ['navigateur', 'extension', 'chrome', 'firefox', 'opera', 'operagx', 'edge', 'brave', 'vivaldi'], mail: ['gmail', 'outlook', 'mail', 'mails', 'email', 'boitemail', 'boiteemail', 'messagerie'] };
+const IA = { freellmapi: ['freellmapi', 'freellm', 'llmapi'], openrouter: ['openrouter', 'openrouteur'], zai: ['zai', 'zia', 'glm', 'zhipu'], nvidia: ['nvidia', 'ndivia', 'nemotron', 'nvidianim'], groq: ['groq', 'grok', 'grock', 'groc', 'groque', 'groqcloud'],
+  deepseek: ['deepseek'], qwen: ['qwen', 'quen', 'alibaba', 'dashscope'], kimi: ['kimi', 'kimik2', 'moonshot'] };
+const AUTRES = { claude: ['claude', 'claudecode'], codex: ['codex'], gemini: ['gemini', 'geminicli'], ollama: ['ollama'], zapier: ['zapier'], navigateur: ['navigateur', 'extension', 'chrome', 'googlechrome', 'firefox', 'opera', 'operagx', 'edge', 'brave', 'vivaldi'], mail: ['gmail', 'outlook', 'hotmail', 'adressemail', 'mail', 'mails', 'email', 'boitemail', 'boiteemail', 'messagerie'] };
 const GENERAL = new Set(['navigateur', 'extension']);
 const NOMS = [...Object.entries(IA), ...Object.entries(AUTRES)].flatMap(([id, l]) => l.map(n => [n, id]));
 const LIAISON = new Set(('le la les l un une mon ma mes ton ta tes moi nous toi a au aux avec sur dans pour et puis ou aussi maintenant tout suite stp svp steplait s il te plait vous leo hey he salut bonjour bonsoir coucou ok oui alors donc bon allez vas y merci de du d ' +
   'je j veux voudrais aimerais souhaite peux tu peut on pouvez pourrais il faut faudrait dois besoin envie aide aider comment faire fais que qu possible ca cela cette ce cle api ia cerveau cerveaux service application appli app outil gratuit gratuite pc ordi ordinateur ligne en nouveau nouvelle cli compte ' +
   // « est-ce que tu peux » : « est » n'est pas ici, sinon « groq est branché ? » deviendrait un ordre.
-  'essaie essayer vouloir').split(' '));
+  'essaie essaye essayer vouloir me bien vite premier abord dabord juste encore gratuitement rapidement modele allons savoir sais sait vais va montre dis explique possible des ' +
+  // comme on l'écrit par SMS
+  'peu pe px pt veut ve voudrai aimerai jveux jvoudrais jaimerais cc slt bjr esque eske vazy').split(' '));
 const simple = m => m.replace(/(.)\1+/g, '$1');
 const proche = (mot, cible) => { // une faute à partir de 4 lettres (lettres inversées comprises), deux à partir de 8
   if (mot === cible || (mot.length > 3 && simple(mot) === simple(cible))) return true; // « kimmi », « grroq »
@@ -34,22 +40,31 @@ function service(colle) { let m = NOMS.find(([n]) => n === colle); m ||= NOMS.fi
 // → null, ou { sorte: 'ia' | 'zapier' | 'navigateur' | 'autre', phrase } : la phrase claire que les règles de Léo savent déjà faire.
 export function ordreDeBrancher(texte) {
   const brut = String(texte || ''); if (brut.length > 140 || /https?:|[\w.-]+@|[{}`\n]/.test(brut)) return null;
-  const l = mots(brut.replace(/\best[- ]ce qu(?:e\s|['’])/gi, ' ').replace(/\bz\s?\.\s?(?:ai|ia)\b/gi, 'zai')); if (l.length > 16) return null;
-  let verbe = null; const vus = [];
+  const brutes = mots(brut.replace(/\b(?:est[- ]ce|c['’ ]?est) (?=qu|possible)(?:que?\s|qu['’])?/gi, ' ').replace(/\bz\s?\.\s?(?:ai|ia)\b/gi, 'zai')
+    // Celui qui est bloqué demande la même chose ; « j'ai une clé groq », « où je mets ma clé groq » aussi.
+    .replace(/(?:je |j['’ ]?|on )?(?:ne |n['’ ]?)?(?:arrive|sais|sait) pas (?:[àa] )?/gi, ' ').replace(/(?:j['’ ]?ai|g) (?=(?:besoin|envie) )/gi, ' ').replace(/(?:j['’ ]?ai|o[uù] (?:est[- ]ce que )?(?:je |on )?(?:mets?|mettre|colle|coller)) (?:une|la|ma) cl[ée](?: api)?(?= )/gi, 'branche'));
+  const l = brutes.map(sansAccent); if (l.length > 16) return null;
+  let verbe = null, installer = false; const vus = [];
   for (let i = 0; i < l.length;) {
-    if (DEFAIRE.test(l[i]) || (/^branches?$/.test(l[i]) && NOM.has(l[i - 1]))) return null; // « débranche groq », « la branche groq » (Git)
+    if (AUTRES_MOTS.has(l[i]) || DEFAIRE.test(l[i]) || (/^branches?$/.test(l[i]) && (NOM.has(l[i - 1]) || /^(?:de|du|nouvelle)$/.test(l[i + 1])))) return null; // « débranche groq », « la branche groq » (Git)
     // Le nom d'abord, en un, deux ou trois morceaux (« free llm api », « open router ») : le plus long gagne.
     const pris = [4, 3, 2, 1].filter(k => i + k <= l.length).map(k => ({ k, s: service(l.slice(i, i + k).join('')) })).find(x => x.s && !(x.k === 1 && LIAISON.has(l[i])) && !(x.k > 1 && service(l[i]) && (LIAISON.has(l[i + x.k - 1]) || service(l[i + x.k - 1]))));
-    const v = !pris || pris.s.nom !== l.slice(i, i + pris.k).join('') ? (BRANCHER.some(x => proche(l[i], x)) ? 'brancher' : AJOUTER.some(x => proche(l[i], x)) ? 'ajouter' : null) : null;
-    if (v && !LIAISON.has(l[i])) { verbe = verbe === 'brancher' ? verbe : v; i++; continue; }
+    const v = !pris || pris.s.nom !== l.slice(i, i + pris.k).join('') ? (RELIER.has(l[i]) || BRANCHER.some(x => proche(l[i], x)) ? 'brancher' : AJOUTER.some(x => proche(l[i], x)) ? 'ajouter' : null) : null;
+    if (v && !LIAISON.has(l[i])) {
+      // « groq branché ? », « on a branché groq », « connecté à chrome » : on parle de ce qui est fait, ce n'est pas un ordre. « branché groq », si.
+      if (/(?:é|ée|és|ées)$/.test(brutes[i]) && (vus.length || (brutes[i - 1] === 'a' && /^(?:on|tu|il|elle)$/.test(l[i - 2] || 'on')) || /^(?:sur|a)$/.test(l[i + 1]))) return null;
+      if (/^instal/.test(l[i])) installer = true;
+      verbe = verbe === 'brancher' ? verbe : v; i++; continue; }
     if (pris) { const deja = vus.find(x => x.id === pris.s.id); if (!deja) vus.push(pris.s); else if (GENERAL.has(deja.nom)) deja.nom = pris.s.nom; i += pris.k; continue; }
     if (LIAISON.has(l[i])) { i++; continue; }
     return null; // un mot d'ailleurs : ce n'est pas (seulement) un branchement
   }
   if (!verbe || !vus.length) return null;
   const ia = vus.filter(x => IA[x.id]);
+  // « installe qwen » : un modèle pour Ollama ; « ajoute Zia » : un prénom.
+  if (installer && vus.some(x => !['freellmapi', 'groq', 'openrouter', 'nvidia'].includes(x.id)) || (verbe === 'ajouter' && vus.length === 1 && vus[0].nom === 'zia')) return null;
   if (ia.length === vus.length) return { sorte: 'ia', phrase: `Brancher ${ia.map(x => EN_LIGNE.find(f => f.id === x.id).nom.split(/[ (]/)[0]).join(' et ')}` };
-  if (verbe !== 'brancher' || vus.length > 1) return null;
+  if (verbe !== 'brancher' || vus.length > 1 || l.includes('branches')) return null;
   const { id, nom } = vus[0];
   return id === 'zapier' ? { sorte: 'zapier', phrase: 'Brancher Zapier' } : id === 'navigateur' ? { sorte: 'navigateur', phrase: `connecte mon navigateur${GENERAL.has(nom) ? '' : ` ${nom}`}` }
     : { sorte: 'autre', phrase: id === 'mail' ? 'branche ma boîte mail' : `connecte ${id}` };

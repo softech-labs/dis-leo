@@ -972,6 +972,8 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
     // « branche freellmapi », « brancher open routeur stp » : toutes les façons de le dire, fautes comprises, sans passer par le cerveau.
     {
       const o = (await import('./brancher.mjs')).ordreDeBrancher(brut);
+      const g = guides.enCours(); // déjà en train de le brancher : on reste à la même étape
+      if (o?.sorte === 'ia' && g?.id === 'cerveau' && String(fournisseursCites(o.phrase)) === g.fournisseur) { const v = guides.vue(); return { texte: guides.formuler(v), guide: v, humeur: 'explique' }; }
       if (o?.sorte === 'ia') return ACTIONS.cerveau(o.phrase);
       if (o?.sorte === 'zapier') return ACTIONS.zapier(o.phrase);
       if (o?.sorte === 'navigateur') return ACTIONS.extension(o.phrase);
