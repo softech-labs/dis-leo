@@ -109,7 +109,7 @@ jobs:
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           New-Item -ItemType Directory r | Out-Null
           $nom = "r/$env:QUOI.$($env:CERVEAU -replace ':', '_').$env:PART.json"
-          node "eval/$env:QUOI/$env:QUOI.mjs" --vrai --personnes 400 --nombre 60 --graine "$env:GRAINE$env:PART" --minutes $env:MINUTES --resultat $nom
+          node "eval/$env:QUOI/$env:QUOI.mjs" --vrai --personnes 400 --nombre 60 --graine "$env:GRAINE$env:PART" --minutes $env:MINUTES --rates --resultat $nom
       - *garder
 
   rapport:
