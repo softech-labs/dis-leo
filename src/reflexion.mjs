@@ -97,7 +97,7 @@ ${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne 
 function finConsigne({ message, web = '', webVerifie = false, mode = null, actions = null, indice = null, enPeu = false }) {
   const agir = Array.isArray(actions) && actions.length && !web;
   return `N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : n’affirme rien comme vérifié et n’écris aucun lien (Léo ajoute lui-même la phrase qui le dit).' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
-${agir ? `Si son message demande une action de la liste, écris sa ligne ACTION: id ; sinon réponds-lui toi-même.\n${indice ? `Indice (ce que Léo a appris de demandes semblables, à vérifier avec sa phrase) : ACTION: ${indice}\n` : ''}` : ''}${enPeu && !web && !mode ? EN_PEU : ''}
+${agir ? `Si son message demande une action de la liste, écris sa ligne ACTION: id (Léo sait la faire : ne réponds pas « je ne peux pas ») ; sinon réponds-lui toi-même.\n${indice ? `Indice (ce que Léo a appris de demandes semblables, à vérifier avec sa phrase) : ACTION: ${indice}\n` : ''}` : ''}${enPeu && !web && !mode ? EN_PEU : ''}
 Son message : ${message}`;
 }
 
