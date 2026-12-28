@@ -661,7 +661,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
       choix: [...(reste.choix || []).slice(0, 3), bouton] };
   }
   else if (S.conversation(id).fichesProposees) S.majConversation(id, { fichesProposees: null }); // propositions d'un autre tour : périmées
-  // « Montre-moi en animation » : sous chaque réponse qui a deux faits sourcés ou plus (pas dans la petite fenêtre du navigateur, qui ne
+  // « Explication animée détaillée » : sous chaque réponse qui a deux faits sourcés ou plus (pas dans la petite fenêtre du navigateur, qui ne
   // sait pas la montrer). Un seul endroit : actualité, ce qui est ouvert, recherche approfondie, version simplifiée.
   if (!sansCartes && !S.horsTableau() && (r?.sources?.length || r?.dossier)) try { r = (await import('./animation/atelier.mjs')).avecBouton(r, S.lireSession(id).messages, { simplifiee: (await import('./reflexion.mjs')).veutPlusSimple(message) }); } catch (e) { noterErreur('animation', e, { details: { etape: 'bouton' } }); }
   try {
@@ -821,13 +821,13 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   const r = await ACTIONS[action](texte, chemin);
   return { ...r, appris: but, ...(dire && phrase && !['capacites'].includes(but) ? { texte: `J’ai compris : « ${phrase} ». ${r.texte}` } : {}) };
 }
-// « Montre-moi en animation » (animation/atelier.mjs) : Léo écrit un scénario avec les faits sourcés de sa réponse, et te le montre. Rien ne
+// « Explication animée détaillée » (animation/atelier.mjs) : Léo écrit un scénario avec les faits sourcés de sa réponse, et te le montre. Rien ne
 // se joue avant ton « valider ». Sur un sujet (« … sur la photosynthèse »), il lit d'abord des pages. null : ce n'est pas cette demande.
 async function enAnimation(brut, { id, sansCartes = false } = {}) {
   const Sc = await import('./animation/scenario.mjs'), clic = Sc.veutAnimation(brut), sujet = clic ? null : Sc.sujetAnimation(brut);
   if (!clic && !sujet) return Sc.animationLibre(brut) ? { texte: 'Pour l’instant, j’anime seulement une explication, avec des faits lus sur de vraies pages. Une animation libre, je ne sais pas encore la faire. Donne-moi un sujet à expliquer, par exemple : « fais-moi une animation sur la photosynthèse ».', choix: ['Fais-moi une animation sur la photosynthèse'], humeur: 'question' } : null;
   const S = await import('./sessions.mjs'), At = await import('./animation/atelier.mjs'), M = await import('./memoire.mjs');
-  const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. J’y ai redit plus simplement les faits de ma réponse. Le fait d’origine est écrit sous chaque phrase : compare-les et change ce que tu veux avant de valider. Le dessin se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
+  const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. J’y ai redit plus simplement les faits de ma réponse${a.scenario.sources.some(x => /(?:vikidia|wikipedia)\.org$/.test(x.site)) ? ', avec des étapes lues dans une encyclopédie' : ''}. Le fait d’origine est écrit sous chaque phrase : compare-les et change ce que tu veux avant de valider. Le dessin se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
   if (clic) {
     let v = null; try { v = At.reponseVisee(id ? S.lireSession(id).messages : []); } catch { /* discussion neuve */ }
     if (v?.faits?.length >= Sc.FAITS_MIN) { const a = await At.proposer({ question: v.question, message: v.message, faits: v.faits, session: id }); if (a) return { texte: dire(a), animation: { id: a.scenario.id }, humeur: 'joie' }; }
@@ -1034,7 +1034,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null } = {}
       const simple = await Rf.simplifier(dernier).catch(e => { if (estArret(e)) throw e; noterErreur('discussion', e, { details: { etape: 'explique plus simplement' } }); return null; });
       if (simple) return { ...simple, comprisPar: 'cerveau' };
     }
-    // « Montre-moi en animation », « fais-moi une animation sur la photosynthèse » : un dessin animé avec les seuls faits sourcés.
+    // « Explication animée détaillée », « fais-moi une animation sur la photosynthèse » : un dessin animé avec les seuls faits sourcés.
     if (!dejaReprise) { const r = await enAnimation(brut, { id, sansCartes }); if (r) return r; }
     // Recherche approfondie (approfondie.mjs) : demandée en toutes lettres, ou la suite courte d'un dossier (« et en Suisse ? »).
     const Ap = await import('./approfondie.mjs');

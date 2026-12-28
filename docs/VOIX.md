@@ -1,6 +1,6 @@
 # Léo avec ta voix
 
-> Optionnel. Sans VoiceStudio, Léo parle avec la voix de ton navigateur, comme avant.
+> Optionnel. Sans VoiceStudio, Léo parle avec sa propre voix si tu l'as ajoutée (bouton « Ajouter la voix » sous une animation), sinon avec celle de ton navigateur.
 
 Léo peut lire ses réponses avec **ta** voix. Pour ça, il passe par VoiceStudio, une appli gratuite qui tourne sur ton PC.
 
@@ -50,7 +50,7 @@ Le modèle par défaut (OmniVoice) est sous licence **CC-BY-NC** : **pas d'usage
 
 ## Si ça ne marche pas
 
-- **VoiceStudio est fermé ?** Léo reprend la voix du navigateur. Rouvre VoiceStudio, puis clique sur **Essayer**.
+- **VoiceStudio est fermé ?** Léo reprend sa propre voix si elle est ajoutée, sinon celle du navigateur. Rouvre VoiceStudio, puis clique sur **Essayer**.
 - **Ta voix n'est pas dans la liste ?** Vérifie que tu l'as bien créée et nommée dans VoiceStudio.
 - **C'est lent ?** Sans carte graphique, c'est normal. Fais des réponses plus courtes.
 - **Léo ne trouve pas VoiceStudio ?** Léo le cherche sur `127.0.0.1`, port `3900` par défaut. Si tu as changé le port dans VoiceStudio, dis-le à Léo : il n'y a pas encore d'écran pour ça.
