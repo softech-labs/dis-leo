@@ -5,7 +5,7 @@ import { GABARITS } from '../src/animation/gabarits.mjs';
 import { PHRASES, phraseSimple } from '../src/animation/phrases-simples.mjs';
 import { dure } from '../src/animation/lexique.mjs';
 import { mettreEnScene } from '../src/animation/metteur.mjs';
-import { invente, nettoyer } from '../src/animation/scenario.mjs';
+import { invente, nettoyer, proche } from '../src/animation/scenario.mjs';
 import { fidele } from '../src/animation/fidele.mjs';
 import { motConnu, rangDuMot } from '../src/orthographe/orthographe.mjs';
 
@@ -70,4 +70,8 @@ test('Une raison ou un but que le fait ne donne pas : la phrase n’est pas pris
   const penurie = 'La pénurie cause l\'augmentation des prix puisque les producteurs sont là encore sûrs de vendre leurs produits.';
   assert.equal(fidele('Quand il manque des produits, les vendeurs augmentent les prix pour vendre plus vite.', penurie), 'ajout'); assert.equal(fidele('Le chat dort car il est fatigué.', 'Le chat dort beaucoup.'), 'ajout');
   assert.equal(fidele('Le cœur bat pour faire circuler le sang.', 'Le cœur assure la circulation du sang.'), null); assert.equal(fidele('Pour aller de Douala à Yaoundé, le train met 4 heures.', 'Le train relie Douala à Yaoundé en 4 heures.'), null);
+});
+test('Le cerveau recopie l’exemple de la consigne : la phrase n’est pas proposée', () => {
+  assert.equal(proche('Le cœur est un muscle qui fait circuler le sang.', 'Un vaccin est donc spécifique à une maladie mais pas à une autre.'), false);
+  assert.equal(proche('Les abeilles collectent le nectar des fleurs.', 'Les abeilles butineuses récoltent le nectar.'), true);
 });

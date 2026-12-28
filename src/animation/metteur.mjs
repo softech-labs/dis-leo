@@ -353,7 +353,7 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
     if (gab?.affiche && !autre && !s.modifie && (!s.fait || !t)) t = tableauSur(habiller(gab.affiche, choses, idDe)); // la question, ou une phrase sans image : l'affiche du sujet
     if (!t && vedette.length && !s.modifie) t = tableauDe({ gestes: [], choses: vedette }, gab?.monde || mondeDe(theme), idDe); // le sujet lui-même : jamais faux
     // L'encyclopédie l'a dit, mais avec des mots savants : la phrase simple de l'étape prend sa place (dit). Le fait lu reste, avec sa page.
-    const simple = etape && titres && !s.modifie && phraseSimple(gab.id, etape.id, nu(s.fait.texte)), mots = simple && (x => ({ texte: `${/^À retenir/.exec(x.texte) ? 'À retenir : ' : ''}${simple}`, chiffre: '', simple: undefined, hesite: undefined, dit: true }));
+    const simple = etape && titres && !s.modifie && phraseSimple(gab.id, etape.id, nu(s.fait.texte)), mots = simple && (x => ({ texte: `${x.court === 'À retenir' || /^À retenir/.test(x.texte) ? 'À retenir : ' : ''}${simple}`, chiffre: '', simple: undefined, hesite: undefined, dit: true }));
     if (mots) dites.set(s.fait.texte, mots);
     t = bonneTaille(t); if (t && s.fait) montres.set(s.fait.texte, t);
     return { ...reste, ...(mots && remplace(s) ? mots(s) : {}), ...(etape && titres && s.court !== 'À retenir' && etape.court.length <= titres ? { court: etape.court } : {}), ...(t ? { tableau: t } : {}) };

@@ -197,7 +197,7 @@ export const PHRASES = {
     moteurs: 'Les moteurs poussent l’avion vers l’avant, de plus en plus vite.',
     air: 'Quand l’avion va vite, l’air passe autour des ailes, et les ailes le poussent vers le bas.',
     portance: 'L’aile pousse l’air vers le bas, et l’air pousse l’aile vers le haut : c’est la portance.',
-    pilote: 'Le pilote bouge des volets sur les ailes et la queue pour monter, descendre ou tourner.',
+    pilote: 'Le pilote fait bouger de petits morceaux des ailes et de la queue pour monter, descendre ou tourner.',
     atterrit: 'Pour se poser, l’avion ralentit, descend et sort ses roues.',
     vole: 'Un avion vole parce que ses moteurs le font avancer, et que ses ailes le portent.' },
   froid: {
@@ -211,7 +211,7 @@ export const PHRASES = {
     pluie: 'Pour un arc-en-ciel, il faut du soleil et de la pluie en même temps.',
     blanche: 'La lumière du Soleil semble blanche, mais elle est faite de toutes les couleurs mélangées.',
     entre: 'La lumière entre dans une goutte d’eau et change un peu de direction.',
-    separe: 'Chaque couleur tourne un peu différemment dans la goutte : les couleurs se séparent.',
+    separe: 'Dans la goutte, chaque couleur part dans une direction un peu différente : les couleurs se séparent.',
     dos: 'Pour voir un arc-en-ciel, il faut avoir le Soleil dans le dos et la pluie devant soi.',
     definition: 'Un arc-en-ciel, c’est la lumière du Soleil séparée en couleurs par des gouttes d’eau.' },
   cielbleu: {
@@ -242,7 +242,7 @@ export const PHRASES = {
   papillon: {
     oeuf: 'Tout commence par un œuf minuscule, souvent posé sur une plante.',
     chenille: 'Une chenille sort de l’œuf. Elle mange, mange encore, et grandit vite.',
-    chrysalide: 'Un jour, la chenille s’accroche et s’enferme dans une enveloppe : la chrysalide.',
+    chrysalide: 'Un jour, la chenille s’accroche, change de peau une dernière fois et devient une chrysalide.',
     transforme: 'Dans la chrysalide, le corps de la chenille se transforme : des ailes apparaissent.',
     sort: 'Le papillon sort, déplie ses ailes, les laisse sécher, puis s’envole.',
     fleur: 'Beaucoup de papillons boivent le nectar des fleurs avec leur trompe.',

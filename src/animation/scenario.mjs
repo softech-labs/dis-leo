@@ -444,6 +444,8 @@ export async function trierPhrases({ question = '', phrases = [], rediger = null
   verifierArret(); const l = [...new Set((Array.isArray(lus) ? lus : []).map(x => Number(x) - 1))].filter(k => Number.isInteger(k) && k >= 0 && k < n); return l.length >= 4 ? l : null;
 }
 export const HESITE = ['ajout', 'nuance'];
+// Une phrase proposée parle au moins du même sujet : deux mots importants en commun, ou un sur trois (un petit cerveau recopie parfois l'exemple de la consigne).
+export const proche = (phrase, fait) => { const m = t => [...new Set((lisse(t).match(/[a-z]{4,}/g) || []).map(x => x.slice(0, 5)))], f = m(fait), p = m(phrase), n = p.filter(x => f.includes(x)).length; return n >= 2 || n * 3 >= p.length && n > 0; };
 // « … pour érupter » : un petit cerveau invente parfois un mot. Ni le français ni le fait ne le connaissent : la phrase est refusée.
 export const invente = (phrase, fait) => [...String(phrase).matchAll(/(?<![\p{L}\d’'-])\p{Ll}{5,}(?![\p{L}\d])/gu)].some(([m]) => !motConnu(m) && !lisse(fait).includes(lisse(m).slice(0, 6)));
 // → un scénario propre, toujours (sansCerveau si le cerveau n'a rien donné). null : aucun fait. noter(raison, phrase) : ce qui a été refusé.
@@ -465,7 +467,7 @@ export async function ecrireScenario({ question = '', sujet = '', faits = [], so
   // côté, avec ce reproche, et c'est toi qui la prends ou non.
   const sur = (phrase, f) => {
     const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : (invente(p, f.texte) ? 'mot inventé' : p.includes(':') && !f.texte.includes(':') ? 'phrase cassée' : null) || fidele(p, f.texte);
-    if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: HESITE.includes(faux) ? majuscule(finir(p)) : '', hesite: faux };
+    if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: HESITE.includes(faux) && proche(p, f.texte) ? majuscule(finir(p)) : '', hesite: faux };
   };
   // Une histoire garde toutes ses étapes, dans l'ordre : une phrase refusée ou oubliée est remplacée par le fait lui-même.
   if (histoire) {

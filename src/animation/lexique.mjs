@@ -9,7 +9,7 @@ import { plat } from '../validite.mjs';
 import { rangDuMot } from '../orthographe/orthographe.mjs';
 
 const LIBRES = JSON.parse(readFileSync(new URL('./dessins-fr.json', import.meta.url), 'utf8')).dessins;
-export const MAISON = 'virus virus-affaibli morceau-de-virus bacterie anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire corps eau dioxyde oxygene sucre atome magma bulles roche etiquette-prix panier trou-noir rayon neurone onde chaleur foule vapeur coeur piston electron estomac eolienne'.split(' ');
+export const MAISON = 'virus virus-affaibli morceau-de-virus bacterie anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire corps eau dioxyde oxygene sucre atome magma bulles roche etiquette-prix panier trou-noir rayon neurone onde chaleur foule vapeur coeur piston electron estomac eolienne pyramide bloc chrysalide refrigerateur'.split(' ');
 const TOUS = new Set([...MAISON, ...Object.keys(LIBRES)]);
 export const connu = d => TOUS.has(d);
 
@@ -202,6 +202,10 @@ globe-with-meridians: internet, web, réseau internet, réseau informatique, toi
 mobile-phone: téléphone, smartphone, téléphone portable, appli, application mobile, téléphone mobile
 robot: robot, intelligence artificielle, ia, chatbot, agent conversationnel, modèle de langage, chatgpt, assistant vocal, modèle d'ia, androïde
 piston: piston, cylindre du moteur
+pyramide: pyramide, pyramide d'Égypte
+bloc: bloc de pierre, bloc de calcaire
+chrysalide: chrysalide, cocon
+refrigerateur: réfrigérateur, frigo, congélateur, frigidaire
 eolienne: éolienne, parc éolien, champ d'éoliennes
 electron: électron
 gear: engrenage, algorithme, mécanisme, machine, moteur, turbine, roue dentée, processeur, automate, alternateur, moteur électrique, moteur à explosion, moteur thermique, vilebrequin, machine à vapeur, générateur
