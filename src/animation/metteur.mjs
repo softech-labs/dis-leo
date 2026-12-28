@@ -331,6 +331,8 @@ const nu = t => String(t ?? '').replace(/^À retenir\s*[:.]\s*/, '').replace(/[[
 // L'intérieur du corps ne montre que ce qui est minuscule. Une silhouette entière, une pomme ou des poumons y seraient absurdes : fond neutre.
 const MINUSCULES = new Set('virus virus-affaibli morceau-de-virus bacterie microbe anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire eau dioxyde oxygene sucre atome neurone dna'.split(' '));
 const bonneTaille = t => (t && (t.monde === 'corps' || t.monde === 'sang') && (t.acteurs.some(a => a.dessin === 'corps') || !t.acteurs.some(a => MINUSCULES.has(a.dessin))) ? { ...t, monde: 'neutre' } : t);
+// Un fait déjà facile reste mot pour mot. Un fait savant, ou redit par un petit cerveau, laisse la place à la phrase relue par l'équipe.
+const pareille = (a, b) => lisse(a).replace(/[^a-z0-9]+/g, ' ').trim() === lisse(b).replace(/[^a-z0-9]+/g, ' ').trim(), remplace = s => dure(nu(s.fait.texte)) || dure(nu(s.texte)) || !pareille(nu(s.texte), nu(s.fait.texte));
 export function mettreEnScene(scenes, { question = '', sujet = '', seulement = null, etapes = null, titres = 0 } = {}) {
   const theme = `${sujet} ${question}`.trim(), vrai = gabaritDe(theme, scenes.filter(s => s.fait).map(s => nu(s.fait.texte))), gab = vrai && etapes && !etapes.size && scenes.filter(s => s.fait).length > 2 && etranger(vrai, theme) ? null : vrai, idDe = registre(), faites = new Set(), montres = new Map(), dites = new Map(), refaire = i => !seulement || seulement.includes(i);
   scenes.forEach((s, i) => { if (!refaire(i)) for (const a of s.tableau?.acteurs || []) idDe(a.dessin, a.nom, new Set()); });
@@ -339,7 +341,7 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
     if (!refaire(i)) return s;
     const { tableau: _, ...reste } = s, texte = nu(s.texte), contexte = `${theme} ${s.modifie ? '' : nu(s.fait?.texte)}`, choses = trouver(texte, { contexte });
     let t = null, etape = null;
-    const deja = s.fait && !s.modifie && montres.get(s.fait.texte); if (deja) return { ...reste, ...(dites.get(s.fait.texte) && (dure(texte) || dure(nu(s.fait.texte))) ? dites.get(s.fait.texte)(s) : {}), tableau: deja }; // « À retenir » redit un fait : la même image
+    const deja = s.fait && !s.modifie && montres.get(s.fait.texte); if (deja) return { ...reste, ...(dites.get(s.fait.texte) && remplace(s) ? dites.get(s.fait.texte)(s) : {}), tableau: deja }; // « À retenir » redit un fait : la même image
     if (s.fait && gab && !horsSujet(gab, s.fait.texte)) {
       const dite = etapes?.get(s.fait.texte) || ''; // l'étape pour laquelle ce fait a été choisi (faits.mjs)
       etape = etapeDe(gab, texte, faites, dite) || (s.modifie ? null : etapeDe(gab, nu(s.fait.texte), faites, dite));
@@ -353,7 +355,7 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
     const simple = etape && titres && !s.modifie && phraseSimple(gab.id, etape.id, nu(s.fait.texte)), mots = simple && (x => ({ texte: `${/^À retenir/.exec(x.texte) ? 'À retenir : ' : ''}${simple}`, chiffre: '', simple: undefined, hesite: undefined, dit: true }));
     if (mots) dites.set(s.fait.texte, mots);
     t = bonneTaille(t); if (t && s.fait) montres.set(s.fait.texte, t);
-    return { ...reste, ...(mots && (dure(texte) || dure(nu(s.fait.texte))) ? mots(s) : {}), ...(etape && titres && s.court !== 'À retenir' && etape.court.length <= titres ? { court: etape.court } : {}), ...(t ? { tableau: t } : {}) };
+    return { ...reste, ...(mots && remplace(s) ? mots(s) : {}), ...(etape && titres && s.court !== 'À retenir' && etape.court.length <= titres ? { court: etape.court } : {}), ...(t ? { tableau: t } : {}) };
   });
 }
 // Le tableau d'un gabarit, avec les mots de la phrase quand ils disent la même chose (« Lymphocytes » plutôt que « Globules blancs »,

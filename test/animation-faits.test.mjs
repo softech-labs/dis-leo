@@ -99,10 +99,13 @@ test('La page seule : le moteur des tableaux et seulement les dessins montrés, 
 });
 
 // ---------- Le cerveau ----------
-test('Le cerveau redit neuf faits sans perdre l’ordre des étapes ; une phrase fausse laisse le fait', async () => {
-  const c = cas('vaccin'), faits = await F.enrichir(c), base = Sc.sansCerveau({ ...c, faits }), vus = [];
-  const s = await Sc.ecrireScenario({ ...c, faits, noter: (r, p) => vus.push([r, p]), rediger: async q => { if (!/Faits vérifiés/.test(q)) return null; return JSON.stringify({ scenes: [{ fait: 5, phrase: 'Les globules blancs fabriquent des anticorps pour chaque microbe.' }, { fait: 1, phrase: 'Le microbe dort 12 heures dans le corps.' }], retenir: '' }); } });
-  assert.deepEqual(s.scenes.map(x => x.fait?.texte), base.scenes.map(x => x.fait?.texte)); assert.equal(s.scenes[5].texte, 'Les globules blancs fabriquent des anticorps pour chaque microbe.'); assert.equal(s.scenes[1].texte, base.scenes[1].texte); assert.ok(vus.some(([r]) => r === 'nombre')); assert.deepEqual(s.scenes[5].tableau, base.scenes[5].tableau);
+test('Le cerveau ne redit que les faits qui en ont besoin, sans perdre l’ordre ; une phrase fausse laisse le fait', async () => {
+  // Un mécanisme connu : toutes ses étapes sont déjà simples, le cerveau n'est pas dérangé pour elles.
+  const v = cas('vaccin'), fv = await F.enrichir(v); let demandes = ''; const sv = await Sc.ecrireScenario({ ...v, faits: fv, rediger: async q => { demandes += q; return ''; } }); assert.doesNotMatch(demandes, /globules blancs fabriquent/); assert.ok(sv.scenes.filter(x => x.dit).length >= 4);
+  // Un sujet imprévu : il redit les faits, dans l'ordre.
+  const c = cas('aimant'), faits = await F.enrichir(c), base = Sc.sansCerveau({ ...c, faits }), vus = [], k = base.scenes.findIndex(x => /boussole/.test(x.texte)); assert.ok(k > 1);
+  const s = await Sc.ecrireScenario({ ...c, faits, noter: (r, p) => vus.push([r, p]), rediger: async q => { if (!/Faits vérifiés/.test(q)) return null; const n = q.split('\n').findIndex(x => /^\d+\. .*boussole/.test(x)), num = Number(q.split('\n')[n].split('.')[0]); return JSON.stringify({ scenes: [{ fait: num, phrase: 'La boussole a une aiguille qui montre le nord.' }, { fait: 1, phrase: 'L’aimant attire 12 clous.' }], retenir: '' }); } });
+  assert.deepEqual(s.scenes.map(x => x.fait?.texte), base.scenes.map(x => x.fait?.texte)); assert.equal(s.scenes[k].texte, 'La boussole a une aiguille qui montre le nord.'); assert.equal(s.scenes[1].texte, base.scenes[1].texte); assert.ok(vus.some(([r]) => r === 'nombre'));
   assert.deepEqual(Sc.lots([1, 2, 3, 4, 5, 6, 7, 8, 9]), [[1, 2, 3, 4, 5], [6, 7, 8, 9]]); assert.deepEqual(Sc.lots([1, 2, 3, 4]), [[1, 2, 3, 4]]); assert.deepEqual(Sc.lots([]), []);
 });
 test('La petite demande d’images : listes fermées, réponse vérifiée, version calme sinon', async () => {

@@ -66,3 +66,8 @@ test('Un sujet imprévu : le cerveau range des numéros ; faux numéros, panne o
 test('Tu changes la question d’un scénario : son image suit tes mots', () => {
   const l = jouer([scene('Le magma monte vers la surface.')]); l[0].texte = 'Comment vole un avion ?'; const n = mettreEnScene(l, { question, seulement: [0] })[0]; assert.ok(!n.tableau || !n.tableau.acteurs.some(a => a.dessin === 'volcano'));
 });
+test('Une raison ou un but que le fait ne donne pas : la phrase n’est pas prise', () => {
+  const penurie = 'La pénurie cause l\'augmentation des prix puisque les producteurs sont là encore sûrs de vendre leurs produits.';
+  assert.equal(fidele('Quand il manque des produits, les vendeurs augmentent les prix pour vendre plus vite.', penurie), 'ajout'); assert.equal(fidele('Le chat dort car il est fatigué.', 'Le chat dort beaucoup.'), 'ajout');
+  assert.equal(fidele('Le cœur bat pour faire circuler le sang.', 'Le cœur assure la circulation du sang.'), null); assert.equal(fidele('Pour aller de Douala à Yaoundé, le train met 4 heures.', 'Le train relie Douala à Yaoundé en 4 heures.'), null);
+});

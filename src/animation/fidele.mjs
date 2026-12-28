@@ -159,6 +159,8 @@ const mots = t => new Set((String(t).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [
 const DEBUTS = new Set('le la les l un une des du de d ce c cet cette ces ça cela il ils elle elles on nous tu je imagine pense regarde quand si chaque beaucoup plusieurs quelques certains certaines tout tous toute toutes avec pour dans sur en au aux et mais donc alors voilà voici grâce comme même aujourd maintenant avant après depuis parce plus moins presque environ là leur leurs son sa ses mon ma mes ton ta tes notre nos sans y s qu quel quelle quels quelles où comment pourquoi oui non bien attention retiens abord ensuite enfin puis à a sais savais dis petit petite grand grande petits grands selon jusqu entre seulement parfois souvent rien aucun aucune personne peut pourtant super bravo wow hop deux trois quatre cinq six sept huit neuf dix cent mille'.split(' '));
 const DE_LA_TROUPE = new Set(['léo', 'leo', 'robi', 'sam', 'ia', 'ai']);
 const lisse = t => pareil(t).replace(/[^a-z\d%€$£°−]+/g, ' ').trim();
+const BUT = /(?<![a-z])(?:pour|afin d[e'] ?)(?: (?:ne pas|mieux|bien|se|s'|le|la|les|l'|y|en))* ?[a-z']+(?:er|ir|re|oir)(?![a-z])/, BUT_DIT = /(?<![a-z])(?:pour|afin|perm[ei]t|ser[tv]|destin|but|besoin|doi[tv]|aide|charge|utilis|necess|faut|vise|cherch|essa[iy])/;
+const RAISON = /(?<![a-z])(?:car|parce qu)/, RAISON_DITE = /(?<![a-z])(?:car|parce|puisqu|raison|caus|grace|donc|ainsi|du fait|du a|due|dus|comme|en effet|provoqu|entrain|quand|lorsqu|si|par|a cause|fait|rend)/;
 // La phrase dit-elle la même chose que le fait, sans rien ajouter ? null : oui ; sinon la raison.
 // contexte : d'autres faits du même scénario, seulement pour juger si l'on parle bien du sujet (« Elles prennent l'eau » → « La plante boit »).
 export function fidele(phrase, fait, contexte = '') {
@@ -185,6 +187,8 @@ export function fidele(phrase, fait, contexte = '') {
   if (jf.length && jp.length === neufs) return 'hors sujet';
   const ailleurs = deplace(direct, f); if (ailleurs) return ailleurs;
   if (malAttribue(direct, f) || rolesInverses(direct, f)) return 'rôles';
+  // « … pour vendre plus vite », « … car il a froid » : un but ou une raison que le fait ne donne pas.
+  for (const [re, dit] of [[BUT, BUT_DIT], [RAISON, RAISON_DITE]]) { const m = re.exec(direct); if (m?.index > 0 && !dit.test(f) && jetons(direct.slice(m.index).split(/[,;.]/)[0]).some(x => !dans(x.r, jf))) return 'ajout'; }
   if (EXAGERE.some(re => re.test(p) && !re.test(f)) || remplace(jp, jf, autour) || neufs > jp.length - neufs || neufs >= 3 && neufs >= jp.length * .4
     || [...direct.matchAll(OUTIL)].some(([, m]) => !VIDES.has(m) && !dans(racine(m), autour))) return 'ajout'; // « on regarde les prix avec un petit livre » : un outil ou un lieu que le fait ne connaît pas
   return null;

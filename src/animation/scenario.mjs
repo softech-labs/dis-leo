@@ -18,7 +18,7 @@ import { masquer } from '../memoire.mjs';
 import { etape, signalEnCours, estArret, verifierArret } from '../flux.mjs';
 import { fidele, pareil, bornes } from './fidele.mjs';
 import { mettreEnScene, tableauSur, prudent, analyser, VERBES } from './metteur.mjs';
-import { trouver, lisse } from './lexique.mjs';
+import { trouver, lisse, dure } from './lexique.mjs';
 import { motConnu } from '../orthographe/orthographe.mjs';
 
 export { fidele };
@@ -453,7 +453,9 @@ export async function ecrireScenario({ question = '', sujet = '', faits = [], so
   const histoire = enHistoire(faits), retenir = histoire ? aRetenir(faits) : null, debut = Date.now();
   const offerts = [...choisir(faits, variante), ...(retenir ? [faits.find(f => f.role === 'retenir')] : [])];
   let r = null, cerveau = null;
-  try { if (!rediger) cerveau = await choisirCerveau({ prive, delaiMs }); r = await demander({ question: question || sujet, faits: offerts, prive, variante, rediger, cerveau }); } catch (e) { if (estArret(e)) throw e; noter('panne', String(e?.message || e)); }
+  // Le cerveau ne redit que ce qui en a besoin : une étape déjà dite simplement (la phrase de l'équipe, ou un fait facile) ne l'occupe pas.
+  const simples = new Set(base.scenes.filter(s => s.fait && (s.dit || !dure(nu(s.fait.texte)))).map(s => s.fait.texte)), aDire = offerts.map((f, k) => k).filter(k => !(histoire && offerts[k].etape && simples.has(offerts[k].texte)) && !(offerts[k].role === 'retenir' && base.scenes.at(-1).dit));
+  try { if (!rediger) cerveau = await choisirCerveau({ prive, delaiMs }); r = aDire.length ? await demander({ question: question || sujet, faits: aDire.map(k => offerts[k]), prive, variante, rediger, cerveau }) : null; if (r?.scenes) r.scenes = r.scenes.map(s => ({ ...s, fait: (aDire[Number(s.fait) - 1] ?? -1) + 1 })); } catch (e) { if (estArret(e)) throw e; noter('panne', String(e?.message || e)); }
   verifierArret();
   if (!r?.scenes?.length) return base;
   const finir2 = async s => ({ ...s, scenes: await demanderGestes(s.scenes, { prive, rediger, cerveau, noter, debut }) });
@@ -462,7 +464,7 @@ export async function ecrireScenario({ question = '', sujet = '', faits = [], so
   // fait n'a pas) ou « nuance » (un « environ », un « surtout » perdu), ses nombres, ses noms et son sens sont bons : elle reste proposée à
   // côté, avec ce reproche, et c'est toi qui la prends ou non.
   const sur = (phrase, f) => {
-    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : fidele(p, f.texte) || (invente(p, f.texte) ? 'mot inventé' : null);
+    const p = propre(String(phrase || '').replace(/\[\d{1,3}\]/g, ' ')), faux = !p ? 'vide' : p.length >= TEXTE_MAX ? 'trop long' : (invente(p, f.texte) ? 'mot inventé' : p.includes(':') && !f.texte.includes(':') ? 'phrase cassée' : null) || fidele(p, f.texte);
     if (faux) noter(faux, p); return { texte: faux ? '' : majuscule(finir(p)), simple: HESITE.includes(faux) ? majuscule(finir(p)) : '', hesite: faux };
   };
   // Une histoire garde toutes ses étapes, dans l'ordre : une phrase refusée ou oubliée est remplacée par le fait lui-même.

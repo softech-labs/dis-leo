@@ -67,7 +67,7 @@ export function titreProbable(question, sujet = '') {
 
 // ---------- Des phrases qui se comprennent seules ----------
 const SECTIONS_NON = /voir aussi|histoire|etymolog|notes?(?: et|$)|references?|bibliograph|liens?|galerie|sources?$|culture|croyance|mytholog|fiction|polemique|controverse|celebre|anecdote|records?|liste|extraterrestre|cinema|litterature|informatique$|terminolog/;
-const SECTIONS_OUI = /fonction|comment|deroul|etape|cause|pourquoi|role|mecanisme|principe|formation|processus|explication|consequence|effet|cycle|phase/;
+const SECTIONS_OUI = /fonction|comment|deroul|etape|cause|pourquoi|role|mecanisme|fabrication|elaboration|production|recolte|naissance|developpement|composition|principe|formation|processus|explication|consequence|effet|cycle|phase/;
 const DEBUT_LIAISON = /^(?:mais|et|donc|or|puis|ensuite|enfin|en effet|de plus|en outre|par ailleurs|par conséquent|ainsi|alors|cependant|toutefois|néanmoins|en fait|d[’']abord|tout d[’']abord|autrement dit|bien sûr|en résumé|finalement)(?:\s*,\s*|\s+(?=(?:le|la|les|l[’']|un|une|des|ce|cette|ces|chaque|quand|si)(?![\p{L}-])))/iu;
 const PERDUE = /ci-dessous|ci-dessus|ci-contre|cet article|cette (?:page|image|section)|sur (?:la photo|le schéma|l[’']image)|voir (?:aussi|l[’']article)|\bcf\b|(?<!\p{L})(?:je|j[’']|nous (?:verrons|avons vu)|tu|vous)(?!\p{L})|\?|https?:|\{|\\|displaystyle|\[|\]|exemple\s*:$/iu;
 const IMPERSONNEL = /^il (?:n[’']|ne )?(?:(?:en )?existe|y a|y avait|faut|fallait|s[’']agit|pleut|neige|fait (?:froid|chaud|jour|nuit)|est (?:possible|difficile|important|impossible|nécessaire|interdit|conseillé)|peut (?:y avoir|exister))(?!\p{L})/iu;
@@ -170,7 +170,7 @@ export async function enrichir({ question = '', sujet = '', faits = [], prive = 
   const titres = gab ? gab.pages : [...new Set([...cites, titre].filter(Boolean))].slice(0, 3); if (!titres.length) return faits;
   await lireSite(SITES[0], titres, true); let l = await ranger();
   const manque = !l || l.filter(x => !x.reserve && x.role !== 'retenir').length < 6 || gab && gab.etapes.some(x => x.prio === 1 && !l.some(y => y.etape?.split('+')[0] === x.id));
-  if (manque) { await lireSite(SITES[1], titres.slice(0, 3), true); l = await ranger(); }
+  if (manque || !gab) { await lireSite(SITES[1], titres.slice(0, 3), true); l = await ranger(); }
   if (trier && l && !l.some(x => x.etape)) l = await ranger(true);
   if (!l) return faits;
   // Un numéro par page : ceux de la réponse ne bougent pas, les nouvelles pages prennent les suivants.
