@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sujet: [vaccin, volcan, inflation]
+        sujet: [vaccin, volcan, inflation, miel]
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

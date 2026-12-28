@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Essai en vrai de « Explication animée détaillée » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
-//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation] [--voix] [--ollama] [--haut] [--sorties=dossier]
+//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation|miel] [--voix] [--ollama] [--haut] [--sorties=dossier]
 // --voix : télécharge la voix française comme le ferait le bouton (environ 245 Mo). --ollama : le scénario est écrit par le vrai Ollama,
 // et seules les pages de Vikidia et de Wikipédia sont lues pendant qu'il travaille. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -22,6 +22,7 @@ const SUJETS = {
   // des phrases de ces pages, mot pour mot (lues en décembre 2026)
   vaccin: ['Comment fonctionne un vaccin ?', 'Un vaccin est une préparation biologique administrée à un organisme vivant afin d’y stimuler son système immunitaire. [1]\n\n- La réaction immunitaire primaire met en mémoire l’antigène menaçant présenté. [1]\n- Un vaccin est donc spécifique à une maladie mais pas à une autre. [1]\n- Grâce au vaccin, l’éradication mondiale de la variole humaine a été obtenue dans les années 1970. [1]', source('Vaccin')],
   volcan: ['Comment un volcan entre en éruption ?', 'Une éruption volcanique survient lorsque la chambre magmatique sous le volcan est mise sous pression. [1]\n\n- Le matériau le plus connu émis par les volcans est la lave sous forme de coulées. [1]', source('Volcan')],
+  miel: ['Comment les abeilles fabriquent le miel ?', 'Les abeilles butineuses sont chargées de l’approvisionnement de la ruche. [1]\n\n- L’élaboration du miel commence dans le jabot de l’ouvrière, pendant son vol de retour vers la ruche. [1]\n- Parvenu à maturité, le miel a une durée de conservation extrêmement longue. [1]', source('Miel')], // aucun mécanisme écrit d'avance : les règles générales
   inflation: ['C’est quoi l’inflation ?', 'L’inflation est la perte du pouvoir d’achat de la monnaie qui se traduit par une augmentation générale et durable des prix. [1]\n\n- Lorsque le niveau général des prix augmente, une quantité donnée de monnaie permet d’acheter moins de biens et services. [1]\n- L’inflation par la demande est causée par un déséquilibre entre la demande et l’offre. [1]', source('Inflation')],
 }, sujet = process.argv.find(a => a.startsWith('--sujet='))?.slice(8) || 'vaccin', [question, reponse, page0] = SUJETS[sujet];
 const session = S.creer({}); S.ajouter(session.id, 'moi', question); S.ajouter(session.id, 'lion', reponse, { sources: [page0] });
