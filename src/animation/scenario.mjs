@@ -360,7 +360,7 @@ async function demander({ question, faits, prive, variante, rediger, delaiMs }) 
     if (lu && fin - Date.now() < DELAI_LOCAL_MS * .7) return null; // il a pris son temps pour rien : on n'attend pas une deuxième fois
   }
   verifierArret();
-  return lireReponse(await I.rediger(consigne + FORME_ECRITE, { repli: null, memoire: false, critique: false, tache: 'general', maxJetons: 800, delaiMs: Math.max(5000, fin - Date.now()), publique: !prive, ...(ou ? { ou } : {}) }));
+  return lireReponse(await I.rediger(consigne + FORME_ECRITE, { repli: null, memoire: false, critique: false, tache: 'general', maxJetons: 800, delaiMs: Math.max(5000, fin - Date.now()), ...(ou ? { ou } : {}) }));
 }
 export const HESITE = ['ajout', 'nuance'];
 // → un scénario propre, toujours (sansCerveau si le cerveau n'a rien donné). null : aucun fait. noter(raison, phrase) : ce qui a été refusé.

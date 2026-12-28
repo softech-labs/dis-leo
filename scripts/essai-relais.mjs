@@ -32,7 +32,7 @@ for (const [nom, cmd] of win ? [['PowerShell', ['powershell.exe', ['-NoProfile',
 }
 console.log('Claude Code', spawnSync(win ? 'claude.cmd' : 'claude', ['--version'], { encoding: 'utf8', shell: win }).stdout.trim());
 let lance = null; if (win) R.ouvrirFenetre(projet); // la même fenêtre que quand on clique dans Léo
-else { const { spawn } = await import('node:child_process'); lance = spawn('script', ['-qec', `"${process.execPath}" "${join(import.meta.dirname, '..', 'bin', 'leo.mjs')}" coder`, '/dev/null'], { cwd: projet, stdio: ['pipe', 'ignore', 'inherit'], detached: true }); }
+else { const { spawn } = await import('node:child_process'); lance = spawn('script', ['-qec', `"${process.execPath}" "${join(import.meta.dirname, '..', 'bin', 'leo.mjs')}" coder`, '/dev/null'], { cwd: projet, stdio: ['pipe', 'ignore', 'inherit'] }); }
 await attendre('Claude reçoit la première demande', () => messages(claude).some(x => x.corps.includes('Ajoute deux dans a.txt')));
 // Dès que la séance gratuite se prépare, on dit que la limite est levée : à la première demande suivante, Claude doit revenir.
 if (process.argv.includes('--aller')) await attendre('l’équipe gratuite prend la suite, avec la note', () => messages(libre).some(x => x.corps.includes('Note de passage') && x.corps.includes('Ajoute deux')));
@@ -45,5 +45,5 @@ for (const x of messages(libre)) { if (x.cle !== CLE || x.modele === 'reglage-de
 dire(!JSON.stringify(libre.recus).includes('abonnement-simule'), 'l’accès à Claude n’est jamais parti chez FreeLLMAPI'); dire(!JSON.stringify(claude.recus).includes(CLE), 'la clé FreeLLMAPI n’est jamais partie chez Claude');
 if (!win || rates) for (const [n, f] of [['claude', claude], ['gratuit', libre]]) console.log(n, f.recus.map(x => `${x.chemin} ${x.modele || ''}`).join(' · '));
 if (rates) for (const d of seances()) console.log(d, readdirSync(d));
-if (lance) try { process.kill(-lance.pid, 'SIGHUP'); } catch { /* déjà fermée */ } // la fenêtre de l'essai ne reste pas ouverte
+if (lance) try { process.kill(lance.pid, 'SIGTERM'); } catch { /* déjà fermée */ } // la fenêtre de l'essai ne reste pas ouverte
 await claude.fermer(); await libre.fermer(); console.log(rates ? `${rates} point(s) raté(s).` : 'Relais : tout est bon.'); process.exit(rates ? 1 : 0);
