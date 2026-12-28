@@ -82,15 +82,21 @@ Outils (une ligne chacun, tout à la fin, seulement si utile) :
 CHOIX: réponse 1 | réponse 2 | réponse 3   ← boutons qu’il pourra toucher (4 au plus, courts)
 MONTRER: n   ← pour lui montrer la décision n de la liste ci-dessous${agir ? '\nACTION: id   ← pour lancer une des actions de Léo listées ci-dessous' : ''}${outilFiche(mode)}${peutChercher && !web ? '\nCHERCHER: requête   ← si tu as besoin d’une source web vérifiable pour répondre juste (rien d’autre dans ta réponse alors)' : ''}${peutValable && !web ? '\nVALABLE: requête   ← à la place de CHERCHER, si sa question porte sur ce qui est ouvert, en vigueur ou encore possible aujourd’hui (bourse, visa, concours, offre, inscription, horaires, loi, prix) : Léo lit les pages et vérifie les dates limites' : ''}
 
-${agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\nNe réponds jamais « je ne peux pas » pour une chose de cette liste : Léo sait la faire, écris sa ligne ACTION.\n\n` : ''}${reglesMode(mode)}${moi ? `Ce que tu sais de lui :\n${moi}\n\n` : ''}${echanges ? `L’échange en cours :\n${echanges}\n` : ''}`;
+${agir ? `Actions de Léo (il les fait vraiment ; tout ce qui a un risque passe par une carte qu’il valide) :\n${actions.map(a => `- ${a.id} : ${a.quand}`).join('\n')}\nSi son message demande clairement une de ces actions, écris la ligne ACTION: id (une seule, l’identifiant exact) et au plus une phrase courte. Pour une question, une discussion, un conseil, une explication ou un texte à écrire, réponds toi-même, sans ACTION.\nNe réponds jamais « je ne peux pas » pour une chose de cette liste : Léo sait la faire, écris sa ligne ACTION.\n\n` : ''}${reglesMode(mode)}${moi ? `Ce que tu sais de lui :\n${String(moi).slice(0, 2000)}\n\n` : ''}${echanges ? texteEchange(echanges) : ''}`;
 }
+const texteEchange = t => `L’échange en cours :\n${t}\n`;
 // La consigne donnée au cerveau. decisions = [{titre, module}], carteEnCours = rang (1…) ou null.
 // webVerifie : true si web contient des résultats aux liens vérifiés (sinon web dit seulement qu'aucun lien n'a pu l'être).
 export function consigne({ message, decisions = [], carteEnCours = null, moi = '', guide = '', web = '', webVerifie = false, echanges = '', peutChercher = true, peutValable = false, mode = null, actions = null, recents = [], actualite = '', indice = null, enPeu = false }) {
   const agir = Array.isArray(actions) && actions.length && !web;
   const liste = decisions.slice(0, 12).map((d, i) => `${i + 1}. ${court(d.titre, 90)} (${d.module})${carteEnCours === i + 1 ? '  ← celle que tu viens de lui montrer' : ''}`).join('\n');
   return `${debutConsigne({ moi, web, echanges, peutChercher, peutValable, mode, actions })}
-${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne l’attend.\n\n'}${agir && recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}${guide}${web}${webVerifie ? actualite : ''}N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : n’affirme rien comme vérifié et n’écris aucun lien (Léo ajoute lui-même la phrase qui le dit).' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
+${liste ? `Décisions qui l’attendent :\n${liste}\n\n` : 'Aucune décision ne l’attend.\n\n'}${agir && recents?.length ? `Ce que Léo a déjà fait récemment, avec son oui (s’il redemande la même chose, dis-le-lui avec la date) :\n${recents.map(f => `- ${f.quand} : ${court(f.titre, 80)} (${f.module})`).join('\n')}\n\n` : ''}${guide}${web}${webVerifie ? actualite : ''}${finConsigne({ message, web, webVerifie, mode, actions, indice, enPeu })}`;
+}
+// La fin : les dernières règles, puis ta phrase. C'est ce que Léo garde entier, même quand il doit raccourcir le reste (fenetre.mjs).
+function finConsigne({ message, web = '', webVerifie = false, mode = null, actions = null, indice = null, enPeu = false }) {
+  const agir = Array.isArray(actions) && actions.length && !web;
+  return `N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : n’affirme rien comme vérifié et n’écris aucun lien (Léo ajoute lui-même la phrase qui le dit).' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
 ${agir ? `Si son message demande une action de la liste, écris sa ligne ACTION: id ; sinon réponds-lui toi-même.\n${indice ? `Indice (ce que Léo a appris de demandes semblables, à vérifier avec sa phrase) : ACTION: ${indice}\n` : ''}` : ''}${enPeu && !web && !mode ? EN_PEU : ''}
 Son message : ${message}`;
 }
@@ -134,7 +140,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   // Un long message est peut-être un texte collé (contrat, mail d'un client) : il n'y va pas.
   const publique = plus => entree.message.length <= 1500 && consigne({ message: entree.message, mode: entree.mode, actualite: entree.actualite, web, webVerifie: sources.length > 0, peutChercher: false, ...plus });
   // debut : la partie qui ne change pas, à garder tout devant (la mémoire de Léo se range juste après) ; sujet : ta phrase seule, pour retrouver les bonnes leçons.
-  const demander = (e, options) => rediger(consigne(e), { debut: debutConsigne(e), sujet: entree.message, sansDerniers: !!e.echanges, ...options });
+  const demander = (e, options) => rediger(consigne(e), { debut: debutConsigne(e), echanges: e.echanges ? texteEchange(e.echanges) : '', fin: finConsigne(e), sujet: entree.message, sansDerniers: !!e.echanges, ...options });
   let brut = await demander({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher, actions: peutAgir ? entree.actions : null },
     { publique: publique({ peutChercher: !!chercher }), ...(peutAgir ? { critique: !!entree.critiqueRouteur } : entree.actualite ? { critique: false } : {}) });
   if (!brut) return null;
@@ -229,6 +235,7 @@ ${avant}`, { memoire: false });
   return { texte: f.texte, humeur: 'explique', sources: f.sources };
 }
 
+export const TROP_LONG = 'Ton message est très long pour le cerveau de ton PC : j’ai lu le début et la fin, pas tout le milieu. Envoie-le en plusieurs fois si tu veux que je lise tout.';
 // L'échange en cours, pour que le cerveau sache de quoi on parle : les derniers messages, coupés, secrets masqués.
 // 10 au plus. Quand il y en a trop, Léo en oublie 6 d'un coup, pas un à chaque message : le début reste pareil, le cerveau du PC ne relit que la fin.
 const GARDES = 10, OUBLIES = 6;
@@ -278,8 +285,8 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   const M = await import('./memoire.mjs'), S = await import('./sessions.mjs');
   // flux : true = la réponse s'écrit en direct si la page la suit (/api/discuter/flux) ; sinon rien ne change.
   const redigerDonne = rediger;
-  let quiRepond = null; // le dernier cerveau qui a reçu la demande
-  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', flux: true, surCerveau: m => { quiRepond = m; }, ...o });
+  let quiRepond = null, coupe = false; // le dernier cerveau qui a reçu la demande ; ta phrase était trop longue pour lui
+  rediger ??= async (c, o = {}) => (await import('./ia.mjs')).rediger(c, { repli: null, tache: 'general', flux: true, surCerveau: m => { quiRepond = m; coupe = false; }, surCoupe: () => { coupe = true; }, ...o });
   const niveau = difficulte(message);
   // Séance 28 : l'appel « routeur » (avec les actions) se fait sans auto-critique, sauf en réflexion approfondie
   // (la relecture pourrait effacer la ligne ACTION, et elle double le temps de réponse).
@@ -431,5 +438,5 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   let plusFort = false;
   if (niveau === 'difficile' && !redigerDonne && !sansCartes && quiRepond && !quiRepond.enLigne) try { const I = await import('./ia.mjs'); plusFort = !I.cerveauImpose() && I.cerveauxEnLigne('general').some(x => !x.sansPrive); } catch { /* sans bouton */ }
   const choix = [...(plusFort ? [PLUS_FORT] : []), ...(proposerWeb ? [(await import('./sens.mjs')).CHERCHER_WEB] : []), ...r.choix].slice(0, 4);
-  return { texte: r.texte, humeur: 'explique', ...(choix.length ? { choix } : {}), ...avecSources, ...avecFiches };
+  return { texte: coupe ? `${TROP_LONG}\n\n${r.texte}` : r.texte, humeur: 'explique', ...(choix.length ? { choix } : {}), ...avecSources, ...avecFiches };
 }

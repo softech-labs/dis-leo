@@ -157,7 +157,9 @@ export async function resumerAvecIA(id, rediger) {
   const fil = s.messages.slice(-30).map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(texteSortant(m), 300)}`).join('\n');
   const t = await rediger(`Résume cette discussion en 4 lignes maximum, en français, pour qu'un assistant puisse reprendre le travail sans rien redemander : le but, les décisions prises, ce qui est fait, ce qui reste à faire. Pas de phrase d'introduction.\n\n${fil}`, { repli: null, memoire: false, critique: false, tache: 'resume' });
   if (!t) return null;
-  s.resumeIA = { texte: court(masquer(t), 700), n: s.messages.length }; s.resume = s.resumeIA.texte; ecrire(fichier(id), s); majIndex(s); return s.resume;
+  // Pendant que le cerveau écrivait, tu as pu continuer, renommer ou supprimer cette discussion : on la relit, et on n'y change que le résumé.
+  let m; try { m = lireSession(id); } catch { return null; }
+  m.resumeIA = { texte: court(masquer(t), 700), n: s.messages.length }; m.resume = m.resumeIA.texte; ecrire(fichier(id), m); majIndex(m); return m.resume;
 }
 
 // Recherche dans toutes les discussions (titre, résumé, messages).

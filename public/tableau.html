@@ -3893,7 +3893,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&voirOllam
 voirOllama('bonjour');
 /* ---- fin Ollama ---- */
 // Tu commences à écrire : le cerveau de ton PC lit déjà la notice de Léo et votre échange (preparer.mjs). Ta question n’attend plus que sa propre lecture.
-function preparerLeo(){if($('#bOllama').dataset.etat!=='allume'||envoyer.enRoute||Date.now()-(preparerLeo.quand||0)<15000)return;preparerLeo.quand=Date.now();api('ollama',{action:'preparer',session:SESSION||null}).catch(()=>{})}
+function preparerLeo(){if($('#bOllama').dataset.etat!=='allume'||envoyer.enRoute||preparerLeo.pour===(SESSION||'')&&Date.now()-(preparerLeo.quand||0)<15000)return;preparerLeo.quand=Date.now();preparerLeo.pour=SESSION||'';api('ollama',{action:'preparer',session:SESSION||null}).catch(()=>{})}
 $('#saisie').addEventListener('input',preparerLeo);
 </script>
 <script src="/neige.js?v=1"></script>

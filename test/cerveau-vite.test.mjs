@@ -37,7 +37,7 @@ test('d’un message à l’autre, le début est pareil : le cerveau du PC ne re
   for (let i = 0; i < 6; i += 2) {
     const [prep, vrai] = [recus[i].corps, recus[i + 1].corps];
     assert.ok(vrai.prompt.startsWith(prep.prompt), 'la préparation est le début exact de la vraie demande, lettre par lettre');
-    assert.equal(prep.options.num_predict, 1); assert.equal(prep.keep_alive, F.GARDER); assert.equal(vrai.keep_alive, F.GARDER);
+    assert.equal(prep.options.num_predict, 1); assert.equal(prep.keep_alive, F.GARDER.keep_alive); assert.equal(vrai.keep_alive, F.GARDER.keep_alive);
     if (i) assert.ok(commun(recus[i - 1].corps.prompt, vrai.prompt) > 4000, 'le message d’avant a déjà tout lu, ou presque');
   }
   const p = recus[5].corps.prompt;
@@ -71,13 +71,13 @@ test('le résumé d’une discussion attend le calme, laisse la place, puis repr
   for (let i = 0; i < 60 && !finis; i++) await new Promise(ok => setTimeout(ok, 50));
   assert.equal(essais, 2); assert.equal(finis, 1); await new Promise(ok => setTimeout(ok, 80)); assert.equal(essais, 2, 'fini : pas refait'); Fo.reglerCalme(1e6);
 });
-test('un travail de fond ne se chasse pas lui-même', async () => { assert.equal(await Fo.enFond('resume', async s => { Fo.laisserLaPlace(); return s.aborted; }), false); });
+test('un travail de fond ne se chasse pas lui-même', async () => { assert.equal(await Fo.enFond(async s => { Fo.laisserLaPlace(); return s.aborted; }), false); });
 
 test('trop long pour Ollama : la mémoire cède, puis le milieu ; jamais le début ni ta phrase', () => {
   const debut = 'RÈGLES DE LÉO. '.repeat(200), suite = 'page web '.repeat(3000) + '\nSon message : quelle heure est-il ?', memoire = 'leçon utile\n'.repeat(300);
   const r = F.tenir({ debut, memoire, suite, regle: 'x'.repeat(369) }), total = jetons(r.texte) + jetons('x'.repeat(369)) + r.max;
   assert.ok(total <= 4096, `${total} jetons`); assert.ok(r.max >= 200); assert.ok(r.texte.startsWith(debut)); assert.ok(r.texte.endsWith('quelle heure est-il ?')); assert.match(r.texte, /passage retiré/); assert.doesNotMatch(r.texte, /leçon utile/);
-  const court = F.tenir({ debut: 'a', memoire: 'b', suite: 'c' }); assert.deepEqual(court, { texte: 'ab\n---\nc', max: 1200 }, 'rien ne change quand tout tient');
+  const court = F.tenir({ debut: 'a', memoire: 'b', suite: 'c' }); assert.deepEqual(court, { texte: 'ab\n---\nc', max: 1200, coupe: false }, 'rien ne change quand tout tient');
   const m = F.tenir({ debut: 'a'.repeat(6000), memoire, suite: 'q'.repeat(2500) }); assert.ok(m.texte.endsWith('q'.repeat(2500)), 'la demande reste entière'); assert.ok(jetons(m.texte) + 500 <= 4096); assert.ok(m.texte.includes('leçon utile') && m.texte.length < 6000 + memoire.length + 2500);
   assert.equal(F.tenir({ debut, memoire, suite, place: 32768 }).texte.length, debut.length + memoire.length + suite.length + 5, 'une grande fenêtre : rien n’est retiré');
 });
@@ -87,11 +87,11 @@ test('une longue demande part raccourcie, et la réponse ne demande pas plus que
 });
 
 test('garder le modèle en mémoire : demandé à Ollama seulement', () => {
-  assert.deepEqual(F.garderEnTete({ nom: 'Ollama' }), { keep_alive: F.GARDER }); assert.deepEqual(F.garderEnTete({ nom: 'LM Studio' }), {}); assert.deepEqual(F.garderEnTete({ nom: 'Ollama', enLigne: true }), {}); assert.deepEqual(F.garderEnTete(null), {});
+  assert.deepEqual(F.garderPour(16 * 2 ** 30), { keep_alive: '30m' }); assert.deepEqual(F.garderPour(4 * 2 ** 30), {}, 'petit PC : le réglage d’Ollama, ou le tien'); assert.deepEqual(F.garderEnTete({ nom: 'LM Studio' }), {}); assert.deepEqual(F.garderEnTete({ nom: 'Ollama', enLigne: true }), {}); assert.deepEqual(F.garderEnTete(null), {});
 });
 
 test('facile, normale, difficile', () => {
-  for (const [t, n] of [['plus court', 'facile'], ['et si je n’ai qu’une heure par jour ?', 'facile'], ['explique-moi la photosynthèse', 'normale'], ['écris un message pour mon voisin', 'normale'], ['écris une fonction javascript qui trie une liste', 'difficile'], ['fais-moi un business plan pour ma boutique', 'difficile'], ['quels sont les avantages et inconvénients d’une SARL et d’une SAS', 'difficile'], ['mot '.repeat(100), 'difficile'], ['', 'facile']]) assert.equal(D.difficulte(t), n, t);
+  for (const [t, n] of [['plus court', 'facile'], ['et si je n’ai qu’une heure par jour ?', 'facile'], ['explique-moi la photosynthèse', 'normale'], ['écris un message pour mon voisin', 'normale'], ['écris une fonction javascript qui trie une liste', 'difficile'], ['fais-moi un business plan pour ma boutique', 'difficile'], ['quels sont les avantages et inconvénients d’une SARL et d’une SAS', 'difficile'], ['mot '.repeat(100), 'difficile'], ['', 'facile'], ['continue', 'normale'], ['quelles sont les 10 plus grandes villes du Cameroun ?', 'normale'], ['recette du ndolé', 'normale'], ['fais-moi un programme de sport sur 4 semaines', 'normale'], ['écris un programme qui trie des photos', 'difficile']]) assert.equal(D.difficulte(t), n, t);
 });
 test('une demande difficile : le PC répond d’abord, puis un bouton propose le cerveau en ligne, sans rien envoyer', async t => {
   const dehors = [], vrai = globalThis.fetch; t.after(() => { globalThis.fetch = vrai; regler({}); });
@@ -102,4 +102,49 @@ test('une demande difficile : le PC répond d’abord, puis un bouton propose le
   const r = await repondre(q, { nouvelle: true }); assert.ok(r.choix?.includes(D.PLUS_FORT), JSON.stringify(r.choix)); assert.deepEqual(dehors, []);
   const S = await import('../src/sens.mjs'); assert.deepEqual(S.consigneCerveau(D.PLUS_FORT), { ou: 'en-ligne', question: '' }, 'Léo comprend son propre bouton');
   assert.ok(!(await repondre('et si je n’ai qu’une heure par jour ?', { session: r.session })).choix?.includes(D.PLUS_FORT));
+});
+
+// ---------- Corrections après la relecture sécurité (28 déc. 2026) ----------
+const LEO = 'RÈGLES DE LÉO. '.repeat(280), FIL = 'L’échange en cours :\n' + 'Lui : une question\nLéo : une réponse\n'.repeat(60);
+test('un long message reste entier : les décisions, la skill, puis l’échange cèdent leur place', () => {
+  for (const [n, decisions] of [[3000, 12], [5000, 12], [7500, 0]]) {
+    const fin = `Son message : TRADUIS EN ANGLAIS : ${'un mot ici '.repeat(n / 11)}FIN`, r = F.tenir({ debut: LEO + FIL, echanges: FIL, memoire: 'leçon\n'.repeat(80), suite: `${decisions} décisions : ${'range ce dossier. '.repeat(decisions * 8)}`, fin, regle: 'x'.repeat(369) });
+    assert.ok(r.texte.endsWith(fin), `${n} lettres : le message est entier`); assert.equal(r.coupe, false); assert.ok(r.texte.startsWith(LEO)); assert.ok(jetons(r.texte) + 110 + r.max <= 4096, `${jetons(r.texte)} + ${r.max}`);
+  }
+});
+test('un message vraiment trop long : le début et la fin partent, et Léo le dit', async () => {
+  const dit = `Voici mes notes à relire. ${Array.from({ length: 900 }, (_, i) => 1000 + i).join(' ')} QUESTION : tu en penses quoi ?`;
+  recus.length = 0; const r = await repondre(dit, { nouvelle: true }), c = recus.at(-1).corps;
+  assert.match(c.prompt, /Voici mes notes à relire/); assert.match(c.prompt, /QUESTION : tu en penses quoi \?/); assert.match(c.prompt, /Tu es Léo/); assert.ok(jetons(c.prompt) + c.options.num_predict <= 4096 + 60, `${jetons(c.prompt)} + ${c.options.num_predict}`);
+  assert.match(r.texte, /Ton message est très long/);
+});
+test('raccourcir finit toujours, même avec 131 072 chiffres, et garde la dernière phrase', () => {
+  const t = F.milieu('1'.repeat(131072) + ' QUESTION ?', 2000); assert.ok(t.endsWith('QUESTION ?')); assert.ok(jetons(t) <= 2000); assert.ok(F.milieu('1'.repeat(5000), 1).length < 400);
+});
+test('une préparation pour une autre discussion ne fait pas attendre ta question', async t => {
+  t.after(() => { attente = 0; }); P.oublier(); const a = (await repondre('je voudrais parler de mon jardin et de mes tomates', { nouvelle: true })).session;
+  attente = 400; recus.length = 0; const p = P.preparer(a); await new Promise(ok => setTimeout(ok, 150)); assert.equal(recus.length, 1);
+  await repondre('et si je n’ai qu’une heure par jour ?', { nouvelle: true }); assert.equal(await p, 'interrompu'); assert.equal(recus[0].coupe, true, 'Ollama est libéré tout de suite');
+});
+test('tu changes de discussion pendant la préparation : la bonne la remplace', async t => {
+  attente = 300; t.after(() => { attente = 0; }); P.oublier(); const S = await import('../src/sessions.mjs');
+  const p1 = P.preparer(S.courante()); await new Promise(ok => setTimeout(ok, 100)); const p2 = P.preparer(false);
+  assert.equal(await p1, 'interrompu'); assert.equal(await p2, 'prepare');
+});
+test('tu commences à écrire pendant un résumé : il s’arrête', async () => {
+  P.oublier(); let arrete = false; const p = Fo.enFond(s => new Promise((ok, ko) => s.addEventListener('abort', () => { arrete = true; ko(new Error('x')); }))); assert.equal(await P.preparer(false), 'prepare'); await p; assert.ok(arrete);
+  await Fo.enFond(async () => {}); assert.equal(await P.preparer(false), 'prepare', 'Ollama a lu autre chose : on relit le début');
+});
+test('une discussion supprimée ou continuée pendant son résumé', async () => {
+  const S = await import('../src/sessions.mjs'), faire = () => { const s = S.creer({}); for (let i = 0; i < 8; i++) S.ajouter(s.id, i % 2 ? 'lion' : 'moi', `message ${i} sur mon jardin`); return s.id; };
+  const a = faire(); assert.equal(await S.resumerAvecIA(a, async () => { S.supprimer(a); return 'Un résumé.'; }), null); assert.throws(() => S.lireSession(a), /n’existe plus/);
+  const b = faire(); assert.equal(await S.resumerAvecIA(b, async () => { S.ajouter(b, 'moi', 'encore une chose'); return 'Un résumé.'; }), 'Un résumé.'); assert.equal(S.lireSession(b).messages.length, 9, 'le message arrivé entre-temps est gardé');
+});
+test('la préparation est le début exact de la demande, dans chaque mode', async () => {
+  const S = await import('../src/sessions.mjs'), R = await import('../src/reflexion.mjs');
+  for (const mode of ['apprendre', 'reviser', null]) {
+    const id = S.creer({}).id; S.ajouter(id, 'moi', 'bonjour toi'); S.ajouter(id, 'lion', 'bonjour'); if (mode) S.majConversation(id, { mode });
+    const avant = await R.debutProchain(id); recus.length = 0; await repondre('je me demande si je tiens le bon rythme avec tout ça', { session: id });
+    assert.ok(recus.at(-1).corps.prompt.includes(avant), `mode ${mode}`);
+  }
 });

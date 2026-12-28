@@ -6,7 +6,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { signalEnCours, verifierArret } from './flux.mjs';
 import { laisserLaPlace } from './cerveau-fond.mjs';
-import { GARDER } from './fenetre.mjs';
+import { garderEnTete } from './fenetre.mjs';
 
 // « utilise ollama pour répondre : … » : le cerveau choisi vaut pour toute cette réponse, et pour elle seule.
 const CHOIX = new AsyncLocalStorage();
@@ -24,7 +24,7 @@ export const invite = messages => `${messages.map(m => `<|im_start|>${m.role ===
 export const inviteDebut = messages => { const t = invite(messages); return t.slice(0, t.lastIndexOf('<|im_end|>')); };
 export const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3, seed } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-  body: JSON.stringify({ model: m.modele, raw: true, stream, keep_alive: GARDER, prompt: invite(messages), format, options: { temperature, num_predict: max, ...(seed === undefined ? {} : { seed }) } }),
+  body: JSON.stringify({ model: m.modele, raw: true, stream, ...garderEnTete(m), prompt: invite(messages), format, options: { temperature, num_predict: max, ...(seed === undefined ? {} : { seed }) } }),
 });
 
 // Le texte d'un champ « reponse » au fil de l'eau, alors que le JSON n'est pas fini : {"reponse":"Bon<ici>…

@@ -1,0 +1,39 @@
+{
+  "seance": 30,
+  "date": "2026-12-28",
+  "sujet": "Un Léo plus rapide : le cerveau du PC ne relit que ce qui est nouveau, et se prépare pendant que tu écris",
+  "formations": [
+    {
+      "agent": "leo-dev",
+      "de": "dev-moteur",
+      "regles": [
+        "Dans une consigne, ce qui ne change pas va devant, ce qui change va à la fin : un cerveau du PC garde en tête le début tant qu'il est pareil, mot pour mot.",
+        "Ne rien couper en silence : compter avant d'envoyer, raccourcir d'abord la mémoire, puis les listes, puis l'échange, et la phrase de la personne en tout dernier, en le lui disant.",
+        "Un travail de fond (résumé, préparation) laisse toujours la place à une vraie demande, puis reprend au calme."
+      ],
+      "piege": "Ajouter la date, une leçon ou un indice tout en haut de la consigne : un seul mot changé au début, et tout est relu.",
+      "exemple": "Avant : 372 lettres pareilles sur environ 6 000 d'un message à l'autre. Après : environ 95 %."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Une vitesse se compare sur la même machine, avec le même cerveau et la même discussion, dans les deux ordres (avant puis après, après puis avant).",
+        "Avec la vitesse, on mesure toujours la justesse : les mêmes questions d'examen, avant et après.",
+        "Essayer les cas qui débordent : un très long message, un texte plein de chiffres, une discussion supprimée pendant un travail de fond."
+      ],
+      "piege": "Un test qui dit « jamais ta phrase » avec une phrase qui tient de justesse : il ne prouve rien.",
+      "exemple": "node scripts/essai-vitesse.mjs --racine ../avant, puis --racine . : le même tableau de temps, deux fois."
+    },
+    {
+      "agent": "leo-chef",
+      "de": "architecte",
+      "regles": [
+        "Une demande difficile : le cerveau du PC répond d'abord, puis un bouton propose le cerveau en ligne. Rien ne part sans un clic.",
+        "Un exemple d'entraînement déjà parti à l'atelier ne sert plus jamais à l'examen."
+      ],
+      "piege": "Envoyer automatiquement les demandes difficiles en ligne : elles contiennent souvent la discussion et le profil de la personne.",
+      "exemple": "« Fais-moi un business plan » → réponse du PC, puis le bouton « Demande à mon cerveau en ligne »."
+    }
+  ]
+}

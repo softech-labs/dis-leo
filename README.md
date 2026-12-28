@@ -274,6 +274,7 @@ Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :
 
 - **`auto`** (par défaut) : Léo cherche un moteur local qui tourne sur ton PC : Ollama, LM Studio, Jan ou llama.cpp. Gratuit, privé, marche sans internet.
 - **Ollama s'allume tout seul** quand tu ouvres Léo (s'il est installé). Le voyant du menu dit s'il est allumé ; réglage « Allumer Ollama quand j'ouvre Léo » dans Paramètres.
+- **Avec Ollama, Léo se prépare d'avance** : son cerveau lit ce qui ne change pas dès que tu ouvres la page ou que tu commences à écrire, puis il ne relit que ta nouvelle phrase. Pour mesurer sur ton PC : `node scripts/essai-vitesse.mjs`.
 - **Cerveaux en ligne** (optionnel) : OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot), FreeLLMAPI. Tu crées toi-même ta clé ; elle reste dans `~/.disleo/cles.json`. Si l'un est épuisé ou en panne, Léo passe au suivant. Attention : ce que tu leur demandes part chez ce service.
 - **`workers-ai`** : quota gratuit de Cloudflare (il faut `ia.compte` et la variable `CLOUDFLARE_API_TOKEN`).
 - **`aucune`** : mode sans IA, 0 jeton, règles seulement.

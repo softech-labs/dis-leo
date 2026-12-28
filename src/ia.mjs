@@ -522,18 +522,21 @@ async function chercherLocal(voulue) {
 // publique : ce que FreeLLMAPI a le droit de recevoir : true = cette consigne telle quelle, ou un autre texte (la même demande sans rien de toi).
 // debut : le début de la consigne, qui ne change pas d'une question à l'autre (reflexion.mjs) : la mémoire de Léo se range APRÈS lui, pour qu'un cerveau
 // du PC n'ait pas à tout relire. sujet : ta phrase seule, pour retrouver les bonnes leçons. sansDerniers : l'échange en cours est déjà dans la consigne.
+// echanges et fin : l'échange en cours (il termine debut) et la fin de la consigne (ta phrase) ; fenetre.mjs sait alors quoi raccourcir d'abord.
+// surCoupe : prévenu si même ta phrase a dû être raccourcie.
 // Sans « publique », elle ne reçoit RIEN : un nouvel appel oublié ne peut pas faire partir un document ou ton profil.
 let passerelleFermee = 0; // l'application était fermée il y a moins d'une minute : on ne l'attend pas à chaque question
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false, debut = '', sujet = '', sansDerniers = false } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false, debut = '', echanges = '', fin = '', sujet = '', sansDerniers = false, surCoupe = null } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   ou ??= cerveauImpose();
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
   // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
-  let masquerTout = t => t; try { ({ masquer: masquerTout } = await import('./memoire.mjs')); consigne = masquerTout(consigne); debut = debut && masquerTout(debut); } catch {}
+  let masquerTout = t => t; try { ({ masquer: masquerTout } = await import('./memoire.mjs')); consigne = masquerTout(consigne); debut = debut && masquerTout(debut); fin = fin && masquerTout(fin); echanges = echanges && masquerTout(echanges); } catch {}
   if (!debut || !consigne.startsWith(debut)) debut = ''; // un secret masqué à cheval : on fait comme avant
-  if (!debut) laisserLaPlace(); // cette demande ne profite pas de ce que Léo prépare d'avance (preparer.mjs)
+  if (!fin || !consigne.endsWith(fin) || debut.length + fin.length > consigne.length) fin = '';
+  laisserLaPlace(debut); // rien en fond pendant cette demande, sauf une préparation qui lit déjà ce même début (preparer.mjs)
   // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
   // Capacité de réflexion (Paramètres) : rapide = une passe, sans relecture ; approfondie = réfléchir, vérifier, puis relire.
   const reflexion = ia.reflexion || 'equilibree';
@@ -575,12 +578,12 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
         const reste = limite ? limite - Date.now() : 0; if (limite && reste < 1000) return repli;
         try {
           verifierArret();
+          surCerveau?.(m); // surCerveau : dit chez qui la consigne part, avant de l'envoyer
           let consigneM = pour(m);
           if (m.nom === 'Ollama' && !m.enLigne) { // il oublierait le début sans le dire si tout ne tenait pas (fenetre.mjs)
-            const t = tenir({ debut, memoire: memoireLue, suite: consigne.slice(debut.length), regle: REGLE_SYSTEME, max: m.maxJetons || 1200, place: await fenetre(m) });
-            consigneM = t.texte; if (t.max < (m.maxJetons || 1200)) m.maxJetons = t.max;
+            const t = tenir({ debut, echanges, memoire: memoireLue, suite: consigne.slice(debut.length, consigne.length - fin.length), fin, regle: REGLE_SYSTEME, max: m.maxJetons || 1200, place: await fenetre(m) });
+            consigneM = t.texte; if (t.coupe) surCoupe?.(); if (t.max < (m.maxJetons || 1200)) m.maxJetons = t.max;
           }
-          surCerveau?.(m); // surCerveau : dit chez qui la consigne part, avant de l'envoyer
           let r;
           if (fil) {
             fil.passe(); // un nouvel essai : ce qu'un cerveau précédent avait commencé à écrire est effacé
