@@ -16,25 +16,6 @@ defaults:
   run:
     shell: bash
 jobs:
-  inventaire:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/kyutai-labs/pocket-tts/releases --jq '.[:4][]|.tag_name as $t|.assets[]|"POCKET \($t) \(.name) \(.size) \(.digest)"' || true
-          gh api repos/k2-fsa/sherpa-onnx/releases/latest --jq '.tag_name' || true
-          for v in v1.13.8 v2.0.4; do gh api --paginate repos/k2-fsa/sherpa-onnx/releases/tags/$v --jq '.assets[]|select(.name|test("win-x64|linux-x64"))|"SHERPA \(.name) \(.size) \(.digest)"' || true; done
-          id=$(gh api repos/k2-fsa/sherpa-onnx/releases/tags/tts-models --jq .id)
-          gh api --paginate "repos/k2-fsa/sherpa-onnx/releases/$id/assets?per_page=100" --jq '.[]|select(.name|test("fr_FR|kokoro|supertonic|pocket|zonos|moss|qwen|chatter|espeak|lexicon.*fr|cute";"i"))|"MODELE \(.name) \(.size) \(.digest)"' || true
-          for u in kyutai/pocket-tts-without-voice-cloning rhasspy/piper-voices Supertone/supertonic-3 hexgrad/Kokoro-82M Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice OpenMOSS-Team/MOSS-TTS-Nano Zyphra/ZONOS3-Mini OPPOer/CuteTTS ResembleAI/chatterbox; do echo "HF $u $(curl -s https://huggingface.co/api/models/$u | jq -c '{gated,sha,lic:.cardData.license,mod:.lastModified}')"; done
-          for l in french french_24l; do curl -s "https://huggingface.co/api/models/kyutai/pocket-tts-without-voice-cloning/tree/main/languages/$l?recursive=1" | jq -r '.[]|select(.type=="file")|"PK \(.path) \(.size) \(.lfs.oid)"'; done
-          curl -s "https://huggingface.co/api/models/rhasspy/piper-voices/tree/main/fr?recursive=1" | jq -r '.[]|select(.type=="file")|"PIPER \(.path) \(.size) \(.lfs.oid)"'
-          for m in OpenMOSS-Team/MOSS-TTS-Nano Zyphra/ZONOS3-Mini OPPOer/CuteTTS; do curl -s "https://huggingface.co/api/models/$m/tree/main?recursive=1" | jq -r --arg m $m '.[]|select(.type=="file")|"F \($m) \(.path) \(.size)"' | head -60; done
-          for s in siwis tom gilles mls upmc; do for q in medium low; do curl -sfL https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/$s/$q/MODEL_CARD | sed "s/^/CARTE $s $q /" || true; done; done
-          curl -sL https://huggingface.co/Supertone/supertonic-3/resolve/main/LICENSE | sed 's/^/OPENRAIL /' | cut -c1-400
-          curl -sL https://huggingface.co/kyutai/tts-voices/resolve/main/README.md | sed 's/^/TTSV /' | cut -c1-400
   pocket:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -51,7 +32,7 @@ jobs:
             local n="pocket_$1_$2" t0=$(date +%s.%N) i=0
             for x in "$A" "$B" "$C"; do $P generate -q --language $1 --voice $2 --text "$x" --output-path ${n}_$i.wav || { echo "ECHEC $n"; return 0; }; i=$((i+1)); done
             local t1=$(date +%s.%N)
-            ffmpeg -v error -y -i ${n}_0.wav -i ${n}_1.wav -i ${n}_2.wav -filter_complex "[0]apad=pad_dur=.45[a];[1]apad=pad_dur=.45[b];[a][b][2]concat=n=3:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11" -ar 24000 -b:a 80k $n.mp3
+            ffmpeg -v error -y -i ${n}_0.wav -i ${n}_1.wav -i ${n}_2.wav -filter_complex "[0]apad=pad_dur=0.45[a];[1]apad=pad_dur=0.45[b];[a][b][2]concat=n=3:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11" -ar 24000 -b:a 80k $n.mp3
             echo "MESURE $n temps=$(echo "$t1-$t0"|bc) d0=$(duree ${n}_0.wav) d1=$(duree ${n}_1.wav) d2=$(duree ${n}_2.wav)"
             echo "@@FICHIER $n.mp3"; base64 -w 4000 $n.mp3; echo "@@FIN"
           }
@@ -59,53 +40,3 @@ jobs:
           for v in estelle javert marius paul george charles michael peter_yearsley stuart_bell bill_boerst caro_davy alba fantine eponine azelma giovanni; do faire french $v; done
           for v in estelle javert marius peter_yearsley george; do faire french_24l $v; done
           du -shL ~/.cache/huggingface; find ~/.cache/huggingface -type l -name '*.safetensors' | head -60
-  sherpa:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - run: |
-          pip -q install 'sherpa-onnx==1.13.8' soundfile numpy; sudo apt-get -qq install -y ffmpeg >/dev/null
-          H=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
-          for f in kokoro-multi-lang-v1_0 vits-piper-fr_FR-upmc-medium vits-piper-fr_FR-siwis-medium vits-piper-fr_FR-tom-medium vits-piper-fr_FR-gilles-low vits-piper-fr_FR-miro-high; do curl -sfL $H/$f.tar.bz2 | tar xj || echo "ABSENT $f"; done
-          curl -sL https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/tts-models >/dev/null
-          for f in sherpa-onnx-supertonic-3-tts-int8-2026-05-11 sherpa-onnx-supertonic-3-tts-2026-05-11; do curl -sfL $H/$f.tar.bz2 | tar xj || echo "ABSENT $f"; done; ls -d */; ls sherpa-onnx-super* || true
-          cat > s.py <<'P'
-          import sherpa_onnx as s,time,os,subprocess,base64,glob,numpy as np,soundfile as sf
-          T=[os.environ[k] for k in 'ABC']
-          def cfg(**k): return s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(num_threads=4,**k)))
-          def faire(n,t,sid,**g):
-              try:
-                  p=[];t0=time.time()
-                  for x in T:
-                      if g:
-                          c=s.GenerationConfig(); c.sid=sid; c.num_steps=g['pas']; c.extra={'lang':'fr'}; a=t.generate(x,c)
-                      else: a=t.generate(x,sid=sid)
-                      p+= [np.array(a.samples,dtype='float32'),np.zeros(int(.45*a.sample_rate),dtype='float32')]
-                  dt=time.time()-t0; y=np.concatenate(p[:-1]); sf.write(n+'.wav',y,a.sample_rate)
-                  subprocess.run(['ffmpeg','-v','error','-y','-i',n+'.wav','-af','loudnorm=I=-16:TP=-1.5:LRA=11','-ar','24000','-b:a','80k',n+'.mp3'],check=True)
-                  print(f'MESURE {n} temps={dt:.2f} duree={len(y)/a.sample_rate-.9:.2f}',flush=True)
-                  print('@@FICHIER '+n+'.mp3'); b=base64.b64encode(open(n+'.mp3','rb').read()).decode()
-                  for i in range(0,len(b),4000): print(b[i:i+4000])
-                  print('@@FIN',flush=True)
-              except Exception as e: print('ECHEC',n,repr(e),flush=True)
-          for d in glob.glob('vits-piper*'):
-              try:
-                  t=cfg(vits=s.OfflineTtsVitsModelConfig(model=glob.glob(d+'/*.onnx')[0],tokens=d+'/tokens.txt',data_dir=d+'/espeak-ng-data'))
-                  for i in range(t.num_speakers): faire(f'piper_{d[17:]}_{i}',t,i)
-              except Exception as e: print('ECHEC',d,repr(e))
-          d='kokoro-multi-lang-v1_0/'
-          try:
-              t=cfg(kokoro=s.OfflineTtsKokoroModelConfig(model=d+'model.onnx',voices=d+'voices.bin',tokens=d+'tokens.txt',data_dir=d+'espeak-ng-data',lang='fr'))
-              print('kokoro voix',t.num_speakers)
-              for n,i in dict(ff_siwis=30).items(): faire('kokoro_'+n,t,i)
-          except Exception as e: print('ECHEC kokoro',repr(e))
-          for d in glob.glob('sherpa-onnx-supertonic*'):
-              try:
-                  f=lambda m:(glob.glob(f'{d}/{m}*.onnx') or [''])[0]
-                  g=lambda m:(glob.glob(f'{d}/{m}') or [''])[0]
-                  t=cfg(supertonic=s.OfflineTtsSupertonicModelConfig(duration_predictor=f('duration_predictor'),text_encoder=f('text_encoder'),vector_estimator=f('vector_estimator'),vocoder=f('vocoder'),tts_json=g('tts.json'),unicode_indexer=g('unicode_indexer*'),voice_style=g('voice*')))
-                  print('supertonic voix',t.num_speakers)
-                  for i in range(t.num_speakers): faire(f'supertonic_{i}',t,i,pas=8)
-              except Exception as e: print('ECHEC',d,repr(e))
-          P
-          python s.py
