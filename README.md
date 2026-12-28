@@ -164,6 +164,21 @@ Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples �
 
 Pour les développeurs : `npm run foule -- --personnes 1000` fait poser des questions au vrai Léo par des personnes simulées, sur chaque fonction, et écrit un rapport (`--rapport rapport.md` ; le dernier : [eval/foule/RAPPORT.md](eval/foule/RAPPORT.md)). `npm run entrainer` refait son tri à partir de `src/entraineur/phrases.json`. `npm run documents` fait lire et expliquer à Léo des papiers inventés. Chaque nuit, GitHub refait tout avec un vrai cerveau sous Windows (page Actions › « Entraînement de Léo ») : `npm run dernier-rapport` affiche ce qui marche, ce qui ne marche pas, ce qui bloque et quoi améliorer. Personnes : table du dépôt, ou [Nemotron-Personas](https://huggingface.co/collections/nvidia/nemotron-personas) (NVIDIA) avec `--nemotron 200`.
 
+## Continuer à coder quand Claude atteint sa limite
+
+Écris à Léo « travaille avec Claude », ou lance `leo coder` dans le dossier de ton projet.
+
+1. **Claude d'abord** : Claude Code s'ouvre avec ton abonnement, comme d'habitude.
+2. **À sa limite** (5 h, semaine, ou abonnement fini), une équipe d'IA gratuites prend la suite toute seule : une cherche, une code, une autre relit et lance les tests. Une note de passage lui donne ta demande, le but et les fichiers en cours.
+3. **Quand la limite est levée**, Claude reprend à ta demande suivante, jamais au milieu d'une tâche.
+4. **Si plus rien ne répond**, Léo dit ce qui attend et à quelle heure Claude revient.
+
+Il faut [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (licence MIT), une application à part qui réunit des offres gratuites : dis « branche freellmapi », Léo te guide. `leo coder --gratuit` commence tout de suite avec elles.
+
+**Ce qui part en ligne.** Les IA gratuites lisent les fichiers du projet. Léo demande ton accord une fois par projet ; réponds non pour le code d'un client. Il leur ferme les fichiers de secrets connus (`.env`, clés) et tes réglages personnels de Claude Code, mais une commande lancée avec ton accord peut lire plus : ne laisse pas de secret dans un projet. FreeLLMAPI est aussi le dernier cerveau en ligne de Léo : elle ne reçoit que des questions générales, jamais tes documents, ton profil, ta mémoire ni ta discussion.
+
+**Ton abonnement reste entre Claude et toi.** Léo lance le programme `claude` tel quel ; il ne lit jamais ta connexion et n'écrit rien dans Windows ni dans les réglages de Claude Code. Un seul compte par service gratuit : c'est leur règle.
+
 ## La neige de l'accueil
 
 L'hiver, il neige sur l'accueil de Léo : la neige s'entasse, ton curseur la racle, et des bonshommes se forment (un coup de curseur vif les casse). Le bouton flocon, en haut de la discussion, donne trois choix :
@@ -259,7 +274,7 @@ Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :
 
 - **`auto`** (par défaut) : Léo cherche un moteur local qui tourne sur ton PC : Ollama, LM Studio, Jan ou llama.cpp. Gratuit, privé, marche sans internet.
 - **Ollama s'allume tout seul** quand tu ouvres Léo (s'il est installé). Le voyant du menu dit s'il est allumé ; réglage « Allumer Ollama quand j'ouvre Léo » dans Paramètres.
-- **Cerveaux en ligne** (optionnel) : OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot). Tu crées toi-même ta clé ; elle reste dans `~/.disleo/cles.json`. Si l'un est épuisé ou en panne, Léo passe au suivant. Attention : ce que tu leur demandes part chez ce service.
+- **Cerveaux en ligne** (optionnel) : OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot), FreeLLMAPI. Tu crées toi-même ta clé ; elle reste dans `~/.disleo/cles.json`. Si l'un est épuisé ou en panne, Léo passe au suivant. Attention : ce que tu leur demandes part chez ce service.
 - **`workers-ai`** : quota gratuit de Cloudflare (il faut `ia.compte` et la variable `CLOUDFLARE_API_TOKEN`).
 - **`aucune`** : mode sans IA, 0 jeton, règles seulement.
 

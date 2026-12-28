@@ -8,6 +8,7 @@ import { noterErreur, estErreurReseau } from './journal.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
 import { sansSilence, envoyerDirect, cerveauImpose } from './cerveau-direct.mjs';
+import * as Passerelle from './passerelle.mjs';
 export { avecCerveau, cerveauImpose } from './cerveau-direct.mjs';
 
 // Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
@@ -64,10 +65,19 @@ export const EN_LIGNE = [
     forces: 'excellent pour les longues tâches et le code « agent »', limites: 'payant, plus cher',
     url: 'https://api.moonshot.ai/v1', site: 'https://platform.moonshot.ai', pageCle: 'https://platform.moonshot.ai/console/api-keys', prefixe: null, exemple: 'sk-…',
     choisir: ids => { const k = parTache(ids, [/kimi-k3/i, /kimi/i, /moonshot/i]) || ids[0]; return { general: k, code: k, ecriture: k }; } },
+  // Une application du PC qui réunit les offres gratuites (passerelle.mjs). Son adresse est sur le PC, mais tes textes partent EN LIGNE,
+  // chez des services qu'elle choisit seule : sansPrive = jamais un document, une donnée personnelle ou la mémoire.
+  { id: Passerelle.ID, nom: Passerelle.NOM, marque: 'Groq, Gemini, Mistral, NVIDIA, OpenRouter… réunis', chinois: false, prix: 'gratuit', quota: 'la somme de tes offres gratuites : quand une IA est épuisée, elle passe à la suivante',
+    tarif: { mode: 'gratuit' }, passerelle: true, sansPrive: true,
+    forces: 'réunit beaucoup d’IA gratuites, et fait aussi marcher Claude Code sans payer', limites: 'une application à installer sur ton PC ; tes textes partent en ligne chez plusieurs services, alors je ne lui donne jamais tes documents',
+    url: `http://127.0.0.1:${Passerelle.PORTES[0]}/v1`, site: Passerelle.MAGASIN, pageCle: 'https://freellmapi.co', prefixe: /^freellmapi-/, exemple: 'freellmapi-…',
+    choisir: ids => (ids.includes('auto') ? { general: 'auto:fast', code: 'auto', ecriture: 'auto:fast' } : {}) },
 ];
+// L'adresse où parler à un service. Seule FreeLLMAPI peut changer de porte ; elle reste toujours sur ce PC.
+export const adresseDe = (f, c = cles()) => (f.passerelle && estLocale(c[f.id]?.url) ? c[f.id].url : f.url);
 export const fournisseur = id => EN_LIGNE.find(f => f.id === id);
 // Reconnaître un service même mal écrit : « Z.ia », « nvdia », « open routeur », « deepsek »…
-export const ALIAS = { openrouter: /open\s?rout/i, zai: /\bz\s?\.?\s?(ai|ia)\b|\bglm\b|zhipu/i, nvidia: /\bn\s?v\s?[iy]?\s?d\s?[iy]?\s?a\b|nemotron/i, groq: /\bgro[qk]\b/i, deepseek: /deep\s?se+k/i, qwen: /\bqwen+\b|alibaba|dashscope/i, kimi: /\bkimi\b|moonshot/i };
+export const ALIAS = { freellmapi: /free\s?-?llm/i, openrouter: /open\s?rout/i, zai: /\bz\s?\.?\s?(ai|ia)\b|\bglm\b|zhipu/i, nvidia: /\bn\s?v\s?[iy]?\s?d\s?[iy]?\s?a\b|nemotron/i, groq: /\bgro[qk]\b/i, deepseek: /deep\s?se+k/i, qwen: /\bqwen+\b|alibaba|dashscope/i, kimi: /\bkimi\b|moonshot/i };
 export const fournisseursCites = t => Object.keys(ALIAS).filter(id => ALIAS[id].test(String(t || '')));
 const cles = () => lireJson('cles.json', {});
 // Devine d'où vient une clé quand c'est possible (sk-or- = OpenRouter, gsk_ = Groq, xxx.yyy = Z.ai).
@@ -108,8 +118,9 @@ export function recommander(profil = {}, deja = []) {
     deepseek: 'Payant mais très bon marché (quelques centimes par mois pour un usage normal). Le plus fiable si tu veux zéro coupure.',
     qwen: 'Le Qwen officiel : 90 jours gratuits, mais l’inscription Alibaba est plus longue.',
     kimi: 'Le plus fort pour les longues tâches de code, mais payant et plus cher.',
+    freellmapi: `Une application gratuite qui réunit beaucoup d’IA gratuites.${dev ? ' Elle permet aussi de continuer à coder quand Claude Code atteint sa limite.' : ''} Il faut l’installer sur ton PC.`,
   };
-  const ordre = ['openrouter', ...(dev ? ['nvidia', 'groq', 'deepseek'] : ['groq', 'nvidia', 'deepseek']), 'zai', 'qwen', 'kimi'].filter(id => !deja.includes(id));
+  const ordre = ['openrouter', ...(dev ? ['nvidia', 'groq', 'freellmapi', 'deepseek'] : ['groq', 'nvidia', 'freellmapi', 'deepseek']), 'zai', 'qwen', 'kimi'].filter(id => !deja.includes(id));
   return ordre.map(id => ({ ...fournisseur(id), raison: raisons[id] }));
 }
 
@@ -246,10 +257,20 @@ export function raisonRefus(texte) {
 // Vérifie la clé auprès du service, choisit les bons modèles, et la garde.
 export async function enregistrerCle(cle, id) {
   cle = String(cle || '').trim();
-  const f = id ? fournisseur(id) : deviner(cle);
+  // La clé de FreeLLMAPI se reconnaît toujours : elle n'est jamais essayée chez un autre service, même pendant son guide.
+  const f = id && !cle.startsWith('freellmapi-') ? fournisseur(id) : deviner(cle);
   if (!f) throw new Error('Je ne sais pas de quel service vient cette clé. Dis-le-moi : « ma clé deepseek … », « ma clé qwen … » ou « ma clé kimi … ».');
-  let modeles, saturé = false;
-  if (f.fixe) {
+  let modeles, saturé = false, url, message;
+  if (f.passerelle) {
+    url = await Passerelle.trouver();
+    if (!url) throw new Error('Je ne vois pas FreeLLMAPI sur ton PC. Ouvre l’application FreeLLMAPI (laisse-la ouverte), puis recolle la clé.');
+    const c = await Passerelle.catalogue(url, cle);
+    if (!c.ias.length) throw new Error(Passerelle.VIDE);
+    modeles = f.choisir(c.ids);
+    if (!modeles.general) throw new Error('Cette version de FreeLLMAPI est trop ancienne : mets l’application à jour, puis recolle la clé.');
+    const e = await Passerelle.essayer(url, cle);
+    message = `${e.ok ? `FreeLLMAPI marche${e.qui ? ` (c’est ${e.qui} qui a répondu)` : ''}` : e.lent ? `Ta clé FreeLLMAPI est bonne et je l’ai gardée, mais sa première réponse est très lente. ${Passerelle.PLUS_VITE.slice(0, -1)}` : 'Ta clé FreeLLMAPI est bonne et je l’ai gardée, mais aucune de ses IA n’a répondu à mon essai : regarde sa page « Clés »'}. J’y vois ${c.ias.length} IA gratuite${c.ias.length > 1 ? 's' : ''}. Ta clé reste sur ton PC.\n\nJe m’en sers en dernier, après tes autres cerveaux, et jamais pour tes documents. Pour coder : « travaille avec Claude ». Quand Claude atteint sa limite, ces IA prennent le relais.`;
+  } else if (f.fixe) {
     // On essaie chaque modèle gratuit ; le corps de l'erreur dit la vraie raison (Z.ai répond 429 pour tout).
     let dernier = null, modeleOk = null, cleValide = false;
     for (const modele of f.essais || [f.fixe.general]) {
@@ -277,13 +298,13 @@ export async function enregistrerCle(cle, id) {
   }
   const c = cles();
   const ordre = Object.keys(c).filter(k => k !== f.id);
-  c[f.id] = { cle, modele: modeles.general, modeles, ajoute: c[f.id]?.ajoute || new Date().toISOString(), priorite: c[f.id]?.priorite ?? ordre.length };
+  c[f.id] = { cle, ...(url ? { url } : {}), modele: modeles.general, modeles, ajoute: c[f.id]?.ajoute || new Date().toISOString(), priorite: c[f.id]?.priorite ?? ordre.length };
   ecrireJson('cles.json', c);
   // Brancher un cerveau, c'est vouloir l'utiliser : on sort du mode « sans IA ».
   const conf = lireJson('config.json', {});
   if (conf.ia?.fournisseur === 'aucune') ecrireJson('config.json', { ...conf, ia: { ...conf.ia, fournisseur: 'auto' } });
-  detecte = null;
-  return { fournisseur: f, modele: modeles.general, modeles, sature: saturé };
+  detecte = null; passerelleFermee = 0;
+  return { fournisseur: f, modele: modeles.general, modeles, sature: saturé, ...(message ? { message } : {}) };
 }
 // Revoir les modèles choisis (la liste gratuite change souvent).
 export async function rafraichirModeles() {
@@ -295,7 +316,7 @@ export async function rafraichirModeles() {
 export function mettreEnPremier(id) {
   const c = cles(); if (!c[id]) throw new Error('Ce cerveau n’est pas branché.');
   const ordre = Object.keys(c).sort((a, b) => (c[a].priorite ?? 0) - (c[b].priorite ?? 0)).filter(x => x !== id);
-  [id, ...ordre].forEach((k, i) => { c[k].priorite = i; }); ecrireJson('cles.json', c); return [id, ...ordre];
+  [id, ...ordre].forEach((k, i) => { c[k].priorite = i; delete c[k].choisi; }); c[id].choisi = true; ecrireJson('cles.json', c); return [id, ...ordre];
 }
 export function oublierCle(id) { const c = cles(); delete c[id]; ecrireJson('cles.json', c); detecte = null; }
 
@@ -317,8 +338,10 @@ export function preferer(tache, fournisseurId, modele) {
 }
 export function cerveauxEnLigne(tache = 'general') {
   const c = cles();
-  const liste = EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => (c[a.id].priorite ?? 0) - (c[b.id].priorite ?? 0))
-    .map(f => ({ nom: f.nom, url: f.url, cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id, secours: f.id === 'openrouter' ? 'openrouter/free' : f.id === 'nvidia' ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : null }));
+  // FreeLLMAPI reste le dernier recours, sauf si tu l'as mise en premier toi-même.
+  const rang = f => (f.passerelle && !c[f.id].choisi ? 1e6 : c[f.id].priorite ?? 0);
+  const liste = EN_LIGNE.filter(f => c[f.id]?.cle).sort((a, b) => rang(a) - rang(b))
+    .map(f => ({ nom: f.nom, url: adresseDe(f, c), cle: c[f.id].cle, modele: c[f.id].modeles?.[tache] || c[f.id].modele, enLigne: true, id: f.id, ...(f.sansPrive ? { sansPrive: true, passerelle: true } : {}), secours: f.id === 'openrouter' ? 'openrouter/free' : f.id === 'nvidia' ? 'nvidia/nemotron-3.5-lightning-30b-a3b' : null }));
   const p = preferences()[tache] || (tache !== 'general' ? null : null);
   if (p && c[p.fournisseur]) { const base = liste.find(x => x.id === p.fournisseur); if (base) liste.unshift({ ...base, modele: p.modele, prefere: true }); }
   return liste;
@@ -328,7 +351,8 @@ export async function modelesDisponibles() {
   const c = cles(); const out = [];
   for (const f of EN_LIGNE.filter(x => c[x.id])) {
     if (f.fixe) { out.push({ fournisseur: f.id, nom: f.nom, modele: f.fixe.general }); continue; }
-    try { const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${c[f.id].cle}` }, signal: AbortSignal.timeout(15000) });
+    const base = f.passerelle ? await Passerelle.trouver() : f.url; if (!base) continue; // application fermée : sa clé ne part pas chez un autre programme
+    try { const r = await fetch(base + '/models', { headers: { Authorization: `Bearer ${c[f.id].cle}` }, signal: AbortSignal.timeout(15000) });
       const ids = ((await r.json()).data || []).map(x => x.id).filter(i => f.id !== 'openrouter' || i.endsWith(':free') || i === 'openrouter/free');
       for (const m of ids) out.push({ fournisseur: f.id, nom: f.nom, modele: m });
     } catch (e) { noterErreur('ia', e, { details: { etape: 'liste des modèles', fournisseur: f.id } }); }
@@ -350,7 +374,7 @@ export async function cerveau(tache) {
 export async function etatCerveaux() {
   const c = cles();
   const l = await moteurLocal();
-  return { local: l && !l.enLigne ? l : null, enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
+  return { local: l && !l.enLigne ? l : null, enLigne: EN_LIGNE.map(f => ({ id: f.id, ...(f.sansPrive ? { sansPrive: true } : {}), nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
 }
 
 // Une adresse « sur ton PC » : 127.0.0.1, localhost ou [::1]. Toute autre adresse est un service en ligne.
@@ -361,16 +385,17 @@ export function estLocale(url) {
 // Tous les services EN LIGNE qui pourraient recevoir un texte de Léo (pour demander ton oui avant d'envoyer
 // des données personnelles) : les cerveaux branchés, Cloudflare, un moteur configuré qui n'est pas sur ton PC,
 // et, si l'équipe est donnée, ses agents CLI prêts (ils travaillent chez leur éditeur) et la recherche sur internet.
+// FreeLLMAPI n'y est pas : même avec ton oui, rien de privé ne part chez elle (sansPrive, vérifié dans rediger).
 export async function destinationsEnLigne({ equipe = [] } = {}) {
   const { ia } = config();
   const noms = [];
   if (ia.fournisseur !== 'aucune') {
     const c = cles();
-    noms.push(...EN_LIGNE.filter(f => c[f.id]?.cle).map(f => f.nom));
+    noms.push(...EN_LIGNE.filter(f => c[f.id]?.cle && !f.sansPrive).map(f => f.nom));
     if (ia.fournisseur === 'workers-ai') noms.push('Cloudflare Workers AI');
     if (ia.url && !estLocale(ia.url)) { let h = ''; try { h = new URL(ia.url).hostname; } catch { /* adresse illisible */ } noms.push(ia.nom || h || 'moteur configuré en ligne'); }
   }
-  if (ia.fournisseur !== 'aucune') { const l = await moteurLocal().catch(() => null); if (l?.nuage) noms.push(l.nom); }
+  if (ia.fournisseur !== 'aucune') { const l = await moteurLocal().catch(() => null); if (l?.nuage && !l.sansPrive) noms.push(l.nom); }
   for (const a of Array.isArray(equipe) ? equipe : []) if (a?.type === 'cli' && a.pret && a.nom) noms.push(a.nom);
   if ((Array.isArray(equipe) ? equipe : []).some(a => a?.id === 'leo-web')) noms.push('recherche sur internet');
   return [...new Set(noms)];
@@ -429,8 +454,10 @@ async function listeDe(c, attente, limite) {
   try {
     const r = await fetch(c.url + '/models', { signal: limite });
     if (!r.ok) return null;
-    const modeles = ((await r.json()).data || []).map(x => x.id).filter(Boolean);
+    const donnees = (await r.json()).data || [], modeles = donnees.map(x => x.id).filter(Boolean);
     const { ia } = config();
+    // FreeLLMAPI rangée à la place d'un moteur du PC (« moteur configuré », ou sur sa porte) : elle envoie en ligne, donc elle EST en ligne.
+    if (donnees.some(x => x.owned_by === 'freellmapi')) return { ...c, nom: Passerelle.NOM, modeles, modele: modeles.includes('auto') ? 'auto' : modeles[0], enLigne: true, nuage: true, sansPrive: true };
     // Ollama propose aussi des modèles « cloud » : ils tournent chez Ollama, pas sur ton PC. Léo garde ceux du PC ;
     // s'il n'y a que du cloud (ou si tu l'as choisi), ce moteur compte comme un service en ligne.
     let ailleurs = new Set(); ranges.delete(c.url); // un modèle cloud peut porter un autre nom : Ollama dit lui-même où chaque modèle tourne
@@ -490,14 +517,17 @@ async function chercherLocal(voulue) {
 // ou : 'local' = seulement le cerveau du PC, 'en-ligne' = seulement ceux en ligne (recherche approfondie, ton choix) ; null = l'ordre habituel.
 // seulement : LE cerveau du PC à utiliser, déjà vérifié (documents) ; aucun autre, et on ne recherche pas : un autre modèle pourrait répondre à sa place.
 // maxJetons : longueur maximale de la réponse. delaiMs : temps maximal EN TOUT ; au-delà, repli (un cerveau trop lent ne fait pas attendre).
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null } = {}) {
+// publique : ce que FreeLLMAPI a le droit de recevoir : true = cette consigne telle quelle, ou un autre texte (la même demande sans rien de toi).
+// Sans « publique », elle ne reçoit RIEN : un nouvel appel oublié ne peut pas faire partir un document ou ton profil.
+let passerelleFermee = 0; // l'application était fermée il y a moins d'une minute : on ne l'attend pas à chaque question
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   ou ??= cerveauImpose();
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
   // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
-  try { const { masquer } = await import('./memoire.mjs'); consigne = masquer(consigne); } catch {}
+  let masquerTout = t => t; try { ({ masquer: masquerTout } = await import('./memoire.mjs')); consigne = masquerTout(consigne); } catch {}
   // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
   // Capacité de réflexion (Paramètres) : rapide = une passe, sans relecture ; approfondie = réfléchir, vérifier, puis relire.
   const reflexion = ia.reflexion || 'equilibree';
@@ -506,7 +536,20 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   // consigneLocale : ce que reçoit le moteur local ; consigneEnLigne : ce que reçoit un cerveau en ligne.
   let consigneLocale = consigne, consigneEnLigne = consigne;
   if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) { consigneLocale = `${c}\n---\n${consigne}`; if (memoire !== 'local') consigneEnLigne = consigneLocale; } } catch { /* mémoire illisible : on continue sans */ } }
-  const pour = m => m?.enLigne ? consigneEnLigne : consigneLocale;
+  const pourTous = publique === true ? consigne : typeof publique === 'string' && publique ? publique : null; // jamais la mémoire
+  const pour = m => m?.sansPrive ? masquerTout(pourTous) : m?.enLigne ? consigneEnLigne : consigneLocale;
+  // FreeLLMAPI : seulement un texte sans rien de personnel (e-mail, téléphone, adresse, chemin, santé, argent, nom…).
+  let sansRien = null;
+  const accepte = async m => {
+    if (!m.sansPrive) return true;
+    if (!pourTous || Date.now() - passerelleFermee < 60_000) return false;
+    try { const P = await import('./donnees-perso.mjs'); await P.preparer(); sansRien ??= !P.detecter(pourTous).length && Passerelle.sansSecrets(pourTous) === pourTous; } catch { sansRien = false; }
+    if (!sansRien) return false;
+    // Est-ce bien elle, là, maintenant ? Un autre programme a pu prendre sa porte : il n'aurait ni la clé ni la question.
+    const ici = m.passerelle ? await Passerelle.trouver() : await Passerelle.estElle(m.url) ? m.url : null;
+    if (!ici) { passerelleFermee = Date.now(); return false; }
+    m.url = ici; return true;
+  };
   try {
     if (ia.fournisseur !== 'workers-ai' || !enLigne) {
       if (seulement) { ou = 'local'; fournisseur = null; }
@@ -522,6 +565,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       const limite = delaiMs ? Date.now() + delaiMs : 0;
       const essais = chaine.filter(m => m && (!permis || permis(m))).map(m => (maxJetons ? { ...m, maxJetons } : m)).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
+        if (!await accepte(m)) continue;
         const reste = limite ? limite - Date.now() : 0; if (limite && reste < 1000) return repli;
         try {
           verifierArret();
@@ -529,8 +573,8 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
           let r;
           if (fil) {
             fil.passe(); // un nouvel essai : ce qu'un cerveau précédent avait commencé à écrire est effacé
-            fil.etape('cerveau', 'J’écris la réponse…');
-            r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t), ...(limite ? { delais: { premier: reste, silence: Math.min(reste, FLUX_SILENCE_MS), total: reste } } : {}) });
+            fil.etape('cerveau', m.sansPrive ? 'Je demande aux IA gratuites : ça peut prendre 3 minutes…' : 'J’écris la réponse…');
+            r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t), ...(limite ? { delais: { premier: reste, silence: Math.min(reste, FLUX_SILENCE_MS), total: reste } } : m.sansPrive ? { delais: { premier: Passerelle.ATTENTE_MS } } : {}) });
             fil.finPasse();
             if (!r.ok && limite && Date.now() >= limite - 500) { fil.effacer(); return repli; } // temps écoulé : ce qui était commencé est effacé
             if (!r.ok && r.coupe) {
@@ -541,7 +585,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
               const t2 = r2.ok ? String((await r2.json().catch(() => ({})))?.choices?.[0]?.message?.content || '') : '';
               if (sansPensee(t2).trim()) { fil.effacer(); fil.toutDunCoup(t2); r = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: t2 } }] }) }; }
             }
-          } else r = await appeler(m, consigneM, { signal: signalPour(limite ? reste : undefined) || (limite ? AbortSignal.timeout(reste) : undefined) });
+          } else r = await appeler(m, consigneM, { signal: signalPour(limite ? reste : m.sansPrive ? Passerelle.ATTENTE_MS : undefined) || (limite || m.sansPrive ? AbortSignal.timeout(limite ? reste : Passerelle.ATTENTE_MS) : undefined) });
           if (r.ok) {
             const t = sansPensee((await r.json()).choices?.[0]?.message?.content).trim();
             if (!t) continue;
@@ -551,7 +595,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
             const { relire } = await import('./critique.mjs');
             const { lecons } = await import('./memoire.mjs');
             fil?.etape('relire', 'Je relis ma réponse…');
-            const relu = await relire(t, consigneM, async p => { const r2 = await appeler(m, p, { signal: signalPour() }); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: memoire === true || (memoire === 'local' && !m.enLigne) ? lecons() : [] }); // pas de mémoire (ou mémoire « locale » vers un cerveau en ligne) : pas de leçons
+            const relu = await relire(t, consigneM, async p => { const r2 = await appeler(m, p, { signal: signalPour() }); return r2.ok ? (await r2.json()).choices?.[0]?.message?.content : ''; }, { lecons: !m.sansPrive && (memoire === true || (memoire === 'local' && !m.enLigne)) ? lecons() : [] }); // pas de mémoire (ou mémoire « locale » vers un cerveau en ligne) : pas de leçons
             verifierArret(); // arrêté pendant la relecture : la réponse n'a pas été vue
             fil?.etape('relire', 'Réponse relue', 'fait');
             return relu;
@@ -559,6 +603,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
           // 429 = saturé ou quota épuisé, 404 = modèle retiré, 5xx = panne : on essaie le suivant.
         } catch (e) {
           if (estArret(e)) throw e?.arret ? e : erreurArret(e); // « Arrêter » ou page fermée : ni autre cerveau, ni repli
+          if (m.passerelle && estErreurReseau(e)) { passerelleFermee = Date.now(); continue; } // application fermée : normal, au suivant
           noterErreur('ia', pourJournal(e), { details: { fournisseur: m.id || m.nom, modele: m.modele } }); /* injoignable : suivant */
         }
       }

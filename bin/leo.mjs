@@ -92,6 +92,9 @@ const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
   leo relancer                exécute les actions en attente de connexion
   leo reseau                  affiche la qualité de connexion détectée
   leo mcp                     porte MCP (Léo) pour les IA installées sur le PC (Claude Desktop, Qwen Code…)
+  leo coder [--gratuit] [--choix]  dans le dossier d'un projet : Claude Code, puis des IA gratuites quand il
+                              atteint sa limite, puis Claude à nouveau (--gratuit : IA gratuites tout de suite ;
+                              --choix : redemander si elles peuvent lire ce projet). « leo coder fais le menu » marche aussi.
   leo cle-mcp                 affiche l'adresse MCP à donner à ChatGPT (via un tunnel)
   leo version                 affiche la version de Dis Léo
   leo essai [--oui] [--rapport f.md]  essai EN VRAI avec ton cerveau et internet, dans un bac à sable : rien n'est
@@ -118,6 +121,14 @@ try {
   else if (cmd === 'relancer') console.log(`${(await relancerFile()).length} action(s) relancée(s).`);
   else if (cmd === 'mcp') stdio();
   else if (cmd === 'cle-mcp') console.log(`Conseillé : adresse http://127.0.0.1:4747/mcp avec l'en-tête « Authorization: Bearer ${cleMcp()} »\nChatGPT (sans en-tête) : http://127.0.0.1:4747/mcp/${cleMcp()}\nGarde la clé secrète : elle donne accès à tes espaces autorisés.`);
+  else if (cmd === 'coder') {
+    // Fenêtre ouverte par Léo : une erreur reste affichée, au lieu de disparaître avec la fenêtre.
+    try { process.exitCode = await (await import('../src/relais.mjs')).coder(args); } catch (e) {
+      console.error(e.message || e); process.exitCode = 1;
+      if (process.env.LEO_FENETRE && process.stdin.isTTY) { console.error('\nAppuie sur Entrée pour fermer.'); await new Promise(ok => { process.stdin.resume(); process.stdin.once('data', ok); }); }
+    }
+    process.stdin.pause();
+  }
   else if (cmd === 'economies') { const e = economies(); console.log(`${e.appels} appel(s), ${e.cache} réponse(s) en cache, ~${e.jetonsEvites} jetons évités.`); }
   else if (cmd === 'nettoyer-secrets') {
     const { nettoyerSecrets } = await import('../src/nettoyage.mjs');

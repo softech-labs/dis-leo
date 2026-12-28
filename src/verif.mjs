@@ -14,12 +14,12 @@ const LOCALAPP = process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
 export async function verifier({ lancer: lancerCmd = lancer, existe: existeCmd = existe } = {}) {
   const lignes = [], actions = [];
   // 1. Cerveaux en ligne : on interroge vraiment chaque service avec ta clé.
-  const { EN_LIGNE } = await import('./ia.mjs');
+  const { EN_LIGNE, adresseDe } = await import('./ia.mjs');
   const cles = lireJson('cles.json', {});
   for (const f of EN_LIGNE.filter(x => cles[x.id]?.cle)) {
     let etat;
-    try { const r = await fetch(f.url + '/models', { headers: { Authorization: `Bearer ${cles[f.id].cle}` }, signal: AbortSignal.timeout(12000) }); etat = r.ok ? '✅ répond' : r.status === 401 ? '❌ clé refusée (à refaire)' : `⚠️ erreur ${r.status}`; }
-    catch { etat = '⚠️ injoignable (connexion ?)'; }
+    try { const base = f.passerelle ? await (await import('./passerelle.mjs')).trouver() : adresseDe(f); if (!base) throw new Error('fermée'); const r = await fetch(base + '/models', { headers: { Authorization: `Bearer ${cles[f.id].cle}` }, signal: AbortSignal.timeout(12000) }); etat = r.ok ? '✅ répond' : r.status === 401 ? '❌ clé refusée (à refaire)' : `⚠️ erreur ${r.status}`; }
+    catch { etat = f.passerelle ? '⚠️ application fermée (ouvre FreeLLMAPI)' : '⚠️ injoignable (connexion ?)'; }
     lignes.push(`• ${f.nom} — ${etat} · modèle : ${cles[f.id].modele || 'par défaut'}`);
   }
   // 2. Cerveaux sur ton PC (gratuits et privés). On interroge vraiment chaque moteur, sans cache :
@@ -55,7 +55,7 @@ export async function verifier({ lancer: lancerCmd = lancer, existe: existeCmd =
   if (actuel && !surPC && localPret) actions.push(`Mets ${vus.find(m => m.modeles.length).nom} en premier`);
   // 3. Agents qui travaillent dans le terminal.
   const H = homedir();
-  if (await existeCmd('claude')) { const t = await lancerCmd('claude', ['-p', 'Réponds juste ok'], 45000); const co = t.ok && !/not logged in|please run \/login|invalid api key|authentication/i.test(t.sortie); lignes.push(`• Claude Code — installé · ${co ? '✅ connecté' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Claude Code'); }
+  if (await existeCmd('claude')) { const t = await lancerCmd('claude', ['-p', 'Réponds juste ok'], 45000); const plein = /hit your .{0,30}limit|usage limit reached/i.test(t.sortie), co = t.ok && !plein && !/not logged in|please run \/login|invalid api key|authentication/i.test(t.sortie); lignes.push(`• Claude Code — installé · ${co ? '✅ connecté' : plein ? '⏳ limite atteinte pour le moment' : '❌ pas connecté'}`); if (!co) actions.push(plein ? 'Continue gratuitement' : 'Connecte Claude Code'); }
   else lignes.push('• Claude Code — pas installé');
   if (await existeCmd('codex')) { const s = (await lancerCmd('codex', ['login', 'status'], 20000)).sortie; const co = /logged in/i.test(s) && !/not logged/i.test(s); lignes.push(`• Codex — installé · ${co ? '✅ connecté (compte ChatGPT)' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Codex'); }
   if (await existeCmd('gemini')) { const co = existsSync(join(H, '.gemini', 'oauth_creds.json')) || existsSync(join(H, '.gemini', 'google_accounts.json')); lignes.push(`• Gemini CLI — installé · ${co ? '✅ connecté' : '❌ pas connecté'}`); if (!co) actions.push('Connecte Gemini CLI'); }
