@@ -1,0 +1,18 @@
+{
+  "seance": 29,
+  "date": "2026-12-28",
+  "sujet": "« branche freellmapi » : comprendre toutes les façons de le dire, avec un vrai cerveau allumé",
+  "formations": [
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Rejouer les phrases et les boutons de Léo avec un cerveau allumé ET éteint : le chemin n'est pas le même.",
+        "Une phrase qui rate annonce toute sa famille : fautes, conjugaisons, mots collés ou séparés, politesses.",
+        "Vérifier aussi ce qui doit rester dehors (« crée une branche git »)."
+      ],
+      "piege": "Des tests tous verts parce qu'aucun cerveau n'y était allumé.",
+      "exemple": "« brnche freelmapi » → le guide s'ouvre ; « c'est quoi une branche ? » → le cerveau répond."
+    }
+  ]
+}
