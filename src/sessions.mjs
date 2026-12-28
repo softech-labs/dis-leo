@@ -175,14 +175,14 @@ export function rechercher(q, max = 8) {
 
 // Ce que Léo relit avant de répondre : la session en cours (résumé + derniers échanges)
 // et les anciennes sessions qui parlent du même sujet. Compact pour économiser les jetons.
-export function contexteSession(tache = '', id = enCours(), { max = 1400 } = {}) {
+export function contexteSession(tache = '', id = enCours(), { max = 1400, sansDerniers = false } = {}) {
   let txt = '';
   if (id) {
     try {
       const s = lireSession(id);
       if (s.projet && projets) { const c = projets.contexte(s.projet); if (c) { txt += c; max += c.length; } }
       if (s.resume && s.messages.length > 8) txt += `Résumé de cette discussion : ${s.resume}\n`;
-      const derniers = s.messages.slice(-8);
+      const derniers = sansDerniers ? [] : s.messages.slice(-8);
       if (derniers.length) txt += 'Derniers échanges :\n' + derniers.map(m => `- ${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${court(texteSortant(m), 200)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n') + '\n';
     } catch {}
   }

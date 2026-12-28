@@ -179,7 +179,8 @@ export function detecterLecon(message) {
 
 // ---------- Ce que Léo relit avant une tâche ----------
 // Compact : quelques leçons utiles et les derniers échanges, jamais plus de ~1 200 caractères (économie de jetons).
-export function contexte(tache = '', { echanges = 4, max = 1200 } = {}) {
+// sansDerniers : l'échange en cours est déjà dans la consigne (reflexion.mjs) ; le redire le ferait lire deux fois au cerveau.
+export function contexte(tache = '', { echanges = 4, max = 1200, sansDerniers = false } = {}) {
   const q = mots(tache);
   const l = lecons();
   const utiles = l.map((x, i) => ({ x, s: score(x.texte + ' ' + x.sujet, q) * 3 + (x.fois || 1) + (l.length - i) / l.length })).sort((a, b) => b.s - a.s).slice(0, 6).map(y => y.x);
@@ -188,11 +189,11 @@ export function contexte(tache = '', { echanges = 4, max = 1200 } = {}) {
   if (utiles.length) txt += 'Ce que l’utilisateur m’a demandé de retenir (à respecter) :\n' + utiles.map(x => '- ' + x.texte).join('\n') + '\n';
   // La discussion en cours et les anciennes discussions sur le même sujet : il n'a jamais à réexpliquer un travail.
   let session = '';
-  try { session = sessions?.contexteSession(tache) || ''; } catch {}
+  try { session = sessions?.contexteSession(tache, undefined, { sansDerniers }) || ''; } catch {}
   if (session) return (txt + session).slice(0, max + 3200);
   const recents = conversations().slice(-echanges);
   const anciens = q.length ? rechercherConversations(tache, 2).filter(e => !recents.includes(e)) : [];
-  const fil = [...anciens, ...recents];
+  const fil = [...anciens, ...(sansDerniers ? [] : recents)];
   if (fil.length) txt += 'Échanges utiles :\n' + fil.map(e => `- Lui : ${court(e.moi, 160)} | Léo : ${court(e.leo, 160)}`).join('\n') + '\n';
   return txt.slice(0, max);
 }

@@ -100,12 +100,15 @@ test('reflechir : les sources fournies sont filtrées (http/https seulement)', a
   assert.deepEqual(r.sources, [{ n: 1, titre: 'Vrai', url: 'https://vrai.org', site: 'vrai.org' }]);
 });
 
-test('texteEchanges : 8 derniers messages, Lui / Léo, coupés et masqués', () => {
-  const msgs = Array.from({ length: 10 }, (_, k) => ({ qui: k % 2 ? 'lion' : 'moi', texte: `message ${k}` }));
-  const t = texteEchanges(msgs);
-  assert.doesNotMatch(t, /message 1\b/);
-  assert.match(t, /^Lui : message 2\nLéo : message 3/);
-  assert.equal(t.split('\n').length, 8);
+test('texteEchanges : 10 derniers messages au plus, Lui / Léo, coupés et masqués', () => {
+  const msgs = n => Array.from({ length: n }, (_, k) => ({ qui: k % 2 ? 'lion' : 'moi', texte: `message ${k}` }));
+  const t = texteEchanges(msgs(12));
+  assert.doesNotMatch(t, /message 5\b/);
+  assert.match(t, /^Lui : message 6\nLéo : message 7/);
+  assert.equal(t.split('\n').length, 6);
+  // Le début ne change pas à chaque message : sinon un cerveau du PC relit tout.
+  let pareils = 0; for (let n = 2; n < 60; n += 2) { const a = texteEchanges(msgs(n)), b = texteEchanges(msgs(n + 2)); assert.ok(a.split('\n').length <= 10); if (b.startsWith(a)) pareils++; }
+  assert.ok(pareils >= 19, `${pareils} fois sur 29`);
   assert.ok(texteEchanges([{ qui: 'moi', texte: 'a'.repeat(900) }])[0 + 'Lui : '.length + 299] === '…', 'coupé vers 300 caractères');
 });
 

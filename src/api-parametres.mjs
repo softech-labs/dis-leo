@@ -33,7 +33,13 @@ export async function router(req, u, json, corps, brut = null) {
     if (zone === 'ollama' && !id) {
       const P = await import('./cerveau-pc.mjs');
       if (m === 'GET') return json(200, await P.etatDuPc());
-      if (m === 'POST') { const b = await corps(req); return json(200, await P.etatDuPc({ ouvrir: b?.action === 'ouvrir' ? 'demande' : b?.action === 'bonjour' ? 'auto' : null })); }
+      if (m === 'POST') {
+        const b = await corps(req);
+        // La page est ouverte, ou tu commences à écrire : Léo fait lire sa notice au cerveau du PC, pour répondre plus vite. Sans attendre.
+        // Pas de discussion ouverte dans la page : la prochaine sera neuve (la même règle que argsDiscuter, serveur.mjs).
+        if (b?.action === 'preparer') { (await import('./preparer.mjs')).preparer(typeof b.session === 'string' && /^[\w-]{6,40}$/.test(b.session) ? b.session : 'session' in b ? false : undefined); return json(200, { ok: true }); }
+        return json(200, await P.etatDuPc({ ouvrir: b?.action === 'ouvrir' ? 'demande' : b?.action === 'bonjour' ? 'auto' : null }));
+      }
     }
     // ---------- Ma voix (VoiceStudio sur ce PC, séance 22) ----------
     if (zone === 'voix') {

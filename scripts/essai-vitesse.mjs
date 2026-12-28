@@ -90,10 +90,11 @@ const s = ms => (ms / 1000).toFixed(1).padStart(6);
 console.log(`Léo : ${RACINE}\nCerveau : ${MODELE}${FAUX ? ' (FAUX, les temps ne veulent rien dire)' : ''} · machine : ${process.platform}, ${cpus()[0]?.model.trim()} × ${cpus().length}, ${Math.round(totalmem() / 2 ** 30)} Go`);
 // La page s'ouvre, comme chez toi ; la personne lit et tape son premier message.
 await fetch(`${base}/api/ollama`, { method: 'POST', headers: tetes, body: JSON.stringify({ action: 'bonjour' }) }).catch(() => {});
+await fetch(`${base}/api/ollama`, { method: 'POST', headers: tetes, body: JSON.stringify({ action: 'preparer', session: null }) }).catch(() => {});
 await dormir(FAUX ? 300 : OUVERTURE);
 const mesures = []; let session = null;
 for (const { dit, bon } of DISCUSSION) {
-  await fetch(`${base}/api/ollama`, { method: 'POST', headers: tetes, body: JSON.stringify({ action: 'preparer' }) }).catch(() => {}); // la page prévient quand on commence à écrire
+  await fetch(`${base}/api/ollama`, { method: 'POST', headers: tetes, body: JSON.stringify({ action: 'preparer', session }) }).catch(() => {}); // la page prévient quand on commence à écrire
   await dormir(FAUX ? 50 : 3000);
   const avant = appels.length, t0 = Date.now(); let premier = null, fin = null, reste = '';
   const r = await fetch(`${base}/api/discuter/flux`, { method: 'POST', headers: tetes, body: JSON.stringify({ message: dit, session }) }), dec = new TextDecoder();
