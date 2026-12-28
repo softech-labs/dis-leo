@@ -78,7 +78,7 @@ jobs:
             const o = `essai-${v}-${i}${q.length ? '-q' : ''}.wav`, r = lancer(o, pk, ['generate', '-q', '--config', 'reglages.yaml', '--voice', `${v}.safetensors`, '--text', '-', '--output-path', o, ...q], x);
             let w = {}; try { w = wav(o); } catch (e) { w = { rate: e.message }; } console.log('POCKET', JSON.stringify({ ...r, ...w }));
           }
-          { const r = lancer('arg', pk, ['generate', '--config', 'reglages.yaml', '--voice', 'charles.safetensors', '--text', T[0], '--output-path', 'arg.wav']); console.log('PAR ARGUMENT', JSON.stringify(r), JSON.stringify(wav('arg.wav')), sha(join(d, 'arg.wav')) === sha(join(d, 'essai-charles-0.wav')) ? 'IDENTIQUE' : 'DIFFERENT'); }
+          { const r = lancer('arg', pk, ['generate', '--config', 'reglages.yaml', '--voice', 'giovanni.safetensors', '--text', T[0], '--output-path', 'arg.wav']); console.log('PAR ARGUMENT', JSON.stringify(r), JSON.stringify(wav('arg.wav')), sha(join(d, 'arg.wav')) === sha(join(d, 'essai-giovanni-0.wav')) ? 'IDENTIQUE' : 'DIFFERENT'); }
           // ---------- sherpa : Supertonic et Kokoro
           const sv = 'sherpa-onnx-v1.13.8-' + (win ? 'win-x64-shared-MT-Release' : 'linux-x64-shared');
           await tirer(`${SH}v1.13.8/${sv}.tar.bz2`, 'sherpa.tar.bz2'); await tirer(SH + 'tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', 'super.tar.bz2');
@@ -92,33 +92,6 @@ jobs:
             let w = {}; try { w = wav(o); } catch (e) { w = { rate: e.message }; } console.log('SUPER', JSON.stringify({ ...r, ...w }));
           }
           const { execFileSync } = await import('node:child_process');
-          for (const n of readdirSync(d).filter(n => /^(super-|essai-(estelle|charles)-).*wav$/.test(n))) { const o = join(process.env.RUNNER_TEMP, (win ? 'w_' : 'l_') + n.replace('.wav', '.mp3')); try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(d, n), '-b:a', '64k', o]); } catch { console.log('sans ffmpeg'); break; } console.log('@@FICHIER ' + o.replace(/.*[\\/]/, '')); console.log(readFileSync(o).toString('base64').replace(/.{4000}/g, '$&\n')); console.log('@@FIN'); }
+          for (const n of readdirSync(d).filter(n => /^(super-|essai-(daan|giovanni)-).*wav$/.test(n))) { const o = join(process.env.RUNNER_TEMP, (win ? 'w_' : 'l_') + n.replace('.wav', '.mp3')); try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(d, n), '-b:a', '64k', o]); } catch { console.log('sans ffmpeg'); break; } console.log('@@FICHIER ' + o.replace(/.*[\\/]/, '')); console.log(readFileSync(o).toString('base64').replace(/.{4000}/g, '$&\n')); console.log('@@FIN'); }
           FIN_MJS
           node win.mjs
-  zonos:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - run: |
-          echo "$COMMUN" > commun.py
-          (sudo apt-get -qq install -y ffmpeg cmake ninja-build; pip -q install soundfile numpy; pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu) >/dev/null 2>&1
-          git clone -q https://github.com/Zyphra/ZONOS3-Mini.git z && cd z && git log -1 --format='ZONOS %H %cs' && git submodule update -q --init servers/ggml/ggml third_party/fusealign-multilingual third_party/zyphra-textnorm
-          cd servers/ggml && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON >/dev/null && cmake --build build -j4 --target zonos3-cli 2>&1 | tail -3
-          mkdir -p gguf; U=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf
-          for f in backbone-ptq.gguf zac-keep2.gguf; do curl -sfL -o gguf/$f $U/$f; done; ls -l gguf build/zonos3-cli
-          cat > z.py <<'P'
-          import sys; sys.path.insert(0,'../../..')
-          from commun import *
-          import time
-          D='../../assets/default_voices/'
-          for v,mode,graine in [('Italian/Lorenzo_it_M_1','codes',1),('Italian/Lorenzo_it_M_1','codes',2),('Portuguese/Thiago_pt_M_1','codes',1),('Spanish/Rodrigo_es_M_1','codes',1),('Italian/Ginevra_it_F_1','codes',1)]:
-              n='zonos_'+v.split('/')[1].split('_')[0]+f'_{mode}{graine}'; m=[]; t=time.time()
-              try:
-                  for i,x in enumerate(T):
-                      r=subprocess.run(['build/zonos3-cli','gguf/backbone-ptq.gguf','--tts',x,f'{n}_{i}.wav','--seed',str(graine),'--cpu',*(['--reference-codes',D+v+'.codes.npy'] if mode=='codes' else ['--speaker-embedding',D+v+'.embedding.npy'])],capture_output=True,text=True)
-                      pass
-                      a,s=sf.read(f'{n}_{i}.wav',dtype='float32'); m.append(a)
-                  sortir(n,m,s,time.time()-t)
-              except Exception as e: print('ECHEC',n,repr(e),r.stderr[-300:],flush=True)
-          P
-          python z.py
