@@ -120,8 +120,10 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   const ids = new Set((Array.isArray(entree.actions) ? entree.actions : []).map(a => a.id));
   const peutAgir = ids.size > 0 && !web;
   // Actualité : pas d'auto-relecture (elle doublait le temps ; les liens et renvois sont de toute façon revérifiés après).
+  // Pour FreeLLMAPI (en ligne, jamais rien de privé) : la même question, sans ton profil, tes décisions ni la discussion.
+  const publique = plus => consigne({ message: entree.message, guide: entree.guide, mode: entree.mode, actualite: entree.actualite, web, webVerifie: sources.length > 0, peutChercher: false, ...plus });
   let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher, actions: peutAgir ? entree.actions : null }),
-    ...(peutAgir ? [{ critique: !!entree.critiqueRouteur }] : entree.actualite ? [{ critique: false }] : []));
+    { publique: publique({ peutChercher: !!chercher }), ...(peutAgir ? { critique: !!entree.critiqueRouteur } : entree.actualite ? { critique: false } : {}) });
   if (!brut) return null;
   let o = lireOutils(brut, { max: BOUTONS_LUS, fiches: peutFiches(entree.mode) });
   const choisie = peutAgir ? o.actions.find(x => ids.has(x)) : null;
@@ -137,7 +139,7 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
     etape('web', pages(res.length), 'fait');
     sources = await verifiees(res);
     web = blocWeb(sources) || `Recherche web « ${o.chercher} » : aucun résultat utilisable, ${SANS_SOURCE}.\n\n`;
-    brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false, actions: null }));
+    brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: false, actions: null }), { publique: publique() });
     if (!brut) return null;
     o = lireOutils(brut, { max: BOUTONS_LUS, fiches: peutFiches(entree.mode) });
   }

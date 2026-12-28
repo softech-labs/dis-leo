@@ -92,9 +92,9 @@ const AIDE = () => `Dis Léo ${VERSION} — Léo prépare, tu décides, il fait.
   leo relancer                exécute les actions en attente de connexion
   leo reseau                  affiche la qualité de connexion détectée
   leo mcp                     porte MCP (Léo) pour les IA installées sur le PC (Claude Desktop, Qwen Code…)
-  leo coder [--gratuit] [--codex] [--choix]  dans le dossier d'un projet : Claude Code, puis des IA gratuites quand il
+  leo coder [--gratuit] [--choix]  dans le dossier d'un projet : Claude Code, puis des IA gratuites quand il
                               atteint sa limite, puis Claude à nouveau (--gratuit : IA gratuites tout de suite ;
-                              --codex : Codex avec elles ; --choix : redemander si elles peuvent lire ce projet). « leo coder fais le menu » marche aussi.
+                              --choix : redemander si elles peuvent lire ce projet). « leo coder fais le menu » marche aussi.
   leo cle-mcp                 affiche l'adresse MCP à donner à ChatGPT (via un tunnel)
   leo version                 affiche la version de Dis Léo
   leo essai [--oui] [--rapport f.md]  essai EN VRAI avec ton cerveau et internet, dans un bac à sable : rien n'est

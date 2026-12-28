@@ -20,12 +20,13 @@ if (process.argv[2] === '--moi') {
   const suivi = process.env.SUIVI, passes = (() => { try { return readFileSync(suivi, 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } })();
   const quoi = lire(process.env.SCENARIO)[passes] || {}, f = args[args.indexOf('--settings') + 1], reg = args.includes('--settings') ? lire(f) : {};
   const crochet = (evt, donnees, filtre) => (reg.hooks?.[evt] || []).filter(h => !h.matcher || filtre === undefined || new RegExp(`^(?:${h.matcher})$`).test(filtre)).flatMap(h => h.hooks)
-    .map(h => spawnSync(h.command, h.args, { input: JSON.stringify({ hook_event_name: evt, transcript_path: quoi.journal, ...donnees }), encoding: 'utf8', windowsHide: true }).stdout).join('');
-  const note = crochet('SessionStart', { source: 'startup' }, 'startup');
+    .map(h => spawnSync(h.command, h.args, { input: JSON.stringify({ hook_event_name: evt, transcript_path: quoi.journal, session_id: 'seance-' + passes, ...donnees }), encoding: 'utf8', windowsHide: true }).stdout).join('');
+  const source = args.includes('--resume') ? 'resume' : 'startup', note = crochet('SessionStart', { source }, source);
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(ANTHROPIC_|CLAUDE|FREELLMAPI|NO_PROXY|no_proxy)/i.test(k)));
   appendFileSync(suivi, JSON.stringify({ nom, args, env, note, cwd: process.cwd(), reglages: reg }) + '\n');
   if (quoi.usage) { const e = reg.statusLine?.command; if (e) spawnSync(e, { shell: process.platform === 'win32' ? 'powershell.exe' : true, input: JSON.stringify({ rate_limits: quoi.usage }), windowsHide: true }); }
   if (quoi.agent) crochet('SubagentStart', { agent_id: 'a1' });
+  if (quoi.agentEnPanne) crochet('StopFailure', { error: 'rate_limit', last_assistant_message: 'All providers exhausted', agent_id: 'a1' }, 'rate_limit');
   let bloquee = false;
   if (quoi.demande) bloquee = /"block"/.test(crochet('UserPromptSubmit', { prompt: quoi.demande }));
   appendFileSync(suivi + '.fin', JSON.stringify({ bloquee }) + '\n');

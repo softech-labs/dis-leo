@@ -119,7 +119,7 @@ For developers: `npm run foule -- --personnes 1000` has simulated people ask the
 
 Tell Léo "travaille avec Claude", or run `leo coder` in your project folder. Claude Code opens with your own subscription. When it hits its limit, a small team of free AIs takes over with a handover note; when the limit resets, Claude takes the next request. This needs [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT), a separate app that pools free tiers.
 
-Free AIs read the project files online: Léo asks once per project, so say no for client code. The `claude` program runs unmodified; Léo never reads your sign-in and writes nothing to Windows or to Claude Code's settings. FreeLLMAPI never receives your documents, your memory, or text where Léo detects personal data.
+Free AIs read the project files online: Léo asks once per project, so say no for client code. The `claude` program runs unmodified; Léo never reads your sign-in and writes nothing to Windows or to Claude Code's settings. As one of Léo's own brains, FreeLLMAPI only gets general questions: never your documents, profile, memory or chat history.
 
 ## For developers
 

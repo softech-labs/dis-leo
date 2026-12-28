@@ -18,7 +18,7 @@ export async function verifier({ lancer: lancerCmd = lancer, existe: existeCmd =
   const cles = lireJson('cles.json', {});
   for (const f of EN_LIGNE.filter(x => cles[x.id]?.cle)) {
     let etat;
-    try { const r = await fetch(adresseDe(f) + '/models', { headers: { Authorization: `Bearer ${cles[f.id].cle}` }, signal: AbortSignal.timeout(12000) }); etat = r.ok ? '✅ répond' : r.status === 401 ? '❌ clé refusée (à refaire)' : `⚠️ erreur ${r.status}`; }
+    try { const base = f.passerelle ? await (await import('./passerelle.mjs')).trouver() : adresseDe(f); if (!base) throw new Error('fermée'); const r = await fetch(base + '/models', { headers: { Authorization: `Bearer ${cles[f.id].cle}` }, signal: AbortSignal.timeout(12000) }); etat = r.ok ? '✅ répond' : r.status === 401 ? '❌ clé refusée (à refaire)' : `⚠️ erreur ${r.status}`; }
     catch { etat = f.passerelle ? '⚠️ application fermée (ouvre FreeLLMAPI)' : '⚠️ injoignable (connexion ?)'; }
     lignes.push(`• ${f.nom} — ${etat} · modèle : ${cles[f.id].modele || 'par défaut'}`);
   }

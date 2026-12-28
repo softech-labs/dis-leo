@@ -165,13 +165,13 @@ Pour les développeurs : `npm run foule -- --personnes 1000` fait poser des ques
 Écris à Léo « travaille avec Claude », ou lance `leo coder` dans le dossier de ton projet.
 
 1. **Claude d'abord** : Claude Code s'ouvre avec ton abonnement, comme d'habitude.
-2. **À sa limite** (5 h, semaine, ou abonnement fini), une équipe d'IA gratuites prend la suite toute seule : une cherche, une code, une autre relit et lance les tests. Une note de passage dit le but, ce qui est fait et ce qui reste.
+2. **À sa limite** (5 h, semaine, ou abonnement fini), une équipe d'IA gratuites prend la suite toute seule : une cherche, une code, une autre relit et lance les tests. Une note de passage lui donne ta demande, le but et les fichiers en cours.
 3. **Quand la limite est levée**, Claude reprend à ta demande suivante, jamais au milieu d'une tâche.
 4. **Si plus rien ne répond**, Léo dit ce qui attend et à quelle heure Claude revient.
 
-Il faut [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (licence MIT), une application à part qui réunit des offres gratuites : dis « branche freellmapi », Léo te guide. `leo coder --gratuit` commence tout de suite avec elles, `leo coder --codex` fait pareil avec Codex.
+Il faut [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (licence MIT), une application à part qui réunit des offres gratuites : dis « branche freellmapi », Léo te guide. `leo coder --gratuit` commence tout de suite avec elles.
 
-**Ce qui part en ligne.** Les IA gratuites lisent les fichiers du projet. Léo demande ton accord une fois par projet ; réponds non pour le code d'un client. Il leur interdit les fichiers de secrets connus (`.env`, clés), mais n'en laisse pas traîner. FreeLLMAPI est aussi le dernier cerveau en ligne de Léo : elle ne reçoit jamais tes documents, ta mémoire, ni un texte où Léo reconnaît une donnée personnelle.
+**Ce qui part en ligne.** Les IA gratuites lisent les fichiers du projet. Léo demande ton accord une fois par projet ; réponds non pour le code d'un client. Il leur ferme les fichiers de secrets connus (`.env`, clés) et tes réglages personnels de Claude Code, mais une commande lancée avec ton accord peut lire plus : ne laisse pas de secret dans un projet. FreeLLMAPI est aussi le dernier cerveau en ligne de Léo : elle ne reçoit que des questions générales, jamais tes documents, ton profil, ta mémoire ni ta discussion.
 
 **Ton abonnement reste entre Claude et toi.** Léo lance le programme `claude` tel quel ; il ne lit jamais ta connexion et n'écrit rien dans Windows ni dans les réglages de Claude Code. Un seul compte par service gratuit : c'est leur règle.
 

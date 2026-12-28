@@ -101,7 +101,7 @@ export async function agir(carte, { reglages } = {}) {
   const base = lettreGabarit(profil, offre, raisons);
   // IA seulement si elle est configurée ET que la connexion le permet ; sinon, gabarit (0 jeton).
   const lettre = reglages?.iaDistante === false && config().ia.fournisseur === 'workers-ai' ? base
-    : await rediger(`Améliore cette lettre en gardant les faits, en français, 180 mots max :\n\n${base}\n\nOffre :\n${offre.texte}`, { repli: base, prive: true });
+    : await rediger(`Améliore cette lettre en gardant les faits, en français, 180 mots max :\n\n${base}\n\nOffre :\n${offre.texte}`, { repli: base });
   const dir = join(dossier(), 'lettres');
   mkdirSync(dir, { recursive: true });
   const fichier = join(dir, `${offre.entreprise}-${offre.titre}`.replace(/[^\w-]+/g, '-').slice(0, 80) + '.md');

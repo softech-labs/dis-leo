@@ -79,7 +79,7 @@ export function choisirEquipe(ias = []) {
   return { chef: 'auto', explorer: 'auto:fast', code, relire };
 }
 
-// ---------- Claude Code et Codex, branchés sur les IA gratuites ----------
+// ---------- Claude Code, branché sur les IA gratuites ----------
 // Seulement dans l'environnement du programme lancé : jamais dans Windows, jamais dans les réglages de Claude Code.
 // Les accès personnels à Claude (clé, jeton, autre fournisseur) sont retirés : ils ne partent pas chez FreeLLMAPI.
 const A_RETIRER = /^(ANTHROPIC_.*|CLAUDECODE|CLAUDE_CODE_(OAUTH_.*|USE_(ANTHROPIC_AWS|ANTHROPIC_GOOGLE_CLOUD|BEDROCK|VERTEX|FOUNDRY|MANTLE)|SKIP_.*_AUTH|ENTRYPOINT|SSE_PORT|SESSION_.*|SUBAGENT_MODEL.*|AUTO_MODE_SERVER|AUTO_COMPACT_WINDOW|ENABLE_GATEWAY_MODEL_DISCOVERY)|FREELLMAPI_API_KEY)$/i;
@@ -91,13 +91,7 @@ export function envClaude({ url, cle, fenetre = 0, equipe = choisirEquipe() }, e
     ANTHROPIC_BASE_URL: url.replace(/\/v1$/, ''), ANTHROPIC_AUTH_TOKEN: cle, ANTHROPIC_MODEL: equipe.chef,
     // « opus », « sonnet », « haiku » dans les équipes d'un projet (.claude/agents) deviennent des IA gratuites différentes.
     ANTHROPIC_DEFAULT_OPUS_MODEL: equipe.relire, ANTHROPIC_DEFAULT_FABLE_MODEL: equipe.relire, ANTHROPIC_DEFAULT_SONNET_MODEL: equipe.code, ANTHROPIC_DEFAULT_HAIKU_MODEL: equipe.explorer,
-    CLAUDE_CODE_AUTO_MODE_SERVER: '0', CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    CLAUDE_CODE_AUTO_MODE_SERVER: '0', CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     ...(fenetre >= 100_000 ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(fenetre) } : {}) };
 }
-export function lancementCodex({ url, cle }, env = process.env) {
-  const c = (k, v) => ['-c', `${k}=${v}`], p = 'model_providers.freellmapi', e = propre(env);
-  return { args: [...c('model_provider', '"freellmapi"'), ...c('model', '"auto"'), ...c(`${p}.name`, '"FreeLLMAPI"'), ...c(`${p}.base_url`, JSON.stringify(url)), ...c(`${p}.wire_api`, '"responses"'), ...c(`${p}.env_key`, '"FREELLMAPI_API_KEY"'), ...c(`${p}.requires_openai_auth`, 'false')],
-    env: { ...e, ...sansMandataire(e), FREELLMAPI_API_KEY: cle } };
-}
-
 export const estUnDossier = d => { try { return existsSync(d) && statSync(d).isDirectory(); } catch { return false; } };

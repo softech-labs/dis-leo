@@ -189,7 +189,7 @@ export function verifierReponse(brut, l, { question = '', noms = false } = {}) {
 const envoyeA = new AsyncLocalStorage();
 // ou : 'pc' (rien ne sort) ou 'en-ligne' (après ton oui). Jamais la mémoire, jamais l'historique : seulement les passages.
 async function demander(consigne, { ou, flux = false, rediger }) {
-  return rediger(consigne, { ...envoyeA.getStore(), repli: null, tache: 'general', memoire: false, critique: false, enLigne: ou === 'en-ligne', prive: true, flux });
+  return rediger(consigne, { ...envoyeA.getStore(), repli: null, tache: 'general', memoire: false, critique: false, enLigne: ou === 'en-ligne', flux });
 }
 // Le cerveau du PC remplit des cases, la réponse s'affiche pendant qu'il écrit. S'il cale : une deuxième fois, en plus simple. Il
 // ne connaît pas les cases (pas Ollama), ou c'est un cerveau en ligne : la même demande, en mots.

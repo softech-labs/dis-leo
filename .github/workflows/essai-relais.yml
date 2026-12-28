@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - name: Installer Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: npm install -g @anthropic-ai/claude-code@2.1.358
       - name: De Claude à l'équipe gratuite
         shell: pwsh
         run: |
