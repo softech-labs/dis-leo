@@ -38,13 +38,83 @@ defaults:
   run:
     shell: bash
 jobs:
-  zonos:
-    runs-on: windows-latest
-    timeout-minutes: 45
+  recette:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, ubuntu-latest] } }
+    name: recette ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/Zyphra/ZONOS3-Mini/releases?per_page=5" --jq '.[]|.tag_name as $t|.published_at as $d|.assets[]|"Z \($t) \($d) \(.name) \(.size) \(.digest)"'
-          curl -s "https://huggingface.co/api/models/Zyphra/ZONOS3-Mini/tree/main?recursive=1" -o l.json; jq -r '.[]|select(.type=="file" and (.path|test("gguf|LICENSE|README")))|"F \(.path) \(.size) \(.lfs.oid)"' l.json
-          curl -sL https://huggingface.co/Zyphra/ZONOS3-Mini/raw/main/README.md | sed 's/^/CARTE /' | cut -c1-400 | head -150
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: |
+          if [ "$RUNNER_OS" = Windows ]; then which ffmpeg || choco install -y ffmpeg >/dev/null; else sudo apt-get -qq install -y ffmpeg >/dev/null; fi
+          cat > win.mjs <<'FIN_MJS'
+          import { spawnSync } from 'node:child_process';
+          import { mkdirSync, writeFileSync, readFileSync, statSync, readdirSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import { join } from 'node:path';
+          const T = [process.env.A, process.env.B, process.env.C], sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
+          const win = process.platform === 'win32', d = join(process.env.RUNNER_TEMP, 'Zoé Élan', 'outils à voix'); mkdirSync(d, { recursive: true });
+          const HF = 'https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/', GH = 'https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-', SH = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/';
+          const tirer = async (u, n) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); writeFileSync(join(d, n), Buffer.from(await r.arrayBuffer())); console.log('TIRE', n, statSync(join(d, n)).size, sha(join(d, n)), u, '->', new URL(r.url).host); };
+          const env = o => ({ ...Object.fromEntries(['PATH', 'SystemRoot', 'windir', 'TEMP', 'TMP', 'USERPROFILE', 'HOME'].filter(k => process.env[k]).map(k => [k, process.env[k]])), HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', ...o });
+          const wav = f => { const b = readFileSync(join(d, f)); return { octets: b.length, canaux: b.readUInt16LE(22), hz: b.readUInt32LE(24), bits: b.readUInt16LE(34), data: b.readUInt32LE(40), duree: +((b.length - 44) / b.readUInt32LE(28)).toFixed(2) }; };
+          const lancer = (nom, prog, args, entree) => { const t = Date.now(), r = spawnSync(join(d, prog), args, { cwd: d, env: env(), input: entree, encoding: 'utf8', windowsHide: true, timeout: 180000 }); return { nom, code: r.status, s: (Date.now() - t) / 1000, err: (r.error?.message || r.stderr || '').slice(-900) }; };
+          // ---------- Pocket
+          const ext = win ? 'pc-windows-msvc.zip' : 'unknown-linux-gnu.tar.gz', arch = win ? 'pocket.zip' : 'pocket.tar.gz';
+          await tirer(GH + ext, arch); await tirer(HF + 'model.safetensors', 'modele.safetensors'); await tirer(HF + 'tokenizer.json', 'tokenizer.json');
+          const V = ['estelle', 'charles', 'giovanni', 'daan', 'michael', 'fantine', 'jane', 'mary']; for (const v of V) await tirer(`${HF}embeddings/${v}.safetensors`, `${v}.safetensors`);
+          console.log(spawnSync(win ? 'C:\\Windows\\System32\\tar.exe' : 'tar', ['-xf', arch], { cwd: d, encoding: 'utf8' }).stderr);
+          const dp = readdirSync(d).find(n => /^pocket-tts-/.test(n)); console.log('ARCHIVE', dp, readdirSync(join(d, dp)));
+          let y = await (await fetch('https://raw.githubusercontent.com/kyutai-labs/pocket-tts/v4.0.1/pocket_tts/config/french.yaml')).text();
+          y = y.replace(/^weights_path: .*/m, 'weights_path: modele.safetensors').replace(/^weights_path_without_voice_cloning: .*\n/m, '').replace(/tokenizer_path: .*/, 'tokenizer_path: tokenizer.json').replace(/^\s*#.*\n/gm, '');
+          writeFileSync(join(d, 'reglages.yaml'), y); console.log('YAML\n' + y);
+          const pk = join(dp, win ? 'pocket-tts.exe' : 'pocket-tts');
+          for (const v of V) for (const [i, x] of T.entries()) for (const q of (v === 'estelle' || v === 'charles') ? [[], ['--quantize']] : [[]]) {
+            const o = `essai-${v}-${i}${q.length ? '-q' : ''}.wav`, r = lancer(o, pk, ['generate', '-q', '--config', 'reglages.yaml', '--voice', `${v}.safetensors`, '--text', '-', '--output-path', o, ...q], x);
+            let w = {}; try { w = wav(o); } catch (e) { w = { rate: e.message }; } console.log('POCKET', JSON.stringify({ ...r, ...w }));
+          }
+          { const r = lancer('arg', pk, ['generate', '--config', 'reglages.yaml', '--voice', 'charles.safetensors', '--text', T[0], '--output-path', 'arg.wav']); console.log('PAR ARGUMENT', JSON.stringify(r), JSON.stringify(wav('arg.wav')), sha(join(d, 'arg.wav')) === sha(join(d, 'essai-charles-0.wav')) ? 'IDENTIQUE' : 'DIFFERENT'); }
+          // ---------- sherpa : Supertonic et Kokoro
+          const sv = 'sherpa-onnx-v1.13.8-' + (win ? 'win-x64-shared-MT-Release' : 'linux-x64-shared');
+          await tirer(`${SH}v1.13.8/${sv}.tar.bz2`, 'sherpa.tar.bz2'); await tirer(SH + 'tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2', 'super.tar.bz2');
+          for (const a of ['sherpa.tar.bz2', 'super.tar.bz2']) { const r = spawnSync(win ? 'C:\\Windows\\System32\\tar.exe' : 'tar', ['-xf', a], { cwd: d, encoding: 'utf8' }); console.log('TAR', a, r.status, r.stderr); }
+          const ex = join(sv, 'bin', 'sherpa-onnx-offline-tts' + (win ? '.exe' : '')), m = 'sherpa-onnx-supertonic-3-tts-int8-2026-05-11';
+          console.log('MODELE', readdirSync(join(d, m)), 'BIN', readdirSync(join(d, sv, 'bin')).filter(n => /tts|dll/i.test(n)));
+          console.log(lancer('aide', ex, ['--help']).err); const h = spawnSync(join(d, ex), ['--help'], { cwd: d, encoding: 'utf8' }); console.log(((h.stdout || '') + (h.stderr || '')).split('\n').filter(l => /supertonic|lang|steps|speed|sid|output|text|thread/i.test(l)).join('\n'));
+          const f = p => m + '/' + readdirSync(join(d, m)).find(n => n.startsWith(p));
+          for (const [i, x] of T.entries()) for (const sid of [1, 6]) {
+            const o = `super-${sid}-${i}.wav`, r = lancer(o, ex, [`--supertonic-duration-predictor=${f('duration')}`, `--supertonic-text-encoder=${f('text_enc')}`, `--supertonic-vector-estimator=${f('vector')}`, `--supertonic-vocoder=${f('vocoder')}`, `--supertonic-tts-json=${f('tts.json')}`, `--supertonic-unicode-indexer=${f('unicode')}`, `--supertonic-voice-style=${f('voice')}`, '--num-threads=4', '--lang=fr', '--num-steps=16', '--speed=1.2', `--sid=${sid}`, `--output-filename=${o}`, x]);
+            let w = {}; try { w = wav(o); } catch (e) { w = { rate: e.message }; } console.log('SUPER', JSON.stringify({ ...r, ...w }));
+          }
+          const { execFileSync } = await import('node:child_process');
+          for (const n of readdirSync(d).filter(n => /^(super-|essai-(estelle|charles)-).*wav$/.test(n))) { const o = join(process.env.RUNNER_TEMP, (win ? 'w_' : 'l_') + n.replace('.wav', '.mp3')); try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(d, n), '-b:a', '64k', o]); } catch { console.log('sans ffmpeg'); break; } console.log('@@FICHIER ' + o.replace(/.*[\\/]/, '')); console.log(readFileSync(o).toString('base64').replace(/.{4000}/g, '$&\n')); console.log('@@FIN'); }
+          FIN_MJS
+          node win.mjs
+  zonos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: |
+          echo "$COMMUN" > commun.py
+          (sudo apt-get -qq install -y ffmpeg cmake ninja-build; pip -q install soundfile numpy; pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu) >/dev/null 2>&1
+          git clone -q https://github.com/Zyphra/ZONOS3-Mini.git z && cd z && git log -1 --format='ZONOS %H %cs' && git submodule update -q --init servers/ggml/ggml third_party/fusealign-multilingual third_party/zyphra-textnorm
+          cd servers/ggml && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF >/dev/null && cmake --build build -j4 --target zonos3-cli 2>&1 | tail -3
+          mkdir -p gguf; U=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf
+          for f in backbone-ptq.gguf zac-keep2.gguf; do curl -sfL -o gguf/$f $U/$f; done; ls -l gguf build/zonos3-cli
+          cat > z.py <<'P'
+          import sys; sys.path.insert(0,'../../..')
+          from commun import *
+          import time
+          D='../../assets/default_voices/'
+          for v,mode,graine in [('French/Gaspard_fr_M_1','codes',1),('French/Gaspard_fr_M_1','codes',2),('French/Gaspard_fr_M_1','emb',1),('English/Thaddeus_en-announcervoice_M_1','codes',1),('English/Rupert_en-British_M_1','codes',1),('Italian/Lorenzo_it_M_1','codes',1),('Spanish/Ximena_es_F_1','codes',1)]:
+              n='zonos_'+v.split('/')[1].split('_')[0]+f'_{mode}{graine}'; m=[]; t=time.time()
+              try:
+                  for i,x in enumerate(T):
+                      r=subprocess.run(['build/zonos3-cli','gguf/backbone-ptq.gguf','--tts',x,f'{n}_{i}.wav','--seed',str(graine),'--cpu',*(['--reference-codes',D+v+'.codes.npy'] if mode=='codes' else ['--speaker-embedding',D+v+'.embedding.npy'])],capture_output=True,text=True)
+                      if i==0 and graine==1: print(r.stdout[-600:],r.stderr[-900:])
+                      a,s=sf.read(f'{n}_{i}.wav',dtype='float32'); m.append(a)
+                  sortir(n,m,s,time.time()-t)
+              except Exception as e: print('ECHEC',n,repr(e),r.stderr[-300:],flush=True)
+          P
+          python z.py
