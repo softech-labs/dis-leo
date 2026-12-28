@@ -279,7 +279,7 @@ export const questionPropre = q => propre(sansAppel(masquer(String(q || '')))).r
 function sceneQuestion(q, sujet) {
   const t = questionPropre(q), demande = /\?\s*$/.test(String(q || '')) || INTERROGE.test(t), quoi = propre(sujet) || t || 'ce sujet', im = imagesPour(`${t} ${sujet || ''}`)[0];
   const texte = demande && t ? `${majuscule(couperMot(t, TEXTE_MAX - 8))} ?` : `Léo, explique-moi ${/^(?:le|la|les|l[’']|un|une|des|ce|cette|ces|comment|pourquoi)(?![a-zà-ÿ])/i.test(quoi.replace(/^explique\S*\s+/i, '')) ? '' : ': '}${couperMot(quoi.replace(/^explique\S*\s+/i, ''), TEXTE_MAX - 30)}.`;
-  const theme = sujet || (estActualite(String(q || '')) ? requeteActualite(t) : t), court = courtDe(theme);
+  const theme = sujet || (estActualite(String(q || '')) ? requeteActualite(t) : t), sans = majuscule(t.replace(/^(?:comment|pourquoi)\s+(?=(?:l[ea]s?|l[’']|une?|des)(?![a-zà-ÿ]))/i, '')), court = demande && t.length > COURT_MAX && sans.length <= COURT_MAX ? sans : courtDe(theme); // « Comment les abeilles » serait coupé : « Les abeilles fabriquent le miel »
   return { qui: 'humain', action: 'reflechit', decor: im?.decor || 'bureau', objet: im?.objet || 'loupe', texte, court: /^Ce qu/.test(court) ? couperMot(majuscule(quoi), COURT_MAX) : court, chiffre: '', fait: null };
 }
 const DE_L_IA = /(?<![a-z])(?:ia|intelligence artificielle|robots?|algorithmes?|chatgpt|claude|gemini|agents? (?:d.)?ia|modeles? de langage)(?![a-z])/;

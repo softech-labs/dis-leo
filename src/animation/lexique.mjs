@@ -299,6 +299,8 @@ export const MOTS_MAISON = [...DICO.keys()];
 // ---------- Les mots pièges ----------
 // Un mot qui a plusieurs sens : [ce que dit le reste de la phrase (ou la question), le dessin]. Rien ne va ? Pas d'image.
 const PIEGES = {
+  comprime: [[/medic|aval|pharma|docteur|malade|boite de|douleur|patient/, 'pill']],
+  ouvrier: [[/abeille|ruche|miel|essaim/, 'honeybee'], [/fourmi|termite/, 'ant'], [/./, 'factory-worker']], ouvriere: [[/abeille|ruche|miel|essaim/, 'honeybee'], [/fourmi|termite/, 'ant'], [/./, 'factory-worker']], soldat: [[/fourmi|termite/, 'ant'], [/./, 'military-helmet']],
   bourse: [[/etud|master|universit|ecole|eleve|scolar|licence|doctora/, 'graduation-cap'], [/action|entrepris|investi|cotee?|trader|financ|krach|marche/, 'chart-increasing']],
   cellule: [[/prison|detenu|garde a vue|de crise|photovolt|solaire|excel|tableur|parti /, null], [/virus|corps|sang|vivant|plante|vegeta|anima|adn|organ|maladi|cancer|bacteri|globule|microb|biolog|vaccin|peau|cerveau|tissu|membrane|humain|muscl|sucre|enzyme|intestin|insuline|gene/, 'cellule']],
   souris: [[/clic|cliqu|ordinateur|clavier|ecran|curseur|sans fil/, 'computer-mouse'], [/chat|rongeur|fromage|animal|animaux|labo|souris/, 'mouse']],
@@ -361,7 +363,7 @@ const PIEGE = new Map(Object.entries(PIEGES).map(([m, l]) => [forme(m), l]));
 const SANS_LIBELLE = new Set('montre page plus moins ok stop short adulte siege signets regle basket muet hotel chaine batterie volant bois ville garde tong cage voile sel nez cle lien pied main levee'.split(' ').concat('trinquer decamper etreinte croissant hockey ruban pion dessin travaux construction glace peche avocat souris pile cellule note course lime clap crosse trombones intercalaires pochette label danger jeu consigne eclat trou rose orange tour cadre toilettes wc lama taco mate ail explosion des lit elan echelle infini langue tente rosette partition paresseux reveil fil radioactif punaise epingle'.split(' ')));
 for (const [d, fr] of Object.entries(LIBRES)) { const n = fr.split(' ').length; if (n <= 3 && !/[:(]/.test(fr) && !SANS_LIBELLE.has(lisse(fr)) && !PIEGE.has(forme(fr))) ajouter(fr, d); }
 // « porte », « marche », « note », « pousse »… : un nom seulement après « la », « une », « des »…
-const APRES_ARTICLE = new Set('porte montre couronne marche note garde juge tasse pousse peche scie brique roue livre place vague plante trompe lance voile carte germe forme ferme combat attaque trou visite marque course charge capture danse mousse branche bouche dent somme poele produit bien etat courant son but page or cultive sel mine bulle cadre pile taxe loge image signal boit pompe griffe vote souffle menace risque recolte moisson pluie fruit'.split(' ').map(forme1));
+const APRES_ARTICLE = new Set('ver porte montre couronne marche note garde juge tasse pousse peche scie brique roue livre place vague plante trompe lance voile carte germe forme ferme combat attaque trou visite marque course charge capture danse mousse branche bouche dent somme poele produit bien etat courant son but page or cultive sel mine bulle cadre pile taxe loge image signal boit pompe griffe vote souffle menace risque recolte moisson pluie fruit'.split(' ').map(forme1));
 const ARTICLES = new Set('le la les l un une des du d de au aux ce cet cette ces son sa ses leur leurs mon ma mes ton ta tes notre nos votre vos chaque plusieurs quelques deux trois quatre cinq six sept huit neuf dix certains certaines nombreux nombreuses autre autres petit petite petits petites grand grande grands grandes gros grosse grosses vrai vraie jeune jeunes meme nouveau nouvelle nouveaux nouvelles toute toutes tout tous et ou en premier premiere bonne bon'.split(' '));
 
 // « la version affaiblie ou inactive du pathogène », « le virus est affaibli » : dit en plusieurs morceaux.
@@ -407,7 +409,7 @@ export function trouver(texte, { contexte = '' } = {}) {
   return out.sort((a, b) => a.d - b.d);
 }
 // Ces pièges-là n'ont pas de sens par défaut, même si le dictionnaire connaît le mot.
-const SANS_DEFAUT = new Set('bourse cellule courant pile note avocat peche glace piece billet feuille racine tige terre noyau reseau memoire ver interet germe traitement charge champ marche etat son page course information objet bien siege estomac fond lettre assurance produit accord manteau alveole fer clou trombone cage'.split(' ').map(forme1));
+const SANS_DEFAUT = new Set('comprime bourse cellule courant pile note avocat peche glace piece billet feuille racine tige terre noyau reseau memoire ver interet germe traitement charge champ marche etat son page course information objet bien siege estomac fond lettre assurance produit accord manteau alveole fer clou trombone cage'.split(' ').map(forme1));
 export function dessinDe(mot, contexte = '') { const l = trouver(`${/^\p{Ll}/u.test(mot) ? 'le ' : ''}${mot}`, { contexte }); return l[0]?.dessin || null; }
 
 // ---------- Le lieu d'une phrase ----------
@@ -441,5 +443,5 @@ export const rares = t => PEU_COURANTS(t).filter(m => !trouver(m).length);
 const APPRIS = /^(?:anticorps|globules?|magma|volcans?|vaccins?|microbes?|electrons?|planetes?|graines?|racines?|pollen|germes?|vapeurs?|nuages?|gouttes?|poumons?|estomac|intestins?|respirons?|respirer?|oxygene|carbone|carbonique|galaxies?|gravite|marees?|piston|bulletins?|urne|serveurs?|cables?|inflation|glaciers?|feuilles?|fleurs?|fond(?:ent|ue?s?)|refroidit?)$/;
 export function dure(t) {
   const x = String(t), savants = PEU_COURANTS(x).filter(m => !APPRIS.test(lisse(m))).length; if (/\d/.test(x)) return savants > 1 || x.length > 150; // un nombre se perdrait : on y touche moins
-  return savants > 0 || x.length > 110 || /^(?:ce|cet|cette|ces)\s(?!qui|que|sont)/iu.test(x);
+  return savants > 0 || x.length > 100 || /^(?:ce|cet|cette|ces)\s(?!qui|que|sont)/iu.test(x);
 }

@@ -6,7 +6,7 @@
 //   Chaque fait ajouté est au format de faitsDe (scenario.mjs), avec rang (sa place), etape (celle du gabarit, s'il y en a une), role
 //   ('retenir' : la dernière scène) et reserve (une autre phrase pour la même étape : elle sert à « Une autre version »).
 import { analyser, pronomPerdu } from './metteur.mjs';
-import { trouver, lisse, forme, rares } from './lexique.mjs';
+import { trouver, lisse, forme, rares, dure } from './lexique.mjs';
 import { gabaritDe, soutient, clesDe, etranger } from './gabarits.mjs';
 import { phrases, propre, semblable, majuscule, questionPropre, PAS_UN_FAIT } from './scenario.mjs';
 import { masquer } from '../memoire.mjs';
@@ -15,7 +15,7 @@ import { qualite } from '../reseau.mjs';
 import { signalEnCours, estArret, verifierArret } from '../flux.mjs';
 
 export const SITES = [{ site: 'fr.vikidia.org', nom: 'Vikidia' }, { site: 'fr.wikipedia.org', nom: 'Wikipédia' }];
-export const HISTOIRE_MAX = 8, PHRASE_MAX = 170, DELAI_PAGE_MS = 6000, DELAI_TOTAL_MS = 14_000, TAILLE_MAX = 1_500_000, TEXTE_LU_MAX = 60_000;
+export const HISTOIRE_MAX = 8, PHRASE_MAX = 165, DELAI_PAGE_MS = 6000, DELAI_TOTAL_MS = 14_000, TAILLE_MAX = 1_500_000, TEXTE_LU_MAX = 60_000;
 
 // ---------- Lire une encyclopédie ----------
 async function lireJson(url, finAu) {
@@ -100,9 +100,12 @@ export function phrasesDe(art) {
   }
   return out;
 }
+// Ni la vie des mots, ni les formules, ni un bout de liste sans verbe (« Diminution de la mortalité en période de… », « Bitcoin, la première à… »).
+const JARGON = /par métonymie|abus de langage|étymolog|vient du (?:grec|latin)|issus? du (?:grec|latin)|analogie avec|\bet al\b|=|à \p{Ll} côtés|selon l[’'](?:ADEME|OMS|INSEE)|ci-après|cf\./iu;
+const SANS_VERBE = /^(?:(?!(?:Le|La|Les|Un|Une|Des|Ce|Cette|Ces|Cet|Du|Quand|Lorsque|Si|Dans|En|Pour|Avec|Sans|Chaque|Beaucoup|Plus|Certains|Certaines|Plusieurs|Il|Elle|On|Au|Aux|À|Sur|Sous|Par|Tout|Toute|Tous|Toutes|Deux|Trois|Notre|Nos|Leur|Leurs|Son|Sa|Ses)\s)\p{Lu}\p{Ll}{5,}(?:tion|ment|age|ité|ence|ance|ure) (?:de |d[’']|du |des )|[\p{Lu}][^,]{1,40}, (?:qui|dont|la (?:première|plus)|le (?:premier|plus))(?!\p{L})(?!.*, ))/u;
 // Se comprend-elle toute seule ?
 export function seule(p, remplacee = false) {
-  const nue = p.replace(/^\[([^\]]+)\]/, '$1'); if (nue.length < 25 || nue.length > PHRASE_MAX || !/[.!]$/.test(nue) || !/^[\p{Lu}«]/u.test(nue) || nue.split(' ').length < 5 || PERDUE.test(nue) || PAS_UN_FAIT.test(nue) || /\(\s*\)|…$/.test(nue)) return false;
+  const nue = p.replace(/^\[([^\]]+)\]/, '$1'); if (nue.length < 25 || nue.length > PHRASE_MAX || !/[.!]$/.test(nue) || !/^[\p{Lu}«]/u.test(nue) || nue.split(' ').length < 5 || PERDUE.test(nue) || PAS_UN_FAIT.test(nue) || JARGON.test(nue) || SANS_VERBE.test(nue) || /\(\s*\)|…$/.test(nue)) return false;
   if (!remplacee && (VAGUE.test(nue) && !IMPERSONNEL.test(nue) || SOUS_PRONOM.test(nue))) return false;
   const ce = /^(?:ce|cet|cette|ces)\s+(\p{L}+)/iu.exec(nue); if (ce && !trouver(nue).some(m => m.d <= ce[0].length)) return false; // « Cette phase… » : laquelle ?
   if ((nue.match(/\(/g) || []).length !== (nue.match(/\)/g) || []).length || (nue.match(/[«»]/g) || []).length % 2) return false;
@@ -134,6 +137,8 @@ function parEtapes(gab, candidats, reponse, max) {
   const plus = restes.filter(f => f !== fin?.f && !utilise(f)).slice(0, Math.max(0, place)).map(f => ({ f, texte: f.texte }));
   return [...out.filter(x => !x.reserve), ...plus, ...(fin ? [{ ...fin, role: 'retenir' }] : []), ...out.filter(x => x.reserve)];
 }
+// « À retenir » : le premier fait de la réponse qui s'écoute sans effort, sinon le premier.
+const facile = l => l.find(f => !dure(f.texte)) || l[0];
 // Sans gabarit : les faits de la réponse, puis les phrases de l'article qui disent le mieux ce qui se passe, dans l'ordre de l'article.
 // question : ses mots importants. Une phrase qui n'en contient aucun parle d'autre chose (« Une grille protège la ruche »).
 // trier : le cerveau choisit parmi des phrases numérotées et les range ; il ne rend que des numéros, donc il ne peut rien inventer.
@@ -144,13 +149,13 @@ async function parOrdre(candidats, reponse, max, { question = '', trier = null }
     const pool = []; for (const c of [...candidats].sort((a, b) => b.note - a.note)) if (pool.length < 14 && c.note > 0 && !reponse.concat(pool).some(x => semblable(x.texte, c.texte) || cle(x.texte) === cle(c.texte))) pool.push(c);
     const tous = [...reponse.slice(0, 5).map(f => ({ f, texte: f.texte })), ...pool.sort((a, b) => a.page - b.page || a.place - b.place)], ordre = tous.length > 4 ? await trier(tous.map(x => x.texte.replace(/[[\]]/g, ''))) : null;
     const choisis = [...new Set((Array.isArray(ordre) ? ordre : []).map(Number))].filter(k => Number.isInteger(k) && tous[k]).map(k => tous[k]).slice(0, max); verifierArret();
-    if (choisis.length >= 4) return [...choisis, { ...(reponse[0] ? { f: reponse[0], texte: reponse[0].texte } : choisis[0]), role: 'retenir' }];
+    if (choisis.length >= 4) return [...choisis, { ...(facile(reponse) ? { f: facile(reponse), texte: facile(reponse).texte } : choisis[0]), role: 'retenir' }];
   }
   const l = [], place = Math.max(0, max - Math.min(reponse.length, 4)); // les faits de la réponse restent, quatre au plus dès que l'article en apporte d'autres
   for (const c of [...candidats].sort((a, b) => b.note - a.note)) if (l.length < place && c.note >= 2 && ![...reponse, ...l].some(x => semblable(x.texte, c.texte) || cle(x.texte) === cle(c.texte))) l.push(c);
   if (!l.length) return null;
   l.sort((a, b) => a.page - b.page || a.place - b.place); const def = l.findIndex(c => DEFINITION.test(c.texte)), tete = def >= 0 ? l.splice(def, 1) : [], r = reponse.slice(0, max - l.length - tete.length).map(f => ({ f, texte: f.texte }));
-  return [...tete, ...(tete.length ? [...l.slice(0, 1), ...r, ...l.slice(1)] : [...r, ...l]), ...(reponse[0] ? [{ f: reponse[0], texte: reponse[0].texte, role: 'retenir' }] : [])];
+  return [...tete, ...(tete.length ? [...l.slice(0, 1), ...r, ...l.slice(1)] : [...r, ...l]), ...(reponse[0] ? [{ f: facile(reponse), texte: facile(reponse).texte, role: 'retenir' }] : [])];
 }
 
 const titreCite = url => { try { const t = decodeURIComponent(new URL(url).pathname.replace(/^\/wiki\//, '')).replace(/_/g, ' '); return /[:/]/.test(t) || t.length > 80 ? '' : t; } catch { return ''; } };

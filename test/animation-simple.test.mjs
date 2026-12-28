@@ -44,10 +44,10 @@ test('« qui ne présente aucun danger » et « sans danger » disent la même c
 });
 test('Un seul mot ne fait pas le sujet : la climatisation n’est pas le climat', async () => {
   const { gabaritDe } = await import('../src/animation/gabarits.mjs');
-  for (const [q, f] of [['Comment fonctionne la climatisation ?', ['Un climatiseur prend la chaleur de la pièce et la rejette dehors.', 'Un gaz circule dans l’appareil.']], ['Comment marche le cœur d’un réacteur nucléaire ?', ['Le cœur contient le combustible.', 'L’eau refroidit le cœur.']],
+  for (const [q, f] of [['Comment marche le cœur d’un réacteur nucléaire ?', ['Le cœur contient le combustible.', 'L’eau refroidit le cœur.']],
     ['C’est quoi la loi de Murphy ?', ['La loi de Murphy dit que tout ce qui peut mal tourner tournera mal.', 'Elle vient d’un ingénieur américain.']], ['Comment juger la gravité d’une blessure ?', ['Une blessure profonde saigne beaucoup.', 'Le médecin regarde la plaie.']],
     ['Comment respirent les poissons ?', ['Les poissons respirent avec leurs branchies.', 'L’oxygène passe de l’eau dans le sang.']], ['Comment marche un moteur électrique ?', ['Un aimant tourne quand le courant passe.', 'Le rotor entraîne l’axe.']], ['C’est quoi une étoile de mer ?', ['L’étoile de mer est un animal marin.', 'Elle a cinq bras.']]]) assert.equal(gabaritDe(q, f), null, q);
-  for (const [q, f, id] of [['Comment fonctionne un vaccin contre la grippe ?', ['Le vaccin contient un virus inactivé.', 'Le corps fabrique des anticorps contre lui.'], 'vaccin'], ['Pourquoi le climat change ?', ['La Terre se réchauffe.', 'Les glaciers fondent.'], 'climat'], ['Comment fonctionne un crédit bancaire ?', ['x.', 'y.'], 'credit']]) assert.equal(gabaritDe(q, f)?.id, id, q);
+  for (const [q, f, id] of [['Comment fonctionne la climatisation ?', ['Un climatiseur prend la chaleur de la pièce et la rejette dehors.', 'Un gaz circule dans l’appareil.'], 'froid'], ['Comment fonctionne un vaccin contre la grippe ?', ['Le vaccin contient un virus inactivé.', 'Le corps fabrique des anticorps contre lui.'], 'vaccin'], ['Pourquoi le climat change ?', ['La Terre se réchauffe.', 'Les glaciers fondent.'], 'climat'], ['Comment fonctionne un crédit bancaire ?', ['x.', 'y.'], 'credit']]) assert.equal(gabaritDe(q, f)?.id, id, q);
 });
 test('La phrase simple reste vraie pour ce fait-là : une bactérie n’est pas un virus', () => {
   const q = 'comment une bactérie nous rend malades ?', dit = t => jouer([scene(t)], q)[1];

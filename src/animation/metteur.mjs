@@ -344,7 +344,8 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
     const deja = s.fait && !s.modifie && montres.get(s.fait.texte); if (deja) return { ...reste, ...(dites.get(s.fait.texte) && remplace(s) ? dites.get(s.fait.texte)(s) : {}), tableau: deja }; // « À retenir » redit un fait : la même image
     if (s.fait && gab && !horsSujet(gab, s.fait.texte)) {
       const dite = etapes?.get(s.fait.texte) || ''; // l'étape pour laquelle ce fait a été choisi (faits.mjs)
-      etape = etapeDe(gab, texte, faites, dite) || (s.modifie ? null : etapeDe(gab, nu(s.fait.texte), faites, dite));
+      etape = etapeDe(gab, texte, faites, dite);
+      if (!s.modifie && (!etape || dite && etape.id !== dite.split('+')[0])) { const lue = etapeDe(gab, nu(s.fait.texte), faites, dite); if (lue && (!etape || lue.id === dite.split('+')[0])) etape = lue; } // l'ordre de l'histoire passe avant les mots changés
       if (etape) { faites.add(etape.id); t = tableauSur(habiller(etape.tableau, choses, idDe)); }
     }
     if (!t) { const a = analyser(texte, { contexte }), monde = gab && mondeDe(texte, '') === 'neutre' ? gab.monde : mondeDe(texte, theme); if (s.fait || !vedette.length) t = tableauDe(a, monde, idDe); }
