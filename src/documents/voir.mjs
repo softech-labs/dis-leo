@@ -40,6 +40,7 @@ export async function cerveauLocalQuiVoit() {
 export async function cerveauEnLigneQuiVoit() {
   if (config().ia.fournisseur === 'aucune') return null;
   for (const m of cerveauxEnLigne('general')) {
+    if (m.sansPrive) continue; // FreeLLMAPI ne reçoit jamais une image
     if (NOMS_QUI_VOIENT.test(m.modele)) return m;
     try {
       const r = await fetch(m.url + '/models', { headers: { Authorization: `Bearer ${m.cle}` }, signal: signal(10_000) }); if (!r.ok) continue;

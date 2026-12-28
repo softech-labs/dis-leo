@@ -395,7 +395,7 @@ export async function ecrireAvis(question, d, { pages = [], profil = null, maint
   let ecartee = '';
   const direct = !rediger && await avisDirect(question, d, { pages, noter: x => { ecartee = x; }, maintenant, moi: local && profil ? profilCourt(profil) : '', ou: c.ou, delaiMs });
   rediger ??= (await import('./ia.mjs')).rediger;
-  let brut = direct || null; if (!direct && direct !== '') try { brut = await rediger(consigne, { repli: null, memoire: false, critique: false, flux: true, tache: 'general', ou: c.ou, maxJetons: 420, delaiMs }); } catch (e) { if (estArret(e)) throw e; }
+  let brut = direct || null; if (!direct && direct !== '') try { brut = await rediger(consigne, { repli: null, memoire: false, critique: false, flux: true, tache: 'general', ou: c.ou, maxJetons: 420, delaiMs, publique: !local }); } catch (e) { if (estArret(e)) throw e; }
   verifierArret();
   if (brut) brut = brut.replace(/(\[\d+\])\s*\[\s*n\s*\d+\s*\]/gi, '$1').replace(/\[\s*n\s*(\d+)\s*\]/gi, '[$1]'); // un petit cerveau recopie parfois « [n1] »
   const ms = Date.now() - t1, base = { ou: c.ou, ms, cerveaux: c };

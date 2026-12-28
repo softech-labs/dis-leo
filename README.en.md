@@ -115,6 +115,12 @@ His brain can learn too: approve good answers, and from 25 of them Léo prepares
 
 For developers: `npm run foule -- --personnes 1000` has simulated people ask the real Léo about every feature and writes a report; `npm run entrainer` rebuilds its learned intent sorter from `src/entraineur/phrases.json`.
 
+## Keep coding when Claude hits its limit
+
+Tell Léo "travaille avec Claude", or run `leo coder` in your project folder. Claude Code opens with your own subscription. When it hits its limit, a small team of free AIs takes over with a handover note; when the limit resets, Claude takes the next request. This needs [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT), a separate app that pools free tiers.
+
+Free AIs read the project files online: Léo asks once per project, so say no for client code. The `claude` program runs unmodified; Léo never reads your sign-in and writes nothing to Windows or to Claude Code's settings. As one of Léo's own brains, FreeLLMAPI only gets general questions: never your documents, profile, memory or chat history.
+
 ## For developers
 
 ### Getting started
@@ -180,7 +186,7 @@ Setting `ia.fournisseur` in `config.json` (see [`src/ia.mjs`](src/ia.mjs)):
 
 - **`auto`** (default): Léo looks for a local engine running on your PC: Ollama, LM Studio, Jan or llama.cpp. Free, private, works offline.
 - **Ollama starts by itself** when you open Léo (if installed). A light in the menu shows whether it is on; you can turn this off in Settings.
-- **Online brains** (optional): OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot). You create your own key; it stays in `~/.disleo/cles.json`. If one is exhausted or down, Léo moves to the next. Note: what you ask them is sent to that service.
+- **Online brains** (optional): OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot), FreeLLMAPI. You create your own key; it stays in `~/.disleo/cles.json`. If one is exhausted or down, Léo moves to the next. Note: what you ask them is sent to that service.
 - **`workers-ai`**: Cloudflare's free quota (needs `ia.compte` and the `CLOUDFLARE_API_TOKEN` variable).
 - **`aucune`**: no-AI mode, 0 tokens, rules only.
 

@@ -54,6 +54,7 @@ export function premiereLigne(sortie = '') {
 export function lireEtat(v, t) {
   if (!v.ok) return { connecte: false, detail: 'Claude Code n’est pas installé : npm install -g @anthropic-ai/claude-code' };
   if (t.ok && !PAS_CONNECTE.test(t.sortie)) return { connecte: true, detail: '' };
+  if (/hit your .{0,30}limit|usage limit reached/i.test(t.sortie)) return { connecte: false, detail: 'Claude a atteint sa limite. Pour avancer en attendant, écris à Léo « continue gratuitement ».' };
   if (/credit balance/i.test(t.sortie)) return { connecte: false, detail: 'Crédit épuisé : recharge ou abonne-toi.' };
   if (PAS_CONNECTE.test(t.sortie)) return { connecte: false, detail: 'Pas connecté : dans un terminal, lance claude puis /login, puis clique sur Revérifier.' };
   const refuse = /issue with the selected model \(([^)]{1,60})\)/i.exec(t.sortie);

@@ -2559,7 +2559,7 @@ async function pageParametres(section){const z=$('#parametres');if(!z.childEleme
   w.append(bloc('ia','Cerveaux (IA)','Les IA que Léo utilise pour comprendre et écrire. Il passe à la suivante si l’une est saturée.',
     h3(`Branchés (${branche.length})`,'6px 0'),...(branche.length?branche.map((x,k)=>el('div',{class:'pp-ligne'},el('span',{class:'rang epingle'},String(k+1)),el('div',{class:'txt'},el('b',{},x.nom,k===0?' ':'',k===0?el('span',{class:'badge choix'},'Utilisé en premier'):''),el('small',{},x.local?'Sur ton PC : gratuit et privé':[x.modele,x.prix].filter(Boolean).join(' · '))),k>0?el('button',{onclick:async()=>{await api('reglages',x.local?{priorite:'local'}:{premier:x.id,priorite:'en-ligne'});pageParametres('ia')}},'Mettre en premier'):'')):[el('small',{},'Aucun pour l’instant.')]),
     h3('À brancher'),...d.ia.enLigne.filter(x=>!x.branche).map(x=>el('div',{class:'pp-ligne'},el('div',{class:'txt'},el('b',{},x.nom),el('small',{},x.prix||'')),el('button',{onclick:()=>{mode('discuter');envoyer('branche '+x.id)}},'Brancher'))),
-    el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>mode('equip')},'Comparer les prix'))));
+    el('div',{class:'choix-mini'},el('button',{class:'btn',type:'button',onclick:()=>mode('equip')},'Comparer les prix'),el('button',{class:'btn',type:'button',title:'Claude Code dans un projet ; à sa limite, des IA gratuites prennent la suite',onclick:()=>{mode('discuter');envoyer('Travaille avec Claude')}},'Travailler avec Claude'),el('button',{class:'btn',type:'button',title:'Claude Code avec les IA gratuites de FreeLLMAPI',onclick:()=>{mode('discuter');envoyer('Continue gratuitement')}},'Continuer gratuitement'))));
   // Skills
   const q=el('input',{placeholder:'Rechercher une skill (montage, Excel, devis…)',type:'search'}),liste=el('div',{}),imp=el('input',{placeholder:'Importer : https://github.com/… ou C:\\chemin\\vers\\ma-skill'});
   const chercherSkills=async()=>dessinerSkills(await api('skills'+(q.value?'?q='+encodeURIComponent(q.value):'')));
@@ -3328,7 +3328,7 @@ ILLUS['ext-charger-edge']=ILLUS['ext-charger'].replace('Charger l’extension no
 ILLUS['ext-charger-firefox']=ILLUS['ext-charger'].replace('Charger l’extension non empaquetée','Charger un module temporaire…').replace('…\\DisLeo\\app\\extension','manifest.json');
 ILLUS.compte=ILLUS['openrouter-compte'].replace('openrouter.ai','le site du service').replace('>OpenRouter<','>Ton compte<');
 ILLUS.cle=ILLUS['openrouter-cle'].replace('sk-or-v1-7f3a…c91e','ta-clé-7f3a…c91e');
-function masquer(t){return t.replace(/(nvapi-|sk-or-v1-|sk-|gsk_)[\w-]{8,}/g,(m,p)=>p+'••••'+m.slice(-4)).replace(/\b[a-f0-9]{32}\.[\w]{8,}/gi,m=>m.slice(0,4)+'••••'+m.slice(-4)).replace(/(token=)[\w.-]{6,}/g,'$1••••')}
+function masquer(t){return t.replace(/(freellmapi-|nvapi-|sk-or-v1-|sk-|gsk_)[\w-]{8,}/g,(m,p)=>p+'••••'+m.slice(-4)).replace(/\b[a-f0-9]{32}\.[\w]{8,}/gi,m=>m.slice(0,4)+'••••'+m.slice(-4)).replace(/(token=)[\w.-]{6,}/g,'$1••••')}
 async function collerPressePapiers(type){try{const t=(await navigator.clipboard.readText()).trim();
   if(!t){dire('Ton presse-papiers est vide : retourne copier la clé, puis reclique ici.','question');return}
   envoyer(type==='zapier'&&!/^https?:/.test(t)?t:t);}catch{dire('Ton navigateur ne me laisse pas lire le presse-papiers. Clique dans la zone « Parle à Léo » en bas, fais Ctrl+V puis Entrée.','explique');$('#saisie').focus()}}

@@ -149,7 +149,7 @@ async function cerveaux() {
   const { etatCerveaux } = await import('./ia.mjs');
   const e = await etatCerveaux();
   return [...(e.local ? [{ id: 'cerveau-local', nom: `${e.local.nom} (sur ton PC)`, type: 'cerveau', domaine: '', competences: ['redaction', 'recherche', 'planification', 'donnees'], fait: 'IA locale : gratuite et privée.', ouvert: true, gratuit: true }] : []),
-    ...e.enLigne.filter(x => x.branche).map(x => ({ id: 'cerveau-' + x.id, nom: x.nom.replace(/\s*\(.*\)/, ''), type: 'cerveau', fournisseur: x.id, modele: x.modele, domaine: new URL(x.pageCle).hostname.replace(/^(www|build|platform|console)\./, ''), competences: ['redaction', 'recherche', 'planification', 'donnees', 'code'], fait: `Cerveau branché (${x.modele || 'modèle par défaut'}).`, ouvert: false, gratuit: x.tarif === 'gratuit' ? true : x.tarif === 'essai' ? 'partiel' : false }))];
+    ...e.enLigne.filter(x => x.branche && !x.sansPrive).map(x => ({ id: 'cerveau-' + x.id, nom: x.nom.replace(/\s*\(.*\)/, ''), type: 'cerveau', fournisseur: x.id, modele: x.modele, domaine: new URL(x.pageCle).hostname.replace(/^(www|build|platform|console)\./, ''), competences: ['redaction', 'recherche', 'planification', 'donnees', 'code'], fait: `Cerveau branché (${x.modele || 'modèle par défaut'}).`, ouvert: false, gratuit: x.tarif === 'gratuit' ? true : x.tarif === 'essai' ? 'partiel' : false }))];
 }
 
 // ---------- Postes pour agents gratuits (séance 16) ----------
@@ -162,7 +162,8 @@ export function postes(equipe = [], local = null) {
   return {
     regle: REGLE_POSTES,
     // Un siège par service en ligne gratuit ou en essai ; occupé quand le cerveau est branché ET dans l'équipe.
-    enLigne: EN_LIGNE.filter(f => ['gratuit', 'essai'].includes(f.tarif?.mode)).map(f => {
+    // (pas FreeLLMAPI : une mission peut contenir du privé, et Léo ne lui donne que des questions générales)
+    enLigne: EN_LIGNE.filter(f => !f.sansPrive && ['gratuit', 'essai'].includes(f.tarif?.mode)).map(f => {
       const occupe = dans('cerveau-' + f.id);
       return { id: f.id, nom: f.nom, gratuit: f.tarif.mode === 'gratuit' ? true : 'essai', occupe, agent: occupe ? 'cerveau-' + f.id : null, quota: f.quota, limites: f.limites, pageCle: f.pageCle };
     }),

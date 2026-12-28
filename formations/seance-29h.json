@@ -1,0 +1,29 @@
+{
+  "seance": 29,
+  "date": "2026-12-28",
+  "sujet": "FreeLLMAPI et le relais : Claude d'abord, des IA gratuites à sa limite, puis Claude à nouveau",
+  "formations": [
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Une adresse sur le PC (127.0.0.1) ne veut pas dire « privé » : regarder où le programme envoie ensuite les textes.",
+        "Une passerelle en ligne ne reçoit jamais un document, une donnée personnelle ou la mémoire, même avec un oui donné pour un autre service.",
+        "Vérifier à qui on parle avant d'envoyer une clé : la fiche publique du programme d'abord, la clé ensuite."
+      ],
+      "piege": "Ranger FreeLLMAPI parmi les moteurs du PC parce que son adresse commence par 127.0.0.1.",
+      "exemple": "« moteur configuré : http://127.0.0.1:31415 » → ses modèles disent « freellmapi » : Léo le classe en ligne."
+    },
+    {
+      "agent": "leo-chef",
+      "de": "architecte",
+      "regles": [
+        "Changer d'IA seulement entre deux demandes, jamais au milieu d'une tâche.",
+        "Laisser une note de passage : le but, ce qui est fait, ce qui reste, les fichiers en cours, la demande à faire maintenant.",
+        "Celui qui relit n'est pas de la même famille d'IA que celui qui a écrit."
+      ],
+      "piege": "Reprendre la même conversation avec une autre IA : elle ne la relit pas toujours bien. Une note courte, vérifiée dans les fichiers, est plus sûre.",
+      "exemple": "Claude s'arrête sur « branche le bouton » → l'équipe gratuite lit la note, vérifie Git, puis termine le bouton."
+    }
+  ]
+}
