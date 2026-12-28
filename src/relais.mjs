@@ -5,13 +5,13 @@
 // jamais ton jeton de connexion. Rien n'est écrit dans Windows ni dans les réglages de Claude Code : tout vaut pour cette fenêtre seulement.
 import { spawn, execFile } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, statSync, realpathSync, openSync, readSync, closeSync, fstatSync } from 'node:fs';
-import { join, basename, resolve } from 'node:path';
+import { join, basename, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { lancerSansShell, executerSansShell } from './lancer.mjs';
 import { dossier as dossierLeo, lireJson, ecrireJson } from './store.mjs';
-import { dossierInterdit, estDans } from './garde-fous.mjs';
+import { dossierInterdit } from './garde-fous.mjs';
 import { masquer } from './memoire.mjs';
 import { horsTableau } from './sessions.mjs';
 import * as P from './passerelle.mjs';
@@ -25,18 +25,26 @@ export const heure = t => new Date(t).toLocaleString('fr-FR', { ...(new Date(t).
 // 'oui' : les IA gratuites peuvent lire ce projet. 'jamais' : projet d'un client ou privé. null : pas encore demandé.
 const FICHIER = 'relais.json';
 const vrai = d => { try { d = realpathSync.native(resolve(d)); } catch { d = resolve(d); } return process.platform === 'win32' ? d.toLowerCase() : d; };
+// Chemins déjà passés par vrai() : lecteur réseau, casse de Windows et liens compris.
+const estDans = (base, d) => d === base || d.startsWith(base.endsWith(sep) ? base : base + sep);
+const clients = () => lireJson('projets.json', []).filter(p => p.type === 'client' && p.dossier).map(p => vrai(p.dossier));
+const chezClient = d => clients().some(p => estDans(p, d));
 // Un sous-dossier d'un projet « jamais » reste « jamais » ; un « oui » donné à un grand dossier ne vaut pas pour les projets rangés dedans.
 export function accord(d) {
   const tous = lireJson(FICHIER, {}).projets || {}, ici = vrai(d);
+  if (tous[ici]?.choix === 'oui' && !tous[ici].client && chezClient(ici)) return null; // rangé en « mission client » depuis ton oui : je redemande
   return tous[ici]?.choix || (Object.keys(tous).some(p => tous[p]?.choix === 'jamais' && estDans(p, ici)) ? 'jamais' : null);
 }
-const clients = () => lireJson('projets.json', []).filter(p => p.type === 'client' && p.dossier).map(p => vrai(p.dossier));
 // Les projets privés rangés DANS ce dossier : les IA gratuites pourraient les lire aussi, alors elles n'y vont pas.
 export function privesDedans(d) {
   const tous = lireJson(FICHIER, {}).projets || {}, ici = vrai(d), non = [...Object.keys(tous).filter(p => tous[p]?.choix === 'jamais'), ...clients().filter(p => tous[p]?.choix !== 'oui')];
   return [...new Set(non)].filter(p => p !== ici && estDans(ici, p));
 }
-export function garderAccord(d, choix) { const r = lireJson(FICHIER, {}); ecrireJson(FICHIER, { ...r, projets: { ...r.projets, [vrai(d)]: { choix, quand: new Date().toISOString() } } }); }
+export function garderAccord(d, choix) {
+  const r = lireJson(FICHIER, {}), ici = vrai(d), projets = { ...r.projets };
+  if (choix === 'jamais') for (const p of Object.keys(projets)) if (p !== ici && estDans(ici, p)) delete projets[p]; // un vieux « oui » donné dedans ne tient plus
+  ecrireJson(FICHIER, { ...r, projets: { ...projets, [ici]: { choix, quand: new Date().toISOString(), ...(choix === 'oui' && chezClient(ici) ? { client: true } : {}) } } });
+}
 const limiteConnue = () => { const t = lireJson(FICHIER, {}).retourA; return t > Date.now() ? t : null; };
 const garderLimite = t => ecrireJson(FICHIER, { ...lireJson(FICHIER, {}), retourA: t || null });
 
@@ -85,11 +93,8 @@ export function lireJournal(fichier) {
 }
 const git = (cwd, ...a) => new Promise(ok => { try { executerSansShell('git', ['-c', 'core.quotepath=false', ...a], { cwd, windowsHide: true, timeout: 10_000, maxBuffer: 4e6 }, (e, so) => ok(e ? '' : String(so).trimEnd())); } catch { ok(''); } });
 const bout = (t, n) => (t.length > n ? t.slice(0, n) + ' […]' : t);
-// En plus des clés que Léo connaît déjà : les autres formes de secrets d'un projet, les e-mails et les téléphones.
-export const cacher = t => masquer(String(t || '')
-  .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[clé masquée]').replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '[clé masquée]').replace(/\b(?:sk|pk|rk|whsec)_(?:live_|test_)?\w{10,}/g, '[clé masquée]')
-  .replace(/\b([a-z][a-z\d+.-]*:\/\/[^\s:/@]*):[^\s@/]+@/gi, '$1:[masqué]@').replace(/\b(\w*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|PWD)\w*["']?\s*[:=]\s*)["']?[^\s"',;]{6,}/g, '$1[masqué]'))
-  .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[e-mail masqué]').replace(/(?<![\w.])(?:\+\d{1,3}|0\d)(?:[ .-]?\d{2,3}){3,5}(?![\w.])/g, '[téléphone masqué]');
+// Pour les IA gratuites : clés, mots de passe, e-mails et téléphones cachés. Un texte énorme est coupé avant : la note n'en garde que le début.
+export const cacher = t => P.sansSecrets(masquer(String(t || '').slice(0, 20_000)));
 export const DEMANDE_MAX = 6000, NOTE_MAX = 9400; // Claude Code ne prend que 10 000 caractères d'un crochet
 // → { texte, but, aFaire } : le but et la demande en cours suivent d'un passage à l'autre, même si la séance précédente n'a rien reçu de nouveau.
 export async function noteDePassage({ dossier, journal, de, demande = '', avant = {}, versGratuit = false }) {
@@ -109,7 +114,7 @@ export async function noteDePassage({ dossier, journal, de, demande = '', avant 
 // ---------- Les réglages d'une séance ----------
 const crochet = (signal, d, plus = {}) => ({ ...plus, hooks: [{ type: 'command', command: process.execPath, args: [CROCHET, signal, d], timeout: 10 }] });
 // Ne jamais laisser les IA gratuites lire les secrets d'un projet, ni parler à Léo (il connaît tes documents et ta mémoire).
-const SECRETS = ['.env', '.env.*', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks', 'id_rsa*', 'id_ed25519*', 'credentials.json', '.credentials.json', '.npmrc', '.git-credentials', '.git/config'].map(x => `**/${x}`);
+const SECRETS = ['.env', '.env.*', '*.pem', '*.key', '*.p12', '*.pfx', '*.jks', 'id_rsa*', 'id_ed25519*', 'credentials.json', '.credentials.json', '.npmrc', '.netrc', '.pgpass', '.envrc', '.git-credentials', '.git/config', '*.keystore', 'local.properties', 'serviceAccount*.json'].map(x => `**/${x}`);
 const CHEZ_TOI = ['.ssh/**', '.aws/**', '.disleo/**', '.mandat/**', '.claude/**', '.claude.json', '.codex/**', '.gemini/**'].map(x => `~/${x}`);
 const absolu = d => '/' + `/${d.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, l) => l.toLowerCase())}`.replace(/^\/\/+/, '/') + '/**'; // « //c/Users/… » : un chemin complet, écrit comme Claude Code l'attend
 export const interdits = () => [...[...SECRETS, ...CHEZ_TOI, absolu(dossierLeo())].flatMap(x => [`Read(${x})`, `Edit(${x})`]), 'mcp__leo', 'mcp__dis-leo', 'mcp__mandat'];
@@ -164,7 +169,7 @@ async function question(texte) {
   try { return (await rl.question(texte)).trim(); } catch { return ''; } finally { rl.close(); }
 }
 async function demanderAccord(dossier) {
-  const client = clients().some(p => estDans(p, vrai(dossier)));
+  const client = chezClient(vrai(dossier));
   cadre(`Projet : ${basename(dossier)}`, '', 'Quand Claude atteint sa limite, des IA gratuites peuvent prendre la suite ici.', 'Elles sont en ligne : elles liront les fichiers de ce projet.',
     client ? 'Tu as rangé ce projet comme « mission client » : le code d’un client ne part pas sans son accord.' : 'Le projet d’un client, ou un projet privé ? Réponds non.');
   if (!process.stdin.isTTY) return null;
@@ -198,7 +203,7 @@ function nouvelleSeance() {
   const racine = join(dossierLeo(), 'relais'); mkdirSync(racine, { recursive: true });
   for (const n of readdirSync(racine)) {
     if (!/^[0-9a-f-]{36}$/.test(n)) continue; const f = join(racine, n);
-    try { let pid = 0; try { pid = Number(readFileSync(join(f, 'pid'), 'utf8')); } catch { /* pas encore écrit */ } if (pid ? !vivant(pid) : Date.now() - statSync(f).mtimeMs > 864e5) rmSync(f, { recursive: true }); } catch { /* déjà partie */ }
+    try { let pid = 0; try { pid = Number(readFileSync(join(f, 'pid'), 'utf8')); } catch { /* pas encore écrit */ } const age = Date.now() - statSync(f).mtimeMs; if (pid ? pid === process.pid || !vivant(pid) || age > 14 * 864e5 : age > 864e5) rmSync(f, { recursive: true }); } catch { /* déjà partie */ }
   }
   const d = join(racine, randomUUID()); mkdirSync(d, { mode: 0o700 }); writeFileSync(join(d, 'pid'), String(process.pid)); return d;
 }
@@ -208,12 +213,12 @@ function nouvelleSeance() {
 const versPasserelle = async e => {
   const v = k => String(Object.entries(e || {}).find(([x]) => x.toUpperCase() === k)?.[1] || ''), url = v('ANTHROPIC_BASE_URL'); if (!url) return false;
   let u; try { u = new URL(url); } catch { return false; }
-  return ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && (P.PORTES.includes(Number(u.port)) || /^freellmapi-/.test(v('ANTHROPIC_AUTH_TOKEN') || v('ANTHROPIC_API_KEY')) || await P.estElle(`${u.origin}/v1`));
+  return /^freellmapi-/.test(v('ANTHROPIC_AUTH_TOKEN') || v('ANTHROPIC_API_KEY')) || (['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && (P.PORTES.includes(Number(u.port)) || await P.estElle(`${u.origin}/v1`)));
 };
 export async function envAbonnement(cwd, env = process.env) {
   for (const f of [join(env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json'), join(cwd, '.claude', 'settings.json'), join(cwd, '.claude', 'settings.local.json')]) {
-    let e = null; try { e = JSON.parse(readFileSync(f, 'utf8')).env; } catch { /* pas de réglage */ }
-    if (await versPasserelle(e)) throw new Error(`Claude Code est réglé pour parler aux IA gratuites, pas à ton abonnement. Dans le fichier ${f}, enlève la ligne ANTHROPIC_BASE_URL, puis relance.`);
+    let e = null; try { e = JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')).env; } catch { /* pas de réglage */ }
+    if (await versPasserelle(e)) throw new Error(`Claude Code est réglé pour parler aux IA gratuites, pas à ton abonnement (le bouton « Connecter à FreeLLMAPI » fait ça).\nPour le remettre comme avant : ouvre le fichier ${f}, enlève les lignes qui commencent par "ANTHROPIC_, puis relance.\nEn attendant, « leo coder --gratuit » marche.`);
   }
   if (!await versPasserelle(env)) return env;
   console.log('Cette fenêtre envoyait Claude vers les IA gratuites : j’enlève ce réglage, ici seulement. Claude utilise ton abonnement.');
@@ -243,16 +248,21 @@ const PAS_INSTALLE = 'Claude Code n’est pas installé sur ce PC. Dans Léo, é
 async function relayer({ cwd, d, prete, lancer, tour, force, premiere, abonnement }) {
   const note = join(d, 'passage.md'), poser = (nom, x) => { const f = join(d, nom); writeFileSync(f, typeof x === 'string' ? x : JSON.stringify(x), { mode: 0o600 }); return f; };
   let retourA = force ? null : limiteConnue(), phase = force || retourA ? 'gratuit' : 'claude', modele = [], travail = {}, amorce = premiere ? [premiere] : [], interrompue = null; // interrompue : la séance de Claude à rouvrir si personne ne l'a remplacé
-  const passer = async (s, de, versGratuit, demande) => { travail = await noteDePassage({ dossier: cwd, journal: s.journal, de, demande, avant: travail, versGratuit }); poser('passage.md', travail.texte); amorce = [SUITE]; };
-  if (premiere.length > 3000) { travail = { aFaire: premiere }; poser('passage.md', `# La demande de l’utilisateur\n\n${bout(premiere, NOTE_MAX)}`); amorce = ['Fais la demande écrite dans la note.']; } // trop longue pour une ligne de commande de Windows
+  // Deux notes : celle des IA gratuites cache aussi e-mails, téléphones et secrets du projet. Chaque séance reçoit la sienne, juste avant de commencer.
+  const passer = async (s, de, demande) => {
+    const o = { dossier: cwd, journal: s.journal, de, demande, avant: travail }, [claude, gratuit] = await Promise.all([noteDePassage(o), noteDePassage({ ...o, versGratuit: true })]);
+    travail = { but: claude.but, aFaire: claude.aFaire, notes: { claude: claude.texte, gratuit: gratuit.texte } }; amorce = [SUITE];
+  };
+  const poserNote = () => (travail.notes ? poser('passage.md', travail.notes[phase]) : rmSync(note, { force: true }));
+  if (premiere.length > 3000) { const n = t => `# La demande de l’utilisateur\n\n${bout(t, NOTE_MAX)}`; travail = { aFaire: premiere, notes: { claude: n(premiere), gratuit: n(cacher(premiere)) } }; amorce = ['Fais la demande écrite dans la note.']; } // trop longue pour une ligne de commande de Windows
   const ouvrir = async (args, plus) => { const r = await seance({ commande: 'claude', args: [...args, ...amorce], cwd, d, lancer, ...plus }); if (r.erreur) throw new Error(PAS_INSTALLE); return r; };
   const patienter = async o => { phase = await attendre({ ...o, retourA, force, prete, tour }); if (phase === 'claude') garderLimite(null); };
 
   const tourDeClaude = async () => { // → un code de sortie, ou rien pour continuer
-    const rouvre = interrompue; interrompue = null; const t0 = Date.now(), suite = amorce; if (rouvre) { rmSync(note, { force: true }); amorce = [REPRISE]; }
+    const rouvre = interrompue; interrompue = null; const t0 = Date.now(), suite = amorce; if (rouvre) { rmSync(note, { force: true }); amorce = [REPRISE]; } else poserNote();
     const r = await ouvrir(['--settings', poser('claude.json', reglages('claude', d)), ...modele, ...(rouvre ? ['--resume', rouvre] : [])], { env: abonnement }); amorce = [];
-    if (!r.signal) { if (rouvre && r.code && Date.now() - t0 < 8000) { poser('passage.md', travail.texte); amorce = suite; return; } return r.code; } // séance introuvable : on repart avec la note
-    const s = r.signal; await passer(s, 'Claude', true);
+    if (!r.signal) { if (rouvre && r.code && Date.now() - t0 < 8000) { amorce = suite; return; } return r.code; } // séance introuvable : on repart avec la note
+    const s = r.signal; await passer(s, 'Claude');
     if (/opus limit/i.test(s.message) && !modele.length) { modele = ['--model', 'sonnet']; cadre('Ta limite pour Opus est atteinte, mais pas celle de Claude : je continue avec Sonnet, toujours sur ton abonnement.'); return; }
     modele = []; interrompue = s.session || null;
     let usage = null; try { usage = JSON.parse(readFileSync(join(d, 'usage.json'), 'utf8')); } catch { /* pas d'usage connu */ }
@@ -262,8 +272,8 @@ async function relayer({ cwd, d, prete, lancer, tour, force, premiere, abonnemen
   };
   const tourGratuit = async () => {
     const g = await prete(); if (g.souci) return patienter({ souci: g.texte });
-    cadre('Ce n’est pas Claude qui répond ici : ce sont des IA gratuites, choisies par FreeLLMAPI.', 'Elles lisent ce projet en ligne : ni mot de passe, ni code d’un client.', retourA ? `Claude revient vers ${heure(retourA)} : je lui rends la main à ta demande suivante.` : 'Pour revenir à Claude : ferme cette fenêtre et relance « leo coder ».');
-    poser('seance.json', { retourA });
+    cadre('Ce n’est pas Claude qui répond ici : ce sont des IA gratuites, choisies par FreeLLMAPI.', 'Elles lisent ce projet en ligne : ni mot de passe, ni code d’un client.', `La première réponse peut prendre 3 minutes. Trop lent ? ${P.PLUS_VITE}`, retourA ? `Claude revient vers ${heure(retourA)} : je lui rends la main à ta demande suivante.` : 'Pour revenir à Claude : ferme cette fenêtre et relance « leo coder ».');
+    poserNote(); amorce = amorce.map(cacher); poser('seance.json', { retourA });
     // Tes réglages, ta mémoire et tes connecteurs personnels de Claude Code restent dehors : seulement ceux de ce projet, sans aucun connecteur.
     const r = await ouvrir(['--settings', poser('gratuit.json', reglages('gratuit', d)), '--setting-sources', 'project,local', '--strict-mcp-config', '--permission-mode', 'acceptEdits', '--agents', JSON.stringify(EQUIPE), '--append-system-prompt', CHEF], {
       env: P.envClaude({ ...g, equipe: P.choisirEquipe(g.ias) }),
@@ -271,8 +281,8 @@ async function relayer({ cwd, d, prete, lancer, tour, force, premiere, abonnemen
       garder: async s => s.type === 'retour' || ['rate_limit', 'billing_error'].includes(s.erreur) || !!(await prete()).souci }); amorce = []; interrompue = null;
     if (!r.signal) return r.code;
     const s = r.signal;
-    if (s.type === 'retour') { await passer(s, 'l’équipe gratuite', false, s.demande); garderLimite(null); retourA = null; phase = 'claude'; cadre('Claude est de retour. Je lui passe ta demande et la note de passage.'); return; }
-    await passer(s, 'l’équipe gratuite', false);
+    if (s.type === 'retour') { await passer(s, 'l’équipe gratuite', s.demande); garderLimite(null); retourA = null; phase = 'claude'; cadre('Claude est de retour. Je lui passe ta demande et la note de passage.'); return; }
+    await passer(s, 'l’équipe gratuite');
     const etat = await prete(); return patienter(etat.souci ? { souci: etat.texte } : { souci: 'toutes tes offres gratuites sont épuisées pour le moment.', epuise: true });
   };
   for (;;) {

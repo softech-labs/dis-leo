@@ -40,15 +40,26 @@ export async function catalogue(url, cle, attente = 10_000) {
   const fenetre = Number(tous.find(m => m.id === 'auto')?.context_window) || 0;
   return { ids: tous.map(m => m.id).filter(Boolean), ias: tous.filter(m => m.id && !AIGUILLAGE.test(m.id) && m.available !== false), fenetre };
 }
-// Un vrai essai, une petite question : { ok, qui } (« groq », d'après l'en-tête que FreeLLMAPI ajoute à chaque réponse).
+// Les formes de secrets d'un projet (en plus de celles que memoire.masquer connaît), les e-mails et les téléphones. Chaque motif est borné :
+// un long texte collé ne doit pas bloquer Léo.
+export const sansSecrets = t => String(t || '')
+  .replace(/-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]{0,40}PRIVATE KEY-----|$)/g, '[clé masquée]').replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, '[clé masquée]')
+  .replace(/\b(?:(?:sk|pk|rk|whsec)_(?:live_|test_)?\w{10,}|glpat-[\w-]{10,}|npm_\w{20,}|SG\.[\w.-]{20,}|hooks\.slack\.com\/services\/[\w/]+)/g, '[clé masquée]')
+  .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{8,}/gi, '$1 [masqué]').replace(/\b([a-z][a-z\d+.-]{0,20}:\/\/)[^\s:/@"'<>]{0,100}:[^\s"'<>]{1,200}@/gi, '$1[masqué]@')
+  .replace(/((?:key|token|secret|password|passwd|pwd|mot de passe)\w{0,30}["']?[ \t]{0,3}[:=][ \t]{0,3})(?:"[^"\n]{4,300}"|'[^'\n]{4,300}'|[^\s"'`]{6,300})/gi, '$1[masqué]')
+  .replace(/(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,10}/g, '[e-mail masqué]').replace(/(?<![\w.])(?:(?:\+\d{1,3}|0\d)(?:[ .-]?\d{2,3}){3,5}|[62](?:[ .-]?\d){8})(?![\w.])/g, '[téléphone masqué]');
+
+// Un vrai essai, une petite question : { ok, qui, lent } (« groq », d'après l'en-tête que FreeLLMAPI ajoute à chaque réponse).
 export async function essayer(url, cle, attente = 45_000) {
   try {
     const r = await fetch(`${url}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cle}` }, signal: AbortSignal.timeout(attente), redirect: 'error',
-      body: JSON.stringify({ model: 'auto', messages: [{ role: 'user', content: 'Réponds juste : ok' }], max_tokens: 200 }) });
+      body: JSON.stringify({ model: 'auto:fast', messages: [{ role: 'user', content: 'Réponds juste : ok' }], max_tokens: 200 }) });
     const qui = String(r.headers.get('x-routed-via') || '').split('/')[0].replace(/[^\w .-]/g, '').slice(0, 40);
     return { ok: r.ok && !!(await r.json())?.choices?.[0]?.message, qui };
-  } catch { return { ok: false, qui: '' }; }
+  } catch (e) { return { ok: false, qui: '', lent: e?.name === 'TimeoutError' }; }
 }
+// Elle essaie ses IA l'une après l'autre, et peut attendre 3 minutes celle qui ne répond pas avant de passer à la suivante.
+export const ATTENTE_MS = 240_000, PLUS_VITE = 'Dans FreeLLMAPI, page « Modèles », « Stratégie de routage », choisis « Le plus rapide ».';
 export const VIDE = 'FreeLLMAPI est ouvert et ta clé est bonne, mais aucune IA n’est encore branchée dedans. Dans l’application, page « Clés », ajoute au moins une clé gratuite (Groq est la plus rapide à créer), puis recolle la clé de FreeLLMAPI ici.';
 
 // Prête à servir : { url, cle, ias, fenetre }, ou { souci: 'cle' | 'fermee' | 'vide' | 'refus', texte }.

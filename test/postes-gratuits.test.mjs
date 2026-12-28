@@ -121,7 +121,7 @@ test('destinationsEnLigne et etatCerveaux : services branchés et leur tarif', a
 test('postes : sièges gratuits en ligne, IA locales et agents web gratuits', async () => {
   const v = await Ag.vue(), p = v.postes;
   assert.equal(p.regle, 'Ces postes ne reçoivent que des tâches neutres : rien de personnel ne part sans ton oui.');
-  assert.deepEqual(p.enLigne.map(x => x.id), ['openrouter', 'nvidia', 'groq', 'qwen', 'freellmapi']);
+  assert.deepEqual(p.enLigne.map(x => x.id), ['openrouter', 'nvidia', 'groq', 'qwen']);
   const groq = p.enLigne.find(x => x.id === 'groq'), or = p.enLigne.find(x => x.id === 'openrouter'), qwen = p.enLigne.find(x => x.id === 'qwen');
   assert.deepEqual({ gratuit: groq.gratuit, occupe: groq.occupe, agent: groq.agent }, { gratuit: true, occupe: true, agent: 'cerveau-groq' });
   assert.deepEqual({ occupe: or.occupe, agent: or.agent }, { occupe: false, agent: null });

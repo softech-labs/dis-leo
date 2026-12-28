@@ -120,8 +120,9 @@ export async function reflechir(entree, { rediger, chercher, verifier = verifier
   const ids = new Set((Array.isArray(entree.actions) ? entree.actions : []).map(a => a.id));
   const peutAgir = ids.size > 0 && !web;
   // Actualité : pas d'auto-relecture (elle doublait le temps ; les liens et renvois sont de toute façon revérifiés après).
-  // Pour FreeLLMAPI (en ligne, jamais rien de privé) : la même question, sans ton profil, tes décisions ni la discussion.
-  const publique = plus => consigne({ message: entree.message, guide: entree.guide, mode: entree.mode, actualite: entree.actualite, web, webVerifie: sources.length > 0, peutChercher: false, ...plus });
+  // Pour FreeLLMAPI (en ligne, jamais rien de privé) : la même question, sans ton profil, tes décisions, tes savoir-faire ni la discussion.
+  // Un long message est peut-être un texte collé (contrat, mail d'un client) : il n'y va pas.
+  const publique = plus => entree.message.length <= 1500 && consigne({ message: entree.message, mode: entree.mode, actualite: entree.actualite, web, webVerifie: sources.length > 0, peutChercher: false, ...plus });
   let brut = await rediger(consigne({ ...entree, decisions, web, webVerifie: sources.length > 0, peutChercher: !!chercher, actions: peutAgir ? entree.actions : null }),
     { publique: publique({ peutChercher: !!chercher }), ...(peutAgir ? { critique: !!entree.critiqueRouteur } : entree.actualite ? { critique: false } : {}) });
   if (!brut) return null;

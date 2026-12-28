@@ -28,7 +28,7 @@ test('coller sa clé : reconnue toute seule, vérifiée, essayée, gardée avec 
   assert.equal(ia.deviner(CLE).id, 'freellmapi');
   ecrire('cles.json', { freellmapi: { url: libre.url } }); // l'adresse trouvée avant (un autre port que d'habitude)
   const r = await ia.enregistrerCle(CLE, 'openrouter'); // même pendant le guide d'un autre service, elle ne part pas chez lui
-  assert.equal(r.fournisseur.id, 'freellmapi'); assert.equal(r.modele, 'auto'); assert.match(r.message, /marche \(c’est groq/); assert.match(r.message, /5 IA gratuites/); assert.match(r.message, /jamais pour tes documents/);
+  assert.equal(r.fournisseur.id, 'freellmapi'); assert.equal(r.modele, 'auto:fast'); assert.match(r.message, /marche \(c’est groq/); assert.match(r.message, /5 IA gratuites/); assert.match(r.message, /jamais pour tes documents/);
   assert.equal(lire('cles.json').freellmapi.url, libre.url); assert.ok(!r.message.includes(CLE));
 });
 test('des messages simples quand ça coince', async () => {
@@ -53,7 +53,7 @@ test('une question ordinaire passe ; la mémoire et les leçons n’y vont jamai
 });
 test('rien de personnel : e-mail, téléphone, adresse, chemin, santé, argent, nom', async () => {
   brancher(); vider();
-  for (const t of ['Écris à jean.dupont@gmail.com', 'Appelle le +237 677 12 34 56', 'Livre au 12 rue de la Paix', 'Range C:\\Users\\Paul\\Documents', 'Mon diabète me fatigue', 'Je m’appelle Paul Mbarga, écris une lettre', 'Texte confidentiel : le plan']) assert.equal(await ia.rediger(t, { repli: 'rien', publique: true }), 'rien', t);
+  for (const t of ['Écris à jean.dupont@gmail.com', 'Appelle le +237 677 12 34 56', 'Livre au 12 rue de la Paix', 'Range C:\\Users\\Paul\\Documents', 'Mon diabète me fatigue', 'Je m’appelle Paul Mbarga, écris une lettre', 'Texte confidentiel : le plan', 'Corrige api_key=abcd1234efgh']) assert.equal(await ia.rediger(t, { repli: 'rien', publique: true }), 'rien', t);
   assert.equal(envoyes().length, 0);
 });
 test('document, image, mission : même avec ton oui pour les services en ligne, FreeLLMAPI n’est pas dans la liste', async () => {
@@ -78,7 +78,16 @@ test('Ollama d’abord : FreeLLMAPI est ajoutée en dernier', async () => {
 test('discussion libre : la question part, jamais ton profil, tes décisions ni ce qui a été dit avant', async () => {
   brancher(); vider(); conf({ priorite: 'en-ligne' }); const Rf = await import('../src/reflexion.mjs');
   const r = await Rf.repondreLibre({ message: 'Explique le mot photosynthèse', moi: 'Projet secret ALPHA', decisions: [{ id: 'd1', titre: 'Mail sur le licenciement BETA', module: 'mail' }], recents: ['GAMMA'], mode: null, guide: '', chercher: async () => [], actualitePermise: false }); assert.match(r.texte, /Réponse gratuite/);
-  const tout = JSON.stringify(libre.recus); assert.ok(tout.includes('photosynthèse')); for (const x of ['ALPHA', 'BETA', 'GAMMA']) assert.ok(!tout.includes(x), x); conf({});
+  vider.fait = JSON.stringify(libre.recus); vider(); await Rf.repondreLibre({ message: 'Résume ce texte : ' + 'le client doit payer. '.repeat(90), moi: '', decisions: [], mode: null, guide: '', chercher: async () => [], actualitePermise: false }); assert.equal(envoyes().length, 0, 'un long texte collé reste ici');
+  const tout = vider.fait; assert.ok(tout.includes('photosynthèse')); for (const x of ['ALPHA', 'BETA', 'GAMMA']) assert.ok(!tout.includes(x), x); conf({});
+});
+test('une première réponse très lente : Léo attend jusqu’à 4 minutes et le dit ; à l’essai de la clé, il explique comment aller plus vite', async () => {
+  assert.ok(P.ATTENTE_MS >= 200_000, 'une IA muette bloque FreeLLMAPI 3 minutes avant la suivante'); assert.match(P.PLUS_VITE, /Le plus rapide/);
+  const lente = await fausse({ repondre: () => new Promise(ok => setTimeout(() => ok('ok'), 400).unref()) }); assert.deepEqual(await P.essayer(lente.url, CLE, 80), { ok: false, qui: '', lent: true });
+  assert.equal((await P.essayer(lente.url, CLE)).ok, true); assert.equal(lente.recus.at(-1).modele, 'auto:fast'); await lente.fermer();
+});
+test('elle n’est pas dans l’équipe des missions, qui peuvent contenir du privé', async () => {
+  brancher(); const Ag = await import('../src/agents.mjs'); assert.ok(!JSON.stringify((await Ag.vue()).equipe).includes('cerveau-freellmapi'));
 });
 test('un autre programme a pris sa porte : ni la clé ni la question ne partent', async () => {
   const autre = await fausse({ role: 'autre' }); ecrire('cles.json', { freellmapi: { cle: CLE, url: autre.url, modele: 'auto' } });

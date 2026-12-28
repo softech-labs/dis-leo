@@ -71,7 +71,7 @@ export const EN_LIGNE = [
     tarif: { mode: 'gratuit' }, passerelle: true, sansPrive: true,
     forces: 'réunit beaucoup d’IA gratuites, et fait aussi marcher Claude Code sans payer', limites: 'une application à installer sur ton PC ; tes textes partent en ligne chez plusieurs services, alors je ne lui donne jamais tes documents',
     url: `http://127.0.0.1:${Passerelle.PORTES[0]}/v1`, site: Passerelle.MAGASIN, pageCle: 'https://freellmapi.co', prefixe: /^freellmapi-/, exemple: 'freellmapi-…',
-    choisir: ids => (ids.includes('auto') ? { general: 'auto', code: 'auto', ecriture: 'auto' } : {}) },
+    choisir: ids => (ids.includes('auto') ? { general: 'auto:fast', code: 'auto', ecriture: 'auto:fast' } : {}) },
 ];
 // L'adresse où parler à un service. Seule FreeLLMAPI peut changer de porte ; elle reste toujours sur ce PC.
 export const adresseDe = (f, c = cles()) => (f.passerelle && estLocale(c[f.id]?.url) ? c[f.id].url : f.url);
@@ -269,7 +269,7 @@ export async function enregistrerCle(cle, id) {
     modeles = f.choisir(c.ids);
     if (!modeles.general) throw new Error('Cette version de FreeLLMAPI est trop ancienne : mets l’application à jour, puis recolle la clé.');
     const e = await Passerelle.essayer(url, cle);
-    message = `${e.ok ? `FreeLLMAPI marche${e.qui ? ` (c’est ${e.qui} qui a répondu)` : ''}` : 'Ta clé FreeLLMAPI est bonne et je l’ai gardée, mais aucune de ses IA n’a répondu à mon essai : regarde sa page « Clés »'}. J’y vois ${c.ias.length} IA gratuite${c.ias.length > 1 ? 's' : ''}. Ta clé reste sur ton PC.\n\nJe m’en sers en dernier, après tes autres cerveaux, et jamais pour tes documents. Pour coder : « travaille avec Claude ». Quand Claude atteint sa limite, ces IA prennent le relais.`;
+    message = `${e.ok ? `FreeLLMAPI marche${e.qui ? ` (c’est ${e.qui} qui a répondu)` : ''}` : e.lent ? `Ta clé FreeLLMAPI est bonne et je l’ai gardée, mais sa première réponse est très lente. ${Passerelle.PLUS_VITE.slice(0, -1)}` : 'Ta clé FreeLLMAPI est bonne et je l’ai gardée, mais aucune de ses IA n’a répondu à mon essai : regarde sa page « Clés »'}. J’y vois ${c.ias.length} IA gratuite${c.ias.length > 1 ? 's' : ''}. Ta clé reste sur ton PC.\n\nJe m’en sers en dernier, après tes autres cerveaux, et jamais pour tes documents. Pour coder : « travaille avec Claude ». Quand Claude atteint sa limite, ces IA prennent le relais.`;
   } else if (f.fixe) {
     // On essaie chaque modèle gratuit ; le corps de l'erreur dit la vraie raison (Z.ai répond 429 pour tout).
     let dernier = null, modeleOk = null, cleValide = false;
@@ -374,7 +374,7 @@ export async function cerveau(tache) {
 export async function etatCerveaux() {
   const c = cles();
   const l = await moteurLocal();
-  return { local: l && !l.enLigne ? l : null, enLigne: EN_LIGNE.map(f => ({ id: f.id, nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
+  return { local: l && !l.enLigne ? l : null, enLigne: EN_LIGNE.map(f => ({ id: f.id, ...(f.sansPrive ? { sansPrive: true } : {}), nom: f.nom, prix: f.prix, tarif: f.tarif?.mode, pageCle: f.pageCle, branche: !!c[f.id], modele: c[f.id]?.modele, priorite: c[f.id]?.priorite ?? 99 })).sort((a, b) => a.priorite - b.priorite) };
 }
 
 // Une adresse « sur ton PC » : 127.0.0.1, localhost ou [::1]. Toute autre adresse est un service en ligne.
@@ -543,7 +543,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
   const accepte = async m => {
     if (!m.sansPrive) return true;
     if (!pourTous || Date.now() - passerelleFermee < 60_000) return false;
-    try { const P = await import('./donnees-perso.mjs'); await P.preparer(); sansRien ??= !P.detecter(pourTous).length; } catch { sansRien = false; }
+    try { const P = await import('./donnees-perso.mjs'); await P.preparer(); sansRien ??= !P.detecter(pourTous).length && Passerelle.sansSecrets(pourTous) === pourTous; } catch { sansRien = false; }
     if (!sansRien) return false;
     // Est-ce bien elle, là, maintenant ? Un autre programme a pu prendre sa porte : il n'aurait ni la clé ni la question.
     const ici = m.passerelle ? await Passerelle.trouver() : await Passerelle.estElle(m.url) ? m.url : null;
@@ -573,8 +573,8 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
           let r;
           if (fil) {
             fil.passe(); // un nouvel essai : ce qu'un cerveau précédent avait commencé à écrire est effacé
-            fil.etape('cerveau', 'J’écris la réponse…');
-            r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t), ...(limite ? { delais: { premier: reste, silence: Math.min(reste, FLUX_SILENCE_MS), total: reste } } : {}) });
+            fil.etape('cerveau', m.sansPrive ? 'Je demande aux IA gratuites : ça peut prendre 3 minutes…' : 'J’écris la réponse…');
+            r = await appelerFlux(m, consigneM, { signal: fil.signal, surMorceau: t => fil.morceau(t), ...(limite ? { delais: { premier: reste, silence: Math.min(reste, FLUX_SILENCE_MS), total: reste } } : m.sansPrive ? { delais: { premier: Passerelle.ATTENTE_MS } } : {}) });
             fil.finPasse();
             if (!r.ok && limite && Date.now() >= limite - 500) { fil.effacer(); return repli; } // temps écoulé : ce qui était commencé est effacé
             if (!r.ok && r.coupe) {
@@ -585,7 +585,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
               const t2 = r2.ok ? String((await r2.json().catch(() => ({})))?.choices?.[0]?.message?.content || '') : '';
               if (sansPensee(t2).trim()) { fil.effacer(); fil.toutDunCoup(t2); r = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: t2 } }] }) }; }
             }
-          } else r = await appeler(m, consigneM, { signal: signalPour(limite ? reste : undefined) || (limite ? AbortSignal.timeout(reste) : undefined) });
+          } else r = await appeler(m, consigneM, { signal: signalPour(limite ? reste : m.sansPrive ? Passerelle.ATTENTE_MS : undefined) || (limite || m.sansPrive ? AbortSignal.timeout(limite ? reste : Passerelle.ATTENTE_MS) : undefined) });
           if (r.ok) {
             const t = sansPensee((await r.json()).choices?.[0]?.message?.content).trim();
             if (!t) continue;

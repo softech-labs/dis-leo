@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { fausse, CLE } from './aide-passerelle.mjs';
 import { poser } from './aide-faux-claude.mjs';
+import { dansLeTemps } from './aide-vitesse.mjs';
 
 const T = realpathSync(mkdtempSync(join(tmpdir(), 'leo-relais-')));
 process.env.DISLEO_DIR = join(T, 'etat-test'); process.env.MANDAT_RESEAU = 'hors-ligne'; mkdirSync(process.env.DISLEO_DIR);
@@ -171,10 +172,18 @@ test('les tâches de Claude Code, nouvelle forme, et les secrets d’un projet',
   writeFileSync(j, [{ type: 'user', message: { content: 'Écris à paul@exemple.com' } }, outil('TaskCreate', { subject: 'Dessiner' }), outil('TaskCreate', { subject: 'Coder' }), outil('TaskUpdate', { taskId: '1', status: 'completed' })].map(x => JSON.stringify(x)).join('\n'));
   const o = { dossier: T, journal: j, de: 'Claude' }, n = (await R.noteDePassage({ ...o, versGratuit: true })).texte; assert.match(n, /## Ce qui reste\n- Coder/); assert.match(n, /## Déjà fait\n- Dessiner/);
   assert.ok(!n.includes('paul@') && (await R.noteDePassage(o)).texte.includes('paul@'), 'l’adresse reste pour Claude, pas pour les IA gratuites');
-  const faux = { a: 'API_KEY=abcd' + '1234efgh', b: 'postgres://u:motdepasse' + '99@h/db', c: 'eyJhbGciOiJI' + 'UzI1.eyJzdWIiOiIx' + 'MjM0.abcDEF', d: 'sk_live_' + 'abcdefghijkl12', e: '-----BEGIN PRIVATE ' + 'KEY-----\nMIIabc', f: 'FIREBASE_TOKEN=1//' + '0abcdefgh', g: '+237 677 12 34 56' };
+  const faux = { a: 'API_KEY=abcd' + '1234efgh', b: 'postgres://u:motdepasse' + '99@h/db', c: 'eyJhbGciOiJI' + 'UzI1.eyJzdWIiOiIx' + 'MjM0.abcDEF', d: 'sk_live_' + 'abcdefghijkl12', e: '-----BEGIN PRIVATE ' + 'KEY-----\nMIIabc', f: 'FIREBASE_TOKEN=1//' + '0abcdefgh', g: '+237 677 12 34 56', h: '699123' + '456', i: 'api_key=soleil' + '2024', j: 'Authorization: Bearer abcd' + 'efgh1234', k: 'DB_PASSWORD="mon chat ' + 'est noir"', l: 'postgres://u:p@ss-w0' + 'rd99@h', m: 'glpat-abcdefgh' + 'ijkl' };
   for (const [k, v] of Object.entries(faux)) assert.ok(!R.cacher(`Voici ${v}`).includes(v.slice(-6)), k);
   assert.equal(R.cacher('Le 28/12/2026, 1024 x 768, port 31415, token suivant'), 'Le 28/12/2026, 1024 x 768, port 31415, token suivant');
 });
+test('gratuit, puis gratuit encore : la deuxième note reste masquée ; Claude, lui, reçoit tout', async () => {
+  const journal = join(T, 'secret.jsonl'); writeFileSync(journal, JSON.stringify({ type: 'user', message: { content: 'Écris à paul@exemple.com, DATABASE_PASSWORD=' + 'Soleil2024' } })); let tour = 0; const notes = [];
+  const g = { url: libre.url, cle: CLE, ias: [], fenetre: 0 }, prete = async () => (++tour > 1 ? { ...g, saut: 16 * 60_000 } : g), limite = { signal: { journal }, lire: x => notes.push(x) };
+  const r = await surPlace([limite, limite, { ...limite, signal: undefined }], { prete }); assert.equal(r.vus.length, 3); assert.equal(notes[0], '');
+  for (const n of notes.slice(1)) assert.ok(n.includes('À faire maintenant') && !n.includes('paul@') && !n.includes('Soleil'), n);
+  tour = 0; const c = await surPlace([{ signal: { journal, message: 'You\'ve hit your Opus limit' } }, { lire: x => notes.push(x) }], { prete }); assert.equal(c.vus.length, 2); assert.ok(notes.at(-1).includes('paul@'));
+});
+test('un très long mot collé ne bloque pas le masquage', () => dansLeTemps(300, () => { for (const x of ['a', 'a.', 'KEY', 'x@', '6', '//:']) R.cacher(x.repeat(100_000)); }));
 test('un seul sous-agent en panne ne ferme pas la séance, et ne bloque pas le retour', async () => {
   const r = await relais([{ agent: true, agentEnPanne: true }], { options: ['--gratuit'] }); assert.equal(r.vus.length, 1); assert.equal(r.code, 0, r.sortie); assert.doesNotMatch(r.sortie, /épuisées/);
 });
@@ -188,7 +197,7 @@ async function surPlace(etapes, { prete, accord = 'oui' }) {
   const vrai = Date.now; let saut = 0; Date.now = () => vrai() + saut;
   const lancer = (cmd, args) => {
     const p = Object.assign(new EventEmitter(), { pid: 0, exitCode: null, signalCode: null, kill() { this.exitCode = 0; this.emit('exit', 0); return true; } }), e = etapes[vus.push(args) - 1] || {};
-    setImmediate(() => { if (e.absent) return p.emit('error', new Error('ENOENT')); if (!e.signal) return p.emit('exit', e.code || 0); const d = join(args[args.indexOf('--settings') + 1], '..'); writeFileSync(join(d, 'signal.json'), JSON.stringify({ type: 'limite', erreur: 'rate_limit', message: 'You\'ve hit your session limit', ...e.signal })); saut += e.saut || 0; p.exitCode = 0; p.emit('exit', 0); }); return p;
+    setImmediate(() => { const dir = args.includes('--settings') && join(args[args.indexOf('--settings') + 1], '..'); e.lire?.(existsSync(join(dir, 'passage.md')) ? readFileSync(join(dir, 'passage.md'), 'utf8') : ''); if (e.absent) return p.emit('error', new Error('ENOENT')); if (!e.signal) return p.emit('exit', e.code || 0); const d = join(args[args.indexOf('--settings') + 1], '..'); writeFileSync(join(d, 'signal.json'), JSON.stringify({ type: 'limite', erreur: 'rate_limit', message: 'You\'ve hit your session limit', ...e.signal })); saut += e.saut || 0; p.exitCode = 0; p.emit('exit', 0); }); return p;
   };
   try { return { code: await R.coder([], { cwd: projet, lancer, prete: async () => { const g = await prete(); saut += g.saut || 0; return g; }, tour: 250 }), vus }; } finally { Date.now = vrai; R.garderAccord(projet, null); }
 }
@@ -204,11 +213,14 @@ test('la première demande passe aussi dans un projet « jamais » ; Claude abse
 test('une fenêtre encore réglée pour FreeLLMAPI : Claude garde quand même ton abonnement', async () => {
   const env = { ANTHROPIC_BASE_URL: libre.adresse, ANTHROPIC_AUTH_TOKEN: CLE };
   for (const accord of ['jamais', 'oui']) { const r = await relais([{}], { accord, env }); assert.ok(!gratuit(r.vus[0]) && !JSON.stringify(r.vus[0].env).includes(CLE), accord); assert.equal(r.vus[0].env.CLAUDE_CODE_OAUTH_TOKEN, 'jeton-perso'); assert.match(r.sortie, /j’enlève ce réglage/); }
-  const p = join(T, 'regle'); mkdirSync(join(p, '.claude'), { recursive: true }); writeFileSync(join(p, '.claude', 'settings.json'), JSON.stringify({ env })); await assert.rejects(R.envAbonnement(p, {}), /enlève la ligne ANTHROPIC_BASE_URL/);
+  const p = join(T, 'regle'); mkdirSync(join(p, '.claude'), { recursive: true }); writeFileSync(join(p, '.claude', 'settings.json'), JSON.stringify({ env })); await assert.rejects(R.envAbonnement(p, {}), /Connecter à FreeLLMAPI.*\n.*enlève les lignes/);
+  writeFileSync(join(p, '.claude', 'settings.json'), '\uFEFF' + JSON.stringify({ env: { ...env, ANTHROPIC_BASE_URL: 'http://192.168.1.9:3001' } })); await assert.rejects(R.envAbonnement(p, {}), /Connecter à FreeLLMAPI/, 'fichier écrit par PowerShell, autre adresse');
   const entreprise = { ANTHROPIC_BASE_URL: 'https://claude.exemple.com' }; assert.equal(await R.envAbonnement(T, entreprise), entreprise, 'la passerelle d’une entreprise n’est pas touchée');
 });
 test('dossiers emboîtés : « jamais » protège ses sous-dossiers, et un « oui » donné au-dessus ne passe pas par-dessus', () => {
   const base = join(T, 'tout'), client = join(base, 'client'), dedans = join(client, 'src'); mkdirSync(dedans, { recursive: true });
   R.garderAccord(base, 'oui'); assert.equal(R.accord(client), null, 'il faut redemander'); assert.deepEqual(R.privesDedans(base), []);
   R.garderAccord(client, 'jamais'); assert.equal(R.accord(dedans), 'jamais'); assert.equal(R.privesDedans(base).length, 1); assert.deepEqual(R.privesDedans(dedans), []);
+  R.garderAccord(dedans, 'oui'); assert.equal(R.accord(dedans), 'oui'); R.garderAccord(client, 'jamais'); assert.equal(R.accord(dedans), 'jamais', 'le dernier « jamais » gagne');
+  const p2 = join(base, 'autre'); mkdirSync(p2); R.garderAccord(p2, 'oui'); const f = join(process.env.DISLEO_DIR, 'projets.json'), avant = readFileSync(f, 'utf8'); writeFileSync(f, JSON.stringify([{ nom: 'x', type: 'client', dossier: p2 }])); assert.equal(R.accord(p2), null, 'devenu « mission client » : je redemande'); writeFileSync(f, avant);
 });
