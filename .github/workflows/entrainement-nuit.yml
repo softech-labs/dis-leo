@@ -41,7 +41,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Mille personnes, l'examen, les rappels et la lecture des papiers
+      - name: Mille personnes, l'examen, les rappels, les services à brancher, la lecture des papiers et le contrôle avec un faux cerveau
         run: |
           mkdir r; rates=0; travaux=()
           node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}1" --silencieux --resultat r/foule.sans.0.json & travaux+=($!)
@@ -50,6 +50,9 @@ jobs:
           node eval/foule/foule.mjs --ecrites eval/foule/questions-neuves.json --silencieux --resultat r/examen.sans.1.json & travaux+=($!)
           node eval/rappels/rappels.mjs --resultat r/rappels.sans.0.json & travaux+=($!)
           node eval/gardes/gardes.mjs --resultat r/gardes.sans.0.json & travaux+=($!)
+          node eval/brancher/brancher.mjs --personnes 300 --graine "$GRAINE" --resultat r/brancher.sans.0.json & travaux+=($!)
+          node eval/pareil/pareil.mjs --part 0/2 --resultat r/pareil.sans.0.json & travaux+=($!)
+          node eval/pareil/pareil.mjs --part 1/2 --resultat r/pareil.sans.1.json & travaux+=($!)
           node eval/documents/documents.mjs --nombre 60 --graine "$GRAINE" --resultat r/documents.sans.0.json & travaux+=($!)
           for t in "${travaux[@]}"; do wait "$t" || rates=$((rates + 1)); done
           if [ "$rates" -gt 0 ]; then echo "::error::$rates essai(s) arrêté(s) avant la fin : le rapport ne montre que les autres."; exit 1; fi
@@ -72,6 +75,7 @@ jobs:
           - { cerveau: 'qwen3:4b', quoi: foule, part: 0 }
           - { cerveau: 'qwen3:4b', quoi: foule, part: 1 }
           - { cerveau: 'qwen3:4b', quoi: documents, part: 0 }
+          - { cerveau: 'qwen3:4b', quoi: brancher, part: 0 }
           - { cerveau: 'qwen3:4b-instruct', quoi: foule, part: 0 }
           - { cerveau: 'qwen3:4b-instruct', quoi: documents, part: 0 }
     runs-on: windows-latest
@@ -99,7 +103,7 @@ jobs:
             Start-Sleep 20
           }
           & (Join-Path $dossier 'ollama.exe') list
-      - name: Les questions, ou les papiers à expliquer
+      - name: Les questions, les services à brancher, ou les papiers à expliquer
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -116,7 +120,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       NOM: ${{ needs.cerveau.result == 'skipped' && 'rapport-rapide' || 'rapport-de-nuit' }}
-      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans,gardes.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
+      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans,gardes.sans,brancher.sans,pareil.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,brancher.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
     steps:
       - *code
       - *node
