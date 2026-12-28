@@ -1,6 +1,8 @@
 // Une phrase toute simple par étape, écrite et relue par l'équipe : elle remplace une phrase d'encyclopédie trop difficile à écouter.
 // Elle ne sert QUE si l'étape a été lue dans un article (gabarits.mjs) : la phrase lue et sa page restent affichées juste en dessous,
 // et tu peux toujours écrire la tienne. Elle ne porte ni nombre, ni nom propre, ni promesse (« toujours », « jamais malade »).
+import { lisse } from './lexique.mjs';
+
 const IMMUNITE = {
   defenses: 'Ton corps a une armée de défenseurs : les globules blancs. Ils le protègent des microbes.',
   barriere: 'La peau est la première barrière : elle empêche beaucoup de microbes d’entrer.',
@@ -31,7 +33,7 @@ export const PHRASES = {
     cendres: 'Le volcan peut aussi cracher des gaz, des cendres et des morceaux de roche.',
     refroidit: 'À l’air, la lave refroidit. Elle durcit et redevient de la roche.',
     cone: 'Éruption après éruption, les couches s’empilent, et la montagne grandit.',
-    definition: 'Un volcan, c’est un passage par où la roche fondue du fond de la Terre peut sortir.' },
+    definition: 'Un volcan, c’est un passage par où la roche fondue, venue des profondeurs, peut sortir.' },
   seisme: {
     plaques: 'La surface de la Terre est faite de grands morceaux, les plaques. Elles bougent très lentement.',
     bloquent: 'Deux blocs de roche restent coincés, mais ça pousse toujours : la tension monte, comme sur un élastique qu’on tire.',
@@ -52,7 +54,7 @@ export const PHRASES = {
     eau: 'Les racines boivent l’eau du sol, et l’eau monte jusqu’aux feuilles.',
     casse: 'Avec la lumière, la plante coupe l’eau en morceaux plus petits.',
     co2: 'Par de tout petits trous, les feuilles prennent un gaz dans l’air : le gaz carbonique.',
-    sucre: 'Avec la lumière, l’eau et ce gaz, la plante fabrique du sucre : c’est sa nourriture.',
+    sucre: 'Avec la lumière, l’eau et un gaz de l’air, la plante fabrique du sucre : c’est sa nourriture.',
     oxygene: 'En fabriquant sa nourriture, la plante rejette de l’oxygène dans l’air.',
     grandit: 'Le sucre qu’elle fabrique donne à la plante de l’énergie et de quoi grandir.',
     respire: 'Les animaux et les humains respirent l’oxygène que les plantes rejettent.' },
@@ -88,7 +90,7 @@ export const PHRASES = {
     axe: 'La Terre est un peu penchée, et elle garde ce penchant tout le long du voyage.',
     ete: 'Quand notre côté penche vers le Soleil, il chauffe plus fort et les jours sont longs : c’est l’été.',
     hiver: 'Quand notre côté penche loin du Soleil, il chauffe moins et les jours sont courts : c’est l’hiver.',
-    inverse: 'De l’autre côté de la Terre, c’est l’inverse : quand c’est l’été ici, c’est l’hiver là-bas.' },
+    inverse: 'Dans l’autre moitié de la Terre, c’est l’inverse : quand c’est l’été ici, c’est l’hiver là-bas.' },
   eclipse: {
     lune: 'La Lune tourne autour de la Terre.',
     solaire: 'Parfois, la Lune passe juste entre la Terre et le Soleil : elle nous le cache.',
@@ -116,7 +118,7 @@ export const PHRASES = {
     distance: 'Plus deux choses sont loin l’une de l’autre, moins elles s’attirent.' },
   inflation: {
     demande: 'Trop de gens veulent acheter la même chose. Comme il n’y en a pas pour tous, le prix monte.',
-    penurie: 'Quand un produit devient rare, son prix monte.',
+    penurie: 'Quand un produit devient rare, son prix monte souvent.',
     couts: 'Quand fabriquer coûte plus cher, les vendeurs augmentent souvent leurs prix.',
     monnaie: 'S’il y a beaucoup plus d’argent, mais pas plus de choses à acheter, les prix peuvent monter.',
     hausse: 'Les prix de beaucoup de choses montent en même temps, et cela dure.',
@@ -185,11 +187,25 @@ export const PHRASES = {
     grandit: 'La tige monte vers la lumière, les feuilles s’ouvrent, et la plante grandit.' },
   moteur: {
     admission: 'Un mélange d’air et de carburant entre dans le moteur.',
-    compression: 'Un piston remonte et serre très fort ce mélange.',
+    compression: 'Un piston remonte et serre très fort le mélange d’air et de carburant.',
     explosion: 'Le mélange prend feu d’un coup : c’est une petite explosion.',
     piston: 'Les gaz chauds poussent le piston.',
     roues: 'Le va-et-vient du piston devient un mouvement qui tourne, et les roues avancent.',
     echappement: 'Les gaz brûlés sortent, et tout recommence.',
     vapeur: 'L’eau chauffée devient de la vapeur. La vapeur prend beaucoup de place, alors elle pousse.' },
 };
-export const phraseSimple = (gabarit, etape) => PHRASES[gabarit]?.[etape] || '';
+// La phrase simple doit rester vraie pour CE fait-là. il faut : le fait en parle ; sauf : il dit autre chose (une bactérie n'est pas un
+// virus, un vaccin à ARN n'apporte pas de microbe). Sinon, une autre phrase, ou aucune : le fait lu reste tel quel.
+const VIRUS = /(?<![a-z])(?:virus|virale?s?)(?![a-z])/, BACTERIE = /bacteri|bacille/;
+const REGLES = {
+  cellule: { faut: VIRUS }, multiplie: { faut: VIRUS, sinon: t => (BACTERIE.test(t) ? 'La bactérie grandit, puis se coupe en deux. Et encore, et encore : bientôt, il y en a beaucoup.' : 'Le microbe se multiplie : bientôt, il y en a beaucoup.') },
+  'vaccin.vaccin': { faut: /affaibli|attenu|inactiv|inoffens|(?<![a-z])(?:morts?|tues?)(?![a-z])|morceau|fragment|partie|proteine|antigene/, sauf: /toxi|(?<![a-z])arn(?![a-z])/ },
+  'vaccin.reconnait': { faut: /vaccin|injection|affaibli|antigene/, sinon: () => IMMUNITE.reconnait },
+  'respiration.sang': { faut: /poumon|alveole/ }, 'sang.poumons': { faut: /poumon/ }, 'moteur.admission': { sauf: /diesel|gazole/ }, 'moteur.compression': { sauf: /diesel|gazole/ },
+  'vote.vote': { sauf: /electronique|postal|correspondance|internet|depute|parlement|senat/ }, 'electricite.chimie': { faut: /pile|batterie/ }, 'eau.pluie': { sauf: /grele/ }, 'climat.piege': { faut: /gaz/ },
+};
+export function phraseSimple(gabarit, etape, fait = null) {
+  const p = PHRASES[gabarit]?.[etape] || ''; if (!p || fait === null) return p;
+  const r = REGLES[`${gabarit}.${etape}`] || (gabarit === 'vaccin' || gabarit === 'infection' ? REGLES[etape] : null), t = lisse(fait); if (!r) return p;
+  if (r.sauf?.test(t)) return ''; return !r.faut || r.faut.test(t) ? p : r.sinon?.(t) || '';
+}

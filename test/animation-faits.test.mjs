@@ -111,3 +111,9 @@ test('La petite demande d’images : listes fermées, réponse vérifiée, versi
   x = await demander([{ a_qui: 'castor', b_fait: 'relie', c_quoi: 'bois' }]); assert.deepEqual(x.s.scenes[1].tableau.gestes.map(g => g.verbe), ['relie']);
   for (const rep of [[{ a_qui: 'dragon', b_fait: 'relie', c_quoi: 'bois' }], [{ a_qui: 'castor', b_fait: 'constructor', c_quoi: 'bois' }], [{}], 'x', null]) assert.ok(M.prudent((await demander(rep)).s.scenes[1].tableau));
 });
+test('Une page énorme ou mal fermée se lit vite', async () => {
+  const { dansLeTemps } = await import('./aide-vitesse.mjs');
+  assert.equal(F.enTexte('<h2>Fabrication</h2><table><tr><td>x</td></tr></table><p class="a">Le miel est <b>sucré</b> &amp; doré<sup>1</sup>. Il plaît.</p><ul><li>Il se conserve longtemps.</li></ul>'), '== Fabrication ==\nLe miel est sucré & doré . Il plaît.\nIl se conserve longtemps.');
+  for (const m of ['<p>', '<table', '<p>a</p', '<li <', '<p>a</p>']) { const page = m.repeat(Math.ceil(700_000 / m.length)); dansLeTemps(() => F.enTexte(page), 1500, m); }
+  const points = 'Le miel. '.repeat(7000); dansLeTemps(() => F.phrasesDe({ titre: 'Miel', texte: points }), 1500); dansLeTemps(() => F.phrasesDe({ titre: 'Miel', texte: '. '.repeat(30_000) }), 1500);
+});

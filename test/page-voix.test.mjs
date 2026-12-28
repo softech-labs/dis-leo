@@ -116,12 +116,12 @@ test('lecture : repli sur la voix du navigateur, comportement inchangé sans « 
 
 // La vraie fonction, avec un faux serveur et un faux lecteur de son.
 function chat({ reponses, joue = () => true }) {
-  const code = html.slice(html.indexOf('/* ---- La voix de Léo ---- */'), html.indexOf('/* ---- fin La voix de Léo ---- */')), vus = { demandes: [], joues: [], navigateur: [], pauses: 0 };
+  const code = html.slice(html.indexOf('/* ---- La voix de Léo ---- */'), html.indexOf('/* ---- fin La voix de Léo ---- */')), vus = { demandes: [], joues: [], navigateur: [], bulles: [], pauses: 0 };
   const audio = { src: '', pause() { vus.pauses++; }, async play() { vus.joues.push(this.src); const r = joue(vus.joues.length); if (r === null) return; if (!r) throw new Error('refusé'); setTimeout(() => this.onended(), 1); } };
-  const f = new Function('voixLeo', 'texteAVoix', 'lireAVoixHaute', 'fetch', 'document', 'window', 'JETON', 'URL', 'speechSynthesis', code + '\nreturn { lireAvecLeo, arreterVoixLeo };')(
+  const f = new Function('voixLeo', 'texteAVoix', 'lireAVoixHaute', 'fetch', 'document', 'window', 'JETON', 'URL', 'speechSynthesis', 'bulle', 'setTimeout', code + '\nreturn { lireAvecLeo, arreterVoixLeo };')(
     true, (t, lignes) => (assert.equal(lignes, true), t), t => vus.navigateur.push(t),
-    async (u, o) => { const b = JSON.parse(o.body); vus.demandes.push([u, o.headers['x-mandat'], b.n]); const r = reponses[b.n]; return { ok: !!r, headers: { get: () => String(reponses.length) }, blob: async () => r }; },
-    { createElement: () => audio }, { speechSynthesis: 1 }, 'jeton', { createObjectURL: b => b, revokeObjectURL() {} }, { cancel() {} });
+    async (u, o) => { const b = JSON.parse(o.body); vus.demandes.push([u, o.headers['x-mandat'], b.n]); const r = Array.isArray(reponses[b.n]) ? reponses[b.n].shift() : reponses[b.n]; return { ok: !!r, headers: { get: () => String(reponses.length) }, blob: async () => r }; },
+    { createElement: () => audio }, { speechSynthesis: 1 }, 'jeton', { createObjectURL: b => b, revokeObjectURL() {} }, { cancel() {} }, (qui, t) => vus.bulles.push(t), (f, ms) => setTimeout(f, Math.min(ms, 2)));
   return { ...f, vus };
 }
 test('la voix de Léo : phrase par phrase, dans l’ordre, avec le jeton', async () => {
@@ -131,7 +131,8 @@ test('la voix de Léo : phrase par phrase, dans l’ordre, avec le jeton', async
 test('la voix de Léo absente, ou un son que le navigateur refuse : la voix du navigateur prend tout', async () => {
   const a = chat({ reponses: [] }); await a.lireAvecLeo('Bonjour.'); assert.deepEqual(a.vus.navigateur, ['Bonjour.']);
   const b = chat({ reponses: ['a', 'b'], joue: () => false }); await b.lireAvecLeo('Bonjour. Toi.'); assert.deepEqual(b.vus.navigateur, ['Bonjour. Toi.']); assert.equal(b.vus.joues.length, 1);
-  const c = chat({ reponses: ['a', null, 'c'] }); await c.lireAvecLeo('x'); assert.deepEqual(c.vus.joues, ['a', 'c'], 'une phrase ratée au milieu est sautée'); assert.deepEqual(c.vus.navigateur, []);
+  const c = chat({ reponses: ['a', [null, 'b'], 'c'] }); await c.lireAvecLeo('x'); assert.deepEqual(c.vus.joues, ['a', 'b', 'c'], 'une phrase ratée est redemandée'); assert.deepEqual([c.vus.navigateur, c.vus.bulles], [[], []]);
+  const d = chat({ reponses: ['a', null, 'c'] }); await d.lireAvecLeo('x'); assert.deepEqual(d.vus.joues, ['a']); assert.equal(d.vus.demandes.filter(x => x[2] === 1).length, 3); assert.match(d.vus.bulles.join(), /pas pu lire la fin/, 'jamais sautée en silence');
 });
 test('la voix de Léo : couper arrête tout de suite, sans repli', async () => {
   const { lireAvecLeo, arreterVoixLeo, vus } = chat({ reponses: ['a', 'b'], joue: () => null }), p = lireAvecLeo('x'); await new Promise(ok => setTimeout(ok, 10)); arreterVoixLeo(); await p;

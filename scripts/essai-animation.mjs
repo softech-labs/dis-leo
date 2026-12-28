@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Essai en vrai de « Explication animée détaillée » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
-//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation|miel] [--voix] [--ollama] [--haut] [--sorties=dossier]
+//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation|miel] [--voix] [--ollama] [--haut] [--tel-quel] [--sorties=dossier]
 // --voix : télécharge la voix française comme le ferait le bouton (environ 245 Mo). --ollama : le scénario est écrit par le vrai Ollama,
 // et seules les pages de Vikidia et de Wikipédia sont lues pendant qu'il travaille. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -51,7 +51,7 @@ try {
   verifier(vu, `le scénario est proposé en ${s1} s`); console.log(await texte()); await js(`[...document.querySelectorAll('.ani')].pop().scrollIntoView()`); await photo('1-scenario');
   if (opt('ollama')) { const autres = dehors.filter(a => !/^https:\/\/fr\.(?:vikidia|wikipedia)\.org\/w\/api\.php\?/.test(a)); verifier(!autres.length, `seules les encyclopédies sont lues : ${dehors.length} pages demandées${autres.length ? ` (et ${autres.join(', ')})` : ''}`); for (const a of dehors) console.log('  ' + decodeURIComponent(a).slice(0, 220)); const j = S.lireSession(session.id).messages.at(-1); const a = JSON.parse(readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); for (const x of a.scenario.scenes) console.log(`  ${x.tableau ? `{${x.tableau.monde} : ${x.tableau.gestes.map(g => [g.verbe, ...['a', 'b', 'c'].map(k => x.tableau.acteurs.find(q => q.id === g[k])?.nom).filter(Boolean)].join(' ')).join(' ; ')}} ` : '{ancien dessin} '}${x.simple ? '(proposé : ' + x.simple + ') ' : ''}${x.qui}/${x.action}/${x.decor}/${x.objet} [${x.court}] ${x.chiffre || ''} : ${x.texte}`); console.log('--- phrases refusées'); for (const x of a.refus || []) console.log('  ' + x.join(' : ')); }
   // La phrase simple que Léo propose sans oser la mettre : le bouton la prend, et la scène dit que ce sont tes mots.
-  if (await clic('Prendre la phrase simple')) { verifier(await attendre(async () => /Tes mots/.test(await texte()), 10_000), 'la phrase simple proposée se prend d’un clic'); await photo('1-simple'); }
+  if (!opt('tel-quel') && await clic('Prendre la phrase simple')) { verifier(await attendre(async () => /Tes mots/.test(await texte()), 10_000), 'la phrase simple proposée se prend d’un clic'); await photo('1-simple'); }
   if (opt('haut')) { await clic('Téléphone'); await attendre(async () => js(`return !!document.querySelector('.ani-haut')`), 10_000); }
   await clic('Valider et regarder'); verifier(await attendre(async () => /Faire la vidéo/.test(await texte()), 30_000), 'l’animation se joue dans la discussion');
   if (opt('voix')) {

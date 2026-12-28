@@ -89,7 +89,7 @@ export async function proposer({ question = '', sujet = '', message = null, fait
   const refus = [], dire = noter || carnet(refus);
   if (!prive) {
     etape('etapes', 'Je cherche les étapes…'); const avant = faits.length;
-    try { faits = await enrichir({ question, sujet, faits, prive, noter: dire }); } catch (e) { if (estArret(e)) throw e; dire('encyclopedie', String(e?.message || e)); }
+    try { faits = await enrichir({ question, sujet, faits, prive, noter: dire, trier: l => Sc.trierPhrases({ question: question || sujet, phrases: l, rediger, noter: dire }) }); } catch (e) { if (estArret(e)) throw e; dire('encyclopedie', String(e?.message || e)); }
     const n = faits.filter(f => !f.reserve).length; etape('etapes', n > avant || faits.some(f => f.etape) ? `${n} étapes trouvées` : 'Je garde les faits de ma réponse', 'fait');
   }
   etape('scenario', 'J’écris le scénario…');

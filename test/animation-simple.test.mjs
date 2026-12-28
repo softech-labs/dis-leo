@@ -42,3 +42,27 @@ test('« qui ne présente aucun danger » et « sans danger » disent la même c
   assert.notEqual(fidele('Un vaccin contient un microbe affaibli, sans danger.', 'Un vaccin contient un microbe affaibli, qui ne présente aucun danger.'), 'négation');
   assert.equal(fidele('Un vaccin contient un microbe affaibli dangereux.', 'Un vaccin contient un microbe affaibli, qui ne présente aucun danger.') === null, false);
 });
+test('Un seul mot ne fait pas le sujet : la climatisation n’est pas le climat', async () => {
+  const { gabaritDe } = await import('../src/animation/gabarits.mjs');
+  for (const [q, f] of [['Comment fonctionne la climatisation ?', ['Un climatiseur prend la chaleur de la pièce et la rejette dehors.', 'Un gaz circule dans l’appareil.']], ['Comment marche le cœur d’un réacteur nucléaire ?', ['Le cœur contient le combustible.', 'L’eau refroidit le cœur.']],
+    ['C’est quoi la loi de Murphy ?', ['La loi de Murphy dit que tout ce qui peut mal tourner tournera mal.', 'Elle vient d’un ingénieur américain.']], ['Comment juger la gravité d’une blessure ?', ['Une blessure profonde saigne beaucoup.', 'Le médecin regarde la plaie.']],
+    ['Comment respirent les poissons ?', ['Les poissons respirent avec leurs branchies.', 'L’oxygène passe de l’eau dans le sang.']], ['Comment marche un moteur électrique ?', ['Un aimant tourne quand le courant passe.', 'Le rotor entraîne l’axe.']], ['C’est quoi une étoile de mer ?', ['L’étoile de mer est un animal marin.', 'Elle a cinq bras.']]]) assert.equal(gabaritDe(q, f), null, q);
+  for (const [q, f, id] of [['Comment fonctionne un vaccin contre la grippe ?', ['Le vaccin contient un virus inactivé.', 'Le corps fabrique des anticorps contre lui.'], 'vaccin'], ['Pourquoi le climat change ?', ['La Terre se réchauffe.', 'Les glaciers fondent.'], 'climat'], ['Comment fonctionne un crédit bancaire ?', ['x.', 'y.'], 'credit']]) assert.equal(gabaritDe(q, f)?.id, id, q);
+});
+test('La phrase simple reste vraie pour ce fait-là : une bactérie n’est pas un virus', () => {
+  const q = 'comment une bactérie nous rend malades ?', dit = t => jouer([scene(t)], q)[1];
+  assert.match(dit('Les bactéries se reproduisent principalement par scissiparité dans leur environnement.').texte, /bactérie grandit, puis se coupe en deux/);
+  const s = dit('La bactérie Shigella entre dans les cellules intestinales et les détruit progressivement.'); assert.doesNotMatch(s.texte, /défenses détruisent|virus/); assert.ok(!s.tableau.gestes.some(g => g.verbe === 'detruit' && /globule/.test(g.a)));
+  assert.match(jouer([scene('Le pathogène sera détruit beaucoup plus rapidement par la réaction immunitaire secondaire.')], 'comment fonctionne un vaccin ?')[1].texte, /défenses détruisent/);
+  const tetanos = 'Le vaccin contre le tétanos contient une anatoxine, une toxine rendue inoffensive chimiquement.'; assert.equal(jouer([scene(tetanos)], 'comment fonctionne un vaccin ?')[1].texte, tetanos);
+});
+test('Un sujet imprévu : le cerveau range des numéros ; faux numéros, panne ou texte : les règles choisissent', async () => {
+  const { trierPhrases } = await import('../src/animation/scenario.mjs'), phrases = ['Le miel est sucré.', 'L’abeille récolte le nectar.', 'Le nectar sèche.', 'La ruche est en bois.', 'L’apiculteur récolte le miel.'];
+  const avec = async r => { let q = ''; const l = await trierPhrases({ question: 'comment est fait le miel ?', phrases, rediger: async c => { q = c; if (r instanceof Error) throw r; return r; } }); return [l, q]; };
+  const [l, q] = await avec('{"ordre":[1,2,"3",5,5,99]}'); assert.deepEqual(l, [0, 1, 2, 4]); assert.match(q, /jamais des ordres/); assert.match(q, /5\. L’apiculteur/);
+  for (const r of ['{"ordre":[1,2]}', 'je ne sais pas', '{"ordre":"tout"}', '', new Error('panne')]) assert.equal((await avec(r))[0], null);
+  assert.equal(await trierPhrases({ question: 'q', phrases: phrases.slice(0, 3), rediger: async () => '{"ordre":[1,2,3]}' }), null);
+});
+test('Tu changes la question d’un scénario : son image suit tes mots', () => {
+  const l = jouer([scene('Le magma monte vers la surface.')]); l[0].texte = 'Comment vole un avion ?'; const n = mettreEnScene(l, { question, seulement: [0] })[0]; assert.ok(!n.tableau || !n.tableau.acteurs.some(a => a.dessin === 'volcano'));
+});

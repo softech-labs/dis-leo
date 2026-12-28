@@ -12,26 +12,11 @@ defaults:
   run:
     shell: bash
 jobs:
-  voix:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
-      - run: node scripts/essai-voix.mjs --sorties=sons
-      - if: always()
-        run: for f in sons/*; do echo "@@FICHIER $(basename "$f")"; base64 -w 1200 "$f"; echo "@@FIN"; done
   film:
     strategy:
       fail-fast: false
       matrix:
-        sujet: [vaccin, volcan, inflation, miel]
+        sujet: [vaccin, volcan, inflation, miel] # essai 3
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -52,7 +37,7 @@ jobs:
       - name: Essai
         run: |
           set +e
-          node scripts/essai-animation.mjs --sujet=${{ matrix.sujet }} --voix --ollama --sorties=sorties; c=$?
+          node scripts/essai-animation.mjs --sujet=${{ matrix.sujet }} --voix --ollama --tel-quel --sorties=sorties; c=$?
           rm -f sorties/film.mp4
           for f in sorties/*; do echo "@@FICHIER $(basename "$f")"; base64 -w 1200 "$f"; echo "@@FIN"; done
           exit $c

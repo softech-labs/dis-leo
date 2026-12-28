@@ -2996,13 +2996,15 @@ const VOIX_LEO={audio:null,arret:null,fin:null};
 function arreterVoixLeo(){VOIX_LEO.arret?.abort();VOIX_LEO.arret=null;try{VOIX_LEO.audio?.pause()}catch{};VOIX_LEO.fin?.(false);VOIX_LEO.fin=null}
 async function lireAvecLeo(t){arreterVoixLeo();if(!voixLeo)return;const texte=texteAVoix(t,true);if(!texte)return;if('speechSynthesis'in window)speechSynthesis.cancel();
   const arret=VOIX_LEO.arret=new AbortController(),coupe=()=>arret.signal.aborted;
-  const son=n=>fetch('/api/animations/voix/lire',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify({texte,n}),signal:arret.signal}).then(async r=>r.ok?{total:Number(r.headers.get('x-phrases'))||1,blob:await r.blob()}:null).catch(()=>null);
+  const essai=n=>fetch('/api/animations/voix/lire',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify({texte,n}),signal:arret.signal}).then(async r=>r.ok?{total:Number(r.headers.get('x-phrases'))||1,blob:await r.blob()}:null).catch(()=>null);
+  // Une phrase qui ne vient pas est redemandée : aucune n'est sautée en silence.
+  const son=async n=>{let r=null;for(let k=0;k<(n?3:1)&&!r&&!coupe();k++){if(k)await new Promise(f=>setTimeout(f,600*k));r=await essai(n)}return r};
   let s=await son(0);if(coupe())return;if(!s){lireAVoixHaute(t);return}
   const a=VOIX_LEO.audio||(VOIX_LEO.audio=document.createElement('audio')),total=s.total;
   for(let n=0;n<total;n++){const suite=n+1<total?son(n+1):null;
     if(s){const adresse=URL.createObjectURL(s.blob),lu=await new Promise(fin=>{VOIX_LEO.fin=fin;a.onended=()=>fin(true);a.onerror=()=>fin(false);a.src=adresse;a.play().catch(()=>fin(false))});URL.revokeObjectURL(adresse);
       if(coupe())return;if(!lu&&!n){arret.abort();lireAVoixHaute(t);return}}
-    s=await suite;if(coupe())return}}
+    s=await suite;if(coupe())return;if(!s&&n+1<total){bulle('lion','Je n’ai pas pu lire la fin à voix haute. Le texte reste affiché, et tu peux réappuyer pour réécouter.');return}}}
 /* ---- fin La voix de Léo ---- */
 
 

@@ -7,7 +7,7 @@
 //   ('retenir' : la dernière scène) et reserve (une autre phrase pour la même étape : elle sert à « Une autre version »).
 import { analyser, pronomPerdu } from './metteur.mjs';
 import { trouver, lisse, forme, rares } from './lexique.mjs';
-import { gabaritDe, soutient } from './gabarits.mjs';
+import { gabaritDe, soutient, clesDe, etranger } from './gabarits.mjs';
 import { phrases, propre, semblable, majuscule, questionPropre, PAS_UN_FAIT } from './scenario.mjs';
 import { masquer } from '../memoire.mjs';
 import { sujetPrive } from '../sens.mjs';
@@ -30,7 +30,20 @@ async function lireJson(url, finAu) {
 const api = (site, p) => `https://${site}/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...p })}`;
 const adresse = (site, titre) => `https://${site}/wiki/${encodeURIComponent(titre.replace(/ /g, '_')).replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/'/g, '%27')}`;
 // Un wiki sans l'extension « extraits » : on demande la page mise en forme, et on ne garde que ses titres et ses paragraphes.
-const enTexte = html => [...String(html).slice(0, 900_000).replace(/<(style|script|table|sup)\b[\s\S]*?<\/\1>/gi, ' ').matchAll(/<(h[2-4]|p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map(([, b, t]) => { const x = t.replace(/<[^>]+>/g, '').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(Math.min(0x10ffff, +n))).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); return /^h/i.test(b) ? `== ${x} ==` : x; }).join('\n');
+// Tout se cherche avec indexOf : une page mal fermée ou énorme se lit en quelques millisecondes.
+const PAGE_MAX = 600_000, sansBalises = t => t.split('<').map((x, i) => (i ? x.slice(x.indexOf('>') + 1) : x)).join('');
+export function enTexte(html) {
+  let h = String(html).slice(0, PAGE_MAX);
+  for (const b of ['style', 'script', 'table', 'sup']) { const bas = h.toLowerCase(), out = []; let i = 0; for (;;) { const d = bas.indexOf(`<${b}`, i); if (d < 0) { out.push(h.slice(i)); break; } out.push(h.slice(i, d), ' '); const fin = bas.indexOf(`</${b}>`, d); if (fin < 0) break; i = fin + b.length + 3; } h = out.join(''); }
+  const out = [], bas = h.toLowerCase(), prochaine = {}, debut = /<(h[2-4]|p|li)(?=[\s>])[^<>]*>/g; let m;
+  while ((m = debut.exec(bas))) {
+    const d = debut.lastIndex, b = m[1]; if (!(prochaine[b] >= d)) { const x = bas.indexOf(`</${b}>`, d); prochaine[b] = x < 0 ? Infinity : x; } // cherchée une seule fois
+    const fin = prochaine[b]; if (fin - d > 20_000) continue;
+    const x = sansBalises(h.slice(d, fin)).replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, +n))).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+    if (x) out.push(m[1][0] === 'h' ? `== ${x} ==` : x); debut.lastIndex = fin;
+  }
+  return out.join('\n');
+}
 // → { titre, url, site, nom, texte } ou null. Les renvois (« Gravité » → « Gravitation ») sont suivis par le wiki.
 export async function lireArticle({ site, nom }, titre, finAu = Date.now() + DELAI_TOTAL_MS) {
   const j = await lireJson(api(site, { prop: 'extracts|pageprops', ppprop: 'disambiguation', explaintext: '1', redirects: '1', titles: titre }), finAu), p = Object.values(j?.query?.pages || {})[0];
@@ -39,8 +52,6 @@ export async function lireArticle({ site, nom }, titre, finAu = Date.now() + DEL
   if (texte === null) texte = enTexte((await lireJson(`https://${site}/w/api.php?${new URLSearchParams({ action: 'parse', prop: 'text', page: p.title, redirects: '1', disabletoc: '1', disableeditsection: '1', format: 'json', formatversion: '2' })}`, finAu))?.parse?.text || '');
   return texte.length > 80 ? { titre: p.title, url: adresse(site, p.title), site, nom, texte: texte.slice(0, TEXTE_LU_MAX) } : null;
 }
-const VIDES = new Set('comment pourquoi quand quel quelle quels quelles est-ce est sont sert fonctionne fonctionnent marche marchent faire fait font avec dans pour sur les des une que qui quoi cest c\'est explique expliquer moi nous peut peuvent forme forment arrive arrivent produit passe agit agissent entre entrent vie role cause causes naissent nait vient viennent veut dire signifie definition simplement'.split(' '));
-const clesDe = t => (lisse(t).match(/[a-z0-9]{3,}/g) || []).filter(m => !VIDES.has(m));
 // Le titre ne tombe pas juste : le wiki cherche, et un titre trouvé ne compte que s'il parle du sujet.
 async function chercherTitre({ site }, q, finAu) {
   const j = await lireJson(api(site, { list: 'search', srlimit: '4', srsearch: q }), finAu), cles = clesDe(q).map(forme);
@@ -78,7 +89,7 @@ function remplacer(p, avant, art, g) {
 // Un article → ses phrases utiles : { texte, section, place, intro }.
 export function phrasesDe(art) {
   const out = [], g = genre(art.titre, art.texte); let section = '', place = 0, avant = '';
-  for (const ligne of art.texte.split(/\n+/)) {
+  for (const ligne of art.texte.split(/\n+/).map(x => x.slice(0, 6000))) {
     const h = /^\s*(={2,5})\s*(.+?)\s*\1\s*$/.exec(ligne); if (h) { section = lisse(h[2]); avant = ''; continue; }
     if (SECTIONS_NON.test(section)) continue;
     for (const brute of phrases(propre(ligne.replace(/\(\s*(?:API|prononc\p{L}*|\/|\[|en \p{L}+ :|du (?:latin|grec))[^)]*\)/giu, ' ')))) {
@@ -124,7 +135,17 @@ function parEtapes(gab, candidats, reponse, max) {
   return [...out.filter(x => !x.reserve), ...plus, ...(fin ? [{ ...fin, role: 'retenir' }] : []), ...out.filter(x => x.reserve)];
 }
 // Sans gabarit : les faits de la réponse, puis les phrases de l'article qui disent le mieux ce qui se passe, dans l'ordre de l'article.
-function parOrdre(candidats, reponse, max) {
+// question : ses mots importants. Une phrase qui n'en contient aucun parle d'autre chose (« Une grille protège la ruche »).
+// trier : le cerveau choisit parmi des phrases numérotées et les range ; il ne rend que des numéros, donc il ne peut rien inventer.
+async function parOrdre(candidats, reponse, max, { question = '', trier = null } = {}) {
+  const cles = [...new Set(clesDe(question).map(m => forme(m).slice(0, 6)))].filter(m => m.length > 3), lien = c => { const t = lisse(c.texte), n = cles.filter(k => t.includes(k)).length; return cles.length ? (n ? Math.min(3, n) * 1.2 : cles.some(k => lisse(c.art.titre).includes(k)) ? 0 : -3) : 0; };
+  candidats = candidats.map(c => ({ ...c, note: c.note + lien(c) }));
+  if (trier && candidats.length) {
+    const pool = []; for (const c of [...candidats].sort((a, b) => b.note - a.note)) if (pool.length < 14 && c.note > 0 && !reponse.concat(pool).some(x => semblable(x.texte, c.texte) || cle(x.texte) === cle(c.texte))) pool.push(c);
+    const tous = [...reponse.slice(0, 5).map(f => ({ f, texte: f.texte })), ...pool.sort((a, b) => a.page - b.page || a.place - b.place)], ordre = tous.length > 4 ? await trier(tous.map(x => x.texte.replace(/[[\]]/g, ''))) : null;
+    const choisis = [...new Set((Array.isArray(ordre) ? ordre : []).map(Number))].filter(k => Number.isInteger(k) && tous[k]).map(k => tous[k]).slice(0, max); verifierArret();
+    if (choisis.length >= 4) return [...choisis, { ...(reponse[0] ? { f: reponse[0], texte: reponse[0].texte } : choisis[0]), role: 'retenir' }];
+  }
   const l = [], place = Math.max(0, max - Math.min(reponse.length, 4)); // les faits de la réponse restent, quatre au plus dès que l'article en apporte d'autres
   for (const c of [...candidats].sort((a, b) => b.note - a.note)) if (l.length < place && c.note >= 2 && ![...reponse, ...l].some(x => semblable(x.texte, c.texte) || cle(x.texte) === cle(c.texte))) l.push(c);
   if (!l.length) return null;
@@ -132,21 +153,25 @@ function parOrdre(candidats, reponse, max) {
   return [...tete, ...(tete.length ? [...l.slice(0, 1), ...r, ...l.slice(1)] : [...r, ...l]), ...(reponse[0] ? [{ f: reponse[0], texte: reponse[0].texte, role: 'retenir' }] : [])];
 }
 
-export async function enrichir({ question = '', sujet = '', faits = [], prive = false, max = HISTOIRE_MAX, noter = () => {} } = {}) {
+const titreCite = url => { try { const t = decodeURIComponent(new URL(url).pathname.replace(/^\/wiki\//, '')).replace(/_/g, ' '); return /[:/]/.test(t) || t.length > 80 ? '' : t; } catch { return ''; } };
+export async function enrichir({ question = '', sujet = '', faits = [], prive = false, max = HISTOIRE_MAX, noter = () => {}, trier = null } = {}) {
   const theme = masquer(propre(`${sujet} ${sujet && lisse(question).includes(lisse(sujet)) ? '' : question}`)).slice(0, 200);
   if (prive || !faits.length || sujetPrive(propre(sujet || questionPropre(question)), { connu: true })) return faits; // « ma maladie », « Paul Mbarga » : rien ne part
   let bonne = true; try { bonne = (await qualite()) !== 'hors-ligne'; } catch { /* on essaie quand même */ } if (!bonne) return faits;
-  const gab = gabaritDe(theme), titre = masquer(titreProbable(question, sujet)), finAu = Date.now() + DELAI_TOTAL_MS, candidats = [], vues = new Set();
+  const gab = gabaritDe(theme, faits.map(f => f.texte)), titre = masquer(titreProbable(question, sujet)), finAu = Date.now() + DELAI_TOTAL_MS, candidats = [], vues = new Set();
   const lireSite = async (s, titres, chercher) => {
     const lus = await Promise.all(titres.map(async (t, i) => { try { return await lireArticle(s, t, finAu) || (chercher && !i ? await chercherTitre(s, t, finAu).then(x => x && lireArticle(s, x, finAu)) : null); } catch (e) { if (estArret(e)) throw e; noter('encyclopedie', `${s.nom} : ${String(e?.message || e).slice(0, 80)}`); return null; } })); verifierArret();
     lus.forEach((a, i) => { if (!a || vues.has(a.url)) return; vues.add(a.url); for (const p of phrasesDe(a)) { const c = { ...p, page: vues.size, site: s.site, art: a }; candidats.push({ ...c, note: note(c, a.titre) - i * .3 }); } });
   };
-  const ranger = () => (gab && parEtapes(gab, candidats, seuls, max)) || parOrdre(candidats, seuls, max);
+  const ranger = async (fini = false) => (gab && parEtapes(gab, candidats, seuls, max)) || parOrdre(candidats, seuls, max, { question: `${sujet} ${question}`, trier: fini ? trier : null });
   const seuls = faits.filter(f => !f.suite); // « Elle fait aussi… » ne va pas sans la phrase d'avant
-  const titres = gab ? gab.pages : titre ? [titre] : []; if (!titres.length) return faits;
-  await lireSite(SITES[0], titres, true); let l = ranger();
+  // Sans mécanisme connu : d'abord les pages d'encyclopédie que la réponse cite déjà, puis le titre deviné dans la question.
+  const cites = seuls.filter(f => SITES.some(s => { try { return new URL(f.source.url).hostname === s.site; } catch { return false; } })).map(f => titreCite(f.source.url)).filter(Boolean);
+  const titres = gab ? gab.pages : [...new Set([...cites, titre].filter(Boolean))].slice(0, 3); if (!titres.length) return faits;
+  await lireSite(SITES[0], titres, true); let l = await ranger();
   const manque = !l || l.filter(x => !x.reserve && x.role !== 'retenir').length < 6 || gab && gab.etapes.some(x => x.prio === 1 && !l.some(y => y.etape?.split('+')[0] === x.id));
-  if (manque) { await lireSite(SITES[1], titres.slice(0, 3), true); l = ranger(); }
+  if (manque) { await lireSite(SITES[1], titres.slice(0, 3), true); l = await ranger(); }
+  if (trier && l && !l.some(x => x.etape)) l = await ranger(true);
   if (!l) return faits;
   // Un numéro par page : ceux de la réponse ne bougent pas, les nouvelles pages prennent les suivants.
   const numeros = new Map(faits.map(f => [f.source.url, f.n])), numero = url => { if (!numeros.has(url)) numeros.set(url, Math.max(0, ...numeros.values()) + 1); return numeros.get(url); };
