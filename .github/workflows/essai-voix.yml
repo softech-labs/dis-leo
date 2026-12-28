@@ -28,7 +28,7 @@ env:
         L=[np.asarray(x,dtype='float32').squeeze() for x in morceaux]; p=[]
         for x in L: p+=[x,np.zeros(int(.45*sr),dtype='float32')]
         sf.write(n+'.wav',np.concatenate(p[:-1]),sr)
-        subprocess.run(['ffmpeg','-v','error','-y','-i',n+'.wav','-af','loudnorm=I=-16:TP=-1.5:LRA=11','-ar','24000','-b:a','80k',n+'.mp3'],check=True)
+        subprocess.run(['ffmpeg','-v','error','-y','-i',n+'.wav','-af','loudnorm=I=-16:TP=-1.5:LRA=11','-ar','44100','-b:a','128k',n+'.mp3'],check=True)
         d=sum(len(x) for x in L)/sr
         print(f'MESURE {n} temps={temps:.2f} duree={d:.2f} ratio={temps/d:.2f} mos={mos(n+".wav")}',flush=True)
         print('@@FICHIER '+n+'.mp3'); b=base64.b64encode(open(n+'.mp3','rb').read()).decode()
@@ -56,7 +56,7 @@ jobs:
           const T = [process.env.A, process.env.B, process.env.C], sha = f => createHash('sha256').update(readFileSync(f)).digest('hex');
           const win = process.platform === 'win32', d = join(process.env.RUNNER_TEMP, 'Zoé Élan', 'outils à voix'); mkdirSync(d, { recursive: true });
           const HF = 'https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/french/', GH = 'https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/pocket-tts-3.3.0-x86_64-', SH = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/';
-          const tirer = async (u, n) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); writeFileSync(join(d, n), Buffer.from(await r.arrayBuffer())); console.log('TIRE', n, statSync(join(d, n)).size, sha(join(d, n)), u, '->', new URL(r.url).host); };
+          const tirer = async (u, n) => { let r; for (let k = 0; k < 5; k++) try { r = await fetch(u); break; } catch { await new Promise(o => setTimeout(o, 500)); } if (!r?.ok) throw new Error(u + ' ' + r?.status); writeFileSync(join(d, n), Buffer.from(await r.arrayBuffer())); console.log('TIRE', n, statSync(join(d, n)).size, sha(join(d, n)), u, '->', new URL(r.url).host); };
           const env = o => ({ ...Object.fromEntries(['PATH', 'SystemRoot', 'windir', 'TEMP', 'TMP', 'USERPROFILE', 'HOME'].filter(k => process.env[k]).map(k => [k, process.env[k]])), HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', ...o });
           const wav = f => { const b = readFileSync(join(d, f)); return { octets: b.length, canaux: b.readUInt16LE(22), hz: b.readUInt32LE(24), bits: b.readUInt16LE(34), data: b.readUInt32LE(40), duree: +((b.length - 44) / b.readUInt32LE(28)).toFixed(2) }; };
           const lancer = (nom, prog, args, entree) => { const t = Date.now(), r = spawnSync(join(d, prog), args, { cwd: d, env: env(), input: entree, encoding: 'utf8', windowsHide: true, timeout: 180000 }); return { nom, code: r.status, s: (Date.now() - t) / 1000, err: (r.error?.message || r.stderr || '').slice(-900) }; };
@@ -70,7 +70,11 @@ jobs:
           y = y.replace(/^weights_path: .*/m, 'weights_path: modele.safetensors').replace(/^weights_path_without_voice_cloning: .*\n/m, '').replace(/tokenizer_path: .*/, 'tokenizer_path: tokenizer.json').replace(/^\s*#.*\n/gm, '');
           writeFileSync(join(d, 'reglages.yaml'), y); console.log('YAML\n' + y);
           const pk = join(dp, win ? 'pocket-tts.exe' : 'pocket-tts');
-          for (const v of V) for (const [i, x] of T.entries()) for (const q of (v === 'estelle' || v === 'charles') ? [[], ['--quantize']] : [[]]) {
+          const G = ['Regarde bien, voici une cellule. Elle est minuscule, et pourtant elle travaille jour et nuit pour toi.', 'Pourquoi le ciel est-il bleu ? Parce que la lumière du soleil se disperse dans l’air, et le bleu se disperse le plus.', 'Le vaccin montre à ton corps un portrait du microbe. Ton corps apprend à le reconnaître, sans tomber malade.', 'Attention, n’ouvre jamais la porte à un inconnu, même s’il a l’air gentil !', 'Aujourd’hui, à Yaoundé, il fait vingt-huit degrés, et la pluie arrive vers dix-sept heures.', 'Ton cœur bat environ cent mille fois par jour, sans que tu y penses.', 'Bravo, tu as tout compris. On continue ensemble ?', 'Les globules blancs fabriquent des anticorps, de petites clés qui bloquent le virus.'];
+          for (const v of V) { const l = []; let s = 0, du = 0; for (const [i, x] of G.entries()) { const o = `long-${v}-${i}.wav`, r = lancer(o, pk, ['generate', '-q', '--config', 'reglages.yaml', '--voice', `${v}.safetensors`, '--text', '-', '--output-path', o], x); s += r.s; du += wav(o).duree; l.push(o); }
+            writeFileSync(join(d, 'l.txt'), l.map(n => `file '${n}'`).join('\n')); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', 'l.txt', '-b:a', '48k', join(process.env.RUNNER_TEMP, `long_${v}.mp3`)], { cwd: d }); console.log('LONG', v, 'temps', s.toFixed(1), 'duree', du.toFixed(1), 'ratio', (s / du).toFixed(2));
+            if (!win) { console.log('@@FICHIER long_' + v + '.mp3'); console.log(readFileSync(join(process.env.RUNNER_TEMP, `long_${v}.mp3`)).toString('base64').replace(/.{4000}/g, '$&\n')); console.log('@@FIN'); } }
+          for (const v of ['daan', 'giovanni']) for (const [i, x] of T.entries()) for (const q of [[], ['--quantize']]) {
             const o = `essai-${v}-${i}${q.length ? '-q' : ''}.wav`, r = lancer(o, pk, ['generate', '-q', '--config', 'reglages.yaml', '--voice', `${v}.safetensors`, '--text', '-', '--output-path', o, ...q], x);
             let w = {}; try { w = wav(o); } catch (e) { w = { rate: e.message }; } console.log('POCKET', JSON.stringify({ ...r, ...w }));
           }
@@ -99,7 +103,7 @@ jobs:
           echo "$COMMUN" > commun.py
           (sudo apt-get -qq install -y ffmpeg cmake ninja-build; pip -q install soundfile numpy; pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu) >/dev/null 2>&1
           git clone -q https://github.com/Zyphra/ZONOS3-Mini.git z && cd z && git log -1 --format='ZONOS %H %cs' && git submodule update -q --init servers/ggml/ggml third_party/fusealign-multilingual third_party/zyphra-textnorm
-          cd servers/ggml && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF >/dev/null && cmake --build build -j4 --target zonos3-cli 2>&1 | tail -3
+          cd servers/ggml && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON >/dev/null && cmake --build build -j4 --target zonos3-cli 2>&1 | tail -3
           mkdir -p gguf; U=https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/8843977b1f3340c2bd8d7082692809ad5189e33c/gguf
           for f in backbone-ptq.gguf zac-keep2.gguf; do curl -sfL -o gguf/$f $U/$f; done; ls -l gguf build/zonos3-cli
           cat > z.py <<'P'
@@ -107,12 +111,12 @@ jobs:
           from commun import *
           import time
           D='../../assets/default_voices/'
-          for v,mode,graine in [('French/Gaspard_fr_M_1','codes',1),('French/Gaspard_fr_M_1','codes',2),('French/Gaspard_fr_M_1','emb',1),('English/Thaddeus_en-announcervoice_M_1','codes',1),('English/Rupert_en-British_M_1','codes',1),('Italian/Lorenzo_it_M_1','codes',1),('Spanish/Ximena_es_F_1','codes',1)]:
+          for v,mode,graine in [('Italian/Lorenzo_it_M_1','codes',1),('Italian/Lorenzo_it_M_1','codes',2),('Portuguese/Thiago_pt_M_1','codes',1),('Spanish/Rodrigo_es_M_1','codes',1),('Italian/Ginevra_it_F_1','codes',1)]:
               n='zonos_'+v.split('/')[1].split('_')[0]+f'_{mode}{graine}'; m=[]; t=time.time()
               try:
                   for i,x in enumerate(T):
                       r=subprocess.run(['build/zonos3-cli','gguf/backbone-ptq.gguf','--tts',x,f'{n}_{i}.wav','--seed',str(graine),'--cpu',*(['--reference-codes',D+v+'.codes.npy'] if mode=='codes' else ['--speaker-embedding',D+v+'.embedding.npy'])],capture_output=True,text=True)
-                      if i==0 and graine==1: print(r.stdout[-600:],r.stderr[-900:])
+                      pass
                       a,s=sf.read(f'{n}_{i}.wav',dtype='float32'); m.append(a)
                   sortir(n,m,s,time.time()-t)
               except Exception as e: print('ECHEC',n,repr(e),r.stderr[-300:],flush=True)
