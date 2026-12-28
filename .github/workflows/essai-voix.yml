@@ -11,32 +11,140 @@ concurrency:
 env:
   A: 'Bonjour, je suis Léo. Imagine un tout petit intrus qui entre dans ton corps : c’est un virus.'
   B: 'Tes défenses le repèrent, le combattent, et surtout… elles s’en souviennent ! La prochaine fois, elles seront prêtes en quelques heures.'
-  C: 'En 1980, la variole a disparu grâce au vaccin.'
+  C: 'En mille neuf cent quatre-vingts, la variole a disparu grâce au vaccin.'
+  COMMUN: |
+    import os,subprocess,base64,sys,numpy as np,soundfile as sf
+    T=[os.environ[k] for k in 'ABC']
+    _m=None
+    def mos(p):
+        global _m
+        try:
+            import torch,torchaudio.functional as F
+            if _m is None: _m=torch.hub.load('tarepan/SpeechMOS:v1.2.0','utmos22_strong',trust_repo=True)
+            a,s=sf.read(p,dtype='float32'); a=torch.tensor(a if a.ndim==1 else a[:,0])
+            with torch.no_grad(): return round(float(_m(a[None],s)[0]),2)
+        except Exception as e: return repr(e)[:120]
+    def sortir(n,morceaux,sr,temps):
+        L=[np.asarray(x,dtype='float32').squeeze() for x in morceaux]; p=[]
+        for x in L: p+=[x,np.zeros(int(.45*sr),dtype='float32')]
+        sf.write(n+'.wav',np.concatenate(p[:-1]),sr)
+        subprocess.run(['ffmpeg','-v','error','-y','-i',n+'.wav','-af','loudnorm=I=-16:TP=-1.5:LRA=11','-ar','24000','-b:a','80k',n+'.mp3'],check=True)
+        d=sum(len(x) for x in L)/sr
+        print(f'MESURE {n} temps={temps:.2f} duree={d:.2f} ratio={temps/d:.2f} mos={mos(n+".wav")}',flush=True)
+        print('@@FICHIER '+n+'.mp3'); b=base64.b64encode(open(n+'.mp3','rb').read()).decode()
+        for i in range(0,len(b),4000): print(b[i:i+4000])
+        print('@@FIN',flush=True)
 defaults:
   run:
     shell: bash
 jobs:
   pocket:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir t && cd t
-          gh release download -R kyutai-labs/pocket-tts -p '*x86_64-unknown-linux-gnu.tar.gz'
-          sha256sum *.tar.gz; tar xzf *.tar.gz; P=$(ls -d $PWD/pocket-tts-*/pocket-tts); ls -l $P
-          sudo apt-get -qq install -y ffmpeg >/dev/null
-          duree(){ ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
-          faire(){ # langue voix
-            local n="pocket_$1_$2" t0=$(date +%s.%N) i=0
-            for x in "$A" "$B" "$C"; do $P generate -q --language $1 --voice $2 --text "$x" --output-path ${n}_$i.wav || { echo "ECHEC $n"; return 0; }; i=$((i+1)); done
-            local t1=$(date +%s.%N)
-            ffmpeg -v error -y -i ${n}_0.wav -i ${n}_1.wav -i ${n}_2.wav -filter_complex "[0]apad=pad_dur=0.45[a];[1]apad=pad_dur=0.45[b];[a][b][2]concat=n=3:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11" -ar 24000 -b:a 80k $n.mp3
-            echo "MESURE $n temps=$(echo "$t1-$t0"|bc) d0=$(duree ${n}_0.wav) d1=$(duree ${n}_1.wav) d2=$(duree ${n}_2.wav)"
-            echo "@@FICHIER $n.mp3"; base64 -w 4000 $n.mp3; echo "@@FIN"
-          }
-          $P generate --language french --text "Bonjour." 2>&1 | tail -20
-          for v in estelle javert marius paul george charles michael peter_yearsley stuart_bell bill_boerst caro_davy alba fantine eponine azelma giovanni; do faire french $v; done
-          for v in estelle javert marius peter_yearsley george; do faire french_24l $v; done
-          du -shL ~/.cache/huggingface; find ~/.cache/huggingface -type l -name '*.safetensors' | head -60
+          mkdir t && cd t; echo "$COMMUN" > commun.py
+          gh release download v4.0.1 -R kyutai-labs/pocket-tts -p '*x86_64-unknown-linux-gnu.tar.gz'; tar xzf *.tar.gz
+          (sudo apt-get -qq install -y ffmpeg; pip -q install soundfile numpy; pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu) >/dev/null 2>&1
+          cat > p.py <<'P'
+          from commun import *
+          import time,glob,itertools
+          P=glob.glob('pocket-tts-*/pocket-tts')[0]
+          def f(l,v,opt=(),suf=''):
+              n=f'pk_{l}_{v}{suf}'; m=[];t=time.time()
+              for i,x in enumerate(T):
+                  r=subprocess.run([P,'generate','-q','--language',l,'--voice',v,'--text',x,'--output-path',f'{n}_{i}.wav',*opt],capture_output=True,text=True)
+                  if r.returncode: print('ECHEC',n,r.stderr[-300:]); return
+                  a,s=sf.read(f'{n}_{i}.wav',dtype='float32'); m.append(a)
+              sortir(n,m,s,time.time()-t)
+          V='estelle fantine caro_davy eponine azelma eve anna mary jane vera lola javert marius paul george charles michael peter_yearsley stuart_bell bill_boerst giovanni juergen daan'.split()
+          for v in V: f('french',v)
+          for v in 'estelle fantine giovanni charles george peter_yearsley michael juergen'.split(): f('french_24l',v)
+          for v in 'estelle giovanni charles'.split(): f('french',v,('--sampler-decode-steps','4','--temperature','0.6'),'_t06')
+          P
+          python p.py
+  sherpa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - run: |
+          echo "$COMMUN" > commun.py
+          (sudo apt-get -qq install -y ffmpeg; pip -q install sherpa-onnx==1.13.8 soundfile numpy; pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu) >/dev/null 2>&1
+          H=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models
+          for f in kokoro-multi-lang-v1_0 vits-piper-fr_FR-upmc-medium vits-piper-fr_FR-tom-medium vits-piper-fr_FR-miro-high sherpa-onnx-supertonic-3-tts-int8-2026-05-11; do curl -sfL $H/$f.tar.bz2 | tar xj; done
+          mkdir vits-piper-fr_FR-siwis-neuve; U=https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR
+          curl -sfL -o sn.onnx $U/siwis/medium/fr_FR-siwis-medium.onnx; curl -sfL $U/siwis/medium/MODEL_CARD | sed 's/^/CARTE siwis /'; curl -sfL $U/tom/medium/MODEL_CARD | sed 's/^/CARTE tom /'
+          curl -sfL https://huggingface.co/Supertone/supertonic-3/resolve/main/LICENSE | sed 's/^/LIC /' | cut -c1-500
+          curl -sfL https://huggingface.co/hexgrad/Kokoro-82M/raw/main/VOICES.md | grep -iE -A8 french | sed 's/^/KOK /'
+          curl -sfL https://huggingface.co/kyutai/tts-voices/raw/main/README.md | sed 's/^/TTSV /' | cut -c1-500
+          cat sherpa-onnx-supertonic*/README* 2>/dev/null | head -40; ls -la sherpa-onnx-supertonic*
+          cat > s.py <<'P'
+          from commun import *
+          import sherpa_onnx as s,time,glob
+          def cfg(**k): return s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(num_threads=4,**k)))
+          def f(n,t,sid,speed=1.0,pas=None):
+              try:
+                  m=[];t0=time.time()
+                  for x in T:
+                      if pas: c=s.GenerationConfig(); c.sid=sid; c.num_steps=pas; c.speed=speed; c.extra={'lang':'fr'}; a=t.generate(x,c)
+                      else: a=t.generate(x,sid=sid,speed=speed)
+                      m.append(np.array(a.samples,dtype='float32'))
+                  sortir(n,m,a.sample_rate,time.time()-t0)
+              except Exception as e: print('ECHEC',n,repr(e),flush=True)
+          for d in sorted(glob.glob('vits-piper*')):
+              o=glob.glob(d+'/*.onnx')
+              if o:
+                  t=cfg(vits=s.OfflineTtsVitsModelConfig(model=o[0],tokens=d+'/tokens.txt',data_dir=d+'/espeak-ng-data'))
+                  for i in range(t.num_speakers): f(f'piper_{d[17:]}_{i}',t,i)
+          d='kokoro-multi-lang-v1_0/'
+          t=cfg(kokoro=s.OfflineTtsKokoroModelConfig(model=d+'model.onnx',voices=d+'voices.bin',tokens=d+'tokens.txt',data_dir=d+'espeak-ng-data',lang='fr'))
+          f('kokoro_ff_siwis',t,30)
+          d=glob.glob('sherpa-onnx-supertonic*')[0]
+          o=lambda m:glob.glob(f'{d}/{m}*.onnx')[0]
+          g=lambda m:glob.glob(f'{d}/{m}')[0]
+          t=cfg(supertonic=s.OfflineTtsSupertonicModelConfig(duration_predictor=o('duration_predictor'),text_encoder=o('text_encoder'),vector_estimator=o('vector_estimator'),vocoder=o('vocoder'),tts_json=g('tts.json'),unicode_indexer=g('unicode_indexer*'),voice_style=g('voice*')))
+          for i in range(10): f(f'super_{i}',t,i,1.2,8)
+          for i in (1,5,6,8): f(f'super_{i}_p16',t,i,1.2,16)
+          P
+          python s.py
+  qwen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - run: |
+          echo "$COMMUN" > commun.py
+          (sudo apt-get -qq install -y ffmpeg sox; pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu; pip -q install qwen-tts soundfile) 2>&1 | tail -3
+          cat > q.py <<'P'
+          from commun import *
+          import torch,time
+          from qwen_tts import Qwen3TTSModel
+          m=Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice',device_map='cpu',dtype=torch.float32)
+          print('voix',m.get_supported_speakers(),flush=True)
+          for v in ['Ryan','Aiden','Serena','Uncle_Fu']:
+              try:
+                  t=time.time(); w=[]
+                  for x in T: a,sr=m.generate_custom_voice(text=x,language='French',speaker=v); w.append(a[0])
+                  sortir('qwen_'+v,w,sr,time.time()-t)
+              except Exception as e: print('ECHEC',v,repr(e)[:300],flush=True)
+          P
+          python q.py 2>&1 | grep -v Warning
+  chatterbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with: { python-version: '3.11' }
+      - run: |
+          echo "$COMMUN" > commun.py
+          (sudo apt-get -qq install -y ffmpeg; pip -q install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu; pip -q install chatterbox-tts soundfile 'setuptools<80') 2>&1 | tail -3
+          cat > c.py <<'P'
+          from commun import *
+          import torch,time
+          from chatterbox.mtl_tts import ChatterboxMultilingualTTS as M
+          m=M.from_pretrained(device=torch.device('cpu'))
+          t=time.time(); w=[m.generate(x,language_id='fr').cpu().numpy() for x in T]
+          sortir('chatterbox_defaut',w,m.sr,time.time()-t)
+          P
+          python c.py 2>&1 | grep -vE "Warning|it/s"
