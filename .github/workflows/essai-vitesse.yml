@@ -1,6 +1,6 @@
 # Essai de vitesse : le Léo d'avant et celui d'après, sur la même machine Windows, avec le même vrai cerveau (Ollama) et la même discussion.
 # Aucun secret, aucune clé. À la main, ou par un envoi sur une branche de la séance 30 dont le message contient [vitesse]
-# ([modeles] : aussi les cerveaux libres à comparer).
+# ([modeles] : aussi les cerveaux libres à comparer ; [justesse] : les questions de l'examen, pour voir si aller plus vite abîme les réponses).
 name: Essai de vitesse
 
 on:
@@ -36,7 +36,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Ollama et le cerveau
+      - &ollama
+        name: Ollama et le cerveau
         shell: pwsh
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
@@ -45,7 +46,7 @@ jobs:
           Expand-Archive $zip $dossier -Force
           Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
           Start-Sleep 5
-          & (Join-Path $dossier 'ollama.exe') pull '${{ matrix.cerveau }}' 2>&1 | Select-Object -Last 1
+          & (Join-Path $dossier 'ollama.exe') pull '${{ matrix.cerveau || 'qwen3:4b' }}' 2>&1 | Select-Object -Last 1
           & (Join-Path $dossier 'ollama.exe') --version
       - name: La même discussion, avant et après
         shell: pwsh
@@ -55,3 +56,29 @@ jobs:
             Write-Host "`n################ $($q.ToUpper()) ################"
             node apres/scripts/essai-vitesse.mjs --racine $q --modele '${{ matrix.cerveau }}'
           }
+
+  justesse:
+    if: contains(github.event.head_commit.message, '[justesse]')
+    strategy:
+      fail-fast: false
+      matrix:
+        quoi: [avant, apres]
+        part: [0, 1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: apres, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: avant, ref: "${{ inputs.avant || 'c868cf54db01a5b1a9c7572484090d9cb7b399e6' }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - *ollama
+      - name: Les mêmes questions, le même cerveau
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          cd ${{ matrix.quoi }}
+          node eval/foule/foule.mjs --vrai --ecrites --part ${{ matrix.part }}/3 --minutes 50 --silencieux --resultat foule.json
+          echo '===JSON'; Get-Content foule.json -Raw -Encoding utf8; echo '===FIN'
