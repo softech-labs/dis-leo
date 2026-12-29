@@ -17,10 +17,10 @@ const SANTE = mot('santé|m[ée]dic\\p{L}*|m[ée]decins?|maladies?|malade|diagno
 const SALAIRE = mot('salaires?|salariale?|r[ée]mun[ée]r\\p{L}*|appointements?|per[çc](?:oi|ev|u)\\p{L}*|brut|net [àa] payer|net imposable|primes?|cotisations?|retenues?|indemnit[ée]s?|gratification|taux horaire|revenus?|pension|rsa|quotient familial|solde de tout compte|salary|wage');
 const IDENTITE = mot('passe?port|cni|c\\.n\\.i\\.?|carte (?:nationale|d.identit[ée]|de s[ée]jour|vitale|consulaire|d.[ée]lecteur)|titre de s[ée]jour|r[ée]c[ée]piss[ée]|identit[ée]|s[ée]cu(?:rit[ée] sociale)?|cnps|nas|nir|niu|contribuable|matricule|permis|visa|num[ée]ro fiscal|n[ée](?:e|\\(e\\))? (?:le|en|[àa])|ddn|cin|nina|naissance|birth|nationalit[ée]|t[ée]l(?:[ée]phone)?|portable|adresse|domicile|courriel|e-?mail');
 const PRIVE = mot('religion|religieu\\p{L}*|confession|ethnie|tribu|syndicat|syndiqu[ée]e?|parti politique|orientation sexuelle|culte|clan|situation (?:familiale|matrimoniale)|[ée]tat civil|divorc[ée]e?|asile|r[ée]fugi[ée]e?|immigration|statut au canada|condamn\\p{L}*|infraction|peine|casier judiciaire');
-const ARGENT = /\d\s?(?:F\s?CFA|FCFA|XAF|XOF|€|euros?|\$|dollars?|CAD|F(?![\p{L}]))/iu, TRAVAIL = /paie|de travail/, PRIX = /facture|devis|quittance|reçu|location|règlement|réunion/, SOIN = /analyses de santé|ordonnance/;
+const ARGENT = /\d\s?(?:F\s?CFA|FCFA|CFA|XAF|XOF|€|euros?|EUR|\$|dollars?|CAD|F(?![\p{L}]))/iu, TRAVAIL = /paie|de travail/, PRIX = /facture|devis|quittance|reçu|location|règlement|réunion/, SOIN = /analyses de santé|ordonnance/;
 const serre = v => String(v).replace(/(?<=\d)[ \u00a0\u202f.-](?=\d)/g, '');
 // papierSante : le papier entier parle de santé (certificat médical…) : rien n'est coché d'avance.
-export const parleDeSante = (sorte, texte) => SOIN.test(sorte || '') || /certificat|attestation|lettre/.test(sorte || 'lettre') && /certificat m[ée]dical|m[ée]decin|patiente?(?![\p{L}])|atteinte? (?:de|d.)|hospitalis|arr[êe]t (?:maladie|de travail)/iu.test(texte);
+export const parleDeSante = (sorte, texte) => SOIN.test(sorte || '') || /certificat|attestation|lettre|convocation/.test(sorte || 'lettre') && /certificat m[ée]dical|m[ée]decin|patiente?(?![\p{L}])|atteinte? (?:de|d.)|hospital|h[ôo]pital|clinique|arr[êe]t (?:maladie|de travail)/iu.test(texte);
 export function sensible({ nom, valeur }, sorte, papierSante = SOIN.test(sorte || '')) {
   const t = `${nom} ${valeur}`;
   if (papierSante || SANTE.test(t)) return 'santé';
@@ -34,7 +34,8 @@ const OUVRE = mot('mots? de passe|mdp|password|codes?(?! postal)|pin|puk|cvv|cvc
 const interdit = (nom, valeur) => { const e = `${nom} : ${valeur}`; return OUVRE.test(nom) || masquer(e) !== e || /\d{20,}/.test(serre(valeur)) || mot('iban|rib|mots? de passe|mdp|code (?:pin|secret|d.acc[èe]s)').test(valeur); };
 
 // ---------- Les lignes qu'on peut garder ----------
-const ESSENTIEL = new Set(['Type de document', 'Personne', 'Poste', 'Période', 'Depuis', 'Montant', 'Montants', 'À faire', 'Fait', 'Signé par']);
+const ESSENTIEL = new Set(['Type de document', 'Personne', 'Poste', 'Période', 'Depuis', 'Montant', 'Montants', 'Net à payer', 'À payer', 'Total', 'Prix total', 'Loyer', 'Solde', 'Moyenne générale', 'Décision', 'Rendez-vous', 'À apporter', 'À faire', 'Fait', 'Signé par']);
+const A_VOIR = new Set(['Solde', 'Rendez-vous', 'À apporter']); // un solde, un rendez-vous (hôpital, tribunal…) : jamais coché d'avance
 // Une ligne « Nom : valeur » prise telle quelle dans le papier n'est cochée d'avance que si son nom est connu et sans danger :
 // une liste de mots interdits oublie toujours un cas. Les autres sont montrées, décochées.
 const SUR = /^(?:employeur|entreprise|soci[ée]t[ée]|[ée]tablissement|[ée]cole|client|fournisseur|objet|(?:n\/)?r[ée]f(?:[ée]rence)?|ville|lieu|date(?: limite| d.[ée]ch[ée]ance| de la r[ée]union)?|[ée]ch[ée]ance|dur[ée]e.*|pr[ée]avis.*|d[ée]p[ôo]t de garantie|loyer.*|charges|surface|garantie|horaires?|cong[ée]s.*|classe|trimestre|ann[ée]e scolaire|moyenne.*|rang|absences|conseil de classe|pr[ée]sents|d[ée]cisions?|prochaine r[ée]union)$/iu;
@@ -51,7 +52,7 @@ export function lignesDe(fiche, blocs = []) {
   if (fiche.sorte) poser('Type de document', fiche.sorte.replace(/^une? /, ''), true);
   for (const c of fiche.champs) for (const v of [].concat(c.valeur)) {
     const m = c.nom === 'Montants' && /^([^|:\d]{3,40}?)\s*[|:]\s*(.+)$/.exec(v); // « Net à payer : 144 000 FCFA » : son vrai nom
-    m ? poser(m[1], m[2].replace(/\s*\|\s*/g, ', '), true) : poser(c.nom, String(v).replace(/\s*\|\s*/g, ', '), ESSENTIEL.has(c.nom));
+    m ? poser(m[1], m[2].replace(/\s*\|\s*/g, ', '), true) : poser(c.nom, String(v).replace(/\s*\|\s*/g, ', '), ESSENTIEL.has(c.nom), !A_VOIR.has(c.nom));
   }
   for (const b of blocs) for (const x of String(b.texte).split('\n')) {
     if (x.length > 200) continue;

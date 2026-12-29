@@ -164,3 +164,8 @@ test('« explique-moi les ponts cles par odre d’importance » : tout le docume
   for (const q of ['lis le document et explique-moi les ponts cles par odre d importance', 'explique-moi les pints clés']) assert.equal(estGlobale(q), true, q);
   for (const q of ['quel est le point faible de cet élève', 'dans quel ordre je dois payer', 'qui a construit le pont']) assert.equal(estGlobale(q), false, q);
 });
+test('Bulletin de paie : le net à payer est écrit avant le premier mot du cerveau, qui doit commencer par lui', async () => {
+  ollama = () => ({ ecrit: POINTS }); const r = await demander('bulletin-paie.pdf', 'explique-moi les ponts cles par odre d importance');
+  assert.match(r.texte, /^- \*\*Type de document\*\* : bulletin de paie\n- \*\*Net à payer\*\* : 144 000 FCFA/); assert.match(appels[0].dit, /le premier point en parle : Net à payer : 144 000 FCFA/);
+  await demander('attestation-scan.pdf'); assert.doesNotMatch(appels[0].dit, /le premier point en parle/);
+});
