@@ -67,6 +67,10 @@ export function ficheDe(blocs) {
   m = chercher(RE(`Fait à ([\\p{L}' ’-]{2,40}?)[,.]? le (${DATE})`, 'iu')); if (m) poser('Fait', `à ${m[1]}, le ${m[2]}`, m.index);
   m = chercher(RE(`(?:Je )?soussignée?,? ((?:${CIVIL} )?${NOM})(?:, ([^,.;]{3,90}))?`, 'u')); if (m) poser('Signé par', `${nomPropre(m[1])}${m[2] ? `, ${court(m[2], 90)}` : ''}`, m.index);
   if (sorte === 'un bulletin d’analyses de santé') { const v = valeursDe(tout), hors = v.filter(x => x.etat !== 'normale'); if (v.length > 1) poser('Hors des valeurs normales', hors.length ? hors.map(enMots) : 'aucune', 0, hors.length ? { liste: true, garde: true } : {}); }
+  // Le plus important de ce papier-là passe devant tout le reste : la moyenne d'un bulletin, la décision d'une réunion.
+  const premier = (nom, r, dire) => { const x = chercher(r); if (!x || !poser(nom, dire(x), x.index)) return; champs.unshift(champs.pop()); };
+  if (sorte === 'un bulletin scolaire') premier('Moyenne générale', /moyenne g[ée]n[ée]rale[^\n\d]{0,25}(\d{1,2}(?:[.,]\d{1,2})?(?:\s*\/\s*\d{2,3})?)/iu, x => { const c = /moyenne (?:de (?:la )?)?classe[^\n\d]{0,20}(\d{1,2}(?:[.,]\d{1,2})?(?:\s*\/\s*\d{2,3})?)/iu.exec(tout); return `${x[1]}${c ? ` (classe : ${c[1]})` : ''}`; });
+  if (sorte === 'un compte rendu de réunion') premier('Décision', /(?:^|\n)[ \t]*(?:[-•*–][ \t]*)?((?:d[ée]cisions?|r[ée]solutions?|vot[ée]e?)[ \t]*(?:n° ?\d+[ \t]*)?:[^\n]{8,240}|[^\n]{0,120}(?:(?:a|ont) (?:[ée]t[ée] )?(?:d[ée]cid[ée]|vot[ée]|adopt[ée])|il est (?:d[ée]cid[ée]|convenu))[^\n]{4,160})/iu, x => x[1].replace(/^(?:d[ée]cisions?|r[ée]solutions?|vot[ée]e?)[ \t]*(?:n° ?\d+[ \t]*)?:[ \t]*/iu, ''));
   return { sorte, champs };
 }
 // Les additions d'un bulletin de paie ou d'une facture, refaites par le code : une phrase si le compte n'y est pas, sinon null.

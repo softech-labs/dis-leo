@@ -152,3 +152,15 @@ test('Le lecteur de cases accepte tout découpage, les guillemets et les accents
   const j = '{"document":"Un \\"mot\\" \\u00e9crit","points":[{"aspect":"A: [1]","explication":"b, {c}","passage":12.0}]}';
   for (const pas of [1, 2, 5, 500]) { let t = ''; const lire = E.lecteurForme((c, e, x) => { t += e === 'debut' ? `<${c}>` : x; }); for (let i = 0; i < j.length; i += pas) lire(j.slice(i, i + pas)); assert.equal(t, '<document>Un "mot" écrit<aspect>A: [1]<explication>b, {c}<passage>12.0'); }
 });
+test('la fiche met devant ce qui compte le plus : la moyenne d’un bulletin, la décision d’une réunion', async () => {
+  const { ficheDe } = await import('../src/documents/fiche.mjs'), noms = t => ficheDe([{ texte: t, lieu: 'page 1' }]).champs.map(c => c.nom);
+  const b = ficheDe([{ texte: 'BULLETIN SCOLAIRE, 2e trimestre\nÉlève : Irène Diallo, classe de 3e B.\nFrançais : 12/20.\nMoyenne générale : 11,25/20. Moyenne de la classe : 12,1/20.', lieu: 'page 1' }]).champs[0];
+  assert.equal(b.nom, 'Moyenne générale'); assert.equal(b.valeur, '11,25/20 (classe : 12,1/20)');
+  assert.equal(noms('COMPTE RENDU DE RÉUNION\nDécision : la fête aura lieu le 19 janvier 2027.\nLe budget voté est de 3 600 €.')[0], 'Décision');
+  assert.ok(!noms('FACTURE n° 12\nTotal à payer : 40 €\nDécision : aucune').includes('Décision'));
+});
+test('« explique-moi les ponts cles par odre d’importance » : tout le document, malgré les fautes', async () => {
+  const { estGlobale } = await import('../src/documents/repondre.mjs');
+  for (const q of ['lis le document et explique-moi les ponts cles par odre d importance', 'explique-moi les pints clés']) assert.equal(estGlobale(q), true, q);
+  for (const q of ['quel est le point faible de cet élève', 'dans quel ordre je dois payer', 'qui a construit le pont']) assert.equal(estGlobale(q), false, q);
+});
