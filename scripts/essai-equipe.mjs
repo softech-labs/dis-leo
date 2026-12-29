@@ -55,7 +55,7 @@ const blocs = t => [...String(t || '').matchAll(/```(?:js|javascript|mjs)?\s*\n(
 // Le code rendu marche-t-il ? On essaie chaque bloc de code du livrable, puis tous ensemble : le meilleur score compte.
 function examinerFonction(texte) {
   const d = mkdtempSync(join(tmpdir(), 'examen-')); let mieux = 0; const l = blocs(texte);
-  for (const c of [...l, l.join('\n')]) {
+  for (const c of [...l, l.join('\n'), ...(l.length ? [] : [texte, texte.replace(/^#.*$/gm, '')])]) { // un livrable sans blocs : le texte entier est peut-être du code
     const net = c.replace(/^\s*import .*$/gm, '').replace(/^\s*export\s+default\s+(?=\w+;?\s*$)/gm, 'void ').replace(/^\s*export\s*\{[^}]*\};?\s*$/gm, '').replace(/^\s*module\.exports.*$/gm, '').replace(/^export\s+(default\s+)?/gm, '');
     writeFileSync(join(d, 'x.cjs'), `const rien=()=>{};const describe=(n,f)=>{try{f()}catch{}},test=rien,it=rien,expect=()=>new Proxy({},{get:()=>rien});const console={log:rien,assert:rien,error:rien,table:rien};\n${net}\nlet ok=0;for(const [n,v] of ${JSON.stringify(EXAMEN_FONCTION)}){try{if(!!valideNumero(n)===v)ok++}catch{}}process.stdout.write('SCORE '+ok)`);
     const r = spawnSync(process.execPath, [join(d, 'x.cjs')], { encoding: 'utf8', timeout: 10e3 }); mieux = Math.max(mieux, Number(/SCORE (\d+)/.exec(r.stdout || '')?.[1] || 0));
@@ -99,10 +99,13 @@ async function mission(nom, texte, plus = {}) {
 }
 const montrer = (t, n = 1800) => console.log('--- rendu ---\n' + String(t).slice(0, n) + '\n-------------');
 if (CAS.includes('texte')) { const b = await mission('texte', TEXTE); if (b) { b.juste = ['affiche', 'voisin', 'lundi'].filter(x => b.livrable.toLowerCase().includes(x)).length + '/3'; montrer(b.livrable); } }
-if (CAS.includes('fonction')) { const b = await mission('fonction', FONCTION); if (b) { b.juste = examinerFonction([b.livrable, ...(b.mission.etapes || []).map(e => e.resultat)].join('\n')); montrer(b.livrable, 2600); } }
+if (CAS.includes('fonction')) { const b = await mission('fonction', FONCTION); if (b) { b.juste = [b.livrable, ...(b.mission.etapes || []).map(e => e.resultat)].map(examinerFonction).sort((x, y) => parseInt(y) - parseInt(x))[0]; montrer(b.livrable, 2600); } }
 if (CAS.includes('projet')) for (const t of TACHES) {
   rmSync(projet, { recursive: true, force: true }); mkdirSync(projet); ecrireProjet(projet);
   const b = await mission('projet : ' + t.nom, t.dit, { projet: 'boutique' }); if (!b) continue;
+  console.log('   ' + String(b.mission.etapes?.[0]?.resultat || '').replace(/\n/g, '\n   '));
+  for (const [k, x] of appels.slice(-b.appels || appels.length).entries()) { let t = x.reponse || ''; try { t = JSON.parse(t).reponse || t; } catch { /* du texte */ } montrer(`réponse ${k + 1} du cerveau :\n${t}`, 1500); }
+  for (const t of b.mission.tours || []) montrer(`essai ${t.n} : ${t.phrase}\n${t.sortie}`, 900);
   const code = b.mission.code; if (code?.pret) { const r = await api(`agents/mission/${b.mission.id}/appliquer`, {}); b.applique = r.message || r.erreur; }
   writeFileSync(join(projet, 'examen.test.mjs'), t.examen); const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', 'examen.test.mjs'], { cwd: projet, encoding: 'utf8', timeout: 60e3 });
   const n = k => Number(new RegExp(`^# ${k} (\\d+)`, 'm').exec(r.stdout)?.[1] || 0); b.juste = `${n('pass')}/${n('tests')}`; b.dit = code?.verdict?.etat || '';

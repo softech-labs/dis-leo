@@ -34,6 +34,11 @@ function exec(cmd, args, { cwd = RACINE, entree = null, ms = 60000, suivi = null
     if (suivi) suivi('', p);
   });
 }
+// Les vrais tests du projet (n'importe quel langage), dans une copie du travail de Claude : voir labo.mjs. outils : là où sont les outils installés.
+export async function testerCopie(travail, outils = travail) {
+  const L = await import('./labo.mjs'), labo = await L.ouvrirLabo(travail, { outils });
+  try { const c = L.commandeDeTest(labo.dossier, outils), v = await L.essayer(labo, { commande: c && { ...c, minutes: Math.max(5, c.minutes) } }); return { ...v, sortie: L.extrait(v.sortie, 2500, labo) }; } finally { await labo.fermer(); }
+}
 const git = (cwd, ...a) => exec('git', ['-c', 'core.quotepath=false', ...a], { cwd });
 
 // ---------- État : Claude Code installé ? connecté (abonnement ou API) ? ----------
@@ -181,7 +186,9 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
       const c = await git(cwd, '-c', 'user.name=Claude (Dis Léo)', '-c', 'user.email=noreply@anthropic.com', 'commit', '-m', 'Claude : ' + texte.slice(0, 70));
       m.diff = (await git(d.dossier, 'diff', '--stat', `${m.base}...${m.branche}`)).sortie;
       m.vide = !c.ok && /nothing to commit|rien à valider/i.test(c.sortie);
-      m.tests = (await exec('npm', ['test'], { cwd, ms: 5 * 60e3 })).sortie.split('\n').filter(l => /^# (pass|fail)/.test(l)).join(' · ') || 'pas de tests';
+      m.etape = 'Léo lance les vrais tests';
+      const v = await testerCopie(cwd, d.dossier).catch(x => ({ etat: 'pas-lance', phrase: `Les tests n’ont pas pu être lancés : ${x.message}`, sortie: '' }));
+      m.tests = v.phrase; m.essais = { etat: v.etat, commande: v.commande || null, sortie: v.sortie };
     }
     if (m.onFin) { try { await m.onFin(m); } catch (e) { m.journal += '\n' + e.message; } }
     delete m.onFin; m.statut = r.ok && !m.erreurClaude ? (mode === 'travail' && !m.vide ? 'a-valider' : 'fini') : 'echec'; m.etape = '';
