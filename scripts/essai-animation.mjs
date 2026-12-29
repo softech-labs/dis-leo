@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Essai en vrai de « Explication animée détaillée » : le vrai Léo, un vrai navigateur (Edge, Chrome ou celui de NAVIGATEUR), la vraie page.
-//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation|miel] [--voix] [--ollama] [--haut] [--tel-quel] [--sorties=dossier]
+//   node scripts/essai-animation.mjs [--sujet=vaccin|volcan|inflation|miel|politique] [--demande="fait une explication animé"] [--voix] [--ollama] [--haut] [--tel-quel] [--sorties=dossier]
 // --voix : télécharge la voix française comme le ferait le bouton (environ 245 Mo). --ollama : le scénario est écrit par le vrai Ollama,
 // et seules les pages de Vikidia et de Wikipédia sont lues pendant qu'il travaille. La réponse sourcée de départ est écrite ici (faits généraux, vraies pages).
+// --sujet=politique : rien n'est écrit d'avance, Léo répond d'abord tout seul à la question, comme chez toi.
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -24,8 +25,9 @@ const SUJETS = {
   volcan: ['Comment un volcan entre en éruption ?', 'Une éruption volcanique survient lorsque la chambre magmatique sous le volcan est mise sous pression. [1]\n\n- Le matériau le plus connu émis par les volcans est la lave sous forme de coulées. [1]', source('Volcan')],
   miel: ['Comment les abeilles fabriquent le miel ?', 'Les abeilles butineuses sont chargées de l’approvisionnement de la ruche. [1]\n\n- L’élaboration du miel commence dans le jabot de l’ouvrière, pendant son vol de retour vers la ruche. [1]\n- Parvenu à maturité, le miel a une durée de conservation extrêmement longue. [1]', source('Miel')], // aucun mécanisme écrit d'avance : les règles générales
   inflation: ['C’est quoi l’inflation ?', 'L’inflation est la perte du pouvoir d’achat de la monnaie qui se traduit par une augmentation générale et durable des prix. [1]\n\n- Lorsque le niveau général des prix augmente, une quantité donnée de monnaie permet d’acheter moins de biens et services. [1]\n- L’inflation par la demande est causée par un déséquilibre entre la demande et l’offre. [1]', source('Inflation')],
-}, sujet = process.argv.find(a => a.startsWith('--sujet='))?.slice(8) || 'vaccin', [question, reponse, page0] = SUJETS[sujet];
-const session = S.creer({}); S.ajouter(session.id, 'moi', question); S.ajouter(session.id, 'lion', reponse, { sources: [page0] });
+  politique: ['explique moi la politique aux etats unis'],
+}, demande = process.argv.find(a => a.startsWith('--demande='))?.slice(10) || 'Explication animée détaillée', sujet = process.argv.find(a => a.startsWith('--sujet='))?.slice(8) || 'vaccin', [question, reponse, page0] = SUJETS[sujet];
+const session = S.creer({}); if (reponse) { S.ajouter(session.id, 'moi', question); S.ajouter(session.id, 'lion', reponse, { sources: [page0] }); }
 const srv = await demarrer({ port: 0, routines: false, vitrine: false }); const port = (srv.address?.() || srv.srv?.address?.() || {}).port || srv.port; const page = `http://127.0.0.1:${port}/`;
 
 // ---------- Le navigateur, piloté par sa porte de réglage (rien à installer) ----------
@@ -46,10 +48,15 @@ const chrono = async f => { const t = Date.now(), r = await f(); return [r, ((Da
 try {
   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Page.navigate', { url: page });
   await attendre(() => js(`return typeof ouvrirSession==='function'&&document.readyState==='complete'`).catch(() => false), 20_000); await js(`await ouvrirSession(${JSON.stringify(session.id)})`);
+  if (!reponse) {
+    const dit = () => S.lireSession(session.id).messages.filter(m => m.qui === 'lion').at(-1), [ok, s] = await chrono(async () => { js(`return envoyer(${JSON.stringify(question)})`).catch(e => erreurs.push(e.message)); return attendre(async () => dit()?.texte && !(await js('return !!envoyer.enRoute')), 280_000); });
+    verifier(ok, `Léo répond à « ${question} » en ${s} s`); console.log(dit()?.texte); verifier(await attendre(() => js(`return [...document.querySelectorAll('button')].some(b=>b.textContent.includes('Explication animée détaillée')&&b.offsetParent)`), 10_000), 'le bouton « Explication animée détaillée » est sous cette réponse'); await photo('0-reponse');
+  }
   dehors.length = 0;
-  const [vu, s1] = await chrono(async () => { js(`return envoyer('Explication animée détaillée')`).catch(e => erreurs.push(e.message)); return attendre(async () => /Valider et regarder/.test(await texte()), opt('ollama') ? 280_000 : 20_000); });
+  const [vu, s1] = await chrono(async () => { js(`return envoyer(${JSON.stringify(demande)})`).catch(e => erreurs.push(e.message)); return attendre(async () => /Valider et regarder/.test(await texte()), opt('ollama') ? 280_000 : 20_000); });
   verifier(vu, `le scénario est proposé en ${s1} s`); console.log(await texte()); await js(`[...document.querySelectorAll('.ani')].pop().scrollIntoView()`); await photo('1-scenario');
-  if (opt('ollama')) { const autres = dehors.filter(a => !/^https:\/\/fr\.(?:vikidia|wikipedia)\.org\/w\/api\.php\?/.test(a)); verifier(!autres.length, `seules les encyclopédies sont lues : ${dehors.length} pages demandées${autres.length ? ` (et ${autres.join(', ')})` : ''}`); for (const a of dehors) console.log('  ' + decodeURIComponent(a).slice(0, 220)); const j = S.lireSession(session.id).messages.at(-1); const a = JSON.parse(readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); for (const x of a.scenario.scenes) console.log(`  ${x.tableau ? `{${x.tableau.monde} : ${x.tableau.gestes.map(g => [g.verbe, ...['a', 'b', 'c'].map(k => x.tableau.acteurs.find(q => q.id === g[k])?.nom).filter(Boolean)].join(' ')).join(' ; ')}} ` : '{ancien dessin} '}${x.simple ? '(proposé : ' + x.simple + ') ' : ''}${x.qui}/${x.action}/${x.decor}/${x.objet} [${x.court}] ${x.chiffre || ''} : ${x.texte}`); console.log('--- phrases refusées'); for (const x of a.refus || []) console.log('  ' + x.join(' : ')); }
+  if (!reponse) console.log(S.lireSession(session.id).messages.at(-1).texte);
+  if (opt('ollama')) { const autres = dehors.filter(a => !/^https:\/\/fr\.(?:vikidia|wikipedia)\.org\/w\/api\.php\?/.test(a)); verifier(!autres.length || /actu/i.test(demande), `seules les encyclopédies sont lues : ${dehors.length} pages demandées${autres.length ? ` (et ${autres.join(', ')})` : ''}`); for (const a of dehors) console.log('  ' + decodeURIComponent(a).slice(0, 220)); const j = S.lireSession(session.id).messages.at(-1); const a = JSON.parse(readFileSync(join(etat, 'animations', j.animation.id + '.json'), 'utf8')); for (const x of a.scenario.scenes) console.log(`  ${x.tableau ? `{${x.tableau.monde} : ${x.tableau.gestes.map(g => [g.verbe, ...['a', 'b', 'c'].map(k => x.tableau.acteurs.find(q => q.id === g[k])?.nom).filter(Boolean)].join(' ')).join(' ; ')}} ` : '{ancien dessin} '}${x.simple ? '(proposé : ' + x.simple + ') ' : ''}${x.qui}/${x.action}/${x.decor}/${x.objet} [${x.court}] ${x.chiffre || ''} : ${x.texte}`); console.log('--- phrases refusées'); for (const x of a.refus || []) console.log('  ' + x.join(' : ')); }
   // La phrase simple que Léo propose sans oser la mettre : le bouton la prend, et la scène dit que ce sont tes mots.
   if (!opt('tel-quel') && await clic('Prendre la phrase simple')) { verifier(await attendre(async () => /Tes mots/.test(await texte()), 10_000), 'la phrase simple proposée se prend d’un clic'); await photo('1-simple'); }
   if (opt('haut')) { await clic('Téléphone'); await attendre(async () => js(`return !!document.querySelector('.ani-haut')`), 10_000); }

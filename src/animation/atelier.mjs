@@ -21,6 +21,9 @@ import { pareil } from './fidele.mjs';
 import * as Sc from './scenario.mjs';
 import { mettreEnScene, dessinsDe } from './metteur.mjs';
 import { enrichir } from './faits.mjs';
+import { sujetDe } from './demande.mjs';
+import { estDetresse } from '../sens.mjs';
+import { resteChezToi } from './prive.mjs';
 
 const rep = () => { const d = join(dossier(), 'animations'); mkdirSync(d, { recursive: true }); return d; };
 // Une erreur que la page peut montrer telle quelle ; les autres deviennent un message simple (router).
@@ -58,7 +61,9 @@ export function reponseVisee(messages = []) {
   let derniere = null;
   for (let k = l.findLastIndex(x => x.qui === 'lion'); k >= 0; k = l.slice(0, k).findLastIndex(x => x.qui === 'lion')) {
     const m = l[k], q = demande(k), t = q >= 0 ? l[q].texte : ''; derniere ??= { message: m, question: t };
-    const faits = m.prive ? [] : Sc.faitsDe(m), relais = veutPlusSimple(t) || Sc.veutAnimation(t) || POLITESSE.test(t);
+    // Une demande d'animation à laquelle Léo a répondu autre chose (« fait une explications montages vidéos » → des pages sur le montage) : ce
+    // ne sont pas les faits du sujet (ni les nouvelles d'un dessin animé d'avant), on remonte plus haut.
+    const faits = m.prive || Sc.veutAnimation(t) ? [] : Sc.faitsDe(m), relais = veutPlusSimple(t) || Sc.veutAnimation(t) || POLITESSE.test(t);
     if (faits.length >= Sc.FAITS_MIN) {
       // La vraie question est plus haut quand celle-ci est « Explique plus simplement ».
       let d = q; while (d > 0 && (veutPlusSimple(l[d].texte) || Sc.veutAnimation(l[d].texte) || POLITESSE.test(l[d].texte))) { const p = demande(d); if (p < 0) break; d = p; }
@@ -71,27 +76,39 @@ export function reponseVisee(messages = []) {
 // Pas de source dans la réponse : ce bouton va d'abord en chercher (discussion.mjs le reconnaît tel quel), et l'animation devient possible.
 export const CHERCHER_SOURCES = 'Cherche des sources sur le web : ';
 export const boutonSources = q => `${CHERCHER_SOURCES}${q}`.slice(0, 200);
+// Cette réponse du cerveau explique-t-elle quelque chose du monde ? Pas un mail écrit pour toi, du code, une action, ta vie ou un moment difficile.
+const FAIT_POUR_TOI = /(?<!\p{L})(?:[ée]cri[st]?|[ée]crire|r[ée]dige\p{L}*|tradui\p{L}*|corrige\p{L}*|reformule\p{L}*|r[ée]sume\p{L}*|code|coder|programme[rz]?|mail|e-?mail|lettre|cv|liste|calcul\p{L}*|combien font|blague|po[èe]me|joue|rappelle|ouvre|installe|branche|supprime|ajoute|range|mon|ma|mes|je|j[’']\p{L}+|toi|ton|ta|tes|l[ée]o)(?!\p{L})/iu;
+export function explique(question, r) {
+  const q = String(question || ''), t = String(r?.texte || ''), s = sujetDe(q);
+  if (!r || r.prive || r.carte || r.guide || r.fichiers || r.artefact || r.action || r.bouton || r.animation || r.comprisPar !== 'cerveau' || q.length > 200 || t.length < 200 || /```|\n/.test(q) || /```/.test(t)) return false;
+  return !FAIT_POUR_TOI.test(s) && !estDetresse(q) && !resteChezToi(s) && s.replace(/[^\p{L}]/gu, '').length > 4;
+}
 // Le bouton « Explication animée détaillée » sous une réponse : seulement avec deux faits sourcés ou plus.
 // simplifiee : une réponse « Explique plus simplement » sans renvoi [n] garde le bouton, avec les faits de la réponse d'avant.
-export function avecBouton(r, messages = [], { simplifiee = false } = {}) {
+// expliquee : une réponse sans source qui explique le monde. Le bouton y est aussi : au clic, Léo cherche les sources et continue tout seul.
+export function avecBouton(r, messages = [], { simplifiee = false, expliquee = false } = {}) {
+  if (expliquee && r && !r.animation && !r.prive && !r.choix?.includes(EN_ANIMATION)) return { ...r, choix: [...(r.choix || []), EN_ANIMATION] };
   if (!r || r.animation || r.prive || !(r.sources?.length || r.dossier) || r.choix?.includes(EN_ANIMATION)) return r;
   let ok = false; try { ok = Sc.faitsDe(r).length >= Sc.FAITS_MIN || simplifiee && (reponseVisee(messages)?.faits?.length || 0) >= Sc.FAITS_MIN; } catch { /* sans bouton */ }
   return ok ? { ...r, choix: [...(r.choix || []), EN_ANIMATION] } : r;
 }
 // Les phrases du cerveau que la relecture a refusées, et pourquoi : gardées avec l'animation, sur ce PC, pour améliorer Léo.
 const carnet = refus => (raison, phrase) => { if (refus.length < 12) refus.push([raison, String(phrase).slice(0, 200)]); };
-export async function proposer({ question = '', sujet = '', message = null, faits = null, session = null, prive = false, format = 'large', rediger = null, noter } = {}) {
+export async function proposer({ question = '', sujet = '', recents = [], encyclopedie = false, message = null, faits = null, session = null, prive = false, format = 'large', rediger = null, noter } = {}) {
   etape('faits', 'Je choisis les faits vérifiés…');
   faits ||= Sc.faitsDe(message); prive = !!(prive || message?.prive); sujet ||= message?.dossier?.sujet || '';
-  if (faits.length < Sc.FAITS_MIN) { etape('faits', 'Pas assez de faits vérifiés', 'fait'); return null; }
+  if (recents.length) { const n = Math.max(0, ...faits.map(f => f.n)); faits = [...faits, ...recents.map(f => ({ ...f, n: f.n + n, source: { ...f.source, n: f.n + n } }))]; }
+  if (!encyclopedie && faits.length < (recents.length ? 1 : Sc.FAITS_MIN)) { etape('faits', 'Pas assez de faits vérifiés', 'fait'); return null; }
   etape('faits', `${faits.length} faits vérifiés`, 'fait');
   // Comment ça marche, étape par étape : des phrases lues dans Vikidia et Wikipédia complètent la réponse. Rien ne sort pour une réponse privée.
   const refus = [], dire = noter || carnet(refus);
   if (!prive) {
     etape('etapes', 'Je cherche les étapes…'); const avant = faits.length;
-    try { faits = await enrichir({ question, sujet, faits, prive, noter: dire, trier: l => Sc.trierPhrases({ question: question || sujet, phrases: l, rediger, noter: dire }) }); } catch (e) { if (estArret(e)) throw e; dire('encyclopedie', String(e?.message || e)); }
+    try { faits = await enrichir({ question, sujet, faits, prive, noter: dire, vide: encyclopedie, trier: l => Sc.trierPhrases({ question: question || sujet, phrases: l, rediger, noter: dire }) }); } catch (e) { if (estArret(e)) throw e; dire('encyclopedie', String(e?.message || e)); }
     const n = faits.filter(f => !f.reserve).length; etape('etapes', n > avant || faits.some(f => f.etape) ? `${n} étapes trouvées` : 'Je garde les faits de ma réponse', 'fait');
   }
+  // Sans faits au départ : l'encyclopédie seule doit raconter toute l'histoire, sinon on ne fait rien (discussion.mjs cherche alors sur le web).
+  if (encyclopedie && faits.filter(f => !f.reserve && !f.recent && f.role !== 'retenir').length < 4) return null;
   etape('scenario', 'J’écris le scénario…');
   const scenario = await Sc.ecrireScenario({ question, sujet, faits, prive, format, rediger, noter: dire });
   const id = randomUUID().slice(0, 12), a = sauver({ v: 1, id, session, sujet, faits, refus, essai: 0, artefact: null, video: null, origines: origines(scenario), scenario: { ...scenario, id } });

@@ -279,11 +279,11 @@ test('Une réponse simplifiée sans renvoi : les faits viennent de la réponse d
   const r = await D.repondre(EN_ANIMATION, { session: id }); assert.equal(At.lire(r.animation.id).scenario.question, 'comment mangent les plantes ?'); assert.equal(At.lire(r.animation.id).scenario.scenes[1].fait.texte, FAITS[0].texte);
   assert.ok(At.avecBouton({ texte: 'Sans renvoi.', sources: PHOTO.sources, choix: [] }, S.lireSession(id).messages, { simplifiee: true }).choix.includes(EN_ANIMATION));
 });
-test('Sans source : Léo le dit et propose d’en chercher ; jamais les faits d’une autre question, ni un document privé', async () => {
+test('Sans source : Léo en cherche tout seul ; s’il ne trouve rien, pas de dessin animé ; jamais les faits d’une autre question, ni un document privé', async () => {
   const id = discussion({ qui: 'moi', texte: 'comment mangent les plantes ?' }, PHOTO, { qui: 'moi', texte: 'pourquoi le ciel est bleu ?' }, { qui: 'lion', texte: 'À cause de la lumière.' });
-  const r = await D.repondre(EN_ANIMATION, { session: id }); assert.equal(r.animation, undefined); assert.deepEqual(r.choix, ['Cherche des sources sur le web : pourquoi le ciel est bleu']);
+  const r = await D.repondre(EN_ANIMATION, { session: id }); assert.equal(r.animation, undefined, 'rien trouvé : rien d’inventé'); assert.doesNotMatch(r.texte, /plante|scénario/);
   const prive = await D.repondre(EN_ANIMATION, { session: discussion({ qui: 'moi', texte: 'le loyer ?' }, { qui: 'lion', texte: 'Il est de 500 € [1]. Il se paie le 5 du mois [1].', prive: true, sources: [src(1, 'a.exemple')] }) }); assert.equal(prive.animation, undefined); assert.match(prive.texte, /reste sur ton PC/); assert.equal(prive.choix, undefined);
-  assert.match((await D.repondre(EN_ANIMATION, { nouvelle: true })).texte, /dis-moi un sujet/);
+  assert.match((await D.repondre(EN_ANIMATION, { nouvelle: true })).texte, /Une vidéo pour expliquer quoi/);
 });
 test('avecBouton : deux faits sourcés ou rien', () => {
   assert.deepEqual(At.avecBouton({ ...PHOTO, choix: [PLUS_SIMPLE] }).choix, [PLUS_SIMPLE, EN_ANIMATION]); assert.deepEqual(At.avecBouton(At.avecBouton(PHOTO)).choix, [EN_ANIMATION]); assert.ok(At.avecBouton({ texte: 'Voir le dossier.', dossier: DOSSIER }).choix.includes(EN_ANIMATION));

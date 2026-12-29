@@ -135,11 +135,13 @@ Pour une recherche plus fiable, branche ton propre moteur **SearXNG** (open sour
 
 ## « Explication animée détaillée »
 
-Sous une réponse avec des sources, clique sur **Explication animée détaillée**. Tu peux aussi demander : « fais-moi une animation sur la photosynthèse ». Léo cherche alors les faits d'abord.
+Sous une réponse qui explique quelque chose, clique sur **Explication animée détaillée**. Ou dis-le à ta façon, fautes comprises : « fait une explication animé », « fais une explication en vidéo », « explique-moi les trous noirs en dessin animé ». Sans sujet dans ta phrase, Léo prend celui dont vous parliez. S'il manque des sources, il les cherche et continue tout seul.
+
+Ajoute « avec l'actualité » : Léo prend jusqu'à trois titres de journaux de moins d'un mois, mot pour mot, et la date de chacun se voit dans l'image. Il écarte les avis, les questions et les guides. Un sujet qui parle de toi ou de quelqu'un ne part jamais seul sur le web : Léo te montre un bouton. En politique, les deux camps ont la même place, avec les mots de leur propre programme, et aucun cerveau ne réécrit les phrases.
 
 L'animation montre la chose elle-même : le virus qui entre, le vaccin et ce qu'il apporte, la réaction du corps ; le magma qui monte ; les prix qui grimpent. Elle ne démarre que si tu cliques ou si tu la demandes.
 
-1. **Il cherche les étapes, puis écrit un scénario** de 3 à 10 scènes : les faits de la réponse, complétés par des phrases exactes de Vikidia et de Wikipédia (textes sous licence CC BY-SA, toujours cités). Pour chaque phrase, Léo choisit ce qu'il faut dessiner : le virus entre, les anticorps se collent dessus… Dans le doute, il montre l'objet sans inventer de geste. Avec un document privé, rien n'est cherché sur le web. Sam pose la question, Léo explique, Robi le robot joue l'IA. Pour 41 sujets fréquents (vaccin, volcan, inflation, frigo, avion, orage, GPS…), une phrase d'encyclopédie trop savante laisse la place à une phrase toute simple, écrite et relue par l'équipe ; l'image porte alors « À lire » (une page sur le même sujet), et non « Source ». Pour les autres sujets, ton cerveau (Ollama) choisit et range les phrases lues : l'histoire est moins simple, mais elle reste fidèle. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic si elle te va.
+1. **Il cherche les étapes, puis écrit un scénario** de 3 à 10 scènes : les faits de la réponse, complétés par des phrases exactes de Vikidia et de Wikipédia (textes sous licence CC BY-SA, toujours cités). Pour chaque phrase, Léo choisit ce qu'il faut dessiner : le virus entre, les anticorps se collent dessus… Dans le doute, il montre l'objet sans inventer de geste. Avec un document privé, rien n'est cherché sur le web. Sam pose la question, Léo explique, Robi le robot joue l'IA. Pour 42 sujets fréquents (vaccin, volcan, inflation, frigo, avion, orage, GPS…), une phrase d'encyclopédie trop savante laisse la place à une phrase toute simple, écrite et relue par l'équipe ; l'image porte alors « À lire » (une page sur le même sujet), et non « Source ». Pour les autres sujets, ton cerveau (Ollama) choisit et range les phrases lues : l'histoire est moins simple, mais elle reste fidèle. Sous chaque phrase, tu vois le fait lu et le lien vers sa source. S'il hésite sur une phrase plus simple, il la propose à côté et tu la prends d'un clic si elle te va.
 2. **Tu décides.** Change une phrase (le dessin suit), déplace ou retire une scène, demande une autre version. Rien n'est joué avant « Valider et regarder ».
 3. **Ça se joue dans la discussion**, en écran large ou en format téléphone. À la fin, les sources s'affichent.
 4. **« Faire la vidéo »** fabrique un fichier vidéo dans Vidéos › Léo Studio. C'est ton navigateur (Edge ou Chrome conseillé) qui le fait : aucun logiciel à ajouter.
@@ -148,7 +150,7 @@ L'animation montre la chose elle-même : le virus qui entre, le vaccin et ce qu'
 
 **À savoir** : le cerveau simplifie les faits. Léo refuse les phrases où il voit un chiffre, un nom ou un sens changé, mais ce contrôle peut en laisser passer : lis le fait sous la phrase avant de valider. Si tu publies une vidéo avec cette voix, dis qu'elle est faite par une machine et cite « Pocket TTS, Kyutai, CC BY 4.0 » (la page affiche la phrase exacte à recopier).
 
-Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`). La voix seule : `node scripts/essai-voix.mjs --sorties=mes-sons`.
+Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`), ou une conversation entière : `node scripts/essai-animation.mjs --sujet=politique --ollama "--demande=fait une explication animé"`. La voix seule : `node scripts/essai-voix.mjs --sorties=mes-sons`.
 
 ## Léo apprend de ses erreurs
 

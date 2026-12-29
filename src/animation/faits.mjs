@@ -10,7 +10,7 @@ import { trouver, lisse, forme, rares, dure } from './lexique.mjs';
 import { gabaritDe, soutient, clesDe, etranger } from './gabarits.mjs';
 import { phrases, propre, semblable, majuscule, questionPropre, PAS_UN_FAIT } from './scenario.mjs';
 import { masquer } from '../memoire.mjs';
-import { phraseSimple } from './phrases-simples.mjs';
+import { phraseSimple, PROGRAMMES } from './phrases-simples.mjs';
 import { sujetPrive } from '../sens.mjs';
 import { qualite } from '../reseau.mjs';
 import { signalEnCours, estArret, verifierArret } from '../flux.mjs';
@@ -129,10 +129,13 @@ const mots5 = t => new Set((lisse(t).match(/[a-z]{4,}/g) || []).map(x => x.slice
 // L'histoire : une phrase par étape du gabarit, dans l'ordre du mécanisme. → des faits rangés, ou null si le mécanisme n'est pas assez dit.
 function parEtapes(gab, candidats, reponse, max) {
   const tous = [...reponse.map(f => ({ f, texte: f.texte, note: 12 })), ...candidats], va = (etape, c) => c.note + communs(phraseSimple(gab.id, etape.id), c.texte) * .9 + Math.min(3, etape.si.reduce((k, re) => k + (lisse(c.texte).match(new RegExp(re.source, 'g')) || []).length, 0) - etape.si.length) * .7, pris = new Set(), choix = new Map(), dits = gab.etapes.map((etape, i) => ({ etape, i, l: tous.filter(c => soutient(etape, c.texte.replace(/[[\]]/g, ''))).sort((a, b) => va(etape, b) - va(etape, a)) })).filter(x => x.l.length);
-  for (const x of [...dits].sort((a, b) => a.etape.prio - b.etape.prio || a.l.length - b.l.length)) { const c = x.l.find(y => !pris.has(y) && ![...pris].some(z => cle(z.texte) === cle(y.texte) || semblable(z.texte, y.texte))); if (c && (c.f || c.note > -1)) { pris.add(c); choix.set(x.etape.id, { ...x, c }); } }
+  for (const x of [...dits].sort((a, b) => a.etape.prio - b.etape.prio || a.l.length - b.l.length)) { const c = x.l.find(y => !pris.has(y) && ![...pris].some(z => cle(z.texte) === cle(y.texte) || semblable(z.texte, y.texte))); if (c && (c.f || c.note > (gab.toujours ? -9 : -1))) { pris.add(c); choix.set(x.etape.id, { ...x, c }); } }
+  if (gab.paire && choix.size) for (const x of gab.paire) if (PROGRAMMES[gab.id]?.[x]) { const i = gab.etapes.findIndex(y => y.id === x); choix.set(x, { etape: gab.etapes[i], i, l: [], c: { ...PROGRAMMES[gab.id][x], note: 20, page: 0 } }); } // chaque camp : son propre programme
+  if (gab.paire && gab.paire.some(x => !choix.has(x))) for (const x of gab.paire) choix.delete(x); // un camp sans l'autre : aucun des deux
   if (choix.size < 3) return null;
   let etapes = [...choix.values()].sort((a, b) => a.i - b.i); const restes = reponse.filter(f => ![...pris].some(c => c.f === f)), garde = etapes.length < 6 ? Math.min(2, restes.length) : 0, jeter = p => { const k = etapes.findLastIndex(x => x.etape.prio === p && !x.c.f); if (k < 0) return false; etapes.splice(k, 1); return true; };
   while (etapes.length > max - garde && jeter(3)); while (etapes.length > max - garde && jeter(2)); while (etapes.length > max && (jeter(1) || etapes.pop()));
+  if (gab.paire && !gab.paire.every(x => etapes.some(y => y.etape.id === x))) etapes = etapes.filter(x => !gab.paire.includes(x.etape.id)); // faute de place : les deux camps partent ensemble
   const la = id => etapes.some(x => x.etape.id === id), out = etapes.map(x => ({ ...x.c, etape: x.etape.avec && choix.has(x.etape.avec) && !la(x.etape.avec) ? `${x.etape.id}+${x.etape.avec}` : x.etape.id })), utilise = c => out.some(y => cle(y.texte) === cle(c.texte));
   for (const x of etapes) { const r = x.l.find(c => !utilise(c) && c.note > -1 && !out.some(y => semblable(y.texte, c.texte))); if (r) out.push({ ...r, etape: x.etape.id, reserve: true }); }
   // « À retenir » : un fait de la réponse d'abord (celui qui n'a pas trouvé sa place), sinon la définition lue dans l'article.
@@ -147,6 +150,7 @@ const facile = l => l.find(f => !dure(f.texte)) || l[0];
 // question : ses mots importants. Une phrase qui n'en contient aucun parle d'autre chose (« Une grille protège la ruche »).
 // trier : le cerveau choisit parmi des phrases numérotées et les range ; il ne rend que des numéros, donc il ne peut rien inventer.
 async function parOrdre(candidats, reponse, max, { question = '', trier = null } = {}) {
+  candidats = candidats.filter(c => /democrat/.test(lisse(c.texte)) === /republicain/.test(lisse(c.texte)) || !/etats[- ]?unis|usa|americain/.test(lisse(question))); // politique aux États-Unis : jamais un camp sans l'autre
   const cles = [...new Set(clesDe(question).map(m => forme(m).slice(0, 6)))].filter(m => m.length > 3), lien = c => { const t = lisse(c.texte), n = cles.filter(k => t.includes(k)).length; return cles.length ? (n ? Math.min(3, n) * 1.2 : cles.some(k => lisse(c.art.titre).includes(k)) ? 0 : -3) : 0; };
   candidats = candidats.map(c => ({ ...c, note: c.note + lien(c) }));
   if (trier && candidats.length) {
@@ -163,26 +167,40 @@ async function parOrdre(candidats, reponse, max, { question = '', trier = null }
 }
 
 const titreCite = url => { try { const t = decodeURIComponent(new URL(url).pathname.replace(/^\/wiki\//, '')).replace(/_/g, ' '); return /[:/]/.test(t) || t.length > 80 ? '' : t; } catch { return ''; } };
-export async function enrichir({ question = '', sujet = '', faits = [], prive = false, max = HISTOIRE_MAX, noter = () => {}, trier = null } = {}) {
+// Des nouvelles datées (actu.mjs) : elles passent après l'explication, juste avant la fin. L'encyclopédie dit ce qui ne bouge pas, elles disent où on en est.
+// Politique aux États-Unis : les deux camps, ou aucun. Un fait qui n'en nomme qu'un seul s'en va si l'autre camp n'a rien, d'où qu'il vienne.
+const DEMOCRATES = /(?<![a-z])democrates?(?![a-z])/, REPUBLICAINS = /(?<![a-z])republicaine?s?(?![a-z])/;
+function deuxCamps(l, theme) {
+  const t = lisse(theme); if (!(/etats[- ]?unis|(?<![a-z])usa(?![a-z])|americain|maison blanche/.test(t) || DEMOCRATES.test(t) && REPUBLICAINS.test(t))) return l;
+  const camp = f => { const x = lisse(f.texte), d = DEMOCRATES.test(x), r = REPUBLICAINS.test(x); return d === r ? '' : d ? 'd' : 'r'; }, dans = l.filter(f => !f.reserve).map(camp);
+  return dans.includes('d') && dans.includes('r') ? l.filter(f => !f.reserve || !camp(f)) : l.filter(f => !camp(f));
+}
+export async function enrichir(o = {}) { const l = await ranger(o), g = deuxCamps(l, `${o.sujet || ''} ${o.question || ''}`); return g.length === l.length ? l : g.some(f => Number.isInteger(f.rang)) ? g.map((f, rang) => ({ ...f, rang })) : g; }
+async function ranger(o) {
+  const recents = (o.faits || []).filter(f => f.recent).slice(0, 3); if (!recents.length) return expliquer(o);
+  const autres = o.faits.filter(f => !f.recent), l = await expliquer({ ...o, faits: autres, vide: true, pris: recents, max: (o.max || HISTOIRE_MAX) - recents.length }), d = l.findIndex(f => f.role === 'retenir' || f.reserve), k = d < 0 ? l.length : d;
+  return [...l.slice(0, k), ...recents, ...l.slice(k)].map((f, rang) => ({ ...f, rang }));
+}
+async function expliquer({ pris = [], vide = false, question = '', sujet = '', faits = [], prive = false, max = HISTOIRE_MAX, noter = () => {}, trier = null } = {}) {
   const theme = masquer(propre(`${sujet} ${sujet && lisse(question).includes(lisse(sujet)) ? '' : question}`)).slice(0, 200);
-  if (prive || !faits.length || sujetPrive(propre(sujet || questionPropre(question)), { connu: true })) return faits; // « ma maladie », « Paul Mbarga » : rien ne part
+  if (prive || !faits.length && !vide || sujetPrive(propre(sujet || questionPropre(question)), { connu: true })) return faits; // « ma maladie », « Paul Mbarga » : rien ne part
   let bonne = true; try { bonne = (await qualite()) !== 'hors-ligne'; } catch { /* on essaie quand même */ } if (!bonne) return faits;
   const gab = gabaritDe(theme, faits.map(f => f.texte)), titre = masquer(titreProbable(question, sujet)), finAu = Date.now() + DELAI_TOTAL_MS, candidats = [], vues = new Set();
   const lireSite = async (s, titres, chercher) => {
     const lus = await Promise.all(titres.map(async (t, i) => { try { return await lireArticle(s, t, finAu) || (chercher && !i ? await chercherTitre(s, t, finAu).then(x => x && lireArticle(s, x, finAu)) : null); } catch (e) { if (estArret(e)) throw e; noter('encyclopedie', `${s.nom} : ${String(e?.message || e).slice(0, 80)}`); return null; } })); verifierArret();
     lus.forEach((a, i) => { if (!a || vues.has(a.url)) return; vues.add(a.url); for (const p of phrasesDe(a)) { const c = { ...p, page: vues.size, site: s.site, art: a }; candidats.push({ ...c, note: note(c, a.titre) - i * .3 }); } });
   };
-  const ranger = async (fini = false) => (gab && parEtapes(gab, candidats, seuls, max)) || parOrdre(candidats, seuls, max, { question: `${sujet} ${question}`, trier: fini ? trier : null });
-  const seuls = faits.filter(f => !f.suite); // « Elle fait aussi… » ne va pas sans la phrase d'avant
+  const histoire = async (fini = false) => (gab && parEtapes(gab, candidats, seuls, max)) || parOrdre(candidats, seuls, max, { question: `${sujet} ${question}`, trier: fini ? trier : null });
+  const seuls = gab?.toujours ? [] : faits.filter(f => !f.suite); // « Elle fait aussi… » ne va pas sans la phrase d'avant
   // Sans mécanisme connu : d'abord les pages d'encyclopédie que la réponse cite déjà, puis le titre deviné dans la question.
   const cites = seuls.filter(f => SITES.some(s => { try { return new URL(f.source.url).hostname === s.site; } catch { return false; } })).map(f => titreCite(f.source.url)).filter(Boolean);
   const titres = gab ? gab.pages : [...new Set([...cites, titre].filter(Boolean))].slice(0, 3); if (!titres.length) return faits;
-  await lireSite(SITES[0], titres, true); let l = await ranger();
+  await lireSite(SITES[0], titres, true); let l = await histoire();
   const manque = !l || l.filter(x => !x.reserve && x.role !== 'retenir').length < 6 || gab && gab.etapes.some(x => x.prio === 1 && !l.some(y => y.etape?.split('+')[0] === x.id));
-  if (manque || !gab) { await lireSite(SITES[1], titres.slice(0, 3), true); l = await ranger(); }
-  if (trier && l && !l.some(x => x.etape)) l = await ranger(true);
+  if (manque || !gab) { await lireSite(SITES[1], titres.slice(0, 3), true); l = await histoire(); }
+  if (trier && l && !l.some(x => x.etape)) l = await histoire(true);
   if (!l) return faits;
   // Un numéro par page : ceux de la réponse ne bougent pas, les nouvelles pages prennent les suivants.
-  const numeros = new Map(faits.map(f => [f.source.url, f.n])), numero = url => { if (!numeros.has(url)) numeros.set(url, Math.max(0, ...numeros.values()) + 1); return numeros.get(url); };
+  const numeros = new Map([...pris, ...faits].map(f => [f.source.url, f.n])), numero = url => { if (!numeros.has(url)) numeros.set(url, Math.max(0, ...numeros.values()) + 1); return numeros.get(url); };
   return l.map((x, rang) => { const { suite, ...f } = x.f || {}, n = x.f ? f.n : numero(x.art.url); return { ...(x.f ? f : { n, texte: masquer(x.texte), source: { n, url: x.art.url, titre: `${x.art.titre} (${x.art.nom})`, site: x.site } }), rang, ...(x.etape ? { etape: x.etape } : {}), ...(x.role ? { role: x.role } : {}), ...(x.reserve ? { reserve: true } : {}) }; });
 }

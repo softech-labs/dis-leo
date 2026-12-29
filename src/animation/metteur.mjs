@@ -330,10 +330,11 @@ const nu = t => String(t ?? '').replace(/^À retenir\s*[:.]\s*/, '').replace(/[[
 // titres : la longueur permise ; le titre d'une étape reconnue (« Le virus entre dans le corps ») remplace alors un bout de phrase.
 // L'intérieur du corps ne montre que ce qui est minuscule. Une silhouette entière, une pomme ou des poumons y seraient absurdes : fond neutre.
 const MINUSCULES = new Set('virus virus-affaibli morceau-de-virus bacterie microbe anticorps globule-blanc globule-rouge cellule cellule-malade cellule-memoire eau dioxyde oxygene sucre atome neurone dna'.split(' '));
-const bonneTaille = t => (t && (t.monde === 'corps' || t.monde === 'sang') && (t.acteurs.some(a => a.dessin === 'corps') || !t.acteurs.some(a => MINUSCULES.has(a.dessin))) ? { ...t, monde: 'neutre' } : t);
+const BATIMENTS = /^(?:house|houses|derelict-house|office-building|factory|school|hospital|bank|classical-building)$/;
+const bonneTaille = t => (t?.monde === 'maison' && t.acteurs.some(a => BATIMENTS.test(a.dessin)) ? { ...t, monde: 'ville' } : t && (t.monde === 'corps' || t.monde === 'sang') && (t.acteurs.some(a => a.dessin === 'corps') || !t.acteurs.some(a => MINUSCULES.has(a.dessin))) ? { ...t, monde: 'neutre' } : t);
 // Un fait déjà facile reste mot pour mot. Un fait savant, ou redit par un petit cerveau, laisse la place à la phrase relue par l'équipe.
 const pareille = (a, b) => lisse(a).replace(/[^a-z0-9]+/g, ' ').trim() === lisse(b).replace(/[^a-z0-9]+/g, ' ').trim(), remplace = s => dure(nu(s.fait.texte)) || dure(nu(s.texte)) || !pareille(nu(s.texte), nu(s.fait.texte));
-export function mettreEnScene(scenes, { question = '', sujet = '', seulement = null, etapes = null, titres = 0 } = {}) {
+export function mettreEnScene(scenes, { question = '', sujet = '', seulement = null, etapes = null, titres = 0, tels = null } = {}) {
   const theme = `${sujet} ${question}`.trim(), vrai = gabaritDe(theme, scenes.filter(s => s.fait).map(s => nu(s.fait.texte))), gab = vrai && etapes && !etapes.size && scenes.filter(s => s.fait).length > 2 && etranger(vrai, theme) ? null : vrai, idDe = registre(), faites = new Set(), montres = new Map(), dites = new Map(), refaire = i => !seulement || seulement.includes(i);
   scenes.forEach((s, i) => { if (!refaire(i)) for (const a of s.tableau?.acteurs || []) idDe(a.dessin, a.nom, new Set()); });
   const vedette = trouver(nu(theme), { contexte: scenes.map(s => s.texte).join(' ') }).slice(0, 3).map(m => ({ ...m, n: 1 }));
@@ -341,23 +342,25 @@ export function mettreEnScene(scenes, { question = '', sujet = '', seulement = n
     if (!refaire(i)) return s;
     const { tableau: _, ...reste } = s, texte = nu(s.texte), contexte = `${theme} ${s.modifie ? '' : nu(s.fait?.texte)}`, choses = trouver(texte, { contexte });
     let t = null, etape = null;
-    const deja = s.fait && !s.modifie && montres.get(s.fait.texte); if (deja) return { ...reste, ...(dites.get(s.fait.texte) && remplace(s) ? dites.get(s.fait.texte)(s) : {}), tableau: deja }; // « À retenir » redit un fait : la même image
-    if (s.fait && gab && !horsSujet(gab, s.fait.texte)) {
+    const deja = s.fait && !s.modifie && montres.get(s.fait.texte); if (deja) return { ...reste, ...(dites.get(s.fait.texte) && (gab?.toujours || remplace(s)) ? dites.get(s.fait.texte)(s) : {}), tableau: deja }; // « À retenir » redit un fait : la même image
+    if (s.fait && gab && !horsSujet(gab, s.fait.texte) && !tels?.has(s.fait.texte)) { // tels : une nouvelle datée reste elle-même
       const dite = etapes?.get(s.fait.texte) || ''; // l'étape pour laquelle ce fait a été choisi (faits.mjs)
       etape = etapeDe(gab, texte, faites, dite);
       if (!s.modifie && (!etape || dite && etape.id !== dite.split('+')[0])) { const lue = etapeDe(gab, nu(s.fait.texte), faites, dite); if (lue && (!etape || lue.id === dite.split('+')[0])) etape = lue; } // l'ordre de l'histoire passe avant les mots changés
       if (s.court === 'À retenir' && !s.modifie) etape = etapeDe({ ...gab, etapes: [] }, nu(s.fait.texte)) || etape; // la dernière image résume, elle ne raconte pas une étape de plus
+      if (etape && gab.paire?.includes(etape.id) && etapes && !gab.paire.every(x => [...etapes.values()].some(v => v.split('+')[0] === x))) etape = null; // jamais un camp sans l'autre
       if (etape) { faites.add(etape.id); t = tableauSur(habiller(etape.tableau, choses, idDe)); }
     }
     if (!t) { const a = analyser(texte, { contexte }), monde = gab && mondeDe(texte, '') === 'neutre' ? gab.monde : mondeDe(texte, theme); if (s.fait || !vedette.length) t = tableauDe(a, monde, idDe); }
     const autre = !s.fait && seulement && gabaritDe(texte) !== gab; if (autre) t = tableauDe(analyser(texte), mondeDe(texte), idDe); // tu as changé la question : l'image suit tes mots
+    if (!t && s.fait && tels?.has(s.fait.texte)) t = tableauSur({ monde: 'ville', acteurs: [{ id: 'newspaper', dessin: 'newspaper', nom: 'Nouvelle', n: 1 }], gestes: [{ verbe: 'montre', a: 'newspaper' }] }); // une nouvelle sans image juste : le journal
     if (gab?.affiche && !autre && !s.modifie && (!s.fait || !t)) t = tableauSur(habiller(gab.affiche, choses, idDe)); // la question, ou une phrase sans image : l'affiche du sujet
     if (!t && vedette.length && !s.modifie) t = tableauDe({ gestes: [], choses: vedette }, gab?.monde || mondeDe(theme), idDe); // le sujet lui-même : jamais faux
     // L'encyclopédie l'a dit, mais avec des mots savants : la phrase simple de l'étape prend sa place (dit). Le fait lu reste, avec sa page.
     const simple = etape && titres && !s.modifie && phraseSimple(gab.id, etape.id, nu(s.fait.texte)), mots = simple && (x => ({ texte: `${x.court === 'À retenir' || /^À retenir/.test(x.texte) ? 'À retenir : ' : ''}${simple}`, chiffre: '', simple: undefined, hesite: undefined, dit: true }));
     if (mots) dites.set(s.fait.texte, mots);
     t = bonneTaille(t); if (t && s.fait) montres.set(s.fait.texte, t);
-    return { ...reste, ...(mots && remplace(s) ? mots(s) : {}), ...(etape && titres && s.court !== 'À retenir' && etape.court.length <= titres ? { court: etape.court } : {}), ...(t ? { tableau: t } : {}) };
+    return { ...reste, ...(mots && (gab.toujours || remplace(s)) ? mots(s) : {}), ...(etape && titres && s.court !== 'À retenir' && etape.court.length <= titres ? { court: etape.court } : {}), ...(t ? { tableau: t } : {}) };
   });
 }
 // Le tableau d'un gabarit, avec les mots de la phrase quand ils disent la même chose (« Lymphocytes » plutôt que « Globules blancs »,

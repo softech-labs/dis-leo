@@ -14,7 +14,7 @@ const question = 'comment un volcan entre en éruption ?', jouer = (scenes, q = 
 
 test('Chaque étape de chaque mécanisme a sa phrase simple : courte, sans nombre, sans promesse', () => {
   for (const g of GABARITS) for (const e of [...g.etapes, ...(g.retenir ? [g.retenir] : [])]) assert.ok(phraseSimple(g.id, e.id), `${g.id} / ${e.id}`);
-  for (const [g, l] of Object.entries(PHRASES)) for (const [e, p] of Object.entries(l)) { assert.ok(p.length <= 140 && /[.!]$/.test(p), `${g}/${e} : ${p.length}`); assert.doesNotMatch(p, /\d|toujours malade|garanti|\bjamais malade/, `${g}/${e}`); assert.ok(!/[—–]/.test(p)); assert.doesNotMatch(p, /^(?:Ils?|Elles?|Cet?t?e?s?|Cela|Ça|Voilà|Puis|Résultat|Là)(?!\p{L}|[’'](?:est|était))/u, `${g}/${e} se comprend toute seule`); }
+  for (const [g, l] of Object.entries(PHRASES)) for (const [e, p] of Object.entries(l)) { assert.ok(p.length <= 140 && /[.!]$/.test(p), `${g}/${e} : ${p.length}`); assert.doesNotMatch(p.replace('programme de 2024', 'programme'), /\d|toujours malade|garanti|\bjamais malade/, `${g}/${e}`); assert.ok(!/[—–]/.test(p)); assert.doesNotMatch(p, /^(?:Ils?|Elles?|Cet?t?e?s?|Cela|Ça|Voilà|Puis|Résultat|Là)(?!\p{L}|[’'](?:est|était))/u, `${g}/${e} se comprend toute seule`); }
 });
 test('dure : un mot savant, une phrase trop longue, « ce magma… » ; une phrase claire reste', () => {
   for (const t of ['Ce magma remonte vers la surface.', 'Le magma traverse la lithosphère chevauchante.', 'La réaction immunitaire primaire met en mémoire l’antigène menaçant présenté.']) assert.ok(dure(t), t);
