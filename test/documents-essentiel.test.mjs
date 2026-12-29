@@ -42,6 +42,11 @@ test('Analyses en tableau : la valeur hors normes, jamais une valeur normale', (
   const v = valeursDe('GLYCÉMIE À JEUN | 1,45 | g/L | (NORMALE: 0,70 - 1,10)\nHÉMOGLOBINE | 14,2 | g/dL | 13,0 - 17,5\nCHOLESTÉROL HDL | 0,55 g/L | (NORMALE: > 0,40)\nALAT | 68 | UI/L | (NORMALE: Inférieur à 45)');
   assert.deepEqual(v.map(x => x.etat), ['au-dessus', 'normale', 'normale', 'au-dessus']); assert.equal(v[0].valeur, '1,45 g/L');
 });
+test('Une seule valeur hors normes : dite sur la même ligne ; aucune : le dit aussi, sans rien pousser en tête', () => {
+  const t = g => `RÉSULTATS D’ANALYSES DE SANG\nGlycémie : ${g} g/L (valeurs habituelles : 0,70 à 1,10)\nHémoglobine : 13,0 g/dL (valeurs habituelles : 12,0 à 16,0)`;
+  assert.match(debut(fiche(t('1,38'))), /\*\*Hors des valeurs normales\*\* : Glycémie : 1,38 g\/L, au-dessus/);
+  const f = fiche(t('0,90')); assert.equal(f.champs[0].valeur, 'aucune'); assert.equal(f.fort, '');
+});
 test('« Je retiens ? » : un salaire, un solde ou un rendez-vous n’est jamais coché d’avance', () => {
   const coches = t => lignesDe(fiche(t), [{ texte: t }]).filter(x => !x.sensible).map(x => x.nom);
   assert.ok(!coches('BULLETIN DE PAIE\nSalaire brut : 1 900 €\nNet à payer : 1 500 €').includes('Net à payer'));

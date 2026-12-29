@@ -102,7 +102,7 @@ export function ficheDe(blocs) {
   if (faire.length) poser('À faire', faire.length > 1 ? faire.map(([x]) => sansTete(x)) : sansTete(faire[0][0]), faire[0][1], faire.length > 1 ? { liste: true } : {});
   m = chercher(RE(`Fait à ([\\p{L}' ’-]{2,40}?)[,.]? le (${DATE})`, 'iu')); if (m) poser('Fait', `à ${m[1]}, le ${m[2]}`, m.index);
   m = chercher(RE(`(?:Je )?soussignée?,? ((?:${CIVIL} )?${NOM})(?:, ([^,.;]{3,90}))?`, 'u')); if (m) poser('Signé par', `${nomPropre(m[1])}${m[2] ? `, ${court(m[2], 90)}` : ''}`, m.index);
-  if (sorte === 'un bulletin d’analyses de santé') { const v = valeursDe(tout), hors = v.filter(x => x.etat !== 'normale'); if (v.length > 1 || hors.length) poser('Hors des valeurs normales', hors.length ? hors.map(enMots) : 'aucune', 0, hors.length ? { liste: true, garde: true } : {}); }
+  if (sorte === 'un bulletin d’analyses de santé') { const v = valeursDe(tout), hors = v.filter(x => x.etat !== 'normale'); if (v.length > 1 || hors.length) poser('Hors des valeurs normales', hors.length > 1 ? hors.map(enMots) : hors.length ? enMots(hors[0]) : 'aucune', 0, hors.length > 1 ? { liste: true, garde: true } : {}); }
   // Le plus important de ce papier-là passe devant tout le reste : la somme à payer, la moyenne, la décision, le rendez-vous…
   const fort = plusImportant(sorte, tout);
   if (fort && poser(fort.nom, fort.valeur, fort.i)) {
@@ -111,7 +111,7 @@ export function ficheDe(blocs) {
   }
   if (/^une (?:convocation|lettre de rendez)/.test(sorte || '') && (m = chercher(/(?:apporter|apportez|munissez[- ]vous de|vous munir de|n.oubliez pas) ([^.\n]{4,160})/iu)) && !champs.some(c => c.nom === 'À faire' && String(c.valeur).includes(m[1].slice(0, 40)))) poser('À apporter', m[1], m.index);
   const rang = champs.findIndex(c => c.nom === 'Hors des valeurs normales'); if (rang > 0) champs.unshift(...champs.splice(rang, 1));
-  return { sorte, champs, fort: fort ? `${fort.nom} : ${court(fort.valeur)}` : rang >= 0 && champs[0].liste ? `${champs[0].nom} : ${champs[0].valeur.join(' ; ')}` : '' };
+  return { sorte, champs, fort: fort ? `${fort.nom} : ${court(fort.valeur)}` : rang >= 0 && champs[0].valeur !== 'aucune' ? `${champs[0].nom} : ${[].concat(champs[0].valeur).join(' ; ')}` : '' };
 }
 // Les additions d'un bulletin de paie ou d'une facture, refaites par le code : une phrase si le compte n'y est pas, sinon null.
 export function verifierComptes(texte, sorte) {
