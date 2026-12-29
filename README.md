@@ -156,7 +156,7 @@ Tu n'as rien à régler. Si Léo répond à côté, dis-le comme à une personne
 
 Dans **Paramètres › Progrès de Léo**, tu vois ce qu'il a raté, ce qu'il a appris et sa note d'examen, avant et maintenant. Une leçon qui le ferait moins bien comprendre n'est pas gardée. Tu peux retirer une leçon ou le mettre en pause. Tout reste sur ton PC ; une page web ou un document ne lui apprennent jamais rien.
 
-Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples à valider ». À partir de 25, il prépare un fichier, ouvre une page gratuite (Google Colab, avec ton compte Google) et tu cliques sur « Tout exécuter ». Environ une heure après, tu lui donnes le résultat : l'ancien et le nouveau cerveau passent le même examen, et il garde le meilleur. C'est toi qui portes le fichier : Léo n'envoie rien.
+Et son cerveau ? Accepte les bonnes réponses qu'il te montre dans « Exemples à valider ». Sous « Pas bon », tu peux aussi écrire toi-même la bonne réponse : elle t'attend au même endroit. Un exemple accepté se retire quand tu veux. À partir de 25, il prépare un fichier, ouvre une page gratuite (Google Colab, avec ton compte Google) et tu cliques sur « Tout exécuter ». Environ une heure après, tu lui donnes le résultat : l'ancien et le nouveau cerveau passent le même examen, et il garde le meilleur. C'est toi qui portes le fichier : Léo n'envoie rien.
 
 **Les fautes de frappe** : Léo lit « trovue les fichiiers en dobule » ou « jveux ke tu verifies mon pc » comme si c'était bien écrit. Il ne touche pas aux noms, aux fichiers, aux adresses, au texte entre guillemets ni aux longs textes collés, et la discussion garde ce que tu as écrit.
 
@@ -274,6 +274,7 @@ Réglage `ia.fournisseur` dans `config.json` (voir [`src/ia.mjs`](src/ia.mjs)) :
 
 - **`auto`** (par défaut) : Léo cherche un moteur local qui tourne sur ton PC : Ollama, LM Studio, Jan ou llama.cpp. Gratuit, privé, marche sans internet.
 - **Ollama s'allume tout seul** quand tu ouvres Léo (s'il est installé). Le voyant du menu dit s'il est allumé ; réglage « Allumer Ollama quand j'ouvre Léo » dans Paramètres.
+- **Avec Ollama, Léo se prépare d'avance** : son cerveau lit ce qui ne change pas dès que tu ouvres la page ou que tu commences à écrire, puis il ne relit que ta nouvelle phrase. Pour mesurer sur ton PC : `node scripts/essai-vitesse.mjs`.
 - **Cerveaux en ligne** (optionnel) : OpenRouter, Z.ai, NVIDIA, Groq, DeepSeek, Qwen (Alibaba), Kimi (Moonshot), FreeLLMAPI. Tu crées toi-même ta clé ; elle reste dans `~/.disleo/cles.json`. Si l'un est épuisé ou en panne, Léo passe au suivant. Attention : ce que tu leur demandes part chez ce service.
 - **`workers-ai`** : quota gratuit de Cloudflare (il faut `ia.compte` et la variable `CLOUDFLARE_API_TOKEN`).
 - **`aucune`** : mode sans IA, 0 jeton, règles seulement.

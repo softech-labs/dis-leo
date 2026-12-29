@@ -1642,7 +1642,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 
 <script src="/rendu.js?v=1"></script>
 <script src="/dossier.js?v=1"></script>
-<script src="/entraineur.js?v=1"></script>
+<script src="/entraineur.js?v=2"></script>
 <script src="/animation-scene.js?v=1"></script>
 <script src="/animation.js?v=3"></script>
 <script src="/animation-page.js?v=3"></script>
@@ -3885,13 +3885,16 @@ const OLLAMA_DIT={allume:e=>[e.nom+' est allumé',e.modele+', sur ton PC : gratu
 async function voirOllama(action){const b=$('#bOllama');let e=null;clearTimeout(voirOllama.minuteur);
   if(action==='ouvrir')montrerOllama(b,{etat:'ouverture'});
   try{e=await api('ollama',action?{action}:undefined)}catch{}
-  if(e?.etat)montrerOllama(b,e);
+  if(e?.etat)montrerOllama(b,e);if(e?.etat==='allume'&&action==='bonjour'||voirOllama.ouvrait&&e?.etat==='allume'){if(typeof preparerLeo==='function')preparerLeo()}voirOllama.ouvrait=e?.etat==='ouverture';
   voirOllama.minuteur=setTimeout(()=>{if(!document.hidden)voirOllama();else voirOllama.dort=true},e?.etat==='ouverture'?2000:60000)}
 function montrerOllama(b,e){const d=OLLAMA_DIT[e.etat];b.hidden=!d;if(!d)return;const [nom,aide]=d(e),t=b.querySelector('.m-nom');b.dataset.etat=e.etat;b.title=nom+'. '+aide;if(t.textContent!==nom)t.textContent=nom;
   if(e.etat==='ferme'){b.dataset.clic='1';b.onclick=()=>voirOllama('ouvrir')}else{delete b.dataset.clic;b.onclick=null}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&voirOllama.dort){voirOllama.dort=false;voirOllama()}});
 voirOllama('bonjour');
 /* ---- fin Ollama ---- */
+// Tu commences à écrire : le cerveau de ton PC lit déjà la notice de Léo et votre échange (preparer.mjs). Ta question n’attend plus que sa propre lecture.
+function preparerLeo(){if($('#bOllama').dataset.etat!=='allume'||envoyer.enRoute||preparerLeo.pour===(SESSION||'')&&Date.now()-(preparerLeo.quand||0)<15000)return;preparerLeo.quand=Date.now();preparerLeo.pour=SESSION||'';api('ollama',{action:'preparer',session:SESSION||null}).catch(()=>{})}
+$('#saisie').addEventListener('input',preparerLeo);
 </script>
 <script src="/neige.js?v=1"></script>
 <script src="/claude-bureau.js?v=5"></script>

@@ -190,11 +190,18 @@ export function lireSkillInstallee(nom, fichier) {
   if (relative(s.dossier, cible).startsWith('..')) throw new Error('Fichier hors de la skill : refusé.');
   return readFileSync(cible, 'utf8');
 }
-// La skill la plus proche d'une demande (mots communs avec sa description).
+// La skill la plus proche d'une demande : un mot de son nom (« devis »), ou au moins deux mots de fond en commun avec sa description. Les mots de tous les jours ne comptent pas :
+// « écris un petit mot pour aller avec la première idée » prenait la skill « apprendre pas à pas » (à cause de « petit » et « pour »),
+// et le cerveau lisait 1 800 lettres pour rien, à chaque fois.
+const COURANTS = new Set(('pour avec sans dans mais plus moins tres tout tous toute toutes cette cela comme quand quoi quel quelle quels quelles dont donc aussi alors apres avant entre sous vers chez '
+  + 'faire fait fais faut veux veut peux peut etre avoir suis sont donne donner donnes mettre utiliser utilise utilisateur demande demander parle parler vraiment petit petite petits petites premier premiere '
+  + 'bien fois jour jours chose choses idee idees mot mots choix chaque quelque meilleur bonne besoin aide aider merci moment semaine temps leur leurs votre notre mieux').split(' '));
+const motsDe = t => new Set((String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{4,}/g) || []).filter(m => !COURANTS.has(m)));
+// « projet » et « projets », « explique » et « expliquer » : le même mot.
+const memeMot = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a)));
 export function skillPour(texte) {
-  const mots = new Set(String(texte).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]{4,}/g) || []);
-  let best = null;
-  for (const s of skills()) { const d = s.description.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); const n = [...mots].filter(m => d.includes(m)).length; if (n >= 2 && (!best || n > best.n)) best = { ...s, n }; }
+  const mots = [...motsDe(texte)]; let best = null;
+  for (const s of skills()) { const d = [...motsDe(s.description)], nom = motsDe(s.nom), n = mots.reduce((k, m) => k + (nom.has(m) ? 2 : d.some(x => memeMot(m, x)) ? 1 : 0), 0); if (n >= 2 && (!best || n > best.n)) best = { ...s, n }; }
   return best;
 }
 

@@ -5,6 +5,8 @@
 // Tout reste sur le PC : l'adresse est celle de ton Ollama, rien d'autre n'est appelé.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { signalEnCours, verifierArret } from './flux.mjs';
+import { laisserLaPlace } from './cerveau-fond.mjs';
+import { garderEnTete } from './fenetre.mjs';
 
 // « utilise ollama pour répondre : … » : le cerveau choisi vaut pour toute cette réponse, et pour elle seule.
 const CHOIX = new AsyncLocalStorage();
@@ -18,9 +20,11 @@ export const TEXTE = T, liste = (min, max) => ({ type: 'array', items: T, minIte
 // Une page web ne peut pas fabriquer un faux tour de parole : les balises du modèle sont retirées de tout ce qu'il lit.
 const net = s => String(s ?? '').replace(/<\|[^|<>]{0,40}\|>|<\/?think>/g, ' ');
 export const invite = messages => `${messages.map(m => `<|im_start|>${m.role === 'system' ? 'system' : m.role === 'assistant' ? 'assistant' : 'user'}\n${net(m.content)}<|im_end|>\n`).join('')}<|im_start|>assistant\n<think>\n\n</think>\n\n`;
-const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3 } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
+// Le même texte, arrêté juste après le dernier mot : ce que Léo fait lire d'avance (preparer.mjs), et que la vraie demande continuera.
+export const inviteDebut = messages => { const t = invite(messages); return t.slice(0, t.lastIndexOf('<|im_end|>')); };
+export const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3, seed } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-  body: JSON.stringify({ model: m.modele, raw: true, stream, prompt: invite(messages), format, options: { temperature, num_predict: max } }),
+  body: JSON.stringify({ model: m.modele, raw: true, stream, ...garderEnTete(m), prompt: invite(messages), format, options: { temperature, num_predict: max, ...(seed === undefined ? {} : { seed }) } }),
 });
 
 // Le texte d'un champ « reponse » au fil de l'eau, alors que le JSON n'est pas fini : {"reponse":"Bon<ici>…
@@ -94,6 +98,7 @@ export async function remplir(consigne, champs, { ou = null, max = 260, delaiMs 
   const local = ou === 'en-ligne' ? null : await I.moteurLocal().catch(() => null);
   const enLigneDabord = ou !== 'local' && ia.priorite === 'en-ligne' && I.moteurEnLigne('general');
   if (local && sansSilence(local) && !enLigneDabord) {
+    laisserLaPlace();
     const s = signalEnCours(), signal = s ? AbortSignal.any([s, AbortSignal.timeout(delaiMs)]) : AbortSignal.timeout(delaiMs);
     try {
       const r = await generer(local, [{ role: 'system', content: systeme || I.REGLE_SYSTEME }, { role: 'user', content: consigne }], forme(champs), { max, signal });

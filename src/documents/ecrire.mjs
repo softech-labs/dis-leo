@@ -3,6 +3,8 @@
 // d'une page (mesuré avec le vrai Ollama le 25 décembre 2026). Avec des cases à remplir, il répond. Tout reste sur le PC.
 import { invite, sansSilence } from '../cerveau-direct.mjs';
 import { jetons } from './passages.mjs';
+import { garderEnTete } from '../fenetre.mjs';
+import { laisserLaPlace } from '../cerveau-fond.mjs';
 import { REGLE_SYSTEME } from '../ia.mjs';
 
 const T = { type: 'string' }, COURT = { type: 'string', maxLength: 500 }, N = { type: 'integer' };
@@ -68,7 +70,8 @@ export async function ecrireForme(m, consigne, { forme, args = [], schema = null
   max = Math.max(300, Math.min(max, 3950 - messages.reduce((t, x) => t + jetons(x.content), 0)));
   // Les qwen3 reçoivent leur texte prêt à lire : phase de réflexion déjà fermée pour « qwen3:4b », pas de réflexion pour « instruct ».
   const direct = sansSilence(m) || /^qwen3:[\w.-]*instruct/i.test(m.modele), texteDirect = () => { const t = invite(messages); return sansSilence(m) ? t : t.replace(/<think>\s*<\/think>\s*$/, ''); };
-  const corps = { model: m.modele, stream: true, format, options: { temperature: 0.2, num_predict: max }, ...(direct ? { raw: true, prompt: texteDirect() } : { think: false, messages }) };
+  const corps = { model: m.modele, stream: true, format, ...garderEnTete(m), options: { temperature: 0.2, num_predict: max }, ...(direct ? { raw: true, prompt: texteDirect() } : { think: false, messages }) };
+  laisserLaPlace(); // rien en fond pendant que tu attends ton document
   const ctrl = new AbortController(), arreter = () => ctrl.abort(signal.reason); if (signal?.aborted) throw signal.reason; signal?.addEventListener('abort', arreter, { once: true });
   const debut = Date.now(); let texte = '', raison = null, mots = 0, minuteur;
   const attendre = ms => { clearTimeout(minuteur); minuteur = setTimeout(() => { raison = mots ? 'silence' : 'aucun-mot'; ctrl.abort(new Error(raison)); }, Math.max(1000, Math.min(ms, finAu - Date.now()))); };

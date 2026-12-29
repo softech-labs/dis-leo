@@ -626,7 +626,8 @@ export async function repondre(message, { session, pieces: idsPieces, nouvelle =
   // Toute la suite tourne dans la discussion choisie : pour la popup, les parcours (artefacts, projets, missions,
   // mémoire relue) visent SA discussion via S.enCours(), jamais la courante du tableau.
   const suite = () => repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, S, C });
-  return garderCourante ? S.avecDiscussion(id, suite) : suite();
+  // Ollama ne fait qu'une chose à la fois : pendant que tu attends, rien d'autre ne l'occupe (cerveau-fond.mjs).
+  return (await import('./cerveau-fond.mjs')).passerDevant(() => (garderCourante ? S.avecDiscussion(id, suite) : suite()));
 }
 async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, S, C }) {
   const visee = sansCartes ? undefined : C.idCarte(carteVisee);
@@ -682,7 +683,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
     // Une question « Tout accepter » ne vaut que pour la réponse qui la suit directement.
     if ((sansCartes || !r?.confirmerTout) && S.conversation(id).confirmerTout) S.majConversation(id, { confirmerTout: null, confirmerQuand: null });
     const s = S.lireSession(id);
-    if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') S.resumerAvecIA(id, rediger).catch(() => {});
+    if (s.messages.length >= 8 && s.messages.length % 8 === 0 && config().ia.fournisseur !== 'aucune') (await import('./cerveau-fond.mjs')).auCalme(id, async signal => (await import('./flux.mjs')).avecFlux({ signal }, () => S.resumerAvecIA(id, rediger))); // quand tu fais une pause : lancé tout de suite, il faisait attendre ta question suivante
     r = { ...r, session: id, titre: s.titre };
   } catch (e) { noterErreur('discussion', e, { details: { etape: 'enregistrer l’échange' } }); }
   // Séance 27 : le mode actif part avec CHAQUE réponse (même si l'enregistrement a échoué) : la pastille dit vrai.

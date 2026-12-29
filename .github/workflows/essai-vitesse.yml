@@ -1,0 +1,87 @@
+# Essai de vitesse : le Léo d'avant et celui d'après, sur la même machine Windows, avec le même vrai cerveau (Ollama) et la même discussion.
+# Aucun secret, aucune clé. À la main, ou par un envoi sur une branche de la séance 30 dont le message contient [vitesse]
+# ([modeles] : aussi les cerveaux libres à comparer ; [justesse] : les questions de l'examen, pour voir si aller plus vite abîme les réponses).
+name: Essai de vitesse
+
+on:
+  workflow_dispatch:
+    inputs:
+      avant: { description: 'Le Léo de comparaison (branche, étiquette ou commit)', default: 'main' }
+  push:
+    branches: ['claude/seance-30-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vitesse-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  leo:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[vitesse]')
+    strategy:
+      fail-fast: false
+      matrix:
+        # Dans les deux sens : une machine qui ralentit avec le temps ne doit pas avantager l'un des deux.
+        ordre: ['avant apres', 'apres avant']
+        cerveau: ${{ fromJSON(contains(github.event.head_commit.message, '[modeles]') && '["qwen3:4b","qwen3:4b-instruct","granite4.1:3b","gemma4:e2b"]' || '["qwen3:4b","qwen3:4b-instruct"]') }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: apres, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: avant, ref: "${{ inputs.avant || 'c868cf54db01a5b1a9c7572484090d9cb7b399e6' }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - &ollama
+        name: Ollama et le cerveau
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
+          $dossier = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $dossier -Force
+          Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 5
+          & (Join-Path $dossier 'ollama.exe') pull '${{ matrix.cerveau || 'qwen3:4b' }}' 2>&1 | Select-Object -Last 1
+          & (Join-Path $dossier 'ollama.exe') --version
+      - name: La même discussion, avant et après
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          foreach ($q in '${{ matrix.ordre }}'.Split(' ')) {
+            Write-Host "`n################ $($q.ToUpper()) ################"
+            node apres/scripts/essai-vitesse.mjs --racine $q --modele '${{ matrix.cerveau }}'
+          }
+
+  justesse:
+    if: contains(github.event.head_commit.message, '[justesse]')
+    strategy:
+      fail-fast: false
+      matrix:
+        ordre: ['avant apres', 'apres avant']
+        part: [0, 1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: apres, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: avant, ref: "${{ inputs.avant || 'c868cf54db01a5b1a9c7572484090d9cb7b399e6' }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - *ollama
+      - name: Les mêmes questions, le même cerveau
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          foreach ($q in '${{ matrix.ordre }}'.Split(' ')) {
+            Push-Location $q
+            node eval/foule/foule.mjs --vrai --ecrites --part ${{ matrix.part }}/3 --minutes 30 --silencieux --resultat foule.json
+            echo "===JSON $q"; Get-Content foule.json -Raw -Encoding utf8; echo '===FIN'
+            Pop-Location
+          }

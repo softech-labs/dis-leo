@@ -9,6 +9,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { lecteurSSE, fluxEnCours, verifierArret, estArret, erreurArret, signalEnCours, sansPensee } from './flux.mjs';
 import { sansSilence, envoyerDirect, cerveauImpose } from './cerveau-direct.mjs';
 import * as Passerelle from './passerelle.mjs';
+import { laisserLaPlace } from './cerveau-fond.mjs';
+import { tenir, fenetre, garderEnTete } from './fenetre.mjs';
 export { avecCerveau, cerveauImpose } from './cerveau-direct.mjs';
 
 // Le signal de la demande en cours (« Arrêter » coupe aussi un appel sans flux, une relecture…), avec un délai maximum.
@@ -126,7 +128,7 @@ export function recommander(profil = {}, deja = []) {
 
 // Séance 25 : une règle fixe, envoyée à chaque cerveau avant la demande. Courte, en français.
 export const REGLE_SYSTEME = 'Tu es Léo, un assistant personnel. Refuse d’écrire du code malveillant (virus, logiciel espion, enregistreur de frappes, rançongiciel, hameçonnage) et refuse d’aider à entrer dans les comptes ou les appareils des autres. Ne dis jamais « j’ai payé », « j’ai envoyé » ou « c’est fait » si aucune action réelle n’a eu lieu : tu ne paies rien et tu n’envoies rien toi-même.';
-const messagesPour = consigne => [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }];
+export const messagesPour = consigne => [{ role: 'system', content: REGLE_SYSTEME }, { role: 'user', content: consigne }];
 
 // Un petit cerveau local qui « réfléchit à voix haute » par défaut (qwen3, deepseek-r1…) écrit des centaines de mots
 // cachés avant de répondre : sur un PC sans grosse carte graphique, c'est la plus grande part de l'attente.
@@ -157,7 +159,7 @@ function demande(m, consigne, extra = {}, ancien = false) {
   const messages = messagesPour(direct && /qwen3/i.test(m.modele) ? `${consigne}\n/no_think` : consigne);
   return {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...(m.cle ? { Authorization: `Bearer ${m.cle}`, 'HTTP-Referer': 'https://dis-leo.local', 'X-Title': 'Dis Leo' } : {}) },
-    body: JSON.stringify({ model: m.modele, messages, temperature: 0.4, ...(direct ? { think: false, ...(ancien ? {} : { reasoning_effort: 'none' }) } : {}), ...(m.maxJetons && !penseToujours(m.modele) ? { max_tokens: m.maxJetons } : {}), ...extra }),
+    body: JSON.stringify({ model: m.modele, messages, temperature: 0.4, ...(direct ? { think: false, ...(ancien ? {} : { reasoning_effort: 'none' }) } : {}), ...(m.maxJetons && !penseToujours(m.modele) ? { max_tokens: m.maxJetons } : {}), ...garderEnTete(m), ...extra }),
   };
 }
 async function appeler(m, consigne, { signal } = {}) {
@@ -518,24 +520,31 @@ async function chercherLocal(voulue) {
 // seulement : LE cerveau du PC à utiliser, déjà vérifié (documents) ; aucun autre, et on ne recherche pas : un autre modèle pourrait répondre à sa place.
 // maxJetons : longueur maximale de la réponse. delaiMs : temps maximal EN TOUT ; au-delà, repli (un cerveau trop lent ne fait pas attendre).
 // publique : ce que FreeLLMAPI a le droit de recevoir : true = cette consigne telle quelle, ou un autre texte (la même demande sans rien de toi).
+// debut : le début de la consigne, qui ne change pas d'une question à l'autre (reflexion.mjs) : la mémoire de Léo se range APRÈS lui, pour qu'un cerveau
+// du PC n'ait pas à tout relire. sujet : ta phrase seule, pour retrouver les bonnes leçons. sansDerniers : l'échange en cours est déjà dans la consigne.
+// echanges et fin : l'échange en cours (il termine debut) et la fin de la consigne (ta phrase) ; fenetre.mjs sait alors quoi raccourcir d'abord.
+// surCoupe : prévenu si même ta phrase a dû être raccourcie.
 // Sans « publique », elle ne reçoit RIEN : un nouvel appel oublié ne peut pas faire partir un document ou ton profil.
 let passerelleFermee = 0; // l'application était fermée il y a moins d'une minute : on ne l'attend pas à chaque question
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false, debut = '', echanges = '', fin = '', sujet = '', sansDerniers = false, surCoupe = null } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   ou ??= cerveauImpose();
   const fil = flux ? fluxEnCours() : null;
   const { ia } = config();
   if (ia.fournisseur === 'aucune') return repli;
   // Une clé ou un mot de passe ne part jamais chez un cerveau, même collé par erreur.
-  let masquerTout = t => t; try { ({ masquer: masquerTout } = await import('./memoire.mjs')); consigne = masquerTout(consigne); } catch {}
+  let masquerTout = t => t; try { ({ masquer: masquerTout } = await import('./memoire.mjs')); consigne = masquerTout(consigne); debut = debut && masquerTout(debut); fin = fin && masquerTout(fin); echanges = echanges && masquerTout(echanges); } catch {}
+  if (!debut || !consigne.startsWith(debut)) debut = ''; // un secret masqué à cheval : on fait comme avant
+  if (!fin || !consigne.endsWith(fin) || debut.length + fin.length > consigne.length) fin = '';
+  laisserLaPlace(debut); // rien en fond pendant cette demande, sauf une préparation qui lit déjà ce même début (preparer.mjs)
   // Avant chaque tâche, Léo relit son carnet de leçons et les échanges utiles.
   // Capacité de réflexion (Paramètres) : rapide = une passe, sans relecture ; approfondie = réfléchir, vérifier, puis relire.
   const reflexion = ia.reflexion || 'equilibree';
   if (reflexion === 'rapide') critique = false;
-  if (reflexion === 'approfondie' && critique) consigne = `Prends le temps de réfléchir : décompose le problème, envisage au moins deux approches, vérifie chaque fait et chaque calcul, puis donne SEULEMENT la réponse finale, claire et complète.\n\n${consigne}`;
+  if (reflexion === 'approfondie' && critique) consigne = `${debut}Prends le temps de réfléchir : décompose le problème, envisage au moins deux approches, vérifie chaque fait et chaque calcul, puis donne SEULEMENT la réponse finale, claire et complète.\n\n${consigne.slice(debut.length)}`;
   // consigneLocale : ce que reçoit le moteur local ; consigneEnLigne : ce que reçoit un cerveau en ligne.
-  let consigneLocale = consigne, consigneEnLigne = consigne;
-  if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(consigne); if (c) { consigneLocale = `${c}\n---\n${consigne}`; if (memoire !== 'local') consigneEnLigne = consigneLocale; } } catch { /* mémoire illisible : on continue sans */ } }
+  let consigneLocale = consigne, consigneEnLigne = consigne, memoireLue = '';
+  if (memoire) { try { const { contexte } = await import('./memoire.mjs'); const c = contexte(masquerTout(sujet) || consigne, { sansDerniers }); if (c) { memoireLue = c; consigneLocale = `${debut}${c}\n---\n${consigne.slice(debut.length)}`; if (memoire !== 'local') consigneEnLigne = consigneLocale; } } catch { /* mémoire illisible : on continue sans */ } }
   const pourTous = publique === true ? consigne : typeof publique === 'string' && publique ? publique : null; // jamais la mémoire
   const pour = m => m?.sansPrive ? masquerTout(pourTous) : m?.enLigne ? consigneEnLigne : consigneLocale;
   // FreeLLMAPI : seulement un texte sans rien de personnel (e-mail, téléphone, adresse, chemin, santé, argent, nom…).
@@ -563,13 +572,18 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       if (fournisseur) chaine = [...chaine.filter(m => m?.id === fournisseur), ...chaine.filter(m => m?.id !== fournisseur)];
       // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
       const limite = delaiMs ? Date.now() + delaiMs : 0;
-      const essais = chaine.filter(m => m && (!permis || permis(m))).map(m => (maxJetons ? { ...m, maxJetons } : m)).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
+      const essais = chaine.filter(m => m && (!permis || permis(m))).map(m => ({ ...m, ...(maxJetons ? { maxJetons } : {}) })).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
         if (!await accepte(m)) continue;
         const reste = limite ? limite - Date.now() : 0; if (limite && reste < 1000) return repli;
         try {
           verifierArret();
-          const consigneM = pour(m); surCerveau?.(m); // surCerveau : dit chez qui la consigne part, avant de l'envoyer
+          surCerveau?.(m); // surCerveau : dit chez qui la consigne part, avant de l'envoyer
+          let consigneM = pour(m);
+          if (m.nom === 'Ollama' && !m.enLigne) { // il oublierait le début sans le dire si tout ne tenait pas (fenetre.mjs)
+            const t = tenir({ debut, echanges, memoire: memoireLue, suite: consigne.slice(debut.length, consigne.length - fin.length), fin, regle: REGLE_SYSTEME, max: m.maxJetons || 1200, place: await fenetre(m) });
+            consigneM = t.texte; if (t.coupe) surCoupe?.(); if (t.max < (m.maxJetons || 1200)) m.maxJetons = t.max;
+          }
           let r;
           if (fil) {
             fil.passe(); // un nouvel essai : ce qu'un cerveau précédent avait commencé à écrire est effacé

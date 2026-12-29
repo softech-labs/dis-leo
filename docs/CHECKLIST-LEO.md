@@ -6,7 +6,9 @@
 - 🟡 **La qualité de son cerveau.** C'est l'écart le plus important. Léo pense avec les modèles gratuits qu'on lui branche (NVIDIA Nemotron Lightning, Gemma via OpenRouter) : rapides, mais nettement moins bons qu'un modèle de pointe pour raisonner, écrire long ou coder juste.
   → Brancher au moins un cerveau fort pour les tâches difficiles (Nemotron Ultra ou Kimi chez NVIDIA quand ils ne sont pas saturés, DeepSeek à quelques centimes, ou Claude Code et Codex via ton abonnement), et laisser Léo choisir le cerveau selon la difficulté de la tâche.
 - ✅ Comprend les expressions familières et répond avec ce qu'il sait de toi.
-- ❌ **Routage par difficulté.** Une question simple devrait aller au cerveau rapide, une tâche dure au cerveau fort, automatiquement. Aujourd'hui l'ordre des cerveaux est fixe.
+- 🟡 **Choisir le cerveau selon la difficulté** (séance 30, 28 décembre 2026). Ce que Léo reconnaît à coup sûr part tout de suite, sans cerveau. Le reste va au cerveau du PC. Pour une demande difficile (code, plan d'affaires, analyse), il répond, puis propose un bouton « Demande à mon cerveau en ligne » : rien ne part sans ton clic.
+- 🟡 **Répondre vite avec le cerveau du PC** (séance 30). Il ne relit que ce qui est nouveau dans la discussion, il se prépare dès que tu ouvres Léo ou que tu commences à écrire, et rien d'autre ne l'occupe pendant que tu attends. Un message trop long n'est plus coupé en silence. Temps mesurés sous Windows : voir la PR de la séance 30.
+- 🟡 **Apprendre de tes corrections** (séances 29 et 30). « Bonne réponse » ou « Pas bon » avec la bonne réponse : les exemples que tu acceptes un par un entraînent le cerveau gratuitement (Google Colab), et le nouveau n'est gardé que s'il fait mieux que l'ancien au même examen. Pas encore fait en vrai de bout en bout avec tes exemples.
 - ❌ **Réflexion en plusieurs étapes avec outils.** Claude enchaîne : chercher → lire → calculer → vérifier → répondre, en décidant lui-même de l'étape suivante. Léo suit surtout des chemins écrits à l'avance (intentions) et ne fait qu'un appel au cerveau pour le reste.
 
 ## 2. Agir pour de vrai

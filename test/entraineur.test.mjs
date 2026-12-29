@@ -162,3 +162,48 @@ test('avec un cerveau, le tri souffle un indice ; il ne souffle rien quand il n�
   assert.match(consigne({ message: 'x', actions: a, indice: 'pc' }), /Indice .* ACTION: pc/); assert.doesNotMatch(consigne({ message: 'x', actions: a }), /Indice/);
   assert.doesNotMatch(consigne({ message: 'x', actions: a, indice: 'pc', web: 'une page' }), /Indice/, 'jamais avec une page web dans la consigne');
 });
+
+// ---------- La bonne réponse écrite par toi ----------
+const BONNE = 'Le Wouri est un fleuve du Cameroun, il passe à Douala.', LEO = { texte: 'Je crois que c’est une montagne.' };
+test('« Pas bon » + la bonne réponse : un exemple corrigé, à valider ; « ce que tu voulais » reste une leçon', () => {
+  neuf(); const q = 'raconte-moi le fleuve Wouri';
+  const r = E.avis({ question: q, note: 'pas-bien', bonneReponse: BONNE }, { reponse: LEO }); assert.match(r.texte, /si tu l’acceptes/); assert.ok(r.erreur.id);
+  let d = E.lire(); assert.equal(d.lecons.length, 0, 'une bonne réponse n’est pas une leçon'); assert.equal(d.exemples.length, 1);
+  assert.deepEqual([d.exemples[0].question, d.exemples[0].reponse, d.exemples[0].etat, d.exemples[0].corrige], [q, BONNE, 'a-valider', true]); assert.equal(E.etat().exemples.acceptes, 0);
+  neuf(); E.avis({ question: 'fais le grand balai du courrier', note: 'pas-bien', attendu: 'trie mes mails' }, { reponse: LEO }); assert.equal(E.lire().exemples.length, 0, 'une demande n’est pas un exemple');
+  neuf(); const e = E.avis({ question: q, note: 'pas-bien' }).erreur.id;
+  E.avis({ question: q, note: 'pas-bien', erreurId: e, attendu: 'je voulais une histoire courte et vraie', bonneReponse: BONNE }, { reponse: LEO });
+  d = E.lire(); assert.equal(d.lecons.length, 1); assert.equal(d.exemples.length, 1); assert.equal(d.erreurs[0].fois, 1, 'le raté n’est pas compté deux fois');
+  assert.equal(E.avis({ question: q, note: 'bien', bonneReponse: BONNE }).erreur, null); assert.equal(E.lire().exemples.length, 1);
+});
+test('la bonne réponse : mêmes refus que « Bien », secrets masqués, ni trop courte ni trop longue', () => {
+  neuf(); const dire = (bonneReponse, reponse = LEO) => E.avis({ question: Q, note: 'pas-bien', bonneReponse }, { reponse });
+  for (const plus of [{ prive: true }, { extraits: [{}] }, { lecture: {} }, { sources: [{}] }, { dossier: {} }, { carte: {} }]) assert.match(dire(BONNE, { ...LEO, ...plus }).texte, /Je ne garde pas ta bonne réponse/);
+  assert.match(dire(BONNE, null).texte, /ne retrouve plus/); assert.equal(E.lire().exemples.length, 0);
+  assert.throws(() => dire('trop court 123456789 !!!!!'), /20 lettres/); assert.throws(() => dire('4242 4242 4242 4242 oui'), /20 lettres/, 'un secret masqué ne compte pas');
+  dire('Ma clé est sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789, garde-la bien. ' + 'mot '.repeat(3000));
+  const x = E.lire().exemples[0]; assert.ok(!x.reponse.includes('abcdefghij')); assert.equal(x.reponse.length, 4000);
+});
+test('même question : la correction remplace l’exemple en attente ; un exemple accepté attend ton oui', () => {
+  neuf(); const q = 'combien font 17 fois 6', corriger = (question, t) => E.avis({ question, note: 'pas-bien', bonneReponse: t }, { reponse: LEO });
+  E.avis({ question: q, note: 'bien' }, { reponse: { texte: 'Dix-sept fois six font cent-trois.' } }); const vieux = E.lire().exemples[0].id;
+  corriger('combien font 17 fois 8', 'Dix-sept fois huit font cent-trente-six.'); assert.equal(E.lire().exemples.length, 2, 'une autre question, même très proche, ne bouge pas');
+  corriger('Combien font 17 fois 6 ?', 'Dix-sept fois six font cent-deux.');
+  assert.deepEqual(E.lire().exemples.map(x => x.reponse), ['Dix-sept fois six font cent-deux.', 'Dix-sept fois huit font cent-trente-six.']);
+  assert.throws(() => E.decider('exemple', { id: vieux, decision: 'oui' }), /retrouve plus/, 'un oui à l’ancien texte ne vaut pas pour le nouveau');
+  const un = E.lire().exemples[0].id; E.decider('exemple', { id: un, decision: 'oui' });
+  corriger(q, 'Cent-deux, et on vérifie : dix fois dix plus deux.');
+  let v = E.etat(); assert.deepEqual(v.acceptes.map(x => [x.id, x.reponse, x.corrige]), [[un, 'Dix-sept fois six font cent-deux.', true]]); assert.equal(v.aValider[0].remplace, true); assert.equal(v.aValider[1].remplace, false);
+  v = E.decider('exemple', { id: v.aValider[0].id, decision: 'oui' }); assert.deepEqual(v.acceptes.map(x => x.reponse), ['Cent-deux, et on vérifie : dix fois dix plus deux.'], 'jamais deux réponses pour une question');
+  v = E.decider('exemple', { id: v.acceptes[0].id, decision: 'non' }); assert.equal(v.acceptes.length, 0); assert.equal(v.exemples.acceptes, 0, '« Retirer » marche sur un accepté'); assert.equal(v.aValider.length, 1);
+});
+test('route : la réponse jugée est relue dans la discussion ; une seule réponse privée à cette question suffit à refuser', async () => {
+  neuf(); const { router } = await import('../src/api-parametres.mjs');
+  const avis = async b => { let r; await router({ method: 'POST' }, new URL('http://x/api/entraineur/avis'), (c, o) => (r = o), async () => ({ note: 'pas-bien', bonneReponse: BONNE, ...b })); return r; };
+  const s = S.creer().id; S.ajouter(s, 'moi', 'parle-moi\ndu Wouri'); S.ajouter(s, 'lion', LEO.texte);
+  assert.match((await avis({ session: s, question: 'parle-moi\ndu Wouri' })).texte, /si tu l’acceptes/); assert.equal(E.lire().exemples.length, 1);
+  assert.match((await avis({ session: s, question: 'jamais posée' })).texte, /ne retrouve plus/);
+  assert.match((await avis({ question: 'parle-moi du Wouri', reponse: LEO })).texte, /ne retrouve plus/, 'la page ne peut pas fournir la réponse elle-même');
+  S.ajouter(s, 'moi', 'quel est mon loyer'); S.ajouter(s, 'lion', 'Le loyer est écrit ici.', { prive: true }); S.ajouter(s, 'moi', 'quel est mon loyer'); S.ajouter(s, 'lion', 'Je ne sais pas.');
+  assert.match((await avis({ session: s, question: 'quel est mon loyer' })).texte, /Je ne garde pas/); assert.equal(E.lire().exemples.length, 1);
+});
