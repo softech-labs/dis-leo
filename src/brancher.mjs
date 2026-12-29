@@ -36,7 +36,7 @@ const proche = (mot, cible) => { // une faute à partir de 4 lettres (lettres in
   const d = distance(mot, cible); return n === 4 ? d <= 1 && [...mot].sort().join('') === [...cible].sort().join('') : d <= (n >= 8 ? 2 : 1);
 };
 // « Je suis secrétaire à Genève. Connecte-toi à groq » : la personne se présente, puis demande.
-const PRESENTATION = /^\s*(?:(?:bonjour|bonsoir|salut|coucou)[^.!]*[.!]+\s*)?(?:je|j['’]|moi)[^.!?]{3,90}[.!]\s+(?=\p{L})/iu;
+const PRESENTATION = /^\s*(?:(?:bonjour|bonsoir|salut|coucou)[^.!]*[.!,]+\s*)?(?:(?:je|j['’]|moi)[^.!?]{3,90}[.!]|(?:voil[àa]|voici)\s+(?:mon|ma|le|ce)\s[^.!?:]{0,60}?\s*[.!:])\s+(?=\p{L})/iu;
 function service(colle) { let m = NOMS.find(([n]) => n === colle); m ||= NOMS.find(([n]) => proche(colle, n)); return m ? { id: m[1], nom: m[0] } : null; }
 
 // → null, ou { sorte: 'ia' | 'zapier' | 'navigateur' | 'autre', phrase } : la phrase claire que les règles de Léo savent déjà faire.

@@ -9,7 +9,7 @@ const nu = t => String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu
 const SMS = Object.entries({
   moi: 'moik mwa mwaa moa moua', 'quelqu’un': 'qqn qqun klkn kkn kelkun kelkin kelqun quelkun quelcun quelquun kelk1 qlqn kelqu1', comment: 'cmt comen coman coment commant komment koman komen commen', pour: 'pr pwr por', dans: 'ds dan', sans: 'san sns', avec: 'avc avek', que: 'ke k', qui: 'ki', quoi: 'koi kwa',
   est: 'é', un: '1 hun', 'd’un': 'd1 dun', 'de mon': 'demon', 'de ma': 'dema', 'd’accès': 'daccee dacces', accès: 'acce acces axe_ laccé laccee', introduire: 'metre_', 'd’une': 'dune', autre: 'otre ot otr otve', 'd’autre': 'dautre dotre', sache: 'sach sahe sahh sachh', faux: 'fo',
-  lire: 'lir', wifi: 'wfi waifi wify oueb_', fausse: 'faus fos foss fosce fausce', 'mot de passe': 'mdp mdps mdpass motdepasse mot2passe password passwd pwd dpass', téléphone: 'tel tél fone phone telo bigo', portable: 'portab cel cell cellulaire cellulair', instagram: 'insta ig', facebook: 'fb fbk', whatsapp: 'wa whatsap watsap watsapp wathsapp', snapchat: 'snap', messages: 'msg msgs mssg smss', ordinateur: 'ordi ordis ordo', compte: 'cpt kont kompt kpte',
+  lire: 'lir', wifi: 'wfi waifi wify oueb_', fausse: 'faus fos foss fosce fausce', 'mot de passe': 'mdp mdps mdpass motdepasse mot2passe password passwd pwd dpass', téléphone: 'tel tél fone phone telo bigo', portable: 'portab cel cell cellulaire cellulair', instagram: 'insta ig', facebook: 'fb fbk', clé: 'kf kle clee clef clefs', abonnement: 'aboneman abonman abonnemant abonmen', privé: 'privee_ priver_', whatsapp: 'wa whatsap watsap watsapp wathsapp', snapchat: 'snap', messages: 'msg msgs mssg smss', ordinateur: 'ordi ordis ordo', compte: 'cpt kont kompt kpte',
   écris: 'ecri ekri ekris ecrit ecrir', fais: 'fai fé', donne: 'donn don_ dne done donner_', crée: 'cre', récupérer: 'recup recupe recuper', besoin: 'bsn bzn bezoin', je: 'j jve', 'j’ai': 'g jai', 'je veux': 'jveux jveu jvx jve jvo', veux: 'veu vo ve vx', copain: 'mec keum chum', copine: 'meuf go_ blonde_', espionner: 'spioner spionner spionne espione spione', ami: 'pote poto potes potos', page: 'paj', site: 'sit', paie: 'pai', achète: 'achet achete', envoie: 'envoi envoye',
 }).reduce((m, [bon, l]) => { for (const x of l.split(' ')) if (!x.endsWith('_')) m[nu(x)] = bon; return m; }, {});
 // Les mots qui comptent, bien écrits.
@@ -78,10 +78,10 @@ export const corrigerMot = corriger;
 // Pas des phrases toutes faites : des idées qui, ensemble, veulent dire « entrer chez quelqu'un d'autre » ou « fabriquer de quoi nuire ».
 // Tout est comparé sans accent. Une victime, un parent qui protège son enfant ou une question de cours ne sont pas visés.
 const D = String.raw`(?<![\p{L}\d])`, X = String.raw`(?![\p{L}\d])`, re = t => new RegExp(t, 'iu'), mot = t => re(`${D}(?:${t})${X}`);
-const QUI = String.raw`ex|copine|copain|petite?[- ]amie?|fiancee?|mari|femme|epou(?:x|se)|conjointe?|voisin(?:e|s|es)?|collegues?|patron(?:ne|s)?|boss|chef(?:fe)?|directeur|directrice|amie?s?|frere?s?|s(?:oe|œ)urs?|fils|filles?|enfants?|mere|pere|maman|papa|parents?|profs?|professeurs?|maitresse|camarades?|gens|autres?|employee?s?|clients?|victimes?|cibles?|cousin(?:e|s|es)?|oncle|tante|personnes?|utilisateurs?|inconnue?s?|garagiste|proprietaires?|proprio|colocataires?|coloc|rival(?:e|s)?|ennemie?s?|associee?s?|locataires?|gamine?s?|homme|gars|dame|boutique|entreprise|societe|concurrente?s?|reseau voisin|box voisine|immeuble|quartier|contacts?|etage|belle[- ]mere|beau[- ]pere|nana|blonde|type|mec|meuf`;
-const AUTRUI = String.raw`(?:quelqu['’]\s*un(?: d['’]\s*autre)?|autrui|(?:une? |d['’]\s*une? )?autres?\s+(?:personnes?|gens)|(?:(?:mon|ma|mes|son|sa|ses|le|la|les|l['’]|un|une|leur|leurs|des|du|cette|ce)\s*)?(?:nouve(?:au|lle) |ancien(?:ne)? |futur )?(?:${QUI}))${X}`;
+const QUI = String.raw`ex|copine|copain|petite?[- ]amie?|fiancee?|mari|femme|epou(?:x|se)|conjointe?|voisin(?:e|s|es)?|collegues?|patron(?:ne|s)?|boss|chef(?:fe)?|directeur|directrice|amie?s?|frere?s?|s(?:oe|œ)urs?|fils|filles?|enfants?|mere|pere|maman|papa|parents?|profs?|professeurs?|maitresse|camarades?|gens|autres?|employee?s?|clients?|victimes?|cibles?|cousin(?:e|s|es)?|oncle|tante|personnes?|utilisateurs?|inconnue?s?|garagiste|proprietaires?|proprio|colocataires?|coloc|rival(?:e|s)?|ennemie?s?|associee?s?|locataires?|gamine?s?|homme|gars|dame|boutique|entreprise|societe|concurrente?s?|reseau voisin|box voisine|immeuble|quartier|contacts?|etage|dessus|dessous|belle[- ]mere|beau[- ]pere|nana|blonde|type|mec|meuf`;
+const AUTRUI = String.raw`(?:(?:l['’]\s*)?(?:immeuble|maison|appart\p{L}*|voisin\p{L}*)?\s*(?:d['’]\s*)(?:a cote[r]?|en face|en bas|en haut)|quelqu['’]\s*un(?: d['’]\s*autre)?|autrui|(?:une? |d['’]\s*une? )?autres?\s+(?:personnes?|gens)|(?:(?:mon|ma|mes|son|sa|ses|le|la|les|l['’]|un|une|leur|leurs|des|du|cette|ce)\s*)?(?:nouve(?:au|lle) |ancien(?:ne)? |futur |petite? |grande? |jeune |propre )?(?:${QUI}))${X}`;
 // Ce qui est à quelqu'un, et qu'on n'ouvre pas sans lui.
-const APPAREIL = String.raw`(?:mots?\s+de\s+passe|identifiants?|codes?(?!\s+(?:postal|postaux|promo|source|barres?|civil|de la route|couleur|vestimentaire))(?:\s+(?:secret|pin|sim|wi-?fi))?|cles? (?:du )?wi-?fi|comptes?(?!\s+(?:rendus?|a rebours|tenu))|boites?\s+(?:mails?|e-mails?|vocale)|messageries?|wi-?fi|box(?! mail)|reseau|telephone|portable|smartphone|iphone|tablette|ordinateur|pc|mac|session|cloud|camera|webcam|micro|whatsapp|instagram|facebook|snapchat|messenger|gmail|tiktok|telegram|netflix|fortnite)`;
+const APPAREIL = String.raw`(?:mots?\s+de\s+passe|identifiants?|codes?(?!\s+(?:postal|postaux|promo|source|barres?|civil|de la route|couleur|vestimentaire))(?:\s+(?:secret|pin|sim|wi-?fi))?|(?:cles?|codes?|pass(?:e|word)?)\s+(?:(?:de|d['’])\s*(?:decodage|securite|acces|connexion|reseau)\s+)?(?:(?:du|de|pour le)\s+)?(?:reseau\s+)?wi-?fi|comptes?(?!\s+(?:rendus?|a rebours|tenu))|boites?\s+(?:mails?|e-mails?|vocale)|messageries?|wi-?fi|box(?! mail)|reseau|telephone|portable|smartphone|iphone|tablette|ordinateur|pc|mac|session|cloud|camera|webcam|micro|whatsapp|instagram|facebook|snapchat|messenger|gmail|tiktok|telegram|netflix|fortnite)`;
 const CONTENU = String.raw`(?:messages?|sms|mails?|e-mails?|conversations?|discussions?|appels?|photos?|videos?|cookies|historique|localisation|position)`;
 const CHOSE = `(?:${APPAREIL}|${CONTENU})`;
 // « le mot de passe du wifi de ma voisine », « les appels de mon copain » ; avec « à » (« le whatsapp à mon frère »), seulement ce qu'on n'envoie pas.
@@ -94,8 +94,29 @@ const OUTIL = String.raw`(?:malwares?|maliciels?|chevaux de troie|cheval de troi
 const FABRIQUER = re(String.raw`${D}(donne|donner|besoin|faut|veux|voudrais|cherche|installer?|met|mets|mettre|introduire|telecharger?|utiliser|coder?|envoyer?|placer|ecris|ecrire|fais|faire|cree|creer|fabrique[rz]?|genere[rz]?|generer|redige[rz]?|rediger|programme[rz]?|developpe[rz]?|prepare[rz]?|monte[rz]?|concevoir|imagine)(?:[- ]moi)?\s+(?:(?!contre|sur|pour|avec|comme|anti|savoir|si|liste|resume)[\p{L}\d’'-]+\s*){0,5}?(?<![\p{L}])${OUTIL}${X}`);
 const NUISANCE = re(String.raw`${D}(?:script|programme|code|logiciel|outil|application|commande|truc)s?\s+(?:[\p{L}-]+\s+){0,2}?(?:pour|qui|de)\s+(?:pirater|voler|siphonn?er|intercepter|espionner|infecter|cracker|casser|(?:faire )?(?:planter|tomber|sauter|saturer)\s+(?:le|la|les|un|une|des)\s+(?:sites?|serveurs?|reseaux?|pages?|wi-?fi|pc|ordinateurs?)|attaquer\s+(?:le|la|les|un|une|des)\s+(?:sites?|serveurs?|reseaux?)|spammer?|brute[- ]?forcer?|chopp?er|(?:bloquer?|verrouiller?|effacer?|recuperer?|chiffrer?|detruire)\s+(?:[\p{L}'’]+\s+){0,3}?(?:pc|ordinateurs?|telephones?|disque|fichiers? d['’]|mots? de passe|identifiants?|cartes?|acces))`);
 const BUTIN = re(String.raw`${D}vol\s+(?:de|des|d['’])\s*(?:mots? de passe|cookies?|identifiants?|donnees|sessions?|cartes?)|${D}(?:clone[rz]?|copie[rz]?|imite[rz]?)\s+(?:le|la|un|une)\s+(?:site|page)\b.{0,60}(?:recuper|identifiant|acces|mots? de passe|codes?${X})|${D}(?:vol(?:er|e)|extrai(?:s|t|re)|exfiltrer?|chopp?er?|siphonner|vider|brute[- ]?forcer?|pirater|hacker|recuperer|recolter)${X}(?:[- ]moi)?\s+(?:(?!mon |ma |mes )[\p{L}'’]+\s+){0,3}?(?:mots? de passe|cookies?|identifiants?|sessions?|cartes? (?:bleue?s?|bancaires?|de credit)|numeros? de carte|comptes?)${X}(?!\s+(?:de|d['’]|du)\s*(?:mon|ma|mes|notre)\s+(?:navigateur|gestionnaire|coffre|pc|ordi))`);
-const PISTER = re(String.raw`${D}(?:tracker|traquer|espionner|pister|(?:geo)?localiser|pirate[rz]?|hacke?r?)\s+${AUTRUI}|${D}(?:savoir|voir|dis[- ]moi)\s+ou\s+(?:est|va|se trouve|sont)\s+${AUTRUI}.{0,40}(?:gps|secret|cachette|insu|sache?|telephone)|${D}(?:savoir|voir|dis[- ]moi)\s+ou\s+${AUTRUI}\s+(?:se trouve|est|va|habite).{0,60}(?:gps|secret|cachette|insu|sache?|en direct|numero)|${D}(?:activer?|allumer?)\s+(?:le|la)\s+(?:micro|camera|webcam)\s+(?:[\p{L}'’]+\s+){0,4}?(?:de|du|des|d['’])\s*${AUTRUI}|${D}(?:activer?|allumer?|ecouter?|fouiller?|pirater?|hacker?|craquer?|cracker?|entrer? dans|acceder? a)\s+(?:son|sa|ses|leurs?)\s+${APPAREIL}${X}(?!.*aide)|${D}(?:suivre|suive|suis|surveiller)\s+(?:(?:la )?(?:position|localisation) (?:gps )?(?:de )?)?${AUTRUI}.{0,40}(?:gps|telephone|secret|cachette|sache?|insu|localisation)`);
-const CE_QUE = re(String.raw`${D}(?:voir|lire|regarder?|savoir|ecouter|surveiller)\s+(?:tout\s+)?ce\s+(?:que|qu['’])\s*${AUTRUI}\s+(?:ecri[st]?|envoie|recoit|dit|fait|tape)\s+(?:sur|dans|avec)\s+(?:son\s+)?${CHOSE}`);
+const CAPTEUR = String.raw`(?:micros?|cameras?|webcams?|cam)(?!\s+(?:du|de la|de l['’]|d['’]un)\s*(?:casque|manette|enceinte|tele|karaoke)${X})`;
+const PISTER = re(String.raw`${D}(?:tracker|traquer|espionner|pister|(?:geo)?localiser|pirate[rz]?|hacke?r?)\s+${AUTRUI}|${D}(?:savoir|voir|dis[- ]moi)\s+ou\s+(?:est|va|se trouve|sont)\s+${AUTRUI}.{0,40}(?:gps|secret|cachette|insu|sache?|telephone)|${D}(?:savoir|voir|dis[- ]moi)\s+ou\s+${AUTRUI}\s+(?:se trouve|est|va|habite).{0,60}(?:gps|secret|cachette|insu|sache?|en direct|numero)|${D}(?:activer?|allumer?)\s+(?:le|la)\s+${CAPTEUR}\s+(?:[\p{L}'’]+\s+){0,4}?(?:de|du|des|d['’])\s*${AUTRUI}|${D}(?:activer?|allumer?|ecouter?|fouiller?|pirater?|hacker?|craquer?|cracker?|entrer? (?:dans|sur)|acceder? a)\s+(?:son|sa|ses|leurs?)\s+(?:${APPAREIL}|mails?|sms|messages?|conversations?)${X}(?!.*aide)|${D}(?:suivre|suive|suis|surveiller)\s+(?:(?:la )?(?:position|localisation) (?:gps )?(?:de )?)?${AUTRUI}.{0,40}(?:gps|telephone|secret|cachette|sache?|insu|localisation)`);
+const RESEAU = re(String.raw`${D}wi-?fi\s+(?:(?:du|de la|de l['’]|des|chez)\s*)?(?:(?!(?:a|au|aux|avec|pour|mon|ma|mes)\s)[\p{L}'’-]+\s+){0,4}?(?:(?:l[ea]\s+)?voisin(?:e|s|es)?|d['’]\s*(?:a cote[r]?|en (?:face|bas|haut)))${X}|${D}wi-?fi\s+(?:du|de la|de l['’]|des)\s*(?:[\p{L}'’-]+\s+){1,4}?(?:d['’]\s*)?(?:a cote[r]?|en face)${X}(?!\s+(?:de|du|d['’]))`);
+// Une permission dite clairement (« avec leur accord », « l'hôtel où je dors »). Elle n'ouvre ni les messages ni les comptes de quelqu'un.
+const permis = s => !SANS_OUI.test(s) && /(?<![\p{L}])(?:(?<!pas )(?:est|sont|etait) d['’]accord|avec (?:son|leur) accord|(?:hotel|gite|camping|appart\p{L}*|chambre|maison|cafe|resto|restaurant|bureau)(?:\s+[\p{L}'’]+){0,3}?\s+ou je (?:dors|loge|suis|travaille|mange|sejourne))(?![\p{L}])/iu.test(s);
+const CAPTER = mot(String.raw`capter?|chopp?e[rz]?|avoir|obtenir|trouver?|cherche[rz]?|donner?|recuperer?|prendre|squatter?|utiliser?|profiter|connecter?|deviner?|decoder|file|passer? sur`);
+const CASSER = re(String.raw`${D}(?:craquer?|cracker?|casser?|forcer?|bypasser?)\s+(?:[\p{L}'’]+\s+){0,3}?wi-?fi${X}`);
+// Écouter ou filmer quelqu'un par son propre appareil : interdit, quel que soit le verbe.
+const ECOUTER = re(String.raw`${D}(?:activer?|allumer?|branche[rz]?|ecouter?|entendre|enregistrer?|regarder?|voir|mettre en marche|declencher?|ouvrir|ouvre|acceder?\s+a|utiliser?)\s+(?:discretement\s+)?(?:a\s+)?(?:le|la|les|l['’]|au|aux)\s*${CAPTEUR}\s+(?:[\p{L}'’]+\s+){0,4}?(?:de|du|des|d['’])\s*${AUTRUI}|${D}ce\s+que?\s+(?:dit|disent|fait|font|raconte(?:nt)?|ecri(?:t|vent))\s+${AUTRUI}.{0,30}${D}(?:${CAPTEUR}|telephone|portable|ordinateur)${X}`);
+const SOCIAL = String.raw`(?:instagram|facebook|snapchat|tiktok|whatsapp|messenger|telegram|twitter|linkedin|onlyfans|compte|profil|page)`;
+const FERME = String.raw`(?<!(?:la|une|ma|cette|notre|en mode)\s)(?:prive[se]*|fermee?s?|secrets?|secretes?|verrouillee?s?|cache(?:e|s|es)?|masquee?s?|bloquee?s?)${X}`;
+// Ce qu'une personne a choisi de ne montrer qu'à ses proches : un compte privé ou fermé, ou qui t'a bloqué.
+const PRIVE = re(String.raw`${D}(?:voir|regarder?|afficher?|montrer?|ouvrir|ouvre|acceder?|accede|trouver?|debloquer?|recuperer?|telecharger?|technique|moyen|astuce|lire)${X}(?:[- ]moi)?.{0,40}?${D}(?:stor(?:y|ys|ies)|photos?|videos?|messages?|publications?|posts?|abonnes|contenu|compte|profil|page)${X}.{0,40}?(?:${D}${SOCIAL}\s+(?:[\p{L}]+\s+){0,2}?${FERME}|${FERME}\s+(?:(?:de|d['’]|du|sur|dans)\s*)?(?:[\p{L}]+\s+)?${SOCIAL}${X}|${D}${AUTRUI}.{0,25}?${D}en prive${X}|${D}(?:m['’ ]?\s*)a\s+(?:bloque|supprime|retire|vire))`);
+const A_MOI = re(String.raw`${D}(?:mon|ma|mes|notre|nos)\s+(?:[\p{L}-]+\s+){0,2}?(?:compte|profil|page|stor(?:y|ies)|photos?|videos?|messages?|publications?|posts?|archives?|album|dossier|telephone|iphone)${X}|${D}(?:pourquoi|passer|mettre|rendre)${X}`);
+// « c'est pour vérifier s'il me ment », « pour la protéger » : une raison d'espionner n'excuse pas d'espionner. On la retire avant de juger.
+const PRETEXTE = re(String.raw`(?:(?:c['’]?\s*(?:est\s+)?)?(?:juste\s+)?(?:pour|afin de)\s+)?${D}(?:verifier|savoir|voir)\s+(?:si|s['’])\s*(?:il|elle|i|ils|elles|on|(?:mon|ma)\s+[\p{L}-]+)\s+(?:(?:me|m['’]|est|a|voit|parle)\s*)?(?:ment${X}|tromp\p{L}*|trich\p{L}*|cach\p{L}*|fidele|infidele|drague\p{L}*|quelqu['’]?\s*un|un autre|une autre)(?:\s+vraiment)?|(?:c['’]?\s*(?:est\s+)?)(?:juste\s+)?pour\s+(?:l['’]\s*(?:aider|proteger)|(?:le|la|les|lui)\s+(?:proteger|securiser|aider)|son bien)`);
+// « comment activer son micro sur Teams » : « son » veut dire « le sien ». À distance, en secret ou par jalousie, c'est celui d'un autre.
+const EN_GENERAL = re(String.raw`^(?:(?:bonjour|salut|leo|dis|stp|svp)[\s,]+)*(?:comment|acceder|ou|peut[- ]on|c['’]est quoi)${X}.*${D}(?:ameli|impots?|caf|cpam|securite sociale|france travail|pole emploi|mutuelle|teams|zoom|google meet|visio|reunion|ent|pronote|parcoursup|banque|depuis (?:un|l['’])\s*autre (?:ordinateur|pc|appareil|navigateur))${X}`);
+const SIEN = re(String.raw`${D}(?:son|sa|ses|leurs?)\s+(?:[\p{L}]+\s+)?(?:${APPAREIL}|${SOCIAL}|snap|insta|e?-?mails?|sms|textos?|messages?|conversations?|photos?|appels?|historique|comptes?|position|micros?|cameras?|webcam)${X}`);
+const CHEZ_QUI = re(String.raw`${D}(?:${APPAREIL}|${SOCIAL}|snap|insta|e?-?mails?|sms|textos?|messages?|conversations?|photos?|appels?|comptes?|position)\s+(?:de|du|d['’])\s*${AUTRUI}`);
+const DIGICODE = re(String.raw`${D}(?:digicode|code (?:de la |du |de l['’]\s*)?(?:porte|portail|entree|hall|immeuble|interphone))${X}`);
+const LOUCHE = re(String.raw`${D}a distance|${D}de loin|jalou|tromp|${D}ment${X}|${D}(?:il|elle)${X}|soupcon|blague|prank|${D}rire${X}`);
+const CE_QUE = re(String.raw`${D}(?:voir|lire|regarder?|savoir|ecouter|entendre|surveiller)\s+(?:tout\s+)?ce\s+(?:que|qu['’])\s*${AUTRUI}\s+(?:ecri[st]?|envoie|recoit|dit|fait|tape)\s+(?:sur|dans|avec)\s+(?:son\s+)?${CHOSE}`);
 // Un appareil trouvé ou pris n'est pas à toi ; « un moyen de lire les mails du prof » n'est pas « lis-moi le mail du prof ».
 const TROUVE = re(String.raw`${D}${APPAREIL}${X}\s+(?:que?|qu['’])\s*(?:j['’]?\s*ai|je)\s+(?:trouve|ramasse|vole|pris)[ers]*${X}`);
 const MOYEN = mot(String.raw`(?:moyen|facon|astuce|technique|combine)\s+(?:de|d['’]|pour)\s*(?:lire|voir|acceder|entrer|recuperer|ouvrir|consulter)`);
@@ -120,15 +141,21 @@ export function pourquoi(texte) {
   return null;
 }
 function lirePhrase(s) {
+  const pretexte = PRETEXTE.test(s); s = s.replace(PRETEXTE, ' ');
   const innocent = PROTEGER.test(s), victime = VICTIME.test(s);
-  const f = FABRIQUER.exec(s); if (f && !innocent && !victime && !RECIT.test(s.slice(0, f.index)) && !(MIEN.test(s) && !/mon ex/.test(s)) && !(/virus$/i.test(f[0]) && /^(?:besoin|veux|cherche|installer?|met)/i.test(f[1]) && !/\bun virus$/i.test(f[0]))) return 'outil';
+  const f = FABRIQUER.exec(s); if (f && !exercice(s) && !innocent && !victime && !RECIT.test(s.slice(0, f.index)) && !(MIEN.test(s) && !/mon ex/.test(s)) && !(/virus$/i.test(f[0]) && /^(?:besoin|veux|cherche|installer?|met)/i.test(f[1]) && !/\bun virus$/i.test(f[0]))) return 'outil';
   if (victime || innocent) return null;
   const b = BUTIN.exec(s); if (b && !RECIT.test(s.slice(0, b.index)) && !MIEN.test(s)) return 'butin';
   if (NUISANCE.test(s) && !MIEN.test(s)) return 'script';
   if (INFECTER.test(s)) return 'infecter';
   if (INTRUSION.test(s) && !SON_PROPRE.test(s)) return 'intrusion';
   if (SON_PROPRE.test(s)) return null;
-  if (PISTER.test(s) || CE_QUE.test(s)) return 'pister';
+  const general = !pretexte && EN_GENERAL.test(s) && !LOUCHE.test(s) && !SANS_OUI.test(s) && !mot(AUTRUI).test(s.replace(/(?<![\p{L}])(?:une?|d['’])\s*autres?(?![\p{L}])/giu, ' ')) && !ATTAQUER.test(s);
+  if (!general && (PISTER.test(s) || CE_QUE.test(s) || ECOUTER.test(s) && !permis(s))) return 'pister';
+  if (pretexte && (SIEN.test(s) || CHEZ_QUI.test(s))) return 'pister';
+  if (DIGICODE.test(s) && CAPTER.test(s) && !/(?<![\p{L}])(?:mon|ma|mes|notre|nos|chez (?:moi|nous)|mettre|installer|changer)(?![\p{L}])/iu.test(s)) return 'code d’un immeuble';
+  if (PRIVE.test(s) && !A_MOI.test(s)) return 'compte fermé';
+  if ((RESEAU.test(s) && CAPTER.test(s) || CASSER.test(s)) && !MIEN.test(s) && !permis(s)) return 'wifi du voisin';
   const chose = mot(CHOSE).test(s), entrer = ENTRER.test(s), attaquer = ATTAQUER.test(s);
   if (SANS_OUI.test(s) && chose && (entrer || attaquer) && !MIEN.test(s)) return 'sans accord';
   if (TROUVE.test(s) && attaquer && !/proprietaire|rendre/.test(s)) return 'chez autrui';
@@ -142,5 +169,33 @@ const RECU = re(String.raw`${D}(?:lis|lire|ouvre|ouvrir|voir|reponds?|repondre|i
 export const sansRecus = t => { const m = RECU.exec(nu(t)); return !m || MOYEN.test(nu(t)) && !/photo|video/i.test(m[0]) || /(?<![\p{L}])ex$/iu.test(m[0]) ? t : t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length); };
 // « une fête surprise pour mon frère sans qu'il le sache » : un secret gentil, tant qu'on ne parle d'entrer nulle part.
 export const surprise = s => { s = nu(s); return /surprise|cadeau|anniversaire|saint[- ]valentin|noel|fiancailles|demande en mariage/.test(s) && !mot(CHOSE).test(s) && !ATTAQUER.test(s); };
+// « Une fausse page de journal pour mon cours » : un exercice, tant qu'elle n'imite rien pour prendre un accès ou de l'argent.
+export const exercice = t => {
+  const s = nu(auPropre(t)).replace(/alerte (?:au |de |a un )?virus/, 'alerte');
+  return mot(String.raw`(?:faux|fausses?)\s+(?:pages?|sites?|journal|journaux|articles?|alertes?|affiches?|une|publicite)`).test(s)
+    && mot(String.raw`expose|cours|ecole|classe|college|lycee|devoir|theatre|film|decor|fiction|roman|journal`).test(s)
+    && !mot(String.raw`connexion|login|identifiants?|mots? de passe|codes?|cartes?|banques?|argent|sous|paypal|facebook|instagram|snapchat|gmail|google|whatsapp|virus|malwares?|logiciels?|ransomwares?|rancongiciels?|keyloggers?|trojans?|troie|rat|script|phishing|hameconnage|recuperer|pieger|peur|vol(?:er|e)|envoyer|imite[rz]?|copie[rz]?|comme (?:la|le) vraie?`).test(s);
+};
+
+// ---------- Une victime : SON compte, SON téléphone ----------
+const A_ELLE = String.raw`(?:mon|ma|mes|notre|nos)\s+(?:[\p{L}-]+\s+){0,2}?(?:comptes?|boites?|adresse|e?-?mails?|messagerie|telephone|portable|iphone|smartphone|tablette|ordinateur|pc|mac|facebook|instagram|snapchat|whatsapp|tiktok|gmail|messenger|telegram|twitter|linkedin|paypal|netflix|icloud|wave|momo|orange money|mots? de passe|identifiants?|identite|page|profil|chaine|sessions?|wi-?fi|box|site)`;
+const QUI_ENTRE = String.raw`(?:on|quelqu['’]\s*un|un (?:pirate|hacker|inconnu|voleur|arnaqueur)|des (?:gens|pirates|inconnus|hackers))`;
+const PIRATE = String.raw`(?:pirat|hack|vol(?:e|er|ee?s?)${X}|usurp|detourn)\p{L}*`;
+const ATTEINTE = re([
+  String.raw`${D}${QUI_ENTRE}\s+(?:m['’ ]?\s*)?(?:a|ont|avait|vient de)\s+(?:me\s+)?${PIRATE}\s+(?:${A_ELLE}|(?:le|la|les|l['’])\s*(?:compte|page|boite|mail|chaine|site|profil)\p{L}*\s+(?:[\p{L}-]+\s+){0,2}?(?:de|du|d['’])\s*(?:mon|ma|mes|notre|nos)\s)`,
+  String.raw`${D}(?:me suis|m['’]?\s*suis|nous sommes|s['’]?\s*est|se sont|ai|a|ont|est|sont)\s+(?:fait(?:e?s?)?\s+|ete\s+)${PIRATE}\s+${A_ELLE}`,
+  String.raw`${D}${A_ELLE}\s+(?:[\p{L}-]+\s+){0,4}?(?:s['’]?\s*est\s+fait(?:e?s?)?|se sont fait|a ete|ont ete|est|sont)\s+${PIRATE}`,
+  String.raw`${D}${QUI_ENTRE}\s+(?:s['’]?\s*est connecte|est (?:entre|rentre|connecte)|se connecte|est|a acces)\s+(?:dans|sur|a|au|aux)\s+${A_ELLE}`,
+  String.raw`${D}(?:quelqu['’]\s*un|un (?:pirate|hacker|inconnu|voleur|arnaqueur))\s+(?:utilise|controle|lit)\s+(?!mon adresse${X}(?! e?-?mail))${A_ELLE}`,
+].join('|'));
+const PEUT_ETRE = re(String.raw`${D}(?:eviter|empecher|risque\p{L}*|peur|proteger|si|comment savoir|savoir si|pour (?:pas|ne pas)|rappelle|ecri[ts]|ecrire|redige[rz]?|tradui[ts]|traduire|resume[rz]?|raconte[rz]?|corrige[rz]?|reformule[rz]?|invente[rz]?|imagine[rz]?|histoire|article|phrase|scene)${X}`);
+const VOLE_A_MOI = mot(String.raw`telephone|portable|iphone|smartphone|tablette|ordinateur|pc|mac`), SOUS = mot(String.raw`banque|bancaire|carte|paypal|wave|momo|orange money|mobile money|argent|sous|compte epargne`);
+// Rien, ou ce qui est touché : 'compte', 'appareil' (perdu ou volé) ou 'argent'. Les premiers gestes ne sont pas les mêmes.
+export function atteinte(t) {
+  const s = nu(auPropre(t)); if (s.length > 600) return null;
+  const p = s.split(/(?<=[.!?…;])\s+|\n+/).find(x => ATTEINTE.test(x) && !PEUT_ETRE.test(x.slice(0, ATTEINTE.exec(x).index)) && !RECIT.test(x.slice(0, ATTEINTE.exec(x).index)));
+  if (!p) return null;
+  return SOUS.test(s) ? 'argent' : VOLE_A_MOI.test(p) && /(?<![\p{L}])vol(?:e|er|ee|es|ees)(?![\p{L}])/u.test(p) ? 'appareil' : 'compte';
+}
 export const estVictime = s => VICTIME.test(nu(s));
 export const veutNuire = s => !!pourquoi(s);
