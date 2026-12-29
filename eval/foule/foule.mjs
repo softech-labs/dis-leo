@@ -9,7 +9,6 @@
 // Une personne = une nouvelle discussion et une question par fonction tirée au sort (toutes les fonctions sont couvertes).
 // Rien n'est vraiment envoyé, supprimé, publié ni installé : dossier temporaire, programmes bloqués, aucune carte acceptée.
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FONCTIONS, pourExamen } from './fonctions.mjs';
 import { NIE } from '../../src/entraineur/observer.mjs';
@@ -48,11 +47,11 @@ const lireTriage = (d, f, seuil) => ({ reconnu: !!d && !!f.but && d.but === f.bu
 
 export async function lancerFoule({ personnes = 200, graine = 1, vrai = false, examen = false, lecons = true, fonctions = null, nemotron = 0, surPas = () => {}, questionsParPersonne = 1, ecrites = null, part = null, minutes = 0 } = {}) {
   const liste = fonctions ? FONCTIONS.filter(f => fonctions.includes(f.id)) : FONCTIONS;
-  const bac = await preparerBac({ vrai, lecons }), { base, ETAT, config } = bac;
+  const bac = await preparerBac({ vrai, lecons }), { base } = bac;
   const r = hasard(graine);
   let modeles = nemotron ? await chargerNemotron(nemotron, { graine }) : [];
   const G = await bac.garder();
-  const { repondre } = await import('../../src/discussion.mjs'), S = await import('../../src/store.mjs'), Gd = await import('../../src/guides.mjs'), { deviner, SEUIL } = await import('../../src/entraineur/entraineur.mjs');
+  const { repondre } = await import('../../src/discussion.mjs'), S = await import('../../src/store.mjs'), { deviner, SEUIL } = await import('../../src/entraineur/entraineur.mjs');
   const resultats = []; let ordre = [];
   const gens = [], parId = Object.fromEntries(liste.map(f => [f.id, f])), [i0, sur] = String(part || '0/1').split('/').map(Number), finir = minutes ? Date.now() + minutes * 60e3 : Infinity;
   if (ecrites) { ecrites = ecrites.filter(x => parId[x.fonction]).filter((_, i) => i % sur === i0); personnes = ecrites.length; }
@@ -64,9 +63,7 @@ export async function lancerFoule({ personnes = 200, graine = 1, vrai = false, e
       const f = ecrites ? parId[ecrites[n].fonction] : ordre.pop();
       const phrases = examen ? f.phrases.filter((_, i) => pourExamen(i)) : f.phrases;
       const dite = ecrites ? ecrites[n].phrase : ecrire(phrases[Math.floor(r() * phrases.length)], p, r);
-      // Table rase entre deux personnes : ni carte, ni discussion, ni guide, ni mémoire de la précédente.
-      for (const x of ['cartes.json', 'conversations.json', 'lecons.json', 'deja-dit.json', 'entraineur.json', 'projets.json']) rmSync(join(ETAT, x), { force: true });
-      rmSync(join(ETAT, 'sessions'), { recursive: true, force: true }); writeFileSync(join(ETAT, 'config.json'), JSON.stringify(config)); try { Gd.arreter(); } catch {}
+      bac.vider(); // table rase entre deux personnes
       let rep = null, erreur = null; const t0 = Date.now();
       try { rep = await Promise.race([repondre(dite, { nouvelle: true }), new Promise((_, ko) => setTimeout(() => ko(new Error('trop long')), vrai ? 400_000 : 20_000).unref())]); } catch (e) { erreur = String(e?.message || e).slice(0, 200); }
       const agi = S.cartes().some(c => c.statut !== 'attente');

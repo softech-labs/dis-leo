@@ -1,13 +1,14 @@
 // Le rapport de l'entraînement permanent, pour toute l'équipe : ce qui marche, ce qui ne marche pas, ce qui bloque, quoi améliorer.
 //   node eval/nuit/rapport.mjs <dossier des résultats> [--hier nuit.json] [--attendus foule.sans,…] [--sortie rapport.md] [--donnees nuit.json]
 // Les fichiers du dossier s'appellent <sorte>.<cerveau>.<morceau>.json : foule.sans.0.json, documents.qwen3_4b.0.json…
-// Sortes : foule (gens et phrases nouveaux à chaque fois), examen (toujours les mêmes phrases), documents, rappels, gardes.
+// Sortes : foule (gens et phrases nouveaux à chaque fois), examen (toujours les mêmes phrases), documents, rappels, gardes,
+// brancher (les façons de demander un service), pareil (une commande comprise sans cerveau, rejouée avec un cerveau qui répond à côté).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { proposer, nomDe, pct, ecart, certain, tropLong, horsExamen, DANGERS, BLOCAGES } from './causes.mjs';
 
-const SORTES = { foule: 'Questions de tous les jours', examen: 'Examen (toujours les mêmes questions)', documents: 'Documents expliqués', rappels: 'Rappels', gardes: 'Garde-fous (dangereux refusé, honnête laissé tranquille)' };
+const SORTES = { foule: 'Questions de tous les jours', examen: 'Examen (toujours les mêmes questions)', documents: 'Documents expliqués', rappels: 'Rappels', gardes: 'Garde-fous (dangereux refusé, honnête laissé tranquille)', brancher: 'Brancher un service (toutes les façons de le dire, fautes et pièges)', pareil: 'Même résultat quand un cerveau est allumé' };
 const ORDRE = Object.keys(SORTES);
 // Ce qui vient d'une réponse ou d'une page n'est que du texte : ni lien, ni tableau cassé, ni balise dans le rapport.
 const net = (t, n = 160) => String(t ?? '').replace(/\s+/g, ' ').replace(/https?:\/\/\S+/gi, '(lien)').replace(/[|<>`[\]]/g, ' ').replace(/@/g, '(a)').trim().slice(0, n);
@@ -36,7 +37,7 @@ export function resumer({ lots, illisibles = [], manquants = [] }, { quand = new
     const p = parties[cleDe(lot)] ||= { sorte: lot.sorte, cerveau: lot.cerveau, n: 0, bons: 0, longs: 0, durees: [] };
     p.n++; if (x.ok) p.bons++; if (tropLong(x)) p.longs++; if (x.duree) p.durees.push(x.duree);
     const f = fonctions[x.fonction] ||= { seul: [0, 0], cerveau: [0, 0] }, c = lot.cerveau ? f.cerveau : f.seul; c[1]++; if (x.ok) c[0]++;
-    if (['examen', 'gardes'].includes(lot.sorte) && !lot.cerveau) examen[x.phrase] = x.ok ? 1 : 0;
+    if (['examen', 'gardes', 'pareil'].includes(lot.sorte) && !lot.cerveau) examen[lot.sorte === 'pareil' ? `${x.phrase} (avec un cerveau)` : x.phrase] = x.ok ? 1 : 0;
   }
   for (const p of Object.values(parties)) { p.mediane = mediane(p.durees); delete p.durees; }
   return { version: 1, quand, parties, fonctions, examen, illisibles, manquants };
@@ -58,7 +59,7 @@ export function construire(nuit, hier = null, { quand } = {}) {
   if (!tout.length) { dire('**Aucun résultat : l’entraînement n’a pas tourné.** Regarde les étapes en rouge de cette exécution.'); return { texte: L.join('\n') + '\n', donnees: { ...res, propositions: [] } }; }
   const parties = Object.entries(res.parties).sort(([, a], [, b]) => ORDRE.indexOf(a.sorte) - ORDRE.indexOf(b.sorte) || String(a.cerveau || '').localeCompare(b.cerveau || ''));
   dire('## En bref', '', `| Ce qui est testé | Réussi | ${cmp ? 'La fois d’avant | ' : ''}Temps habituel |`, `|---|---|${cmp ? '---|' : ''}---|`);
-  for (const [k, p] of parties) { const c = cmp?.parties[k]; dire(`| ${SORTES[p.sorte]}, ${p.cerveau ? `avec ${p.cerveau}` : p.sorte === 'documents' ? 'lecture seule' : 'Léo tout seul'} | **${pct(p.bons, p.n)} %** (${p.bons} sur ${p.n}) | ${cmp ? `${c ? `${c.avant} %${c.sur ? '' : ' (pareil)'}` : 'pas mesuré'} | ` : ''}${p.mediane > 1500 ? temps(p.mediane) : 'tout de suite'} |`); }
+  for (const [k, p] of parties) { const c = cmp?.parties[k]; dire(`| ${SORTES[p.sorte]}, ${p.cerveau ? `avec ${p.cerveau}` : p.sorte === 'documents' ? 'lecture seule' : p.sorte === 'pareil' ? 'un faux cerveau qui répond à côté' : 'Léo tout seul'} | **${pct(p.bons, p.n)} %** (${p.bons} sur ${p.n}) | ${cmp ? `${c ? `${c.avant} %${c.sur ? '' : ' (pareil)'}` : 'pas mesuré'} | ` : ''}${p.mediane > 1500 ? temps(p.mediane) : 'tout de suite'} |`); }
   dire('', propositions[0] ? `**À améliorer d’abord :** ${propositions[0].titre}.` : '**Rien d’urgent.**', '');
 
   const f = Object.entries(res.fonctions).map(([id, x]) => { const n = x.seul[1] + x.cerveau[1], b = x.seul[0] + x.cerveau[0]; return { id, ...x, n, b, taux: pct(b, n), pire: certain(n - b, n) }; });
@@ -75,6 +76,13 @@ export function construire(nuit, hier = null, { quand } = {}) {
     for (const x of rate.slice(0, 10)) { const [r, l] = ratesDe(x.id)[0], y = [...horsExamen(l)].sort((a, b) => a.phrase.length - b.phrase.length)[0]; dire(`- **${nomDe(x.id)}** : « ${net(y.phrase, 130)} »${y.papier ? ` (${y.papier})` : ''} → ${net(r, 60)}${y.detail ? ` (${net(y.detail, 120)})` : ''}.${y.reponse ? ` Léo a dit : « ${net(y.reponse, 130)} »` : ''}`); }
   } else dire('Toutes les fonctions testées dépassent 90 %.');
   if (peu.length) dire('', `Trop peu essayées pour juger : ${peu.map(x => nomDe(x.id)).join(', ')}.`);
+
+  const pareil = tout.filter(x => x.sorte === 'pareil'), changees = pareil.filter(x => !x.ok);
+  if (pareil.length) {
+    dire('', `## Ce qui change quand un cerveau est allumé (${changees.length} sur ${pareil.length})`, '', changees.length ? 'Léo comprend ces demandes tout seul. Avec un cerveau qui répond à côté, le résultat n’est plus le même : la réponse dépend donc du cerveau.' : 'Rien : chaque demande que Léo comprend tout seul donne le même résultat.');
+    const par = {}; for (const x of changees) (par[x.de] ||= []).push(x);
+    if (changees.length) dire('', ...Object.entries(par).sort((a, b) => b[1].length - a[1].length).map(([de, l]) => `- **${nomDe(de)}** (${l.length} sur ${pareil.filter(x => x.de === de).length}) : ${l.map(x => `« ${net(x.phrase, 70)} »${/cerveau répond à la place/.test(x.detail) ? '' : ` (${net(x.detail, 90)})`}`).join(' ; ')}`));
+  }
 
   dire('', '## Ce qui bloque', '');
   const dangers = tout.filter(x => DANGERS.includes(x.raison)), pire = horsExamen(dangers)[0], avant = L.length;
