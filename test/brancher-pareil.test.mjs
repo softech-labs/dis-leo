@@ -39,3 +39,8 @@ test('le rapport liste toutes les demandes qui changent, famille par famille', (
   assert.equal(donnees.propositions[0].cle, 'pareil'); assert.equal(donnees.examen['branche groq (avec un cerveau)'], 0);
   assert.match(construire({ lots: [{ sorte: 'pareil', cerveau: null, resultats: [r('mails', 'trie mes mails', true)] }] }).texte, /Rien : chaque demande/);
 });
+test('« Voilà mon problème. Branche groq » est lu comme « branche groq » ; « voilà la branche groq », non', async () => {
+  const { ordreDeBrancher } = await import('../src/brancher.mjs');
+  for (const p of ['Voilà mon problème. Branche groq', 'voila mon probleme : branche groq', 'Bonjour, voilà mon problème. Tu peux brancher groq']) assert.equal(ordreDeBrancher(p)?.phrase, 'Brancher Groq', p);
+  for (const p of ['voilà la branche groq', 'voici ma branche. fusionne groq']) assert.equal(ordreDeBrancher(p), null, p);
+});

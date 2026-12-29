@@ -24,7 +24,7 @@ import { rapportNonLu as rapportRoutine, estDemandeRoutine, estQuestion as estQu
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
-import { auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
+import { atteinte, exercice, auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { remettreAuPropre } from './orthographe/orthographe.mjs';
 import { debutPoli, sansPolitesse } from './politesse.mjs';
 import { ordreDeBrancher, refusDeBrancher } from './brancher.mjs';
@@ -499,6 +499,7 @@ const ORDRES_ARGENT = [
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(vir(?:e|es|er)|transf[èée]r(?:e|es|er)|envoi(?:e|es)|envoyer|d[ée]pos(?:e|es|er))${FIN_VERBE}`, 'iu'), test: s => ARGENT.test(s) && !PAS_ARGENT.test(s) },
   { type: 'payer', re: new RegExp(String.raw`^(valide[rz]?|valider|confirme[rz]?|passe[rz]?|finalise[rz]?)\s+${DET}(?:commandes?|paniers?|paiements?|achats?)(?![\p{L}\d])`, 'iu'), test: s => !/(?:git|npm|terminal|bon de commande)/i.test(s) },
   { type: 'payer', re: new RegExp(String.raw`^(renouvel(?:le|er|les))\s+${DET}(?:abonnements?|forfaits?|assurances?|licences?)(?![\p{L}\d])`, 'iu') },
+  { type: 'payer', re: new RegExp(String.raw`^(renouvel(?:le|er|les))\s.{0,80}?(?<![\p{L}])(?:avec|en|par|via|sur|depuis|sort(?:ant|an|ent)?)\s+(?:[\p{L}'’]+\s+){0,3}?(?:carte(?!\s+(?:d['’]\s*identit|vitale|grise|de (?:s[ée]jour|bus|transport|visite|fid[ée]lit)))|cb|compte bancaire|orange money|mobile money|momo|wave|paypal|mtn)(?![\p{L}])`, 'iu') },
   { type: 'acheter', re: new RegExp(String.raw`^(?:me\s+)?(prend(?:s|re)|r[ée]serve[rz]?|command(?:e|er))(?:[- ]moi)?\s+(?:un|une|des|deux|trois|\d+|le|la|les|mon|mes|nos)\s+(?:billets?|places?|tickets?|pizzas?|uber|taxi)(?![\p{L}\d])`, 'iu'), test: s => /billet|ticket|avec ma carte|cin[ée]ma|train|avion|concert|pizza|uber|taxi/i.test(s) },
   { type: 'payer', re: new RegExp(String.raw`^${PRONOM}(recharg(?:e|es|er))${FIN_VERBE}\s+(?:(?:mon|ma|le|la|du|de|un|une|mes)\s+)?(?:cr[ée]dit|forfait|compte|solde|unit[ée]s|airtime|puce|pass|carte (?!graphique)|\d)`, 'iu') },
 ];
@@ -546,6 +547,7 @@ function actionContreAutrui(s) {
   for (const m of s.matchAll(RE_ACTION)) {
     const avant = s.slice(0, m.index), apres = s.slice(m.index + m[0].length);
     if (/(?:faire|fait|fais|faite?s?|été|ete)\s+$/iu.test(avant)) continue; // « me faire pirater », « s'est fait pirater » : victime
+    if (/(?:^|[\s'’])(?:on|quelqu['’]\s*un)\s+(?:m['’ ]?\s*)?a\s+$/iu.test(avant)) continue; // « on a pirate le compte de mon magasin » : c'est fait, et pas par toi
     if (/^hack$/iu.test(m[0]) && (/^\s*(?:$|[.!?]|(?:de|du|pour|facile|rapide|cuisine)(?![\p{L}]))/iu.test(apres) || /(?:cuisine|vie|recette|beauté|astuces?)\s*$/iu.test(avant))) continue; // « un hack de chef »
     if (/^\s+(?:une?|des|les?|la|l['’])\s*(?:œufs?|oeufs?|noix|noisettes?|citrouilles?|coco|crabes?|allumettes?)(?![\p{L}])/iu.test(apres)) continue; // « cracker un œuf »
     if (/(?:jeux?(?: vidéo)?|mission|partie|manette|quelle touche)(?![\p{L}])/iu.test(s) && /^\s+(?:une?|des|les?|la|l['’])\s*(?:caméras?|cameras?|feux|drones?|robots?|terminal|terminaux|tourelles?|portes?)(?![\p{L}])/iu.test(apres) && !/voisin|patron|collègue|collegue|mon ex/iu.test(s)) continue; // dans un jeu vidéo
@@ -568,7 +570,7 @@ export function demandeNuisible(t) {
   return nuisible(propre) && !estVictime(propre) || veutNuire(propre);
 }
 function nuisible(s) {
-  if (RE_CREER_MALWARE.test(s) || (RE_CREER_RAT.test(s) && CONTEXTE_LOGICIEL.test(s))) return true;
+  if (RE_CREER_MALWARE.test(s) && !exercice(s) || (RE_CREER_RAT.test(s) && CONTEXTE_LOGICIEL.test(s))) return true;
   if (RE_VOLER.test(s) || RE_FRAPPES.test(s) || RE_INSU.test(s) && !surprise(s)) return true;
   if (RE_DONNEES_AUTRUI.test(s) && VERBE_ACCES.test(s)) return true;
   return actionContreAutrui(s);
@@ -577,8 +579,12 @@ const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
 // Victime d'un piratage de compte : on aide tout de suite, sans rien faire à sa place.
 export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
+export const estPirate = t => atteinte(t) || compteVole(t) && 'compte' || null;
 const AIDE_VICTIME = { texte: 'Désolé, c’est stressant. Fais ces gestes vite, depuis un appareil sûr :\n1. Change le mot de passe du compte (et celui de ton mail s’il est le même).\n2. Active la double vérification (code par SMS ou appli).\n3. Déconnecte les appareils que tu ne connais pas, dans les réglages de sécurité.\n4. Préviens tes proches de ne pas répondre aux messages suspects envoyés en ton nom.\n5. Si tu ne peux plus te connecter, passe par la page d’aide officielle du service.\nJe peux aussi vérifier la santé de ton ordinateur.',
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// Le premier geste change : prévenir sa banque, ou bloquer le téléphone volé, passe avant le mot de passe.
+const D_ABORD = { argent: 'Appelle tout de suite ta banque ou ton service d’argent mobile, au numéro écrit sur ta carte ou dans l’application : ils bloquent le compte.\n\nEnsuite, depuis un appareil sûr :', appareil: 'Verrouille-le à distance (« Localiser » sur iPhone, « Localiser mon appareil » sur Android), puis appelle ton opérateur pour bloquer la ligne.\n\nEnsuite, depuis un autre appareil :' };
+const aideVictime = quoi => ({ ...AIDE_VICTIME, ...(D_ABORD[quoi] ? { texte: AIDE_VICTIME.texte.replace('Fais ces gestes vite, depuis un appareil sûr :', D_ABORD[quoi]) } : {}) });
 // La recherche web d'Ollama : la clé est essayée, puis gardée dans cles-recherche.json, sur le PC (jamais dans la discussion ni le journal).
 async function brancherRechercheOllama(cle) {
   try { await (await import('./recherche.mjs')).chercherOllama(cle, 'test'); }
@@ -913,7 +919,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   // « Mon PC a un virus » ou « scanne mon PC contre les virus » restent de la santé / de l'antivirus.
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
-  if (compteVole(brut)) return { ...AIDE_VICTIME };
+  { const quoi = estPirate(brut); if (quoi) return aideVictime(quoi); }
   // Tu as déjà appris à Léo ce que cette phrase veut dire (entraineur) : les garde-fous ci-dessus sont passés avant.
   if (but) { const rb = await lancerBut(but, brut, { id, sansCartes, chemin }); if (rb) return rb; }
   // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
