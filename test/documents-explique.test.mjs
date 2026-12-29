@@ -169,3 +169,8 @@ test('Bulletin de paie : le net à payer est écrit avant le premier mot du cerv
   assert.match(r.texte, /^- \*\*Type de document\*\* : bulletin de paie\n- \*\*Net à payer\*\* : 144 000 FCFA/); assert.match(appels[0].dit, /le premier point en parle : Net à payer : 144 000 FCFA/);
   await demander('attestation-scan.pdf'); assert.doesNotMatch(appels[0].dit, /le premier point en parle/);
 });
+test('Il recopie la question au lieu d’y répondre : Léo lui fait relire le papier', async () => {
+  const q = 'quel est le montant du loyer ?'; let n = 0;
+  ollama = () => ({ ecrit: { direct: n++ ? 'Le loyer est de 185 000 FCFA par mois.' : 'Quel est le montant du loyer ?', suite: [] } });
+  const r = await demander('contrat.pdf', q); assert.equal(n, 2); assert.match(r.texte, /185 000 FCFA/); assert.doesNotMatch(r.texte, /Quel est le montant/);
+});
