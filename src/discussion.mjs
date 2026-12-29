@@ -1114,9 +1114,11 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   if (apres === null && !modeRecherche) {
     if (raconte && Routeur.estCommandeSure(coeur, { chemin, metier: false })) return repondreBrut(coeur, { id, sansCartes });
     if (!Routeur.estCommandeSure(brut, { chemin, metier: false })) {
-      const v = Ent.certain(brut) || Ent.sansAttendre(brut);
+      let debut = true; try { debut = !id || !(await import('./sessions.mjs')).lireSession(id).messages.length; } catch { /* discussion neuve */ }
+      const v = Ent.certain(brut, { debut }) || Ent.sansAttendre(brut);
       questionSure = v?.but === 'question';
       // Une page toute faite (« Mes routines ») : ta phrase passe d'abord par les règles, qui lisent ses détails (« arrête la routine du matin »).
+      if (v?.famille && await pageToute(v.but)) { const rb = await lancerBut(v.but, coeur, { id, sansCartes, chemin }); if (rb) return rb; }
       if (v && await pageToute(v.but)) { butSur = v.but; apres = 'regle'; }
       else { const rb = v && await lancerSur(v.but, coeur, { id, sansCartes, chemin, dire: v.sur < 0.95 }); if (rb) return rb; }
     }

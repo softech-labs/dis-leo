@@ -14,6 +14,7 @@ import { regarder, plainteSeule, estCorrection, lireReponse, memeQuestion, NIE }
 import { tirerLecon, preciser } from './lecons.mjs';
 import { ressemblance, lireTri } from './tri.mjs';
 import { BUTS } from './buts.mjs';
+import { famille } from './familles.mjs';
 
 const FICHIER = 'entraineur.json', MAX = { erreurs: 120, lecons: 200, exemples: 400, historique: 40 };
 const court = (t, n) => { t = masquer(String(t || '')).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -53,7 +54,8 @@ export function deviner(texte) {
   let d = tri(noyau(texte));
   const phrases = epurer(texte).split(/(?<=[.!?…])\s+/).filter(x => x.length >= 12);
   if (phrases.length > 1) for (const x of phrases.slice(0, 8)) { const e = tri(x); if (e && e.but !== 'question' && e.sur > (d?.sur ?? 0)) d = e; }
-  return d;
+  // Les tâches ménagères, « j'ai plein de tâches », « lesquelles me conseilles-tu » : ce ne sont pas celles de Léo.
+  return d?.but === 'taches' && /(?<![\p{L}])(?:m[ée]nag[èe]res?|conseill\p{L}*|j['’]ai (?:une|plein|beaucoup|trop|tellement|encore)(?![\p{L}]))/iu.test(texte) ? null : d;
 }
 // Avec un cerveau : ce que le tri a reconnu lui est soufflé, comme un indice. C'est lui qui décide.
 export function souffler(texte, actions = []) { if (!actif()) return null; const d = deviner(texte); return d && d.sur >= 0.6 && actions.some(a => a.id === d.but) ? d.but : null; }
@@ -72,8 +74,9 @@ export function sansAttendre(texte) {
 // Une négation, une condition ou deux demandes à la fois : ce n'est plus simple, les autres décident.
 export const CERTAIN = 0.85;
 const COMPLIQUE = /(?<![\p{L}])(?:et|puis|ensuite|sauf|mais|sinon|si|quand|pas|jamais|sans)(?![\p{L}])/iu;
-export function certain(texte) {
+export function certain(texte, { debut = false } = {}) {
   if (!actif()) return null;
+  const fam = famille(noyau(texte), { debut }) || famille(texte, { debut }); if (fam) return { but: fam, famille: true, sur: 0.97, tete: [{ but: fam, sur: 0.97 }] };
   const n = noyau(texte), mots = n.split(/\s+/).length; if (mots < 2 || mots > 16) return null;
   const d = deviner(n); if (questionDuMonde(n, d)) return { ...d, but: 'question' };
   return d?.sur >= CERTAIN && !COMPLIQUE.test(n) && !PRUDENCE[d.but] && d.but !== 'victime' ? d : null;

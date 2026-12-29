@@ -1,0 +1,1810 @@
+{
+ "quoi": "Quatre demandes dites de cent façons (ce qu'il manque à Léo, ce qu'il coûte, ce qu'il a à faire, réviser), et des pièges qui leur ressemblent. Écrites par un autre modèle (Gemini, 29 décembre 2026) avant la correction. Une ligne sur deux a servi à régler, l'autre a été mesurée avant d'être regardée. Puis 87 phrases d'un avis extérieur, écrites après la première correction pour la mettre en défaut.",
+ "ecrites": 132,
+ "questions": [
+  {
+   "fonction": "boutique",
+   "phrase": "tu a tous se kil te fau ou je doi metre un otl ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te manque des truc pr bosser la ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "di moi si t ekripeur ou si t bloké",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "t bien ekipé ou jdoi t'installer des trucs ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "est ce kon doi rajouter des logicielles ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te fo pas un truc en plus pour t aider ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "tu as tout le nécéssaire ou je telecharge un truc ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te manque un outil pr le boulo la ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "t'as besoin d'un plugin ou d'un truc ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "tu as beswin de rien de plus ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "manque t il un logiciel ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "dis moi si t'as tout c kil te fo",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "tu as tous les logiciels ou il en manque ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te fo un truc en plu ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "t'as l'outillage necessaire ou pas ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te manque des donnees ou un truc ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "t'es bien outillé ou il te fo d'autre appli ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "tu manke de rien ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "est ce qu'il te manque un programme pour taider ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "tu as tout c kil te fo pour bosser ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te fo un logiciel en plu ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "tu as tout le matos ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "il te manque un truc pr avancer ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c payan ton truk ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "je dois payer combien pour parler avec toi",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c gratos ou c payan ton truc la ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "combien ca coute par moi ton application la ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c bon c gratos ou tu vas me prendre de la thune ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "on me di ke c payan vré ou pa ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "ca coute cb dabonemen ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "ca coute du fric ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "fau payer pour continuer a tutiliser ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "combien on paye pour ce service ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c payan la sktu fais ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c'est cb ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "je vais devoir payer cb ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "tarifs stp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "ca coute combien ton truc la",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c cb par mois ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c payant de t'utiliser sur mon pc ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c'est gratuit ou payant ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c'est con mais ca coute cb ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "tu coutes combien ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "tu fais payer l'utilisation ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "combien ca coute de t'avoir ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "c payan ton app ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "c koi se que tu fé en se momen",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "montre moi ske t en train de faire",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "stp donne moi tes tache en cours",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tu fé quoi la tout de suite c koi ton prog ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "c koi tes ocupation la liste stp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "la liste de cke tu as sur le feux",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "keske tu as comme boulot la ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "file moi ce que tu dois faire",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tes taches du jour c quoi ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "fai voir ske ta o programme",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "donne le programme de tes taches",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "liste de tes encours",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tu boss sur quoi la donne la liste",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tu dois faire koi la ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tu as quoi a faire sur ton bloc note ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "c'est quoi ton planning de taches ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tes tache actuelle c koi ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "vos taches en cours svp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "le detail de tes taches stp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "c koi ton programme de boulot ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "le bilan de tes taches la",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "la liste des choses que tu fais",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "tu as quoi sur ta liste de tache ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "jai le code lundi tu peu me poser d kestion ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "fo ke je revise mon bts aide moi stp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "interroge moi sur mes cour d histoir pr le brevet",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "veut preparer mon permis pose moi des kestions",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "je galere pour mon controle de math tu m interroge ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "preparation exam de sante tu pe me faire passer un test ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "aide moi a reviser mon concour d infirmiere en me testant",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "fai moi ekouter des kestion pr mon examen du permis",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "vi1 on révise mon control de svt stp pose des kestion",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "je veu m entrainer pour le code de la route tu m interroges ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "prepare moi a mon examen oral en me posant des questions",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "interroge moi pour mon controle stp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "fai moi passer une interro pr mon permis de conduire",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "je passe le bac d'histoire tu pe m'interroger ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "aide moi a reviser mes cours de droit stp",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "peux tu me faire des quizz pour mon examen ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "faut que je revise mon examen d'anglais pose moi des questions",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "je veux reviser mon code tu me fais une interro ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "aide moi a reviser pour mon concours de la fonction publique",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "je veu ke tu m interroges pour mon exam de medecine",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "on revise ensemble mon controle d'allemand en me posant des questions",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "interroge moi stp j'ai un examen important demain",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "je dois reviser mon permis aide moi a passer l examen blanc",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "sms"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Dis-moi le petit robot, est-ce que ton inventaire est complet ou est-ce qu'il te manque des briques logicielles ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Je me demande si ton coffre à outils virtuel est plein ou s'il y a des manques de ton côté.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Est-ce que t'aurais besoin d'un truc en plus pour bosser mieux, genre un module manquant ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Franchement mon grand, il te manque quoi pour être au top de ta forme ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "J'aimerais savoir si ton arsenal technique est complet ou s'il te manque des composants.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Dis, est-ce qu'il y a un composant dont tu serais privé en ce moment ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Est-ce que ton kit de survie numérique est complet ou est-ce qu'il te manque du matos ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Je me pose la question, est-ce que tu galères par manque de ressources ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Aurais-tu des besoins particuliers en accessoires pour assurer tes fonctions ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "boutique",
+   "phrase": "Dis-moi si ton attirail est complet ou si tu as des carences techniques.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Tu vaux combien sur le marché ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Combien je dois lâcher pour acquérir tes services complets ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "C'est quoi le tarif pour utiliser ton intelligence artificielle ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Dis-moi le montant exact de ton abonnement.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Ça coûte la peau des yeux de t'avoir à l'année ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "J'aimerais connaître le coût de ton IA.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Tu m'annonces le prix de ta licence s'il te plaît ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Est-ce que tu es gratuit ou il faut raquer pour ton IA ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Quel est le prix à payer pour profiter de tes capacités ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "prix-ia",
+   "phrase": "Donne-moi ta grille tarifaire globale.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Qu'est-ce que tu as sur le feu pour aujourd'hui ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Tu peux m'afficher ta to-do list actuelle ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "C'est quoi ton programme pour les prochaines heures ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Montre-moi un peu l'agenda de tes occupations.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Qu'est-ce que tu dois faire avant ce soir ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Tu as quoi dans ton calepin comme corvées ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Déroule-moi la liste de tes attributions stp.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Quels sont tes dossiers en cours de traitement ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Balance ton emploi du temps de la journée.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "taches",
+   "phrase": "Qu'est-ce qui est prévu dans ta feuille de route ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Tu veux bien me faire passer une colle sur mon cours d'histoire ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Agis comme un prof et teste mes connaissances en maths.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Je veux que tu m'examines sur le programme de physique.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Pose-moi des questions pièges pour voir si je suis prêt pour mon partiel.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Fais-moi un petit questionnaire de contrôle pour mes révisions.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Je compte sur toi pour me faire un entraînement intensif avant l'épreuve.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Peux-tu jouer le rôle de l'examinateur pour mon oral ?",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "C'est le moment de me cuisiner sur les leçons de la semaine.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "J'ai besoin que tu m'interroges pour vérifier mes acquis.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  },
+  {
+   "fonction": "reviser",
+   "phrase": "Balance-moi des questions d'entraînement pour le bac.",
+   "personne": {
+    "pays": "France",
+    "ville": "Lyon",
+    "age": 40,
+    "metier": "employés",
+    "prenom": "Lina",
+    "aisance": "moyen",
+    "style": "soigne"
+   }
+  }
+ ],
+ "pieges": [
+  "j'ai tout ce qu'il faut pour la recette de tarte ?",
+  "combien coûte un billet de train pour Douala ?",
+  "fais la liste de ce que JE dois acheter au supermarché",
+  "aide-moi à écrire un mail à mon patron",
+  "révise mon texte de motivation s'il te plaît",
+  "il manque un fichier dans mon dossier de photos",
+  "est ce que tu as tout ce qu'il te faut dans ton sac ?",
+  "combien coûte une baguette de pain chez le boulanger ?",
+  "quelle est la liste des courses pour ce soir ?",
+  "je dois reviser ma copie avant de l'envoyer",
+  "il me manque une page dans mon contrat de travail",
+  "combien coûte la location d'une voiture ?",
+  "fais la liste des courses pour le repas de famille",
+  "aide-moi à rédiger une lettre de motivation",
+  "tu as tout ce qu'il faut pour le bricolage ?",
+  "corrige et révise mon article de blog svp",
+  "il manque des mots dans ta phrase",
+  "combien coûte une place de cinéma ?",
+  "donne-moi la liste des tâches ménagères pour les enfants",
+  "aide-moi à traduire ce texte en anglais",
+  "tu as tout ce qu'il te faut dans ton frigo ?",
+  "combien coûte l'essence pour partir en vacances ?",
+  "fais la liste de ce que tu penses de mon projet",
+  "peux-tu réviser ce contrat s'il te plaît ?",
+  "il manque un boulon sur mon meuble ikea",
+  "combien coûte un abonnement internet par mois ?",
+  "fais la liste des invités pour mon anniversaire",
+  "aide-moi à écrire un poème pour ma femme",
+  "j'ai tout ce qu'il faut pour faire du piment ?",
+  "révise mon CV pour voir s'il y a des fautes",
+  "combien coûte une consultation chez le médecin ?",
+  "il manque un verre dans le placard de la cuisine",
+  "fais la liste de ce que je dois faire demain",
+  "aide-moi à préparer un gâteau au chocolat",
+  "combien coûte l'intervention d'un plombier ?",
+  "tu as tout ce qu'il te faut pour peindre le mur ?",
+  "révise mon rapport de stage stp",
+  "il manque un clou pour accrocher le tableau",
+  "combien coûte un café au bar du coin ?",
+  "Léo, dis-moi ce qu'il me manque dans mon frigo pour faire des crêpes.",
+  "Léo, tu sais combien coûte ce manteau sur internet ?",
+  "Léo, peux-tu noter mes propres tâches pour demain ?",
+  "Léo, tu peux m'aider à réviser mon propre discours de mariage ?",
+  "Léo, qu'est-ce qui te manque pour comprendre l'humour humain ?",
+  "Léo, combien coûte un café à la machine du bureau ?",
+  "Léo, efface cette tâche de ma liste s'il te plaît.",
+  "Léo, dis-moi si tu penses que je vais réussir mon entretien.",
+  "Léo, combien ça coûte de louer une voiture pour le weekend ?",
+  "Léo, tu peux me préparer une salade composée ?",
+  "Léo, aide-moi à réviser mon CV et à corriger les fautes.",
+  "Il me manque mes clés de voiture, tu les as vues ?",
+  "Combien coûte un litre d'essence aujourd'hui ?",
+  "J'ai plein de tâches ménagères à accomplir ce dimanche.",
+  "Il me manque trois pages pour finir mon bouquin.",
+  "Dis-moi combien coûte la nouvelle console de jeu.",
+  "Quelles sont les tâches prioritaires pour le projet marketing ?",
+  "Il me manque du courage pour aller courir sous la pluie.",
+  "Quel est le prix d'une baguette de pain en boulangerie ?",
+  "Ajoute cette tâche urgente à mon bloc-notes personnel.",
+  "Comment réviser efficacement la nuit avant un examen ?",
+  "Est-ce qu'il te manque des informations pour rédiger mon mail ?",
+  "Combien coûte l'abonnement à Netflix ce mois-ci ?",
+  "J'ai une liste de tâches longue comme le bras.",
+  "Il me manque un boulon sur ce meuble Ikéa.",
+  "Quel est le prix du billet de train pour Paris ?",
+  "Je cherche une méthode pour réviser la chimie organique.",
+  "Il manque une chaussette dans ma machine à laver.",
+  "Combien coûte une consultation chez le médecin généraliste ?",
+  "Supprime toutes mes tâches programmées pour ce soir.",
+  "Il me manque ton avis sur ma nouvelle coupe de cheveux.",
+  "À quel prix se vend ce pain au chocolat ?",
+  "Il manque du sel dans cette soupe.",
+  "Quel est le prix moyen d'un appartement à Lyon ?",
+  "Classe mes tâches par ordre d'importance.",
+  "Il manque un joueur pour faire un baby-foot.",
+  "Combien coûte la réparation de mon écran de téléphone ?",
+  "Note cette tâche dans ton application de rappel.",
+  "Il me manque une motivation énorme pour bosser.",
+  "Quel est le prix de l'électricité en ce moment ?",
+  "Peux-tu archiver mes anciennes tâches terminées ?",
+  "Il manque le mode d'emploi dans la boîte.",
+  "Combien ça coûte de faire réparer sa toiture ?",
+  "Quelles tâches me conseilles-tu de faire en premier ?",
+  "Je n'ai pas le temps de réviser ma géographie.",
+  "Il te manque un peu de tact pour me parler ainsi.",
+  "Quel est le prix d'un timbre postal vert ?"
+ ]
+}

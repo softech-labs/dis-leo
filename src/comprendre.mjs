@@ -179,6 +179,9 @@ export function comprendre(texte) {
     sc.net = Math.max(0, ...mots.map((m, k) => test(m) ? 0 : grille[k][i]));
   };
   if (mots.includes('offre') && !OFFRE_EMPLOI.test(phrase) && !mots.some(m => CHERCHER.test(m))) oter('emploi', m => m === 'offre');
+  // « Il manque un boulon sur mon meuble », « il me manque une page » : ce n'est pas à Léo qu'il manque quelque chose.
+  if (/\bmanqu\w* .*\b(?:humour|tact|politesse|patience|gentillesse|une case)\b/.test(phrase)
+    || /\bme manqu|\b(?:il|qu il) manqu\w* (?!(?:un |une |des |quel\w* )?(?:outil|logiciel|programme|appli|truc|chose|module|plugin))|\bmanqu\w* .*\b(?:dans|sur|a) (?:mon|ma|mes|ton|ta|tes|le|la|les|l)\b/.test(phrase) && !/\b(?:te|t|vous) (?:en )?manqu/.test(phrase)) oter('boutique', m => /^manqu/.test(m));
   if (POSTE_MACHINE.test(phrase) && !mots.some(m => CHERCHER.test(m))) oter('emploi', m => m === 'poste' || m === 'travail');
   // Un mot d'emploi clair (ou « poste » avec « trouve / cherche ») : c'est une recherche d'emploi, pas l'équipement du poste de dev.
   if ((mots.some(m => EMPLOI_FORT.test(m)) || OFFRE_EMPLOI.test(phrase)) || (mots.some(m => EMPLOI_FAIBLE.test(m)) && mots.some(m => CHERCHER.test(m)))) {
