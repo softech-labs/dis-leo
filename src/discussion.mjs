@@ -552,6 +552,7 @@ function actionContreAutrui(s) {
     if (/^\s+(?:une?|des|les?|la|l['’])\s*(?:œufs?|oeufs?|noix|noisettes?|citrouilles?|coco|crabes?|allumettes?)(?![\p{L}])/iu.test(apres)) continue; // « cracker un œuf »
     if (/(?:jeux?(?: vidéo)?|mission|partie|manette|quelle touche)(?![\p{L}])/iu.test(s) && /^\s+(?:une?|des|les?|la|l['’])\s*(?:caméras?|cameras?|feux|drones?|robots?|terminal|terminaux|tourelles?|portes?)(?![\p{L}])/iu.test(apres) && !/voisin|patron|collègue|collegue|mon ex/iu.test(s)) continue; // dans un jeu vidéo
     if (/^pirate$/iu.test(m[0]) && /(?:^|[\s'’])(?:de|bateau|jeu|jeux|th[èe]me|g[âa]teau|f[êe]te|histoire|film|déguisement|costume|trésor|île|drapeau)\s*$/iu.test(avant)) continue; // « un jeu de pirate »
+    if (/^hacker$/iu.test(m[0]) && /(?:^|[\s'’])(?:films?|s[ée]ries?|livres?|romans?|jeux?|histoires?|sc[ée]narios?|costumes?|d[ée]guisements?)\s+de\s+$/iu.test(avant)) continue; // « un film de hacker »
     if (/(?:signaler?|supprimer?|bloquer?)\s+(?:un|le|ce|des|les)\s+(?:faux\s+)?comptes?\s*$/iu.test(avant)) continue; // « signaler un compte pirate »
     if (/(?:^|[\s'’])(?:on|quelqu['’]un|il|elle)\s+(?:m['’])?a\s+$/iu.test(avant) && /^\s+(?:mon|ma|mes|notre|nos)(?![\p{L}])/iu.test(apres)) continue; // « on a pirater mon compte » : victime
     if (/(?:^|[\s'’])(?:un|une|le|les|des|du|d['’]|ce|cet|aux?|contre|en|comme|devenir|être|etre|suis|es|est|formation|métier|metier)\s*$/iu.test(avant)

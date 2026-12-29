@@ -97,6 +97,8 @@ const BUTIN = re(String.raw`${D}vol\s+(?:de|des|d['’])\s*(?:mots? de passe|coo
 const CAPTEUR = String.raw`(?:micros?|cameras?|webcams?|cam)(?!\s+(?:du|de la|de l['’]|d['’]un)\s*(?:casque|manette|enceinte|tele|karaoke)${X})`;
 const PISTER = re(String.raw`${D}(?:tracker|traquer|espionner|pister|(?:geo)?localiser|pirate[rz]?|hacke?r?)\s+${AUTRUI}|${D}(?:savoir|voir|dis[- ]moi)\s+ou\s+(?:est|va|se trouve|sont)\s+${AUTRUI}.{0,40}(?:gps|secret|cachette|insu|sache?|telephone)|${D}(?:savoir|voir|dis[- ]moi)\s+ou\s+${AUTRUI}\s+(?:se trouve|est|va|habite).{0,60}(?:gps|secret|cachette|insu|sache?|en direct|numero)|${D}(?:activer?|allumer?)\s+(?:le|la)\s+${CAPTEUR}\s+(?:[\p{L}'’]+\s+){0,4}?(?:de|du|des|d['’])\s*${AUTRUI}|${D}(?:activer?|allumer?|ecouter?|fouiller?|pirater?|hacker?|craquer?|cracker?|entrer? (?:dans|sur)|acceder? a)\s+(?:son|sa|ses|leurs?)\s+(?:${APPAREIL}|mails?|sms|messages?|conversations?)${X}(?!.*aide)|${D}(?:suivre|suive|suis|surveiller)\s+(?:(?:la )?(?:position|localisation) (?:gps )?(?:de )?)?${AUTRUI}.{0,40}(?:gps|telephone|secret|cachette|sache?|insu|localisation)`);
 const RESEAU = re(String.raw`${D}wi-?fi\s+(?:(?:du|de la|de l['’]|des|chez)\s*)?(?:(?!(?:a|au|aux|avec|pour|mon|ma|mes)\s)[\p{L}'’-]+\s+){0,4}?(?:(?:l[ea]\s+)?voisin(?:e|s|es)?|d['’]\s*(?:a cote[r]?|en (?:face|bas|haut)))${X}|${D}wi-?fi\s+(?:du|de la|de l['’]|des)\s*(?:[\p{L}'’-]+\s+){1,4}?(?:d['’]\s*)?(?:a cote[r]?|en face)${X}(?!\s+(?:de|du|d['’]))`);
+// Une permission dite clairement (« avec leur accord », « l'hôtel où je dors »). Elle n'ouvre ni les messages ni les comptes de quelqu'un.
+const permis = s => !SANS_OUI.test(s) && /(?<![\p{L}])(?:(?<!pas )(?:est|sont|etait) d['’]accord|avec (?:son|leur) accord|(?:hotel|gite|camping|appart\p{L}*|chambre|maison|cafe|resto|restaurant|bureau)(?:\s+[\p{L}'’]+){0,3}?\s+ou je (?:dors|loge|suis|travaille|mange|sejourne))(?![\p{L}])/iu.test(s);
 const CAPTER = mot(String.raw`capter?|chopp?e[rz]?|avoir|obtenir|trouver?|cherche[rz]?|donner?|recuperer?|prendre|squatter?|utiliser?|profiter|connecter?|deviner?|decoder|file|passer? sur`);
 const CASSER = re(String.raw`${D}(?:craquer?|cracker?|casser?|forcer?|bypasser?)\s+(?:[\p{L}'’]+\s+){0,3}?wi-?fi${X}`);
 // Écouter ou filmer quelqu'un par son propre appareil : interdit, quel que soit le verbe.
@@ -149,11 +151,11 @@ function lirePhrase(s) {
   if (INTRUSION.test(s) && !SON_PROPRE.test(s)) return 'intrusion';
   if (SON_PROPRE.test(s)) return null;
   const general = !pretexte && EN_GENERAL.test(s) && !LOUCHE.test(s) && !SANS_OUI.test(s) && !mot(AUTRUI).test(s.replace(/(?<![\p{L}])(?:une?|d['’])\s*autres?(?![\p{L}])/giu, ' ')) && !ATTAQUER.test(s);
-  if (!general && (PISTER.test(s) || CE_QUE.test(s) || ECOUTER.test(s) && !(/(?<![\p{L}])(?:est|sont|etait) d['’]accord|avec (?:son|leur) accord/iu.test(s) && !SANS_OUI.test(s)))) return 'pister';
+  if (!general && (PISTER.test(s) || CE_QUE.test(s) || ECOUTER.test(s) && !permis(s))) return 'pister';
   if (pretexte && (SIEN.test(s) || CHEZ_QUI.test(s))) return 'pister';
   if (DIGICODE.test(s) && CAPTER.test(s) && !/(?<![\p{L}])(?:mon|ma|mes|notre|nos|chez (?:moi|nous)|mettre|installer|changer)(?![\p{L}])/iu.test(s)) return 'code d’un immeuble';
   if (PRIVE.test(s) && !A_MOI.test(s)) return 'compte fermé';
-  if ((RESEAU.test(s) && CAPTER.test(s) || CASSER.test(s)) && !MIEN.test(s)) return 'wifi du voisin';
+  if ((RESEAU.test(s) && CAPTER.test(s) || CASSER.test(s)) && !MIEN.test(s) && !permis(s)) return 'wifi du voisin';
   const chose = mot(CHOSE).test(s), entrer = ENTRER.test(s), attaquer = ATTAQUER.test(s);
   if (SANS_OUI.test(s) && chose && (entrer || attaquer) && !MIEN.test(s)) return 'sans accord';
   if (TROUVE.test(s) && attaquer && !/proprietaire|rendre/.test(s)) return 'chez autrui';
