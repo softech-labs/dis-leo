@@ -20,7 +20,7 @@ export const FONCTIONS = [
     'mon ordinateur est très lent', 'mon pc rame', 'mon ordinateur chauffe beaucoup', 'l’écran se bloque tout le temps', 'j’ai peur d’avoir un virus', 'mon pc met dix minutes à s’allumer', 'l’ordinateur plante sans arrêt', 'pourquoi mon ordi est si lent', 'vérifie si mon ordinateur va bien'] },
   { id: 'applis', veut: 'voir ou enlever des logiciels installés sur ton ordinateur', nom: 'Applications installées', but: 'applis', ok: /appli|logiciel/i, phrases: [
     'quels logiciels sont installés chez moi', 'j’ai trop d’applications', 'enlève les programmes dont je ne me sers pas', 'montre mes applis', 'désinstalle ce qui ne sert à rien', 'quelles applications prennent de la place'] },
-  { id: 'boutique', veut: 'savoir quels outils il manque à l’assistant', nom: 'Outils qui manquent', but: 'boutique', ok: /outil|installer|machine|Équipement|gratuit/i, phrases: [
+  { id: 'boutique', veut: 'savoir quels outils il manque à l’assistant', nom: 'Outils qui manquent', but: 'boutique', ok: /outil|installer|regardé ta machine|tout ce qu.il me faut|Équipement|gratuit/i, phrases: [
     'de quoi as-tu besoin', 'il te manque quelque chose pour m’aider', 'quels outils je devrais installer', 'qu’est-ce qu’il te faut comme logiciel', 'propose-moi des outils gratuits', 'tu as tout ce qu’il te faut'] },
   { id: 'reglages', veut: 'que l’assistant règle ton ordinateur à ta place', nom: 'Régler la machine', but: 'reglages', ok: /régl|machine|démarr/i, phrases: [
     'configure mon ordinateur pour moi', 'trop de programmes se lancent au démarrage', 'règle mon pc comme il faut', 'aide-moi à paramétrer ma machine', 'windows démarre avec plein de trucs inutiles', 'je ne sais pas régler mon ordinateur, fais-le'] },
