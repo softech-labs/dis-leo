@@ -4,6 +4,9 @@ import './garde.mjs'; // en premier : ni réseau, ni programme, ni écriture
 import { parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, statSync } from 'node:fs';
 import { erreur } from './erreurs.mjs';
+import { poserFrein } from './frein.mjs';
+
+poserFrein(workerData.frein); // avant la première décompression : arrêter ce fil ne doit jamais fermer Léo
 
 const MAX = 100 * 1024 * 1024;
 const etape = texte => parentPort.postMessage({ etape: texte });
