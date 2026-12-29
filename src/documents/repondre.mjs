@@ -29,7 +29,7 @@ const nomCourt = n => court(n, 70);
 const neutre = t => String(t).replace(/<{3,}|>{3,}/g, ' '); // un document ne peut pas imiter nos séparateurs
 
 const OBJET = '(?:document|fichier|pdf|word|excel|rapport|texte|cours|pr[ée]sentation|contrat|bail|facture|tableau|lettre|cv|devis|relev[ée]|r[èe]glement|courrier|attestation|budget|photo|image)s?';
-const GLOBAL = new RegExp(`r[ée]sum|synth[èe]se|synth[ée]tis|en (?:bref|gros)(?![\\p{L}])|de quoi (?:[çc]a |il |elle )?(?:parle|s.agit)|points? (?:cl[ée]s?|importants?|principaux)|l.essentiel|(?:que|qu.est[- ]ce que) (?:dit|contient|raconte)(?:[- ](?:il|elle))?\\s*(?:(?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,60})?[?. !]*$|(?:y a[- ]t[- ]?il|il y a) dans (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}|explique(?:[- ](?:moi|nous))? (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,40}$|summar`, 'iu');
+const GLOBAL = new RegExp(`r[ée]sum|synth[èe]se|synth[ée]tis|en (?:bref|gros)(?![\\p{L}])|de quoi (?:[çc]a |il |elle )?(?:parle|s.agit)|points? (?:cl[ée]s?|importants?|principaux)|p\\p{L}{0,3}n\\p{L}{0,2}ts? cl[ée]e?s?(?![\\p{L}])|(?:par )?o[rd]+re d.? ?i?m+port\\p{L}*|l.essentiel|(?:que|qu.est[- ]ce que) (?:dit|contient|raconte)(?:[- ](?:il|elle))?\\s*(?:(?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,60})?[?. !]*$|(?:y a[- ]t[- ]?il|il y a) dans (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}|explique(?:[- ](?:moi|nous))? (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,40}$|summar`, 'iu');
 // « que dit ce document sur la caution ? » : une question précise, pas un résumé.
 const PRECISE = /(?:dit|disent|contient|raconte|explique|parle|r[ée]sume|y a)(?![\p{L}])[^?]{0,70}?\s(?:sur|[àa] propos d|au sujet d|concernant|de la partie)\s*(?!(?:une?|deux|trois|\d+) (?:page|ligne|phrase))\S/iu;
 // « explique-moi en détail », « lis ce papier et explique tout » : on retire les mots de politesse et les mots qui disent seulement « ce
@@ -72,14 +72,14 @@ const AUTRE_FORME = /en (?:une?|deux|trois|quatre|cinq|\d{1,2}) (?:seule )?(?:ph
 // Un bulletin, une facture : chaque chiffre compte.
 const AIDE = { 'un bulletin de paie': 'Explique chaque montant important : le brut, ce qui est retiré, le net.', 'un bulletin scolaire': 'Explique la moyenne, les matières fortes, les matières faibles et l’avis des professeurs.', 'un bulletin d’analyses de santé': 'Pour chaque valeur : dis à quoi elle sert et si elle est dans les valeurs normales écrites sur le papier. Ne dis jamais quelle maladie c’est.', 'un bulletin météo': 'Dis le temps, les températures et les dangers, lieu par lieu, et quoi prévoir.', 'une facture': 'Dis combien payer, à qui, pour quoi et avant quand.' };
 const SOIGNANT = 'Je t’explique ce qui est écrit, mais seul un soignant peut dire ce que ça veut dire pour toi.';
-const consigneForme = (forme, demande, l, { noms, avant, sorte, sur = [], cherche = false, ocr = l.some(p => p.ocr != null) }) => `${REGLES_FORME}
+const consigneForme = (forme, demande, l, { noms, avant, sorte, sur = [], fort = '', cherche = false, ocr = l.some(p => p.ocr != null) }) => `${REGLES_FORME}
 
 ${bloc(l, noms)}
 ${sur.length ? `Calculs exacts faits par Léo :\n${sur.map(x => `- ${x}`).join('\n')}\n` : ''}
 ${avant ? `Question d’avant : ${court(avant, 200)}\n` : ''}Demande : ${demande}
 Remplis les cases :
 ${{ points: `- document : une ou deux phrases : ce qu’est ce document et à quoi il sert ; de qui il vient et pour qui, seulement si c’est écrit.
-- points : ce qu’il faut retenir, du plus important au moins important. Une seule idée par point (par exemple le poste, les missions, l’argent, les dates, ce qu’il faut faire), sans répéter ni résumer tout dans le premier. aspect : 2 à 6 mots qui disent cette idée. explication : ${niveau(demande).phrases} : ce que dit le document sur ce point, avec ses noms, ses chiffres et ses dates, en mots simples.${AIDE[sorte] ? `\n- ${AIDE[sorte]}` : ''}${ocr ? '\n- Le texte vient d’une image : corrige les fautes de lecture évidentes des mots courants, jamais un nom de personne, un chiffre ou une date.' : ''}${AIDE[sorte] || ocr ? '\n- verifier : en une phrase, ce qui est mal lu, manque ou semble bizarre dans le document (un total, une date, une valeur). Sinon : Rien.' : ''}`,
+- points : ce qu’il faut retenir, du plus important au moins important. Une seule idée par point (par exemple le poste, les missions, l’argent, les dates, ce qu’il faut faire), sans répéter ni résumer tout dans le premier. aspect : 2 à 6 mots qui disent cette idée. explication : ${niveau(demande).phrases} : ce que dit le document sur ce point, avec ses noms, ses chiffres et ses dates, en mots simples.${fort ? `\n- Le plus important est déjà trouvé, le premier point en parle : ${neutre(fort)}.` : ''}${AIDE[sorte] ? `\n- ${AIDE[sorte]}` : ''}${ocr ? '\n- Le texte vient d’une image : corrige les fautes de lecture évidentes des mots courants, jamais un nom de personne, un chiffre ou une date.' : ''}${AIDE[sorte] || ocr ? '\n- verifier : en une phrase, ce qui est mal lu, manque ou semble bizarre dans le document (un total, une date, une valeur). Sinon : Rien.' : ''}`,
   question: `- direct : la réponse, courte et en phrases complètes (ou dans la mise en page demandée). ${cherche ? 'Cherche bien : elle est souvent écrite avec d’autres mots. Seulement si aucun passage n’en parle : Rien trouvé.' : `Si aucun passage n’en parle : ${INTROUVABLE}`}
 - suite : vide pour une question simple. Si la demande porte sur plusieurs choses, une entrée pour chacune : aspect (1 à 4 mots), info (l’information complète, sans rien oublier).`,
   notes: '- notes : ce que ces passages disent d’important pour cette demande, une phrase complète par note, avec les noms et les chiffres.' }[forme]}`;
@@ -193,7 +193,7 @@ async function demander(consigne, { ou, flux = false, rediger }) {
 }
 // Le cerveau du PC remplit des cases, la réponse s'affiche pendant qu'il écrit. S'il cale : une deuxième fois, en plus simple. Il
 // ne connaît pas les cases (pas Ollama), ou c'est un cerveau en ligne : la même demande, en mots.
-async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true, max, args, sorte, sur }) {
+async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true, max, args, sorte, sur, fort }) {
   const g = envoyeA.getStore(), fil = flux ? fluxEnCours() : null;
   if (ou === 'pc' && g?.formes) {
     const { masquer } = await import('../memoire.mjs');
@@ -201,7 +201,7 @@ async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true
     for (const essai of [1, 2]) {
       const ici = l;
       if (fil) { fil.retouche = t => joli(t).replace(/\s*\[(\d{1,2})\]/g, (m, n) => (ici[n - 1]?.lieu ? ` (${ici[n - 1].lieu})` : '')); fil.passe(); fil.etape('cerveau', essai === 1 ? 'Ollama lit, puis écrit la réponse…' : absent ? 'Je relis pour être sûr…' : 'Je recommence en plus simple…'); }
-      const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte, sur, cherche: absent })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 4], args[1]] : args, max: essai === 1 || absent ? max : 600, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
+      const r = await ecrireForme(g.seulement, masquer(consigneForme(forme, demande, ici, { noms, avant, sorte, sur, fort, cherche: absent })), { forme, args: essai === 1 ? args : forme === 'points' ? [[2, 4], args[1]] : args, max: essai === 1 || absent ? max : 600, signal: signalEnCours() || undefined, finAu: g.finAu, dire: t => fil?.morceau(t) });
       verifierArret(); fil?.finPasse();
       if (!r) { if (fil) fil.retouche = null; break; }
       const t = sansRedite(joli(r.fini ? r.texte : finPropre(r.texte)));
@@ -240,9 +240,9 @@ async function repondreQuestion(docs, question, { ou, avant, rediger }) {
 }
 
 // Résumer : tout d'un coup si ça tient, sinon partie par partie, puis on rassemble.
-async function resumer(docs, question, { ou, rediger }) {
+async function resumer(docs, question, { ou, rediger, fort = '' }) {
   const d = docs[0], b = BUDGET[ou === 'en-ligne' ? 'enLigne' : 'local'], demande = question.trim() || RESUME_DEFAUT, nv = niveau(demande);
-  const l = docs.flatMap(x => passages(x).map(p => ({ ...p, doc: x }))), noms = docs.length > 1, sorte = noms ? null : sorteDe(lesSiens(d).slice(0, 6).map(p => p.texte).join('\n')), libre = AUTRE_FORME.test(demande), rendu = libre ? 'question' : 'points', sur = noms || l.length > 15 ? [] : controles(l.map(p => p.texte).join('\n'), sorte), points = { ou, noms, rediger, sur, max: nv.max, args: [nv.args, !!AIDE[sorte] || l.some(p => p.ocr != null)], sorte };
+  const l = docs.flatMap(x => passages(x).map(p => ({ ...p, doc: x }))), noms = docs.length > 1, sorte = noms ? null : sorteDe(lesSiens(d).slice(0, 6).map(p => p.texte).join('\n')), libre = AUTRE_FORME.test(demande), rendu = libre ? 'question' : 'points', sur = noms || l.length > 15 ? [] : controles(l.map(p => p.texte).join('\n'), sorte), points = { ou, noms, rediger, sur, max: nv.max, args: [nv.args, !!AIDE[sorte] || l.some(p => p.ocr != null)], sorte, fort };
   if (l.reduce((t, p) => t + p.cout, 0) <= b) {
     etape('lire', 'J’ai tout lu', 'fait');
     const brut = await ecrire(rendu, demande, l, points); verifierArret();
@@ -395,10 +395,10 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   if (ou === 'pc' && local) fluxEnCours()?.patienter?.();
   // La fiche, écrite par le code en une seconde : elle s'affiche tout de suite, avant le premier mot du cerveau.
   const global = estGlobale(question) && !lieu, blocsFiche = lisibles.length === 1 ? lesSiens(lisibles[0]) : [];
-  const fiche = blocsFiche.length && blocsFiche.length <= 15 ? ficheDe(blocsFiche) : { sorte: null, champs: [] }, tete2 = global && !AUTRE_FORME.test(question) && fiche.champs.length > 1 ? texteFiche(fiche, { serree: true }) + '\n\n' : '';
+  const fiche = blocsFiche.length && blocsFiche.length <= 15 ? ficheDe(blocsFiche) : essentielLong(blocsFiche), tete2 = global && !AUTRE_FORME.test(question) && (fiche.champs.length > 1 || fiche.fort) ? texteFiche(fiche, { serree: true }) + '\n\n' : '';
   if (tete2 && fluxEnCours()) fluxEnCours().entete = tete2;
   const patience = ou === 'pc' ? avecPatience : f => f(); // rien ne prend le relais du PC : on lui laisse le temps
-  const r = await envoyeA.run(garde, () => patience(() => (global ? resumer(lisibles, question, { ou, rediger }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger }))));
+  const r = await envoyeA.run(garde, () => patience(() => (global ? resumer(lisibles, question, { ou, rediger, fort: fiche.fort }) : repondreQuestion(lisibles, question || RESUME_DEFAUT, { ou, avant, rediger }))));
   if (partis.size) Object.assign(lecture, { ou: 'en-ligne', service: [...partis].join(' et ') });
   verifierArret(); if (fluxEnCours()) Object.assign(fluxEnCours(), { entete: '', retouche: null });
   const notes = ouvert && ou === 'pc' ? ['Ollama était fermé : je l’ai ouvert sur ton PC pour te répondre.'] : [];
@@ -418,6 +418,8 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   return { texte: `${enTete}${tete2}${r.texte.replace(/\n*\*\*À vérifier\*\* : (?:rien(?: à (?:signaler|vérifier))?|aucune?|néant|r\.?a\.?s\.?)\s*\.?\s*$/iu, '')}${notes.length ? '\n\n' + notes.join('\n') : ''}`, extraits: r.extraits, lecture, prive: true, documents: docs, humeur: r.absent ? 'question' : 'explique', choix: [...(garde.arret ? [Pc.REESSAYER] : []), ...(reste ? ['Lis la suite du document'] : []), ...(estGlobale(question) ? [] : ['Résume ce document'])], ...(reste ? { suite: true } : {}) };
 }
 // Le texte du document lui-même : ni les calculs de Léo, ni une image collée dedans (une facture dans un règlement n'en fait pas une facture).
+// Un long papier (un vrai bail, un gros relevé) : pas de fiche entière, seulement la ligne qui compte le plus, si elle est sûre.
+const essentielLong = l => { const f = l.length ? ficheDe(l.slice(0, 40)) : null; return f?.fort ? { sorte: f.sorte, champs: f.champs.slice(0, 1), fort: f.fort } : { sorte: null, champs: [] }; };
 const lesSiens = d => { const images = new Set(d.unites.filter(u => u.apres).map(u => u.n)); return passages(d).filter(p => !p.calculs && (p.table !== undefined || !images.has(p.unite))); };
 const serre = t => String(t || '').replace(/[\s\u00a0\u202f]/g, '');
 const COMBIEN = /^\s*(?:et |il y a |[çc]a fait )?combien (?:de |d.)(pages?|diapos?|feuilles?|onglets?|lignes?)(?:\s+(?:y a[- ]t[- ]il|il y a|au total|en tout|dedans|(?:dans|a|fait|contient) (?:ce|le|mon|il)[^?]{0,30}))?\s*[?.!]*$/i;
