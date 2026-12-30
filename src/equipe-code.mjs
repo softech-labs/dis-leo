@@ -55,6 +55,12 @@ const REGLES_VISER = `Tu es développeur dans l'équipe de Léo. Tu fais ce que 
 const cloture = (code, f) => { const b = '`'.repeat(Math.max(3, ...[...code.matchAll(/^\s*(`{3,})/gm)].map(m => m[1].length + 1))); return b + langageDe(f) + '\n' + code.replace(/\n$/, '') + '\n' + b; };
 // Le même code, sans ses commentaires ni ses espaces : un commentaire changé n'est pas une correction.
 const nuDe = t => String(t).replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$|^\s*#.*$/gm, '').replace(/\bexport\s+(?:default\s+)?/g, '').replace(/\s+/g, '');
+// Un petit cerveau ne sait pas compter les chiffres d'un exemple ; Léo, si. « '6 123 456 789' : 10 chiffres » lui montre que c'est l'exemple qui est faux.
+export const compterPourLui = test => { const l = [...new Set([...String(test).matchAll(/(['"`])((?:(?!\1)[^\\\n]){5,40})\1/g)].map(m => m[2]).filter(x => (x.match(/\d/g) || []).length >= 4 && !/[/\\]/.test(x)))].slice(0, 5); return l.length ? `\nCompté par Léo : ${l.map(x => { const n = x.match(/\d/g).length, p = /^\+(\d{1,3})(?=\s)/.exec(x)?.[1]; return `'${x}' a ${n} chiffres${p ? `, ${n - p.length} sans +${p}` : ''}`; }).join(' ; ')}.` : ''; };
+// « 9 chiffres » dans ta demande : des exemples de la bonne longueur, comptés par Léo, pour des tests qui ne se trompent pas eux-mêmes.
+export const exemplesComptes = t => { const m = /(?<![\d,.])(\d{1,2})\s+(chiffres|caract[èe]res|lettres)(?![\p{L}])/iu.exec(t), n = Number(m?.[1]); if (!n || n < 3 || n > 30) return ''; const s = k => ((/chiffre/i.test(m[2]) ? '1234567890' : 'abcdefghij').repeat(4)).slice(0, k); return `\nCompté par Léo : ${s(n)} a exactement ${n} ${m[2]} ; ${s(n - 1)} en a ${n - 1} ; ${s(n + 1)} en a ${n + 1}. Pars de ces longueurs, et change le début si une règle le demande.`; };
+// « une fonction total(prix, quantite) » : le nom et les entrées sont déjà donnés, Léo les écrit lui-même.
+export const signature = (t, neuf) => { const m = /(?<![\p{L}\d_$.])([a-zA-Z_$][\w$]{2,40})\(((?:\s*[a-zA-Z_$][\w$]*\s*,?)*)\)/u.exec(t); return !m ? '' : neuf === 'python' ? `def ${m[1]}(${m[2].trim()}):\n    # ` : `export function ${m[1]}(${m[2].trim()}) {\n  // `; };
 const sansCloture = t => String(t).replace(/```/g, "'''"); // une sortie de test ne peut pas fermer son cadre et parler à la place de Léo
 const etiquette = (m, i) => `MORCEAU ${i + 1} (${m.fichier}${m.entier ? '' : `, lignes ${m.debut} à ${m.fin}`})\n${cloture(m.texte, m.fichier)}`;
 
@@ -279,7 +285,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     // Un cerveau qui relit son code raté le recopie. Pour un petit programme, la dernière correction repart donc d'une page blanche : la demande, les tests, la cause.
     const repartir = async () => {
       const n = travail.morceaux.findIndex(x => !estTest(x.fichier)), f = travail.morceaux[n]?.fichier, t = [...travail.change].find(([k]) => estTest(k)); if (!f || !t) return null;
-      const rep = await ecrire(`Tu es développeur dans l’équipe de Léo.\n\nDemande : ${texte}\n\nCes tests doivent passer :\n${cloture(court(t[1].apres, 1500), t[0])}\n\nUne première version ratait. ${idee ? `La cause : ${court(idee, 480)}` : ''}\n\nÉcris le contenu de ${f}, court et complet, d’une autre façon : une étape par ligne, avec en commentaire la valeur obtenue pour l’entrée du premier test. Rien d’autre.`, { etape: E2, amorce: '```' + lang + '\n', arret: '\n```', chaleur: 0.5, max: 700 });
+      const rep = await ecrire(`Tu es développeur dans l’équipe de Léo.\n\nDemande : ${texte}\n\nCes tests doivent passer :\n${cloture(court(t[1].apres, 1500), t[0])}\n\nUne première version ratait. ${idee ? `La cause : ${court(idee, 480)}` : ''}\n\nÉcris le contenu de ${f}, court et complet, d’une autre façon : simple, une étape par ligne. Rien d’autre.`, { etape: E2, amorce: '```' + lang + '\n' + signature(texte, neuf), arret: '\n```', chaleur: 0.5, max: 700 });
       const c = blocDe(rep); return c ? { blocs: [{ n: n + 1, code: neuf === 'js' ? exporter(c) : c, vise: true }], tronque: false } : null;
     };
     const corriger = async () => {
@@ -302,7 +308,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     const leTest = async () => {
       const vus = [...travail.change].filter(([f]) => !estTest(f)), cibles = vus.map(([f, c]) => { const n = exportes(c.apres), touches = travail.morceaux.filter(x => x.fichier === f).map(x => x.texte).join('\n'); return { fichier: f, texte: c.apres, defaut: exportDefaut(c.apres), noms: n.length > 8 ? n.filter(y => touches.includes(y)) : n }; });
       const debut = debutTest(ouTest, cibles, modele), amorce = '```' + lang + '\n' + debut;
-      const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, avec le résultat attendu, qui rateraient avec l’ancien code. Rien d’autre.`, { amorce, arret: '\n```', max: 500 });
+      const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, avec le résultat attendu, qui rateraient avec l’ancien code. Prends d’abord les exemples que donne la demande.${exemplesComptes(texte)} Rien d’autre.`, { amorce, arret: '\n```', max: 500 });
       const c = blocDe(rep); return c ? travail.poser([{ chemin: ouTest, code: c }]) : [];
     };
 
@@ -346,7 +352,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
       const vue = extrait(verdict.sortie, 1500, labo), memes = vue.replace(/\d+/g, '') === derniere; derniere = vue.replace(/\d+/g, '');
       if (memes && tour > 2) break; // la même erreur trois fois : insister ne sert à rien
       dire(E3, `${verdict.phrase} ${E2.agent?.nom || 'Le développeur'} corrige…`, 'correction'); E2.statut = 'correction';
-      demandeCourte = `Demande : ${texte}\n\nLes vrais tests ont été lancés (${commande.texte}) : ${verdict.phrase}\nLa vraie sortie :\n\`\`\`\n${vue}\n\`\`\`${soucis.length ? '\n' + soucis.join(' ') : ''}`;
+      demandeCourte = `Demande : ${texte}\n\nLes vrais tests ont été lancés (${commande.texte}) : ${verdict.phrase}\nLa vraie sortie :\n\`\`\`\n${vue}\n\`\`\`${compterPourLui([...travail.change].filter(([f]) => estTest(f)).map(([, c]) => c.apres).join('\n'))}${soucis.length ? '\n' + soucis.join(' ') : ''}`;
       demande = `${demandeCourte}\nTrouve la cause, puis rends en entier les MORCEAUX à corriger (le code, ou ton propre test s’il se trompe).`;
     }
     conclure(m, { verdict, travail, projet, texte, labo, soucis }); chrono.total = Date.now() - t0;

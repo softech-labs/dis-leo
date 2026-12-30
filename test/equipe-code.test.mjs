@@ -117,6 +117,12 @@ test('petit programme raté : un code recopié n’est pas une correction, Léo 
   assert.match(vus[3].c, /double\(3\), 6/); assert.match(vus[3].c, /multiplier par 2/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[3].o.chaleur >= 0.5);
 });
 
+test('Léo compte à la place du cerveau : longueurs d’exemple, chiffres d’un test, nom et entrées de la fonction', () => {
+  assert.match(C.exemplesComptes('un numéro de 9 chiffres'), /123456789 a exactement 9 chiffres ; 12345678 en a 8 ; 1234567890 en a 10/); assert.match(C.exemplesComptes('un code de 5 lettres'), /abcde a exactement 5 lettres/); assert.equal(C.exemplesComptes('trois idées'), '');
+  assert.match(C.compterPourLui("v('6 123 456 789'); v('+237 612345678'); test('refuse 3', f)"), /^\nCompté par Léo : '6 123 456 789' a 10 chiffres ; '\+237 612345678' a 12 chiffres, 9 sans \+237\.$/); assert.equal(C.compterPourLui("v('Awa')"), '');
+  assert.equal(C.signature('écris une fonction total(prix, quantite)', 'js'), 'export function total(prix, quantite) {\n  // '); assert.equal(C.signature('fonction python total(x)', 'python'), 'def total(x):\n    # '); assert.equal(C.signature('un script (petit) qui trie', 'js'), '');
+});
+
 test('reconnaitre : une vidéo, une affiche, une veille ne sont pas du code, même pour un projet de code', async () => {
   const d = boutique(); S.ecrireJson('projets.json', [{ id: 'k', nom: 'Colibri', dossier: d }]);
   for (const t of ['Écris un script pour ma vidéo TikTok', 'Analyse la fonction commerciale de mon entreprise', 'Prépare une semaine de posts TikTok sur Colibri', 'Fais une affiche pour Colibri', 'Fais une veille des concurrents de Colibri', 'Rédige un mail sur Colibri']) { assert.equal(await C.reconnaitre(t), null, t); assert.equal(await C.reconnaitre(t, { projet: 'k' }), null, t); }
