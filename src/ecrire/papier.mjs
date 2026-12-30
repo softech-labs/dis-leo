@@ -21,7 +21,7 @@ export async function ecrirePapier(lu, { ecrit = '', profil = {}, rediger = null
   // Un paragraphe à écrire, et la demande dit de quoi il s'agit : le cerveau l'écrit, puis chaque phrase est relue.
   const motivation = id === 'lettre-motivation'; let muet = false;
   if (rediger && MODELES[id].corps && R.aUnCorps(c) && (motivation ? m.c.metier || m.c.societe : m.c.objet || brut.length > 80)) {
-    const rep = await demander(rediger, R.consigneCorps(brut, motivation), { tache: brut, maxJetons: 260 }); muet = !rep;
+    const rep = await demander(rediger, R.consigneCorps(brut, motivation), { tache: brut, maxJetons: brut.length > 250 ? 600 : 260 }); muet = !rep;
     c = R.mettreCorps(c, rep, source(brut, profil));
   }
   const artefact = creer({ contenu: c, titre: m.titre, consigne: brut, meta: { papier: id } }), trous = R.trousDe(c), reste = R.direTrous(trous);

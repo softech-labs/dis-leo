@@ -113,3 +113,19 @@ test('le bouton « Télécharger » donne le fichier Word avec son vrai nom', as
   await router({ method: 'GET', headers: {} }, new URL(`http://x/api/artefacts/${r.artefact.id}/telecharger`), (c, o) => { lu = [c, {}, o]; }, async () => ({}), (code, entetes, octets) => { lu = [code, entetes, octets]; });
   assert.equal(lu[0], 200); assert.match(lu[1]['Content-Type'], /wordprocessingml/); assert.match(decodeURIComponent(lu[1]['Content-Disposition']), /Reçu\.docx/); assert.equal(lu[2].subarray(0, 2).toString(), 'PK');
 });
+
+test('la phrase entière sert : objet de la lettre, client, bien loué, loyer', () => {
+  const papier = q => { const id = M.sorteDe(q); const m = M.preparerModele(id, q, {}); let c = m.contenu; if (M.MODELES[id].lignes) c = R.mettreLignes(c, R.lireLignes(q)); return R.poserCases(c, R.lireCases(q, R.trousDe(c))); };
+  const conge = papier('fais une lettre pour demander un congé à mon patron');
+  assert.match(conge, /Objet : demande d’un congé\*\*/); assert.match(conge, /Je vous demande un congé\./); assert.match(conge, /À : \[nom de ton employeur\]/);
+  assert.match(papier('écris un courrier à ma banque pour contester des frais'), /À : La banque[\s\S]*Objet : contestation de frais\*\*/);
+  assert.equal(M.enObjet('demander à la mairie un acte'), 'demander à la mairie un acte');
+  assert.match(papier('fais une facture à Awa Diop de 50 000 fcfa pour la réparation du frigo'), /\*\*Pour :\*\* Awa Diop[\s\S]*\| Réparation du frigo \| 1 \| 50 000 FCFA \| 50 000 FCFA \|/);
+  assert.match(papier('fais une facture de 2 jours à 100 € pour un client'), /\| Travail \| 2 jours \| 100 € \| 200 € \|/);
+  assert.match(papier('fais un contrat de location pour un studio à Lyon à 450 euros par mois'), /Un studio à Lyon, \[surface et pièces\][\s\S]*Loyer : 450 euros par mois/);
+});
+
+test('un très long texte collé ne fige pas Léo', async () => {
+  const { dansLeTemps } = await import('./aide-vitesse.mjs');
+  dansLeTemps(() => { for (const q of ['fais un devis pour Paul : ' + 'a'.repeat(150_000), 'fais une lettre ' + 'à '.repeat(50_000), 'écris une lettre ' + 'pour '.repeat(30_000)]) { const id = M.sorteDe(q), c = M.preparerModele(id, q, {}).contenu; R.mettreLignes(c, R.lireLignes(q)); R.lireCases(q, R.trousDe(c)); } }, 1000, 'papier');
+});

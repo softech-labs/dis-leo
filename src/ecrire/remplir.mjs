@@ -22,9 +22,10 @@ const UNITE = String.raw`(?:jours?|journ[ée]es?|heures?|h|semaines?|mois|m2|m²
 export const nombre = t => { const s = String(t).replace(/[ \u00a0\u202f]/g, ''); return /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(s) ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s.replace(',', '.')); };
 export const argent = (n, d) => `${(Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, ' ')} ${d}`;
 const devisePropre = d => { const n = aPlat(d); return /€|euro|^eur$/.test(d.toLowerCase()) ? '€' : /cfa|xaf|xof/.test(n) ? 'FCFA' : /^\$/.test(d.trim()) || /dollar/.test(n) ? '$' : d.trim(); };
+const COURT = 8000; // un très long texte collé : seul le début est lu mot à mot
 export function lireLignes(texte) {
   const l = [];
-  const morceaux = String(texte).replace(/^[\s\S]*?(?:devis|facture)[^:\n]{0,80}:\s*/i, '').split(/\s*(?:[;\n+]|,(?!\d)|\s(?:et|puis|plus)\s)\s*/iu);
+  const morceaux = String(texte).slice(0, COURT).replace(/^[\s\S]*?(?:devis|facture)[^:\n]{0,80}:\s*/i, '').split(/\s*(?:[;\n+]|,(?!\d)|\s(?:et|puis|plus)\s)\s*/iu);
   for (const brut of morceaux) {
     // « fais un devis pour Paul de 300 € » : l'ordre et le client ne sont pas un travail.
     const x = brut.replace(/^.*?(?<![\p{L}])(?:devis|facture)(?![\p{L}])\s*(?:(?:pour|[àa])\s+(?:(?:un|une|mon|ma|le|la)\s+client(?:e)?\s*)?(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+)?(?:\p{Lu}[\p{L}'’-]+\s*){0,3})?(?:d[’'](?:un|une)\s+(?:montant|valeur|somme)\s+)?(?:de\s+)?/u, '');
@@ -36,6 +37,8 @@ export function lireLignes(texte) {
     const qte = q && !tout ? nombre(q[1]) : 1, unite = q?.[2] || '';
     let quoi = (q ? q[3] || (tout ? avant : apres.replace(/^(?:l[’']unit[ée]|chacune?|pi[èe]ce|par [\p{L}]+|le [\p{L}]+|la [\p{L}]+)\s*/iu, '').replace(/^(?:de|d[’']|pour)\s*/i, '')) : avant || apres.replace(/^(?:de|d[’']|pour)\s*/i, ''));
     if (tout && q) quoi = avant;
+    // « … pour M. Kouassi », « pour un client » : la personne est déjà en haut du papier.
+    quoi = quoi.replace(/(?:^|\s+)(?:pour|[àa])\s+(?:(?:un|une|mon|ma|le|la)\s+clients?(?:e|es)?|(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+)?\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)*)\s*$/u, '').replace(/^(?:(?:un|une|mon|ma|le|la)\s+)?clients?(?:e|es)?$/iu, '');
     quoi = propre(quoi.replace(/^(?:une?\s+)(?=\p{L})/iu, '').replace(/^(?:il y a|j[’']ai|avec|ajoute[rz]?|mets?|et|pour|le|la|les|du|des|de la|de l[’'])\s+/iu, ''));
     l.push({ quoi: quoi ? quoi[0].toUpperCase() + quoi.slice(1) : unite && /^(?:jour|heure|h$|semaine|mois)/i.test(unite) ? 'Travail' : '[travail ou produit]', qte, unite, prix: nombre(p[1]), devise: devisePropre(p[2]) });
     if (l.length >= 30) break;
@@ -73,7 +76,7 @@ const caseDe = (cle, trous) => {
 /** Ce que ta phrase dit clairement : « client : Awa, loyer : 300 € », « je m'appelle… », un e-mail, un numéro. */
 export function lireCases(texte, trous) {
   const v = {}, poser = (t, x) => { x = propre(x); if (t && x && !v[t]) v[t] = x; };
-  const T = String(texte).replace(/https?:\/\/\S+/g, ' ');
+  const T = String(texte).slice(0, COURT).replace(/https?:\/\/\S+/g, ' ');
   // « clé : valeur », la valeur va jusqu'à la clé suivante.
   const cles = [...T.matchAll(/(?:^|[,;\n.]|\s(?:et|puis)\s)\s*([\p{L}][\p{L}’' -]{0,40}?)\s*(?::|=)\s*/gu)].map(m => ({ i: m.index, fin: m.index + m[0].length, t: caseDe(m[1], trous) }));
   cles.forEach((k, i) => { if (k.t) poser(k.t, T.slice(k.fin, cles[i + 1]?.i ?? T.length).split(/\n|;|,\s*(?=(?:mon|ma|mes|le|la|je|j[’' ]|et|loyer|caution|charges|e-?mail|t[ée]l|client|dur[ée]e|date|somme)(?![\p{L}]))/iu)[0]); });
@@ -86,6 +89,7 @@ export function lireCases(texte, trous) {
   dit(new RegExp(String.raw`(?:le|mon|ma|la)\s+client(?:e)?\s+(?:est|c[’' ]est|s[’' ]appelle)\s+${N}`, 'iu'), 'client');
   dit(new RegExp(String.raw`(?:le|mon|ma|la)\s+locataire\s+(?:est|c[’' ]est|s[’' ]appelle)\s+${N}`, 'iu'), 'locataire');
   dit(new RegExp(String.raw`loyer\s+(?:de\s+|est de\s+|[àa]\s+)?(\d[\d \u00a0\u202f.,]*\s*${DEVISE})(?![\p{L}])`, 'iu'), 'loyer');
+  dit(new RegExp(String.raw`(\d[\d \u00a0\u202f.,]*\s*${DEVISE})\s*(?:par|/|le|du)\s*mois`, 'iu'), 'loyer');
   dit(new RegExp(String.raw`(?:caution|d[ée]p[ôo]t de garantie)\s+(?:de\s+|est de\s+|[àa]\s+)?(\d[\d \u00a0\u202f.,]*\s*${DEVISE})(?![\p{L}])`, 'iu'), 'caution');
   dit(new RegExp(String.raw`(?:somme|montant|re[çc]u|pay[ée]|vers[ée])\s+(?:de\s+|est de\s+)?(\d[\d \u00a0\u202f.,]*\s*${DEVISE})(?![\p{L}])`, 'iu'), 'montant');
   return v;
@@ -124,11 +128,11 @@ export function sansInvention(texte, source) {
 }
 const CORPS = [/\[explique ta situation[^\]]*\]/, /\[pourquoi ce poste te plaît[^\]]*\]/];
 export const aUnCorps = c => CORPS.some(r => r.test(c));
-export const consigneCorps = (demande, motivation) => `Une personne demande : « ${demande} »\n\nÉcris ${motivation ? 'UNE seule phrase qui dit pourquoi ce poste lui plaît' : 'seulement les deux ou trois phrases qui expliquent sa situation'}, à la première personne (« je »), en français simple et poli. ${motivation ? 'Ne parle ni de son expérience, ni de ses diplômes.' : 'Dis seulement ce que sa demande dit.'} N'invente rien : ni nom, ni date, ni nombre, ni lieu. Pas de « Madame, Monsieur », pas de formule de fin, pas de titre.`;
+export const consigneCorps = (demande, motivation) => `Une personne demande : « ${demande.slice(0, 6000)} »\n\nÉcris ${motivation ? 'UNE seule phrase qui dit pourquoi ce poste lui plaît' : `seulement les ${demande.length > 250 ? 'cinq à huit' : 'deux ou trois'} phrases qui expliquent sa situation`}, à la première personne (« je »), en français simple et poli. ${motivation ? 'Ne parle ni de son expérience, ni de ses diplômes.' : 'Dis tout ce que sa demande dit, et rien d’autre.'} N'invente rien : ni nom, ni date, ni nombre, ni lieu. Pas de « Madame, Monsieur », pas de formule de fin, pas de titre.`;
 export function mettreCorps(contenu, texte, source) {
   const t = sansInvention(String(texte || '').replace(/^\s*(?:#.*|\**objet\**\s*:.*|(?:madame|monsieur|bonjour)[^\n]{0,40})$/gim, '').replace(/^\s*(?:cordialement|veuillez agr|bien [àa] vous)[\s\S]*$/im, '').replace(/[*_`#>]/g, ''), source);
   const re = CORPS.find(r => r.test(contenu));
-  return re && t.length > 15 ? contenu.replace(re, () => t.slice(0, 1200)) : contenu;
+  return re && t.length > 15 ? contenu.replace(re, () => t.slice(0, 3000)) : contenu;
 }
 
 /** Ce qu'il reste à dire, en français simple : trois cases, puis le compte. */

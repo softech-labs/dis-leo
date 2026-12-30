@@ -16,7 +16,7 @@ const NOM = String.raw`\p{Lu}[\p{L}'’-]+(?:\s+(?:(?:de|du|la|le|El|Ben)\s+)?\p
 const PERSONNE = new RegExp(String.raw`(?<![\p{L}])((?:M\.|Mr|Mme|Mlle|Monsieur|Madame|Mademoiselle|Ma[îi]tre|Dr\.?|Docteur)\s+${NOM})`, 'u');
 const SOCIETE = new RegExp(String.raw`(?:(?:l[’' ]entreprise|la\s+soci[ée]t[ée]|la\s+bo[îi]te|l[’' ]association)\s+|(?<![\p{L}])chez\s+)(${NOM}|\p{Lu}[\p{L}\d&.'’-]+)`, 'u');
 const CLIENT = new RegExp(String.raw`(?:mon|ma|le|la|notre|un|une)\s+client(?:e)?\s+(?:qui s[’']appelle\s+|nomm[ée]e?\s+)?(${NOM})`, 'u');
-const APRES_POUR = new RegExp(String.raw`(?<![\p{L}])(?:pour|[àa])\s+(${NOM})(?=\s*(?:[,.;:!?\n]|$|pour\s|chez\s|\d))`, 'u');
+const APRES_POUR = new RegExp(String.raw`(?<![\p{L}])(?:pour|[àa])\s+(${NOM})(?=\s*(?:[,.;:!?\n]|$|pour\s|chez\s|de\s|d[’']|\d))`, 'u');
 // Une demande TOUTE EN MAJUSCULES n'a plus de nom reconnaissable à ses majuscules : on n'en devine pas.
 const crie = t => { const l = t.replace(/[^\p{L}]/gu, ''); return l.length > 6 && l === l.toUpperCase(); };
 export function nomDit(t) {
@@ -28,7 +28,7 @@ export function nomDit(t) {
 const LIEUX = {
   mairie: 'la mairie', prefecture: 'la préfecture', ambassade: 'l’ambassade', consulat: 'le consulat', banque: 'la banque', assurance: 'l’assurance', ecole: 'l’école', college: 'le collège', lycee: 'le lycée',
   universite: 'l’université', caf: 'la CAF', impots: 'le service des impôts', tribunal: 'le tribunal', syndic: 'le syndic', police: 'la police', hopital: 'l’hôpital',
-  proprietaire: 'mon propriétaire', bailleur: 'mon bailleur', locataire: 'mon locataire', patron: 'mon employeur', employeur: 'mon employeur', directeur: 'la direction', directrice: 'la direction', voisin: 'mon voisin', operateur: 'mon opérateur', fournisseur: 'mon fournisseur',
+  proprietaire: '[nom de ton propriétaire]', bailleur: '[nom de ton bailleur]', locataire: '[nom de ton locataire]', patron: '[nom de ton employeur]', employeur: '[nom de ton employeur]', directeur: 'la direction', directrice: 'la direction', voisin: '[nom de ton voisin]', operateur: '[nom de ton opérateur]', fournisseur: '[nom de ton fournisseur]',
 };
 export function destinataire(brut) {
   const n = aPlat(brut), cle = Object.keys(LIEUX).find(k => new RegExp(String.raw`\b(?:a|au|aux|pour|chez)\s+(?:la |le |l |les |mon |ma |notre |un |une |ce |cette |service (?:des |de la )?)?(?:futur |ancien |nouveau )?${k}s?\b`).test(n));
@@ -51,6 +51,19 @@ export function objetDit(brut) {
   return v.slice(0, 160);
 }
 
+// « demander un congé » → « demande d'un congé » : l'objet d'une lettre est un nom, pas un ordre.
+const NOMS = { demander: 'demande', contester: 'contestation', reclamer: 'réclamation', signaler: 'signalement', annuler: 'annulation', resilier: 'résiliation', confirmer: 'confirmation', renouveler: 'renouvellement', declarer: 'déclaration', reporter: 'report' };
+const sansPersonne = o => String(o || '').replace(/\s+(?:[àa]u?x?|chez)\s+(?:la |le |l[’']|mon |ma |mes |notre )?[\p{L}]+$/iu, x => (Object.keys(LIEUX).some(k => aPlat(x).includes(k)) ? '' : x));
+export function enObjet(o) {
+  const t = sansPersonne(o), m = /^([\p{L}]+)\s+(un |une |des |du |de la |de l[’']|le |la |les |l[’']|mon |ma |mes )?([\s\S]+)$/iu.exec(t), nom = m && NOMS[aPlat(m[1])];
+  if (!nom || /^(?:[àa]|aux?|que|qu[’'])(?![\p{L}])/iu.test(m[3])) return t;
+  const a = (m[2] || '').toLowerCase(), voyelle = /^[aeiouyhàâéèêëîïôûœ]/i.test(m[3]);
+  const lien = { 'un ': 'd’un ', 'une ': 'd’une ', 'des ': voyelle ? 'd’' : 'de ', 'du ': 'du ', 'de la ': 'de la ', 'le ': 'du ', 'la ': 'de la ', 'les ': 'des ', 'mon ': 'de mon ', 'ma ': 'de ma ', 'mes ': 'de mes ' }[a] || (/^de l/.test(a) || /^l/.test(a) ? 'de l’' : voyelle ? 'd’' : 'de ');
+  return `${nom} ${lien}${m[3]}`;
+}
+// Ce qui est loué : « pour un studio à Lyon ».
+const bienDit = t => /(?<![\p{L}])(?:pour|d[’'])\s*((?:une?|mon|ma)\s+(?:studio|appartement|maison|chambre|villa|garage|local|bureau|terrain|boutique|magasin|place de parking|parking|[ft]\d)(?![\p{L}])[^,.;:\n]*?)(?=\s+(?:[àa]|de|pour|au prix de|loyer)\s+\d|\s+(?:svp|stp|pour)(?![\p{L}])|[,.;:\n]|$)/iu.exec(t)?.[1]?.trim() || '';
+
 // ---------- Les modèles ----------
 const EXPEDITEUR = c => [ou(c.p.nom, 'ton nom'), '[ton adresse]', ou(c.p.ville, 'ta ville'), '[ton téléphone ou ton e-mail]'].join('  \n');
 const enTete = c => `${EXPEDITEUR(c)}\n\nÀ : ${c.nom || (c.dest ? maj(c.dest) : '[nom du destinataire]')}  \n[adresse du destinataire]\n\n${c.p.ville || '[ta ville]'}, le ${c.date}`;
@@ -70,11 +83,11 @@ export const MODELES = {
   'lettre-demission': { nom: 'ta lettre de démission', titre: 'Lettre de démission', re: /^(?:lettres?|courrier) (?:de |pour )?(?:demission|quitter mon (?:travail|emploi|poste))/, relire: 'Vérifie ton préavis dans ton contrat avant de la donner.',
     faire: lettre('Lettre de démission', 'démission', c => `Je vous informe que je démissionne de mon poste de ${ou(c.p.metiers?.[0], 'ton poste')}, que j’occupe depuis le [date de ton embauche].\n\nMon contrat prévoit un préavis de [durée du préavis]. Mon dernier jour de travail sera donc le [date de ton dernier jour].\n\nMerci de me remettre ce jour-là mon certificat de travail et le solde de ce qui m’est dû.`) },
   'lettre-reclamation': { nom: 'ta lettre de réclamation', titre: 'Lettre de réclamation', re: /^(?:lettres?|courrier) (?:de |pour )?(?:reclam|plainte|se plaindre|me plaindre|contest|rembours)/, corps: true,
-    faire: lettre('Lettre de réclamation', c => c.objet || '[ce que tu réclames, en quelques mots]', `[${SITUATION}]\n\nJe vous demande [ce que tu veux : remboursement, réparation, réponse…] avant le [date limite].\n\nJe joins à cette lettre [les preuves que tu as : facture, photos, échanges…].`) },
+    faire: lettre('Lettre de réclamation', c => enObjet(c.objet) || '[ce que tu réclames, en quelques mots]', `[${SITUATION}]\n\nJe vous demande [ce que tu veux : remboursement, réparation, réponse…] avant le [date limite].\n\nJe joins à cette lettre [les preuves que tu as : facture, photos, échanges…].`) },
   lettre: { nom: 'ta lettre', titre: 'Lettre', re: /^(?:lettres?|courriers?)\b(?! (?:d amour|d amitie|de rupture|au pere noel|d excuse))/, corps: true,
-    faire: lettre('Lettre', c => (c.objet ? c.objet : '[le sujet de ta lettre, en quelques mots]'), `[${SITUATION}]\n\n[ce que tu demandes, en une phrase]`) },
+    faire: lettre('Lettre', c => (c.objet ? enObjet(c.objet) : '[le sujet de ta lettre, en quelques mots]'), c => `[${SITUATION}]\n\n${/^demander (?![àa] |aux? |qu)/i.test(c.objet) ? `Je vous demande ${sansPersonne(c.objet).slice(9)}.` : '[ce que tu demandes, en une phrase]'}`) },
   'contrat-location': { nom: 'ton contrat de location', titre: 'Contrat de location', re: /^(?:contrat (?:de |pour (?:la |une )?)?(?:location|bail|colocation|louer)|bail\b)/, relire: 'C’est un modèle simple. Les règles changent selon le pays : fais-le relire avant de signer.',
-    faire: c => `# Contrat de location\n\n**Le bailleur (celui qui loue) :** ${ou(c.p.nom, 'nom du bailleur')}, [adresse du bailleur]\n\n**Le locataire :** ${ou(c.nom, 'nom du locataire')}, [adresse actuelle du locataire]\n\n## 1. Ce qui est loué\n[logement, garage ou autre, avec sa surface et ses pièces], situé à : [adresse du bien loué].\n\n## 2. Durée\nLe contrat commence le [date de début] pour une durée de [durée]. Il se renouvelle si personne n’y met fin.\n\n## 3. Loyer et charges\n- Loyer : [montant du loyer] par mois, payé avant le [jour du mois].\n- Charges (eau, électricité, entretien) : [montant des charges, ou « à la charge du locataire »].\n- Paiement par : [virement, mobile money, espèces contre reçu…].\n\n## 4. Dépôt de garantie\nLe locataire verse [montant du dépôt de garantie] à l’entrée. Cette somme lui est rendue à la sortie, moins les réparations qui lui reviennent.\n\n## 5. Le bailleur s’engage à\n- donner un bien propre et en bon état ;\n- faire les grosses réparations ;\n- laisser le locataire vivre tranquillement chez lui ;\n- remettre un reçu pour chaque paiement.\n\n## 6. Le locataire s’engage à\n- payer le loyer à la date prévue ;\n- entretenir le bien et faire les petites réparations ;\n- ne pas sous-louer sans l’accord écrit du bailleur ;\n- rendre le bien en bon état.\n\n## 7. Fin du contrat\nCelui qui veut arrêter prévient l’autre par écrit [durée du préavis] à l’avance.\n\n## 8. État des lieux\nLe bailleur et le locataire le font ensemble, à l’entrée et à la sortie. Il est joint à ce contrat.\n\nFait à ${ou(c.p.ville, 'ville')}, le [date de signature], en deux exemplaires.\n\n| Le bailleur | Le locataire |\n|---|---|\n| [signature du bailleur] | [signature du locataire] |\n` },
+    faire: c => `# Contrat de location\n\n**Le bailleur (celui qui loue) :** ${ou(c.p.nom, 'nom du bailleur')}, [adresse du bailleur]\n\n**Le locataire :** ${ou(c.nom, 'nom du locataire')}, [adresse actuelle du locataire]\n\n## 1. Ce qui est loué\n${c.bien ? `${maj(c.bien)}, [surface et pièces]` : '[logement, garage ou autre, avec sa surface et ses pièces]'}, situé à : [adresse du bien loué].\n\n## 2. Durée\nLe contrat commence le [date de début] pour une durée de [durée]. Il se renouvelle si personne n’y met fin.\n\n## 3. Loyer et charges\n- Loyer : [montant du loyer] par mois, payé avant le [jour du mois].\n- Charges (eau, électricité, entretien) : [montant des charges, ou « à la charge du locataire »].\n- Paiement par : [virement, mobile money, espèces contre reçu…].\n\n## 4. Dépôt de garantie\nLe locataire verse [montant du dépôt de garantie] à l’entrée. Cette somme lui est rendue à la sortie, moins les réparations qui lui reviennent.\n\n## 5. Le bailleur s’engage à\n- donner un bien propre et en bon état ;\n- faire les grosses réparations ;\n- laisser le locataire vivre tranquillement chez lui ;\n- remettre un reçu pour chaque paiement.\n\n## 6. Le locataire s’engage à\n- payer le loyer à la date prévue ;\n- entretenir le bien et faire les petites réparations ;\n- ne pas sous-louer sans l’accord écrit du bailleur ;\n- rendre le bien en bon état.\n\n## 7. Fin du contrat\nCelui qui veut arrêter prévient l’autre par écrit [durée du préavis] à l’avance.\n\n## 8. État des lieux\nLe bailleur et le locataire le font ensemble, à l’entrée et à la sortie. Il est joint à ce contrat.\n\nFait à ${ou(c.p.ville, 'ville')}, le [date de signature], en deux exemplaires.\n\n| Le bailleur | Le locataire |\n|---|---|\n| [signature du bailleur] | [signature du locataire] |\n` },
   'contrat-service': { nom: 'ton contrat', titre: 'Contrat de prestation', re: /^contrat (?:de |pour (?:une )?)?(?:prestations?|services?|freelance|mission)\b/, relire: 'C’est un modèle simple. Les règles changent selon le pays : fais-le relire avant de signer.',
     faire: c => `# Contrat de prestation\n\n**Le prestataire :** ${ou(c.p.nom, 'ton nom ou ton entreprise')}, [ton adresse]\n\n**Le client :** ${client(c)}, [adresse du client]\n\n## 1. Le travail\n${maj(c.objet) || '[décris le travail à faire]'}\n\n## 2. Dates\nDébut : [date de début]. Livraison : [date de livraison].\n\n## 3. Prix\n[prix total], payé ainsi : [acompte, puis solde].\n\n## 4. Changements\nTout travail en plus fait l’objet d’un nouvel accord écrit, avec son prix.\n\n## 5. Droits et confidentialité\nLe client devient propriétaire du travail une fois le prix payé en entier. Chacun garde pour lui les informations privées de l’autre.\n\n## 6. Fin du contrat\nChacun peut arrêter par écrit, [durée du préavis] à l’avance. Le travail déjà fait est payé.\n\nFait à ${ou(c.p.ville, 'ville')}, le [date de signature], en deux exemplaires.\n\n| Le prestataire | Le client |\n|---|---|\n| [ta signature] | [signature du client] |\n` },
   devis: { nom: 'ton devis', titre: 'Devis', re: /^devis\b/, lignes: true, exemple: 'client : Awa Diop, 3 jours à 150 €',
@@ -136,6 +149,7 @@ export function fauxPapier(brut) {
 
 // Le papier demandé, avec ce que la demande et ton profil disent déjà. Le CV d'un proche ne prend pas ton profil.
 export function preparerModele(id, brut, profil = {}, { date = new Date() } = {}) {
+  brut = String(brut).slice(0, 8000);
   const autre = id === 'cv' && /\b(?:pour|de|a) (?:mon|ma|un|une) (?:amie?|frere|soeur|fils|fille|mere|pere|mari|femme|cousine?|copain|copine|collegue|enfant|neveu|niece)\b/.test(aPlat(brut));
   const n = aPlat(brut), t = String(brut).replace(/^\s*(?:[ée]cris|r[ée]dige)\s+un\s+document\s*:\s*/i, '');
   const metier = ['cv', 'lettre-motivation'].includes(id) ? metierDit(t) : '';
@@ -145,7 +159,7 @@ export function preparerModele(id, brut, profil = {}, { date = new Date() } = {}
   if (/\d/.test(objet) && MODELES[id].lignes) objet = '';
   if (objet && crie(objet)) objet = objet.toLowerCase();
   const quoi = /(?:mon|ma|mes|l[’'])\s*(?:abonnement|contrat|assurance|forfait|bail|mutuelle)(?:\s+(?:(?:[àa]|de|du|d[’']|chez)\s*(?:la\s+|le\s+)?)?[\p{L}\d]+){0,3}/iu.exec(t)?.[0]?.replace(/\s+(?:svp|stp|pour|et|merci|s)$/i, '') || '';
-  const c = { n, p: autre ? {} : profil, nom, societe, dest: destinataire(t), objet, metier, quoi: quoi && quoi.toLowerCase() === quoi ? quoi : quoi && (crie(t) ? quoi.toLowerCase() : quoi), date: jour(date) };
+  const c = { n, p: autre ? {} : profil, nom, societe, dest: destinataire(t), bien: bienDit(t), objet, metier, quoi: quoi && quoi.toLowerCase() === quoi ? quoi : quoi && (crie(t) ? quoi.toLowerCase() : quoi), date: jour(date) };
   const titre = id === 'recu' && /quittance|loyer/.test(n) ? 'Quittance de loyer' : MODELES[id].titre;
   return { id, contenu: MODELES[id].faire(c), titre: titre + (id === 'cv' && c.p.nom ? ` de ${c.p.nom}` : id === 'lettre-motivation' && metier ? ` : ${metier}` : nom && ['devis', 'facture'].includes(id) ? ` pour ${nom}` : ''), c };
 }
