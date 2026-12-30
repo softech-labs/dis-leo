@@ -1437,7 +1437,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const sessionId = S.enCours(), projet = sessionId ? S.projetDe(sessionId) : null;
       const demande = mod ? mod[2] : t;
       const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
-      const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';
+      const savoir = (sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '') + P.SANS_INVENTER + '\n\n';
       if (sk) try { K.noterUsage(sk.nom); } catch {}
       let consigne;
       // Un dessin animé (animation/atelier.mjs) se change scène par scène, sur sa carte : le cerveau ne réécrit pas ce qui est sourcé.
@@ -1453,8 +1453,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
         const art = A.nouvelleVersion(mod[1], P.html(d), mod[2]); const x = A.lire(mod[1]); x.meta = d; (await import('node:fs')).writeFileSync((await import('node:path')).join((await import('./store.mjs')).dossier(), 'artefacts', mod[1] + '.json'), JSON.stringify(x));
         return { texte: `C’est modifié (version ${art.versions}).`, artefact: art, humeur: 'joie' };
       }
-      if (mod) { const a = A.lire(mod[1]); consigne = `${savoir}Voici un document. Applique cette modification et renvoie le document COMPLET modifié, sans commentaire avant ni après. ${P.SANS_INVENTER}\nModification : ${mod[2]}\n\nDocument actuel :\n${a.versions.at(-1).contenu}`; }
-      else consigne = `${savoir}Écris le document demandé, complet et prêt à l’emploi, en Markdown propre (titre # en première ligne). Pas de phrase d’introduction ni de conclusion hors du document. ${P.SANS_INVENTER}\nDemande : ${demande}`;
+      if (mod) { const a = A.lire(mod[1]); consigne = `${savoir}Voici un document. Applique cette modification et renvoie le document COMPLET modifié, sans commentaire avant ni après.\nModification : ${mod[2]}\n\nDocument actuel :\n${a.versions.at(-1).contenu}`; }
+      else consigne = `${savoir}Écris le document demandé, complet et prêt à l’emploi, en Markdown propre (titre # en première ligne). Pas de phrase d’introduction ni de conclusion hors du document.\nDemande : ${demande}`;
       const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
       if (!texte && veutLettre && !mod) return lettreSansCerveau(brut, { panne: true });
       if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
