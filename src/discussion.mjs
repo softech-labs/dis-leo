@@ -1437,7 +1437,9 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const sessionId = S.enCours(), projet = sessionId ? S.projetDe(sessionId) : null;
       const demande = mod ? mod[2] : t;
       const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
-      const savoir = (sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '') + P.SANS_INVENTER + '\n\n';
+      // Le cerveau du PC (petit, et plus lent) lirait ce savoir-faire pendant plus d'une minute avant d'écrire : il reçoit une consigne courte.
+      const duPc = await moteurLocal().catch(() => null), surPc = !!duPc && !duPc.enLigne;
+      const savoir = (sk && !surPc ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '') + P.SANS_INVENTER + (surPc && !mod ? ' Une page au plus : un titre, trois à cinq parties courtes, 300 mots.' : '') + '\n\n';
       if (sk) try { K.noterUsage(sk.nom); } catch {}
       let consigne;
       // Un dessin animé (animation/atelier.mjs) se change scène par scène, sur sa carte : le cerveau ne réécrit pas ce qui est sourcé.
@@ -1458,8 +1460,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
       if (!texte && veutLettre && !mod) return lettreSansCerveau(brut, { panne: true });
       if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
-      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2], undefined, { titre: A.lire(mod[1]).meta?.papier ? A.lire(mod[1]).titre : '' }) : A.creer({ contenu: texte, session: sessionId, projet, consigne: demande, ...(P.estLibre(demande) ? { meta: { papier: 'libre' } } : {}) });
-      return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici ton document « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.${/\[[^\]\n]{2,90}\]/.test(texte) ? ' Ce que je ne sais pas est entre crochets.' : ''}`, artefact: art, humeur: 'joie' };
+      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2], undefined, { titre: A.lire(mod[1]).meta?.papier ? A.lire(mod[1]).titre : '' }) : A.creer({ contenu: P.estLibre(demande) ? P.sansFaux(texte, demande) : texte, session: sessionId, projet, consigne: demande, ...(P.estLibre(demande) ? { meta: { papier: 'libre' } } : {}) });
+      return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici ton document « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.${/\[[^\]\n]{2,90}\]/.test(P.estLibre(demande) ? P.sansFaux(texte, demande) : texte) ? ' Ce que je ne sais pas est entre crochets.' : ''}`, artefact: art, humeur: 'joie' };
     }
   }
   // ---------- Programmer une publication (Postiz) : toujours une carte à valider ----------

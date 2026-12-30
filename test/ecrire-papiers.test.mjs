@@ -102,8 +102,8 @@ test('le papier se télécharge en Word, relu par Léo tel quel', async () => {
 
 test('« merci beaucoup » reçoit sa réponse tout de suite ; une demande polie reste une demande', async () => {
   const { estMerci } = await import('../src/politesse.mjs');
-  for (const q of ['Bonjour Léo, merci beaucoup, s’il te plaît. Merci d’avance', 'super merci', 'parfait c est exactement ca', 'merci pour ton aide', 'MERCI !']) assert.equal(estMerci(q), true, q);
-  for (const q of ['Bonjour Léo, merci d’avance', 'merci de trier mes mails', 'super, et demain ?', 'non merci', 'ok', 'parfait', 'bonjour', '']) assert.equal(estMerci(q), false, q);
+  for (const q of ['Bonjour Léo, merci beaucoup, s’il te plaît. Merci d’avance', 'super merci', 'parfait c est exactement ca', 'merci pour ton aide', 'MERCI !', 'J’ai 67 ans, je débute avec l’ordinateur. Merci beaucoup']) assert.equal(estMerci(q), true, q);
+  for (const q of ['Comment faire un CV ? Merci beaucoup', 'J’ai 67 ans. Trie mes mails. Merci', 'Bonjour Léo, merci d’avance', 'merci de trier mes mails', 'super, et demain ?', 'non merci', 'ok', 'parfait', 'bonjour', '']) assert.equal(estMerci(q), false, q);
   assert.match((await D.repondre('super merci', { nouvelle: true })).texte, /Avec plaisir/);
 });
 
@@ -128,4 +128,14 @@ test('la phrase entière sert : objet de la lettre, client, bien loué, loyer', 
 test('un très long texte collé ne fige pas Léo', async () => {
   const { dansLeTemps } = await import('./aide-vitesse.mjs');
   dansLeTemps(() => { for (const q of ['fais un devis pour Paul : ' + 'a'.repeat(150_000), 'fais une lettre ' + 'à '.repeat(50_000), 'écris une lettre ' + 'pour '.repeat(30_000)]) { const id = M.sorteDe(q), c = M.preparerModele(id, q, {}).contenu; R.mettreLignes(c, R.lireLignes(q)); R.lireCases(q, R.trousDe(c)); } }, 1000, 'papier');
+});
+
+test('un rapport écrit par le cerveau : les détails précis non donnés redeviennent des cases', () => {
+  const t = '# Rapport 2024\nPar Jean Dupont, 12 rue des Lilas, 75010 Paris, le 3 mars 2023. Coût : 5 000 € et 300 €. Tél. 06 12 34 56 78, a@b.fr. Voir [nom du village] et [guide 2022](https://x.fr/2022). La guerre de 1914-1918. 3 puits, 40 % des familles.';
+  assert.equal(P.sansFaux(t, 'rédige un rapport à 300 € sur l’eau'), '# Rapport [année]\nPar [nom], [adresse], le [date]. Coût : [montant] et 300 €. Tél. [téléphone], [e-mail]. Voir [nom du village] et [guide 2022](https://x.fr/2022). La guerre de 1914-1918. 3 puits, 40 % des familles.');
+});
+
+test('« je dois écrire à l’école de mon fils » ouvre une lettre ; un mail reste un mail', () => {
+  for (const q of ['je dois écrire à l’école de mon fils', 'je dois ecrire a l ecole de mon fils stp', 'aide-moi a ecrire une ltre pour la mairie']) assert.equal(M.sorteDe(q), 'lettre', q);
+  for (const q of ['je dois écrire un mail à l’école', 'je dois écrire à mon patron un message', 'je veux écrire à ma mère']) assert.equal(M.sorteDe(q), null, q);
 });

@@ -123,6 +123,7 @@ const BESOIN = String.raw`(?:j ai besoin|il me faut|il me faudrait|je veux|je vo
 const TETE = new RegExp(String.raw`^${POLI}(?:(?:ecris|redige) un document : ${POLI})?(?:(${FAIRE})|(${BESOIN})) (?:(?:d )?(un|une|le|la|l|mon|ma|notre|du|de|d) )?(?:(?:petite?|simple|beau|belle|bonne?|vraie?|nouveau|nouvelle|joli|jolie) )?((?:modele|exemple|brouillon|canevas|trame) (?:de |d une? |d )(?:(?:un|une) )?)?`);
 // Ni un faux papier, ni un papier déjà écrit à reprendre (« à partir de ce fichier », « mets à jour »), ni LinkedIn.
 const PAS = /\b(?:ce|cet|cette|ces) (?:documents?|factures?|papiers?|fichiers?|lettres?|courriers?|contrats?|mails?|photos?|images?)\b|\b(?:faux|fausse|falsifi\w*|imit\w*|contrefai\w*|truqu\w*)\b|\ba partir d|\bdepuis (?:ce|mon|le) (?:fichier|document|pdf|dossier)|\blinkedin\b|\ben (?:anglais|espagnol|allemand|arabe|italien|portugais|chinois)\b|https? ?:/;
+const ECRIRE_A = new RegExp(String.raw`^${POLI}(?:(?:je dois|je voudrais|je veux|j aimerais|il faut que j|il me faut|aide[rz]? moi a|j ai besoin d) )(?:ecrire|ecrive) (?:a |au |aux )(?:la |l |mon |ma |mes |les |un |une )?(?:${Object.keys(LIEUX).join('|')})s?\b(?!.*\b(?:mails?|e mails?|courriels?|sms|whatsapp|message)\b)`);
 export function sorteDe(brut) {
   // « Voilà mon problème. Fais un CV » : la demande peut commencer à la deuxième phrase.
   const phrases = String(brut).slice(0, 900).split(/(?<=[.!?…])\s+|\n+/u);
@@ -130,7 +131,9 @@ export function sorteDe(brut) {
   return null;
 }
 function sorteDUne(brut) {
-  const n = aPlat(brut);
+  const n = aPlat(brut).replace(/\bl(?:tt?r?e|etr|ettr|ttre)\b/g, 'lettre');
+  // « Je dois écrire à l'école de mon fils » : une lettre, avec son destinataire.
+  if (ECRIRE_A.test(n) && !PAS.test(n)) return 'lettre';
   const m = TETE.exec(n); if (!m || PAS.test(n)) return null;
   const reste = n.slice(m[0].length).split(/[.!?] /)[0].replace(/^d(?:e )?(?= )/, '').replace(/[,. ]*\b(?:svp|stp|s il (?:te|vous) plait|merci(?: d avance)?)\b[ .]*$/, '').replace(/[ .,;:!]+$/, '');
   const trouver = r => Object.keys(MODELES).find(k => MODELES[k].re.test(r)), id = trouver(reste.split(' ').map((x, i) => (i < 6 ? remettre(x) : x)).join(' ')) || trouver(reste);

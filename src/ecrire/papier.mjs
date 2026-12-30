@@ -25,7 +25,7 @@ export async function ecrirePapier(lu, { ecrit = '', profil = {}, rediger = null
     c = R.mettreCorps(c, rep, source(brut, profil));
   }
   const artefact = creer({ contenu: c, titre: m.titre, consigne: brut, meta: { papier: id } }), trous = R.trousDe(c), reste = R.direTrous(trous);
-  return { texte: [`${muet ? 'Mon cerveau ne répond pas pour l’instant, alors voici' : 'Voici'} ${motivation ? 'un premier jet de ' : ''}${MODELES[id].nom}${motivation && m.c.societe ? ` pour ${m.c.societe}` : ''}, à côté.`, reste ? `${reste} Écris-les ici en une phrase et je les mets à leur place.` : 'Relis bien avant de t’en servir.', MODELES[id].relire || '', motivation ? 'Je ne l’envoie pas : c’est toi qui postules.' : ''].filter(Boolean).join('\n\n'), artefact, ...question(id, artefact, trous), humeur: reste ? 'question' : 'joie' };
+  return { texte: [`${muet ? 'Mon cerveau ne répond pas pour l’instant, alors voici' : 'Voici'} ${motivation ? 'un premier jet de ' : ''}${MODELES[id].nom}${motivation && m.c.societe ? ` pour ${m.c.societe}` : ''}, à côté.`, reste ? `${reste} Écris-les ici en une phrase et je les mets à leur place.` : 'Relis bien avant de t’en servir.', MODELES[id].relire || '', id === 'lettre' ? 'Pour l’envoyer par mail, copie le texte ou dis « écris un mail ».' : '', motivation ? 'Je ne l’envoie pas : c’est toi qui postules.' : ''].filter(Boolean).join('\n\n'), artefact, ...question(id, artefact, trous), humeur: reste ? 'question' : 'joie' };
 }
 
 const REECRIRE = /^\s*(?:tradui|raccour|r[ée][ée]cri|r[ée]sume|change|remplace|enl[èe]ve|supprime|retire|corrige|am[ée]liore|rends?|passe|mets[- ](?:le|la|les|tout)|fais[- ](?:le|la)|ajoute (?:une? )?(?:partie|section|paragraphe|phrase|titre|colonne))/i;
@@ -48,4 +48,17 @@ export async function completerPapier(texte, artefact, { rediger = null, nouvell
 /** Rapport, proposition, fiche… écrits par le cerveau : un papier aussi (Word, cases à remplir), sauf les documents techniques. */
 export const estLibre = demande => !/readme|script|code|checklist|liste de t[âa]ches|planning|feuille de route|cahier des charges|\bpost\b|page (?:web|html)|\bhtml\b/i.test(demande);
 /** Tout autre document écrit par le cerveau : ce qu'il ne sait pas, il le laisse entre crochets. */
-export const SANS_INVENTER = 'N’invente jamais un nom, une adresse, un montant, une date, un chiffre ou une expérience : ce que la demande ne dit pas, écris-le entre crochets, par exemple [nom du client]. Le titre dit ce qu’est le document.';
+export const SANS_INVENTER = 'N’invente jamais un nom, une adresse, un montant, une date, un chiffre ou une expérience : ce que la demande ne dit pas, écris-le entre crochets, par exemple [nom du client] ou [année]. Le titre dit ce qu’est le document.';
+// Un petit cerveau remplit quand même les trous avec du faux : les détails précis que tu n'as pas donnés redeviennent des cases.
+const FAUX_DETAILS = [
+  [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, 'e-mail'], [/(?:\+\d{1,3}[ .]?|\b0)\d(?:[ .-]?\d{2}){3,4}\b/g, 'téléphone'],
+  [/\b\d{1,4}(?: ?(?:bis|ter))?,? (?:rue|avenue|boulevard|place|chemin|impasse|all[ée]e|quartier)\s[^,.;\n|*)]{2,50}(?:,\s*\d{4,5}\s+[\p{L} -]{2,30})?/giu, 'adresse'],
+  [/\b\d{1,2}(?:er)?\s+(?:janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre)\s+20\d\d\b|\b\d{1,2}[/.-]\d{1,2}[/.-]20\d\d\b/giu, 'date'],
+  [/\b\d[\d \u00a0\u202f.,]*\s?(?:€|euros?\b|f\s?cfa\b|\$|dollars?\b)/giu, 'montant'],
+  [/(?:(?:M\.|Mme|Monsieur|Madame)\s+)?(?:\b(?:Jean|Jeanne|Marie|Pierre|Paul|Sophie|Lucas|Julie|John|Jane)\s+)?\b(?:Dupont|Durand|Martin|Lef[eè]vre|Doe)\b/gu, 'nom'], [/\b20\d\d\b/g, 'année'],
+];
+export function sansFaux(texte, demande, { date = new Date() } = {}) {
+  const dit = String(demande).toLowerCase().replace(/[\s\u00a0\u202f]+/g, ' '), jour = [`${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`];
+  // Les liens et les cases déjà ouvertes ne sont pas touchés.
+  return String(texte).split(/(\[[^\]\n]*\](?:\([^)\n]*\))?|https?:\/\/\S+)/).map((x, i) => (i % 2 ? x : FAUX_DETAILS.reduce((t, [re, nom]) => t.split(/(\[[^\]\n]*\])/).map((y, k) => (k % 2 ? y : y.replace(re, v => (dit.includes(v.toLowerCase().replace(/[\s\u00a0\u202f]+/g, ' ').trim()) || jour.includes(v) ? v : `[${nom}]${/\s$/.test(v) ? ' ' : ''}`)))).join(''), x))).join('');
+}
