@@ -221,11 +221,12 @@ export async function router(req, u, json, corps, brut = null) {
           if (!(n >= 1 && n <= a.versions.length)) return json(400, { erreur: 'Version introuvable.' });
           // filename : lettres simples pour les vieux logiciels ; filename* : le vrai titre avec ses accents (« Résumé été.md »).
           const ascii = A.nomFichier(a).replace(/[^\x20-\x7e]|["\\;]/g, '_'), vrai = A.nomAffiche(a);
-          const entetes = { 'Content-Type': a.type === 'html' ? 'text/plain; charset=utf-8' : 'text/markdown; charset=utf-8',
+          const word = A.enWordAussi(a) ? (await import('./ecrire/word.mjs')).enWord(a.versions[n - 1].contenu) : null;
+          const entetes = { 'Content-Type': word ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : a.type === 'html' ? 'text/plain; charset=utf-8' : 'text/markdown; charset=utf-8',
             'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(vrai).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())}`,
             'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cache-Control': 'no-store' };
           if (!brut) return json(500, { erreur: 'Téléchargement impossible.' });
-          return brut(200, entetes, a.versions[n - 1].contenu);
+          return brut(200, entetes, word || a.versions[n - 1].contenu);
         }
         // Ce que la visionneuse affiche, sans aucun identifiant de discussion (ni session, ni sessions, ni versions[].session).
         if (id && !action && m === 'GET') {
@@ -235,7 +236,7 @@ export async function router(req, u, json, corps, brut = null) {
       } catch (x) { return erreur(x); }
       if (id && action === 'enregistrer' && m === 'POST') {
         const a = A.lire(id), b = await corps(req);
-        const contenu = a.versions[(b.version ?? a.versions.length) - 1]?.contenu ?? a.versions.at(-1).contenu;
+        const ecrit = a.versions[(b.version ?? a.versions.length) - 1]?.contenu ?? a.versions.at(-1).contenu, contenu = A.enWordAussi(a) ? (await import('./ecrire/word.mjs')).enWord(ecrit) : ecrit;
         if (a.projet) { const Pj = await import('./projets.mjs'); const f = Pj.enregistrer(a.projet, A.nomFichier(a), contenu); return json(200, { chemin: f }); }
         const { join } = await import('node:path'), { homedir } = await import('node:os'), { writeFileSync, mkdirSync } = await import('node:fs'), { nomLibre } = await import('./annuler.mjs');
         const d = join(homedir(), 'Documents', 'Léo Documents'); mkdirSync(d, { recursive: true });
