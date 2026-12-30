@@ -2,6 +2,7 @@
 // une valeur dans ta phrase ou à écrire un paragraphe, mais chaque valeur est relue : si elle n'est pas dans ce que
 // tu as dit, elle n'entre pas dans le papier. Les totaux sont calculés par le code, jamais par le cerveau.
 import { aPlat } from './modeles.mjs';
+import { distance } from '../comprendre.mjs';
 
 const TROU = /\[([^\]\[\n]{2,90})\](?!\()/g;
 /** Les cases encore vides, dans l'ordre, sans doublon. */
@@ -31,7 +32,9 @@ export function lireLignes(texte) {
     const x = brut.replace(/^.*?(?<![\p{L}])(?:devis|facture)(?![\p{L}])\s*(?:(?:pour|[àa])\s+(?:(?:un|une|mon|ma|le|la)\s+client(?:e)?\s*)?(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+)?(?:\p{Lu}[\p{L}'’-]+\s*){0,3})?(?:d[’'](?:un|une)\s+(?:montant|valeur|somme)\s+)?(?:de\s+)?/u, '');
     const p = new RegExp(PRIX, 'iu').exec(x); if (!p) continue;
     const avant = x.slice(0, p.index).replace(/\s*(?:[àa]|[:=x×@]|au prix de|pour|co[ûu]te|co[ûu]tent|vaut)\s*$/iu, '').trim(), apres = x.slice(p.index + p[0].length).trim();
-    const q = new RegExp(String.raw`(?<![\p{L}\d])(\d+(?:[.,]\d+)?)\s*(${UNITE})?(?![\p{L}])\s*(?:de\s+|d[’']\s*)?(.*)$`, 'iu').exec(avant);
+    const q = new RegExp(String.raw`(?<![\p{L}\d])(\d+(?:[.,]\d+)?)\s*(${UNITE})?(?![\p{L}])\s*(de\s+|d[’']\s*)?(.*)$`, 'iu').exec(avant);
+    // « 3 pages web » : ce qui est vendu, trois fois. « 2 sacs de colle » : de la colle, en sacs.
+    if (q) { if (q[2] && !q[3] && /^(?:pages?|pi[èe]ces?|unit|sacs?)/i.test(q[2])) { q[4] = `${q[2]} ${q[4]}`.trim(); q[2] = ''; } q[3] = q[4]; }
     // « pour » devant le prix : c'est le prix du tout, pas de chaque pièce.
     const tout = /(?:pour|en tout|au total)\s*$/iu.test(x.slice(0, p.index)) || /^(?:en tout|au total)/i.test(apres);
     const qte = q && !tout ? nombre(q[1]) : 1, unite = q?.[2] || '';
@@ -39,6 +42,7 @@ export function lireLignes(texte) {
     if (tout && q) quoi = avant;
     // « … pour M. Kouassi », « pour un client » : la personne est déjà en haut du papier.
     quoi = quoi.replace(/(?:^|\s+)(?:pour|[àa])\s+(?:(?:un|une|mon|ma|le|la)\s+clients?(?:e|es)?|(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+)?\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)*)\s*$/u, '').replace(/^(?:(?:un|une|mon|ma|le|la)\s+)?clients?(?:e|es)?$/iu, '');
+    if (/^(?:le |au |un )?(?:prix|montant|total|somme|tarif|co[ûu]t)$/i.test(quoi.trim())) quoi = '';
     quoi = propre(quoi.replace(/^(?:une?\s+)(?=\p{L})/iu, '').replace(/^(?:il y a|j[’']ai|avec|ajoute[rz]?|mets?|et|pour|le|la|les|du|des|de la|de l[’'])\s+/iu, ''));
     l.push({ quoi: quoi ? quoi[0].toUpperCase() + quoi.slice(1) : unite && /^(?:jour|heure|h$|semaine|mois)/i.test(unite) ? 'Travail' : '[travail ou produit]', qte, unite, prix: nombre(p[1]), devise: devisePropre(p[2]) });
     if (l.length >= 30) break;
@@ -68,18 +72,24 @@ const CASES = [
   [/^(?:sujet|theme)$/, /^(?:ton sujet|sujet de|le sujet)/], [/^presents?$/, /^noms des presents/], [/^absents?$/, /^noms des absents/], [/^(?:destinataire)$/, /^nom du destinataire/], [/^(?:numero de contrat|numero de client|contrat)$/, /^numero de client/], [/^(?:competences?|je sais)$/, /^ce que tu sais/],
   [/^debut$/, /^date de debut/], [/^(?:fin|livraison)$/, /^date de (?:livraison|fin)/], [/^taxe|tva$/, /^taux de la taxe/], [/^paiement$/, /^(?:virement|moyen de paiement|acompte)/],
 ];
+const CLES = ['client', 'cliente', 'adresse', 'telephone', 'locataire', 'bailleur', 'loyer', 'caution', 'garantie', 'montant', 'entreprise', 'metier', 'poste', 'sujet', 'charges', 'duree'];
 const caseDe = (cle, trous) => {
   const k = aPlat(cle).replace(/^(?:c est|et|avec) /, ''); if (!k || k.length > 60) return null;
   return trous.find(t => aPlat(t) === k) || trous.find(t => { const n = aPlat(t); return CASES.some(([a, b]) => a.test(k) && b.test(n)); })
     || (k.length > 3 ? trous.find(t => new RegExp(String.raw`^(?:ton |ta |tes |nom du |nom de |date de |montant du |montant des |le |la )?${k.replace(/[^\p{L}\p{N} ]/gu, '')}(?: |,|$)`, 'u').test(aPlat(t))) : null) || null;
 };
 /** Ce que ta phrase dit clairement : « client : Awa, loyer : 300 € », « je m'appelle… », un e-mail, un numéro. */
-export function lireCases(texte, trous) {
+const DIT = Symbol('la phrase commence par une case');
+export const commenceParCase = (texte, trous) => lireCases(texte, trous, { seulementCles: true })[DIT] === 0;
+export function lireCases(texte, trous, { seulementCles = false } = {}) {
   const v = {}, poser = (t, x) => { x = propre(x); if (t && x && !v[t]) v[t] = x; };
-  const T = String(texte).slice(0, COURT).replace(/https?:\/\/\S+/g, ' ');
+  // « clinet : Awa » : le nom de la case peut être mal écrit, jamais la valeur.
+  const T = String(texte).slice(0, COURT).replace(/https?:\/\/\S+/g, ' ').replace(/(?<![\p{L}])\p{L}{4,14}(?=\s*[:=]|\s+(?:est|s[’' ]appelle)\s)/gu, m => { const n = aPlat(m); return CLES.includes(n) ? m : CLES.find(k => k[0] === n[0] && distance(k, n) <= (n.length >= 6 ? 2 : 1)) || m; });
   // « clé : valeur », la valeur va jusqu'à la clé suivante.
   const cles = [...T.matchAll(/(?:^|[,;\n.]|\s(?:et|puis)\s)\s*([\p{L}][\p{L}’' -]{0,40}?)\s*(?::|=)\s*/gu)].map(m => ({ i: m.index, fin: m.index + m[0].length, t: caseDe(m[1], trous) }));
-  cles.forEach((k, i) => { if (k.t) poser(k.t, T.slice(k.fin, cles[i + 1]?.i ?? T.length).split(/\n|;|,\s*(?=(?:mon|ma|mes|le|la|je|j[’' ]|et|loyer|caution|charges|e-?mail|t[ée]l|client|dur[ée]e|date|somme)(?![\p{L}]))/iu)[0]); });
+  cles.forEach((k, i) => { if (k.t) poser(k.t, T.slice(k.fin, cles[i + 1]?.i ?? T.length).split(/\n|;|,\s*(?=(?:mon|ma|mes|le|la|je|j[’' ]|et|loyer|caution|charges|e-?mail|t[ée]l|client|dur[ée]e|date|somme)(?![\p{L}])|[^,;\n]*\d\s*(?:€|euros?|f\s?cfa|francs?|\$|dollars?)(?![\p{L}]))/iu)[0]);
+  if (cles[0]?.t) Object.defineProperty(v, DIT, { value: cles[0].i }); // caché : ce n'est pas une case
+  if (seulementCles) return v; });
   const dit = (re, nom) => { const m = re.exec(T); if (m) poser(caseDe(nom, trous), m[1]); };
   const N = String.raw`(\p{L}[\p{L}'’-]+(?:\s+(?!et\b|je\b|mon\b|ma\b|mes\b|j[’']|à\b|avec\b)\p{L}[\p{L}'’-]+){0,3})`;
   dit(new RegExp(String.raw`(?:je m[’' ]\s*appelle|mon nom(?:,)?\s+(?:est|c[’' ]est)|au nom de)\s+${N}`, 'iu'), 'nom');

@@ -28,7 +28,7 @@ export function nomDit(t) {
 const LIEUX = {
   mairie: 'la mairie', prefecture: 'la préfecture', ambassade: 'l’ambassade', consulat: 'le consulat', banque: 'la banque', assurance: 'l’assurance', ecole: 'l’école', college: 'le collège', lycee: 'le lycée',
   universite: 'l’université', caf: 'la CAF', impots: 'le service des impôts', tribunal: 'le tribunal', syndic: 'le syndic', police: 'la police', hopital: 'l’hôpital',
-  proprietaire: '[nom de ton propriétaire]', bailleur: '[nom de ton bailleur]', locataire: '[nom de ton locataire]', patron: '[nom de ton employeur]', employeur: '[nom de ton employeur]', directeur: 'la direction', directrice: 'la direction', voisin: '[nom de ton voisin]', operateur: '[nom de ton opérateur]', fournisseur: '[nom de ton fournisseur]',
+  proprietaire: '[nom de ton propriétaire]', proprio: '[nom de ton propriétaire]', bailleur: '[nom de ton bailleur]', locataire: '[nom de ton locataire]', patron: '[nom de ton employeur]', employeur: '[nom de ton employeur]', directeur: 'la direction', directrice: 'la direction', voisin: '[nom de ton voisin]', operateur: '[nom de ton opérateur]', fournisseur: '[nom de ton fournisseur]',
 };
 export function destinataire(brut) {
   const n = aPlat(brut), cle = Object.keys(LIEUX).find(k => new RegExp(String.raw`\b(?:a|au|aux|pour|chez)\s+(?:la |le |l |les |mon |ma |notre |un |une |ce |cette |service (?:des |de la )?)?(?:futur |ancien |nouveau )?${k}s?\b`).test(n));
@@ -102,7 +102,12 @@ export const MODELES = {
     faire: c => `# ${ou(c.p.nom, 'ton nom')}\n\n**${maj(c.metier || c.p.role || c.p.metiers?.[0]) || '[le métier que tu vises]'}**\n\n${ou(c.p.ville, 'ta ville')} · [ton téléphone] · [ton e-mail]\n\n## En bref\n${c.p.resume || '[qui tu es et ce que tu sais faire, en deux phrases]'}\n\n## Expériences\n${c.p.experience ? `${c.p.experience}\n\n` : ''}**[ton dernier emploi]**, [entreprise et ville], [dates]\n- [ce que tu faisais]\n- [une réussite dans ce travail]\n\n## Formation\n**[ton diplôme ou ta formation]**, [école et ville], [année]\n\n## Compétences\n${liste(c.p.competences, ['ce que tu sais bien faire', 'un outil ou une machine que tu maîtrises'])}\n\n## Langues\n${liste(c.p.langues, ['tes langues et ton niveau'])}\n\n## Centres d’intérêt\n[ce que tu aimes faire]\n` },
   procuration: { nom: 'ta procuration', titre: 'Procuration', re: /^(?:lettre de |courrier de )?procuration\b/, relire: 'Joins une copie de vos deux pièces d’identité si on te la demande.',
     faire: c => `# Procuration\n\nJe soussigné(e) ${ou(c.p.nom, 'ton nom')}, né(e) le [ta date de naissance] à [ton lieu de naissance], demeurant à [ton adresse],\n\ndonne pouvoir à ${ou(c.nom, 'nom de la personne de confiance')}, né(e) le [sa date de naissance], demeurant à [son adresse],\n\npour faire en mon nom : ${/^(?:retirer|r[ée]cup[ée]rer|signer|voter|chercher|prendre|faire|payer)/i.test(c.objet || '') ? c.objet : '[ce que la personne peut faire pour toi]'}.\n\nCette procuration est valable jusqu’au [date de fin].\n\nFait à ${ou(c.p.ville, 'ville')}, le [date de signature].\n\n| Ma signature | Signature de la personne de confiance |\n|---|---|\n| [ta signature] | [sa signature] |\n` },
-  attestation: { nom: 'ton attestation', titre: 'Attestation', re: /^(?:attestation(?! (?:de|du|d|des|caf|pole)\b(?! ?h[eo]))|declaration sur l honneur)/, relire: 'Tu la signes seulement si tout est vrai.',
+  'attestation-travail': { nom: 'ton attestation de travail', titre: 'Attestation de travail', re: /^(?:attestation|certificat) (?:de |d )?(?:travail|emploi)\b/, relire: 'C’est l’employeur qui la signe, et seulement si tout est vrai.', exemple: 'employé : Awa Diop, poste : vendeuse, entreprise : Boutique Soleil',
+    faire: c => `# Attestation de travail\n\nJe soussigné(e) ${ou(c.p.nom, 'nom de l’employeur')}, [fonction de l’employeur] de l’entreprise ${c.societe || '[nom de l’entreprise]'}, située à [adresse de l’entreprise],\n\natteste que ${ou(c.nom && c.nom !== c.societe ? c.nom : '', 'nom de l’employé')}, né(e) le [date de naissance de l’employé], travaille dans notre entreprise depuis le [date d’embauche], au poste de [intitulé du poste], en contrat [type de contrat].\n\nCette attestation est faite à la demande de l’employé, pour servir ce que de droit.\n\nFait à ${ou(c.p.ville, 'ville')}, le [date de signature].\n\n[signature et tampon de l’employeur]\n` },
+  'demande-papier': { nom: 'une lettre pour demander ton attestation', titre: 'Demande d’attestation', re: /^demande d(?:e |')?(?:attestation|certificat)\b/,
+    faire: c => { const q = /\b(travail|emploi|salaire|stage|scolarite|formation|presence)\b/.exec(c.n)?.[1], quoi = `attestation${q ? ` de ${q.replace('scolarite', 'scolarité').replace('presence', 'présence')}` : ' [de quoi]'}`;
+      return lettre('Demande d’attestation', `demande d’${quoi}`, `Je vous demande de m’envoyer une ${quoi}, au nom de ${ou(c.p.nom, 'ton nom')}.\n\nElle doit indiquer : [les dates et les détails à mettre dessus].\n\nJ’en ai besoin avant le [date limite].`)({ ...c, dest: c.dest || (/scol/.test(q) ? '[nom de ton école]' : '[nom de ton employeur]') }); } },
+  attestation: { nom: 'ton attestation', titre: 'Attestation', re: /^(?:attestation(?! (?:de|du|d|des|caf|pole)\b(?! ?(?:h[eo]|stage|formation|presence)))|declaration sur l honneur)/, relire: 'Tu la signes seulement si tout est vrai.',
     faire: c => (/\bhe\w*g\w*m/.test(c.n) ? `# Attestation d’hébergement\n\nJe soussigné(e) ${ou(c.p.nom, 'ton nom')}, né(e) le [ta date de naissance] à [ton lieu de naissance], demeurant à [ton adresse],\n\natteste héberger chez moi ${ou(c.nom, 'nom de la personne hébergée')}, né(e) le [sa date de naissance], depuis le [date d’arrivée].\n` : `# Attestation sur l’honneur\n\nJe soussigné(e) ${ou(c.p.nom, 'ton nom')}, né(e) le [ta date de naissance] à [ton lieu de naissance], demeurant à [ton adresse],\n\natteste sur l’honneur : [ce que tu attestes].\n`) + `\nFait à ${ou(c.p.ville, 'ville')}, le [date de signature].\n\n[signature]\n` },
   'compte-rendu': { nom: 'ton compte rendu', titre: 'Compte rendu de réunion', re: /^compte rendu(?: (?:de |d une |d )?(?:reunion|rendez vous|assemblee))?$/, exemple: 'sujet : budget, présents : Awa et Paul',
     faire: c => `# Compte rendu de réunion\n\n**Date :** [date de la réunion]  \n**Sujet :** [sujet de la réunion]  \n**Présents :** [noms des présents]  \n**Absents :** [noms des absents]\n\n## Ce qui a été dit\n1. [premier point]\n2. [deuxième point]\n\n## Ce qui a été décidé\n- [décision]\n\n## Qui fait quoi\n| Tâche | Qui | Pour quand |\n|---|---|---|\n| [tâche] | [personne] | [date] |\n\n**Prochaine réunion :** [date et lieu]\n` },
@@ -113,12 +118,12 @@ export const MODELES = {
 // ---------- Reconnaître la demande ----------
 const POLI = String.raw`(?:(?:bonjour|bonsoir|salut|coucou|hello|leo|dis leo|stp|svp|s il te plait|s il vous plait|dis|ok|alors|merci de)[ ,.:;]+)*`;
 // Une ou deux lettres de travers dans le nom du papier : « un deeivs », « mon memorie », « une facutre ».
-const PAPIERS = ['devis', 'facture', 'lettre', 'motivation', 'contrat', 'location', 'attestation', 'procuration', 'quittance', 'memoire', 'curriculum', 'resiliation', 'demission', 'reclamation'], VRAIS = new Set(['facteur', 'devise', 'devises', 'contrats', 'lettres', 'devant', 'divers', 'contre', 'locations', 'vacation', 'donation', 'mettre', 'demain']);
+const PAPIERS = ['devis', 'facture', 'lettre', 'motivation', 'contrat', 'location', 'attestation', 'procuration', 'quittance', 'memoire', 'curriculum', 'resiliation', 'demission', 'reclamation', 'certificat'], VRAIS = new Set(['facteur', 'reparation', 'reparations', 'resolution', 'devise', 'devises', 'contrats', 'lettres', 'devant', 'divers', 'contre', 'locations', 'vacation', 'donation', 'mettre', 'demain']);
 const remettre = mot => {
   if (mot.length < 4 || PAPIERS.includes(mot) || VRAIS.has(mot)) return mot;
   return PAPIERS.find(p => p[0] === mot[0] && Math.abs(p.length - mot.length) < 3 && distance(p, mot) <= (Math.min(p.length + 1, mot.length) >= 6 ? 2 : 1)) || mot;
 };
-const FAIRE = String.raw`(?:(?:(?:est ce que )?(?:peux tu|tu peux|pourrais tu|tu pourrais|pouvez vous|vous pouvez|pourriez vous)|(?:je veux|je voudrais|j aimerais|il faut) que (?:tu|vous)|aide[rz]? moi(?: a)?|je dois|je voudrais|j aimerais|je veux|il faut que je|il faut) )?(?:m |me )?(?:(?:aider a |aides a )?)(?:ecri(?:s|re|t|ve|ves|vez|ez)?|redige[rsz]?|fais|fait|faites|faire|fasse[s]?|cree[rsz]?|prepare[rsz]?|genere[rsz]?|realise[rsz]?|etabli[srt]?|etablir)(?: moi)?`;
+const FAIRE = String.raw`(?:(?:(?:est ce que )?(?:peux tu|tu peux|pourrais tu|tu pourrais|pouvez vous|vous pouvez|pourriez vous)|(?:je veux|je voudrais|j aimerais|il faut) que (?:tu|vous)|aide[rz]? moi(?: a)?|je dois|je voudrais|j aimerais|je veux|il faut que je|il faut) )?(?:m |me )?(?:(?:aider a |aides a )?)(?:(?:ecri|ekri|equri)(?:s|re|r|t|e|es|ve|ves|vez|ez)?|redi(?:ge|je|g|j)[rsz]?|f(?:ai[ste]?|et?s?|aites?|etes?|aire?|ere?|er)|fasse[s]?|cree[rsz]?|p(?:re|r|er)pp?arr?e?[rsz]?|genere[rsz]?|realise[rsz]?|etabli[srt]?|etablir)(?: ?moi|mwa| mwa| moa)?`;
 const BESOIN = String.raw`(?:j ai besoin|il me faut|il me faudrait|je veux|je voudrais|j aimerais(?: avoir)?|donnez? moi|aidez? moi (?:pour|avec))`;
 const TETE = new RegExp(String.raw`^${POLI}(?:(?:ecris|redige) un document : ${POLI})?(?:(${FAIRE})|(${BESOIN})) (?:(?:d )?(un|une|le|la|l|mon|ma|notre|du|de|d) )?(?:(?:petite?|simple|beau|belle|bonne?|vraie?|nouveau|nouvelle|joli|jolie) )?((?:modele|exemple|brouillon|canevas|trame) (?:de |d une? |d )(?:(?:un|une) )?)?`);
 // Ni un faux papier, ni un papier déjà écrit à reprendre (« à partir de ce fichier », « mets à jour »), ni LinkedIn.
@@ -130,16 +135,21 @@ export function sorteDe(brut) {
   for (let i = 0; i < Math.min(phrases.length, 4); i++) { const id = sorteDUne(phrases.slice(i).join(' ')); if (id) return id; }
   return null;
 }
+// Un prix dans la phrase : la personne écrit SON devis, elle n'en attend pas un.
+const PRIX_DIT = /\d\s*(?:€|euros?|f\s?cfa|cfa|francs?|\$|dollars?|dirhams?|dinars?)(?![\p{L}])/iu;
 function sorteDUne(brut) {
-  const n = aPlat(brut).replace(/\bl(?:tt?r?e|etr|ettr|ttre)\b/g, 'lettre');
+  // Écrit comme un SMS : « jveux un cv », « g besoin dun devis », « fé 1 letre pr la mairi ».
+  const n = aPlat(brut).replace(/\bl(?:tt?r?e|etr|ettr|ttre)\b/g, 'lettre').replace(/\bj(?:e)? ?ve(?:u|ut|ux|t)\b/g, 'je veux').replace(/\b(?:g|j ?ai|je|j ?e) be[sz](?:oin|oun|wen|win)\b/g, 'j ai besoin').replace(/\b(?:il )?m(?:e )?fau[tx]?\b/g, 'il me faut').replace(/\bd(une?)\b/g, 'd $1').replace(/\bpr\b/g, 'pour').replace(/\b(fe|fet|fai|fait|fais|faire|moi|ecris?|besoin d|veux|faut) 1 /g, '$1 un ').replace(/\bmairi\b/g, 'mairie');
   // « Je dois écrire à l'école de mon fils » : une lettre, avec son destinataire.
   if (ECRIRE_A.test(n) && !PAS.test(n)) return 'lettre';
   const m = TETE.exec(n); if (!m || PAS.test(n)) return null;
   const reste = n.slice(m[0].length).split(/[.!?] /)[0].replace(/^d(?:e )?(?= )/, '').replace(/[,. ]*\b(?:svp|stp|s il (?:te|vous) plait|merci(?: d avance)?)\b[ .]*$/, '').replace(/[ .,;:!]+$/, '');
-  const trouver = r => Object.keys(MODELES).find(k => MODELES[k].re.test(r)), id = trouver(reste.split(' ').map((x, i) => (i < 6 ? remettre(x) : x)).join(' ')) || trouver(reste);
+  const trouver = r => Object.keys(MODELES).find(k => MODELES[k].re.test(r)), corrige = reste.split(' ').map((x, i) => (i < 6 ? remettre(x) : x)).join(' '), id = trouver(corrige) || trouver(reste);
+  // « Il me faut une attestation de travail » : elle se demande à l'employeur ou à l'école.
+  if (m[2] && !m[4] && /^(?:attestations?|certificats?) d(?:e |')?(?:mon |ma )?(?:travail|emploi|salaire|stage|scolarite|formation|presence)\b/.test(corrige)) return 'demande-papier';
   if (!id) return null;
   // « J'ai besoin d'un devis pour refaire mon toit » : cette personne veut RECEVOIR un devis, pas en écrire un.
-  if (['devis', 'facture'].includes(id) && m[2] && !m[4] && !/\bclients?\b/.test(reste)) return id === 'devis' && / pour (?!m|mme|monsieur|madame)\p{L}/u.test(reste) ? 'demande-devis' : null;
+  if (['devis', 'facture'].includes(id) && m[2] && !m[4] && !/\bclients?\b/.test(reste) && !PRIX_DIT.test(brut)) return id === 'devis' && / pour (?!m|mme|monsieur|madame)\p{L}/u.test(reste) ? 'demande-devis' : null;
   return id;
 }
 
@@ -162,7 +172,7 @@ export function preparerModele(id, brut, profil = {}, { date = new Date() } = {}
   if (/\d/.test(objet) && MODELES[id].lignes) objet = '';
   if (objet && crie(objet)) objet = objet.toLowerCase();
   const quoi = /(?:mon|ma|mes|l[’'])\s*(?:abonnement|contrat|assurance|forfait|bail|mutuelle)(?:\s+(?:(?:[àa]|de|du|d[’']|chez)\s*(?:la\s+|le\s+)?)?[\p{L}\d]+){0,3}/iu.exec(t)?.[0]?.replace(/\s+(?:svp|stp|pour|et|merci|s)$/i, '') || '';
-  const c = { n, p: autre ? {} : profil, nom, societe, dest: destinataire(t), bien: bienDit(t), objet, metier, quoi: quoi && quoi.toLowerCase() === quoi ? quoi : quoi && (crie(t) ? quoi.toLowerCase() : quoi), date: jour(date) };
+  const c = { n, p: autre ? {} : profil, nom, societe, dest: destinataire(t), bien: bienDit(t), objet, metier, quoi: !quoi && /resili/.test(id) && /^(?:mon|ma|mes|la|le|l[’'])/iu.test(objet) ? `mon contrat (${objet.replace(/^(?:mon|ma|mes|la|le)\s+|^l[’']/iu, '')})` : quoi && quoi.toLowerCase() === quoi ? quoi : quoi && (crie(t) ? quoi.toLowerCase() : quoi), date: jour(date) };
   const titre = id === 'recu' && /quittance|loyer/.test(n) ? 'Quittance de loyer' : MODELES[id].titre;
   return { id, contenu: MODELES[id].faire(c), titre: titre + (id === 'cv' && c.p.nom ? ` de ${c.p.nom}` : id === 'lettre-motivation' && metier ? ` : ${metier}` : nom && ['devis', 'facture'].includes(id) ? ` pour ${nom}` : ''), c };
 }
