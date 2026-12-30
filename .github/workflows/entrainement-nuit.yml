@@ -86,7 +86,7 @@ jobs:
       QUOI: ${{ matrix.quoi }}
       PART: ${{ matrix.part }}
       MINUTES: ${{ inputs.minutes || (contains(github.event.head_commit.message, '[court]') && '12' || contains(github.event.head_commit.message, '[moyen]') && '32' || '90') }}
-      SEULES: ${{ matrix.quoi == 'foule' && contains(github.event.head_commit.message, '[ecrire]') && 'ecrire-document,ecrire-mail,merci' || '' }}
+      SEULES: ${{ matrix.quoi == 'foule' && contains(github.event.head_commit.message, '[ecrire]') && 'ecrire-document,papier-suite,ecrire-mail,merci' || '' }}
     steps:
       - *code
       - *node

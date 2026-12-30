@@ -141,3 +141,38 @@ test('« je dois écrire à l’école de mon fils » ouvre une lettre ; un mail
   for (const q of ['je dois écrire à l’école de mon fils', 'je dois ecrire a l ecole de mon fils stp', 'aide-moi a ecrire une ltre pour la mairie']) assert.equal(M.sorteDe(q), 'lettre', q);
   for (const q of ['je dois écrire un mail à l’école', 'je dois écrire à mon patron un message', 'je veux écrire à ma mère']) assert.equal(M.sorteDe(q), null, q);
 });
+
+test('écrit comme ça se prononce, ou comme un SMS : le papier est reconnu', () => {
+  for (const [q, id] of [['fé moi une letre de resiliation pour ma salle de sport', 'lettre-resiliation'], ['ekri moi un cv', 'cv'], ['fai mwa un devi pour un client', 'devis'], ['jveux un cv', 'cv'], ['g besoin dun contra de location', 'contrat-location'], ['prepar moi une fakture', 'facture'],
+    ['ecri 1 letre pr la mairi', 'lettre'], ['fé une procurasion', 'procuration'], ['fais moi une atestation de travail pour mon employé', 'attestation-travail'], ['fais le certificat de travail de ma nounou', 'attestation-travail'], ['fais une attestation de stage pour Awa Diop', 'attestation'],
+    ['il me faut une attestation de travail', 'demande-papier'], ['j’ai besoin d’une attestation de scolarité pour mon fils', 'demande-papier'], ['j\'ai besoin d\'un devis 3 pages web à 150 euros', 'devis']]) assert.equal(M.sorteDe(q), id, q);
+  for (const q of ['répare mon devis', 'fer à repasser', 'fé moi le compte de mes dépenses', 'fais un certificat médical', 'il me faut une attestation d’assurance', 'fais une attestation de la CAF', 'j’ai besoin d’une facture', 'j’ai besoin d’un devis']) assert.equal(M.sorteDe(q), null, q);
+  assert.match(M.preparerModele('lettre-resiliation', 'fais une lettre de résiliation pour ma salle de sport', {}).contenu, /mettre fin à mon contrat \(salle de sport\)/);
+});
+
+test('« 3 pages web à 150 euros » : des pages web, trois fois', () => {
+  const l = t => R.lireLignes(t).map(x => [x.quoi, x.qte, x.unite, x.prix]);
+  assert.deepEqual(l('3 pages web a 150 euros'), [['Pages web', 3, '', 150]]);
+  assert.deepEqual(l('4 pages à 200 euros, 2 sacs de colle à 12 €, 3 jours de pose à 90 €'), [['Pages', 4, '', 200], ['Colle', 2, 'sacs', 12], ['Pose', 3, 'jours', 90]]);
+  assert.deepEqual(l('prix : 300 €'), [['[travail ou produit]', 1, '', 300]]);
+});
+
+test('une phrase tapée dans le chat complète le papier ouvert, sans avaler le reste', async () => {
+  const lire = () => contenu({ id }), dire = async q => (await D.repondre(q)).artefact?.versions;
+  const id = (await D.repondre('fais un devis', { nouvelle: true })).artefact.id;
+  assert.equal(await dire('nom : Issa, client : Awa Diop, 4 pages à 200 euros'), 2);
+  assert.match(lire(), /\*\*De :\*\* Issa  \n/); assert.match(lire(), /\*\*Pour :\*\* Awa Diop  \n/); assert.match(lire(), /\| Pages \| 4 \| 200 € \| 800 € \|/);
+  assert.equal(await dire('Bonjour, déplacement 30 € svp'), 3); assert.match(lire(), /\*\*830 €\*\*/);
+  const avant = lire();
+  for (const q of ['merci', 'quelle heure est-il ?', 'trouve un pc à 500 euros', 'combien coûte un billet à 300 € ?', 'rappelle-moi demain à 9h : payer le loyer', 'j’ai gagné 300 €', 'paie la facture : 30 €', 'c’est trop cher']) { assert.equal(await dire(q), undefined, q); assert.equal(lire(), avant, q); }
+  assert.equal(await dire('6 heures de ménage à 15 €'), 4); // une quantité et un prix : encore pour le devis, même plus tard
+  assert.equal(await dire('adrese : 12 rue du Marché, 75010 Paris'), 5); assert.match(lire(), /12 rue du Marché, 75010 Paris/);
+  // Une autre discussion, ou un autre papier : le devis ne bouge plus.
+  const fini = lire(); await D.repondre('client : Paul', { nouvelle: true }); assert.equal(lire(), fini);
+});
+
+test('aucune phrase de l’entraînement n’est avalée par un papier ouvert', async () => {
+  const { FONCTIONS } = await import('../eval/foule/fonctions.mjs');
+  for (const id of Object.keys(M.MODELES)) { const a = { id: 'x', type: 'md', titre: '', meta: { papier: id }, versions: [{ contenu: M.preparerModele(id, 'fais un papier', {}).contenu }] };
+    for (const f of FONCTIONS) if (f.id !== 'papier-suite') for (const q of f.phrases) assert.equal(P.estPourLePapier(q, a, { justeApres: true }), false, `${id} : ${q}`); }
+});
