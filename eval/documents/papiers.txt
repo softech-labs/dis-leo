@@ -1,0 +1,480 @@
+Des papiers INVENTÉS, écrits par un autre modèle (Gemini) comme de vrais papiers : tableaux, abréviations, plusieurs montants.
+Après « >>> » : ce que la personne cherche en premier. La fiche de Léo doit le dire dans ses deux premières lignes (test/documents-essentiel.test.mjs).
+### bulletin de paie
+RÉPUBLIQUE DU BÉNIN - MIN. ÉCO. FIN. | MATRICULE: 884-902-K | AG. TRESOR C.
+PERIODE: 04/2024 | NOM: KOUASSI Marc | STATUT: AG.CONT.ETAT 2CL | INDICE: 345
+BRUT: 185.000 FCFA | RET. PENS: 14.200 FCFA | IRPP: 9.850 FCFA | CSG: 2.100 FCFA
+A PAYER AVANT LE 30 | PRIMES DIVERSES: 25.000 FCFA | RAPPEL M-1: 12.500 FCFA
+NET IMPOSABLE: 165.750 FCFA | AVANCE SPEC.: 40.000 FCFA | SAISIE-ARR.: 15.000 FCFA
+TOTAL RETENUES: 79.150 FCFA | NET A PAYER: 130.850 FCFA | VIREMENT BQUE: 130.850 FCFA
+>>> 130.850
+### bulletin de paie
+SARL BTP-TROPIC | RCCM: CI-ABJ-2021-B-11223 | ZONE IND. Yopougon
+SALARIÉ: TRAORE Awa | QUALIF: SECR. DIR. 1ERE CAT | ENTRÉE: 12/05/2022
+SAL. BASE: 145.000 FCFA | SURSALAIRE: 35.000 FCFA | IND. TRANSPORT: 25.000 FCFA
+RET. CNPS (6,3%): 11.340 FCFA | ITS: 12.800 FCFA | ACOMPTE 15/04: 30.000 FCFA
+CUMUL BRUT ANNUEL: 1.104.250 FCFA | NET A PAYER CE MOIS: 172.110 FCFA
+>>> 172.110
+### bulletin de paie
+MINISTÈRE DE L'ÉDUCATION NATIONALE - BURKINA FASO | DRMEN / LEO
+AGENT: OUEDRAOGO Paul | CAT: B1 | N° CNSS: 445892 | SIT.FAM: M (3 enf.)
+TRAITEMENT IND.: 122.450 FCFA | IND. RESIDENCE: 12.245 FCFA | IND. SUGGESTION: 7.500 FCFA
+RETENUE CARFO: 10.408 FCFA | TAXE APGT: 3.500 FCFA | COTIS. MUDER: 2.000 FCFA
+NET A PERCEVOIR: 164.487 FCFA | ARRETE LE PRESENT ETAT A LA SOMME DE 164.487 FCFA
+>>> 164.487
+### bulletin scolaire
+COLLÈGE SAINT-JEAN BOSCO - DOUALA | ANNÉE SCOLAIRE 2023-2024 | CLASSE: 4ème A2
+ÉLÈVE: MBILLA Chantal | MATRICULE: 22-A-89 | RANG: 14e / 58
+MATHS: 09,5/20 | FRANÇAIS: 12,0/20 | HIST-GÉO: 10,5/20 | ANGLAIS: 11,0/20 | SVT: 08,0/20
+TOTAL COEFFICIENTS: 32 | TOTAL POINTS: 334,0 | MOYENNE TRIMESTRIELLE: 10,44/20
+APPRÉCIATIONS DU CONSEIL: Ensemble passable. Des efforts à fournir en sciences.
+>>> 10,44/20
+### bulletin scolaire
+LYCÉE CLASSIQUE DE KANKAN - GUINÉE | TRIMESTRE 2 | 1ère D | N° D'ORDRE: 07
+NOM & PRÉNOM: CAMARA Aboubacar | DATE & LIEU NAISS: 14/05/2006 à Kankan
+MATIÈRES | NOTES /20 | COEF | TOTAL | APPRÉCIATIONS DU PROFESSEUR
+PHILOSOPHIE | 08,50 | 03 | 25,50 | Niveau insuffisant, disserte peu.
+MOYENNE GÉNÉRALE DU TRIMESTRE: 11,15 / 20 | TABLEAU D'HONNEUR: NON | AVERTISSEMENT TRAVAIL: OUI
+>>> 11,15 / 20
+### bulletin scolaire
+ÉCOLE PRIMAIRE PUBLIQUE LES FLAMBOYANTS | CM2B | VILLE: LOMÉ
+ÉLÈVE: AGBOVI Kokouvi Marc | AGE: 11 ans | MATRICULE SCOLAIRE: 2019-8874
+EXAMEN BLANC N°2 - SESSION DE MARS 2024
+DICTÉE & Q.L.: 14/20 | CALCUL: 12/20 | PROBLÈME: 08/20 | HISTOIRE: 11/20
+TOTAL GÉNÉRAL DES POINTS: 97 / 160 | MOYENNE GÉNÉRALE DE LA CLASSE: 10,25
+MOYENNE TRIMESTRIELLE DE L'ÉLÈVE: 12,12 / 20 | RANG: 05ème sur 42 élèves
+>>> 12,12 / 20
+### facture
+SOCIÉTÉ DES EAUX DU FLEUVE | AGENCE COTONOU NORD | FACTURE N°: 9948271
+REF CLIENT: 004589-B | COMPTEUR N°: 887412 | TOURNEE: T-12
+ANCIEN INDEX: 1420 m3 | NOUVEL INDEX: 1455 m3 | CONSOMMATION: 35 m3
+ABONNEMENT: 1.500 FCFA | TVA (18%): 2.115 FCFA | FAF: 450 FCFA | TAXE POLLUTION: 300 FCFA
+TOTAL FACTURE TTC: 14.515 FCFA | IMPAYÉS ANTÉRIEURS: 0 FCFA | NET À PAYER: 14.515 FCFA
+>>> 14.515
+### facture
+ÉNERGIE DU VALLON - DIRECTION DES USAGERS | Réf Contrat: 987-654-321-X
+CLIENT: DUPONT Jean-Eudes | 14 rue de la République 75001 Paris
+INDEX PRÉCÉDENT: 12450 kWh | INDEX ACTUEL: 12890 kWh | CONSO: 440 kWh
+CONSOMMATION PÉRIODE: 88,44 EUR | ACHEMINEMENT TURPE: 42,10 EUR | TAXES & CONTR. (TDCFE/CSPE): 21,50 EUR
+CTA: 3,12 EUR | TVA 20%: 31,03 EUR | REMISE COMMERCIALE: -5,00 EUR
+TOTAL FACTURE TTC: 181,19 EUR | PRELEV. AUTOMATIQUE LE 28/04/2024 | MONTANT DU PRELEVEMENT: 181,19 EUR
+>>> 181,19
+### facture
+TÉLÉCOM DU CENTRE - AGENCE YAOUNDÉ | FACTURE TÉLÉPHONIE FIXE & INTERNET
+NUMÉRO APPELANT: +237 222 45 67 89 | CODE CLIENT: CM-99214 | FACTURE N°: F2024-00894
+REPORT A NOUVEAU (SOLDE PRÉCÉDENT): 0 XAF | REMISE FIDÉLITÉ: -1.000 XAF
+TOTAL H.T.: 30.700 XAF | T.V.A. (19,25%): 5.910 XAF | TIMBRE FISCAL: 200 XAF
+NET A PAYER TTC: 36.810 XAF
+>>> 36.810
+### facture
+GARAGE MÉCANIQUE GÉNÉRALE "LE PISTON" | 45 Avenue de la Gare, 69003 Lyon
+SIRET: 412 854 789 00021 | CLIENT: VASSEUR Martine | N° DOSSIER: G-2024-991
+DÉSIGNATION DES TRAVAUX | QTE | P.U. HT | TOTAL HT
+PLAQUETTES DE FREIN AVANT | 1 | 62,50 | 62,50
+TOTAL H.T.: 360,00 EUR | T.V.A. 20%: 72,00 EUR | ACOMPTE VERSÉ: -50,00 EUR
+NET À PAYER TTC: 382,00 EUR
+>>> 382,00
+### location
+CONTRAT DE BAIL D'HABITATION - LOI N° 89-462 | 30/03/2024
+BAILLEUR: SCI LES MIMOSAS (Rep. par Gérant M. LEROY) | LOCATAIRE: BENAMOR Nadia
+DURÉE DU BAIL: 1 an renouvelable | DATE D'EFFET: 01/05/2024
+LOYER MENSUEL HC: 680,00 EUR | PROVISIONS SUR CHARGES: 75,00 EUR
+DEPOT DE GARANTIE: 1.360,00 EUR | PAYABLE TERME ÉCHU LE 5 DE CHAQUE MOIS
+CLAUSE RESOLUTOIRE: Impayé de loyer 1 mois après commandement
+MONTANT TOTAL MENSUEL EXIGIBLE À L'ENTRÉE: 2.115,00 EUR
+>>> 680,00
+### location
+CONVENTION DE LOCATION DE LOGEMENT COMMERCIAL | REPUBLIQUE DU SENEGAL
+ENTRE: La Mairie de Dakar (Propriétaire) ET: DIONE Fatou (Commerçante au Marché Sandaga)
+MONTANT DU LOYER ANNUEL: 360.000 FCFA | PAYABLE PAR MENSUALITÉ DE: 30.000 FCFA
+CAUTION DE GARANTIE (3 MOIS): 90.000 FCFA | DROITS D'ENREGISTREMENT: 15.000 FCFA
+>>> 360.000
+### location
+CONTRAT DE BAIL PROFESSIONNEL - GABON | LIBREVILLE
+LOYER MENSUEL HORS TAXES: 450.000 XAF | TVA (18%): 81.000 XAF | AIR (9,5%): 42.750 XAF
+LOYER MENSUEL TOUTES TAXES COMPRISES: 531.000 XAF
+CHARGES COMMUNES COPROPRIÉTÉ: 45.000 XAF | FONDS DE GARANTIE (CAUTION): 1.350.000 XAF
+>>> 531.000
+### convocation
+RÉPUBLIQUE FRANÇAISE - VILLE DE BORDEAUX | DIRECTION DES AFFAIRES CIVILES
+OBJET: CONVOCATION RECENSEMENT CITOYEN OBLIGATOIRE
+DESTINATAIRE:JEANJEAN Lucas | NÉ(E) LE: 14/08/2007 à Bordeaux | DOSSIER N°: 33063-R-884
+VOUS ÊTES CONVIÉ(E) À VOUS PRÉSENTER MUNI(E) DE VOTRE LIVRET DE FAMILLE ET CARTE D'IDENTITÉ:
+LIEU: Hôtel de Ville, Bureau du Service Militaire et Citoyenneté, Place Pey-Berland
+DATE DU RENDEZ-VOUS: 22/05/2024 à 10 heures 30 minutes précises
+>>> 22/05/2024 à 10 heures 30
+### convocation
+MINISTÈRE DE L'ENSEIGNEMENT SUPÉRIEUR - UNIVERSITÉ DE LOMÉ | FACULTÉ DES SCIENCES (FDS)
+CONVOCATION DU CONSEIL DE DISCIPLINE DE L'UNIVERSITÉ
+VOUS ÊTES FORMELLEMENT CONVOQUÉ(E) À COMPARAÎTRE DEVANT LA COMMISSION DE DISCIPLINE
+DATE DE LA CONVOCATION: Mercredi 15 mai 2024 | HEURE: 14h00 précises
+SALLE DES DÉLIBÉRATIONS DU DÉCANAT - BÂTIMENT ADMINISTRATIF A - 1ER ÉTAGE
+>>> 15 mai 2024
+### convocation
+CENTRE HOSPITALIER DES PALMIERS | SERVICE D'OPHTALMOLOGIE
+AVIS DE CONVOCATION MÉDICALE | DOSSIER PATIENT: CI-ABJ-1988-9921
+VOUS ÊTES ATTENDU(E) AU SERVICE DE CHIRURGICAL OPHTALMIQUE POUR VISITE PRÉ-OPÉRATOIRE.
+DATE DU RENDEZ-VOUS: 04/06/2024 | HEURE: 07H45 | PORTE: 12 (Bloc B, Rez-de-chaussée)
+VEUILLEZ VOUS PRÉSENTER À JEUN AVEC VOS DERNIERS RÉSULTATS D'ANALYSES ET VOTRE CARTE CMU.
+>>> 04/06/2024
+### convocation
+TRIBUNAL JUDICIAIRE DE LILLE | 13 Avenue du Peuple Belge, 59000 Lille
+ACTE DE CONVOCATION PAR OFFICIER DE JUSTICE (ARTICLE 551 CPP)
+NOM: MOREL Sébastien | NÉ LE: 03/11/1992 à Roubaix | DOMICILE: 45 rue de Paris, Lille
+DATE DE L'AUDIENCE: 18/06/2024 | HEURE: 09h00 | CHAMBRE: Correctionnelle - Salle 4
+VOUS DEVEZ COMPARAÎTRE PERSONNELLEMENT ET APPORTER L'ORIGINAL DE VOTRE PERMIS DE CONDUIRE.
+>>> 18/06/2024
+### compte rendu
+SYNDIC DE COPROPRIÉTÉ "LES JARDINS DE BELLEVILLE" | PROCÈS-VERBAL ASSEMBLEE GENERALE
+DATE DE LA RÉUNION: 11/04/2024 | LIEU: Hall Immeuble B | PRÉSENTS OU REPRÉSENTÉS: 18 / 24 copropriétaires
+1. APPROBATION DES COMPTES 2023: Adoptés à l'unanimité (Budget total: 45.200 €).
+2. TRAVAUX RAVALEMENT DE FAÇADE: Vote du devis de l'entreprise BATIPRO pour 85.000 €.
+POUR: 14 voix | CONTRE: 3 voix | ABSTENTION: 1 voix | DÉCISION: Travaux de ravalement approuvés.
+>>> Travaux de ravalement approuvés
+### compte rendu
+ASSOCIATION SPORTIVE ET CULTURELLE "JEUNESSE UNIE DE BAMAKO" (ASCJUB)
+COMPTE-RENDU DE LA RÉUNION ORDINAIRE DU BUREAU EXÉCUTIF DU 05/03/2024
+1. LE TRÉSORIER SIGNALE UN SOLDE ACTUEL DE LA CAISSE DE 345.000 FCFA.
+3. IL EST DÉCIDÉ DE LANCER UNE COTISATION SPÉCIALE DE 2.000 FCFA PAR MEMBRE POUR LES MAILLOTS.
+4. PROCHAINE RÉUNION PRÉVUE LE 02/04/2024 AU SIÈGE DE L'ASSOCIATION À 16H.
+>>> 2.000
+### compte rendu
+ÉCOLE ÉLÉMENTAIRE VICTOR HUGO - LYON | COMPTE RENDU DU CONSEIL D'ÉCOLE N° 2
+3. RYTHMES SCOLAIRES ET CANTINE: Vote du nouveau règlement intérieur de la cantine scolaire.
+POUR LE NOUVEAU RÈGLEMENT: 9 voix | CONTRE: 2 voix | ABSTENTION: 0
+DÉCISION DU CONSEIL: Adoption du nouveau règlement de la cantine applicable dès le 2 avril.
+>>> Adoption du nouveau règlement
+### analyses
+LABORATOIRE D'ANALYSES MÉDICALES BIO-TEST | ABIDJAN - PLATEAU | DOSSIER N°: 88741-X
+EXAMEN HÉMATOLOGIE | RÉSULTAT | UNITÉS | VALEURS DE RÉFÉRENCE (NORMES)
+GLOBULES BLANCS (WBC) | 7,5 | G/L | 4,0 - 10,0
+HÉMOGLOBINE | 14,2 | g/dL | 13,0 - 17,5
+PLAQUETTES | 250 | G/L | 150 - 450
+BIOCHIMIE SANGUINE: GLYCÉMIE À JEUN | 1,45 | g/L | (NORMALE: 0,70 - 1,10)
+TRANSAMINASES SGPT (ALAT) | 68 | UI/L | (NORMALE: Inférieur à 45)
+CONCLUSION BIOLOGIQUE: Glycémie à jeun élevée et cytolyse hépatique modérée.
+>>> GLYCÉMIE
+### analyses
+CENTRE DE BIOLOGIE MÉDICALE DU BAOBAB | BULLETIN DE BIOCHIMIE
+CHOLESTÉROL TOTAL | 2,10 g/L | (NORMALE: 1,50 - 2,20)
+TRIGLYCÉRIDES | 1,85 g/L | (VALEUR NORMALE: 0,50 - 1,50) - ANORMAL
+CHOLESTÉROL HDL | 0,55 g/L | (NORMALE: > 0,40)
+CHOLESTÉROL LDL | 1,18 g/L | (NORMALE: < 1,60)
+HÉMOGLOBINE GLYQUÉE (HbA1c) | 5,6 % | (NORMALE: 4,0 - 6,0)
+>>> TRIGLYCÉRIDES
+### analyses
+LABORATOIRE CENTRAL DE L'HÔPITAL DES PINS | SEROLOGIE VIRALE
+VIH 1 et VIH 2 (Antigènes + Anticorps) | NÉGATIF | Absence d'infection détectée
+SEROLOGIE RUBÉOLE (IgG) | 145 UI/mL | Positif (Présence d'anticorps protecteurs)
+TSH (Hormone thyréotrope) | 6,85 mUI/L | (NORMALE LABORATOIRE: 0,27 - 4,20) - ÉLEVÉ
+>>> TSH
+### relevé
+BANQUE DU LAGON | RELEVÉ DE COMPTE COURANT N° 440291
+SOLDE PRÉCÉDENT AU 01/03/2024: + 145.200 FCFA
+05/03/2024 | VIREMENT SALAIRE ENTREPRISE DU MARCHÉ | + 250.000 FCFA
+TOTAL MOUVEMENTS DÉBIT: - 117.500 FCFA | TOTAL MOUVEMENTS CRÉDIT: + 250.000 FCFA
+NOUVEAU SOLDE CRÉDITEUR AU 31/03/2024: + 277.700 FCFA
+>>> 277.700
+### relevé
+BANQUE DU MOULIN | AGENCE DU PORT | COMPTE DÉPÔT PARTICULIER
+RELEVÉ N° 2024-04 | CLIENT: LEROY Marie | N° COMPTE: 30003 01234 56789012345 68
+SOLDE AU 01/04/2024: 1.240,50 EUR (Créditeur)
+03/04/2024 | PRÉLÈVEMENT ASSURANCE HABITATION DU MOULIN | - 34,20 EUR
+28/04/2024 | VIREMENT LOYER PROPRIÉTAIRE | - 750,00 EUR
+SOLDE ARRÊTÉ AU 30/04/2024: 515,36 EUR
+>>> 515,36
+### relevé
+BANQUE DES COLLINES | CAMEROUN
+RELEVÉ BANCAIRE DU 01/03/2024 AU 31/03/2024 | COMPTE ÉPARGNE N°: 001245879-20
+SOLDE AU 01/03/2024: 850.000 XAF
+04/03/2024 | VERSEMENT ESPÈCES GUICHET | + 200.000 XAF
+TOTAL DÉBITS DU MOIS: - 481.500 XAF | TOTAL CRÉDITS DU MOIS: + 212.450 XAF
+NOUVEAU SOLDE FINAL: 580.950 XAF
+>>> 580.950
+### bulletin de paie
+SARL BTP Cameroun - Paie de Novembre 2023
+Employé : Jean-Paul Fotso (Matricule 442)
+Brut imposable : 350 000 XAF
+Déductions fiscales (IRPP) : 25 000 XAF du 12/11
+Net à payer avant saisie : 320 500 XAF
+Veuillez réclamer toute erreur avant le 30/11.
+>>> 320 500
+### bulletin de paie
+S.A. Dakar Logistique (Sénégal)
+Agent : Fatou Diop
+Salaire de base : 180 000 CFA
+Avance sur salaire du 05/02 : 30 000 CFA
+Net perçu ce mois : 165 400 CFA
+Archivé le 28/02/2024 sous la réf 889-B.
+>>> 165 400
+### bulletin scolaire
+Collège Saint-Exupéry (France)
+Trimestre 2 - Classe de 4ème B
+Élève : Lucas Martin
+Absences injustifiées le 14/01 : 3 heures
+Moyenne générale de l'élève : 14,2 / 20
+Appréciation : Bon trimestre, continue ainsi.
+>>> 14,2 / 20
+### bulletin scolaire
+École Primaire Les P’tits Gones (Belgique)
+Année 2023-2024 - 5ème primaire
+Élève : Zoé Vandersteen
+Évaluation du 12/10 : 8/10 en mathématiques
+Moyenne générale : 78,5%
+>>> 78,5%
+### bulletin scolaire
+Lycée bilingue de Yaoundé (Cameroun)
+Séquence N°3 - Terminales A
+Élève : Amina Bello
+Moyenne de la classe au 15/02 : 11,20
+Moyenne générale : 13,85 sur 20
+>>> 13,85 sur 20
+### devis
+Garage Méca-Express (France)
+Devis N°DEV-2023-891
+Client : Pierre Durand
+Intervention du 10/11/2023 sur véhicule Peugeot 308
+Montant HT : 450,00 EUR
+Somme à payer : 540,00 EUR TTC
+>>> 540,00
+### facture
+Électroménager Dakar SARL (Sénégal)
+Facture N°FA-992 du 04/04/2024
+Client : M. Ndiaye
+Acompte versé le 01/04 : 25 000 FCFA
+Prix unitaire du réfrigérateur : 150 000 FCFA
+Somme à régler : 175 000 FCFA
+>>> 175 000
+### facture
+Boutique Chez Tonton (Cameroun)
+Facture provisoire du 14 mai 2023
+Acheteur : Colette Mbia
+Article 1 : 12 000 XAF
+Article 2 : 8 000 XAF
+Montant total à payer : 20 000 XAF
+>>> 20 000
+### location
+Bail d'habitation - Ville de Bruxelles (Belgique)
+Propriétaire : Immobilier Belge SA
+Locataire : Thomas Leroy
+Date de signature : 01/06/2023
+Caution versée le 15/05 : 1 600,00 EUR
+Loyer mensuel : 800,00 EUR
+>>> 800,00
+### location
+Contrat de location meublée (France)
+Bailleur : SCI Les Oliviers
+Locataire : Sarah Benali
+Dépôt de garantie exigé : 1 200 EUR
+Loyer mensuel : 650 EUR charges comprises
+>>> 650 EUR
+### location
+Convention de bail commercial (Canada)
+Locataire : Café des Artistes Inc.
+Période initiale : du 01/01/2024 au 31/12/2025
+Pénalité de retard : 150,00 $
+Loyer mensuel : 2 200,00 $CAD
+>>> 2 200,00
+### convocation
+Préfecture du Rhône (France)
+Service des Étrangers
+Convocation du 12/03/2024 à 14h00
+Date du rendez-vous : 25/03/2024 à 09h30
+Se munir de l'exemplaire original du récépissé.
+>>> 25/03/2024 à 09h30
+### convocation
+Cabinet Médical du Dr Kuate (Cameroun)
+Patient : Paul Mbarga
+Date d'appel : 10/11/2023
+Heure limite d'arrivée : 13h45
+Date du rendez-vous : 18/11/2023 à 14h00
+>>> 18/11/2023 à 14h00
+### convocation
+Centre Hospitalier Universitaire de Liège (Belgique)
+Service de Cardiologie
+Courrier expédié le 04/01/2024
+Heure du contrôle : 11h15
+Date du rendez-vous : 22/01/2024 à 10h00
+>>> 22/01/2024 à 10h00
+### relevé
+Banque de la Dune (France)
+Relevé au 30/11/2023
+Titulaire : Claire Moreau
+Opération CB du 28/11 : -45,00 EUR
+Dernier solde : +1 450,20 EUR
+>>> 1 450,20
+### relevé
+Banque du Baobab Sénégal
+Compte Courant N°4482910
+Relevé arrêté au 31/01/2024
+Client : Ibrahima Diallo
+Frais de tenue de compte du 15/01 : 2 500 CFA
+Dernier solde : -14 500 CFA
+>>> -14 500
+### relevé
+Banque du Mont Cameroun
+Relevé de compte Épargne du 28/02/2024
+Titulaire : Marthe Eyoum
+Dépôt du 10/02 : 150 000 XAF
+Dernier solde : 450 800 XAF
+>>> 450 800
+### bulletin de paie
+SARL Boulangerie Durand | 14 rue de la Gare 75012 Paris
+Période : du 01/03/2024 au 31/03/2024
+Salarié : Marc Vasseur | Poste : Boulanger
+Brut : 2350,00 € | Cotisations : 512,30 € | CSG/CRDS : 120,15 €
+Net à payer avant impôt : 1867,55 €
+Prélèvement source : 142,00 €
+Net payé le 31/03/2024 : 1725,55 €
+>>> 1725,55
+### bulletin de paie
+SAS Tech Solutions | 88 avenue des Champs 69002 Lyon
+Bulletin de paie de Sophie Marchand - Mois de mai 2024
+Matricule : 4412 | Coefficient : 300 | Entrée : 01/09/2021
+Salaire de base : 2800,00 €
+Charges salariales : 635,40 €
+Montant imposable : 2494,60 €
+Net à payer : 2164,60 euros
+>>> 2164,60
+### bulletin de paie
+Association Le Petit Chêne | 3 impasse Verte 33000 Bordeaux
+Paie de Madame Fatima Benali - Avril 2024
+Temps partiel 28h/semaine | Brut mensuel : 1650,00 €
+Cotisations salariales : 374,20 €
+Net social : 1320,80 €
+Net payé : 1275,80 EUR
+>>> 1275,80
+### bulletin scolaire
+Collège Jean Jaurès - Trimestre 2 - Classe de 4ème B
+Élève : Lucas Leroy
+Français : 11,5 | Maths : 08,0 | Histoire : 12,5 | Anglais : 14,0
+Absences : 4 demi-journées | Retards : 2
+Moyenne générale : 11,4 / 20
+>>> 11,4 / 20
+### bulletin scolaire
+Lycée Marie Curie - Semestre 1 - Terminale S
+Élève : Chloé Gauthier
+Maths : 15,5 | Physique : 16,0 | Philosophie : 13,5
+Mentions aux épreuves blanches : Très Bien.
+Moyenne du semestre : 15,35 sur 20
+>>> 15,35 sur 20
+### bulletin scolaire
+École élémentaire Les Tilleuls - CM2
+Élève : Thomas Moreau
+Français : lecture 8/10, orthographe 7/10, expression 7,5/10
+Moyenne trimestrielle : 14,2 / 20
+>>> 14,2 / 20
+### facture
+Garage Auto Plus | 12 boulevard Victor Hugo 44000 Nantes
+Facture n° F2024-891 du 14/05/2024
+Client : Julien Bernard
+Total HT : 303,50 € | TVA 20% : 60,70 €
+Remise client fidèle : -10,00 €
+Total à régler TTC : 354,20 €
+>>> 354,20
+### facture
+Électroménager Direct | 5 rue de la République 13001 Marseille
+Facture numéro 99834
+Doit : Madame Claire Dupont
+1 Réfrigérateur combi : 499,00 €
+Sous-total : 623,00 €
+Acompte versé le 02/04/2024 : 150,00 €
+Net à payer : 473,00 €
+>>> 473,00
+### facture
+Plomberie Moderne SARL | 77 rue du Rhône 69003 Lyon
+Facture n° 2024-512
+Client : Monsieur et Madame Morel
+Déplacement : 40,00 € | Pièces (groupe de sécurité) : 65,00 €
+Total HT : 215,00 €
+Montant total TTC : 236,50 €
+>>> 236,50
+### location
+Contrat de location meublée
+Bailleurs : M. et Mme Lefèvre | Locataire : Arthur Petit
+Loyer mensuel hors charges : 720,00 €
+Provisions pour charges : 50,00 €
+Dépôt de garantie : 1440,00 €
+>>> 720,00
+### location
+Bail d'habitation vide
+Propriétaire : SCI Immobilière Vauban | Locataire : Sarah Hantz
+Loyer de base : 850,00 €
+Charges récupérables : 80,00 €
+Dépôt de garantie : 850,00 €
+Somme totale due chaque mois : 930,00 €
+>>> 850,00
+### location
+Location saisonnière / Bail mobilité
+Donneur d'ordre : Agence Côte d'Azur | Preneur : Karim Belkacem
+Période : du 01/07/2024 au 31/08/2024
+Loyer mensuel : 1500,00 €
+Frais de ménage de sortie : 120,00 €
+Somme totale à verser pour la durée du séjour : 3120,00 €
+>>> 1500,00
+### rendez-vous
+Cabinet du Docteur Hélène Martin, pédiatre
+14 impasse des Lilas 31000 Toulouse
+Chère Madame, nous vous attendons pour la visite des 2 ans de votre fils Leo.
+Le rendez-vous est fixé au mardi 11 juin 2024 à 14 heures 30.
+Veuillez apporter son carnet de santé et sa carte vitale mise à jour.
+>>> mardi 11 juin 2024 à 14 heures 30
+### rendez-vous
+Collège Saint-Exupéry
+Service de la vie scolaire
+Monsieur, Madame, nous vous convions à un entretien individuel concernant votre fille Emma.
+Cette rencontre aura lieu le jeudi 23 mai 2024 à 17h15 en salle 12.
+Merci de bien vouloir confirmer votre présence par retour de carnet.
+>>> jeudi 23 mai 2024 à 17h15
+### rendez-vous
+Banque Régionale de l'Ouest
+Monsieur Julien Mercier,
+Suite à votre demande de prêt immobilier, votre conseiller vous reçoit le vendredi 7 juin 2024 à 10h00.
+Veuillez vous munir de vos trois derniers bulletins de salaire et avis d'imposition.
+Le rendez-vous se déroulera au bureau numéro 4.
+>>> vendredi 7 juin 2024 à 10h00
+### compte rendu
+Comité de Direction - Projet Alpha
+Date : 10/05/2024 | Présents : 6 personnes
+Sujet : Validation du budget marketing Q3
+Il a été convenu que le budget total est validé à hauteur de 45k euros.
+Prochaine réunion prévue le 15 juin.
+>>> validé à hauteur de 45k euros
+### compte rendu
+Réunion CSE Extraordinaire
+Date : 04/05/2024
+Ordre du jour : Organisation du temps de travail estival.
+Vote à bulletin secret : 4 pour, 3 contre, 1 abstention.
+La proposition d'aménagement des horaires d'été est adoptée.
+Diffusion du compte-rendu aux salariés le 10 mai.
+>>> La proposition d'aménagement des horaires d'été est adoptée
+### compte rendu
+Réunion de chantier - Résidence Les Jardins
+Date du point : 12/05/2024
+Participants : Maître d'œuvre, Entreprise Gros Œuvre, Architecte
+Retard constaté de deux semaines sur le coulage de la dalle du bâtiment B.
+Le report de la date de livraison au 15 novembre 2024 est acté.
+>>> Le report de la date de livraison au 15 novembre 2024 est acté
+### relevé
+Banque des Embruns
+Relevé de compte n° 45 du 30/04/2024
+Titulaire : Monsieur Paul Garnier
+Solde précédent au 31/03/2024 : +1450,20 €
+Opérations : CB Boulangerie -4,50 € | Virement Salaire +2100,00 €
+Solde créditeur au 30/04/2024 : +3362,70 €
+>>> 3362,70
+### relevé
+Banque du Canal - Agence du Théâtre
+Relevé au 31/03/2024
+Nom : Élodie Duval
+- 02/03 Virement Loyer : -850,00 €
+Total des débits : 1028,89 € | Total des crédits : 45,50 €
+Nouveau solde au 31/03/2024 : 1245,60 EUR
+>>> 1245,60
+### relevé
+Caisse du Village - Relevé du 15/05/2024
+Compte Joint de M. et Mme Leroy
+01/05 Retrait DAB : -50,00 €
+12/05 Virement épargne : -200,00 €
+Solde final de ce relevé : 892,45 €
+>>> 892,45
