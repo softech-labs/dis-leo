@@ -120,6 +120,7 @@ test('petit programme raté : un code recopié n’est pas une correction, Léo 
 test('Léo compte à la place du cerveau : longueurs d’exemple, chiffres d’un test, nom et entrées de la fonction', () => {
   assert.match(C.exemplesComptes('un numéro de 9 chiffres'), /123456789 a exactement 9 chiffres ; 12345678 en a 8, trop court ; 1234567890 en a 10, trop long\.$/); assert.match(C.exemplesComptes('9 chiffres, il commence par 6 ou par 2, et +237 devant aussi'), /612345678 a exactement 9 .* ; 912345678 commence mal ; \+237 612345678 a 9 chiffres après \+237/); assert.match(C.exemplesComptes('un code de 5 lettres'), /abcde a exactement 5 lettres/); assert.equal(C.exemplesComptes('trois idées'), '');
   assert.match(C.compterPourLui("v('6 123 456 789'); v('+237 612345678'); test('refuse 3', f)"), /^\nCompté par Léo : '6 123 456 789' a 10 chiffres ; '\+237 612345678' a 12 chiffres, 9 sans \+237\.$/); assert.equal(C.compterPourLui("v('Awa')"), '');
+  assert.equal(C.lignesRatees('(file:///./a.test.js:2:10)', [['a.test.js', { apres: "test('x', () => {\n  assert.equal(v('+237 6'), true);\n});" }]]), "\nCe qui rate : assert.equal(v('+237 6'), true);");
   assert.equal(C.signature('écris une fonction total(prix, quantite)', 'js'), 'export function total(prix, quantite) {\n  // '); assert.equal(C.signature('fonction python total(x)', 'python'), 'def total(x):\n    # '); assert.equal(C.signature('un script (petit) qui trie', 'js'), '');
 });
 
