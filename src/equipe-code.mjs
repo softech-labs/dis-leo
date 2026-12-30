@@ -57,8 +57,13 @@ const cloture = (code, f) => { const b = '`'.repeat(Math.max(3, ...[...code.matc
 const nuDe = t => String(t).replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$|^\s*#.*$/gm, '').replace(/\bexport\s+(?:default\s+)?/g, '').replace(/\s+/g, '');
 // Un petit cerveau ne sait pas compter les chiffres d'un exemple ; Léo, si. « '6 123 456 789' : 10 chiffres » lui montre que c'est l'exemple qui est faux.
 export const compterPourLui = test => { const l = [...new Set([...String(test).matchAll(/(['"`])((?:(?!\1)[^\\\n]){5,40})\1/g)].map(m => m[2]).filter(x => (x.match(/\d/g) || []).length >= 4 && !/[/\\]/.test(x)))].slice(0, 5); return l.length ? `\nCompté par Léo : ${l.map(x => { const n = x.match(/\d/g).length, p = /^\+(\d{1,3})(?=\s)/.exec(x)?.[1]; return `'${x}' a ${n} chiffres${p ? `, ${n - p.length} sans +${p}` : ''}`; }).join(' ; ')}.` : ''; };
-// « 9 chiffres » dans ta demande : des exemples de la bonne longueur, comptés par Léo, pour des tests qui ne se trompent pas eux-mêmes.
-export const exemplesComptes = t => { const m = /(?<![\d,.])(\d{1,2})\s+(chiffres|caract[èe]res|lettres)(?![\p{L}])/iu.exec(t), n = Number(m?.[1]); if (!n || n < 3 || n > 30) return ''; const s = k => ((/chiffre/i.test(m[2]) ? '1234567890' : 'abcdefghij').repeat(4)).slice(0, k); return `\nCompté par Léo : ${s(n)} a exactement ${n} ${m[2]} ; ${s(n - 1)} en a ${n - 1} ; ${s(n + 1)} en a ${n + 1}. Pars de ces longueurs, et change le début si une règle le demande.`; };
+// « 9 chiffres, commence par 6, +237 devant » dans ta demande : des exemples justes, comptés par Léo, pour des tests qui ne se trompent pas eux-mêmes.
+export const exemplesComptes = t => {
+  const m = /(?<![\d,.])(\d{1,2})\s+(chiffres|caract[èe]res|lettres)(?![\p{L}])/iu.exec(t), n = Number(m?.[1]); if (!n || n < 3 || n > 30) return '';
+  const chiffres = /chiffre/i.test(m[2]), debut = chiffres ? /(?:commen\p{L}+|d[ée]but\p{L}*)\s+(?:toujours\s+)?par\s+(?:un\s+|le\s+)?(\d{1,3})(?!\d)/iu.exec(t)?.[1] || '' : '', avant = chiffres ? /(?<!\d)\+\d{1,3}(?!\d)/.exec(t)?.[0] : '';
+  const s = k => (debut + (chiffres ? '1234567890' : 'abcdefghij').repeat(4)).slice(0, k), faux = debut ? (debut[0] === '9' ? '1' : '9') + s(n).slice(1) : '';
+  return `\nCompté par Léo : ${s(n)} a exactement ${n} ${m[2]} ; ${s(n - 1)} en a ${n - 1}, trop court ; ${s(n + 1)} en a ${n + 1}, trop long${faux ? ` ; ${faux} commence mal` : ''}${avant ? ` ; ${avant} ${s(n)} a ${n} chiffres après ${avant}` : ''}.`;
+};
 // « une fonction total(prix, quantite) » : le nom et les entrées sont déjà donnés, Léo les écrit lui-même.
 export const signature = (t, neuf) => { const m = /(?<![\p{L}\d_$.])([a-zA-Z_$][\w$]{2,40})\(((?:\s*[a-zA-Z_$][\w$]*\s*,?)*)\)/u.exec(t); return !m ? '' : neuf === 'python' ? `def ${m[1]}(${m[2].trim()}):\n    # ` : `export function ${m[1]}(${m[2].trim()}) {\n  // `; };
 const sansCloture = t => String(t).replace(/```/g, "'''"); // une sortie de test ne peut pas fermer son cadre et parler à la place de Léo
@@ -308,7 +313,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     const leTest = async () => {
       const vus = [...travail.change].filter(([f]) => !estTest(f)), cibles = vus.map(([f, c]) => { const n = exportes(c.apres), touches = travail.morceaux.filter(x => x.fichier === f).map(x => x.texte).join('\n'); return { fichier: f, texte: c.apres, defaut: exportDefaut(c.apres), noms: n.length > 8 ? n.filter(y => touches.includes(y)) : n }; });
       const debut = debutTest(ouTest, cibles, modele), amorce = '```' + lang + '\n' + debut;
-      const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, avec le résultat attendu, qui rateraient avec l’ancien code. Prends d’abord les exemples que donne la demande.${exemplesComptes(texte)} Rien d’autre.`, { amorce, arret: '\n```', max: 500 });
+      const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, ${neuf ? 'un par règle de la demande' : 'avec le résultat attendu, qui rateraient avec l’ancien code'}. Prends d’abord les exemples que donne la demande.${exemplesComptes(texte)} Rien d’autre.`, { amorce, arret: '\n```', max: 500 });
       const c = blocDe(rep); return c ? travail.poser([{ chemin: ouTest, code: c }]) : [];
     };
 
