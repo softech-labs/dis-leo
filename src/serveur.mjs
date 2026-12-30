@@ -449,5 +449,7 @@ export function demarrer({ port = 4747, routines = true, vitrine: avecVitrine = 
   import('./skills.mjs').then(m => m.installerBase()).catch(() => { /* skills de base : on réessaiera au prochain démarrage */ });
   // Corbeille des fichiers : ce qui y dort depuis plus de 30 jours part pour de bon (aussi à chaque ouverture de la corbeille).
   import('./artefacts.mjs').then(m => m.purger()).catch(() => { /* on réessaiera au prochain démarrage */ });
+  // Quand le cerveau occupe tout le PC, Léo peut se figer quelques secondes : à 5 s (le réglage de Node), la page perdait sa connexion au réveil (vu sous Windows le 30 décembre 2026).
+  srv.keepAliveTimeout = 65_000;
   return new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, '127.0.0.1', () => { auTravail(); ok({ srv, jeton, url: `http://127.0.0.1:${srv.address().port}` }); }); });
 }
