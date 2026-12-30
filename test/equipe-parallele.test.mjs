@@ -44,7 +44,9 @@ test('la testeuse d’une mission sans projet : relire n’est pas tester, et c�
 });
 test('un numéro ou une adresse que tu as donnés restent ; les inventés partent', () => {
   assert.equal(Ag.sansInvention('Tél. 06 12 34 56 78, moi@exemple.fr', 'mon numéro : 0612345678'), 'Tél. 06 12 34 56 78, [ton adresse e-mail]');
-  assert.equal(Ag.sansInvention('En 2026-12-29, 1 500 000 FCFA, 9h à 12h', ''), 'En 2026-12-29, 1 500 000 FCFA, 9h à 12h');
+  assert.equal(Ag.sansInvention('En 2026-12-29, 1 500 000 FCFA, 9h à 12h', 'budget 1 500 000 FCFA'), 'En 2026-12-29, 1 500 000 FCFA, 9h à 12h');
+  assert.equal(Ag.sansInvention('**Lundi 1er octobre** : affiche. Dès le 15 octobre 2026, à 15 € l’heure', ''), '**Lundi** : affiche. Dès le [date], à [ton prix] l’heure');
+  assert.equal(Ag.sansInvention('Lundi 4 mai, 20 € l’heure', 'je commence le 4 mai à 20 euros'), 'Lundi 4 mai, 20 € l’heure');
 });
 test('le code d’un projet « jamais en ligne » : le oui donné pour autre chose ne l’envoie pas', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/agents.mjs', import.meta.url), 'utf8');

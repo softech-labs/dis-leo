@@ -109,6 +109,14 @@ test('petit programme : écrit de zéro, testé pour de vrai, l’export manquan
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.projet, null); assert.doesNotMatch(m.code.verdict.phrase, /ancien code/); assert.match(C.compteRendu(m), /export \{ double \}/); assert.match(vus[1].o.amorce, /import \{ double \} from '\.\/\S+\.js'/);
 });
 
+test('petit programme raté : un code recopié n’est pas une correction, Léo repart d’une page blanche avec les tests et la cause', async () => {
+  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2; // le double\n}', suivis = [];
+  const viser = async (c, n, o) => { suivis.push([c, o]); return { n: 1, idee: '3 + 2 = 5. Donc : multiplier par 2' }; };
+  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double(3), 6); });"), o => o.amorce + FAUX.replace('le double\n', 'maintenant c’est bon\n'), o => o.amorce + 'export function double(x) {\n  return x * 2; // 6\n}'], { neuf: 'js', viser });
+  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.tours.length, 2); assert.equal(vus.length, 4); assert.deepEqual(suivis[0][1], { suivi: true }); assert.match(suivis[0][0], /suis le code ligne par ligne/);
+  assert.match(vus[3].c, /double\(3\), 6/); assert.match(vus[3].c, /multiplier par 2/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[3].o.chaleur >= 0.5);
+});
+
 test('reconnaitre : une vidéo, une affiche, une veille ne sont pas du code, même pour un projet de code', async () => {
   const d = boutique(); S.ecrireJson('projets.json', [{ id: 'k', nom: 'Colibri', dossier: d }]);
   for (const t of ['Écris un script pour ma vidéo TikTok', 'Analyse la fonction commerciale de mon entreprise', 'Prépare une semaine de posts TikTok sur Colibri', 'Fais une affiche pour Colibri', 'Fais une veille des concurrents de Colibri', 'Rédige un mail sur Colibri']) { assert.equal(await C.reconnaitre(t), null, t); assert.equal(await C.reconnaitre(t, { projet: 'k' }), null, t); }

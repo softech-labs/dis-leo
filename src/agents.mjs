@@ -397,10 +397,14 @@ export async function relancerMission(id, envoi, { lancer = lancerMission, embau
 function chacunSonTour() { let file = Promise.resolve(); return fn => { const p = file.then(fn, fn); file = p.catch(() => {}); return p; }; }
 
 // Un numéro de téléphone ou une adresse e-mail que personne n'a donné est inventé : sur une affiche, il enverrait tes clients chez un inconnu.
+const DATE = /(?:\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+)?\b(\d{1,2}(?:er|e|ème)?\s+(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre))(?:\s+20\d\d)?(?![\p{L}\d])/giu;
+const PRIX = /(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f.]?\d{3})*(?:,\d{1,2})?\s?(?:€|euros?\b|F\s?CFA\b|FCFA\b|\$|dollars?\b)/giu;
 export function sansInvention(t, source) {
   const chiffres = x => String(x).replace(/\D/g, ''), la = chiffres(source), src = String(source).toLowerCase();
   return String(t).replace(/(?<![\w.])\+?\(?\d[\d .()-]{7,18}\d(?!\w)/g, n => { const c = chiffres(n); return c.length < 8 || c.length > 15 || la.includes(c) || la.includes(c.slice(-8)) || /^\d{4}-\d\d-\d\d$|^\d{1,3}(?: \d{3})+$/.test(n.trim()) ? n : '[ton numéro]'; })
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, x => (src.includes(x.toLowerCase()) ? x : '[ton adresse e-mail]'));
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, x => (src.includes(x.toLowerCase()) ? x : '[ton adresse e-mail]'))
+    // Une date ou un prix que tu n'as pas donnés : le jour de la semaine reste, le reste devient un trou à remplir.
+    .replace(DATE, (x, jour, quand) => (src.includes(quand.toLowerCase()) ? x : jour || '[date]')).replace(PRIX, x => (la.includes(chiffres(x)) ? x : '[ton prix]'));
 }
 // Une étape, du début à la fin : le bon agent la fait, un collègue la relit, l'auteur corrige.
 function equipier({ m, texte, v, equipe, envoyer, gardeSurPC, bloquer, seul, relire, court1, filDe, ancetres, produit, seule }) {
@@ -554,7 +558,7 @@ export async function lancerMission(texte, opts = {}) {
       if (seul && reglages.reflexion !== 'rapide') await relireTout(relire);
       async function relireTout(parLeCerveau) {
         const { verifier } = await import('./critique.mjs'), l = m.etapes.filter(e => e.statut === 'fait' && aRelire(e)); if (!l.length) return;
-        m.phase = !parLeCerveau ? 'Je contrôle le travail…' : l.length > 1 ? 'Un collègue relit tout le travail d’un coup…' : 'Un collègue relit le travail…'; const place = Math.floor(5200 / l.length), soucis = new Map(l.map(e => [e.n, verifier(e.resultat).problemes]));
+        m.phase = !parLeCerveau ? 'Je contrôle le travail…' : l.length > 1 ? 'Un collègue relit tout le travail d’un coup…' : 'Un collègue relit le travail…'; const place = Math.floor(5200 / l.length), ses = r => verifier(r).problemes.filter(p => !(seul && /^il reste des trous/.test(p))), soucis = new Map(l.map(e => [e.n, ses(e.resultat)])); // un trou à remplir est honnête : le faire « corriger » ferait inventer un nom ou un prix
         // Mesuré le 30 décembre 2026 : un petit cerveau trouve surtout de fausses erreurs dans son propre travail, et l'abîme en « corrigeant ». Il ne se relit
         // donc que si tu as choisi la réflexion approfondie ; les contrôles de Léo (trous, anglais, répétitions, clés), eux, passent toujours.
         if (parLeCerveau && sansSilence(local)) {
@@ -565,7 +569,7 @@ export async function lancerMission(texte, opts = {}) {
           const p = soucis.get(e.n); e.relecteur = { id: 'leo-chef', nom: 'Léo' }; e.revues = [{ par: 'Léo', id: 'leo-chef', ok: !p.length, problemes: p.slice(0, 5), question: '' }];
           if (!p.length) continue;
           const v2 = await corriger(e, e.resultat, 'Léo', p); e.statut = 'fait';
-          if (v2 && v2.length > e.resultat.length * .4 && !/^\W*(?:je (?:ne peux|vais|dois|n’ai|n'ai)|aucune correction|il n’y a|okay|voici)/i.test(v2) && verifier(v2).problemes.length < p.length) { e.resultat = court(v2, 4000); garder2(e); }
+          if (v2 && v2.length > e.resultat.length * .4 && !/^\W*(?:je (?:ne peux|vais|dois|n’ai|n'ai)|aucune correction|il n’y a|okay|voici)/i.test(v2) && ses(v2).length < p.length) { e.resultat = court(v2, 4000); garder2(e); }
         }
       }
       function garder2(e) { produit.set(e.n, `\n## ${e.titre}\n${e.resultat}\n`); }
@@ -629,15 +633,15 @@ async function missionDeCode({ m, texte, cible, C, equipe, envoyer, gardeSurPC, 
   const enLigne = m.envoi !== 'local', carte = a => a ? { id: a.id, nom: a.nom, logo: a.logo, type: a.type } : null, qui = (...ids) => carte(ids.map(id => equipe.find(a => a.id === id && utilisable(a))).find(Boolean));
   const claude = enLigne && mode !== 'gratuit' && equipe.some(x => x.id === 'claude-code' && x.pret);
   const agents = { explorateur: qui('sa-explorateur', 'leo-fichiers'), dev: qui(...(opts.agent && equipe.find(a => a.id === opts.agent)?.competences.includes('code') ? [opts.agent] : []), 'sa-dev-moteur', 'claude-code') || carte(choisir('code', equipe, texte)), testeur: qui('sa-testeur', 'leo-testeur') };
-  const ecrire = async (consigne, { amorce, arret, max, etape }) => {
+  const ecrire = async (consigne, { amorce, arret, max, etape, chaleur }) => {
     if (claude && !gardeSurPC(consigne)) { const c = await lancerCli({ id: 'claude-code' }, consigne); if (c?.texte) { etape.via = 'Claude Code'; return c.texte; } etape.note = (c?.echec || 'Claude Code n’a pas répondu') + ' : un autre cerveau a pris le relais.'; }
-    const r = await envoyer(consigne, { repli: null, critique: false, tache: 'code', maxJetons: seul || !enLigne ? max : max * 2, amorce, arret }, { verifier: consigne, etape });
+    const r = await envoyer(consigne, { repli: null, critique: false, tache: 'code', maxJetons: seul || !enLigne ? max : max * 2, amorce, arret, chaleur }, { verifier: consigne, etape });
     etape.via = seul || !enLigne ? 'IA de ton PC' : 'cerveau gratuit'; return r;
   };
   // Le cerveau du PC choisit d'abord UN morceau, dans une petite forme imposée ; il n'écrit ensuite que celui-là. Livré à lui-même, il recopiait tout depuis
   // le premier et se faisait couper avant d'arriver au bon (mesuré le 29 décembre 2026).
   const { remplir, sansSilence, TEXTE } = await import('./cerveau-direct.mjs'), I = await import('./ia.mjs'), local = (seul || !enLigne) && await I.moteurLocal().catch(() => null);
-  const viser = local && sansSilence(local) ? async (consigne, n) => { const r = await envoyer.tour(() => remplir(consigne, { morceau: { type: 'string', enum: Array.from({ length: n }, (_, i) => String(i + 1)) }, changement: TEXTE }, { ou: 'local', max: 110, delaiMs: 180_000 })).catch(() => null); return r?.morceau ? { n: Number(r.morceau), idee: r.changement } : null; } : null;
+  const viser = local && sansSilence(local) ? async (consigne, n, { suivi = false } = {}) => { const r = await envoyer.tour(() => remplir(consigne, { ...(suivi ? { suivi: TEXTE } : {}), morceau: { type: 'string', enum: Array.from({ length: n }, (_, i) => String(i + 1)) }, changement: TEXTE }, { ou: 'local', max: suivi ? 300 : 110, delaiMs: 180_000 })).catch(() => null); return r?.morceau ? { n: Number(r.morceau), idee: r.suivi ? `${court(r.suivi, 260)} Donc : ${r.changement}` : r.changement } : null; } : null;
   let derniere = null; const suivre = e => { const cleE = `${e.n}:${e.statut}`; if (cleE === derniere) return; derniere = cleE; noter({ qui: e.agent?.id || 'leo-chef', nom: e.agent?.nom || 'Léo', quoi: { fait: 'etape-fait', echec: 'etape-echec', correction: 'correction' }[e.statut] || 'etape-debut', mission: m.id, etape: e.n, statut: e.statut, texte: e.titre }); };
   await C.missionCode(m, { texte, cible, ecrire, viser, agents, suivre, budget: seul || !enLigne ? 1300 : 6000 });
   // Pas de carte parce que Graphify manque : l'explorateur le propose, une seule fois (jamais installé sans ton oui).
