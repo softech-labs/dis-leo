@@ -21,6 +21,7 @@ import { estDemandeRoutine } from './modules/routines.mjs';
 import { RE_TACHES } from './taches.mjs';
 import { RE_FICHIERS_DISCUSSION } from './artefacts.mjs';
 import { sansPolitesse } from './politesse.mjs';
+import { sorteDe } from './ecrire/modeles.mjs';
 import { cartes } from './store.mjs';
 import { ditMaintenant } from './actualite.mjs';
 
@@ -167,6 +168,7 @@ export function estCommandeSure(texte, { chemin, metier = true } = {}) {
   if (metier && METIER.test(t) && deviner(t)[0]) return true;
   // Une tâche de métier dite en commande (« dessine-moi un lion », « monte cette vidéo ») : Léo pilote ses outils.
   if (metier && (VERBE_METIER.test(t) || /https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t)) && deviner(t)[0]) return true;
+  if (sorteDe(t)) return true; // « fais un CV », « il me faut un devis » : le modèle s'ouvre tout de suite
   try { if (estSouvenir(t)) return true; } catch {}
   // « programme le tri de mes mails chaque matin », « tous les vendredis à 18h vérifie la santé du PC » : une routine.
   if (estDemandeRoutine(t)) return true;

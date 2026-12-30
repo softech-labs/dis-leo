@@ -26,7 +26,7 @@ import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
 import { atteinte, exercice, auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { remettreAuPropre } from './orthographe/orthographe.mjs';
-import { debutPoli, sansPolitesse } from './politesse.mjs';
+import { debutPoli, estMerci, sansPolitesse } from './politesse.mjs';
 import { ordreDeBrancher, refusDeBrancher } from './brancher.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
@@ -705,6 +705,8 @@ function lireSansFautes(message) {
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee, ecrit = '' } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
+  // « nom : Awa, 3 jours à 150 € » sous un papier ouvert (ecrire/papier.mjs) : tes mots exacts vont dans ses cases.
+  { const rp = await completerUnPapier(ecrit || message); if (rp) { try { M.noter(message, rp.texte); } catch {} return rp; } }
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
   // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
   const docOuvert = S.conversation(id).document;
@@ -757,7 +759,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
     const l = M.ajouterLecon(d.texte, { source: 'toi' });
     r = { texte: `C’est noté dans mon carnet de leçons${l.fois > 1 ? ' (tu me l’avais déjà dit : je le retiens encore mieux)' : ''} :\n« ${l.texte} »\nJe le relirai avant chaque tâche. Pour voir le carnet : « montre tes leçons ».`, humeur: 'joie' };
   } else {
-    r = lu?.reponse || await repondreBrut(lu?.message ?? message, { id, sansCartes, but: lu?.but });
+    r = lu?.reponse || await repondreBrut(lu?.message ?? message, { id, sansCartes, but: lu?.but, ecrit });
     if (En && lu) { try { r = En.apres({ message, r, lu, dernier }); if (r.attendCorrection) { S.majConversation(id, { attendCorrection: r.attendCorrection }); const { attendCorrection, ...reste } = r; r = reste; } } catch (e) { noterErreur('entraineur', e); } }
     if (d?.source === 'correction') { try { M.ajouterLecon(d.texte, { source: 'correction' }); r = { ...r, texte: `${r.texte}\n\n(Je retiens ta correction dans mon carnet de leçons.)` }; } catch {} }
   }
@@ -787,6 +789,19 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
 async function cerveauDispo() {
   if (config().ia.fournisseur === 'aucune') return false;
   try { return !!(await moteurLocal()); } catch { return false; }
+}
+// Les papiers de tous les jours (ecrire/) : devis, facture, reçu, CV, lettre, contrat… Le modèle s'ouvre tout de suite, avec ou sans cerveau.
+async function completerUnPapier(texte) {
+  const m = /^\s*artefact ([\w-]+) : ([\s\S]+)$/i.exec(String(texte || '')); if (!m || demandeNuisible(m[2])) return null;
+  const A = await import('./artefacts.mjs'); let a; try { a = A.lire(m[1]); } catch { return null; }
+  return a.meta?.papier ? (await import('./ecrire/papier.mjs')).completerPapier(m[2], a, { rediger: await cerveauDispo() ? rediger : null, nouvelleVersion: (id, c, consigne, o) => A.nouvelleVersion(id, c, consigne, undefined, o) }) : null;
+}
+async function ecrireUnPapier(brut, ecrit) {
+  const P = await import('./ecrire/modeles.mjs');
+  if (P.fauxPapier(brut)) return { texte: 'Je ne fabrique pas de faux papier : c’est puni par la loi, et ça peut te coûter très cher. Dis-moi plutôt ce que tu dois prouver, et je t’aide à demander le vrai (à ton employeur, ton école, ta banque ou la mairie).', choix: ['Aide-moi à écrire une lettre pour demander un document'], humeur: 'explique' };
+  if (!P.sorteDe(brut)) return null;
+  const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), session = S.enCours();
+  return (await import('./ecrire/papier.mjs')).ecrirePapier(brut, { ecrit, profil: profilUtilisateur(), rediger: await cerveauDispo() ? rediger : null, creer: o => A.creer({ ...o, session, projet: session ? S.projetDe(session) : null }) });
 }
 // Lettre de motivation à partir du gabarit (séance 25) : jamais envoyée, ouverte à côté.
 async function lettreSansCerveau(brut, { panne = false } = {}) {
@@ -884,7 +899,7 @@ async function enAnimation(brut, { id, sansCartes = false } = {}) {
 // apres : 'regle' (le cerveau a passé la main aux règles), 'panne' (aucun cerveau n'a répondu au routeur),
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
 // regles : la phrase vient d'être réécrite par Léo pour une de ses règles, elle ne repart ni au tri ni au cerveau.
-async function repondreBrut(message, { id, sansCartes = false, but = null, regles = false } = {}) {
+async function repondreBrut(message, { id, sansCartes = false, but = null, regles = false, ecrit = '' } = {}) {
   message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
   const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
@@ -921,6 +936,8 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
   { const quoi = estPirate(brut); if (quoi) return aideVictime(quoi); }
+  if (!but && (estMerci(brut) || ecrit && estMerci(ecrit))) return ACTIONS.merci(); // inutile de réveiller le cerveau pour « merci beaucoup »
+  if (!but || but === 'ecrire-document') { const rp = await ecrireUnPapier(brut, ecrit); if (rp) return rp; }
   // Tu as déjà appris à Léo ce que cette phrase veut dire (entraineur) : les garde-fous ci-dessus sont passés avant.
   if (but) { const rb = await lancerBut(but, brut, { id, sansCartes, chemin }); if (rb) return rb; }
   // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
@@ -1416,11 +1433,13 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     const doc = /^(?:peux-tu |tu peux |stp |s.il te pla[iî]t )?(?:[ée]cri[st]|r[ée]dige[sz]?|cr[ée]e[sz]?|fais|pr[ée]pare[sz]?|g[ée]n[èe]re[sz]?|r[ée]alise[sz]?)(?:-moi| moi)?\s+(?:un|une|le|la|les|mon|ma|mes|des|notre)\s+(?:nouveau\s+|nouvelle\s+|petit\s+|petite\s+|vrai\s+)?(document|doc|rapport|cahier des charges|plan|planning|feuille de route|readme|compte[- ]rendu|proposition|devis|cv|lettre|page|fiche|pr[ée]sentation|article|script|contrat|guide|tutoriel|r[ée]sum[ée]|synth[èe]se|programme|checklist|liste de t[âa]ches|post|email|mail|newsletter|bio)\b/i.exec(t);
     if (mod || (doc && !/\blinke?d?\s?in\b|linkdin/i.test(t))) {
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire un document, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Dis « branche un cerveau ».', humeur: 'explique' };
-      const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), K = await import('./skills.mjs'), At = await import('./modules/atelier.mjs');
+      const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), K = await import('./skills.mjs'), At = await import('./modules/atelier.mjs'), P = await import('./ecrire/papier.mjs');
       const sessionId = S.enCours(), projet = sessionId ? S.projetDe(sessionId) : null;
       const demande = mod ? mod[2] : t;
       const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
-      const savoir = sk ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '';
+      // Le cerveau du PC (petit, et plus lent) lirait ce savoir-faire pendant plus d'une minute avant d'écrire : il reçoit une consigne courte.
+      const duPc = await moteurLocal().catch(() => null), surPc = !!duPc && !duPc.enLigne;
+      const savoir = (sk && !surPc ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '') + P.SANS_INVENTER + (surPc && !mod ? ' Une page au plus : un titre, trois à cinq parties courtes, 300 mots.' : '') + '\n\n';
       if (sk) try { K.noterUsage(sk.nom); } catch {}
       let consigne;
       // Un dessin animé (animation/atelier.mjs) se change scène par scène, sur sa carte : le cerveau ne réécrit pas ce qui est sourcé.
@@ -1441,8 +1460,8 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
       if (!texte && veutLettre && !mod) return lettreSansCerveau(brut, { panne: true });
       if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
-      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2]) : A.creer({ contenu: texte, session: sessionId, projet, consigne: demande });
-      return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.`, artefact: art, humeur: 'joie' };
+      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2], undefined, { titre: A.lire(mod[1]).meta?.papier ? A.lire(mod[1]).titre : '' }) : A.creer({ contenu: P.estLibre(demande) ? P.sansFaux(texte, demande) : texte, titre: P.titreLibre(texte, demande), session: sessionId, projet, consigne: demande, ...(P.estLibre(demande) ? { meta: { papier: 'libre' } } : {}) });
+      return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici ton document « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.${/\[[^\]\n]{2,90}\]/.test(P.estLibre(demande) ? P.sansFaux(texte, demande) : texte) ? ' Ce que je ne sais pas est entre crochets.' : ''}`, artefact: art, humeur: 'joie' };
     }
   }
   // ---------- Programmer une publication (Postiz) : toujours une carte à valider ----------
