@@ -2,6 +2,7 @@
 // La lecture tourne dans un fil à part (ouvrier.mjs), avec un temps et une mémoire limités.
 // Le texte lu reste en mémoire vive (les 12 derniers documents) : rien n'est recopié sur le disque.
 import { Worker } from 'node:worker_threads';
+import { creerFrein, arreter } from './frein.mjs';
 import { statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { cpus, totalmem } from 'node:os';
@@ -19,10 +20,10 @@ export const DELAIS = { lecture: 90_000, images: 100_000 };
 function ouvrier(donnees, { delai, signal, surEtape = () => {}, surLu = () => {}, hausse = HAUSSE_MAX }) {
   return new Promise((ok, ko) => {
     if (signal?.aborted) return ko(signal.reason || new Error('arrêté'));
-    const w = new Worker(new URL('./ouvrier.mjs', import.meta.url), { workerData: donnees, env: {}, resourceLimits: { maxOldGenerationSizeMb: 1024 }, stdout: true, stderr: true });
+    const frein = creerFrein(), w = new Worker(new URL('./ouvrier.mjs', import.meta.url), { workerData: { ...donnees, frein }, env: {}, resourceLimits: { maxOldGenerationSizeMb: 1024 }, stdout: true, stderr: true });
     let fini = false; const base = process.memoryUsage.rss();
     const veille = setInterval(() => { if (process.memoryUsage.rss() - base > hausse) fin(ko, erreur('trop-gros', 'il se déplie en un contenu énorme : j’ai arrêté pour protéger ton PC')); }, 60);
-    const fin = (f, v) => { if (fini) return; fini = true; clearInterval(veille); clearTimeout(t); signal?.removeEventListener('abort', stop); w.terminate().catch(() => {}); f(v); };
+    const fin = (f, v) => { if (fini) return; fini = true; clearInterval(veille); clearTimeout(t); signal?.removeEventListener('abort', stop); arreter(w, frein).catch(() => {}); f(v); };
     const stop = () => fin(ko, signal.reason || new Error('arrêté'));
     const t = setTimeout(() => fin(ko, erreur('lent')), delai);
     signal?.addEventListener('abort', stop, { once: true });
