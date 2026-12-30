@@ -104,7 +104,9 @@ test('« merci beaucoup » reçoit sa réponse tout de suite ; une demande polie
   const { estMerci } = await import('../src/politesse.mjs');
   for (const q of ['Bonjour Léo, merci beaucoup, s’il te plaît. Merci d’avance', 'super merci', 'parfait c est exactement ca', 'merci pour ton aide', 'MERCI !', 'J’ai 67 ans, je débute avec l’ordinateur. Merci beaucoup']) assert.equal(estMerci(q), true, q);
   for (const q of ['Comment faire un CV ? Merci beaucoup', 'J’ai 67 ans. Trie mes mails. Merci', 'Bonjour Léo, merci d’avance', 'merci de trier mes mails', 'super, et demain ?', 'non merci', 'ok', 'parfait', 'bonjour', '']) assert.equal(estMerci(q), false, q);
-  assert.match((await D.repondre('super merci', { nouvelle: true })).texte, /Avec plaisir/);
+  for (const q of ['super merci', 'Je suis étudiant à Douala et je ne m’y connais pas trop. Merci beaucoup']) assert.match((await D.repondre(q, { nouvelle: true })).texte, /Avec plaisir/, q);
+  assert.equal(P.titreLibre('Voici le texte.', 'rédige un petit rapport sur l’eau potable au village svp'), 'Rapport sur l’eau potable au village');
+  assert.equal(P.titreLibre('# Eau\n', 'rédige un rapport'), undefined);
 });
 
 test('le bouton « Télécharger » donne le fichier Word avec son vrai nom', async () => {

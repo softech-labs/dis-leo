@@ -936,7 +936,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
   { const quoi = estPirate(brut); if (quoi) return aideVictime(quoi); }
-  if (!but && estMerci(brut)) return ACTIONS.merci(); // inutile de réveiller le cerveau pour « merci beaucoup »
+  if (!but && (estMerci(brut) || ecrit && estMerci(ecrit))) return ACTIONS.merci(); // inutile de réveiller le cerveau pour « merci beaucoup »
   if (!but || but === 'ecrire-document') { const rp = await ecrireUnPapier(brut, ecrit); if (rp) return rp; }
   // Tu as déjà appris à Léo ce que cette phrase veut dire (entraineur) : les garde-fous ci-dessus sont passés avant.
   if (but) { const rb = await lancerBut(but, brut, { id, sansCartes, chemin }); if (rb) return rb; }
@@ -1460,7 +1460,7 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
       if (!texte && veutLettre && !mod) return lettreSansCerveau(brut, { panne: true });
       if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
-      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2], undefined, { titre: A.lire(mod[1]).meta?.papier ? A.lire(mod[1]).titre : '' }) : A.creer({ contenu: P.estLibre(demande) ? P.sansFaux(texte, demande) : texte, session: sessionId, projet, consigne: demande, ...(P.estLibre(demande) ? { meta: { papier: 'libre' } } : {}) });
+      const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2], undefined, { titre: A.lire(mod[1]).meta?.papier ? A.lire(mod[1]).titre : '' }) : A.creer({ contenu: P.estLibre(demande) ? P.sansFaux(texte, demande) : texte, titre: P.titreLibre(texte, demande), session: sessionId, projet, consigne: demande, ...(P.estLibre(demande) ? { meta: { papier: 'libre' } } : {}) });
       return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici ton document « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.${/\[[^\]\n]{2,90}\]/.test(P.estLibre(demande) ? P.sansFaux(texte, demande) : texte) ? ' Ce que je ne sais pas est entre crochets.' : ''}`, artefact: art, humeur: 'joie' };
     }
   }

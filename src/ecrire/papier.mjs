@@ -62,3 +62,9 @@ export function sansFaux(texte, demande, { date = new Date() } = {}) {
   // Les liens et les cases déjà ouvertes ne sont pas touchés.
   return String(texte).split(/(\[[^\]\n]*\](?:\([^)\n]*\))?|https?:\/\/\S+)/).map((x, i) => (i % 2 ? x : FAUX_DETAILS.reduce((t, [re, nom]) => t.split(/(\[[^\]\n]*\])/).map((y, k) => (k % 2 ? y : y.replace(re, v => (dit.includes(v.toLowerCase().replace(/[\s\u00a0\u202f]+/g, ' ').trim()) || jour.includes(v) ? v : `[${nom}]${/\s$/.test(v) ? ' ' : ''}`)))).join(''), x))).join('');
 }
+// Le cerveau a oublié le titre : celui de la demande (« rédige un petit rapport sur l'eau » → « Rapport sur l'eau »).
+export function titreLibre(texte, demande) {
+  if (/^#\s+\S|<title>|<h1/im.test(texte)) return undefined;
+  const m = /(?:^|\s)(?:un|une|le|la|mon|ma|notre|du|de la)\s+(?:petite?\s+|nouveau\s+|nouvelle\s+|vraie?\s+)?(\p{L}[^.!?\n]{2,80})/iu.exec(String(demande))?.[1]?.replace(/[\s,]*(?:svp|stp|s[’' ]il (?:te|vous) pla[iî]t|merci).*$/iu, '').trim();
+  return m ? m[0].toUpperCase() + m.slice(1) : undefined;
+}
