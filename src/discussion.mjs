@@ -649,7 +649,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   let r;
   try {
     // La demande est lue sans ses fautes de frappe ; la discussion garde ta phrase telle que tu l'as écrite.
-    r = await repondreDansSession(lireSansFautes(message), jointes, M, S, id, { sansCartes, carteVisee: visee });
+    r = await repondreDansSession(lireSansFautes(message), jointes, M, S, id, { sansCartes, carteVisee: visee, ecrit: message });
     verifierArret(); // arrêtée pendant que Léo répondait : cette réponse n'a jamais été vue
   } catch (e) {
     if (!estArret(e)) throw e;
@@ -703,7 +703,7 @@ function lireSansFautes(message) {
   if (process.env.LEO_ORTHOGRAPHE === '0' || demandeNuisible(message) || lireOrdrePayer(message) || ordreDeBrancher(message)) return message; // « groc » deviendrait « gros »
   try { return remettreAuPropre(message); } catch (e) { noterErreur('orthographe', e); return message; }
 }
-async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee } = {}) {
+async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee, ecrit = '' } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
   // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
@@ -725,7 +725,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   // Les garde-fous passent avant : une demande de payer ou de nuire n'entre jamais ici.
   if (!demandeNuisible(message) && !lireOrdrePayer(message)) {
     let rd = null;
-    try { rd = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur' }); }
+    try { rd = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur', deps: { ia: { ecrit } } }); }
     catch (e) { if (estArret(e)) throw e; noterErreur('documents', e); if (jointes.length) rd = { texte: 'Je n’ai pas réussi à lire ce fichier. Réessaie, ou enregistre-le à nouveau puis redonne-le-moi.', humeur: 'desole' }; }
     if (rd) { try { M.noter(message, rd.prive ? S.motPrive(rd) : rd.texte); } catch {} return rd; }
   }

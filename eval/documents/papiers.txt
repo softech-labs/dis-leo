@@ -478,3 +478,71 @@ Compte Joint de M. et Mme Leroy
 12/05 Virement épargne : -200,00 €
 Solde final de ce relevé : 892,45 €
 >>> 892,45
+### contrat de travail
+CONTRAT DE TRAVAIL CDI
+Entreprise: Boulangerie Artisanale Dupont, Paris (France)
+Salarié: M. Thomas Leroy
+Emploi: Boulanger qualifié
+Date d'embauche: 1er mars 2024
+Rémunération: Le salaire brut mensuel est fixé à 2 300 euros.
+Une prime d'assiduité de 150 euros et un remboursement de transport de 45 euros s'ajoutent chaque mois.
+>>> 2 300
+### contrat de travail
+CONTRAT DE TRAVAIL CDD
+Société: TechNova Solutions, Bruxelles (Belgique)
+Employé: Mme Aminata Diallo
+Durée: 6 mois
+Traitement: Le salaire brut s'élève à 2 800 euros par mois.
+Il est prévu une prime de fin de contrat de 300 euros et une indemnité de repas de 120 euros.
+>>> 2 800
+### contrat d'apprentissage
+Contrat d'apprentissage
+Entreprise: Garage MécaSud, Marseille (France)
+Apprenti: Lucas Bernard
+Salaire: La rémunération est calculée selon les barèmes légaux, soit 950 euros nets mensuels.
+Une prime d'outillage de 80 euros et une prise en charge de la carte de transport de 38 euros sont incluses.
+>>> 950
+### contrat de travail
+Contrat de travail à durée indéterminée
+Société: Agence Immobilière Horizon, Montréal (Canada)
+Salarié: Marc Tremblay
+Rémunération: Le salaire de base annuel est de 45 000 dollars canadiens, versé bimensuellement.
+Une commission sur vente estimée à 1 200 dollars et une allocation de cellulaire de 75 dollars complètent la paie.
+>>> 45 000
+### offre d’emploi
+Offre d'emploi
+Entreprise: Resto Le Gourmet, Dakar (Sénégal)
+Recherche: Chef cuisinier expérimenté
+Contrat: CDI
+Conditions: Salaire mensuel net proposé de 350 000 francs CFA.
+Avantages: Logement de fonction évalué à 50 000 francs CFA et prime de transport de 25 000 francs CFA.
+>>> 350 000
+### offre d’emploi
+Offre d'emploi
+Société: Clinique Espoir, Douala (Cameroun)
+Poste: Infirmier diplômé d'état
+Modalités: CDD renouvelable
+Rémunération: Le traitement de base est de 220 000 francs CFA par mois.
+S'y ajoutent une prime de risque de 30 000 francs CFA et une indemnité de logement de 40 000 francs CFA.
+>>> 220 000
+### offre d’emploi
+Offre d'emploi
+Entreprise: Vert Jardin Paysage, Lyon (France)
+Emploi: Ouvrier paysagiste
+Rémunération: Taux horaire brut de 12,50 euros, soit un salaire mensuel approximatif de 1 896 euros.
+Panier repas de 9,20 euros par jour travaillé et prime de panier de 45 euros mensuels.
+>>> 1 896
+### promesse d’embauche
+Promesse d'embauche
+Société: DataStream, Québec (Canada)
+Destinataire: Julie Gagnon
+Conditions: Nous vous confirmons notre offre pour un CDI avec un salaire annuel brut de 65 000 dollars canadiens.
+Une prime de performance annuelle de 5 000 dollars et un bonus de signature de 2 000 dollars sont actés.
+>>> 65 000
+### promesse d’embauche
+Promesse d'embauche
+Entreprise: Éditions du Palmier, Abidjan (Côte d'Ivoire)
+Futur employé: Paul Kouassi
+Rémunération: Le salaire mensuel net proposé est de 400 000 francs CFA.
+Une prime de 50 000 francs CFA et une indemnité de transport de 30 000 francs CFA seront versées chaque mois.
+>>> 400 000

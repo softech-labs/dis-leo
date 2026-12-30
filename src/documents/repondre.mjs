@@ -20,6 +20,7 @@ import { avecPatience } from '../ia.mjs';
 import { ecrireForme } from './ecrire.mjs';
 import { createHash } from 'node:crypto';
 import { ficheDe, texteFiche, sorteDe, controles } from './fiche.mjs';
+import { pourCePapier, recollerNombres } from './question.mjs';
 
 // En jetons. Ollama garde 4 096 jetons par défaut (question + réponse) : au-delà, il oublie le début SANS le dire.
 export const BUDGET = { local: 2500, enLigne: 9000 };
@@ -92,6 +93,7 @@ const finPropre = t => { const k = Math.max(t.lastIndexOf(']'), ...['. ', '.\n',
 
 const PAS_TROUVE = /je ne (?:le |la |les )?(?:trouve|vois) pas|n.(?:est|appara[iî]t) pas dans|aucune (?:information|mention)|rien trouv[ée]/i, INTROUVABLE = 'Je ne le trouve pas dans ce que j’ai lu.';
 // Seulement si c'est toute sa réponse : « Non, le locataire n'est pas dans l'obligation de… » est une vraie réponse.
+const lettres = t => String(t).replace(/\[\d{1,2}\]/g, '').toLowerCase().replace(/[^\p{L}\d]/gu, ''), echo = (t, q) => { const a = lettres(t), b = lettres(q); return a.length > 8 && (a === b || b.includes(a) && a.length > b.length * .6); };
 const RIEN = /^(?:je ne (?:le |la |les )?(?:trouve|vois) pas(?: dans (?:ce que j.ai lu|les passages|le document|ce document))?|rien trouv[ée])\s*[.!]?\s*(?:\[\d{1,2}\])?\s*$/i;
 
 // ---------- Vérifier la réponse du cerveau ----------
@@ -146,6 +148,7 @@ const extraitDe = (p, phrase) => { // la ligne du passage la plus proche de la p
 export function verifierReponse(brut, l, { question = '', noms = false } = {}) {
   // Un cerveau qui s'emballe ne bloque pas Léo : 20 000 caractères suffisent. Un lien nommé montre toujours sa vraie adresse.
   brut = String(brut || '').slice(0, 20_000).replace(/[ \t]{3,}/g, ' ').replace(/\n{3,}/g, '\n\n').replace(/!?\[([^\]\n]{1,200})\]\((https?:[^)\s]{1,500})\)/g, '$1 ($2)');
+  brut = recollerNombres(brut, l.map(p => `${p.entete || ''}\n${p.texte}`));
   let t = brut.trim();
   const cites = new Map(), extraits = [];
   // « [2, 3] », « [passage 2] », « (passage 2) » → [2][3]
@@ -206,7 +209,8 @@ async function ecrire(forme, demande, l, { ou, noms, avant, rediger, flux = true
       if (!r) { if (fil) fil.retouche = null; break; }
       const t = sansRedite(joli(r.fini ? r.texte : finPropre(r.texte)));
       // « Je ne le trouve pas » trop vite, alors que tout est sous ses yeux : il relit une fois, avec une autre consigne.
-      if (forme === 'question' && r.fini && RIEN.test(t)) { if (essai === 1) { absent = true; continue; } return INTROUVABLE; }
+      // Il recopie la question au lieu d'y répondre : même chose.
+      if (forme === 'question' && r.fini && (RIEN.test(t) || echo(t, demande))) { if (essai === 1) { absent = true; continue; } return INTROUVABLE; }
       if (t.length > (r.fini ? 1 : 100) && !BAVARD.test(t)) { if (!r.fini && flux) g.arret = r; fil?.etape('cerveau', 'Réponse écrite', 'fait'); return t; }
       g.echec = { ...r, essai }; if (g.finAu - Date.now() < 60_000 || r.raison === 'aucun-mot') return null;
       if (essai === 2) return null;
@@ -315,7 +319,7 @@ export async function papierDe(ref) {
   // La clé vient du texte : le même papier redonné plus tard (autre nom, autre dossier) est reconnu, sans rien garder de son contenu.
   return blocs.length ? { ...ficheDe(blocs), blocs, nom: ref.nom, chemin: ref.chemin, id: ref.id, cle: createHash('sha256').update(blocs.map(b => b.texte).join('\n')).digest('hex').slice(0, 24) } : null;
 }
-export async function repondreDocuments({ refs, question = '', avant = '', accord = () => null, dejaDit = () => false, rediger, voir, cerveauDuPc, destinations, reessaie = false } = {}) {
+export async function repondreDocuments({ refs, question = '', ecrit = '', avant = '', accord = () => null, dejaDit = () => false, rediger, voir, cerveauDuPc, destinations, reessaie = false } = {}) {
   const ia = await import('../ia.mjs');
   const formes = !rediger; rediger ??= ia.rediger; cerveauDuPc ??= Pc.cerveauDuPc; destinations ??= ia.destinationsEnLigne; voir ??= await import('./voir.mjs');
   const signal = signalEnCours() || undefined, docs = [], refus = [];
@@ -388,6 +392,7 @@ export async function repondreDocuments({ refs, question = '', avant = '', accor
   // Une page demandée qui n'existe pas : le dire, sans cerveau.
   if (lisibles.length === 1 && question) { const d = lisibles[0], x = lieuDemande(question, d); if (x && !x.garde.length) return { texte: enTete + lieuVide(d, x), humeur: 'question', prive: true, documents: docs, lecture }; }
 
+  if (question && ecrit) question = pourCePapier(question, ecrit, lisibles.flatMap(d => passages(d).slice(0, 60).map(p => p.texte)));
   const lieu = lisibles.length === 1 && question ? lieuDemande(question, lisibles[0]) : null;
   const partis = new Set();
   const garde = { surCerveau: m => { if (m?.enLigne) partis.add(m.nom); }, permis: m => (m.enLigne ? ou === 'en-ligne' && services.includes(m.nom) : !!local && m.url === local.url && m.modele === local.modele), ...(ou === 'pc' && local ? { seulement: local, formes: formes && /ollama/i.test(`${local.nom} ${local.url.includes(':11434') ? 'ollama' : ''}`), finAu: Date.now() + 570_000 } : {}) };
