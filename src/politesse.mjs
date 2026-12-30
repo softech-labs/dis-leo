@@ -17,3 +17,11 @@ const FIN_POLIE = /[\s,;]*(?:stp|svp|s.il te pla[iî]t|s.il vous pla[iî]t)\s*([
 export const finPolie = t => { let s = String(t ?? ''), avant; do { avant = s; s = s.replace(FIN_POLIE, '$1'); } while (s !== avant); return s.trim(); };
 // La commande seule : sans l'appel, ni la politesse du début, ni celle de la fin.
 export const sansPolitesse = t => finPolie(debutPoli(t).reste);
+
+// « Bonjour Léo, merci beaucoup », « parfait c'est exactement ça » : un remerciement et rien d'autre. Chaque mot doit être un mot de
+// remerciement : « merci de trier mes mails » ou « super, et demain ? » restent des demandes. « Merci d'avance » seul n'en est pas un.
+const MERCI = new Set('bonjour bonsoir salut coucou leo dis ok d accord oui ah oh bah ben bon merci mercii thanks beaucoup bien infiniment encore mille fois super parfait parfaitement genial top nickel impeccable cool bravo excellent formidable gentil gentille sympa tres trop vraiment c est exactement ca tout a fait toi vous pour ton votre aide s il te plait stp svp monsieur madame je remercie'.split(' '));
+export function estMerci(texte) {
+  const n = String(texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\bmerci d avance\b/g, '').replace(/\s+/g, ' ').trim();
+  return n.length < 120 && n.split(' ').every(m => MERCI.has(m)) && (/\b(?:mercii?|remercie|thanks|bravo)\b/.test(n) || /^(?:(?:oui|ok|ah|super|leo|bonjour) )*(?:c est )?(?:super |genial )?(?:parfait|exactement ca|tout a fait ca)\b.*\b(?:parfait|ca)$/.test(n));
+}

@@ -172,17 +172,21 @@ export function purger(maintenant = Date.now()) {
 
 // Le nom du fichier en lettres simples (« Resume-ete.md ») : pour l'enregistrer sur le PC, et pour « filename »
 // des vieux logiciels qui ne lisent pas les accents.
+// Un papier (devis, CV, lettre… : ecrire/) se télécharge en Word ; un document technique reste en Markdown.
+export const enWordAussi = a => a.type === 'md' && !!a.meta?.papier;
+const finDe = a => (a.type === 'html' ? '.html' : enWordAussi(a) ? '.docx' : '.md');
 export function nomFichier(a) {
-  if (/\bplan\b/i.test(a.titre)) return 'PLAN.md'; if (/readme/i.test(a.titre)) return 'README.md';
+  if (!enWordAussi(a) && /\bplan\b/i.test(a.titre)) return 'PLAN.md';
+  if (/readme/i.test(a.titre)) return 'README.md';
   const base = a.titre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'document';
-  return base + (a.type === 'html' ? '.html' : '.md');
+  return base + finDe(a);
 }
 // Le vrai titre, accents compris (« Résumé été.md »), pour « filename* » du téléchargement.
 // Sans les signes interdits dans un nom de fichier (Windows compris).
 export function nomAffiche(a) {
-  if (/\bplan\b/i.test(a.titre) || /readme/i.test(a.titre)) return nomFichier(a);
+  if (!enWordAussi(a) && /\bplan\b/i.test(a.titre) || /readme/i.test(a.titre)) return nomFichier(a);
   const base = String(a.titre || '').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 80).trim() || 'document';
-  return base + (a.type === 'html' ? '.html' : '.md');
+  return base + finDe(a);
 }
 
 // ---------- Dans le chat : « montre les fichiers de cette discussion » ----------
