@@ -99,6 +99,11 @@ test('le projet a changé pendant la mission : Léo ne touche à rien', async ()
   writeFileSync(join(d, 'src/panier.mjs'), PANIER + '// à moi\n'); await assert.rejects(C.appliquer(m), /Je n’ai rien touché.*a changé/); assert.match(readFileSync(join(d, 'src/panier.mjs'), 'utf8'), /à moi/); assert.equal(m.code.applique, false);
 });
 
+test('mise en place : un fichier impossible à écrire, et tout revient comme avant', async () => {
+  const d = boutique(), { m } = await jouer(d, DEMANDE, [BON, o => suiteTest(o, "refuse', () => { assert.throws(() => ajouter([], -1)); });")]);
+  C.fichiersFinis(m.id).push({ chemin: 'src/panier.mjs/impossible.mjs', avant: null, apres: 'x' }); await assert.rejects(C.appliquer(m)); assert.equal(readFileSync(join(d, 'src/panier.mjs'), 'utf8'), PANIER); assert.equal(m.code.applique, false); assert.ok(!existsSync(join(d, m.code.fichiers.find(f => f.neuf).chemin)));
+});
+
 test('petit programme : écrit de zéro, testé pour de vrai, l’export manquant est ajouté', async () => {
   const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC('function double(x) {\n  return x * 2;\n}'), o => suiteTest(o, "double', () => { assert.equal(double(2), 4); });")], { neuf: 'js' });
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.projet, null); assert.doesNotMatch(m.code.verdict.phrase, /ancien code/); assert.match(C.compteRendu(m), /export \{ double \}/); assert.match(vus[1].o.amorce, /import \{ double \} from '\.\/\S+\.js'/);

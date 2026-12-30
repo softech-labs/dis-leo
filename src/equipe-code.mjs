@@ -4,7 +4,7 @@
 //  3. la testeuse lance les VRAIS tests, montre la vraie sortie, et renvoie les échecs au développeur, jusqu'à 3 fois.
 // Tes accords : ton oui avant de lancer les tests, ton clic avant de mettre le code dans ton projet (et « remets comme avant » le retire).
 // Le code d'un projet reste sur ton PC, sauf si tu autorises l'envoi ; un projet marqué « jamais » (leo coder) ne part jamais.
-import { existsSync, readFileSync, writeFileSync, copyFileSync, readdirSync, rmSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, copyFileSync, readdirSync, rmSync, mkdirSync, rmdirSync, lstatSync, realpathSync } from 'node:fs';
 import { join, dirname, basename, relative, posix, isAbsolute } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { dossier as dossierLeo, lireJson } from './store.mjs';
@@ -397,9 +397,15 @@ export async function appliquer(m) {
       for (const d of manquants) { mkdirSync(d); crees.push({ chemin: d, dossier: true }); }
       if (f.avant == null) { writeFileSync(p, f.apres, { flag: 'wx' }); crees.push({ chemin: p, empreinte: empreinte(f.apres) }); continue; }
       const copie = join(garde, f.chemin); mkdirSync(dirname(copie), { recursive: true }); copyFileSync(p, copie);
-      writeFileSync(p, f.apres); remplaces.push({ chemin: p, copie, empreinte: empreinte(f.apres) });
+      remplaces.push({ chemin: p, copie, empreinte: empreinte(f.apres) }); writeFileSync(p, f.apres);
     }
-  } catch (e) { m.code.applique = false; throw e; } finally { if (remplaces.length || crees.length) A.noter(`Code de l’équipe dans « ${projet.nom} »`, [], racine, { crees, remplaces }); }
+  } catch (e) {
+    // Disque plein, fichier ouvert ailleurs : tout ou rien. Ce qui a déjà été écrit est remis comme avant.
+    m.code.applique = false; const restes = []; for (const x of remplaces.splice(0)) try { copyFileSync(x.copie, x.chemin); } catch { restes.push(x); }
+    for (const x of crees.splice(0).reverse()) try { if (x.dossier) rmdirSync(x.chemin); else rmSync(x.chemin); } catch { /* déjà parti, ou plus vide */ }
+    if (restes.length) throw new Error(`Un fichier n’a pas pu être remis : ${restes.map(x => basename(x.chemin)).join(', ')}. Sa copie est dans ${garde}.`);
+    throw new Error('Je n’ai rien changé : un fichier de ton projet est ouvert ailleurs, ou le disque est plein. Ferme-le, puis réessaie.');
+  } finally { if (remplaces.length || crees.length) A.noter(`Code de l’équipe dans « ${projet.nom} »`, [], racine, { crees, remplaces }); }
   viderCopies();
   return { message: `C’est dans « ${projet.nom} » : ${fichiers.map(f => f.chemin).join(', ')}. Dis « remets comme avant » pour tout retirer.` };
 }
