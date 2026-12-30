@@ -143,7 +143,7 @@ export function choisirMorceaux(projet, fichiers, demande, { carte = null, budge
     if (morceaux.some(m => m.fichier === c.fichier && (m.entier || (c.ligne >= m.debut && c.ligne <= m.fin)))) continue;
     const t = ouvrir(c.fichier); if (!t.trim()) continue; const lignes = t.replace(/\n$/, '').split('\n');
     if (jetons(t) <= Math.min(700, budget * .6)) {
-      const l = carte && jetons(t) > 130 ? parFonctions(lignes, carte.symboles.filter(x => x.fichier === c.fichier && x.appelable)) : [];
+      const l = carte ? parFonctions(lignes, carte.symboles.filter(x => x.fichier === c.fichier && x.appelable)) : [];
       if (l.length < 2) { if (poser(c.fichier, 1, lignes.length, true, c.nom)) choisis++; continue; }
       const n = morceaux.length; if (l.every(([d, f]) => poser(c.fichier, d, f, false, c.nom))) choisis++; else { for (const x of morceaux.splice(n)) total -= jetons(x.texte) + 25; } continue;
     }

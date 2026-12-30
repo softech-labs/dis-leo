@@ -258,6 +258,14 @@ Le tableau s'ouvre sur l'accueil : menu vert à gauche, la scène du bureau en h
 
 L'équipe de Léo et celle de Claude (les sous-agents de [`.claude/agents/`](.claude/agents/)) travaillent dans les mêmes 8 services. Chaque service a un responsable : un choix par défaut, que tu changes avec « Nommer responsable » sur la fiche d'un agent (route `POST /api/agents/responsable`). Chaque action des agents est notée dans `bureau.jsonl` et s'affiche en direct dans le tableau.
 
+Équipe de code : choisis un de tes projets (ou nomme-le dans la phrase), puis « corrige le panier : il accepte une quantité négative ». L'équipe travaille dans une copie, jamais dans ton dossier :
+
+1. **Elle trouve les bons morceaux.** Avec [Graphify](https://github.com/Graphify-Labs/graphify) (libre, Apache-2.0), elle regarde la carte de ton projet : quelle fonction, dans quel fichier, qui s'en sert. La carte se fait sans aucun cerveau, reste sur ton PC et ne met rien dans ton projet. Si un cerveau était nécessaire, Léo impose ton Ollama. Sans Graphify, Léo repère lui-même les fonctions.
+2. **Elle écrit le code et un test**, avec le cerveau de ton PC d'abord. Ton code ne part en ligne que si tu l'autorises.
+3. **La testeuse lance les vrais tests** (JavaScript, Python, Java, Go, Rust, PHP, .NET, Ruby, Dart) après ton oui, montre la vraie sortie et renvoie les échecs, 3 fois au plus. Le nouveau test doit rater avec l'ancien code, sinon il ne prouve rien et Léo le dit. Pas de tests, pas lancés, trop longs : Léo écrit qu'il ne sait pas si ça marche.
+
+Tu vois chaque ligne changée, puis « Mettre dans mon projet » les y ajoute. « Remets comme avant » les retire. Limite à connaître : la copie n'est pas une prison. Un code qui veut aller sur internet, lancer un programme ou toucher à tes fichiers te demande donc un deuxième oui, avec le code sous les yeux.
+
 Embauche par tâche : écris le travail, puis « Choisir qui le fait ». Léo te montre 2 ou 3 agents qui savent le faire, avec ce qu'ils coûtent. Tu choisis : une fiche de poste s'ouvre pour cette mission. Un agent hors de ton équipe n'y reste que le temps de la fiche, qui se ferme à la fin de la mission (ou avec « Fermer »).
 
 Postes gratuits : le bureau garde des sièges pour les cerveaux en ligne gratuits, les IA qui tournent sur ton PC et les agents web gratuits. Garde-fou : Léo repère sans IA les données personnelles (e-mail, téléphone, adresse, chemin de ton PC, santé, argent…) et, avant qu'elles partent vers un service en ligne, te demande « Oui, envoyer » ou « Non, garder sur mon PC ». Pour les outils, le champ `envoi: 'oui' | 'local'` de `POST /api/agents/mission` et `POST /api/agents/embaucher` donne ce choix, et `POST /api/agents/mission/<id>/relancer` relance une mission qui attend ton oui.

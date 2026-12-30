@@ -99,7 +99,7 @@ async function mission(nom, texte, plus = {}) {
 }
 const montrer = (t, n = 1800) => console.log('--- rendu ---\n' + String(t).slice(0, n) + '\n-------------');
 if (CAS.includes('texte')) { const b = await mission('texte', TEXTE); if (b) { b.juste = ['affiche', 'voisin', 'lundi'].filter(x => b.livrable.toLowerCase().includes(x)).length + '/3'; montrer(b.livrable); } }
-if (CAS.includes('fonction')) { const b = await mission('fonction', FONCTION); if (b) { b.juste = [b.livrable, ...(b.mission.etapes || []).map(e => e.resultat)].map(examinerFonction).sort((x, y) => parseInt(y) - parseInt(x))[0]; montrer(b.livrable, 2600); } }
+if (CAS.includes('fonction')) { const b = await mission('fonction', FONCTION); if (b) { for (const [k, x] of appels.slice(-b.appels).entries()) montrer(`réponse ${k + 1} du cerveau :\n${x.reponse || ''}`, 1500); for (const t of b.mission.tours || []) montrer(`essai ${t.n} : ${t.phrase}\n${t.sortie}`, 900); b.dit = b.mission.code?.verdict?.phrase || ''; b.juste = [b.livrable, ...(b.mission.etapes || []).map(e => e.resultat)].map(examinerFonction).sort((x, y) => parseInt(y) - parseInt(x))[0]; montrer(b.livrable, 2600); } }
 if (CAS.includes('projet')) for (const t of TACHES) {
   rmSync(projet, { recursive: true, force: true }); mkdirSync(projet); ecrireProjet(projet);
   const b = await mission('projet : ' + t.nom, t.dit, { projet: 'boutique' }); if (!b) continue;
