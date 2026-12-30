@@ -30,7 +30,7 @@ test('mission réussie : la copie travaille, les vrais tests passent, la preuve 
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m.code.verdict)); assert.equal(m.code.verdict.preuve, true); assert.match(m.code.verdict.phrase, /2 tests passent.*ratait avec l’ancien code/s);
   assert.equal(readFileSync(join(d, 'src/panier.mjs'), 'utf8'), PANIER, 'ton dossier n’a pas bougé'); assert.equal(vus.length, 2);
   assert.match(vus[1].o.amorce, /import \{ ajouter \} from '\.\.\/src\/panier\.mjs';/, 'Léo écrit lui-même le bon import');
-  assert.match(m.etapes[2].resultat, /# pass 2/, 'la vraie sortie est montrée');
+  assert.match(m.etapes[2].resultat, /[#ℹ] pass 2/, 'la vraie sortie est montrée');
   const r = await C.appliquer(m); assert.match(r.message, /src\/panier\.mjs/); assert.match(readFileSync(join(d, 'src/panier.mjs'), 'utf8'), /quantité invalide/);
   await assert.rejects(C.appliquer(m), /déjà dans ton projet/);
   const a = await A.annulerDernier(); assert.match(a.message, /Annulé/); assert.equal(readFileSync(join(d, 'src/panier.mjs'), 'utf8'), PANIER); assert.ok(!existsSync(join(d, m.code.fichiers.find(f => f.neuf).chemin)));

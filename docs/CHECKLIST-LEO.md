@@ -28,7 +28,7 @@
 - ✅ **Relecture croisée.** Un collègue vérifie chaque travail (la testeuse pour le code et les calculs, un autre cerveau pour le reste) ; l'auteur corrige, jusqu'à 2 tours.
 - ✅ Chaque agent dit ce qui lui a manqué, et Léo en déduit les agents à recruter.
 - ✅ Étapes de test et de sécurité ajoutées automatiquement aux missions.
-- ✅ **Plus rapide** (séance 31) : les étapes sans lien partent ensemble (3 au plus), une seule relecture à la fin avec le cerveau du PC.
+- ✅ **Plus rapide** (séance 31) : les étapes sans lien partent ensemble (3 au plus), et le cerveau du PC ne repasse plus derrière lui-même à chaque étape : Léo contrôle le résultat à la fin (relecture par le cerveau en réflexion approfondie).
 - ✅ **Une carte par projet de code** (séance 31) : Graphify, sur le PC, pour ouvrir les bons morceaux au lieu de tout lire.
 - 🟡 Codex fonctionne, mais échoue parfois sur les longues consignes : le relais par un cerveau est signalé.
 - ❌ Claude Code n'est pas connecté : la connexion dans la fenêtre de terminal n'a pas été terminée.

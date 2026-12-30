@@ -8,7 +8,7 @@
       "de": "chef-de-projet",
       "regles": [
         "Les étapes qui n'ont pas besoin l'une de l'autre partent ensemble, 3 au plus. Le cerveau du PC, lui, écrit une chose à la fois : le web, la carte et les tests avancent pendant ce temps.",
-        "Avec le seul cerveau du PC : une question par étape et une seule relecture à la fin. Se faire relire à chaque étape doublait le temps.",
+        "Avec le seul cerveau du PC : une question par étape, puis les contrôles de Léo. Un petit cerveau qui se relit lui-même double le temps et abîme souvent un bon texte.",
         "Un seul travail ne se coupe pas : « écris un mail : le projet est en retard, le client attend » est un mail, pas trois."
       ],
       "piege": "Laisser un petit cerveau tout recopier pour changer trois lignes : il se fait couper avant la fin. Il choisit d'abord UN morceau, puis n'écrit que celui-là.",

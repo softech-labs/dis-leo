@@ -53,9 +53,9 @@ export function lireChaine() {
 // amorce : du code, pas une phrase. Le ranger dans du JSON abîme les retours à la ligne et les guillemets : on écrit nous-mêmes le début de la réponse,
 // et le modèle continue, sans forme imposée, jusqu'à « arret » s'il y en a un (la fin du bloc de code). La réponse rendue commence par cette amorce. (Sans l'arrêt sur « </think> », il refermait une réflexion
 // qu'il n'avait pas ouverte et réécrivait tout une deuxième fois : mesuré le 29 décembre 2026.)
-export async function envoyerDirect(m, messages, { stream = false, signal, max, amorce = '', arret = null } = {}) {
+export async function envoyerDirect(m, messages, { stream = false, signal, max, amorce = '', arret = null, chaleur = 0.2 } = {}) {
   if (amorce) {
-    let r; try { r = await generer(m, messages, undefined, { max: max || 1200, signal, temperature: 0.2, amorce, arret }); } catch (e) { if (signal?.aborted) throw e; return null; }
+    let r; try { r = await generer(m, messages, undefined, { max: max || 1200, signal, temperature: chaleur || 0.2, amorce, arret }); } catch (e) { if (signal?.aborted) throw e; return null; }
     const t = r.ok ? String((await r.json().catch(() => ({}))).response || '') : ''; return t.trim() ? Response.json({ choices: [{ message: { content: amorce + t } }] }) : null;
   }
   let r; try { r = await generer(m, messages, forme({ reponse: T }), { stream, max: max || 1200, signal }); } catch (e) { if (signal?.aborted) throw e; return null; }

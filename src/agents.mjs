@@ -448,7 +448,7 @@ function equipier({ m, texte, v, equipe, envoyer, gardeSurPC, bloquer, seul, rel
     if (r == null && agentDef?.perso && agentDef.lien) { r = `Brief prêt pour ${e.agent.nom} (${agentDef.lien}) :\n${e.consigne}`; e.statut = 'a-toi'; }
     // Le titre du travail est écrit d'avance : un petit cerveau continue le texte au lieu de raconter ce qu'il va faire.
     const amorce = seul && ['redaction', 'planification'].includes(e.competence) ? `**${e.titre}**\n\n` : '', deCerveau = r == null;
-    if (r == null) r = await envoyer(`Tu es l'agent « ${e.agent.nom} » de l'équipe de Léo.${agentDef?.perso ? `\nTon rôle, défini par l'utilisateur : ${agentDef.instructions}` : ''} Réalise ta tâche et rends un résultat concret et de qualité, en français, sans phrase d'introduction. Vérifie-toi avant de rendre. Termine par une ligne « MANQUE : … » si un outil, une information ou un collègue t'aurait permis de mieux faire (sinon « MANQUE : rien »).\nRÈGLE ABSOLUE : n'invente jamais de noms d'entreprises, de personnes, de contacts, de chiffres ou de sources. Si une information réelle manque, écris « [à trouver] » et indique où et comment la trouver.\n\n${consigne}`, { repli: null, critique: relire, tache: e.competence, fournisseur: agentDef?.fournisseur || null, amorce, ...court1 }, { verifier: `${verifier}\n${agentDef?.perso ? agentDef.instructions : ''}`, etape: e });
+    if (r == null) r = await envoyer(`Tu es l'agent « ${e.agent.nom} » de l'équipe de Léo.${agentDef?.perso ? `\nTon rôle, défini par l'utilisateur : ${agentDef.instructions}` : ''} Réalise ta tâche et rends un résultat concret et de qualité, en français, sans phrase d'introduction. Vérifie-toi avant de rendre. Termine par une ligne « MANQUE : … » si un outil, une information ou un collègue t'aurait permis de mieux faire (sinon « MANQUE : rien »).\nRÈGLE ABSOLUE : n'invente jamais de noms d'entreprises, de personnes, de contacts, de dates, de prix, de chiffres ou de sources. Si une information réelle manque, écris « [à trouver] » et indique où et comment la trouver.\n\n${consigne}`, { repli: null, critique: relire, tache: e.competence, fournisseur: agentDef?.fournisseur || null, amorce, ...court1 }, { verifier: `${verifier}\n${agentDef?.perso ? agentDef.instructions : ''}`, etape: e });
     if (r && amorce && r.startsWith(amorce)) r = r.slice(amorce.length).trim();
     if (r && deCerveau && seul) r = sansInvention(r, `${consigne}\n${agentDef?.instructions || ''}`);
     if (enAttente()) return;
@@ -511,7 +511,7 @@ export async function lancerMission(texte, opts = {}) {
     try {
       const reglages = config().ia || {}, local = await ia.moteurLocal().catch(() => null), chezToi = !!local && !local.enLigne;
       // seul : c'est le cerveau de ton PC qui écrit tout. Il est plus lent qu'un cerveau en ligne, et se faire relire par lui-même à chaque étape
-      // doublait le temps : une seule relecture, à la fin, sur l'ensemble.
+      // doublait le temps, souvent pour rien (voir relireTout).
       const seul = chezToi && (reglages.priorite !== 'en-ligne' || m.envoi === 'local'), monTour = seul ? chacunSonTour() : fn => fn(), envoyer = Object.assign((...x) => monTour(() => envoyerDirect(...x)), { tour: monTour });
       const relire = reglages.reflexion === 'approfondie', court1 = seul && !relire ? { maxJetons: 700 } : {}; // critique : un texte relu par un collègue n'est pas relu en plus par son auteur
       const C = await import('./equipe-code.mjs'), cible = opts.competence && !['code', 'tests'].includes(opts.competence) ? null : await C.reconnaitre(String(texte), { projet: projetDemande, session: sessionDemande }).catch(() => null);
@@ -551,11 +551,13 @@ export async function lancerMission(texte, opts = {}) {
         try { await Promise.race(enVol.values()); } catch (err) { await Promise.allSettled(enVol.values()); throw err; }
       }
       // Avec le seul cerveau de ton PC : une relecture de tout le travail d'un coup, puis seulement les corrections utiles.
-      if (seul && reglages.reflexion !== 'rapide') await relireTout();
-      async function relireTout() {
+      if (seul && reglages.reflexion !== 'rapide') await relireTout(relire);
+      async function relireTout(parLeCerveau) {
         const { verifier } = await import('./critique.mjs'), l = m.etapes.filter(e => e.statut === 'fait' && aRelire(e)); if (!l.length) return;
-        m.phase = l.length > 1 ? 'Un collègue relit tout le travail d’un coup…' : 'Un collègue relit le travail…'; const place = Math.floor(5200 / l.length), soucis = new Map(l.map(e => [e.n, verifier(e.resultat).problemes]));
-        if (sansSilence(local)) {
+        m.phase = !parLeCerveau ? 'Je contrôle le travail…' : l.length > 1 ? 'Un collègue relit tout le travail d’un coup…' : 'Un collègue relit le travail…'; const place = Math.floor(5200 / l.length), soucis = new Map(l.map(e => [e.n, verifier(e.resultat).problemes]));
+        // Mesuré le 30 décembre 2026 : un petit cerveau trouve surtout de fausses erreurs dans son propre travail, et l'abîme en « corrigeant ». Il ne se relit
+        // donc que si tu as choisi la réflexion approfondie ; les contrôles de Léo (trous, anglais, répétitions, clés), eux, passent toujours.
+        if (parLeCerveau && sansSilence(local)) {
           const r = await monTour(() => remplir(`Tu relis le travail d'une équipe. Cherche seulement les vraies erreurs : une partie de la demande oubliée, un calcul faux, une information inventée.\n\nDemande : ${texte}\n\n${l.map(e => `TRAVAIL ${e.n} (${e.titre})\n${court(e.resultat, place)}`).join('\n\n')}\n\nproblemes : une ligne par vraie erreur, sous la forme « TRAVAIL 2 : ce qu'il faut corriger ». Une liste vide si tout est bon.`, { problemes: liste(0, 3) }, { ou: 'local', max: 160, delaiMs: 180_000 })).catch(() => null);
           for (const p of r?.problemes || []) { const x = /^\W*(?:travail\s*)?(\d+)\s*[:.)-]\s*(.{8,})$/i.exec(p.trim()); if (x && soucis.has(Number(x[1]))) soucis.get(Number(x[1])).push(court(x[2], 200)); }
         }
@@ -563,7 +565,7 @@ export async function lancerMission(texte, opts = {}) {
           const p = soucis.get(e.n); e.relecteur = { id: 'leo-chef', nom: 'Léo' }; e.revues = [{ par: 'Léo', id: 'leo-chef', ok: !p.length, problemes: p.slice(0, 5), question: '' }];
           if (!p.length) continue;
           const v2 = await corriger(e, e.resultat, 'Léo', p); e.statut = 'fait';
-          if (v2 && v2.length > e.resultat.length * .4) { e.resultat = court(v2, 4000); garder2(e); }
+          if (v2 && v2.length > e.resultat.length * .4 && !/^\W*(?:je (?:ne peux|vais|dois|n’ai|n'ai)|aucune correction|il n’y a|okay|voici)/i.test(v2) && verifier(v2).problemes.length < p.length) { e.resultat = court(v2, 4000); garder2(e); }
         }
       }
       function garder2(e) { produit.set(e.n, `\n## ${e.titre}\n${e.resultat}\n`); }

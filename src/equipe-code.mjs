@@ -266,17 +266,18 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     const contexte = () => [projet ? `Projet « ${projet.nom} » (${commande?.nom || 'code'})${projet.instructions ? ` : ${court(projet.instructions, 300)}` : ''}` : `Petit programme en ${neuf === 'python' ? 'Python' : 'JavaScript (modules : import et export)'}`, ...travail.morceaux.map(etiquette), usages].filter(Boolean).join('\n\n');
     const modele = voisin ? lu(voisin) : '', lang = langageDe(neuf === 'python' ? 'x.py' : neuf ? 'x.js' : ouTest), max = n => Math.min(1400, n + Math.max(0, ...travail.morceaux.map(x => jetons(x.texte))));
     const demander = (fin, options, regles = REGLES) => ecrire(`${regles}\n\n${contexte()}\n\n${fin}`, { etape: E2, ...options });
-    const viserPuisEcrire = async debut => {
+    const viserPuisEcrire = async (debut, chaleur = 0) => {
       if (!viser || !travail.morceaux.length) return null;
       const seul = travail.morceaux.length === 1, v = await viser(`${REGLES_VISER}\n\n${contexte()}\n\n${debut}\n\nmorceau : le numéro du SEUL morceau à changer${seul ? '' : ', celui où est la cause'}.\nchangement : ce qu’il faut y changer, en une phrase précise.`, travail.morceaux.length); if (!v || !travail.morceaux[v.n - 1]) return null;
       const x = travail.morceaux[v.n - 1], l = langageDe(x.fichier);
-      const rep = await demander(`${debut}\n\nÀ faire : ${court(v.idee, 300)}\n\nÉcris le MORCEAU ${v.n} (${x.fichier}) en entier, avec ce changement. Seulement ce morceau : rien d’autre, pas de test, pas d’explication.`, { amorce: '```' + l + '\n', arret: '\n```', max: Math.min(1400, 220 + Math.round(jetons(x.texte) * 1.3)) }, REGLES_VISER);
+      const rep = await demander(`${debut}\n\nÀ faire : ${court(v.idee, 300)}\n\nÉcris le MORCEAU ${v.n} (${x.fichier}) en entier, avec ce changement. Seulement ce morceau : rien d’autre, pas de test, pas d’explication.`, { amorce: '```' + l + '\n', arret: '\n```', chaleur, max: Math.min(1400, 220 + Math.round(jetons(x.texte) * 1.3)) }, REGLES_VISER);
       const c = blocDe(rep); return rep == null ? null : { blocs: c ? [{ n: v.n, code: c, vise: true }] : [], tronque: false };
     };
     // Deux petites questions au lieu d'une grande : le code, puis son test. Le début ne change pas, un cerveau du PC ne relit donc que la fin.
     const leCode = async souci => {
       if (neuf) {
-        const f = neuf === 'python' ? `${slug.replace(/-/g, '_')}.py` : `${slug}.js`, rep = await demander(`Demande : ${texte}\n\nÉcris seulement le contenu de ${f}, court et complet. Pas de test, pas d’exemple, pas d’explication.${souci}`, { amorce: '```' + lang + '\n', arret: '\n```', max: 800 }, 'Tu es développeur dans l’équipe de Léo.');
+        // Un petit cerveau qui réécrit d'abord les règles une par une se trompe bien moins : ses commentaires lui servent de brouillon.
+        const regles1 = neuf === 'python' ? '# Règles :\n# 1. ' : '// Règles :\n// 1. ', f = neuf === 'python' ? `${slug.replace(/-/g, '_')}.py` : `${slug}.js`, rep = await demander(`Demande : ${texte}\n\nÉcris seulement le contenu de ${f}, court et complet : d’abord un commentaire qui reprend chaque règle de la demande, une par ligne, puis le code, étape par étape. Pas de test, pas d’exemple.${souci}`, { amorce: '```' + lang + '\n' + regles1, arret: '\n```', max: 800 }, 'Tu es développeur dans l’équipe de Léo.');
         const c = blocDe(rep); return rep == null ? null : { blocs: c ? [{ chemin: f, code: neuf === 'js' ? exporter(c) : c }] : [], tronque: false };
       }
       const vise = await viserPuisEcrire(`Demande : ${texte}${souci}`); if (vise) return vise;
@@ -294,7 +295,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     let verdict = null, soucis = [], demande = '', demandeCourte = '', derniere = '', vide = 0; const tours = m.tours = [];
     for (let tour = 1; tour <= TOURS + 1; tour++) {
       const t2 = Date.now(), essayes = tours.length > 0; let rep = null;
-      if (essayes) rep = await viserPuisEcrire(demandeCourte); if (rep) { /* le morceau est choisi et écrit */ } else if (essayes) { const x = await demander(demande, { amorce: 'MORCEAU ', max: max(300) }); rep = x == null ? null : lireBlocs(x); } else rep = await leCode(demande);
+      if (essayes) { rep = await viserPuisEcrire(demandeCourte); const b = rep?.blocs[0], x = b && travail.morceaux[b.n - 1]; if (x && b.code.trim() === x.texte.trim()) rep = await viserPuisEcrire(`${demandeCourte}\n\nAttention : récrire le MORCEAU ${b.n} (${x.fichier}) à l’identique ne corrige rien. Trouve ce qui est vraiment faux, dans le code ou dans le test.`, 0.8); } if (rep) { /* le morceau est choisi et écrit */ } else if (essayes) { const x = await demander(demande, { amorce: 'MORCEAU ', max: max(300) }); rep = x == null ? null : lireBlocs(x); } else rep = await leCode(demande);
       if (rep == null) break;
       const { blocs, tronque } = rep; travail.danger = null; soucis = travail.poser(blocs);
       if (!essayes && [...travail.change.keys()].some(f => !estTest(f))) { dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le test qui le prouve…`); const x = await leTest(); if (x.length) soucis.push(...await leTest()); }

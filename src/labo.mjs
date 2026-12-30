@@ -256,7 +256,7 @@ export async function essayer(labo, { commande = commandeDeTest(labo.dossier, la
 export function extrait(sortie, max = 2200, labo = null) {
   let t = sansCouleur(sortie); if (labo) for (const d of [labo.dossier, labo.temp]) t = t.split(d + sep).join('').split(d).join('.').split(d.replace(/\\/g, '/')).join('.');
   // Ce qui n'apprend rien : les tests réussis, les durées, l'intérieur de Node.
-  t = t.split('\n').filter(l => !/^\s*(?:[✔✓√]|ok \d+|# Subtest|duration_ms|type: '(?:test|suite)'|# *$|at (?:async )?(?:node:internal|Test\.|Suite\.|TestContext\.|startSubtest|process\.process|new Promise)|---|\.\.\.)/.test(l) && !/\((?:node:(?:internal|async_hooks))|^\s*(?:failureType|code: 'ERR_TEST_FAILURE'|TAP version|1\.\.\d+$|# (?:suites|cancelled|skipped|todo|duration_ms) |ℹ (?:suites|cancelled|skipped|todo|duration_ms) |> )/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  t = t.split('\n').filter(l => !/^\s*(?:[✔✓√]|ok \d+|# Subtest|duration_ms|type: '(?:test|suite)'|# *$|at (?:async )?(?:node:internal|Test\.|Suite\.|TestContext\.|startSubtest|process\.process|new Promise)|---|\.\.\.)/.test(l) && !/\((?:node:(?:internal|async_hooks))|^\s*(?:failureType|location: |stack: \|-|operator: |name: 'AssertionError'|code: 'ERR_(?:TEST_FAILURE|ASSERTION)'|generatedMessage|diff: 'simple'|TAP version|1\.\.\d+$|# (?:suites|cancelled|skipped|todo|duration_ms) |ℹ (?:suites|cancelled|skipped|todo|duration_ms) |> )/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   const i = t.search(/^\s*(?:not ok|✖|●|FAIL|FAILED|E {3}|ERROR|Error|AssertionError|Traceback|--- FAIL)/m); if (i > 0 && t.length > max) t = t.slice(i);
   return t.length <= max ? t : `${t.slice(0, Math.round(max * .65))}\n[…]\n${t.slice(-Math.round(max * .3))}`;
 }

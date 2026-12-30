@@ -30,10 +30,10 @@ test('une étape sait ce qu’elle attend ; dans le doute, elle attend tout, et 
   assert.deepEqual(Ag.besoinsDe([1], 2), [1]); assert.deepEqual(Ag.besoinsDe(['étape 1', '2'], 2), [1, 2]); assert.deepEqual(Ag.besoinsDe([], 2), []);
   for (const x of [undefined, [1.5], [0], [3], ['?']]) assert.deepEqual(Ag.besoinsDe(x, 2), [1, 2], JSON.stringify(x));
 });
-test('avec le cerveau du PC : une question par étape, une relecture à la fin, une seule à la fois, et le travail de chacun mot pour mot', async () => {
+test('avec le cerveau du PC : une question par étape, sans se relire lui-même, une seule à la fois, et le travail de chacun mot pour mot', async () => {
   repondre = j => /Tu relis le travail/.test(j.prompt) ? { problemes: [] } : /affiche/i.test(j.prompt.split('Ta tâche').at(-1)) ? 'Ménage soigné, appelez le 06 12 34 56 78.' : 'Voilà un texte concret.';
   demandes.length = 0; const m = await finir(await Ag.lancerMission(MISSION));
-  assert.equal(m.statut, 'fait', m.phase); assert.equal(demandes.length, 4); assert.equal(plusEnCours, 1, 'un cerveau de PC ne fait qu’une chose à la fois'); assert.ok(m.etapes.every(e => e.statut === 'fait'));
+  assert.equal(m.statut, 'fait', m.phase); assert.equal(demandes.length, 3, '8 questions avant'); assert.equal(plusEnCours, 1, 'un cerveau de PC ne fait qu’une chose à la fois'); assert.ok(m.etapes.every(e => e.statut === 'fait'));
   assert.match(m.etapes[0].resultat, /appelez le \[ton numéro\]/, 'un numéro inventé ne part pas sur une affiche');
   const A = await import('../src/artefacts.mjs'), t = A.lire(m.artefact.id).versions.at(-1).contenu; for (const e of m.etapes) assert.ok(t.includes(e.resultat), e.titre);
 });

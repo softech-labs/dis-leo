@@ -146,7 +146,7 @@ export const penseToujours = modele => /^qwen3:4b$|(?:^|[-:/])thinking(?:[-:]|$)
 async function envoyer(m, consigne, extra, signal) {
   // « qwen3:4b » : sans sa réflexion silencieuse (cerveau-direct.mjs), sauf si tu as choisi la réflexion approfondie.
   // Pour un document aussi : en « approfondie » il réfléchissait plus de 10 minutes en silence, puis Léo n'avait rien (25 déc. 2026).
-  if (sansSilence(m) && (reflexionReglee() !== 'approfondie' || patient.getStore())) { const d = await envoyerDirect(m, messagesPour(consigne), { stream: !!extra?.stream, signal, max: m.maxJetons, amorce: m.amorce, arret: m.arret }); if (d) return d; }
+  if (sansSilence(m) && (reflexionReglee() !== 'approfondie' || patient.getStore())) { const d = await envoyerDirect(m, messagesPour(consigne), { stream: !!extra?.stream, signal, max: m.maxJetons, amorce: m.amorce, arret: m.arret, chaleur: m.chaleur }); if (d) return d; }
   const r = await fetch(m.url + '/chat/completions', { ...demande(m, consigne, extra), signal });
   if (r.status !== 400 || !sansReflexionCachee(m, reflexionReglee())) return r;
   try { await r.body?.cancel(); } catch { /* déjà fermé */ }
@@ -526,7 +526,7 @@ async function chercherLocal(voulue) {
 // surCoupe : prévenu si même ta phrase a dû être raccourcie. amorce : le début de la réponse, écrit d'avance (du code, voir cerveau-direct.mjs).
 // Sans « publique », elle ne reçoit RIEN : un nouvel appel oublié ne peut pas faire partir un document ou ton profil.
 let passerelleFermee = 0; // l'application était fermée il y a moins d'une minute : on ne l'attend pas à chaque question
-export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false, debut = '', echanges = '', fin = '', sujet = '', sansDerniers = false, surCoupe = null, amorce = '', arret = null } = {}) {
+export async function rediger(consigne, { repli, tache = 'general', memoire = true, critique = true, fournisseur = null, enLigne = true, flux = false, ou = null, seulement = null, maxJetons = 0, delaiMs = 0, surCerveau = null, permis = null, publique = false, debut = '', echanges = '', fin = '', sujet = '', sansDerniers = false, surCoupe = null, amorce = '', arret = null, chaleur = 0 } = {}) {
   verifierArret(); // « Arrêter » : aucun cerveau n'est appelé, rien n'est inventé
   ou ??= cerveauImpose();
   const fil = flux ? fluxEnCours() : null;
@@ -572,7 +572,7 @@ export async function rediger(consigne, { repli, tache = 'general', memoire = tr
       if (fournisseur) chaine = [...chaine.filter(m => m?.id === fournisseur), ...chaine.filter(m => m?.id !== fournisseur)];
       // Chaque cerveau : son modèle, puis son modèle de secours (ex. le routeur gratuit d'OpenRouter).
       const limite = delaiMs ? Date.now() + delaiMs : 0;
-      const essais = chaine.filter(m => m && (!permis || permis(m))).map(m => ({ ...m, ...(maxJetons ? { maxJetons } : {}), ...(amorce ? { amorce, arret } : {}) })).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
+      const essais = chaine.filter(m => m && (!permis || permis(m))).map(m => ({ ...m, ...(maxJetons ? { maxJetons } : {}), ...(amorce ? { amorce, arret, chaleur } : {}) })).flatMap(m => [m, ...(m.secours && m.secours !== m.modele ? [{ ...m, modele: m.secours }] : [])]);
       for (const m of essais) {
         if (!await accepte(m)) continue;
         const reste = limite ? limite - Date.now() : 0; if (limite && reste < 1000) return repli;
