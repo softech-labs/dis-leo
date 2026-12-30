@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, readdirSync, lstatSync, realpathSync, mkdirSync, symlinkSync, unlinkSync } from 'node:fs';
 import { copyFile, mkdir, rm, mkdtemp, lstat, readdir, cp } from 'node:fs/promises';
 import { join, dirname, basename, relative, sep, isAbsolute, extname } from 'node:path';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { lancerSansShell, executerSansShell } from './lancer.mjs';
 import { CORBEILLES } from './corbeille.mjs';
@@ -46,9 +46,11 @@ export function commandeDeTest(d, vrai = d) {
     const pytest = a('pytest.ini') || a('conftest.py') || /pytest/i.test(['pyproject.toml', 'setup.cfg', 'tox.ini', 'requirements.txt', 'requirements-dev.txt', 'dev-requirements.txt'].map(f => lire(d, f)).join('\n')) || chercherTests(d, /\.py$/, /^\s*(?:import|from) pytest\b/m);
     return pytest ? c('python', 'Python', python(vrai), ['-m', 'pytest', '-q', '-p', 'no:cacheprovider']) : c('python', 'Python', python(vrai), ['-m', 'unittest', 'discover', ...(a('tests') && !existsSync(join(d, 'tests', '__init__.py')) ? ['-s', 'tests'] : [])]);
   }
+  // mvnw et gradlew vont chercher leur outil sur internet la première fois : s'il n'est pas déjà là, on le dit au lieu de lancer.
+  const chez = (win, unix, ...d) => (a(WIN ? win : unix) && !existsSync(join(homedir(), ...d)) ? 'Les outils de ce projet ne sont pas encore sur ce PC. Lance ses tests une fois toi-même, dans un terminal, pour les télécharger' : null);
   const local = (unix, win) => (WIN ? a(win) ? join(d, win) : null : a(unix) ? join(d, unix) : null);
-  if (a('pom.xml')) return c('java', 'Java (Maven)', local('mvnw', 'mvnw.cmd') || 'mvn', ['-o', '-B', 'test'], { minutes: 5 });
-  if (a('build.gradle') || a('build.gradle.kts')) return c('java', 'Java (Gradle)', local('gradlew', 'gradlew.bat') || 'gradle', ['--offline', '--no-daemon', 'test'], { minutes: 5 });
+  if (a('pom.xml')) return c('java', 'Java (Maven)', local('mvnw', 'mvnw.cmd') || 'mvn', ['-o', '-B', 'test'], { minutes: 5, manque: chez('mvnw.cmd', 'mvnw', '.m2', 'wrapper', 'dists') });
+  if (a('build.gradle') || a('build.gradle.kts')) return c('java', 'Java (Gradle)', local('gradlew', 'gradlew.bat') || 'gradle', ['--offline', '--no-daemon', 'test'], { minutes: 5, manque: chez('gradlew.bat', 'gradlew', '.gradle', 'wrapper', 'dists') });
   if (a('go.mod')) return c('go', 'Go', 'go', ['test', '-v', './...'], { minutes: 5 });
   if (a('Cargo.toml')) return c('rust', 'Rust', 'cargo', ['test', '--offline'], { minutes: 5 });
   if (a('artisan')) return c('php', 'PHP (Laravel)', 'php', ['artisan', 'test'], { manque: a('vendor') ? null : 'Les outils de ce projet ne sont pas installés. Dans un terminal, dans le dossier du projet : composer install' });
@@ -85,7 +87,7 @@ const dedans = (base, p) => { const r = relative(base, p); return r === '' || (r
 
 // Les fichiers du projet, chemins courts avec des « / ». Git sait ce qui compte (il écarte ce que .gitignore écarte) ; sans Git, on regarde les dossiers.
 export async function fichiersDuProjet(projet) {
-  const git = existsSync(join(projet, '.git')) && await new Promise(ok => executerSansShell('git', ['-c', 'core.quotepath=false', '-C', projet, 'ls-files', '-co', '--exclude-standard', '-z', '--', '.'], { windowsHide: true, timeout: 20_000, maxBuffer: 64e6 }, (e, so) => ok(e ? null : String(so).split('\0').filter(Boolean))));
+  const git = existsSync(join(projet, '.git')) && await new Promise(ok => executerSansShell('git', ['-c', 'core.quotepath=false', '-c', 'core.fsmonitor=false', '-C', projet, 'ls-files', '-co', '--exclude-standard', '-z', '--', '.'], { windowsHide: true, timeout: 20_000, maxBuffer: 64e6 }, (e, so) => ok(e ? null : String(so).split('\0').filter(Boolean))));
   let l = git || null;
   if (!l) {
     l = []; const voir = async (d, pre) => {
@@ -148,7 +150,12 @@ function detacher(d) { for (const e of noms(d)) { const p = join(d, e); try { co
 const GARDEES = /^(?:PATH|PATHEXT|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|HOME|HOMEDRIVE|HOMEPATH|USERPROFILE|USERNAME|USER|LOGNAME|APPDATA|LOCALAPPDATA|PROGRAMDATA|PROGRAMFILES.*|COMMONPROGRAMFILES.*|PROGRAMW6432|ALLUSERSPROFILE|PUBLIC|OS|PROCESSOR_.*|NUMBER_OF_PROCESSORS|LANG|LC_.*|TZ|SHELL|JAVA_HOME|MAVEN_HOME|M2_HOME|GRADLE_HOME|GRADLE_USER_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|GOPATH|GOROOT|GOCACHE|GOMODCACHE|CARGO_HOME|RUSTUP_HOME|DOTNET_ROOT|NVM_.*|FNM_.*|VOLTA_HOME|PNPM_HOME|PUB_CACHE|FLUTTER_ROOT|GEM_HOME|GEM_PATH)$/i;
 export function envDesTests(labo, env = process.env) {
   const e = Object.fromEntries(Object.entries(env).filter(([k]) => GARDEES.test(k))), t = join(labo.temp, 'tmp'), rien = 'http://127.0.0.1:9';
-  return { ...e, TEMP: t, TMP: t, TMPDIR: t, CI: 'true', NO_COLOR: '1', FORCE_COLOR: '0', DOTNET_CLI_UI_LANGUAGE: 'en', DOTNET_CLI_TELEMETRY_OPTOUT: '1', PYTHONPATH: [labo.dossier, join(labo.dossier, 'src')].join(WIN ? ';' : ':'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8',
+  // Le dossier personnel aussi est un faux : un test qui cherche tes clés (~/.disleo, ~/.ssh…) ne trouve rien. Les autres langages en ont besoin pour
+  // retrouver leurs outils (Maven, Cargo, Go…). Les outils Python installés pour toi seul et Volta restent trouvables.
+  const chez = env.USERPROFILE || env.HOME || '', app = env.APPDATA || '', maison = ['node', 'python', 'php', 'ruby'].includes(labo.langage) ? {
+    HOME: t, ...(WIN ? { USERPROFILE: t, APPDATA: t, LOCALAPPDATA: t, HOMEDRIVE: t.slice(0, 2), HOMEPATH: t.slice(2) } : {}), PYTHONUSERBASE: WIN ? join(app, 'Python') : join(chez, '.local'),
+    ...(!env.VOLTA_HOME && WIN && env.LOCALAPPDATA && existsSync(join(env.LOCALAPPDATA, 'Volta')) ? { VOLTA_HOME: join(env.LOCALAPPDATA, 'Volta') } : !env.VOLTA_HOME && !WIN && existsSync(join(chez, '.volta')) ? { VOLTA_HOME: join(chez, '.volta') } : {}) } : {};
+  return { ...e, ...maison, TEMP: t, TMP: t, TMPDIR: t, CI: 'true', NO_COLOR: '1', FORCE_COLOR: '0', DOTNET_CLI_UI_LANGUAGE: 'en', DOTNET_CLI_TELEMETRY_OPTOUT: '1', PYTHONPATH: [labo.dossier, join(labo.dossier, 'src')].join(WIN ? ';' : ':'), PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8',
     HTTP_PROXY: rien, HTTPS_PROXY: rien, http_proxy: rien, https_proxy: rien, NO_PROXY: 'localhost,127.0.0.1,::1', no_proxy: 'localhost,127.0.0.1,::1', npm_config_offline: 'true', npm_config_update_notifier: 'false', PIP_NO_INDEX: '1', UV_OFFLINE: '1', GOPROXY: 'off' };
 }
 export function tuerTout(p) {
@@ -177,7 +184,8 @@ const somme = (t, re) => [...t.matchAll(re)].reduce((n, m) => n + Number(m[1]), 
 const bilan = (total, rates, sautes = 0) => ({ total, rates, sautes, reussis: Math.max(0, total - rates - sautes) });
 const mot = (l, re) => Number(new RegExp(`(\\d+) (?:${re})`, 'i').exec(l)?.[1] || 0);
 const LECTEURS = {
-  node: t => { const n = k => somme(t, new RegExp(`^[#ℹ] ${k} (\\d+)$`, 'gm')); return /^[#ℹ] tests \d+$/m.test(t) ? bilan(n('tests'), n('fail') + n('cancelled'), n('skipped') + n('todo')) : null; },
+  // Node compte comme « 1 test réussi » un fichier où aucun test n'a tourné (vide, ou arrêté avant). Ces lignes-là portent le nom du fichier : elles ne comptent pas.
+  node: t => { const vides = [...t.matchAll(/^(?:ok \d+ - |✔ )(\S*(?:[\\/].*)?\.[cm]?[jt]sx?)(?: \([\d.]+ms\))?$/gm)].length, n = k => somme(t, new RegExp(`^[#ℹ] ${k} (\\d+)$`, 'gm')); return /^[#ℹ] tests \d+$/m.test(t) ? bilan(n('tests') - vides, n('fail') + n('cancelled'), n('skipped') + n('todo')) : null; },
   jest: t => { const l = [...t.matchAll(/^\s*Tests:\s+(.*\d+ total.*)$/gm)].map(m => m[1]); return l.length ? l.map(x => bilan(mot(x, 'total'), mot(x, 'failed'), mot(x, 'skipped') + mot(x, 'todo'))).reduce(plus) : null; },
   vitest: t => { const l = [...t.matchAll(/^\s*Tests\s+(.*)\((\d+)\)\s*$/gm)]; return l.length ? l.map(m => bilan(Number(m[2]), mot(m[1], 'failed'), mot(m[1], 'skipped') + mot(m[1], 'todo'))).reduce(plus) : null; },
   mocha: t => { if (!/^\s*\d+ passing\b/m.test(t)) return null; const r = somme(t, /^\s*(\d+) passing\b/gm), f = somme(t, /^\s*(\d+) failing\b/gm), p = somme(t, /^\s*(\d+) pending\b/gm); return bilan(r + f + p, f, p); },
@@ -236,12 +244,12 @@ export function juger(r, c, labo = null) {
   if (FACTICE.test(r.sortie)) return dire('aucun', 'Ce projet n’a pas encore de tests. Je ne peux pas dire que ça marche.');
   for (const [re, raison] of PAS_LANCE) { const m = re.exec(r.sortie); if (m) return dire('pas-lance', `Les tests n’ont pas pu être lancés : ${raison(m)}.`); }
   if (c.manque && /Cannot find (?:module|package)|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/.test(r.sortie)) return dire('pas-lance', `Les tests n’ont pas pu être lancés. ${c.manque}.`);
-  return dire('rate', b ? `Les ${b.total} tests comptés passent, mais la commande signale une erreur.` : 'Les tests s’arrêtent sur une erreur avant la fin.', b);
+  return dire('rate', b ? `${b.total > 1 ? `Les ${b.total} tests comptés passent` : 'Le seul test compté passe'}, mais la commande signale une erreur.` : 'Les tests s’arrêtent sur une erreur avant la fin.', b);
 }
 export const SANS_TESTS = { etat: 'aucun', phrase: 'Ce projet n’a pas encore de tests. Je ne peux pas dire que ça marche.', total: 0, reussis: 0, rates: 0, sautes: 0, sortie: '', commande: null, ms: 0 };
 export async function essayer(labo, { commande = commandeDeTest(labo.dossier, labo.projet || labo.dossier), signal } = {}) {
   if (!commande) return { ...SANS_TESTS };
-  return juger(await executer(commande.cmd, commande.args, { cwd: labo.dossier, env: envDesTests(labo), ms: commande.minutes * 60_000, signal }), commande, labo);
+  return juger(await executer(commande.cmd, commande.args, { cwd: labo.dossier, env: envDesTests({ ...labo, langage: commande.id }), ms: commande.minutes * 60_000, signal }), commande, labo);
 }
 
 // La vraie sortie, assez courte pour un petit cerveau : le début (quelle erreur) et la fin (le bilan). Le chemin du labo est retiré.
@@ -255,6 +263,19 @@ export function extrait(sortie, max = 2200, labo = null) {
 
 // Avant de lancer un code écrit par une IA : des règles fixes cherchent ce qu'un test n'a pas à faire. ancien : le même fichier avant elle
 // (ce que ton projet faisait déjà n'est pas une alerte).
-const EN_PLUS = [{ id: 'leo', texte: 'cherche les clés de Léo', re: /\.disleo|\.mandat\b|cles\.json/i }, { id: 'arret', texte: 'éteint ou formate le PC', re: /\bshutdown\s+(?:\/|-)|\bformat\s+[a-z]:|\bmkfs\b|diskpart/i }];
+const EN_PLUS = [{ id: 'sortie', texte: 'arrête le programme avant la fin des tests', re: /\bprocess\s*\.\s*(?:exit|reallyExit|abort|kill)\s*\(|\b(?:sys|os)\.(?:exit|_exit|abort|kill)\s*\(|System\.exit\s*\(|\bos\.Exit\s*\(|process::exit\s*\(/ }, { id: 'leo', texte: 'cherche les clés de Léo', re: /\.disleo|\.mandat\b|cles\.json/i }, { id: 'arret', texte: 'éteint ou formate le PC', re: /\bshutdown\s+(?:\/|-)|\bformat\s+[a-z]:|\bmkfs\b|diskpart/i }];
 export function verifierCode(contenu, ancien = '') { return [...RISQUES.filter(r => r.grave || r.id === 'suppression'), ...EN_PLUS].filter(r => r.re.test(contenu) && !r.re.test(ancien || '')).map(r => ({ id: r.id, texte: r.texte })); }
+// Ce qu'un code peut faire hors de sa copie : internet, un programme, tes dossiers. Souvent normal, mais seulement après TON oui, le code sous les yeux.
+const SENSIBLES = [
+  { id: 'internet', texte: 'va sur internet', re: /\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|['"](?:node:)?(?:https?|net|tls|dgram|http2|dns)(?:\/promises)?['"]|\baxios\b|\bimport\s+(?:socket|urllib|requests|httpx|aiohttp|http|ftplib|smtplib)|from\s+(?:socket|urllib|requests|httpx|aiohttp|http|ftplib|smtplib)\b|java\.net|HttpClient|curl_|file_get_contents\s*\(\s*['"]https?|net\/http|TcpStream|Net::HTTP|https?:\/\/(?!localhost|127\.0\.0\.1|(?:www\.)?(?:example|exemple)\.)/i },
+  { id: 'programme', texte: 'lance un autre programme', re: /child_process|worker_threads|['"](?:node:)?(?:vm|cluster|inspector|module)['"]|\b(?:subprocess|pty|ctypes|multiprocessing|importlib)\b|os\.(?:system|popen|exec\w*|spawn\w*|startfile)|ProcessBuilder|Runtime\.getRuntime|os\/exec|std::process|shell_exec|proc_open|passthru|Process\.Start|process\.binding|getBuiltinModule|\bimport\s*\(\s*[^'"\s]|\brequire\s*\(\s*[^'"\s]|__import__|\beval\b|new\s+Function/ },
+  { id: 'dossiers', texte: 'touche à des fichiers du PC', re: /\b(?:homedir|userInfo)\b|expanduser|Path\.home|USERPROFILE|APPDATA|process\.env\b|os\.environ|getenv|\b(?:rm|rmSync|rmdir|rmdirSync|unlink|unlinkSync|writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|rename|renameSync|copyFile|copyFileSync|cp|cpSync|symlink|symlinkSync|chmod|chmodSync)\s*\(|shutil|os\.(?:remove|unlink|rename|replace|rmdir|chmod)|\.(?:write_text|write_bytes|unlink)\(|\bopen\s*\([^)]*['"][wax]b?\+?['"]|['"`](?:[a-z]:[\\/]|\/(?:etc|home|Users|root|var|proc)\/|~\/)/i },
+  { id: 'cache', texte: 'cache une partie de ce qu’il fait', re: /\b(?:globalThis|window|global)\s*\[|constructor\s*\(?\s*\)?\.\s*constructor|\batob\s*\(|fromCharCode|\bReflect\.|b64decode|\bgetattr\s*\(|\\x[\da-f]{2}\\x|\\u00[\da-f]{2}\\u00/i },
+];
+export function codeSensible(contenu, ancien = '') { return SENSIBLES.filter(r => r.re.test(contenu) && !r.re.test(ancien || '')).map(({ id, texte }) => ({ id, texte })); }
+// Le nom des tests ratés, pour savoir si ce sont les mêmes qu'avant.
+export function nomsRates(sortie) {
+  const l = []; for (const re of [/^\s*not ok \d+ - (.+?)(?: # .*)?$/gm, /^\s*✖ (.+?)(?: \([\d.]+ms\))?$/gm, /^\s*● (.+)$/gm, /^\s*(?:×|FAIL)\s+(.+ > .+?)(?: \d+ms)?$/gm, /^(?:FAILED|ERROR) (\S+::\S+)/gm, /^(?:FAIL|ERROR): (\w+ \([\w.]+\))/gm, /^\s*--- FAIL: (\S+)/gm, /^test (\S+) \.\.\. FAILED/gm, /^\d+\) ([\w\\]+::\w+)/gm, /^\[ERROR\]\s+([\w.]+[.:]\w+)/gm, /^rspec (\S+)/gm]) for (const m of sansCouleur(sortie).matchAll(re)) l.push(m[1].trim());
+  return new Set(l.filter(x => !/^failing tests:?$/i.test(x)));
+}
 export const langageDe = f => ({ '.py': 'python', '.java': 'java', '.kt': 'kotlin', '.go': 'go', '.rs': 'rust', '.php': 'php', '.rb': 'ruby', '.cs': 'csharp', '.dart': 'dart', '.ts': 'ts', '.tsx': 'tsx', '.html': 'html', '.css': 'css', '.json': 'json', '.sql': 'sql' })[extname(f).toLowerCase()] || 'js';

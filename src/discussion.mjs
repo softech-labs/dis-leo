@@ -1438,8 +1438,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       }
       if (mod) { const a = A.lire(mod[1]); consigne = `${savoir}Voici un document. Applique cette modification et renvoie le document COMPLET modifié, sans commentaire avant ni après.\nModification : ${mod[2]}\n\nDocument actuel :\n${a.versions.at(-1).contenu}`; }
       else consigne = `${savoir}Écris le document demandé, complet et prêt à l’emploi, en Markdown propre (titre # en première ligne). Pas de phrase d’introduction ni de conclusion hors du document.\nDemande : ${demande}`;
-      const texte = await rediger(consigne, { repli: null, tache: demande, critique: false });
+      const surPC = !!mod && !!A.lire(mod[1]).meta?.prive; // né d'un travail gardé sur ton PC : ses retouches y restent aussi
+      const texte = await rediger(consigne, { repli: null, tache: demande, critique: false, ...(surPC ? { enLigne: false } : {}) });
       if (!texte && veutLettre && !mod) return lettreSansCerveau(brut, { panne: true });
+      if (!texte && surPC) return { texte: 'Ce document contient le travail d’un projet que je garde sur ton PC, et aucune IA n’y tourne en ce moment. Ouvre Ollama, puis redemande-moi.', humeur: 'explique' };
       if (!texte) return { texte: 'Mon cerveau ne répond pas pour l’instant. Réessaie dans un moment.', humeur: 'desole' };
       const art = mod ? A.nouvelleVersion(mod[1], texte, mod[2]) : A.creer({ contenu: texte, session: sessionId, projet, consigne: demande });
       return { texte: mod ? `C’est modifié (version ${art.versions}).` : `Voici « ${art.titre} ». Ouvre-le à côté, demande-moi des changements en une phrase${projet ? ', ou enregistre-le dans le projet' : ''}.`, artefact: art, humeur: 'joie' };

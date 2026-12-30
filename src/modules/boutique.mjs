@@ -85,6 +85,7 @@ export async function environnement() {
   const env = { commandes: {}, apps: {}, mcp: {}, modeles: [], moteur: null };
   const cmds = new Set(['ollama', 'uvx', 'git', 'winget', 'npx', 'blender', 'lms', ...catalogueComplet().map(o => o.commande).filter(Boolean)]);
   await Promise.all([...cmds].map(async c => { env.commandes[c] = await existeCommande(c); }));
+  for (const c of ['uvx', ...catalogueComplet().filter(o => o.type === 'python').map(o => o.commande)]) env.commandes[c] ||= !!programmeUv(c);
   const wingetLocal = join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps', 'winget.exe');
   if (!env.commandes.winget && existsSync(wingetLocal)) env.commandes.winget = wingetLocal;
   const pf = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
@@ -112,8 +113,8 @@ export function estInstalle(o, env) {
   if (o.app) return !!env.apps[o.app];
   if (o.id === 'lmstudio') return !!env.apps.lmstudio;
   if (o.chemins?.length && env.chemins?.[o.id]) return true;
-  if (o.type === 'python') return !!(env.commandes[o.commande] || programmeUv(o.commande));
-  if (o.type === 'logiciel') return !!(o.commande && env.commandes[o.commande]) || (o.id === 'uv' && !!programmeUv('uv'));
+  if (o.type === 'python') return !!env.commandes[o.commande];
+  if (o.type === 'logiciel') return !!(o.commande && env.commandes[o.commande]);
   if (o.type === 'modele') { const [n, t] = o.modele.split(':'); return (env.modeles || []).some(m => m.startsWith(n) && (!t || m.includes(t))); }
   if (o.type === 'mcp') return Object.keys(env.mcp || {}).some(k => k === o.id || FAMILLES.some(f => f.membres.includes(k) && f.membres.includes(o.id)));
   if (o.type === 'depot') return espaces().some(e => existsSync(join(e, o.dossier || o.id)));

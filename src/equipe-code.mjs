@@ -4,13 +4,14 @@
 //  3. la testeuse lance les VRAIS tests, montre la vraie sortie, et renvoie les échecs au développeur, jusqu'à 3 fois.
 // Tes accords : ton oui avant de lancer les tests, ton clic avant de mettre le code dans ton projet (et « remets comme avant » le retire).
 // Le code d'un projet reste sur ton PC, sauf si tu autorises l'envoi ; un projet marqué « jamais » (leo coder) ne part jamais.
-import { existsSync, readFileSync, writeFileSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, copyFileSync, readdirSync, rmSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
 import { join, dirname, basename, relative, posix, isAbsolute } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { dossier as dossierLeo } from './store.mjs';
+import { dossier as dossierLeo, lireJson } from './store.mjs';
+import { masquer } from './memoire.mjs';
 import { estDans, dossierInterdit } from './garde-fous.mjs';
-import { ouvrirLabo, fichiersDuProjet, commandeDeTest, essayer, extrait, verifierCode, estTest, estSecret, langageDe, SANS_TESTS } from './labo.mjs';
-import { carteDe, choisirMorceaux, testsVoisins, estCode } from './carte-projet.mjs';
+import { ouvrirLabo, fichiersDuProjet, commandeDeTest, essayer, extrait, verifierCode, codeSensible, nomsRates, estTest, estSecret, langageDe, SANS_TESTS } from './labo.mjs';
+import { carteDe, choisirMorceaux, quiSenSert, testsVoisins, estCode, lireSur, REGLAGES } from './carte-projet.mjs';
 import { jetons } from './documents/passages.mjs';
 
 const TOURS = 3, ATTENTE_OUI = 15 * 60_000;
@@ -20,19 +21,26 @@ const court = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.sl
 
 // ---------- Quand l'équipe de code prend-elle la mission ? ----------
 const PAS_DU_CODE = /^\s*(?:r[ée]dige|traduis|r[ée]sume|cherche|trouve|compare|(?:[ée]cris|pr[ée]pare)(?:-moi)?\s+(?:un|une|le|la|des|mon|ma)\s+(?:article|post|mail|e-?mail|lettre|message|texte|pr[ée]sentation|affiche|devis|contrat|plan|r[ée]sum[ée]|annonce))\b/i;
-const PETIT_PROGRAMME = /\b(?:fonction|function|script|algorithme|petit programme)\b/i, AUTRE_LANGAGE = /\b(?:java(?!script)|php|c\+\+|c#|rust|go(?:lang)?|ruby|kotlin|swift|dart|bash|powershell|sql|excel|vba|react|html|css)\b/i;
+// Une affiche, un post, une vidéo, une veille : jamais du code, même pour un projet qui en contient… sauf si la phrase parle clairement de code.
+const AUTRE_TRAVAIL = /(?<![\p{L}\d])(?:vid[ée]os?|tik\s?tok|reels?|instagram|facebook|linkedin|posts?|flyers?|slogans?|logos?|veille|concurr\p{L}+|marketing|commercial\p{L}*|prospect\p{L}*|devis|contrats?|articles?|e-?mails?|mails?|lettres?|courriers?|pr[ée]sentations?|discours|(?:une|l[’']|d[’']|des|mon|ma)\s*affiches?|sc[ée]narios?)(?![\p{L}\d])/iu;
+const SIGNE_CODE = /(?<![\p{L}\d])(?:bugs?|bogues?|fonctions?|m[ée]thodes?|classes?|modules?|tests?|code|coder|programme|refactor\p{L}*|endpoints?|api|composants?|requ[êe]tes?|variables?|exceptions?|plante|compil\p{L}+|impl[ée]mente|d[ée]veloppe|[\w-]+\.(?:[cm]?[jt]sx?|py|java|kt|go|rs|php|rb|cs|dart|vue|html|css|sql))(?![\p{L}\d])|(?<![\p{L}\d])ne (?:marche|fonctionne) (?:pas|plus)(?![\p{L}\d])/iu;
+const VERBE_CODE = /(?<![\p{L}\d])(?:corrige|r[ée]pare|ajoute|change|modifie|remplace|enl[èe]ve|supprime|renomme|emp[êe]che|doit|devrait|accepte|refuse|refuser|calcule|affiche|valide|v[ée]rifie|bouton|page|[ée]cran|formulaire|menu|erreur|calcul|champ|connexion|tri|filtre)(?![\p{L}\d])/iu;
+const FAIRE = /(?<![\p{L}\d])(?:[ée]cris|cr[ée]e|fais|fabrique|code|programme|d[ée]veloppe|donne|g[ée]n[èe]re|impl[ée]mente|pr[ée]pare|il me faut|j[’']ai besoin|je veux)(?![\p{L}\d])/iu;
+const PETIT_PROGRAMME = /\b(?:fonction|function|script|algorithme|petit programme)\b(?!\s+commercial)/i, AUTRE_LANGAGE = /\b(?:java(?!script)|php|c\+\+|c#|rust|go(?:lang)?|ruby|kotlin|swift|dart|bash|powershell|sql|excel|vba|react|html|css)\b/i;
 // → { projet } (un projet de code), { neuf: 'js' | 'python' } (un petit programme à écrire de zéro), ou null (mission ordinaire).
 export async function reconnaitre(texte, { projet = null, session = null } = {}) {
   if (PAS_DU_CODE.test(texte)) return null;
-  const Pj = await import('./projets.mjs'), l = Pj.liste(); let p = null;
+  const Pj = await import('./projets.mjs'), l = Pj.liste(), autre = AUTRE_TRAVAIL.test(texte) && !SIGNE_CODE.test(texte.replace(/\bprogramme\b|\bfonctions?\s+(?=commercial|marketing)/gi, '')); let p = null; if (autre) return null;
   if (projet) p = l.find(x => x.id === projet) || null;
   else {
     const t = ` ${texte.toLowerCase()} `;
     p = l.filter(x => x.nom.length > 2 && new RegExp(`(?<![\\p{L}\\d])${x.nom.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(t)).sort((a, b) => b.nom.length - a.nom.length)[0] || null;
     if (!p && session) { const S = await import('./sessions.mjs'), id = S.projetDe(session); p = l.find(x => x.id === id) || null; }
   }
+  // Un projet choisi dans la liste : c'est toi qui le dis. Un projet seulement nommé, ou celui de la discussion : il faut aussi que la phrase parle de code.
+  if (p && !projet && !SIGNE_CODE.test(texte) && !VERBE_CODE.test(texte)) return null;
   if (p) return existsSync(p.dossier) && !dossierInterdit(p.dossier) && (await fichiersDuProjet(p.dossier)).some(estCode) ? { projet: p } : null;
-  return PETIT_PROGRAMME.test(texte) && !AUTRE_LANGAGE.test(texte) ? { neuf: /\bpython\b/i.test(texte) ? 'python' : 'js' } : null;
+  return PETIT_PROGRAMME.test(texte) && FAIRE.test(texte) && !AUTRE_LANGAGE.test(texte) ? { neuf: /\bpython\b/i.test(texte) ? 'python' : 'js' } : null;
 }
 
 // ---------- Ce que le cerveau reçoit, et ce qu'il rend ----------
@@ -43,7 +51,9 @@ Règles :
 - Réponds seulement avec des blocs de code, chacun sous son étiquette, sans explication.
 - MORCEAU n : le morceau n en entier après ta correction (jamais « ... » à la place du code).
 - NOUVEAU chemin : un fichier qui n'existe pas encore.`;
-const cloture = (code, f) => '```' + langageDe(f) + '\n' + code.replace(/\n$/, '') + '\n```';
+const REGLES_VISER = `Tu es développeur dans l'équipe de Léo. Tu fais ce que la demande exige, rien de plus. Garde le style, les noms et les exports du code. N'ajoute aucun outil à installer.`;
+const cloture = (code, f) => { const b = '`'.repeat(Math.max(3, ...[...code.matchAll(/^\s*(`{3,})/gm)].map(m => m[1].length + 1))); return b + langageDe(f) + '\n' + code.replace(/\n$/, '') + '\n' + b; };
+const sansCloture = t => String(t).replace(/```/g, "'''"); // une sortie de test ne peut pas fermer son cadre et parler à la place de Léo
 const etiquette = (m, i) => `MORCEAU ${i + 1} (${m.fichier}${m.entier ? '' : `, lignes ${m.debut} à ${m.fin}`})\n${cloture(m.texte, m.fichier)}`;
 
 // Où ranger le nouveau test, et à quoi il ressemble dans ce langage.
@@ -60,10 +70,13 @@ function placeDuTest(id, voisin, slug, morceau) {
   const suffixe = /\.(?:test|spec)(?=\.)/.exec(voisin || '')?.[0] || '.test'; return posix.join(d || 'test', `${slug}${suffixe}${ext || '.mjs'}`);
 }
 const PETITS = new Set('le la les un une des de du et ou a au aux en dans pour que qui quand il elle on ne pas plus moins se sa son ses est sont avec sur ce cette doit faut corrige ajoute fais'.split(' '));
+// Un nom de fichier encore libre : la deuxième demande sur le même sujet ne retombe pas sur le test de la première.
+const libre = (f, fichiers) => { const la = new Set(fichiers.map(x => x.toLowerCase())), [, a, b] = /^(.*?)((?:[._]test|[._]spec|Tests?)?\.[^/]*)$/.exec(f) || [null, f, '']; let x = f; for (let i = 2; la.has(x.toLowerCase()); i++) x = `${a}${/[a-z]\d*$/i.test(a) && /^(?:Tests?|_)/.test(b) ? i : '-' + i}${b}`; return x; };
 export const nomCourt = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z\d]+/).filter(m => m.length > 1 && !PETITS.has(m)).slice(0, 3).join('-').slice(0, 32) || 'demande';
 // Ce que ce bloc définit : « ajouter », « Panier »… Un petit cerveau se trompe parfois d'étiquette ; le nom, lui, ne trompe pas.
 const defini = t => /^\s*(?:export\s+)?(?:default\s+)?(?:public\s+|private\s+|protected\s+|static\s+|async\s+)*(?:function\*?|class|def|func|fn|const|let|interface|enum)\s+([\w$]+)/m.exec(t)?.[1] || /^\s*(?:async\s+|static\s+|get\s+|set\s+|public\s+|private\s+|[\w<>[\]]+\s+)*(?!if|for|while|switch|return|catch)([\w$]+)\s*\([^)]*\)\s*\{/m.exec(t)?.[1] || null;
-const exportes = t => [...t.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let)\s+([\w$]+)/gm)].map(m => m[1]);
+const exportDefaut = t => /^export\s+default\s+(?:(?:async\s+)?(?:function\*?|class)\s+)?([\w$]+)/m.exec(t)?.[1] || null;
+const exportes = t => [...t.matchAll(/^export\s+(?:async\s+)?(?:function\*?|class|const|let)\s+([\w$]+)/gm)].map(m => m[1]).concat([...t.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap(m => m[1].split(',').map(x => x.trim().split(/\s+as\s+/).at(-1))).filter(x => x && x !== 'default'));
 
 // Lit les blocs « MORCEAU n » et « NOUVEAU chemin ». tronque : le cerveau s'est arrêté au milieu d'un bloc (ce bloc est jeté).
 export function lireBlocs(reponse, { seul = false } = {}) {
@@ -78,19 +91,41 @@ export function lireBlocs(reponse, { seul = false } = {}) {
   if (seul) for (const b of blocs) if (b.sans && !blocs.some(y => y.n === 1) && !/\b(?:describe|test|it)\s*\(|def test_|unittest/.test(b.code)) { delete b.sans; b.n = 1; }
   return { blocs: blocs.filter(b => !b.sans), tronque };
 }
+// Un seul bloc, dont Léo a écrit le début : ce qu'il y a entre « ``` » et la fin.
+export function blocDe(rep) {
+  const l = String(rep || '').replace(/\r\n?/g, '\n').split('\n'), i = l.findIndex(x => /^\s*```/.test(x)); if (i < 0) return '';
+  const j = l.findIndex((x, k) => k > i && /^\s*```\s*$/.test(x)); return l.slice(i + 1, j < 0 ? undefined : j).join('\n').trimEnd();
+}
+// Un petit programme sans « export » ne peut pas être essayé : on l'ajoute, sans rien changer d'autre.
+const NOMS_JS = t => [...t.matchAll(/^(?:async\s+)?(?:function\*?|class|const|let)\s+([\w$]+)/gm)].map(m => m[1]), NOMS_PY = t => [...t.matchAll(/^(?:async\s+)?(?:def|class)\s+([a-zA-Z]\w*)/gm)].map(m => m[1]);
+export function exporter(t) { t = t.replace(/^\s*module\.exports\s*=.*$/gm, '').trimEnd(); const n = NOMS_JS(t); return /^export\b/m.test(t) || !n.length ? t : `${t}\n\nexport { ${n.join(', ')} };`; }
+
+// Les premières lignes du nouveau test, écrites par Léo : le bon outil, le bon chemin, les bons noms. modele : un test du projet, pour suivre ses habitudes.
+export function debutTest(chemin, cibles, modele = '') {
+  const d = posix.dirname(chemin), rel = f => { const r = posix.relative(d, f); return r.startsWith('.') ? r : './' + r; };
+  if (/\.py$/.test(chemin)) {
+    const l = cibles.map(c => ({ mod: c.fichier.replace(/^src\//, '').replace(/\.py$/, '').replace(/\//g, '.'), noms: NOMS_PY(c.texte).slice(0, 8) })).filter(c => c.noms.length).map(c => `from ${c.mod} import ${c.noms.join(', ')}`);
+    return !modele || /unittest/.test(modele) ? `import unittest\n${l.join('\n')}\n\n\nclass TestDemande(unittest.TestCase):\n    def test_` : `${/\bpytest\./.test(modele) ? 'import pytest\n' : ''}${l.join('\n')}\n\n\ndef test_`;
+  }
+  if (!/\.[cm]?[jt]sx?$/.test(chemin)) return '';
+  const req = !!modele && /\brequire\s*\(/.test(modele) && !/^\s*import\s/m.test(modele), prendre = (quoi, ou) => req ? `const ${quoi.replace(/ as /g, ': ')} = require('${ou}');` : `import ${quoi} from '${ou}';`;
+  const l = /from ['"]vitest['"]/.test(modele) ? [prendre('{ test, expect }', 'vitest')] : /@jest\/globals/.test(modele) ? [prendre('{ test, expect }', '@jest/globals')] : !modele || /node:test/.test(modele) ? [prendre(req ? '{ test }' : 'test', 'node:test'), prendre('assert', 'node:assert/strict')] : [];
+  for (const c of cibles) { if (c.defaut) l.push(prendre(c.defaut, rel(c.fichier))); if (c.noms.length) l.push(prendre(`{ ${c.noms.slice(0, 10).join(', ')} }`, rel(c.fichier))); }
+  return `${l.join('\n')}\n\ntest('`;
+}
 const TROU = /^\s*(?:\/\/|#|\/\*|<!--)?\s*(?:\.{3}|…)\s*(?:$|\*\/|-->)|(?:\/\/|#|\/\*)\s*(?:\.{3}|…)?\s*(?:le )?(?:reste|suite)\b.{0,40}(?:code|inchang|identique|pareil)|(?:\/\/|#)\s*(?:\.{3}\s*)?(?:rest of|existing|unchanged)\b/im;
-const REGLAGES = /(?:^|\/)(?:package(?:-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|composer\.(?:json|lock)|pyproject\.toml|setup\.(?:py|cfg)|pytest\.ini|tox\.ini|conftest\.py|requirements[\w-]*\.txt|pom\.xml|build\.gradle(?:\.kts)?|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|Gemfile(?:\.lock)?|Rakefile|Dockerfile|Makefile|[\w.-]*(?:jest|vitest|mocharc|karma|babel|tsconfig|eslint)[\w.-]*)$|(?:^|\/)\./i;
 // Un chemin écrit par un cerveau : dans le projet, pas un réglage, pas un fichier de clés, pas un fichier déjà là.
 export function refuserChemin(f, existe = () => false) {
-  if (!f || isAbsolute(f) || /^[a-z]:/i.test(f) || f.split('/').some(x => x === '..' || x === '') || /[<>:"|?*\0]/.test(f)) return 'ce chemin sort du projet';
-  if (f.split('/').some(x => ['node_modules', 'vendor', '.git'].includes(x)) || REGLAGES.test(f) || estSecret(f)) return 'ce fichier règle le projet ou ses tests : je n’y touche pas';
+  // Windows et Mac confondent majuscules et minuscules, et Windows a des noms à lui (CON, NUL…) ou coupe un point final.
+  if (!f || isAbsolute(f) || /^[a-z]:/i.test(f) || f.split('/').some(x => x === '..' || x === '' || /[. ]$/.test(x) || /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(x)) || /[<>:"|?*\0-\x1f]/.test(f)) return 'ce chemin sort du projet';
+  if (f.split('/').some(x => ['node_modules', 'vendor', '.git', '.venv', 'venv'].includes(x.toLowerCase())) || REGLAGES.test(f) || estSecret(f)) return 'ce fichier règle le projet ou ses tests : je n’y touche pas';
   if (!estCode(f) && !/\.(?:md|json|txt|csv)$/i.test(f)) return 'ce n’est pas un fichier de code';
   return existe(f) ? 'ce fichier existe déjà' : null;
 }
 
 // Un petit cerveau se trompe surtout dans les premières lignes d'un test : un import mal écrit, un chemin faux. Ça se répare sans lui.
 // voisins : { chemin → noms exportés } des fichiers montrés ; existe(chemin) : ce fichier est-il dans la copie ?
-export function reparerTest(code, chemin, { voisins = {}, fichiers = [], nodeTest = true } = {}) {
+export function reparerTest(code, chemin, { voisins = {}, defauts = {}, fichiers = [], nodeTest = true } = {}) {
   if (!/\.m?[jt]sx?$/.test(chemin)) return code;
   const la = new Set(fichiers), d = posix.dirname(chemin), rel = f => { const r = posix.relative(d, f); return r.startsWith('.') ? r : './' + r; };
   let t = code.replace(/^import\s*\{\s*assert\s*\}\s*from\s*(['"]node:assert(?:\/strict)?['"])/m, 'import assert from $1');
@@ -98,11 +133,16 @@ export function reparerTest(code, chemin, { voisins = {}, fichiers = [], nodeTes
     if (la.has(posix.normalize(posix.join(d, c)))) return tout;
     const nom = posix.basename(c).replace(/\.\w+$/, ''), l = [...la].filter(f => posix.basename(f).replace(/\.\w+$/, '') === nom && !estTest(f)); return l.length === 1 ? `${a}${q}${rel(l[0])}${q}` : tout;
   });
-  const importe = new Set([...t.matchAll(/^import\s+([\s\S]*?)\s+from\b/gm)].flatMap(m => m[1].replace(/[{}*]/g, ' ').split(/[\s,]+/)).concat([...t.matchAll(/(?:const|let|var)\s+\{?([^=]*?)\}?\s*=\s*(?:await\s+import|require)\b/g)].flatMap(m => m[1].split(/[\s,]+/))).filter(Boolean)), tete = [], sert = x => new RegExp(`(?<![\\w$.])${x.replace(/\$/g, '\\$')}(?![\\w$])`).test(t) && !importe.has(x) && !new RegExp(`(?:function|class|const|let|var)\\s+${x.replace(/\$/g, '\\$')}\\b`).test(t);
-  if (nodeTest) { const l = ['test', 'describe', 'it', 'beforeEach', 'afterEach'].filter(x => new RegExp(`(?<![\\w$.])${x}\\s*\\(`).test(t) && !importe.has(x)); if (l.length) tete.push(`import { ${l.join(', ')} } from 'node:test';`); if (/(?<![\w$.])assert\b/.test(t) && !importe.has('assert')) tete.push(`import assert from 'node:assert/strict';`); }
-  for (const [f, noms] of Object.entries(voisins)) { const l = noms.filter(sert); if (l.length) tete.push(`import { ${l.join(', ')} } from '${rel(f)}';`); }
+  const importe = new Set([...t.matchAll(/(?:^|;)[ \t]*import\s+([\s\S]*?)\s+from\b/gm)].flatMap(m => m[1].replace(/[{}*]/g, ' ').split(/[\s,]+/)).concat([...t.matchAll(/(?:const|let|var)\s+\{?([^=]*?)\}?\s*=\s*(?:await\s+import|require)\b/g)].flatMap(m => m[1].split(/[\s,]+/))).filter(Boolean)), tete = [], sert = x => new RegExp(`(?<![\\w$.])${x.replace(/\$/g, '\\$')}(?![\\w$])`).test(t) && !importe.has(x) && !new RegExp(`(?:function|class|const|let|var)\\s+${x.replace(/\$/g, '\\$')}\\b`).test(t);
+  // Un test écrit avec require reste avec require : les deux façons ne vont pas ensemble.
+  const enRequire = /\brequire\s*\(/.test(t) && !/^\s*import\s/m.test(t), noms = (l, d) => tete.push(enRequire ? `const { ${l.join(', ')} } = require('${d}');` : `import { ${l.join(', ')} } from '${d}';`), entier = (n, d) => tete.push(enRequire ? `const ${n} = require('${d}');` : `import ${n} from '${d}';`);
+  if (nodeTest) { const l = ['test', 'describe', 'it', 'beforeEach', 'afterEach'].filter(x => new RegExp(`(?<![\\w$.])${x}\\s*\\(`).test(t) && !importe.has(x)); if (l.length) noms(l, 'node:test'); if (/(?<![\w$.])assert\b/.test(t) && !importe.has('assert')) entier('assert', 'node:assert/strict'); }
+  for (const f of new Set([...Object.keys(voisins), ...Object.keys(defauts)])) { const l = (voisins[f] || []).filter(sert); if (l.length) noms(l, rel(f)); if (defauts[f] && sert(defauts[f])) entier(defauts[f], rel(f)); }
   return tete.length ? `${tete.join('\n')}\n${t.replace(/^\n+/, '')}` : t;
 }
+
+// Un fichier de test sans aucun test dedans compte quand même comme « réussi » chez Node : il ne doit jamais servir de preuve.
+const verifie = (t, f) => /\.[cm]?[jt]sx?$/.test(f) ? /\b(?:test|it)(?:\.\w+)?\s*\(/.test(t) && /\b(?:assert|expect|should)\b/.test(t) : /\.py$/.test(f) ? /def test/.test(t) && /\bassert|self\.(?:assert|fail)|pytest\.raises/.test(t) : true;
 
 // ---------- La copie de travail ----------
 // Les fichiers changés par l'équipe, dans le labo. avant : le texte d'origine (null = fichier neuf).
@@ -122,9 +162,12 @@ class Travail {
         const deja = this.morceaux.findIndex(m => m.fichier === b.chemin && m.entier); if (deja >= 0) { b.n = deja + 1; delete b.chemin; }
         else { const r = refuserChemin(b.chemin, f => existsSync(join(this.labo.dossier, f))); if (r) { soucis.push(`${b.chemin} : ${r}.`); continue; } }
       }
-      const nom = b.n && this.morceaux[b.n - 1] && !this.morceaux[b.n - 1].entier ? defini(b.code) : null;
+      const nom = b.n && !b.vise && this.morceaux[b.n - 1] && !this.morceaux[b.n - 1].entier ? defini(b.code) : null;
       if (nom && defini(this.morceaux[b.n - 1].texte) !== nom) { const k = this.morceaux.findIndex(x => defini(x.texte) === nom); if (k >= 0) { if (blocs.some(y => y !== b && y.n === k + 1)) continue; b.n = k + 1; } }
       const m = b.n ? this.morceaux[b.n - 1] : null; if (estTest(m?.fichier || b.chemin || '')) b.code = this.reparer(b.code, m?.fichier || b.chemin);
+      const ancienTexte = m ? m.texte : '';
+      if (/\[[^\][\n]{0,40}masquée?s?\]/i.test(b.code) && !/\[[^\][\n]{0,40}masquée?s?\]/i.test(ancienTexte)) { soucis.push(`${m?.fichier || b.chemin} : une valeur cachée a été recopiée à la place de la vraie.`); continue; }
+      if (!m && b.chemin && estTest(b.chemin) && !verifie(b.code, b.chemin)) { soucis.push(`${b.chemin} : ce test ne vérifie rien. Écris de vrais cas qui comparent un résultat attendu.`); continue; }
       if (b.n && !m) { soucis.push(`MORCEAU ${b.n} n’existe pas.`); continue; }
       const f = m ? m.fichier : b.chemin, ancien = m ? this.lire(f) : '', alertes = verifierCode(b.code, ancien);
       if (alertes.length) { this.danger = alertes.map(a => a.texte); soucis.push(`${f} : ce code ${alertes[0].texte}. C’est interdit ici.`); continue; }
@@ -132,11 +175,21 @@ class Travail {
       const crlf = /\r\n/.test(ancien), l = lignesDe(ancien), neuves = lignesDe(b.code); if (neuves.join('\n') === l.slice(m.debut - 1, m.fin).join('\n')) continue;
       l.splice(m.debut - 1, m.fin - m.debut + 1, ...neuves); const ecart = neuves.length - (m.fin - m.debut + 1);
       this.ecrire(f, (l.join('\n') + (/\n$/.test(ancien) ? '\n' : '')).replace(/\n/g, crlf ? '\r\n' : '\n'), !!m.neuf);
-      for (const x of this.morceaux) if (x !== m && x.fichier === f && x.debut > m.fin) { x.debut += ecart; x.fin += ecart; }
+      const vieux = m.fin; for (const x of this.morceaux) if (x !== m && x.fichier === f) { if (x.debut > vieux) { x.debut += ecart; x.fin += ecart; } }
       m.fin += ecart; m.texte = neuves.join('\n');
+      // Le morceau se sert d'une fonction d'un autre fichier du projet sans l'importer : la ligne d'import est ajoutée en haut du fichier.
+      const plus = estTest(f) ? 0 : this.importer(f, m.texte, ancienTexte); if (plus) for (const x of this.morceaux) if (x.fichier === f) { if (x.entier) { x.fin += plus; x.texte = this.lire(f).replace(/\r\n/g, '\n').replace(/\n$/, ''); } else { x.debut += plus; x.fin += plus; } }
     }
     return soucis;
   }
+  importer(f, neuf, ancien) {
+    if (!/\.m?[jt]sx?$/.test(f)) return 0; const t = this.lire(f); if (/\r\n/.test(t) || /\brequire\s*\(/.test(t)) return 0;
+    const voisins = Object.fromEntries([...new Set(this.morceaux.map(x => x.fichier))].filter(x => x !== f && !estTest(x) && /\.m?[jt]sx?$/.test(x)).map(x => [x, exportes(this.lire(x)).filter(n => { const re = new RegExp(`(?<![\\w$.])${n.replace(/\$/g, '\\$')}\\s*[(.]`); return re.test(neuf) && !re.test(ancien); })]));
+    const apres = reparerTest(t, f, { voisins, nodeTest: false }); if (apres === t) return 0;
+    this.ecrire(f, apres, !!this.change.get(f)?.neuf); return lignesDe(apres).length - lignesDe(t).length;
+  }
+  // Ce que le code changé peut faire hors de sa copie, et dans quels fichiers.
+  sensibles() { const l = new Map(); for (const [f, c] of this.change) for (const x of codeSensible(c.apres, c.avant || '')) (l.get(x.id) || l.set(x.id, { ...x, fichiers: [] }).get(x.id)).fichiers.push(f); return [...l.values()]; }
   // Le nouveau test avec l'ANCIEN code : s'il passe déjà, il ne prouve rien.
   async sansLeCode(fn) {
     const code = [...this.change].filter(([f]) => !estTest(f)); for (const [f, c] of code) writeFileSync(join(this.labo.dossier, f), c.avant ?? '');
@@ -161,9 +214,11 @@ export function difference(avant, apres, autour = 2) {
 // ---------- Ton oui pour lancer les tests ----------
 const attentes = new Map(); // mission → { repondre }
 export function repondreEssais(id, oui) { const a = attentes.get(id); if (!a) return false; attentes.delete(id); a.repondre(oui === true); return true; }
-function demanderOui(m, commande, labo) {
-  const script = commande.id === 'node' && commande.args.at(-1) === 'test' ? (() => { try { return JSON.parse(readFileSync(join(labo.dossier, 'package.json'), 'utf8')).scripts.test; } catch { return ''; } })() : '';
-  m.essais = { accord: 'attente', commande: commande.texte, detail: script && script !== commande.texte ? court(script, 200) : '', projet: labo.projet ? basename(labo.projet) : null };
+// alerte : ce que le code de l'équipe veut faire hors de sa copie (internet, un programme, tes fichiers). Ton premier oui ne le couvre pas : on te le montre.
+function demanderOui(m, commande, labo, alerte = null) {
+  // « npm test » lance aussi pretest et posttest : on montre tout, en entier.
+  const scripts = commande.id === 'node' && commande.args.at(-1) === 'test' ? (() => { try { const x = JSON.parse(readFileSync(join(labo.dossier, 'package.json'), 'utf8')).scripts || {}; return ['pretest', 'test', 'posttest'].filter(k => x[k]).map(k => String(x[k])); } catch { return []; } })() : [], script = scripts.join('\n');
+  m.essais = { accord: 'attente', commande: commande.texte, detail: script && script !== commande.texte ? court(script, 2000) : '', projet: labo.projet ? basename(labo.projet) : null, ...(alerte ? { alerte: alerte.textes, code: alerte.code } : {}) };
   let minuteur; const p = new Promise(ok => { attentes.set(m.id, { repondre: ok }); });
   // Le temps ne compte qu'à partir du moment où le code est prêt : avant, tu as tout ton temps.
   const attendre = () => { minuteur ??= setTimeout(() => repondreEssais(m.id, false), ATTENTE_OUI); minuteur.unref?.(); return p; };
@@ -175,7 +230,8 @@ function demanderOui(m, commande, labo) {
 const finis = new Map(), MAX_FINIS = 20; // le code complet des missions finies, en mémoire vive seulement (jusqu'à ton clic)
 const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 // ecrire(consigne, { amorce, max, etape }) → le texte du cerveau, ou null (personne n'a répondu, ou l'étape attend ton oui).
-export async function missionCode(m, { texte, cible, ecrire, budget = 1300, agents, suivre = () => {}, essayerFn = essayer, carteFn = carteDe }) {
+// viser(consigne, combien) → { n, idee } : le cerveau choisit UN morceau avant d'écrire ; absent ou null, il répond librement avec des étiquettes.
+export async function missionCode(m, { texte, cible, ecrire, viser = null, budget = 1300, agents, suivre = () => {}, essayerFn = essayer, carteFn = carteDe }) {
   const { projet = null, neuf = null } = cible, etape = (n, titre, agent, competence) => ({ n, titre, competence, consigne: texte, agent, statut: 'attente', resultat: '' });
   m.etapes = [etape(1, projet ? 'Trouver les bons morceaux du projet' : 'Préparer le labo', agents.explorateur, 'recherche'), etape(2, 'Écrire le code et son test', agents.dev, 'code'), etape(3, 'Lancer les vrais tests', agents.testeur, 'tests')];
   const [E1, E2, E3] = m.etapes, chrono = m.chrono = {}, t0 = Date.now(), dire = (e, phase, statut = 'en-cours') => { e.statut = statut; m.phase = phase; suivre(e); };
@@ -186,56 +242,94 @@ export async function missionCode(m, { texte, cible, ecrire, budget = 1300, agen
     if (neuf === 'js') writeFileSync(join(labo.dossier, 'package.json'), '{ "type": "module", "scripts": { "test": "node --test" } }\n');
     const fichiers = labo.fichiers, commande = neuf === 'js' ? { ...commandeDeTest(labo.dossier), manque: null } : neuf ? { id: 'python', nom: 'Python', cmd: process.platform === 'win32' ? 'python' : 'python3', args: ['-m', 'unittest', 'discover'], texte: 'python -m unittest', minutes: 2 } : commandeDeTest(labo.dossier, projet.dossier);
     // Ton oui est demandé tout de suite : tu réponds pendant que l'équipe écrit, et personne n'attend personne.
-    const oui = commande && !commande.manque ? demanderOui(m, commande, labo) : null;
+    const premier = commande && !commande.manque ? demanderOui(m, commande, labo) : null, oui = premier, accordes = new Set();
     // Les tests du projet AVANT le changement, dès ton oui : Léo saura ce qui ratait déjà. En même temps que le cerveau écrit.
     const avant = oui && projet ? oui.p.then(ok => ok ? copieEssai(projet, fichiers, commande, essayerFn) : null).catch(() => null) : Promise.resolve(null);
 
-    let choix = { morceaux: [], jetons: 0, lus: 0, avecCarte: false }, voisin = null, exemple = '';
+    let choix = { morceaux: [], jetons: 0, lus: 0, avecCarte: false }, voisin = null, caches = [], usages = '';
     if (projet) {
       const t1 = Date.now(), c = await carteFn(projet.dossier, fichiers); chrono.carte = Date.now() - t1; m.carte = { avec: !!c.carte, raison: c.raison || null, neuve: !!c.neuve };
       choix = choisirMorceaux(labo.dossier, fichiers, texte, { carte: c.carte, budget });
+      // Un morceau qui contient une clé ou un mot de passe n'est pas montré : le cerveau le recevrait masqué, et rendrait la valeur masquée.
+      const secrets = choix.morceaux.filter(x => masquer(x.texte) !== x.texte); choix.morceaux = choix.morceaux.filter(x => !secrets.includes(x)); caches = [...new Set(secrets.map(x => x.fichier))];
+      usages = quiSenSert(c.carte, choix.morceaux);
       voisin = testsVoisins(labo.dossier, fichiers, choix.morceaux)[0] || null;
-      if (voisin) exemple = lignesDe(readFileSync(join(labo.dossier, voisin), 'utf8')).slice(0, 14).join('\n').slice(0, 900);
       E1.resultat = choix.morceaux.length ? `${c.carte ? 'Avec la carte du projet' : 'En cherchant les mots de ta demande'}, je garde ${s(choix.morceaux.length, 'morceau').replace('morceaus', 'morceaux')} sur ${s(fichiers.length, 'fichier')} :\n${choix.morceaux.map(x => `- ${x.fichier}${x.entier ? '' : `, lignes ${x.debut} à ${x.fin}`}`).join('\n')}` : 'Aucun fichier ne parle de ta demande : l’équipe écrit un nouveau fichier.';
+      if (caches.length) E1.resultat += `\nJe ne montre pas ce qui contient une clé ou un mot de passe : ${caches.join(', ')}.`;
     } else E1.resultat = 'Un dossier vide, rien que pour cette mission.';
     E1.statut = 'fait'; suivre(E1);
 
-    const exports_ = f => exportes(readFileSync(join(labo.dossier, f), 'utf8')), nodeTest = !voisin || /node:test/.test(readFileSync(join(labo.dossier, voisin), 'utf8'));
-    const travail = new Travail(labo, choix.morceaux.map(x => ({ ...x })), (c, f) => { const l = [...new Set([...travail.morceaux.map(x => x.fichier), ...travail.change.keys()])].filter(x => !estTest(x) && /\.m?[jt]sx?$/.test(x)); return reparerTest(c, f, { voisins: Object.fromEntries(l.map(x => [x, exports_(x)])), fichiers: [...fichiers, ...travail.change.keys()], nodeTest }); }), slug = nomCourt(texte), id = commande?.id || (neuf === 'python' ? 'python' : 'node'), ouTest = neuf === 'js' ? `${slug}.test.js` : neuf ? `test_${slug.replace(/-/g, '_')}.py` : placeDuTest(id, voisin, slug, choix.morceaux[0]);
-    const importer = f => { const r = posix.relative(posix.dirname(ouTest), f); return r.startsWith('.') ? r : './' + r; };
-    const contexte = () => [projet ? `Projet « ${projet.nom} » (${commande?.nom || 'code'})${projet.instructions ? ` : ${court(projet.instructions, 300)}` : ''}` : `Petit programme en ${neuf === 'python' ? 'Python' : 'JavaScript (modules : import et export)'}`, ...travail.morceaux.map(etiquette)].join('\n\n');
-    const aide = id === 'node' && travail.morceaux[0] ? [...new Set(travail.morceaux.map(x => x.fichier))].slice(0, 3).map(f => { const n = exports_(f), utiles = n.length > 6 ? n.filter(y => travail.morceaux.some(x => x.fichier === f && x.texte.includes(y))) : n; return utiles.length ? `import { ${utiles.slice(0, 8).join(', ')} } from '${importer(f)}';` : ''; }).filter(Boolean).join('\n') : '';
-    const forme = projet ? `Rends le ou les MORCEAUX corrigés, puis NOUVEAU ${ouTest} (un test court, 2 à 4 cas).${aide ? `\nCe que le test peut importer :\n${aide}` : ''}${exemple ? `\nUn test de ce projet, pour le style :\n${cloture(exemple, voisin)}` : ''}`
-      : neuf === 'js' ? `Rends NOUVEAU ${slug}.js (le code, avec export), puis NOUVEAU ${ouTest} (3 à 5 cas, avec import test from 'node:test' et import assert from 'node:assert/strict').` : `Rends NOUVEAU ${slug.replace(/-/g, '_')}.py (le code), puis NOUVEAU ${ouTest} (3 à 5 cas, avec unittest).`;
+    const lu = f => readFileSync(join(labo.dossier, f), 'utf8'), exports_ = f => exportes(lu(f)), nodeTest = !voisin || /node:test/.test(readFileSync(join(labo.dossier, voisin), 'utf8'));
+    const travail = new Travail(labo, choix.morceaux.map(x => ({ ...x })), (c, f) => { const l = [...new Set([...travail.morceaux.map(x => x.fichier), ...travail.change.keys()])].filter(x => !estTest(x) && /\.m?[jt]sx?$/.test(x)); return reparerTest(c, f, { voisins: Object.fromEntries(l.map(x => [x, exports_(x)])), defauts: Object.fromEntries(l.map(x => [x, exportDefaut(lu(x))])), fichiers: [...fichiers, ...travail.change.keys()], nodeTest }); }), slug = nomCourt(texte), id = commande?.id || (neuf === 'python' ? 'python' : 'node'), ouTest = neuf === 'js' ? `${slug}.test.js` : neuf ? `test_${slug.replace(/-/g, '_')}.py` : libre(placeDuTest(id, voisin, slug, choix.morceaux[0]), fichiers);
+    const contexte = () => [projet ? `Projet « ${projet.nom} » (${commande?.nom || 'code'})${projet.instructions ? ` : ${court(projet.instructions, 300)}` : ''}` : `Petit programme en ${neuf === 'python' ? 'Python' : 'JavaScript (modules : import et export)'}`, ...travail.morceaux.map(etiquette), usages].filter(Boolean).join('\n\n');
+    const modele = voisin ? lu(voisin) : '', lang = langageDe(neuf === 'python' ? 'x.py' : neuf ? 'x.js' : ouTest), max = n => Math.min(1400, n + Math.max(0, ...travail.morceaux.map(x => jetons(x.texte))));
+    const demander = (fin, options, regles = REGLES) => ecrire(`${regles}\n\n${contexte()}\n\n${fin}`, { etape: E2, ...options });
+    const viserPuisEcrire = async debut => {
+      if (!viser || !travail.morceaux.length) return null;
+      const seul = travail.morceaux.length === 1, v = await viser(`${REGLES_VISER}\n\n${contexte()}\n\n${debut}\n\nmorceau : le numéro du SEUL morceau à changer${seul ? '' : ', celui où est la cause'}.\nchangement : ce qu’il faut y changer, en une phrase précise.`, travail.morceaux.length); if (!v || !travail.morceaux[v.n - 1]) return null;
+      const x = travail.morceaux[v.n - 1], l = langageDe(x.fichier);
+      const rep = await demander(`${debut}\n\nÀ faire : ${court(v.idee, 300)}\n\nÉcris le MORCEAU ${v.n} (${x.fichier}) en entier, avec ce changement. Seulement ce morceau : rien d’autre, pas de test, pas d’explication.`, { amorce: '```' + l + '\n', arret: '\n```', max: Math.min(1400, 220 + Math.round(jetons(x.texte) * 1.3)) }, REGLES_VISER);
+      const c = blocDe(rep); return rep == null ? null : { blocs: c ? [{ n: v.n, code: c, vise: true }] : [], tronque: false };
+    };
+    // Deux petites questions au lieu d'une grande : le code, puis son test. Le début ne change pas, un cerveau du PC ne relit donc que la fin.
+    const leCode = async souci => {
+      if (neuf) {
+        const f = neuf === 'python' ? `${slug.replace(/-/g, '_')}.py` : `${slug}.js`, rep = await demander(`Demande : ${texte}\n\nÉcris seulement le contenu de ${f}, court et complet. Pas de test, pas d’exemple, pas d’explication.${souci}`, { amorce: '```' + lang + '\n', arret: '\n```', max: 800 }, 'Tu es développeur dans l’équipe de Léo.');
+        const c = blocDe(rep); return rep == null ? null : { blocs: c ? [{ chemin: f, code: neuf === 'js' ? exporter(c) : c }] : [], tronque: false };
+      }
+      const vise = await viserPuisEcrire(`Demande : ${texte}${souci}`); if (vise) return vise;
+      const rep = await demander(`Demande : ${texte}\n\n${travail.morceaux.length ? 'Rends en entier, après correction, seulement les MORCEAUX à changer.' : 'Rends seulement NOUVEAU chemin, avec le code.'} Pas de test pour l’instant.${souci}`, { amorce: travail.morceaux.length ? 'MORCEAU ' : 'NOUVEAU ', max: max(400) });
+      return rep == null ? null : lireBlocs(rep, { seul: travail.morceaux.length === 1 });
+    };
+    const leTest = async () => {
+      const vus = [...travail.change].filter(([f]) => !estTest(f)), cibles = vus.map(([f, c]) => { const n = exportes(c.apres), touches = travail.morceaux.filter(x => x.fichier === f).map(x => x.texte).join('\n'); return { fichier: f, texte: c.apres, defaut: exportDefaut(c.apres), noms: n.length > 8 ? n.filter(y => touches.includes(y)) : n }; });
+      const debut = debutTest(ouTest, cibles, modele), amorce = '```' + lang + '\n' + debut;
+      const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, avec le résultat attendu, qui rateraient avec l’ancien code. Rien d’autre.`, { amorce, arret: '\n```', max: 500 });
+      const c = blocDe(rep); return c ? travail.poser([{ chemin: ouTest, code: c }]) : [];
+    };
 
-    dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le code et son test…`);
-    let verdict = null, soucis = [], demande = `${forme}\n\nDemande : ${texte}`, derniere = '', vide = 0; const tours = m.tours = [];
+    dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le code…`);
+    let verdict = null, soucis = [], demande = '', demandeCourte = '', derniere = '', vide = 0; const tours = m.tours = [];
     for (let tour = 1; tour <= TOURS + 1; tour++) {
-      const t2 = Date.now(), rep = await ecrire(`${REGLES}\n\n${contexte()}\n\n${demande}`, { amorce: choix.morceaux.length ? 'MORCEAU ' : 'NOUVEAU ', max: Math.min(1400, 500 + Math.max(0, ...travail.morceaux.map(x => jetons(x.texte)))), etape: E2 });
-      chrono.cerveau = (chrono.cerveau || 0) + Date.now() - t2; if (rep == null) break;
-      const { blocs, tronque } = lireBlocs(rep, { seul: travail.morceaux.length === 1 }); travail.danger = null; soucis = travail.poser(blocs);
+      const t2 = Date.now(), essayes = tours.length > 0; let rep = null;
+      if (essayes) rep = await viserPuisEcrire(demandeCourte); if (rep) { /* le morceau est choisi et écrit */ } else if (essayes) { const x = await demander(demande, { amorce: 'MORCEAU ', max: max(300) }); rep = x == null ? null : lireBlocs(x); } else rep = await leCode(demande);
+      if (rep == null) break;
+      const { blocs, tronque } = rep; travail.danger = null; soucis = travail.poser(blocs);
+      if (!essayes && [...travail.change.keys()].some(f => !estTest(f))) { dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le test qui le prouve…`); const x = await leTest(); if (x.length) soucis.push(...await leTest()); }
+      chrono.cerveau = (chrono.cerveau || 0) + Date.now() - t2;
       if (tronque) soucis.push('Ta réponse a été coupée : sois plus court, un seul petit test.');
       const code = [...travail.change.keys()].some(f => !estTest(f)), test = [...travail.change.keys()].some(estTest);
       if (!code || (soucis.length && !blocs.length)) {
         if (vide++) break; // deux fois de suite sans code utilisable : on arrête et on le dit
-        demande = `${forme}\n\nDemande : ${texte}\n\nTa réponse n’a rien changé dans le code.${soucis.length ? ' ' + soucis.join(' ') : ''} Recommence.`; continue;
+        if (!essayes) demande = `\n\nTa réponse d’avant n’a rien changé dans le code.${soucis.length ? ' ' + soucis.join(' ') : ''}`; continue;
       }
       E2.resultat = `Le code est écrit : ${[...travail.change.keys()].join(', ')}.`;
       if (!commande || commande.manque) { verdict = commande ? { ...SANS_TESTS, etat: 'pas-lance', phrase: `Les tests n’ont pas pu être lancés. ${commande.manque}.` } : { ...SANS_TESTS }; break; }
+      if (E2.statut !== 'fait') { E2.statut = 'fait'; suivre(E2); }
       if (m.essais.accord === 'attente') dire(E3, 'Le code est écrit. J’attends ton oui pour lancer les tests.', 'attend-oui');
-      if (!await oui.attendre()) { verdict = { ...SANS_TESTS, etat: 'pas-lance', phrase: 'Les tests n’ont pas été lancés : je n’ai pas eu ton oui. Je ne sais pas si ça marche.' }; break; }
+      let ok = await premier.attendre();
+      // Ce code sort de sa copie (internet, un programme, tes fichiers) : ton premier oui était pour les tests du projet, pas pour ça.
+      const nouvelles = ok ? travail.sensibles().filter(x => !accordes.has(x.id)) : [];
+      if (nouvelles.length) {
+        const suite = demanderOui(m, commande, labo, { textes: nouvelles.map(x => x.texte), code: court(nouvelles.flatMap(x => x.fichiers).filter((f, i, l) => l.indexOf(f) === i).map(f => `${f}\n${difference(travail.change.get(f).avant, travail.change.get(f).apres)}`).join('\n\n'), 6000) });
+        dire(E3, `Le code de l’équipe ${nouvelles.map(x => x.texte).join(' et ')}. J’attends ton oui avant de le lancer.`, 'attend-oui'); ok = await suite.attendre(); for (const x of nouvelles) accordes.add(x.id);
+      }
+      dire(E3, 'Je lance les vrais tests…');
+      if (!ok) { verdict = { ...SANS_TESTS, etat: 'pas-lance', phrase: 'Les tests n’ont pas été lancés : je n’ai pas eu ton oui. Je ne sais pas si ça marche.' }; break; }
       const base = await avant;
       dire(E3, `${E3.agent?.nom || 'La testeuse'} lance les vrais tests${tour > 1 ? ` (essai ${tour})` : ''}…`);
       verdict = await essayerFn(labo, { commande }); chrono.tests = (chrono.tests || 0) + verdict.ms;
       tours.push({ n: tour, etat: verdict.etat, phrase: verdict.phrase, sortie: extrait(verdict.sortie, 1500, labo) });
       if (base) verdict = comparer(verdict, base);
-      if (verdict.etat === 'reussi' && test) { const p = await travail.sansLeCode(() => essayerFn(labo, { commande })); chrono.tests += p.ms; verdict.preuve = p.etat !== 'reussi'; }
+      // Preuve : avec l'ancien code, le nouveau test doit RATER (pas « trop long » ni « pas lancé »), et en plus de ce qui ratait déjà.
+      if (verdict.etat === 'reussi' && test) { const p = await travail.sansLeCode(() => essayerFn(labo, { commande })); chrono.tests += p.ms; verdict.preuve = p.etat === 'rate' && (p.rates == null || p.rates > (base?.rates || 0)); if (p.total > verdict.total) verdict = { ...verdict, etat: 'rate', phrase: 'Des tests ont disparu avec le nouveau code.' }; }
       if (verdict.etat === 'reussi' && !test) verdict.preuve = false;
-      if (verdict.etat !== 'rate' || tour > TOURS) break;
+      if (verdict.etat !== 'rate' || tour > TOURS) break; vide = 0;
       const vue = extrait(verdict.sortie, 1500, labo), memes = vue.replace(/\d+/g, '') === derniere; derniere = vue.replace(/\d+/g, '');
       if (memes && tour > 2) break; // la même erreur trois fois : insister ne sert à rien
       dire(E3, `${verdict.phrase} ${E2.agent?.nom || 'Le développeur'} corrige…`, 'correction'); E2.statut = 'correction';
-      demande = `Demande : ${texte}\n\nLes vrais tests ont été lancés (${commande.texte}) : ${verdict.phrase}\nLa vraie sortie :\n\`\`\`\n${vue}\n\`\`\`\n${soucis.length ? soucis.join(' ') + '\n' : ''}Trouve la cause, puis rends en entier les MORCEAUX à corriger (le code, ou ton propre test s’il se trompe).`;
+      demandeCourte = `Demande : ${texte}\n\nLes vrais tests ont été lancés (${commande.texte}) : ${verdict.phrase}\nLa vraie sortie :\n\`\`\`\n${vue}\n\`\`\`${soucis.length ? '\n' + soucis.join(' ') : ''}`;
+      demande = `${demandeCourte}\nTrouve la cause, puis rends en entier les MORCEAUX à corriger (le code, ou ton propre test s’il se trompe).`;
     }
     conclure(m, { verdict, travail, projet, texte, labo, soucis }); chrono.total = Date.now() - t0;
     return m;
@@ -245,24 +339,28 @@ export async function missionCode(m, { texte, cible, ecrire, budget = 1300, agen
 async function copieEssai(projet, fichiers, commande, essayerFn) { const l = await ouvrirLabo(projet.dossier, { fichiers }); try { return await essayerFn(l, { commande }); } finally { await l.fermer(); } }
 // Des tests rataient déjà avant l'équipe ? On le dit, et ce qu'elle a cassé en plus se voit. Des tests disparus ne sont jamais un progrès.
 export function comparer(v, avant) {
+  const pl = (n, un, des) => (n > 1 ? `${n} ${des}` : `Un ${un}`);
   v.avant = { etat: avant.etat, total: avant.total, rates: avant.rates };
+  if (avant.etat === 'reussi' && !['reussi', 'rate', 'arrete'].includes(v.etat)) return { ...v, etat: 'rate', phrase: `Les tests marchaient avant l’équipe, et plus maintenant. ${v.phrase}` };
   if (v.etat === 'reussi' && avant.total && v.total < avant.total) return { ...v, etat: 'rate', phrase: `Il manque des tests : ${avant.total} tournaient avant, ${v.total} maintenant.` };
-  if (v.etat === 'rate' && avant.etat === 'rate' && v.rates && v.rates <= avant.rates && v.total > avant.total) return { ...v, etat: 'rate-avant', phrase: `${avant.rates > 1 ? `${avant.rates} tests rataient` : 'Un test ratait'} déjà avant l’équipe, et ${v.rates > 1 ? `${v.rates} ratent` : 'un rate'} encore. Le reste passe.` };
+  // Les mêmes tests, par leur nom, rataient déjà, et rien d'autre ne rate : l'équipe n'a rien cassé. Sans les noms, dans le doute, c'est raté.
+  const a = nomsRates(avant.sortie), n = nomsRates(v.sortie);
+  if (v.etat === 'rate' && avant.etat === 'rate' && v.rates && n.size >= v.rates && a.size >= avant.rates && [...n].every(x => a.has(x)) && v.total >= avant.total) return { ...v, etat: 'rate-avant', phrase: `${pl(v.rates, 'test ratait', 'tests rataient')} déjà avant l’équipe, et ${v.rates > 1 ? 'ratent' : 'rate'} encore. Les autres passent.` };
   return v;
 }
 
 function conclure(m, { verdict, travail, projet, texte, soucis }) {
   const [, E2, E3] = m.etapes, change = [...travail.change].filter(([, c]) => c.apres !== c.avant);
   if (!change.some(([f]) => !estTest(f)) || !verdict) {
-    if (E2.statut !== 'oui-attendu') { E2.statut = 'echec'; E2.resultat = travail.danger ? `Je n’ai pas gardé ce code : il ${travail.danger[0]}.` : `L’équipe n’a pas réussi à écrire un code utilisable.${soucis.length ? ' ' + soucis.join(' ') : ''}`; }
+    if (E2.statut !== 'oui-attendu') { E2.statut = 'echec'; E2.resultat = travail.danger ? `Je n’ai pas gardé ce code : il ${travail.danger[0]}.` : 'L’équipe n’a pas réussi à écrire un code utilisable. Redis ta demande plus précisément, avec le nom de la fonction ou de la page si tu le connais.'; }
     E3.statut = 'echec'; E3.resultat = 'Rien à tester.'; m.code = null; return;
   }
   const marche = verdict.etat === 'reussi', v = { ...verdict, sortie: extrait(verdict.sortie, 2500, travail.labo) };
   if (marche && verdict.preuve === false) v.phrase = `${verdict.phrase} Mais aucun test ne prouve encore ta demande : vérifie toi-même que c’est ce que tu voulais.`;
-  else if (marche) v.phrase = `${verdict.phrase} Le nouveau test ratait avec l’ancien code et passe avec le nouveau.`;
+  else if (marche) v.phrase = projet ? `${verdict.phrase} Le nouveau test ratait avec l’ancien code et passe avec le nouveau.` : verdict.phrase;
   E2.statut = 'fait'; E2.resultat = `Fichiers changés :\n${change.map(([f, c]) => `- ${f}${c.neuf ? ' (nouveau)' : ''}`).join('\n')}`;
   E3.statut = marche || verdict.etat === 'rate-avant' ? 'fait' : verdict.etat === 'rate' ? 'echec' : 'a-toi';
-  E3.resultat = `${v.phrase}${v.commande ? `\n\nCommande : ${v.commande}` : ''}${v.sortie ? `\n\nLa vraie sortie :\n\`\`\`\n${v.sortie}\n\`\`\`` : ''}`;
+  E3.resultat = `${v.phrase}${v.commande ? `\n\nCommande : ${v.commande}` : ''}${v.sortie ? `\n\nLa vraie sortie :\n\`\`\`\n${sansCloture(v.sortie)}\n\`\`\`` : ''}`;
   const pret = !!projet && verdict.etat !== 'rate';
   m.code = { projet: projet ? { id: projet.id, nom: projet.nom } : null, pret, applique: false, verdict: { etat: v.etat, phrase: v.phrase, total: v.total, rates: v.rates, preuve: verdict.preuve ?? null }, essais: m.tours.length,
     fichiers: change.map(([f, c]) => ({ chemin: f, neuf: c.neuf, apercu: court(difference(c.avant, c.apres), 5000) })) };
@@ -272,7 +370,7 @@ export const fichiersFinis = id => finis.get(id)?.fichiers || null;
 // Le compte rendu, sans repasser par un cerveau : du code testé ne doit pas être réécrit de mémoire.
 export function compteRendu(m) {
   const c = m.code, f = finis.get(m.id)?.fichiers || [];
-  return `# ${court(m.texte, 90)}\n\n**${c.verdict.phrase}**\n\n${c.projet ? c.pret ? `Rien n’a encore changé dans « ${c.projet.nom} ». Clique sur « Mettre dans mon projet » pour l’ajouter.\n\n` : `Je n’ai rien changé dans « ${c.projet.nom} ».\n\n` : ''}${f.map(x => { const d = c.fichiers.find(y => y.chemin === x.chemin); return `## ${x.chemin}${d?.neuf ? ' (nouveau)' : ''}\n\n${d?.neuf ? cloture(x.apres, x.chemin) : '```diff\n' + (d?.apercu || '') + '\n```'}`; }).join('\n\n')}\n\n## Les tests\n\n${m.etapes[2].resultat}\n`;
+  return `# ${court(m.texte, 90)}\n\n**${c.verdict.phrase}**\n\n${c.projet ? c.pret ? `Rien n’a encore changé dans « ${c.projet.nom} ». Clique sur « Mettre dans mon projet » pour l’ajouter.\n\n` : `Je n’ai rien changé dans « ${c.projet.nom} ».\n\n` : ''}${f.map(x => { const d = c.fichiers.find(y => y.chemin === x.chemin); return `## ${x.chemin}${d?.neuf ? ' (nouveau)' : ''}\n\n${d?.neuf ? cloture(x.apres, x.chemin) : '```diff\n' + sansCloture(d?.apercu || '') + '\n```'}`; }).join('\n\n')}\n\n## Les tests\n\n${m.etapes[2].resultat}\n`;
 }
 
 // ---------- « Mettre dans mon projet » : ton clic, et rien d'autre ----------
@@ -285,9 +383,10 @@ export async function appliquer(m) {
   for (const f of fichiers) {
     const p = join(racine, f.chemin); let d = dirname(p); while (!existsSync(d)) d = dirname(d);
     if (!estDans(racine, p) || !estDans(vraie, realpathSync.native(d)) || estSecret(f.chemin)) soucis.push(`« ${f.chemin} » mène hors du projet`);
-    else if (f.avant == null ? existsSync(p) : !existsSync(p) || lstatSync(p).isSymbolicLink() || readFileSync(p, 'utf8') !== f.avant) soucis.push(`« ${f.chemin} » a changé depuis le début de la mission`);
+    else if (f.avant == null ? existsSync(p) : !existsSync(p) || lstatSync(p).isSymbolicLink() || lireSur(p) !== f.avant) soucis.push(`« ${f.chemin} » a changé depuis le début de la mission`);
   }
   if (soucis.length) throw new Error(`Je n’ai rien touché : ${soucis.join(', ')}. Relance la mission.`);
+  m.code.applique = true; // tout de suite : deux clics ne se croisent pas
   const garde = join(dossierLeo(), 'avant-equipe', randomUUID().slice(0, 12)), remplaces = [], crees = [];
   const A = await import('./annuler.mjs');
   try {
@@ -295,10 +394,15 @@ export async function appliquer(m) {
       const p = join(racine, f.chemin), manquants = []; for (let d = dirname(p); !existsSync(d); d = dirname(d)) manquants.unshift(d);
       for (const d of manquants) { mkdirSync(d); crees.push({ chemin: d, dossier: true }); }
       if (f.avant == null) { writeFileSync(p, f.apres, { flag: 'wx' }); crees.push({ chemin: p, empreinte: empreinte(f.apres) }); continue; }
-      const copie = join(garde, f.chemin); mkdirSync(dirname(copie), { recursive: true }); writeFileSync(copie, f.avant);
+      const copie = join(garde, f.chemin); mkdirSync(dirname(copie), { recursive: true }); copyFileSync(p, copie);
       writeFileSync(p, f.apres); remplaces.push({ chemin: p, copie, empreinte: empreinte(f.apres) });
     }
-  } finally { if (remplaces.length || crees.length) A.noter(`Code de l’équipe dans « ${projet.nom} »`, [], racine, { crees, remplaces }); }
-  m.code.applique = true;
+  } catch (e) { m.code.applique = false; throw e; } finally { if (remplaces.length || crees.length) A.noter(`Code de l’équipe dans « ${projet.nom} »`, [], racine, { crees, remplaces }); }
+  viderCopies();
   return { message: `C’est dans « ${projet.nom} » : ${fichiers.map(f => f.chemin).join(', ')}. Dis « remets comme avant » pour tout retirer.` };
+}
+// Les copies d'avant ne servent qu'à « remets comme avant » : celles que le journal des annulations ne cite plus partent.
+function viderCopies() {
+  const d = join(dossierLeo(), 'avant-equipe'), cites = new Set(lireJson('annulations.json', []).flatMap(x => x.remplaces || []).map(x => relative(d, x.copie).split(/[\\/]/)[0]));
+  try { for (const n of readdirSync(d)) if (/^[\da-f-]{12}$/.test(n) && !cites.has(n)) rmSync(join(d, n), { recursive: true, force: true }); } catch { /* rien à vider */ }
 }
