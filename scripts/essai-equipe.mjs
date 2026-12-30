@@ -72,11 +72,15 @@ writeFileSync(join(dossier, 'projets.json'), JSON.stringify([{ id: 'boutique', n
 await fetch(cible + '/api/generate', { method: 'POST', body: JSON.stringify({ model: MODELE, prompt: 'ok', stream: false, options: { num_predict: 1 } }) }).then(r => r.text()).catch(() => {}); // chargé d'avance, pour les deux Léo
 const leo = spawn(process.execPath, [join(RACINE, 'bin', 'leo.mjs'), 'tableau'], { env: { ...process.env, PORT: String(port), DISLEO_DIR: dossier, MANDAT_DIR: dossier, MANDAT_SANS_NAVIGATEUR: '1', OLLAMA_HOST: `127.0.0.1:${porte}` }, stdio: ['ignore', 'ignore', 'pipe'] });
 leo.stderr.on('data', d => console.error('[Léo]', String(d).trim()));
+leo.on('exit', (c, x) => { if (!leo.killed) console.log(`[Léo] s’est fermé tout seul (${c ?? x})`); });
 const base = `http://127.0.0.1:${port}`; let jeton = '';
 for (let i = 0; i < 80 && !jeton; i++) { await dormir(250); try { jeton = /const JETON='([0-9a-f]+)'/.exec(await (await fetch(base)).text())?.[1] || ''; } catch { /* pas encore prêt */ } }
 if (!jeton) { console.error('Léo n’a pas démarré.'); leo.kill(); process.exit(1); }
 const tetes = { 'Content-Type': 'application/json', 'x-mandat': jeton, Origin: base };
-const api = async (c, corps, k = 0) => { try { return await api1(c, corps); } catch (e) { if (corps !== undefined || k > 3) throw e; await dormir(500); return api(c, corps, k + 1); } }; // une lecture coupée par Windows se retente
+const api = async (c, corps, k = 0) => { // une lecture coupée se retente ; une réponse très lente se voit (Léo figé, ou machine figée ?)
+  const t = Date.now();
+  try { const r = await api1(c, corps); if (Date.now() - t > 3000) console.log(`   [lent] ${c} : ${s(Date.now() - t)} s`); return r; } catch (e) { console.log(`   [coupé] ${c} : ${e.cause?.code || e.message}, après ${s(Date.now() - t)} s`); if (corps !== undefined || k > 3) throw e; await dormir(500); return api(c, corps, k + 1); }
+};
 const api1 = async (c, corps) => (await fetch(`${base}/api/${c}`, corps === undefined ? { headers: tetes } : { method: 'POST', headers: tetes, body: JSON.stringify(corps) })).json();
 console.log(`Léo : ${RACINE}\nCerveau : ${MODELE}${FAUX ? ' (FAUX, les temps ne veulent rien dire)' : ''} · machine : ${process.platform}, ${cpus()[0]?.model.trim()} × ${cpus().length}, ${Math.round(totalmem() / 2 ** 30)} Go${CAS.includes('projet') ? ` · carte : ${CARTE}` : ''}`);
 
