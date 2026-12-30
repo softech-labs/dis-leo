@@ -45,6 +45,18 @@ export async function completerPapier(texte, artefact, { rediger = null, nouvell
   const art = nouvelleVersion(artefact.id, c, texte, { titre: artefact.titre }), reste = R.direTrous(R.trousDe(c));
   return { texte: `C’est mis (version ${art.versions}). ${reste || 'Toutes les cases sont remplies : relis-le avant de t’en servir.'}`, artefact: art, ...question(id, art, R.trousDe(c)), humeur: 'joie' };
 }
+// Une phrase tapée dans le chat, sans toucher la case du papier : est-elle pour lui ? Dans le doute, non : elle suit son chemin habituel.
+const AUTRE_CHOSE = /\?|(?<![\p{L}])(?:j[’'](?!habite)|je(?!\s+m[’' ]\s*appelle)|tu|on|elle|nous|vous|c[’']\s*est|combien|comment|pourquoi|quel(?:le)?s?|est-ce)(?![\p{L}])|^\s*(?:trouve|cherche|compare|ach[eè]te|pa[iy]e|r[eè]gle|rappelle|envoie|vends?|convertis|calcule|montre|donne|ouvre|lis|explique|dis|programme|surveille|vire|traduis|r[ée]sume|note|retiens|supprime|installe|bonjour|salut|merci)(?![\p{L}])/iu;
+export function estPourLePapier(texte, artefact, { justeApres = false } = {}) {
+  const t = String(texte || '').trim(), id = artefact.meta?.papier, c = artefact.versions.at(-1).contenu, trous = R.trousDe(c);
+  if (!id || artefact.type !== 'md' || !t || t.length > 600 || t.includes('?') || REECRIRE.test(t) || sorteDe(t)) return false;
+  if (R.commenceParCase(t.replace(/^(?:alors|voici|mets|ajoute|ok)[ ,:]+/i, ''), trous)) return true; // « client : Awa Diop, … »
+  const quantite = !!MODELES[id]?.lignes && /^\d+(?:[.,]\d+)?\s*\p{L}/u.test(t); // « 3 heures de pose à 40 € », même après un merci
+  if (!justeApres && !quantite || AUTRE_CHOSE.test(t)) return false; // le reste ne compte que juste sous le papier
+  if (/^(?:je m[’' ]\s*appelle|mon nom|j[’']\s*habite|(?:le|mon|ma|la) \p{L}{4,12} (?:est|s[’' ]appelle) |\S+@\S+$)/iu.test(t)) return Object.keys(R.lireCases(t, trous)).length > 0;
+  const morceaux = t.split(/\s*(?:[;\n+]|,(?!\d)|\s(?:et|puis|plus)\s)\s*/iu).filter(Boolean);
+  return !!MODELES[id]?.lignes && morceaux.every(x => x.split(/\s+/).length <= 14 && R.lireLignes(x).length === 1); // « 4 pages à 200 euros, déplacement 30 € »
+}
 /** Rapport, proposition, fiche… écrits par le cerveau : un papier aussi (Word, cases à remplir), sauf les documents techniques. */
 export const estLibre = demande => !/readme|script|code|checklist|liste de t[âa]ches|planning|feuille de route|cahier des charges|\bpost\b|page (?:web|html)|\bhtml\b/i.test(demande);
 /** Tout autre document écrit par le cerveau : ce qu'il ne sait pas, il le laisse entre crochets. */

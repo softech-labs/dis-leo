@@ -706,7 +706,7 @@ function lireSansFautes(message) {
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee, ecrit = '' } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
   // « nom : Awa, 3 jours à 150 € » sous un papier ouvert (ecrire/papier.mjs) : tes mots exacts vont dans ses cases.
-  { const rp = await completerUnPapier(ecrit || message); if (rp) { try { M.noter(message, rp.texte); } catch {} return rp; } }
+  { const rp = await completerUnPapier(ecrit || message) || !jointes.length && await completerLePapierOuvert(ecrit || message, S, id); if (rp) { try { M.noter(message, rp.texte); } catch {} return rp; } }
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
   // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
   const docOuvert = S.conversation(id).document;
@@ -794,7 +794,17 @@ async function cerveauDispo() {
 async function completerUnPapier(texte) {
   const m = /^\s*artefact ([\w-]+) : ([\s\S]+)$/i.exec(String(texte || '')); if (!m || demandeNuisible(m[2])) return null;
   const A = await import('./artefacts.mjs'); let a; try { a = A.lire(m[1]); } catch { return null; }
-  return a.meta?.papier ? (await import('./ecrire/papier.mjs')).completerPapier(m[2], a, { rediger: await cerveauDispo() ? rediger : null, nouvelleVersion: (id, c, consigne, o) => A.nouvelleVersion(id, c, consigne, undefined, o) }) : null;
+  return a.meta?.papier ? (await import('./ecrire/papier.mjs')).completerPapier((await import('./entraineur/entraineur.mjs')).noyau(m[2]), a, { rediger: await cerveauDispo() ? rediger : null, nouvelleVersion: (id, c, consigne, o) => A.nouvelleVersion(id, c, consigne, undefined, o) }) : null;
+}
+// La même phrase tapée dans la grande case du chat : elle va dans le dernier papier de cette discussion, si elle est vraiment pour lui.
+async function completerLePapierOuvert(brut, S, id) {
+  const texte = (await import('./entraineur/entraineur.mjs')).noyau(brut); // sans « bonjour », « svp » ni « j'ai 66 ans, je débute »
+  if (demandeNuisible(texte) || lireOrdrePayer(texte)) return null;
+  let m; try { m = S.lireSession(id).messages; } catch { return null; }
+  const dernier = m.slice(-20).findLast(x => x.artefact?.id)?.artefact.id; if (!dernier) return null;
+  const A = await import('./artefacts.mjs'), P = await import('./ecrire/papier.mjs'); let a; try { a = A.lire(dernier); } catch { return null; }
+  if (!P.estPourLePapier(texte, a, { justeApres: m.at(-1)?.artefact?.id === dernier })) return null;
+  return P.completerPapier(texte, a, { nouvelleVersion: (x, c, consigne, o) => A.nouvelleVersion(x, c, consigne, undefined, o) });
 }
 async function ecrireUnPapier(brut, ecrit) {
   const P = await import('./ecrire/modeles.mjs');
