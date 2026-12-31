@@ -116,6 +116,12 @@ test('petit programme raté : chaque correction repart d’une page blanche, ave
   assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.notEqual(vus[3].c, vus[4].c, 'demandé avec d’autres mots'); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[4].o.chaleur > 0);
 });
 
+test('un test trois fois illisible : seuls les cas lisibles restent, aucun n’est réparé', async () => {
+  const ABIME = o => suiteTest(o, "double', () => {\n  assert.equal(double(3), 6);\n});\ntest('abîmé', () => {\n  assert.equal(dou 4', 8);\n});\ntest('zéro', () => {\n  assert.equal(double(0), 0);\n});");
+  const { m } = await jouer(null, 'écris une fonction double(x)', [BLOC('export function double(x) {\n  return x * 2;\n}'), ABIME, ABIME, ABIME], { neuf: 'js' });
+  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m.code)); assert.equal(m.code.verdict.total, 2); assert.ok(!m.code.fichiers.some(f => /lecture/.test(f.chemin)));
+});
+
 test('une correction ne fait pas passer les tests en les enlevant', async () => {
   const deux = "refuse', () => { assert.throws(() => ajouter([], -1)); });\ntest('garde', () => { assert.deepEqual(ajouter([], 2), [2]); });", viser = async (c, n) => ({ n: c.includes('Les vrais tests ont été lancés') ? n : 1, idee: 'x' }), RIEN = o => o.amorce + PANIER.trim().replace('[...panier, quantite]', 'panier.concat(quantite)');
   const { m } = await jouer(boutique(), DEMANDE, [RIEN, o => suiteTest(o, deux), ...Array(8).fill(o => o.amorce + "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('vide', () => { assert.ok(true); });")], { viser });
@@ -141,8 +147,6 @@ test('réparer un test : imports faux ou absents, require gardé, export par dé
   const o = { voisins: { 'src/a.mjs': ['aire'] }, defauts: { 'src/t.mjs': 'total' }, fichiers: ['src/a.mjs', 'src/t.mjs'] };
   const r = C.reparerTest("import { assert } from 'node:assert/strict'; import { aire } from './a.mjs';\ntest('x', () => assert.equal(aire(1), total()));", 'test/a.test.mjs', o);
   assert.match(r, /import assert from/); assert.match(r, /from '\.\.\/src\/a\.mjs'/); assert.equal(r.match(/\baire \}/g).length, 1, r); assert.match(r, /import total from '\.\.\/src\/t\.mjs'/); assert.match(r, /import \{ test \} from 'node:test'/);
-  for (const faux of ["valide 61234567'", "valide'61234567'", "valide '61234567'"]) assert.match(C.reparerTest(`test('x', () => { assert.equal(${faux}, false); });`, 'v.test.js', { voisins: { 'v.js': ['valideNumero'] } }), /assert\.equal\(valideNumero\('61234567'\), false\)/, faux);
-  const juste = "import { valideNumero } from './v.js';\nimport test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('valide 6', () => { assert.equal(valideNumero('+237 6'), 'valide 6'); });"; assert.equal(C.reparerTest(juste, 'v.test.js', { voisins: { 'v.js': ['valideNumero'] }, fichiers: ['v.js'] }).trim(), juste);
   const q = C.reparerTest("const assert = require('node:assert');\ntest('x', () => assert.equal(aire(1), 1));", 'test/a.test.js', o); assert.match(q, /const \{ aire \} = require\('\.\.\/src\/a\.mjs'\)/); assert.doesNotMatch(q, /^import/m);
   assert.match(C.debutTest('tests/test_x.py', [{ fichier: 'src/calc.py', texte: 'def aire(x):\n    pass\n', noms: [] }]), /from calc import aire/);
 });

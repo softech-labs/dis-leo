@@ -154,8 +154,6 @@ export function reparerTest(code, chemin, { voisins = {}, defauts = {}, fichiers
   if (!/\.m?[jt]sx?$/.test(chemin)) return code;
   const la = new Set(fichiers), d = posix.dirname(chemin), rel = f => { const r = posix.relative(d, f); return r.startsWith('.') ? r : './' + r; };
   let t = code.replace(/^import\s*\{\s*assert\s*\}\s*from\s*(['"]node:assert(?:\/strict)?['"])/m, 'import assert from $1');
-  // Un mot collé à un texte entre guillemets n'est jamais du JavaScript : « valide 61' » est le nom de la fonction, coupé en route par le cerveau (vu 4 fois sur 10 le 30 décembre 2026).
-  t = t.replace(/(?<=[(!,]\s*)([A-Za-z_$][\w$]{3,})\s*['"]?([^'"`(),\n]{1,60})['"](?=\s*[,)])/g, (tout, debut, x) => { const l = Object.values(voisins).flat().filter(n => n.length > debut.length && n.startsWith(debut)); return l.length === 1 && !/^\s*[.=<>?:&|+*]/.test(x) ? `${l[0]}('${x.trim()}')` : tout; });
   t = t.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.{1,2}\/[^'"]+)\2/g, (tout, a, q, c) => {
     if (la.has(posix.normalize(posix.join(d, c)))) return tout;
     const nom = posix.basename(c).replace(/\.\w+$/, ''), l = [...la].filter(f => posix.basename(f).replace(/\.\w+$/, '') === nom && !estTest(f)); return l.length === 1 ? `${a}${q}${rel(l[0])}${q}` : tout;
@@ -183,6 +181,11 @@ class Travail {
   // Pose les blocs. → les problèmes, en mots que le cerveau comprend.
   // Un test que Node ne peut même pas lire (« valide'61' ») ferait perdre un essai entier : on le voit en 50 ms, sans rien exécuter.
   lisible(f) { if (!/\.[cm]?js$/.test(f)) return true; const r = spawnSync(process.execPath, ['--check', join(this.labo.dossier, f)], { encoding: 'utf8', timeout: 10_000, windowsHide: true }); return r.status === 0 || !/SyntaxError/.test(r.stderr || ''); }
+  // Trois fois illisible : on garde les cas que Node sait lire, un par un. Aucun n'est « réparé » : un exemple abîmé ne dit plus ce qu'il voulait vérifier.
+  casLisibles(t, f) {
+    const l = String(t).split(/^(?=(?:test|it)\s*\()/m), tete = /^(?:test|it)\s*\(/.test(l[0]) ? '' : l.shift(), essai = f.replace(/(\.\w+)$/, '.lecture$1');
+    const ok = l.filter(b => { writeFileSync(join(this.labo.dossier, essai), b); return this.lisible(essai); }); rmSync(join(this.labo.dossier, essai), { force: true }); return tete + ok.join('');
+  }
   poser(blocs) {
     const soucis = [];
     for (const b of blocs) {
@@ -336,11 +339,12 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
       const rep = await demander(`Demande : ${texte}\n\n${travail.morceaux.length ? 'Rends en entier, après correction, seulement les MORCEAUX à changer.' : 'Rends seulement NOUVEAU chemin, avec le code.'} Pas de test pour l’instant.${souci}`, { amorce: travail.morceaux.length ? 'MORCEAU ' : 'NOUVEAU ', max: max(400) });
       return rep == null ? null : lireBlocs(rep, { seul: travail.morceaux.length === 1 });
     };
+    let dernierTest = '';
     const leTest = async (chaleur = 0) => {
       const vus = [...travail.change].filter(([f]) => !estTest(f)), cibles = vus.map(([f, c]) => { const n = exportes(c.apres), touches = travail.morceaux.filter(x => x.fichier === f).map(x => x.texte).join('\n'); return { fichier: f, texte: c.apres, defaut: exportDefaut(c.apres), noms: n.length > 8 ? n.filter(y => touches.includes(y)) : n }; });
       const debut = debutTest(ouTest, cibles, modele), amorce = '```' + lang + '\n' + debut;
       const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, ${neuf ? 'un par règle de la demande' : 'avec le résultat attendu, qui rateraient avec l’ancien code'}. Prends d’abord les exemples que donne la demande.${exemplesComptes(texte)} Rien d’autre.`, { amorce, arret: '\n```', max: 500, chaleur });
-      const c = blocDe(rep); return c ? travail.poser([{ chemin: ouTest, code: sansContradiction(c) }]) : [];
+      const c = blocDe(rep); if (c) dernierTest = sansContradiction(c); return c ? travail.poser([{ chemin: ouTest, code: dernierTest }]) : [];
     };
 
     dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le code…`);
@@ -350,7 +354,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
       if (essayes) rep = await corriger(); if (rep) { /* le morceau est choisi et écrit */ } else if (essayes) { const x = await demander(demande, { amorce: 'MORCEAU ', max: max(300) }); rep = x == null ? null : lireBlocs(x); } else rep = await leCode(demande);
       if (rep == null) break;
       const { blocs, tronque } = rep; travail.danger = null; soucis = travail.poser(blocs);
-      if (!essayes && [...travail.change.keys()].some(f => !estTest(f))) { dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le test qui le prouve…`); let x = await leTest(); for (const c of [0.6, 0.8]) if (x.length) x = await leTest(c); soucis.push(...x); }
+      if (!essayes && [...travail.change.keys()].some(f => !estTest(f))) { dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le test qui le prouve…`); let x = await leTest(); for (const c of [0.6, 0.8]) if (x.length) x = await leTest(c); if (x.length && dernierTest) x = travail.poser([{ chemin: ouTest, code: travail.casLisibles(dernierTest, ouTest) }]); soucis.push(...x); }
       chrono.cerveau = (chrono.cerveau || 0) + Date.now() - t2;
       if (tronque) soucis.push('Ta réponse a été coupée : sois plus court, un seul petit test.');
       const code = [...travail.change.keys()].some(f => !estTest(f)), test = [...travail.change.keys()].some(estTest);
