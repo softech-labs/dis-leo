@@ -20,7 +20,7 @@
       "regles": [
         "Relire n'est pas tester : sans vrais tests lancés, écrire « Je ne peux pas dire que ça marche ».",
         "Un nouveau test doit rater avec l'ancien code et passer avec le nouveau. Sinon il ne prouve rien, et on le dit.",
-        "Un petit cerveau ne sait pas compter : « 6 123 456 789 » lui semble avoir 9 chiffres. Léo compte les exemples et les lui donne.",
+        "Un petit cerveau ne sait pas compter : « 6 123 456 789 » lui semble avoir 9 chiffres. Léo compte les exemples et les lui donne. Pour un petit programme, le cerveau donne les cas et Léo écrit le test.",
         "La vraie sortie des tests est montrée telle quelle, et renvoyée au développeur, 3 fois au plus."
       ],
       "piege": "Croire « 1 test réussi » : un fichier de test vide, ou arrêté avant la fin, compte aussi comme réussi.",
