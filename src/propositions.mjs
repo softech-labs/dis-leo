@@ -28,6 +28,7 @@ export const REGISTRE = Object.freeze({
   ollama: { licence: 'MIT', source: 'https://github.com/ollama/ollama', domaines: ['ollama.com'], installation: 'winget install --id Ollama.Ollama' },
   lmstudio: { licence: 'Propriétaire (gratuit)', source: 'https://lmstudio.ai/pricing', installation: 'winget install --id ElementLabs.LMStudio' },
   uv: { licence: 'MIT OR Apache-2.0', source: 'https://docs.astral.sh/uv/reference/policies/license/', installation: 'winget install --id astral-sh.uv' },
+  graphify: { licence: 'Apache-2.0', source: 'https://github.com/Graphify-Labs/graphify', installation: 'uv tool install graphifyy' }, // licence lue le 29 déc. 2026
   git: { licence: 'GPL-2.0-only', source: 'https://git-scm.com/about/', installation: 'winget install --id Git.Git' },
   blender: { licence: 'GPL-3.0-or-later', source: 'https://www.blender.org/about/license/', installation: 'winget install --id BlenderFoundation.Blender' },
   'blender-mcp': { licence: 'GPL-3.0-or-later', source: 'https://github.com/ahujasid/blender-mcp', installation: 'uvx mcp-for-blender' },

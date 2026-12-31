@@ -29,7 +29,7 @@ test('bureau : « Brancher » ne s’ouvre qu’en https, à part, sans lien ver
 test('carte de oui : rien ne part sans un clic', () => {
   assert.ok(html.includes("m.statut==='oui-attendu'&&!m.id"), 'mission : oui attendu');
   assert.ok(html.includes("r.statut==='oui-attendu'&&!r.mission?.id"), 'embauche : oui attendu');
-  assert.ok(html.includes("api('agents/mission',envoi?{texte:t,envoi}:{texte:t})"), 'la mission repart avec envoi');
+  assert.ok(html.includes("api('agents/mission',{texte:t,...(envoi?{envoi}:{})"), 'la mission repart avec envoi');
   assert.ok(html.includes("api('agents/embaucher',envoi?{texte:t,agent:c.id,envoi}:{texte:t,agent:c.id})"), 'l’embauche repart avec envoi');
   assert.ok(html.includes("const envoi=c[ENVOI]") && html.includes("embaucher({...c,[ENVOI]:e},t)"), 'le choix d’envoi ne vient que du clic');
   assert.ok(bloc.includes("clic('oui')},'Oui, envoyer'"), 'Oui, envoyer → envoi:oui');

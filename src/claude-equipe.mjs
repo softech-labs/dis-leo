@@ -34,6 +34,11 @@ function exec(cmd, args, { cwd = RACINE, entree = null, ms = 60000, suivi = null
     if (suivi) suivi('', p);
   });
 }
+// Les vrais tests du projet (npm seulement, comme avant : les autres langages attendraient ton oui), dans une copie du travail de Claude : voir labo.mjs. outils : là où sont les outils installés.
+export async function testerCopie(travail, outils = travail) {
+  const L = await import('./labo.mjs'), labo = await L.ouvrirLabo(travail, { outils });
+  try { const c = L.commandeDeTest(labo.dossier, outils); if (c && c.id !== 'node') return { etat: 'pas-lance', phrase: `Les tests n’ont pas été lancés (${c.texte}). Je ne sais pas si ça marche.`, sortie: '', commande: c.texte }; const v = await L.essayer(labo, { commande: c && { ...c, minutes: Math.max(5, c.minutes) } }); return { ...v, sortie: L.extrait(v.sortie, 2500, labo) }; } finally { await labo.fermer(); }
+}
 const git = (cwd, ...a) => exec('git', ['-c', 'core.quotepath=false', ...a], { cwd });
 
 // ---------- État : Claude Code installé ? connecté (abonnement ou API) ? ----------
@@ -181,7 +186,9 @@ export async function lancer({ texte, depot = 'mandat', mode = 'plan', consigne 
       const c = await git(cwd, '-c', 'user.name=Claude (Dis Léo)', '-c', 'user.email=noreply@anthropic.com', 'commit', '-m', 'Claude : ' + texte.slice(0, 70));
       m.diff = (await git(d.dossier, 'diff', '--stat', `${m.base}...${m.branche}`)).sortie;
       m.vide = !c.ok && /nothing to commit|rien à valider/i.test(c.sortie);
-      m.tests = (await exec('npm', ['test'], { cwd, ms: 5 * 60e3 })).sortie.split('\n').filter(l => /^# (pass|fail)/.test(l)).join(' · ') || 'pas de tests';
+      m.etape = 'Léo lance les vrais tests';
+      const v = await testerCopie(cwd, d.dossier).catch(x => ({ etat: 'pas-lance', phrase: `Les tests n’ont pas pu être lancés : ${x.message}`, sortie: '' }));
+      m.tests = v.phrase; m.essais = { etat: v.etat, commande: v.commande || null, sortie: v.sortie };
     }
     if (m.onFin) { try { await m.onFin(m); } catch (e) { m.journal += '\n' + e.message; } }
     delete m.onFin; m.statut = r.ok && !m.erreurClaude ? (mode === 'travail' && !m.vide ? 'a-valider' : 'fini') : 'echec'; m.etape = '';
@@ -250,7 +257,7 @@ export function formationMetier(competence, agentId, equipe = []) {
 export async function former() {
   const Ag = await import('./agents.mjs'), v = await Ag.vue();
   const eleves = v.equipe.filter(a => ['interne', 'cerveau', 'cli', 'perso'].includes(a.type) && a.id !== 'claude-code'), agents = eleves.map(a => `- ${a.id} : ${a.nom} (${a.poste || a.type}) — sait : ${(a.competences || []).join(', ')}`).join('\n');
-  const passees = (v.missions || []).slice(0, 5).map(m => `• Mission « ${m.texte} » :\n${(m.etapes || []).map(e => `  - ${e.agent?.id || '?'} → ${e.statut}${(e.revues || []).flatMap(x => x.problemes).length ? ' | relecture : ' + e.revues.flatMap(x => x.problemes).join(' ; ') : ''}\n    ${String(e.resultat || '').slice(0, 300).replace(/\n/g, ' ')}`).join('\n')}`).join('\n') || '(aucune mission encore)';
+  const passees = (v.missions || []).filter(m => m.envoi !== 'local' && !m.code).slice(0, 5).map(m => `• Mission « ${m.texte} » :\n${(m.etapes || []).map(e => `  - ${e.agent?.id || '?'} → ${e.statut}${(e.revues || []).flatMap(x => x.problemes).length ? ' | relecture : ' + e.revues.flatMap(x => x.problemes).join(' ; ') : ''}\n    ${String(e.resultat || '').slice(0, 300).replace(/\n/g, ' ')}`).join('\n')}`).join('\n') || '(aucune mission encore)';
   const consigne = `Tu es Claude, chef d'équipe. Ta mission : FORMER les agents de Léo (Dis Léo) pour qu'ils fassent un travail de qualité, même avec des cerveaux gratuits plus faibles.
 OBLIGATOIRE : lance réellement tes sous-agents avec l'outil Task (en parallèle) : « relecteur » analyse leurs rendus passés, « testeur » repère ce qui manque de vérification, puis « avis-exterieur » (un autre modèle) contrôle tes fiches. N'écris les fiches qu'après leurs retours. Ne modifie aucun fichier.
 

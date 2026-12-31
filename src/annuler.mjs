@@ -1,9 +1,9 @@
 // Journal des actions réversibles : chaque déplacement (et chaque archivage Gmail) fait par Léo peut être défait.
 import { rename, mkdir, copyFile, unlink, rmdir, readdir, link, lstat, utimes } from 'node:fs/promises';
-import { existsSync, constants, readFileSync, realpathSync, lstatSync } from 'node:fs';
+import { existsSync, constants, readFileSync, writeFileSync, realpathSync, lstatSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, resolve } from 'node:path';
-import { lireJson, ecrireJson } from './store.mjs';
+import { dirname, resolve, join } from 'node:path';
+import { lireJson, ecrireJson, dossier as dossierLeo } from './store.mjs';
 import { estDans, dossierInterdit } from './garde-fous.mjs';
 
 const FICHIER = 'annulations.json';
@@ -51,10 +51,12 @@ export function nomLibre(dest) {
 
 // options.crees : ce que Léo a créé pendant l'action ({ chemin, dossier: true } ou { chemin, empreinte }).
 // Une entrée qui a « crees » ne retire, à l'annulation, que ces dossiers-là (s'ils sont vides) et ces fichiers-là (s'ils n'ont pas changé).
-export function noter(titre, mouvements, racine, { crees } = {}) {
-  if (!mouvements.length && !crees?.length) return;
+// options.remplaces : les fichiers dont Léo a changé le contenu, avec la copie d'avant ({ chemin, copie, empreinte }) : l'annulation la remet,
+// seulement si le fichier n'a pas été modifié depuis.
+export function noter(titre, mouvements, racine, { crees, remplaces } = {}) {
+  if (!mouvements.length && !crees?.length && !remplaces?.length) return;
   const j = lireJson(FICHIER, []);
-  j.unshift({ titre, quand: new Date().toISOString(), mouvements, ...(racine ? { racine } : {}), ...(crees ? { crees } : {}) });
+  j.unshift({ titre, quand: new Date().toISOString(), mouvements, ...(racine ? { racine } : {}), ...(crees ? { crees } : {}), ...(remplaces?.length ? { remplaces } : {}) });
   ecrireJson(FICHIER, j.slice(0, 50));
 }
 
@@ -106,7 +108,7 @@ export async function annulerDernier({ cible } = {}) {
   if (k < 0) return { message: cible === 'mails' ? 'Il n’y a aucun archivage de mails à annuler.' : cible === 'fichiers' ? 'Il n’y a aucun rangement de fichiers à annuler.' : 'Il n’y a rien à annuler.' };
   if (j[k].type === 'mails') return annulerMails(k, j);
   const [derniere] = j.splice(k, 1);
-  let ok = 0; const rates = [], restants = [];
+  let ok = 0; const rates = [], restants = [], aRemettre = [];
   for (const m of [...derniere.mouvements].reverse()) {
     const { de, vers } = m;
     // Journal modifié à la main ? On ne remet jamais rien dans un dossier protégé (système, dossier de Léo…).
@@ -128,6 +130,12 @@ export async function annulerDernier({ cible } = {}) {
       if (!vraieBase || !c.chemin || !estDans(base, c.chemin) || estDans(c.chemin, base)) return false;
       try { if (lstatSync(c.chemin).isSymbolicLink()) return false; const v = realpathSync.native(c.chemin); return estDans(vraieBase, v) && !estDans(v, vraieBase) && !dossierInterdit(v); } catch { return false; }
     };
+    const copies = join(dossierLeo(), 'avant-equipe');
+    for (const c of derniere.remplaces || []) {
+      if (!c.chemin || !c.copie || !estDans(copies, c.copie) || !existsSync(c.chemin) || !sur(c)) { refuses.push(c.chemin || '?'); continue; }
+      try { if (createHash('sha256').update(readFileSync(c.chemin)).digest('hex') !== c.empreinte) { laisses.push(c.chemin); continue; } writeFileSync(c.chemin, readFileSync(c.copie)); ok++; }
+      catch { rates.push({ chemin: c.chemin, raison: 'fichier ouvert dans un autre programme' }); aRemettre.push(c); }
+    }
     for (const c of derniere.crees.filter(c => !c.dossier)) {
       if (!c.chemin || !existsSync(c.chemin)) continue;
       if (!sur(c)) { refuses.push(c.chemin); continue; }
@@ -149,11 +157,11 @@ export async function annulerDernier({ cible } = {}) {
     for (let d of dossiers) { while (estDans(base, d) && !estDans(d, base) && !dossierInterdit(d)) { try { if (lstatSync(d).isSymbolicLink() || (await readdir(d)).length) break; await rmdir(d); } catch { break; } d = dirname(d); } }
   }
   // Ce qui n'a pas pu revenir reste noté, avec les dossiers créés encore là (retirés au prochain « annule » s'ils sont vides).
-  if (restants.length) { const { crees, ...reste } = derniere; j.splice(k, 0, { ...reste, mouvements: restants, ...(crees ? { crees: crees.filter(c => c.dossier && existsSync(c.chemin)) } : {}) }); }
+  if (restants.length || aRemettre.length) { const { crees, remplaces, ...reste } = derniere; j.splice(k, 0, { ...reste, mouvements: restants, ...(aRemettre.length ? { remplaces: aRemettre } : {}), ...(crees ? { crees: crees.filter(c => c.dossier && existsSync(c.chemin)) } : {}) }); }
   ecrireJson(FICHIER, j);
   const nom = c => c.split(/[\\/]/).pop();
   const detail = rates.length ? ` ${rates.length} n’ont pas pu revenir : ${rates.slice(0, 3).map(r => `« ${nom(r.chemin)} » (${r.raison})`).join(', ')}${rates.length > 3 ? '…' : ''}.` : '';
-  const encore = restants.length ? ` Je les garde de côté : redis « annule » quand ils seront libres.` : '';
+  const encore = restants.length || aRemettre.length ? ` Je les garde de côté : redis « annule » quand ils seront libres.` : '';
   const crees = retires.length ? ` J’ai retiré ${retires.length} élément(s) que j’avais créé(s).` : '';
   const garde = laisses.length ? ` Je laisse ${laisses.slice(0, 3).map(c => `« ${nom(c)} »`).join(', ')}${laisses.length > 3 ? '…' : ''} : modifié(s) ou plus vide(s) depuis.` : '';
   const horsDossier = refuses.length ? ` Je ne touche pas à ${refuses.slice(0, 3).map(c => `« ${nom(c)} »`).join(', ')}${refuses.length > 3 ? '…' : ''} : ce n’est plus vraiment dans le dossier rangé.` : '';

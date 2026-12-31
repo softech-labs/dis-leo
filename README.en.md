@@ -129,6 +129,8 @@ Tell Léo "travaille avec Claude", or run `leo coder` in your project folder. Cl
 
 Free AIs read the project files online: Léo asks once per project, so say no for client code. The `claude` program runs unmodified; Léo never reads your sign-in and writes nothing to Windows or to Claude Code's settings. As one of Léo's own brains, FreeLLMAPI only gets general questions: never your documents, profile, memory or chat history.
 
+Code team: pick one of your projects, then say what to fix. The team works on a copy, writes the code and a test, and Léo runs your project's real tests after your yes, shows the real output and sends failures back, three times at most. Without tests, Léo says it doesn't know whether it works. Nothing enters your project until you click, and "remets comme avant" takes it out. The copy is not a prison: code that wants the internet, another program or your files asks for a second yes.
+
 ## For developers
 
 ### Getting started

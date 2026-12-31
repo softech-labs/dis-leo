@@ -19,7 +19,7 @@ export const besoinReseau = false; // l'analyse est locale ; chaque installation
 
 const ico = domaine => `https://icons.duckduckgo.com/ip3/${domaine}.ico`;
 
-// type : logiciel (winget) | modele (IA locale) | mcp (outil pour tes IA) | depot (GitHub) | lien
+// type : logiciel (winget) | python (outil Python, installé par uv) | modele (IA locale) | mcp (outil pour tes IA) | depot (GitHub) | lien
 export const CATALOGUE = [
   { id: 'lmstudio', nom: 'LM Studio', categorie: 'IA locale', prix: 'gratuit', type: 'logiciel', winget: 'ElementLabs.LMStudio', commande: 'lms', logo: ico('lmstudio.ai'), lien: 'https://lmstudio.ai/download',
     pourquoi: 'Le moteur d’IA locale le plus simple sous Windows. Léo s’y branche tout seul.',
@@ -39,6 +39,9 @@ export const CATALOGUE = [
   { id: 'uv', apres: ['blender'], nom: 'uv (Python)', categorie: 'Base', prix: 'gratuit', type: 'logiciel', winget: 'astral-sh.uv', commande: 'uvx', logo: ico('astral.sh'), lien: 'https://docs.astral.sh/uv/',
     pourquoi: 'Nécessaire pour lancer les outils IA écrits en Python, comme celui de Blender.',
     details: 'Un petit gestionnaire de paquets Python, très rapide. Tu n’as rien à faire avec : les autres outils l’utilisent en coulisse.' },
+  { id: 'graphify', nom: 'Graphify', categorie: 'Base', prix: 'gratuit', type: 'python', paquet: 'graphifyy', commande: 'graphify', requiert: ['uv'], metiers: ['dev'], logo: ico('graphify.com'), lien: 'https://github.com/Graphify-Labs/graphify',
+    pourquoi: 'Fait la carte de tes projets de code : l’équipe ouvre directement les bons morceaux.',
+    details: 'Libre et gratuit. Tout reste sur ton PC. Sans lui, l’équipe cherche les mots de ta demande dans les fichiers.' },
   { id: 'git', nom: 'Git', categorie: 'Base', prix: 'gratuit', type: 'logiciel', winget: 'Git.Git', commande: 'git', logo: ico('git-scm.com'), lien: 'https://git-scm.com',
     pourquoi: 'Pour que tes IA puissent créer et suivre des projets.', details: 'L’outil standard de suivi des versions de code.' },
   { id: 'blender', nom: 'Blender', categorie: 'Création', prix: 'gratuit', type: 'logiciel', winget: 'BlenderFoundation.Blender', app: 'blender', logo: ico('blender.org'), lien: 'https://www.blender.org',
@@ -82,6 +85,7 @@ export async function environnement() {
   const env = { commandes: {}, apps: {}, mcp: {}, modeles: [], moteur: null };
   const cmds = new Set(['ollama', 'uvx', 'git', 'winget', 'npx', 'blender', 'lms', ...catalogueComplet().map(o => o.commande).filter(Boolean)]);
   await Promise.all([...cmds].map(async c => { env.commandes[c] = await existeCommande(c); }));
+  for (const c of ['uvx', ...catalogueComplet().filter(o => o.type === 'python').map(o => o.commande)]) env.commandes[c] ||= !!programmeUv(c);
   const wingetLocal = join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps', 'winget.exe');
   if (!env.commandes.winget && existsSync(wingetLocal)) env.commandes.winget = wingetLocal;
   const pf = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
@@ -99,10 +103,17 @@ export async function environnement() {
   return env;
 }
 
+// uv et ce qu'il installe : Windows ne les ajoute au PATH que pour les fenêtres ouvertes APRÈS l'installation. Léo les cherche donc à leur place.
+export function programmeUv(nom, { existe = existsSync, maison = homedir(), env = process.env } = {}) {
+  const f = process.platform === 'win32' ? `${nom}.exe` : nom;
+  return [join(maison, '.local', 'bin', f), ...(env.LOCALAPPDATA ? [join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', f)] : [])].find(p => existe(p)) || null;
+}
+
 export function estInstalle(o, env) {
   if (o.app) return !!env.apps[o.app];
   if (o.id === 'lmstudio') return !!env.apps.lmstudio;
   if (o.chemins?.length && env.chemins?.[o.id]) return true;
+  if (o.type === 'python') return !!env.commandes[o.commande];
   if (o.type === 'logiciel') return !!(o.commande && env.commandes[o.commande]);
   if (o.type === 'modele') { const [n, t] = o.modele.split(':'); return (env.modeles || []).some(m => m.startsWith(n) && (!t || m.includes(t))); }
   if (o.type === 'mcp') return Object.keys(env.mcp || {}).some(k => k === o.id || FAMILLES.some(f => f.membres.includes(k) && f.membres.includes(o.id)));
@@ -121,6 +132,7 @@ function requisManquants(o, env) {
 
 export function commandeVisible(o) {
   if (o.type === 'logiciel') return o.winget ? `winget install --id ${o.winget}` : null;
+  if (o.type === 'python') return `uv tool install ${o.paquet}`;
   if (o.type === 'modele') return `ollama pull ${o.modele}`;
   if (o.type === 'mcp') return `${o.serveur.command} ${o.serveur.args.join(' ')}`;
   if (o.type === 'depot') return `git clone ${o.depot}`;
@@ -397,6 +409,13 @@ async function installer(o, t, env) {
     travaux.etape(t, 'Installation automatique indisponible : j’ouvre la page officielle.', 50);
     ouvrir(o.lien);
     return { aVerifier: true, message: `Page de ${o.nom} ouverte : télécharge-le et installe-le, puis dis-moi « c’est installé » et je vérifierai.` };
+  }
+  if (o.type === 'python') {
+    const uv = programmeUv('uv') || ((await existeCommande('uv')) ? 'uv' : null);
+    if (!uv) throw new Error('Il faut d’abord uv, le petit outil qui installe les programmes Python (Léo te le propose).');
+    travaux.etape(t, `Installation de ${o.nom}…`, 5);
+    await travaux.commande(t, uv, ['tool', 'install', o.paquet]);
+    return `${o.nom} est installé. Rien d’autre à faire : Léo s’en sert tout seul.`;
   }
   if (o.type === 'modele') {
     if (!env.commandes.ollama) throw new Error('Il faut d’abord Ollama pour télécharger ce modèle.');

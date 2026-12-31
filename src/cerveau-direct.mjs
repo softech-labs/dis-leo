@@ -22,9 +22,11 @@ const net = s => String(s ?? '').replace(/<\|[^|<>]{0,40}\|>|<\/?think>/g, ' ');
 export const invite = messages => `${messages.map(m => `<|im_start|>${m.role === 'system' ? 'system' : m.role === 'assistant' ? 'assistant' : 'user'}\n${net(m.content)}<|im_end|>\n`).join('')}<|im_start|>assistant\n<think>\n\n</think>\n\n`;
 // Le même texte, arrêté juste après le dernier mot : ce que Léo fait lire d'avance (preparer.mjs), et que la vraie demande continuera.
 export const inviteDebut = messages => { const t = invite(messages); return t.slice(0, t.lastIndexOf('<|im_end|>')); };
-export const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3, seed } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
+// repeat_penalty : du code répète les mêmes noms, c'est normal. Puni pour ces répétitions, le modèle écrivait « valide 612345678' » au lieu de « valideNumero('612345678') »
+// dans quatre tests sur dix, et « clean 1 » au lieu de « cleanNum[1] » (vu le 31 décembre 2026).
+export const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3, seed, amorce = '', arret = null } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-  body: JSON.stringify({ model: m.modele, raw: true, stream, ...garderEnTete(m), prompt: invite(messages), format, options: { temperature, num_predict: max, ...(seed === undefined ? {} : { seed }) } }),
+  body: JSON.stringify({ model: m.modele, raw: true, stream, ...garderEnTete(m), prompt: invite(messages) + amorce, format, options: { temperature, num_predict: max, ...(amorce ? { repeat_penalty: 1, presence_penalty: 0, frequency_penalty: 0, stop: ['</think>', '<|im_start|>', ...(arret ? [arret] : [])] } : {}), ...(seed === undefined ? {} : { seed }) } }),
 });
 
 // Le texte d'un champ « reponse » au fil de l'eau, alors que le JSON n'est pas fini : {"reponse":"Bon<ici>…
@@ -50,7 +52,14 @@ export function lireChaine() {
 
 // Même contrat que l'adresse « /chat/completions » (avec ou sans flux) : ia.mjs ne voit pas la différence. null : ça n'a pas marché, on passe
 // par le chemin habituel.
-export async function envoyerDirect(m, messages, { stream = false, signal, max } = {}) {
+// amorce : du code, pas une phrase. Le ranger dans du JSON abîme les retours à la ligne et les guillemets : on écrit nous-mêmes le début de la réponse,
+// et le modèle continue, sans forme imposée, jusqu'à « arret » s'il y en a un (la fin du bloc de code). La réponse rendue commence par cette amorce. (Sans l'arrêt sur « </think> », il refermait une réflexion
+// qu'il n'avait pas ouverte et réécrivait tout une deuxième fois : mesuré le 29 décembre 2026.)
+export async function envoyerDirect(m, messages, { stream = false, signal, max, amorce = '', arret = null, chaleur = 0.2 } = {}) {
+  if (amorce) {
+    let r; try { r = await generer(m, messages, undefined, { max: max || 1200, signal, temperature: chaleur || 0.2, amorce, arret }); } catch (e) { if (signal?.aborted) throw e; return null; }
+    const t = r.ok ? String((await r.json().catch(() => ({}))).response || '') : ''; return t.trim() ? Response.json({ choices: [{ message: { content: amorce + t } }] }) : null;
+  }
   let r; try { r = await generer(m, messages, forme({ reponse: T }), { stream, max: max || 1200, signal }); } catch (e) { if (signal?.aborted) throw e; return null; }
   if (!r.ok || !r.body) { try { await r.body?.cancel(); } catch { /* fermé */ } return null; }
   if (!stream) {
