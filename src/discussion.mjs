@@ -1392,15 +1392,11 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
     const dicte = /^(?:peux-tu |tu peux |stp )?(?:envoie|[ée]cri[st]|r[ée]dige|pr[ée]pare)(?:-moi| moi)?\s+(?:(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message)\s+)?(?:[àa]\s+)?([^\s@:]+@[^\s@:]+\.[a-z]{2,})\s*:\s*([\s\S]{3,})$/i.exec(t);
     if (dicte) return brouillonDicte(dicte[1], dicte[2].trim(), t);
     if (/^(?:peux-tu |tu peux |stp )?(?:pr[ée]pare|[ée]cri[st]|r[ée]dige|fais|envoie|r[ée]ponds?)(?:-moi| moi)?\s+(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message mail|r[ée]ponse (?:au |par )mail)\b/i.test(t) || /^(?:envoie|r[ée]ponds?) (?:un mail |par mail )?[àa] /i.test(t)) {
-      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Je n’envoie jamais rien à ta place : je prépare un brouillon, tu le relis et tu valides.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
-      let moi = ''; try { moi = (await import('./profil.mjs')).texteProfil(); } catch {}
-      const brut2 = await rediger(`Rédige ce mail pour l’utilisateur (il signe de son prénom). Ton professionnel et humain, court, sans formule creuse. Ne mets aucune adresse inventée : si l’adresse du destinataire n’est pas donnée, laisse "a" vide.
-Indique aussi les fichiers qu’il faudrait joindre (ex. CV, devis, facture, portfolio), en mots-clés courts pour les retrouver sur son PC.
-Réponds UNIQUEMENT en JSON : {"a":"adresse ou vide","destinataire":"nom ou vide","objet":"…","corps":"…","pieces":["mot-clé fichier", "…"]}
-${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: null, critique: false, tache: 'redaction' });
-      let d = null; try { d = JSON.parse(String(brut2).slice(String(brut2).indexOf('{'), String(brut2).lastIndexOf('}') + 1)); } catch {}
-      if (!d?.corps) return { texte: 'Mon cerveau n’a pas réussi à écrire ce mail. Réessaie dans un instant.', humeur: 'desole' };
-      if (d.a && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(d.a)) d.a = '';
+      const Ma = await import('./ecrire/mail.mjs'), sansCerveau = config().ia.fournisseur === 'aucune';
+      let moi = '', prenom = ''; try { const Pr = await import('./profil.mjs'); moi = Pr.texteProfil(); prenom = Pr.prenomUtilisateur(); } catch {}
+      const C = sansCerveau ? null : await import('./cerveau-direct.mjs'), d = sansCerveau ? Ma.mailSimple(t, prenom) : await Ma.ecrireMail(t, { moi, prenom, remplir: C.remplir, TEXTE: C.TEXTE, liste: C.liste });
+      if (!d && sansCerveau) return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Je n’envoie jamais rien à ta place : je prépare un brouillon, tu le relis et tu valides.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
+      if (!d) return { texte: 'Mon cerveau n’a pas réussi à écrire ce mail. Dis-moi à qui tu écris et pourquoi, par exemple : « écris un mail à mon patron : je veux mes congés en août ».', humeur: 'desole' };
       const F = await import('./fichiers.mjs'); const pieces = [], vus = new Set();
       for (const k of (d.pieces || []).slice(0, 4)) { try { const r = await F.chercher(String(k), F.racines(), { max: 2, budgetMs: 2500 }); const f = r.resultats.find(x => !vus.has(x.chemin) && x.type !== 'dossier'); if (f) { vus.add(f.chemin); pieces.push({ ...f, pour: k }); } } catch {} }
       const manquent = (d.pieces || []).filter(k => !pieces.some(p => p.pour === k));

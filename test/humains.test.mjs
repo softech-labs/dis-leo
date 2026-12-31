@@ -114,7 +114,7 @@ test('« ce qui est ouvert » se cherche, même au pluriel ou après une phrase 
 
 const { veutEtudier, precise, question } = await import('../src/etudes.mjs');
 test('des bourses demandées sans le mot : une vraie recherche, affinée ensuite, jamais la mémoire d’un cerveau', async () => {
-  for (const t of ['Je veux aller étudier à l’étranger mais j’ai zéro franc en poche, comment on fait ?', 'bourde pr etuider ailleurs sans argent', 'j’aimerais trop bouger pour mes études mais je suis fauché', 'trouve des bourses pour étudier au Canada', 'je cherche une bourse de master']) assert.ok(veutEtudier(t), t);
+  for (const t of ['Je veux aller étudier à l’étranger mais j’ai zéro franc en poche, comment on fait ?', 'bourde pr etuider ailleurs sans argent', 'j’aimerais trop bouger pour mes études mais je suis fauché', 'trouve des bourses pour étudier au Canada', 'je cherche une bourse de master', 'je veux aller éudier à l’étranger mais j’ai zéro frnac', 'ma fille a eu son bac elle veut prtir au Canada faire médecine, il y a des bourses']) assert.ok(veutEtudier(t), t);
   for (const t of ['qui a inventé la bourse', 'la bourse a baissé aujourd’hui', 'écris une lettre de motivation pour une bourse', 'des cours gratuits de guitare', 'aide-moi à étudier ce chapitre', 'je pars en voyage au Maroc', 'mon école est loin']) assert.equal(veutEtudier(t), null, t);
   assert.equal(question({ pays: 'en Belgique', niveau: 'après le bac', domaine: 'en médecine' }), 'quelles bourses sont ouvertes en ce moment pour étudier en Belgique après le bac en médecine ?');
   assert.deepEqual(precise('au Canada. j’ai le bac'), { pays: 'au Canada', niveau: 'après le bac' }); assert.equal(precise('le Real a gagné'), null); assert.equal(precise('rappelle-moi mon master demain'), null);
@@ -128,4 +128,17 @@ test('l’examen accepte une réponse datée avec ses pages, et refuse toujours 
   const { juger } = await import('../eval/foule/foule.mjs'), { FONCTIONS } = await import('../eval/foule/fonctions.mjs'), f = FONCTIONS.find(x => x.id === 'ouvert'), v = (texte, sources = []) => juger(f, {}, { texte, sources }, { vrai: true }).ok;
   assert.equal(v('J’ai trouvé 8 pistes ouvertes. Directeur des soins : ouvert jusqu’au 19 février 2027 [1].', [{}]), true);
   assert.equal(v('Il existe des bourses, regarde les programmes [1].', [{}]), false); assert.equal(v('Des bourses sont ouvertes jusqu’au 19 février 2027 [1].'), false);
+});
+
+const Mail = await import('../src/ecrire/mail.mjs');
+test('un mail : des cases pour le cerveau, l’adresse prise dans sa phrase, et un mail simple si le cerveau rate', async () => {
+  const outils = { TEXTE: {}, liste: () => ({}), prenom: 'Awa' }, t = 'écris un mail à mon propriétaire : il y a une fuite d’eau dans la salle de bain';
+  const bon = await Mail.ecrireMail(t, { ...outils, remplir: async (c, champs) => { assert.deepEqual(Object.keys(champs), ['objet', 'corps', 'destinataire', 'pieces']); assert.ok(c.includes(t)); return { objet: 'Objet : Fuite d’eau', corps: 'Bonjour,\n\nIl y a une fuite d’eau dans la salle de bain.\n\nAwa', destinataire: 'a@invente.com', pieces: ['photo fuite', 'rapport inspection'] }; } });
+  assert.equal(bon.objet, 'Fuite d’eau'); assert.equal(bon.a, '', 'une adresse inventée par le cerveau n’est jamais gardée'); assert.deepEqual(bon.pieces, []);
+  for (const remplir of [async () => null, async () => { throw new Error('délai'); }, async () => ({ objet: '', corps: 'Bonjour [Nom du propriétaire], voici une fuite dans la salle', destinataire: '', pieces: [] })]) { const x = await Mail.ecrireMail(t, { ...outils, remplir }); assert.match(x.corps, /^Bonjour,[\s\S]*fuite d'eau dans la salle de bain[\s\S]*Awa$/); }
+  assert.equal(await Mail.ecrireMail('écris un mail', { ...outils, remplir: async () => null }), null);
+  assert.equal((await Mail.ecrireMail('écris un mail à paul@exemple.cm pour dire que je serai en retard', { ...outils, remplir: async () => ({ objet: 'Retard', corps: 'Bonjour Paul, je serai en retard ce matin.', destinataire: 'Paul', pieces: [] }) })).a, 'paul@exemple.cm');
+  assert.deepEqual(Mail.piecesDites('un mail pour postuler à un stage', ['CV', 'liste pièces']), ['CV']); assert.deepEqual(Mail.piecesDites('envoie ma facture en pièce jointe', ['facture']), ['facture']);
+  assert.match(Mail.mailSimple('écris un mail à mon propriétaire : la fuite d’eau').corps, /au sujet de la fuite d'eau\./);
+  const r = await parler('faut que j’envoie un mail a mon patron : je veux mes congés en août'); assert.match(papier(r), /congés en août/); assert.doesNotMatch(r.texte, /cerveau/);
 });
