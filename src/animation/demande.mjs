@@ -44,11 +44,13 @@ const sorteDe = (m, brut) => {
   return proche(EXPLIQUER) ? 'expliquer' : proche(S('animation animations animee animees animer')) ? 'animer' : proche(S('videos video montage montages')) ? 'film' : proche(S('actualite actualites')) ? 'actu' : proche(S('dessin')) ? 'dessin' : 'autre';
 };
 
-export function lireDemande(texte) {
+function lire(texte) {
   const brut = String(texte || '').replace(REGLAGE, ' ').replace(/\s+/g, ' ').trim(); if (!brut || brut.length > 300 || /[\n`{}]/.test(brut) || AILLEURS.test(brut)) return null;
   const l = [...brut.matchAll(/[\p{L}\p{N}]+/gu)].map(x => ({ m: plat(x[0]), brut: x[0], i: x.index, fin: x.index + x[0].length })); if (!l.length) return null;
   l.forEach((x, k) => { x.s = sorteDe(x.m, x.brut); if (x.m === 'fait' && l[k - 1]?.m === 'a') x.s = 'autre'; }); // « il a fait » : un récit
   for (const x of l) if (x.s === 'nombre') x.s = 'autre';
+  // « fais une simulation de la Terre qui tourne » : montrer comment ça marche. Un entretien, un prêt ou un examen simulé, c'est autre chose.
+  if (/(?<![a-z])simul(?:e|er|es|ation|ations)(?![a-z])/.test(plat(brut)) && !/entretien|embauche|pret(?![a-z])|credit|emprunt|loyer|examen|oral|quiz|vente|client|appel|jeu(?![a-z])|combat|impot|salaire|budget|epargn|econom|argent|scrutin|appli|test/.test(plat(brut))) for (const [k, x] of l.entries()) if (/^simul(?:e|er|es|ation|ations)$/.test(x.m) && (/ation/.test(x.m) ? /^(?:de|du|des|d|sur|anime\w*)$/ : /^(?:moi|le|la|les|l|un|une|comment)$/).test(l[k + 1]?.m || '')) { x.s = 'animer'; if (!/ation/.test(x.m)) x.m = 'anime'; }
   const p0 = plat(brut);
   if (/^(?:plus|pas|sans|non|stop|arrete\w*|assez)(?![a-z])/.test(p0) || /^(?:c'est|c est|voici|voila|super|belle|jolie|bonne|bravo)(?![a-z])/.test(p0) && !/(?<![a-z])(?:quoi|fais|fait|fai|veux|peux|explique)(?![a-z])/.test(p0)) return null; // « plus d'animation », « super explication animée »
   if (COUPER.test(p0) && l.some(x => x.s === 'film') || /(?<![a-z])texte anime/.test(p0)) return null; // « comment monter une vidéo » : le montage lui-même
@@ -106,6 +108,36 @@ export function lireDemande(texte) {
   s = s.replace(/^(?:de |d[’'])(?=\p{L})/iu, '');
   return rendre(`${{ du: 'le ', des: 'les ' }[mot] || ''}${s}`);
 }
+
+// Une longue demande : « fait une explication animé de … tu explques dans la vidéo … note qu'il a 25 ans … » (essai réel du 30 déc. 2026). Le début dit
+// le sujet ; la suite, ce que tu veux y voir. On coupe là où commence une consigne, et les mots de la suite ne changent plus le sens du début.
+const DIRE = String.raw`(?:e[sx]pl\p{L}*|montr\p{L}*|racont\p{L}*|parl\p{L}*|di[st]|dois|devras?|peux|met\p{L}*|ajout\p{L}*|fai[st]|commenc\p{L}*|d[ée]taill\p{L}*|pr[ée]cis\p{L}*)`;
+const DEBUT = [String.raw`(?:tu|vous) (?:m[e'’] ?|nous |y )?${DIRE}(?!\p{L})`, String.raw`(?:notez?|sachez?|pr[ée]cisez?|imaginez?|supposez?|consid[èe]rez?) (?:bien )?(?:qu[e'’]|:)`, String.raw`(?:il faut|faut|je veux|je voudrais|j[’']aimerais) (?:que|qu[’']|aussi|bien|montrer|expliquer|parler|dire|voir)`,
+  String.raw`en (?:m[e'’] ?)?(?:e[sx]pliquant|montrant|racontant|parlant|d[ée]taillant|pr[ée]cisant)`, String.raw`dans (?:la|cette|ta) vid[ée]o`, String.raw`(?:montre|explique|raconte|parle|ajoute|d[ée]taille|dis|commence|termine|finis|pr[ée]cise)[- ](?:moi|aussi|par|bien|dans|que|comment|pourquoi|ce)(?!\p{L})`].join('|');
+const CONSIGNE = new RegExp(String.raw`(?:(?<=\p{L}{3}|\d|[)»"])\.+(?=\s|$)|\.{2,}|[!?;…\n])[\s.!?;…]*|(?<!(?:^|[\s,'’])(?:comment|pourquoi|quand|que|quoi|si|o[uù]|qui|lequel|laquelle))[\s,:-]+(?=(?:et |puis |aussi )?(?:${DEBUT}))`, 'giu');
+const couperA = t => { CONSIGNE.lastIndex = 0; const m = CONSIGNE.exec(t); CONSIGNE.lastIndex = 0; return m ? t.slice(0, m.index) : t; };
+const LONGUE_MAX = 4000, mots = t => (t.match(/[\p{L}\p{N}]+/gu) || []).length;
+function longue(brut) {
+  let clic = null;
+  for (const m of brut.matchAll(CONSIGNE)) {
+    const tete = brut.slice(0, m.index).trim(); if (tete.length > 300) break;
+    const suite = brut.slice(m.index + m[0].length).replace(/^[\s,;:.!?…-]+/, '').trim(); if (mots(suite) < 2 || mots(tete) < 2) continue;
+    const lu = lire(tete); if (!lu) continue;
+    if (lu.sorte === 'sujet') return { ...lu, consignes: suite };
+    clic ||= { ...lu, consignes: suite };
+  }
+  if (!clic) return null;
+  // « fais une explication animée, tu expliques comment marche un vaccin » : le sujet est dans la suite.
+  const e = /^(?:et |puis |alors )?(?:(?:tu|il faut que tu|je veux que tu) )?(?:m[e'’] ?)?(?:e[sx]pli\p{L}*|montr\p{L}*|racont\p{L}*|parl\p{L}*|le (?:sujet|th[èe]me)(?: (?:est|c[’']est))?)(?:[- ]moi)?\s*:?\s*(?:dans la vid[ée]o )?(?:de |sur )?((?:comment|pourquoi|l[ae]s?|l[’']|une?|des|ce qu)[^.!?;…\n]{3,150})/iu.exec(clic.consignes);
+  const s = e && couperA(e[1]).trim(); if (!s || VAGUE.has((plat(s).match(/[a-z0-9]+/g) || [])[1])) return clic;
+  const reste = clic.consignes.slice(e.index + e[0].length).replace(/^[\s,;:.!?…-]+/, ''); return { ...clic, sorte: 'sujet', sujet: sansFin(s).slice(0, 160), consignes: reste };
+}
+export function lireDemande(texte) {
+  const brut = String(texte || '').trim(); if (!brut || brut.length > LONGUE_MAX || /[`{}]/.test(brut.slice(0, 300))) return null;
+  return longue(brut) || lire(brut);
+}
+// Dans les consignes, ce que l'explication doit dire : « dans quoi il doit investir en premier », « comment structurer sa fortune ».
+export const questionsDe = consignes => String(consignes || '').split(/[.!?;…\n]+|,|\s(?:et|puis|ensuite)\s(?=comment|pourquoi|o[uù]|quand|combien|dans quoi)|\s(?=(?:comment|pourquoi|combien|dans quoi) )/iu).map(x => x.replace(/^(?:et |puis |aussi )?(?:tu |il faut )?(?:m[e'’] ?)?(?:e[sx]pl\p{L}*|montr\p{L}*|racont\p{L}*|dis|parl\p{L}*|d[ée]taill\p{L}*)(?:[- ]moi)?\s*(?:dans la vid[ée]o)?\s*/iu, '').replace(/\s*(?:etc|ect)$/iu, '').trim()).filter(x => /^(?:comment|pourquoi|combien|quand|qui|quel\p{L}*|o[uù]|d[’']o[uù]|dans quoi|[àa] quoi|avec quoi|ce qu)(?!\p{L})/iu.test(x) && mots(x) > 2).slice(0, 4);
 
 // « peux-tu m'expliquer la politique aux etats unis ? » → « la politique aux États-Unis » : ce qu'on cherche, et le titre du dessin animé.
 const PAYS = [[/(?<!\p{L})[ée]tats?[- ]?unis(?!\p{L})/giu, 'États-Unis'], [/(?<!\p{L})usa(?!\p{L})/giu, 'USA'], [/(?<!\p{L})royaume[- ]uni(?!\p{L})/giu, 'Royaume-Uni']];

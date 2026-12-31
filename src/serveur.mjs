@@ -206,6 +206,7 @@ STATIQUES['/neige.js'] = 'text/javascript; charset=utf-8'; // la neige de l'accu
 // « Explication animée détaillée » : les deux moteurs de dessin, les dessins libres, la carte du chat, et la bibliothèque libre qui fabrique la vidéo dans la page.
 STATIQUES['/tiers/fluent/dessins.json'] = 'application/json; charset=utf-8';
 STATIQUES['/animation-scene.js'] = STATIQUES['/animation.js'] = STATIQUES['/animation-page.js'] = STATIQUES['/tiers/mediabunny.mjs'] = 'text/javascript; charset=utf-8';
+STATIQUES['/animation-chiffres.js'] = STATIQUES['/simulation.js'] = 'text/javascript; charset=utf-8'; // la simulation : Noé, ses chiffres, et le calcul que les curseurs refont dans la page
 // Les fichiers publics dont l'adresse n'est pas le chemin dans public/.
 const CHEMINS = { '/favicon.ico': 'icone-192.png', '/tiers/mediabunny.mjs': 'tiers/mediabunny/mediabunny.min.mjs' };
 
