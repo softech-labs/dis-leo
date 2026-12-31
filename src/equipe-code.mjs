@@ -308,10 +308,16 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     };
     // Un cerveau qui relit son code raté le recopie. Pour un petit programme, corriger, c'est repartir d'une page blanche, avec les tests et ce qui rate.
     const regles1 = neuf === 'python' ? '# Règles :\n# 1. ' : '// Règles :\n// 1. '; let faits = '';
+    // Trois façons de redemander : la même question encore, d'autres mots, puis avec les tests sous les yeux. Un petit cerveau qui se trompe avec l'une réussit souvent avec l'autre
+    // (mesuré le 31 décembre 2026 : une version juste sur deux, mais pas toujours avec la même question).
+    const fichierNeuf = neuf === 'python' ? `${slug.replace(/-/g, '_')}.py` : `${slug}.js`, premierJet = (souci, chaleur = 0) => ecrire(`Tu es développeur dans l’équipe de Léo.\n\nPetit programme en ${neuf === 'python' ? 'Python' : 'JavaScript (modules : import et export)'}\n\nDemande : ${texte}\n\nÉcris seulement le contenu de ${fichierNeuf}, court et complet : d’abord un commentaire qui reprend chaque règle de la demande, une par ligne, puis le code, étape par étape. Pas de test, pas d’exemple.${souci}`, { etape: E2, amorce: '```' + lang + '\n' + regles1, arret: '\n```', chaleur, max: 800 });
+    // Les « console.log » d'essai que le cerveau ajoute à la fin d'un module n'ont rien à y faire.
+    const propre = c => (neuf === 'js' ? exporter(c.replace(/^(?:\/\/ *(?:Tests?|Exemples?)\b.*|console\.log\(.*)$\n?/gim, '')) : c);
     const repartir = async () => {
+      const deja = tours.length;
       const n = travail.morceaux.findIndex(x => !estTest(x.fichier)), f = travail.morceaux[n]?.fichier, t = [...travail.change].find(([k]) => estTest(k)); if (!f || !t) return null;
-      const rep = await ecrire(`Tu es développeur dans l’équipe de Léo.\n\nDemande : ${texte}\n\nCes tests doivent passer :\n${cloture(court(t[1].apres, 1500), t[0])}\n\nUne première version ratait.${faits}\n\nÉcris le contenu de ${f}, court et complet, d’une autre façon : d’abord un commentaire qui reprend chaque règle de la demande, une par ligne, puis le code, étape par étape. Rien d’autre.`, { etape: E2, amorce: '```' + lang + '\n' + regles1, arret: '\n```', chaleur: 0.5 + tours.length / 10, max: 800 });
-      const c = blocDe(rep); return c ? { blocs: [{ n: n + 1, code: neuf === 'js' ? exporter(c) : c, vise: true }], tronque: false } : null;
+      const rep = deja === 1 ? await premierJet('', 0.7) : deja === 2 ? await ecrire(`Tu es développeur dans l’équipe de Léo. Réalise cette tâche et rends un résultat concret et de qualité, sans phrase d’introduction. Vérifie-toi avant de rendre.\n\n${texte}`, { etape: E2, amorce: '```' + lang + '\n', arret: '\n```', chaleur: 0.4, max: 700 }) : await ecrire(`Tu es développeur dans l’équipe de Léo.\n\nDemande : ${texte}\n\nCes tests doivent passer :\n${cloture(court(t[1].apres, 1500), t[0])}\n\nUne première version ratait.${faits}\n\nÉcris le contenu de ${f}, court et complet, d’une autre façon : d’abord un commentaire qui reprend chaque règle de la demande, une par ligne, puis le code, étape par étape. Rien d’autre.`, { etape: E2, amorce: '```' + lang + '\n' + regles1, arret: '\n```', chaleur: 0.5 + tours.length / 10, max: 800 });
+      const c = blocDe(rep); return c ? { blocs: [{ n: n + 1, code: propre(c), vise: true }], tronque: false } : null;
     };
     const corriger = async () => {
       if (neuf && viser) { // chercher la cause lui prend 100 secondes, et il recopie son code : une nouvelle version en prend 25 (mesuré le 31 décembre 2026)
@@ -323,8 +329,8 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     const leCode = async souci => {
       if (neuf) {
         // Un petit cerveau qui réécrit d'abord les règles une par une se trompe bien moins : ses commentaires lui servent de brouillon.
-        const f = neuf === 'python' ? `${slug.replace(/-/g, '_')}.py` : `${slug}.js`, rep = await demander(`Demande : ${texte}\n\nÉcris seulement le contenu de ${f}, court et complet : d’abord un commentaire qui reprend chaque règle de la demande, une par ligne, puis le code, étape par étape. Pas de test, pas d’exemple.${souci}`, { amorce: '```' + lang + '\n' + regles1, arret: '\n```', max: 800 }, 'Tu es développeur dans l’équipe de Léo.');
-        const c = blocDe(rep); return rep == null ? null : { blocs: c ? [{ chemin: f, code: neuf === 'js' ? exporter(c) : c }] : [], tronque: false };
+        const f = fichierNeuf, rep = await premierJet(souci);
+        const c = blocDe(rep); return rep == null ? null : { blocs: c ? [{ chemin: f, code: propre(c) }] : [], tronque: false };
       }
       const vise = await viserPuisEcrire(`Demande : ${texte}${souci}`); if (vise) return vise;
       const rep = await demander(`Demande : ${texte}\n\n${travail.morceaux.length ? 'Rends en entier, après correction, seulement les MORCEAUX à changer.' : 'Rends seulement NOUVEAU chemin, avec le code.'} Pas de test pour l’instant.${souci}`, { amorce: travail.morceaux.length ? 'MORCEAU ' : 'NOUVEAU ', max: max(400) });

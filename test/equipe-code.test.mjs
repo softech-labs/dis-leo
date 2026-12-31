@@ -111,9 +111,9 @@ test('petit programme : écrit de zéro, testé pour de vrai, l’export manquan
 
 test('petit programme raté : chaque correction repart d’une page blanche, avec les tests et ce qui rate ; un test illisible est réécrit, un test contradictoire retiré', async () => {
   const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2;\n}', deux = "double', () => {\n  assert.equal(double(3), 6);\n});\ntest('zéro', () => {\n  assert.equal(double(0), 0);\n});\ntest('trois encore', () => {\n  assert.equal(double(3), 7);\n});", viser = async () => assert.fail('pas pour un petit programme');
-  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double'3', 6); });"), o => suiteTest(o, deux), o => o.amorce + 'x\n' + FAUX, o => o.amorce + 'multiplier\nexport function double(x) {\n  return x * 2;\n}'], { neuf: 'js', viser });
+  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double'3', 6); });"), o => suiteTest(o, deux), o => o.amorce + 'x\n' + FAUX, o => o.amorce + 'export function double(x) {\n  return x * 2;\n}'], { neuf: 'js', viser });
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.verdict.total, 2, 'le test impossible est parti'); assert.ok(m.code.fichiers.some(f => f.chemin === 'double.js'), 'le fichier porte le nom de la fonction');
-  assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.match(vus[3].c, /Ce qui rate : assert\.equal\(double\(3\), 6\)/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[4].o.chaleur > vus[3].o.chaleur);
+  assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.notEqual(vus[3].c, vus[4].c, 'demandé avec d’autres mots'); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[4].o.chaleur > 0);
 });
 
 test('une correction ne fait pas passer les tests en les enlevant', async () => {
