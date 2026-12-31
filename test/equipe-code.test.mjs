@@ -136,6 +136,8 @@ test('réparer un test : imports faux ou absents, require gardé, export par dé
   const o = { voisins: { 'src/a.mjs': ['aire'] }, defauts: { 'src/t.mjs': 'total' }, fichiers: ['src/a.mjs', 'src/t.mjs'] };
   const r = C.reparerTest("import { assert } from 'node:assert/strict'; import { aire } from './a.mjs';\ntest('x', () => assert.equal(aire(1), total()));", 'test/a.test.mjs', o);
   assert.match(r, /import assert from/); assert.match(r, /from '\.\.\/src\/a\.mjs'/); assert.equal(r.match(/\baire \}/g).length, 1, r); assert.match(r, /import total from '\.\.\/src\/t\.mjs'/); assert.match(r, /import \{ test \} from 'node:test'/);
+  for (const faux of ["valide 61234567'", "valide'61234567'", "valide '61234567'"]) assert.match(C.reparerTest(`test('x', () => { assert.equal(${faux}, false); });`, 'v.test.js', { voisins: { 'v.js': ['valideNumero'] } }), /assert\.equal\(valideNumero\('61234567'\), false\)/, faux);
+  const juste = "import { valideNumero } from './v.js';\nimport test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('valide 6', () => { assert.equal(valideNumero('+237 6'), 'valide 6'); });"; assert.equal(C.reparerTest(juste, 'v.test.js', { voisins: { 'v.js': ['valideNumero'] }, fichiers: ['v.js'] }).trim(), juste);
   const q = C.reparerTest("const assert = require('node:assert');\ntest('x', () => assert.equal(aire(1), 1));", 'test/a.test.js', o); assert.match(q, /const \{ aire \} = require\('\.\.\/src\/a\.mjs'\)/); assert.doesNotMatch(q, /^import/m);
   assert.match(C.debutTest('tests/test_x.py', [{ fichier: 'src/calc.py', texte: 'def aire(x):\n    pass\n', noms: [] }]), /from calc import aire/);
 });

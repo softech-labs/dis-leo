@@ -146,6 +146,8 @@ export function reparerTest(code, chemin, { voisins = {}, defauts = {}, fichiers
   if (!/\.m?[jt]sx?$/.test(chemin)) return code;
   const la = new Set(fichiers), d = posix.dirname(chemin), rel = f => { const r = posix.relative(d, f); return r.startsWith('.') ? r : './' + r; };
   let t = code.replace(/^import\s*\{\s*assert\s*\}\s*from\s*(['"]node:assert(?:\/strict)?['"])/m, 'import assert from $1');
+  // Un mot collé à un texte entre guillemets n'est jamais du JavaScript : « valide 61' » est le nom de la fonction, coupé en route par le cerveau (vu 4 fois sur 10 le 30 décembre 2026).
+  t = t.replace(/(?<=[(!,]\s*)([A-Za-z_$][\w$]{3,})\s*['"]?([^'"`(),\n]{1,60})['"](?=\s*[,)])/g, (tout, debut, x) => { const l = Object.values(voisins).flat().filter(n => n.length > debut.length && n.startsWith(debut)); return l.length === 1 && !/^\s*[.=<>?:&|+*]/.test(x) ? `${l[0]}('${x.trim()}')` : tout; });
   t = t.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])(\.{1,2}\/[^'"]+)\2/g, (tout, a, q, c) => {
     if (la.has(posix.normalize(posix.join(d, c)))) return tout;
     const nom = posix.basename(c).replace(/\.\w+$/, ''), l = [...la].filter(f => posix.basename(f).replace(/\.\w+$/, '') === nom && !estTest(f)); return l.length === 1 ? `${a}${q}${rel(l[0])}${q}` : tout;
@@ -335,7 +337,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
       if (essayes) rep = await corriger(); if (rep) { /* le morceau est choisi et écrit */ } else if (essayes) { const x = await demander(demande, { amorce: 'MORCEAU ', max: max(300) }); rep = x == null ? null : lireBlocs(x); } else rep = await leCode(demande);
       if (rep == null) break;
       const { blocs, tronque } = rep; travail.danger = null; soucis = travail.poser(blocs);
-      if (!essayes && [...travail.change.keys()].some(f => !estTest(f))) { dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le test qui le prouve…`); const x = await leTest(); if (x.length) soucis.push(...await leTest(0.6)); }
+      if (!essayes && [...travail.change.keys()].some(f => !estTest(f))) { dire(E2, `${E2.agent?.nom || 'L’équipe'} écrit le test qui le prouve…`); let x = await leTest(); for (const c of [0.6, 0.8]) if (x.length) x = await leTest(c); soucis.push(...x); }
       chrono.cerveau = (chrono.cerveau || 0) + Date.now() - t2;
       if (tronque) soucis.push('Ta réponse a été coupée : sois plus court, un seul petit test.');
       const code = [...travail.change.keys()].some(f => !estTest(f)), test = [...travail.change.keys()].some(estTest);
