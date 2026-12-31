@@ -8,13 +8,14 @@ const MONNAIES = [[/€|euros?|eur\b/, '€'], [/f ?cfa|xaf|xof|cfa/, 'FCFA'], [
 export const ecrire = n => (Math.round(n * 100) / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, ' ');
 // Ce qui dit qu'on veut un résultat, et ce qui dit qu'on parle d'autre chose (un papier à faire, une date, une vraie question).
 const VEUT = /(?<![a-z])(?:combien|calcul\w*|total|ca (?:fait|donne|vaut)|sa fait|resultat|resous|egale?|en tout|additionne|multiplie)(?![a-z])|=\s*\??$/;
-const AUTRE = /(?<![a-z])(?:devis|factures?|lettre|rappell?e|rappels?|budget|routine|depens\w*|convertis|age|ans|heures? de (?:route|train|vol)|temps|coute\w*|cout|prix d[eu']|salaire|distance|habitants?|km|en (?:19|20)\d\d)(?![a-z])/;
+const AUTRE = /(?<![a-z])(?:j'?ai (?:fait|fini|livre|vendu|termine|pose|cousu)|devis|factures?|lettre|rappell?e|rappels?|budget|routine|depens\w*|convertis|age|ans|heures? de (?:route|train|vol)|temps|coute\w*|cout|prix d[eu']|salaire|distance|habitants?|km|en (?:19|20)\d\d)(?![a-z])/;
 const MOTS = new Set('combien ca sa cela fait font donne vaut faut calcule calcul calculer moi me le la les un une de des du d l c est et ou en tout au total pour a je j ai dis dit deja stp svp s il te vous plait plaît vite euh alors donc quoi stp leo resous resultat egal egale quand meme si on additionne multiplie par chacun chacune unite piece l\' transport livraison reduction remise solde rabais taxe tva pourboire merci bonjour salut tu peux peut tiens hein la là du coup bah faire compte'.split(' '));
 
 // Renvoie { valeur, operation, monnaie } ou null si ce n'est pas clairement un calcul.
 export function lireCalcul(texte) {
-  const brut = String(texte || '').slice(0, 300), t = plat(brut).replace(/[’‘]/g, "'").replace(/[\u00a0\u202f]/g, ' ');
+  const brut = String(texte || '').slice(0, 300); let t = plat(brut).replace(/[’‘]/g, "'").replace(/[\u00a0\u202f]/g, ' ');
   if (AUTRE.test(t) || (t.match(/\d+/g) || []).length < 2 || /\d\s*h\s*\d|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:\+|00)\d{9,}/.test(t)) return null;
+  t = t.replace(/(?<=[a-z])-(?=[a-z])/g, ' '); // « dis-moi » n'est pas une soustraction
   const monnaie = MONNAIES.find(([r]) => r.test(t))?.[1] || '';
   // Les mots deviennent des signes. « 5 sacs à 1 500 » : cinq fois mille cinq cents.
   let s = t.replace(new RegExp(`(${NOMBRE})`, 'g'), (_, n) => ` #${lireNombre(n)} `)
@@ -29,7 +30,7 @@ export function lireCalcul(texte) {
   if (s.includes('%')) return null;
   // « 12 sacs à 4500 et 2000 de transport » : le nom de la chose, puis son prix ; « et » ajoute.
   s = s.replace(new RegExp(`${chiffre} ([a-z' ]{2,30}?) (?:a|au prix de|@) ${chiffre}`, 'g'), (tout, a, quoi, b) => (quoi.split(/[ ']+/).length <= 4 ? ` #${a} * #${b} ` : tout));
-  s = s.replace(new RegExp(`(?<=#[\\d.]+ (?:[a-z' ]{0,25} )?)(?:et|puis|avec)(?= (?:les? |la )?${chiffre})`, 'g'), ' + ');
+  s = s.replace(new RegExp(`(?<=#[\\d.]+ (?:[a-z' ]{0,25} )?)(?:et|est|puis|avec)(?= (?:les? |la )?${chiffre})`, 'g'), ' + ');
   const jetons = s.match(/#[\d.]+|[-+*/]|[a-z]+/g) || [], expr = [], reste = [];
   for (const j of jetons) (/^[a-z]+$/.test(j) ? reste : expr).push(j);
   if (expr.length < 3 || expr.length > 41 || expr.length % 2 === 0 || expr.some((x, i) => (i % 2 ? !/^[-+*/]$/.test(x) : x[0] !== '#'))) return null;

@@ -51,7 +51,7 @@ export async function mener(but, h, r, { leo, voir, improviser = null, finir = I
       const etat = await manque(), texte = net(dernier?.texte), questionne = /\?|dis-moi|écris-les|écris-moi|il (?:me |te )?(?:manque|reste)/i.test(texte) || !!dernier?.formulaire;
       // Elle a ce qu'elle voulait : elle change d'avis, creuse, ou s'en va.
       if (etat === true) {
-        if (but.change && !fait.change && r() < .5) { const c = but.change(r, f); if (c) { fait.change = true; f = { ...f, ...c.f }; await envoyer(c.dit, 'change d’avis'); if (await manque() !== true && r() < .6) await envoyer(tirer(r, VOIX.reagir.enerve), 'enerve'); continue; } }
+        if (but.change && !fait.change && r() < .5) { const c = but.change(r, f); if (c) { fait.change = true; f = { ...f, ...c.f }; if (but.dire) f.travail = but.dire(f, r); if (f.client) f.clientDit = `⟦${f.client}⟧`; await envoyer(c.dit, 'change d’avis'); if (await manque() !== true && r() < .6) await envoyer(tirer(r, VOIX.reagir.enerve), 'enerve'); continue; } }
         if (but.profond && but.ensuite && !suivi) { suivi = true; await envoyer(but.ensuite(f, r), 'creuse'); continue; }
         if (r() < .5) await envoyer(tirer(r, VOIX.reagir.merci), 'merci');
         return await manque() === true || but.id === 'info' || !['facture', 'devis', 'resiliation', 'rappel'].includes(but.id) ? fin(true) : fin(false, 'abîme ce qui était fait', String(await manque()));

@@ -15,9 +15,11 @@ const AUTRE = mot(String.raw`(?:ma|mes|cette|ces|ta|tes|la derniere|les) (?:dern
 // « Payer une facture » : la sienne, sauf s'il dit ce qu'il a fait et à qui (« il veut un papier pour payer, une facture quoi »).
 const PAYER = mot(String.raw`(?:paie|paye|payer|regle|regler) (?:une? |la |le |l |les |ma |mes )?(?:factures?|devis)`);
 const DEMANDE_CLIENT = mot(String.raw`(?:me|m|nous) (?:demand\p{L}*|reclam\p{L}*|veut|faut)|(?:il )?(?:me |m )?(?:faut|fo|fau|faudrait)|je (?:veux|voudrais|dois|sais pas)|j (?:aimerais|ai besoin)|faire|fair|fr|fais|fait|fe|fé|prepare\p{L}*|aide\p{L}*|svp|stp|urgent|client\p{L}*|besoin`);
-const PRIX_A_DONNER = mot(String.raw`chif+r\p{L}*|chh?if\p{L}*r|estim\p{L}*|(?:donner?|donne|faire|fixer|poser|proposer) (?:un |les |mon |mes )?(?:prix|chiffres?|tarifs?|offre)|une? (?:offre|proposition|of\p{L}{2,3})|combien (?:ca|sa) va (?:lui |leur )?cout\p{L}*`);
-const A_PAYER = mot(String.raw`paye?r?|paie|paiement|lach\p{L}* la mon+\p{L}*|(?:reclam|recuper)\p{L}* mon (?:argent|pognon|fric)|me doi\p{L}*|doit (?:des sous|de l argent|me payer)|pas (?:encore )?paye`);
+const PRIX_A_DONNER = mot(String.raw`chif+r\p{L}*|chh?if\p{L}*r|estim\p{L}*|(?:donner?|donne|faire|fixer|poser|proposer) (?:un |les |mon |mes )?(?:prix|chiffres?|tarifs?|offre)|une? (?:offre|proposition|of\p{L}{2,3})|combien (?:ca|sa) va (?:lui |leur )?cout\p{L}*|(?:savoir|demande|veut|voir|connaitre|faut|donne\p{L}*|hesite\p{L}*|combien)(?: \p{L}+){0,2} (?:prix|tarifs?|montant|cout)`);
+const A_PAYER = mot(String.raw`paye?r?|paie|paiement|lach\p{L}* la mon+\p{L}*|(?:reclam|recuper)\p{L}* mon (?:argent|pognon|fric)|me doi\p{L}*|doit (?:des sous|de l argent|me payer)|pas (?:encore )?paye|(?:lach|donn|toucher?|filer?|recup)\p{L}* (?:mes sous|mon (?:magot|argent|du))|mes sous|ce qu il me doit`);
 
+export const FAIT = mot(String.raw`(?:j ai|jai|on a|je viens de|g) (?:juste |deja |bien |tout )?(?:fait|fair|faire|fini\p{L}*|livre\p{L}*|vendu|vendre|t\p{L}{0,3}rmine\p{L}*|pose\p{L}*|cousu|coudre)`);
+const PAPIER_FAIT = mot(String.raw`papiers?|compta\p{L}*|(?:truc|document|mot) (?:pro|net|ecri\p{L}*|propre|officiel|en bonne)`);
 /** 'devis', 'facture' ou null, quand la demande est dite sans détour ni verbe. */
 export function papierDArgent(brut) {
   const n = aPlat(brut); if (!n || n.length > 900) return null;
@@ -30,7 +32,9 @@ export function papierDArgent(brut) {
     return lignes.length || mots <= 4 || (DEMANDE_CLIENT.test(n) && !/ \?$/.test(n)) || clientDit(brut) ? id : null;
   }
   if (!lignes.length) return null;
-  return PRIX_A_DONNER.test(n) ? 'devis' : A_PAYER.test(n) && (clientDit(brut) || /\bpapier\b/.test(n)) ? 'facture' : null;
+  // « J'ai fini 8 robes à 35 € pour Awa, il me faut un papier carré » : le travail est fait, le papier est une facture.
+  if (FAIT.test(n) && PAPIER_FAIT.test(n)) return 'facture';
+  return PRIX_A_DONNER.test(n) ? 'devis' : A_PAYER.test(n) && (clientDit(brut) || PAPIER_FAIT.test(n)) ? 'facture' : null;
 }
 
 const MAJ = String.raw`\p{Lu}[\p{L}'’-]+`, NOM = String.raw`(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame|Dr)\s+)?${MAJ}(?:\s+(?:(?:de|du|la|le|El|Ben)\s+)?${MAJ}){0,3}`;
@@ -38,10 +42,10 @@ const LIEU = String.raw`(?:l[ea]\s+|l[’']\s*)(?:boulangerie|garage|salon|resta
 const PAS_UN_NOM = /^(?:Bonjour|Bonsoir|Salut|Coucou|Hello|Allo|Merci|Voil[àa]|Alors|Dis|L[ée]o|Euh|Faut|Je|J|Il|On|Un|Une|Les?|La|Mon|Ma|Fais|Devis|Facture|Ok|Oui|Non|Pardon|Du|Svp|Stp|C)(?![\p{L}])/iu;
 /** Le client, tel qu'il est dit : « chez Moussa Traoré », « Mme Ngo me demande… », « pour la boulangerie Petit ». */
 export function clientDit(t) {
-  t = String(t).replace(/[’‘]/g, '’');
+  t = String(t).replace(/[’‘]/g, '’').replace(/(?:,\s*|\s)(?:et\s+)?pas\s+(?:(?:pour|chez|de)\s+)?(?=l[ae]\s|l’|\p{Lu}|[Mm](?:me|r|lle|\.)\s)[^,.;!?]*/u, ' '); // « Mme Ngo pas la boulangerie Petit »
   const lieu = new RegExp(String.raw`(?<![\p{L}])(${LIEU})`, 'u').exec(t); if (lieu && /\s\p{Lu}/u.test(lieu[1])) return lieu[1].trim();
   for (const re of [new RegExp(String.raw`(?<![\p{L}])((?:M\.|[Mm]r|[Mm]me|[Mm]lle|Monsieur|Madame|Dr)\s+${MAJ}(?:\s+${MAJ}){0,2})`, 'u'),
-    new RegExp(String.raw`(?<![\p{L}])(?:client(?:e)?|pour|pr|chez|[àa]|de|c[’' ]?est|devis|facture|paye|paie|que|dire|mets?|non)\s*:?\s+(${NOM})`, 'gu'), new RegExp(String.raw`(?<![\p{L}])(${NOM})(?=\s+(?:me|m[’']|veut|l[âa]che|doit|paye|paie|pour|pr)(?![\p{L}]))`, 'gu'), new RegExp(String.raw`(?<![\p{L}])(${MAJ}\s+${MAJ})`, 'gu')])
+    new RegExp(String.raw`(?<![\p{L}])(?:[Cc]lient(?:e)?|CLIENT|ses|pour|pr|chez|[àa]|de|c[’' ]?est|devis|facture|paye|paie|que|dire|mets?|non)\s*:?\s+(${NOM})`, 'gu'), new RegExp(String.raw`(?<![\p{L}])(${NOM})(?=\s+(?:me|m[’']|veut|l[âa]che|doit|paye|paie|pour|pr)(?![\p{L}]))`, 'gu'), new RegExp(String.raw`(?<![\p{L}])(${MAJ}\s+${MAJ})`, 'gu')])
     for (const m of re.global ? t.matchAll(re) : [re.exec(t)].filter(Boolean)) if (m[1] && !PAS_UN_NOM.test(m[1]) && !/^\p{Lu}+$/u.test(m[1].replace(/\s/g, ''))) return m[1].trim();
   return '';
 }

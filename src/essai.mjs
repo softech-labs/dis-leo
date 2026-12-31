@@ -43,6 +43,8 @@ export function cacherSecrets(texte, secrets = []) {
 const SERVICES_ACTION = /(^|\.)(googleapis\.com|gmail\.com|mail\.google\.com|accounts\.google\.com|linkedin\.com|licdn\.com|whatsapp\.(com|net)|wa\.me|facebook\.com|instagram\.com|x\.com|twitter\.com|telegram\.org|t\.me|discord(app)?\.com|slack\.com|zapier\.com|postiz\.com|workers\.dev|pages\.dev|stripe\.com|paypal\.com|github\.com|api\.github\.com|smtp\.[\w.-]+|imap\.[\w.-]+)$/i;
 export const PORTS_COURRIEL = new Set([25, 110, 143, 465, 587, 993, 995, 2525]);
 
+// L'adresse exacte, et rien d'autre chez eux. Un test vérifie que cette liste suit moteurs-libres.mjs.
+export const MOTEURS_LIBRES = new Set(['search.parallel.ai/mcp', 'api.you.com/mcp/free', 'mcp.exa.ai/mcp', 'api.keenable.ai/v1/search/public', 'api.firecrawl.dev/v2/search']);
 // requete = { url, methode, entetes } ; bases = adresses des cerveaux (en ligne et sur ton PC).
 // Renvoie { ok, type, raison } : type = cerveau (une question) | cerveau-liste | recherche | sonde | web (permis) ou bloque.
 export function decider({ url, methode = 'GET', entetes = {} } = {}, { bases = [] } = {}) {
@@ -71,6 +73,8 @@ export function decider({ url, methode = 'GET', entetes = {} } = {}, { bases = [
   if ((h === 'fr.wikipedia.org' || h === 'fr.vikidia.org') && m === 'GET' && chemin === '/w/api.php') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'api.search.brave.com' && m === 'GET' && chemin === '/res/v1/web/search') return { ok: true, type: 'recherche', raison: '' };
   if (h === 'ollama.com' && m === 'POST' && chemin === '/api/web_search') return { ok: true, type: 'recherche', raison: '' };
+  // Nos cinq moteurs libres (moteurs-libres.mjs) reçoivent la question par un envoi, sans identifiants. Fermés, l'examen notait « Léo ne trouve pas » à tort.
+  if (m === 'POST' && u.protocol === 'https:' && !u.port && MOTEURS_LIBRES.has(h + chemin)) return { ok: true, type: 'recherche', raison: '' };
   if (m === 'GET' && ((h === 'www.gstatic.com' && chemin === '/generate_204') || (h === 'cloudflare.com' && chemin === '/cdn-cgi/trace'))) return { ok: true, type: 'sonde', raison: '' };
   // 3. Tout le reste : seulement LIRE une page publique.
   if (nomLocal(h)) return { ok: false, type: 'bloque', raison: 'ton ordinateur ou ton réseau local' };

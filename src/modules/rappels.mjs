@@ -89,7 +89,7 @@ function pourMoi(t, q) {
   return verbe ? { verbe, suite: t.slice(verbe.length), moi: true } : null;
 }
 // « … stp je suis trop tête en l'air », « … sinon je suis dans de beaux draps », « … mon frère » : dit à Léo, pas à mettre dans le rappel.
-const BAVARD = /[\s,.]+(?:(?:stp|svp|s'?il (?:te|vous) plait)[\s,.]+(?:(?:je|j'|chui|c'|ma|mon|tu|vraiment|sinon|merci)(?![a-z]).*|j'.*)|(?:sinon|parce que|parce qu'|pask\w*|car) ?(?:je|j'|on|il|elle|ca|chui|ma|mon|c'est)(?![a-z]).*)$/, TICS = /[\s,.]+(?:pardon|hein|deh|ooh|rek|tse|ou bien|voila quoi|une fois|mon frere|mon vieux|khoya|inchallah|du coup|la la|non)[\s,.!?]*$/;
+const BAVARD = /[\s,.]+(?:(?:stp|svp|s'?il (?:te|vous) plait)[\s,.]+(?:(?:je|j'|chui|c'|ma|mon|tu|vraiment|sinon|merci)(?![a-z]).*|j'.*)|(?:sinon (?=\S+ \S)|parce que|parce qu'|pask\w*|car) ?(?:maman|papa|(?<=sinon )\S+|je|j'|on|il|elle|ca|chui|ma|mon|c'est)(?![a-z]).*)$/, TICS = /[\s,.]+(?:pardon|hein|deh|ooh|rek|tse|ou bien|voila quoi|une fois|mon frere|mon vieux|khoya|inchallah|du coup|la la|non)[\s,.!?]*$/;
 function nettoyer(objet) {
   { const p = plat(objet), m = BAVARD.exec(p); if (m && m.index > 3) objet = objet.slice(0, m.index); for (let i = 0, x; i < 3 && (x = TICS.exec(plat(objet))) && x.index > 3; i++) objet = objet.slice(0, x.index); }
   for (let i = 0, mot; i < 4 && (mot = premier(objet, [RE_PREP]))?.trim(); i++) objet = objet.slice(mot.length);

@@ -26,11 +26,13 @@ const devisePropre = d => { const n = aPlat(d); return /€|euro|^eur$/.test(d.t
 const COURT = 8000; // un très long texte collé : seul le début est lu mot à mot
 // « 6 heures de cours, 25 € chacune », « c'est 6 portes et je prends 45 € par unité », « 45 € fois 6 portes » : la même chose que « 6 portes à 45 € ».
 const DITES = [
-  [new RegExp(String.raw`(\d+(?:[.,]\d+)?\s+[^,;:\n\d€$]{2,45}?)\s*(?:,|\set)\s*(?:(?:je |on )?(?:prends?|pren[a-z]*|pernds|demande|fais|compte|facture)\s+|c[’' ]\s*est\s+)?(\d[\d .\u00a0\u202f]*(?:,\d{1,2})?\s*${DEVISE})\s*(?:chh?acune?|l[’' ]\s*unit\p{L}*|(?:la |par |pour )?pi[èe]ce|(?:par|pour|de) (?:l[’' ])?(?:une?|unit\p{L}*|heure|jour|chacune?)|(?:de )?l[’' ]heure|(?:le |par )jour)`, 'giu'), '$1 à $2'],
+  [new RegExp(String.raw`(\d+(?:[.,]\d+)?\s+[^,;:\n\d€$]{2,45}?)\s*(?:,|\set)\s*(?:(?:je |on )?(?:prends?|pren[a-z]*|pernds|demande|fais|compte|facture)\s+|c[’' ]\s*est\s+)?(\d[\d .\u00a0\u202f]*(?:,\d{1,2})?\s*${DEVISE})\s*(?:chh?acune?|l[’' ]\s*unit\p{L}*|(?:la |par |pour )?pi[èe]ce|(?:par|pour|de) (?:l[’' ])?(?:unit\p{L}*|une?|heure|jour|chacune?)(?![\p{L}])|(?:de )?l[’' ]heure|(?:le |par )jour)`, 'giu'), '$1 à $2'],
   [new RegExp(String.raw`(\d[\d .\u00a0\u202f]*(?:,\d{1,2})?\s*${DEVISE})\s*(?:fois|x|×)\s*(\d+(?:[.,]\d+)?\s+\p{L}[^,;:\n\d]{1,45})`, 'giu'), '$2 à $1'],
 ];
+// « 225 dollars chcune », « 15 € par uniet » : le mot juste après le prix, tapé de travers.
+const CHACUN = t => t.replace(/(\d\s*(?:€|\$|euros?|fcfa|cfa|francs?|dollars?|dirhams?)\s*,?\s*)(par\s+|l[’'\s]\s*)?(\p{L}{4,8})(?![\p{L}])/giu, (x, a, b, m) => { const n = m.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return b ? (distance(n, 'unite') < 3 ? `${a}${b}unité` : x) : n[0] === 'c' && distance(n, 'chacune') < 3 ? `${a}chacune` : x; });
 export function lireLignes(texte) {
-  const l = []; texte = DITES.reduce((t, [re, x]) => t.replace(re, x), String(texte).slice(0, COURT));
+  const l = []; texte = CHACUN(String(texte)); texte = DITES.reduce((t, [re, x]) => t.replace(re, x), String(texte).slice(0, COURT));
   const morceaux = String(texte).slice(0, COURT).replace(/^[\s\S]*?(?:devis|facture)[^:\n]{0,80}:\s*/i, '').split(/\s*(?:[;\n+]|,(?!\d)|\s(?:et|puis|plus)\s)\s*/iu);
   for (const brut of morceaux) {
     // « fais un devis pour Paul de 300 € » : l'ordre et le client ne sont pas un travail.
