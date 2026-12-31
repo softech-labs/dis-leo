@@ -7,6 +7,8 @@ import { distance } from './comprendre.mjs';
 import { papierDArgent, abonnementAArreter, FAIT } from './ecrire/oral.mjs';
 import { aPlat } from './ecrire/modeles.mjs';
 import { lireLignes, argent } from './ecrire/remplir.mjs';
+import { typeDeQuestion } from './actualite.mjs';
+import * as Etudes from './etudes.mjs';
 import { quelleArnaque } from './arnaque.mjs';
 import { reponseCalcul } from './calcul.mjs';
 
@@ -97,6 +99,15 @@ async function passer(t, { S, id }) {
   return c.rappel?.question && Date.now() - c.rappel.le < DUREE_MS ? { texte: `Pas de souci. Dis-moi l’heure quand tu veux pour « ${c.rappel.objet} ».`, choix: ['9h', '18h'], humeur: 'question' } : null;
 }
 
+// « Faut que j'envoie un mail à mon patron : je veux mes congés » : un petit cerveau en discute sans fin. Dit comme un ordre, Léo l'écrit.
+const QUI = String.raw`(?:(?:mon|ma|mes|le|la|les|l'|un|une|notre)\s*)?[\p{L}-]+(?:\s+(?:de|du|des)\s+(?:mon |ma |mes |la |le |l')?[\p{L}-]+)?`;
+const COURRIERS = [String.raw`(?:faut|fo|dois|veux|voudrais|besoin)\s(?:.{0,12}?\s)?(?:que |ke |d')?(?:j'|je )?(?:envoi\w*|envoy\w*|[ée]cri\w*)(?:\s+un\s+(?:petit\s+)?(?:mail|e-?mail|message|mot|courriel))?\s+[àa]\s+(${QUI})\s*(?::|,|\s(?:pour (?:lui |leur )?(?:dire |demander )?(?:que |ke |de )?|que |ke ))\s*(.{3,200})`,
+  String.raw`(?:aide|aider|eder|aid)[- ]?(?:moi|mwa)?\s+[àa]\s+(?:dire|[ée]crire|demander|expliquer|annoncer)\s+[àa]\s+(${QUI})\s+(?:que |ke |pour |de )(.{3,200})`, String.raw`(?:[ée]cri[st]?|r[ée]dige|fais)[- ]?(?:moi )?un (?:truc|mot|message|petit mot) (?:poli |gentil |propre )?(?:pour|pr|[àa]) (${QUI})\s*[,:]\s*(.{3,200})`].map(x => new RegExp(x, 'iu'));
+export function courrierParle(texte) {
+  const t = String(texte).replace(/[’‘]/g, "'"); if (t.length > 420 || /\?\s*$/.test(t) && !/tourner|dire/.test(t) || /facture|devis|r[ée]sili|que tu [ée]cri/i.test(t)) return null;
+  for (const re of COURRIERS) { const m = re.exec(t); if (m) return `écris un mail à ${m[1].trim()} : ${m[2].replace(/,?\s*je (?:ne )?sais pas (?:comment|quoi).*$/iu, '').replace(/[\s?!.…]+$/u, '').trim()}`; } return null;
+}
+
 /** texte : ta phrase telle que tu l'as tapée. relancer(phrase) : Léo répond à une phrase complétée. null : rien à voir avec la suite. */
 export async function suivre({ texte, id, S, M, relancer, ecrire = async () => null }) {
   const t = sansTics(String(texte || '')).trim(); if (!t || t.length > 700) return null;
@@ -112,6 +123,11 @@ export async function suivre({ texte, id, S, M, relancer, ecrire = async () => n
   // « J'ai fait 4 jours de peinture à 180 $ » : un travail et son prix, sans dire ce qu'il en veut. Léo compte et propose la facture.
   { const l = FAIT.test(aPlat(t)) && t.length < 160 && !papierDArgent(t) ? lireLignes(t).filter(x => x.quoi !== '[travail ou produit]') : []; if (l.length) { const n = l.reduce((a, x) => a + x.qte * x.prix, 0); return { texte: `Ça fait ${argent(n, l[0].devise)}. Tu veux la facture ? Dis-moi pour qui.`, choix: ['Fais-moi la facture'], humeur: 'question' }; } }
   { const bouts = t.split(/(?<=[.!?…])\s+|\n+/u), dit = [t, ...bouts.slice(1).map((_, i) => bouts.slice(i + 1).join(' '))].find(x => papierDArgent(x) || abonnementAArreter(x) !== null); if (dit && !(['devis', 'facture'].includes(papierDArgent(dit)) && !lireLignes(dit).length && await prixAvant(S, id))) { const r2 = await ecrire(dit); if (r2) return r2; } }
+  // Des bourses, demandées avec ou sans le mot, puis « en Belgique », « j'ai le bac » : une vraie recherche, jamais la mémoire d'un cerveau.
+  const corrige = /^(?:\S+ )?je (?:voulais|parlais|veux dire)/.test(plat(t)) || (() => { try { return /je me suis trompé/.test(S.lireSession(id).messages.at(-1)?.texte || ''); } catch { return false; } })(); // sa correction : l'entraîneur la garde
+  if (!corrige) { const c = conv.etudes, suite = c && Date.now() - c.le < DUREE_MS ? Etudes.precise(t) : null, neuf = Etudes.veutEtudier(t), deja = neuf && typeDeQuestion(t) === 'valable' && /(?<![a-z])(?:ouvert|encore|limite|moment)/.test(plat(t)) && !/(?<![a-z])(?:mon|ma|mes|il|elle) (?!y a)/.test(plat(t)), d = suite || neuf ? { ...(c && Date.now() - c.le < DUREE_MS ? { pays: c.pays, niveau: c.niveau, domaine: c.domaine } : {}), ...suite, ...neuf } : null, q = d && Etudes.question(d);
+    if (q && plat(q) !== plat(t)) { S.majConversation(id, { etudes: { ...d, le: Date.now() } }); if (!deja) return relancer(q); } }
+  { const x = courrierParle(t); if (x && plat(x) !== plat(t)) return relancer(x); }
   let messages = []; try { messages = S.lireSession(id).messages; } catch { /* discussion neuve */ }
   const trouve = dejaDit(t, [...M.lecons().filter(l => l.source === 'toi').map(l => l.texte), ...messages.filter(m => m.qui === 'moi' && !m.prive).map(m => infoAGarder(m.texte) || m.texte.replace(/^\s*(?:que|ke|et|donc)\s+/i, '')).reverse()]);
   if (/^(?:.{0,30}\s)?(?:(?:c[’' ]?est|t[’' ]?es|tu es|ses) un (?:humain|robot|vrai|homme|bot)|(?:y ?a|il y a) (?:quelqu[’' ]?un|une? (?:personne|humain))|tu es (?:l[àa]|qui|quoi)|(?:c[’' ]?est quoi|quelle est) (?:ton|ta) (?:utilit\w*[ée]?|utilie|r[ôo]le|fonction|but)|t[’' ]?es (?:l[àa]|qui|quoi)|qui (?:es[- ]tu|me parle|parle))(?![\p{L}]).{0,40}$/iu.test(t) || /(?:install[ée]|mis) [çc]a.{0,20}(?:je fais quoi|c[’' ]est quoi)/iu.test(t)) return { texte: 'Je suis Léo, un assistant sur ton ordinateur. Je ne suis pas un humain, mais écris-moi comme à quelqu’un.\n\nPar exemple :\n- « rappelle-moi de payer le loyer demain à 9h »\n- « fais une facture pour Mme Ngo, 3 heures à 20 € »\n- « mon ordinateur est lent »\n\nJe prépare, et rien ne part sans ton oui.', choix: ['Que sais-tu faire ?'], humeur: 'joie' };
@@ -119,7 +135,7 @@ export async function suivre({ texte, id, S, M, relancer, ecrire = async () => n
   // Envoyée en deux ou trois fois : Léo n'avait pas compris le début, et tout ensemble, c'est clair.
   const fin = messages.at(-1), debut = []; for (let i = messages.length - 1; i > 0 && debut.length < 2; i -= 2) { const l = messages[i], m = messages[i - 1]; if (l?.qui !== 'lion' || m?.qui !== 'moi' || !HESITE.test(l.texte) || Date.now() - Date.parse(m.quand) > 3 * 60e3) break; debut.unshift(m.texte); }
   if (fin && debut.length && t.length < 200) {
-    const clair = async x => !!(quelleArnaque(x) || reponseCalcul(x) || infoAGarder(x) || (await import('./ecrire/modeles.mjs')).sorteDe(x) || Ra.estRappel(x) || rappelParle(x));
+    const clair = async x => !!(quelleArnaque(x) || reponseCalcul(x) || infoAGarder(x) || (await import('./ecrire/modeles.mjs')).sorteDe(x) || Ra.estRappel(x) || rappelParle(x) || Etudes.veutEtudier(x) || courrierParle(x));
     const { sorteDe } = await import('./ecrire/modeles.mjs'), sansLigne = ['devis', 'facture'].includes(sorteDe(t)) && !lireLignes(t).length && debut.some(x => lireLignes(x).length);
     if (sansLigne || !await clair(t)) for (let i = debut.length - 1; i >= 0; i--) { const tout = [...debut.slice(i), t].join(' ').replace(/\s*(?:\.{3}|…)(?=\s)/g, ''); if (await clair(tout)) return relancer(tout); }
   }

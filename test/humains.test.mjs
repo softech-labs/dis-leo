@@ -111,3 +111,21 @@ test('« ce qui est ouvert » se cherche, même au pluriel ou après une phrase 
   for (const t of ['les inscriptions à la fac sont encore possibles ?', 'il y a des bourses pour étudier au Canada', 'Voilà mon problème. Le concours de la fonction publique est ouvert ?']) assert.equal(typeDeQuestion(t), 'valable', t);
   assert.doesNotMatch(requeteValable('Voilà mon problème. Le concours de la fonction publique est ouvert ?'), /problème/); assert.equal(typeDeQuestion('qui a inventé la bourse'), null); assert.equal(typeDeQuestion('il y a des fautes dans mon texte'), null);
 });
+
+const { veutEtudier, precise, question } = await import('../src/etudes.mjs');
+test('des bourses demandées sans le mot : une vraie recherche, affinée ensuite, jamais la mémoire d’un cerveau', async () => {
+  for (const t of ['Je veux aller étudier à l’étranger mais j’ai zéro franc en poche, comment on fait ?', 'bourde pr etuider ailleurs sans argent', 'j’aimerais trop bouger pour mes études mais je suis fauché', 'trouve des bourses pour étudier au Canada', 'je cherche une bourse de master']) assert.ok(veutEtudier(t), t);
+  for (const t of ['qui a inventé la bourse', 'la bourse a baissé aujourd’hui', 'écris une lettre de motivation pour une bourse', 'des cours gratuits de guitare', 'aide-moi à étudier ce chapitre', 'je pars en voyage au Maroc', 'mon école est loin']) assert.equal(veutEtudier(t), null, t);
+  assert.equal(question({ pays: 'en Belgique', niveau: 'après le bac', domaine: 'en médecine' }), 'quelles bourses sont ouvertes en ce moment pour étudier en Belgique après le bac en médecine ?');
+  assert.deepEqual(precise('au Canada. j’ai le bac'), { pays: 'au Canada', niveau: 'après le bac' }); assert.equal(precise('le Real a gagné'), null); assert.equal(precise('rappelle-moi mon master demain'), null);
+  const r = await parler('bourse pr etudier ailleurs sans argent', 'en Belgique', 'médecine'); assert.match(r.reprise.question, /en Belgique en médecine/);
+});
+test('un mail demandé comme on parle devient un ordre clair, avec son vrai motif', () => {
+  for (const [t, x] of [['faut que j’envoie un mail a mon patron : je veux mes congés en août', 'écris un mail à mon patron : je veux mes congés en août'], ['aide moi a dire a mon patron que je veux mes congés', 'écris un mail à mon patron : je veux mes congés'], ['je dois écrire à mon propriétaire pour la fuite d’eau, je sais pas comment tourner ça', 'écris un mail à mon propriétaire : la fuite d\'eau']]) assert.equal(Fil.courrierParle(t), x, t);
+  for (const t of ['envoie un message à Paul : j’arrive', 'je dois écrire un livre', 'je dois écrire à ma sœur', 'je voudrais que tu écrives un mail à Marie, elle a oublié ses clés']) assert.equal(Fil.courrierParle(t), null, t);
+});
+test('l’examen accepte une réponse datée avec ses pages, et refuse toujours une réponse vague', async () => {
+  const { juger } = await import('../eval/foule/foule.mjs'), { FONCTIONS } = await import('../eval/foule/fonctions.mjs'), f = FONCTIONS.find(x => x.id === 'ouvert'), v = (texte, sources = []) => juger(f, {}, { texte, sources }, { vrai: true }).ok;
+  assert.equal(v('J’ai trouvé 8 pistes ouvertes. Directeur des soins : ouvert jusqu’au 19 février 2027 [1].', [{}]), true);
+  assert.equal(v('Il existe des bourses, regarde les programmes [1].', [{}]), false); assert.equal(v('Des bourses sont ouvertes jusqu’au 19 février 2027 [1].'), false);
+});
