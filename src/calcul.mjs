@@ -23,20 +23,20 @@ export function lireCalcul(texte) {
     .replace(/(?<![a-z])(?:plus|ajoute\w*)(?![a-z])|\+/g, ' + ').replace(/(?<![a-z])(?:moins|enleve|retire)(?![a-z])|[−–]|(?<=\s)-(?=\s)/g, ' - ').replace(/ {2,}/g, ' ');
   const chiffre = String.raw`#([\d.]+)`;
   const p = new RegExp(`${chiffre} % (?:de|sur|d') (?:l[ea]s? )?${chiffre}`).exec(s); // « 20 % de 3 400 »
-  if (p && !/#/.test(s.replace(p[0], ''))) return fini(+p[2] * +p[1] / 100, `${ecrire(+p[1])} % de ${ecrire(+p[2])}`, monnaie, s.replace(p[0], ' '), t, true);
+  if (p && !/#/.test(s.replace(p[0], ''))) return fini(+p[2] * +p[1] / 100, `${ecrire(+p[1])} % de ${ecrire(+p[2])}`, monnaie, s.replace(p[0], ' '), t);
   const r = new RegExp(`${chiffre} (?:avec |a )?(?:(-|\\+)|(?:de |une |la )*(?:reduction|remise|rabais|solde) (?:de )?) ?${chiffre} %(?: (?:de )?(?:reduction|remise|rabais|taxe|tva))?`).exec(s); // « 540 moins 15 % »
-  if (r && !/#/.test(s.replace(r[0], ''))) { const plus = r[2] === '+'; return fini(+r[1] * (1 + (plus ? 1 : -1) * +r[3] / 100), `${ecrire(+r[1])} ${plus ? 'plus' : 'moins'} ${ecrire(+r[3])} %`, monnaie, s.replace(r[0], ' '), t, true); }
+  if (r && !/#/.test(s.replace(r[0], ''))) { const plus = r[2] === '+'; return fini(+r[1] * (1 + (plus ? 1 : -1) * +r[3] / 100), `${ecrire(+r[1])} ${plus ? 'plus' : 'moins'} ${ecrire(+r[3])} %`, monnaie, s.replace(r[0], ' '), t); }
   if (s.includes('%')) return null;
   // « 12 sacs à 4500 et 2000 de transport » : le nom de la chose, puis son prix ; « et » ajoute.
   s = s.replace(new RegExp(`${chiffre} ([a-z' ]{2,30}?) (?:a|au prix de|@) ${chiffre}`, 'g'), (tout, a, quoi, b) => (quoi.split(/[ ']+/).length <= 4 ? ` #${a} * #${b} ` : tout));
-  let chose = false; s = s.replace(new RegExp(`(?<=#[\\d.]+ (?:[a-z' ]{0,25} )?)(?:et|puis|avec)(?= (?:les? |la )?${chiffre})`, 'g'), () => { chose = true; return ' + '; });
+  s = s.replace(new RegExp(`(?<=#[\\d.]+ (?:[a-z' ]{0,25} )?)(?:et|puis|avec)(?= (?:les? |la )?${chiffre})`, 'g'), ' + ');
   const jetons = s.match(/#[\d.]+|[-+*/]|[a-z]+/g) || [], expr = [], reste = [];
   for (const j of jetons) (/^[a-z]+$/.test(j) ? reste : expr).push(j);
   if (expr.length < 3 || expr.length > 41 || expr.length % 2 === 0 || expr.some((x, i) => (i % 2 ? !/^[-+*/]$/.test(x) : x[0] !== '#'))) return null;
   // Les multiplications d'abord, puis les additions. Une division par zéro n'a pas de réponse.
   const n = [+expr[0].slice(1)], op = []; for (let i = 1; i < expr.length; i += 2) { const b = +expr[i + 1].slice(1); if (expr[i] === '*') n[n.length - 1] *= b; else if (expr[i] === '/') { if (!b) return null; n[n.length - 1] /= b; } else { op.push(expr[i]); n.push(b); } }
   const montre = expr.map((x, i) => (i % 2 ? { '*': '×', '/': '÷', '-': '−', '+': '+' }[x] : ecrire(+x.slice(1)))).join(' ');
-  return fini(op.reduce((a, o, i) => (o === '+' ? a + n[i + 1] : a - n[i + 1]), n[0]), montre, monnaie, reste.join(' '), t, !chose);
+  return fini(op.reduce((a, o, i) => (o === '+' ? a + n[i + 1] : a - n[i + 1]), n[0]), montre, monnaie, reste.join(' '), t);
 }
 // Une vraie demande de calcul : on la demande (« combien », « total »…), ou la phrase ne contient presque rien d'autre.
 function fini(valeur, operation, monnaie, reste, t) {
@@ -45,6 +45,7 @@ function fini(valeur, operation, monnaie, reste, t) {
   return { valeur, operation, monnaie };
 }
 export function reponseCalcul(texte) {
-  const c = lireCalcul(texte); if (!c) return null; const m = c.monnaie ? ` ${c.monnaie}` : '';
+  // « j'ai 2 minutes là, 132 + 36 + 381 ? » : l'opération écrite avec ses signes, au milieu d'une phrase.
+  const signes = /\d[\d .,]*(?:\s*[+×*÷]\s*\d[\d.,]*)+/.exec(String(texte || '').slice(0, 300))?.[0], c = lireCalcul(texte) || (signes && /\?|combien|calcul|total/i.test(texte) ? lireCalcul(signes) : null); if (!c) return null; const m = c.monnaie ? ` ${c.monnaie}` : '';
   return { texte: `**${ecrire(c.valeur)}${m}**\n\nLe calcul : ${c.operation} = ${ecrire(c.valeur)}${m}.`, humeur: 'explique', calcul: { valeur: Math.round(c.valeur * 100) / 100 } };
 }

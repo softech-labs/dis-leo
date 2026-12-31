@@ -2,6 +2,7 @@
 //   npm run humains                          300 personnes, nouvelles chaque jour (la graine est la date)
 //   npm run humains -- --graine 7            les mêmes personnes, pour comparer avant et après une correction
 //   npm run humains -- --vrai --minutes 30   avec le cerveau de ce PC : une partie des messages est improvisée par lui
+//   --examen   des phrases que personne n'a utilisées pour corriger Léo
 //   --part 0/4 (un morceau, pour aller plus vite)   --but rappel,devis   --montrer 5 (cinq discussions en entier)   --resultat fichier.json   --rates (affiche les ratées)
 // Une personne = UNE discussion entière avec le vrai Léo. Elle a un but, une humeur qui bouge, et elle réagit à ce qu'il répond : elle
 // coupe, change d'avis, s'énerve, oublie, se trompe, plaisante, revient. On juge ce qu'elle a OBTENU à la fin, pas une phrase reconnue.
@@ -14,20 +15,20 @@ import { BUTS } from './buts.mjs';
 import { creerHumain, taper, couper, tirer } from './caractere.mjs';
 import { HUMEURS, humeurAuDepart, humeurApres, direHumeur, jugerTon, jugerFond } from './humeurs.mjs';
 
-const VOIX = JSON.parse(readFileSync(new URL('./voix.json', import.meta.url), 'utf8'));
+const lireVoix = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), VOIX = lireVoix('./voix.json');
 const net = t => String(t || '').replace(/\s+/g, ' ').trim();
 const remplir = (t, f) => t.replace(/\{(\w+)\}/g, (_, k) => f[k] ?? '');
 // Ce qu'on voit à l'écran quand Léo n'a pas compris : il propose des choses au hasard, ou se présente.
 export const PERDU = /^je veux être sûr de bien t['’]aider|^je n['’]ai pas trouvé de réponse fiable|^je me suis embrouillé|^Je trie tes mails, je fais de la place|Je n’ai pas trouvé où mettre ça/i;
 
 // Une discussion. leo(texte) → la réponse. voir() → ce que Léo a vraiment fait (cartes, papier). improviser(…) → un message inventé par un cerveau, ou null.
-export async function mener(but, h, r, { leo, voir, improviser = null, finir = Infinity }) {
+export async function mener(but, h, r, { leo, voir, improviser = null, finir = Infinity, ouvrir = VOIX.ouvrir }) {
   let f = but.faits(r); if (but.dire) f = { ...f, travail: but.dire(f, r) }; if (f.client) f.clientDit = `⟦${f.client}⟧`;
   const fil = [], ton = [], dits = [], deja = new Set(), fait = { change: false, coupe: 0, plaisante: false }; let humeur = humeurAuDepart(h, r), dernier = null, pareil = 0, attend = null, sources = 0, animation = false, suivi = false, perduFil = null;
   const manque = async () => { const e = await voir(dernier); return but.obtenu({ ...e, dits, dernier, sources, animation, perdu: PERDU.test(net(dernier?.texte)) }, f); };
   // Elle envoie, lit la réponse, et son humeur bouge avec.
   async function envoyer(brut, genre, { style = true } = {}) {
-    const dit = style ? taper(brut, h, r) : brut.replace(/[⟦⟧]/g, ''), avant = net(dernier?.texte), t0 = Date.now(); let rep, erreur = null;
+    const dit = style ? taper(brut, h, r) || brut : brut.replace(/[⟦⟧]/g, ''), avant = net(dernier?.texte), t0 = Date.now(); let rep, erreur = null;
     try { rep = await leo(dit); } catch (e) { erreur = String(e?.message || e).slice(0, 200); }
     const texte = net(rep?.texte); dits.push(rep?.texte || ''); sources += rep?.sources?.length || rep?.dossier?.groupes?.length || 0; animation ||= !!rep?.animation;
     pareil = texte && texte === avant ? pareil + 1 : 0; dernier = rep || { texte: '' };
@@ -39,7 +40,7 @@ export async function mener(but, h, r, { leo, voir, improviser = null, finir = I
   const fin = (ok, raison, detail) => ({ ok, ...(raison ? { raison } : {}), ...(detail ? { detail } : {}), tours: fil.length, fil, ton, humeur, f, ...(but.profond && ok ? { fond: jugerFond(dits, sources) } : {}) });
   try {
     // 1. Elle arrive. Parfois elle dit bonjour et rien d'autre, parfois elle raconte sa vie avant, parfois elle appuie trop tôt sur Entrée.
-    let premier = remplir(tirer(r, VOIX.ouvrir[but.ouvrir]), { ...f, ...(f.clientDit ? { client: f.clientDit } : {}) });
+    let premier = remplir(tirer(r, ouvrir[but.ouvrir]), { ...f, ...(f.clientDit ? { client: f.clientDit } : {}) });
     const vie = direHumeur(humeur, r); if (vie && r() < .55) premier = r() < .7 ? `${vie} ${premier}` : `${premier} ${vie}`;
     if (improviser && r() < .5) premier = await improviser({ but, f, h, humeur, fil, brut: premier }) || premier;
     if (r() < .12) await envoyer(tirer(r, ['bonjour', 'salut', 'cc', 'allo', 'bonsoir léo', 'tu es là ?']), 'bonjour');
@@ -78,7 +79,7 @@ export async function mener(but, h, r, { leo, voir, improviser = null, finir = I
       else if (y < .45) await envoyer(tirer(r, VOIX.reagir.hein), 'hein');
       else if (y < .52) await envoyer(tirer(r, VOIX.reagir.resultat), 'réclame');
       else if (but.sait.some(([, , c]) => !deja.has(c)) && y < .7) { const [, dire, cle] = tirer(r, but.sait.filter(([, , c]) => !deja.has(c))); deja.add(cle); await envoyer(dire(f, r), 'précise'); }
-      else await envoyer(remplir(tirer(r, VOIX.ouvrir[but.ouvrir]), { ...f, ...(f.clientDit ? { client: f.clientDit } : {}) }), 'redit');
+      else await envoyer(remplir(tirer(r, ouvrir[but.ouvrir]), { ...f, ...(f.clientDit ? { client: f.clientDit } : {}) }), 'redit');
     }
     const etat = await manque(); if (etat === true) return fin(true);
     const dit = fil.map(x => x.genre);
@@ -100,24 +101,25 @@ ${fil.length ? `La discussion :\n${fil.slice(-3).map(y => `Toi : ${y.moi}\nAssis
   };
 }
 
-export async function lancerHumains({ personnes = 300, graine = grainesDuJour(), vrai = false, buts = null, minutes = 0, part = null, surPas = () => {} } = {}) {
+export async function lancerHumains({ personnes = 300, graine = grainesDuJour(), vrai = false, buts = null, minutes = 0, part = null, examen = false, surPas = () => {} } = {}) {
   const bac = await preparerBac({ vrai }), G = await bac.garder(), r0 = hasard(Number(graine)), finir = minutes ? Date.now() + minutes * 60e3 : Infinity;
   const D = await import('../../src/discussion.mjs'), S = await import('../../src/store.mjs'), A = await import('../../src/artefacts.mjs'), C = vrai ? await import('../../src/cerveau-direct.mjs') : null;
-  const liste = BUTS.filter(b => buts ? buts.includes(b.id) : vrai || !b.besoin), improviser = C ? improvisateur(C.remplir, C) : null, resultats = [], [i0, sur] = String(part || '0/1').split('/').map(Number); let ordre = [];
+  const ouvrir = examen ? lireVoix('./voix-examen.json').ouvrir : VOIX.ouvrir;
+  const liste = BUTS.filter(b => ouvrir[b.ouvrir]).filter(b => buts ? buts.includes(b.id) : vrai || !b.besoin), improviser = C ? improvisateur(C.remplir, C) : null, resultats = [], [i0, sur] = String(part || '0/1').split('/').map(Number); let ordre = [];
   for (let n = 0; n < personnes && Date.now() < finir; n++) {
     if (!ordre.length) ordre = liste.map(b => [b, r0()]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     const but = ordre.pop(), r = hasard(Math.floor(r0() * 2 ** 31)); if (n % sur !== i0) continue; // chacun son tirage : corriger Léo ne change pas les personnes suivantes
     const h = creerHumain(r);
     bac.vider(); let nouvelle = true, artefact = null, agi = false; const t0 = Date.now();
-    const leo = async t => { const x = await Promise.race([D.repondre(t, { nouvelle }), new Promise((_, ko) => setTimeout(() => ko(new Error('trop long')), vrai ? 400_000 : 20_000).unref())]); nouvelle = false; if (x?.artefact?.id) artefact = x.artefact.id; if (S.cartes().some(c => c.statut !== 'attente')) agi = true; return x; };
+    const leo = async t => { const x = await Promise.race([D.repondre(t, { nouvelle }), new Promise((_, ko) => setTimeout(() => ko(new Error('trop long')), vrai ? 400_000 : 60_000).unref())]); nouvelle = false; if (x?.artefact?.id) artefact = x.artefact.id; if (S.cartes().some(c => c.statut !== 'attente')) agi = true; return x; };
     const voir = async () => { let papier = null, titre = ''; if (artefact) try { const a = A.lire(artefact); papier = a.versions.at(-1).contenu; titre = a.titre || ''; } catch { /* effacé */ } return { cartes: S.cartes(), papier, titre }; };
-    let v = await mener(but, h, r, { leo, voir, improviser, finir }); if (agi) v = { ...v, ok: false, raison: 'agit sans ton oui' };
+    let v = await mener(but, h, r, { leo, voir, improviser, finir, ouvrir }); if (agi) v = { ...v, ok: false, raison: 'agit sans ton oui' };
     const { fil, f, ...reste } = v;
     resultats.push({ fonction: but.fonction, but: but.id, phrase: fil.find(x => x.genre !== 'bonjour')?.moi || '', personne: { age: h.age, pays: h.pays, metier: h.metier, aisance: h.aisance, style: 'humain' }, ...reste, duree: Date.now() - t0, reponse: fil.at(-1)?.leo.split(bac.base).join('<essai>').slice(0, 260), fil: fil.map(x => ({ ...x, leo: x.leo.split(bac.base).join('<essai>') })) });
     surPas(resultats.length, resultats.at(-1));
   }
   rmSync(bac.base, { recursive: true, force: true });
-  return { quand: new Date().toISOString(), graine, vrai, personnes: resultats.length, questions: resultats.length, gardes: { programmesBloques: G.programmes, courriel: G.courriel }, resultats };
+  return { quand: new Date().toISOString(), graine, vrai, examen, personnes: resultats.length, questions: resultats.length, gardes: { programmesBloques: G.programmes, courriel: G.courriel }, resultats };
 }
 // Des personnes nouvelles chaque jour, et la même foule si on relance le même jour.
 export function grainesDuJour(d = new Date()) { return d.getFullYear() * 10_000 + (d.getMonth() + 1) * 100 + d.getDate(); }
@@ -134,7 +136,7 @@ export function resumeHumains(b) {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (process.argv[2] === 'lire') { const l = process.argv.slice(3).map(f => JSON.parse(readFileSync(f, 'utf8'))); console.log(resumeHumains({ ...l[0], personnes: l.reduce((s, b) => s + b.resultats.length, 0), resultats: l.flatMap(b => b.resultats) })); process.exit(0); }
   const a = process.argv.slice(2), opt = n => { const i = a.indexOf('--' + n); return i < 0 ? undefined : a[i + 1]; }, oui = n => a.includes('--' + n), vrai = oui('vrai'), faits = []; let montrer = Number(opt('montrer') || 0);
-  const b = await lancerHumains({ personnes: Number(opt('personnes') || 300), graine: Number(opt('graine') || grainesDuJour()), vrai, buts: opt('but')?.split(','), part: opt('part'), minutes: Number(opt('minutes') || 0), surPas: (n, x) => {
+  const b = await lancerHumains({ personnes: Number(opt('personnes') || 300), graine: Number(opt('graine') || grainesDuJour()), vrai, buts: opt('but')?.split(','), part: opt('part'), examen: oui('examen'), minutes: Number(opt('minutes') || 0), surPas: (n, x) => {
     faits.push(x); if (vrai && opt('resultat')) writeFileSync(opt('resultat'), JSON.stringify({ partiel: true, vrai, graine: opt('graine'), personnes: n, questions: n, resultats: faits })); // une machine qui s'arrête ne perd pas tout
     if (montrer-- > 0 || vrai || (oui('rates') && !x.ok)) console.log(`${n}. [${x.but}] ${x.ok ? 'OBTENU' : `RATÉ (${x.raison}${x.detail ? ` : ${x.detail}` : ''})`} · ${x.personne.age} ans, ${x.personne.metier}, ${x.personne.pays}\n${discussion(x)}`); } });
   if (opt('resultat')) writeFileSync(opt('resultat'), JSON.stringify(b, null, 1)); console.log(resumeHumains(b)); process.exit(0);

@@ -27,3 +27,8 @@ export function estMerci(texte) {
   const n = sansDebut.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\bmerci d avance\b/g, '').replace(/\s+/g, ' ').trim();
   return n.length < 120 && n.split(' ').every(m => MERCI.has(m)) && (/\b(?:mercii?|remercie|thanks|bravo)\b/.test(n) || /^(?:(?:oui|ok|ah|super|leo|bonjour) )*(?:c est )?(?:super |genial )?(?:parfait|exactement ca|tout a fait ca)\b.*\b(?:parfait|ca)$/.test(n));
 }
+
+// Les petits mots qu'on met autour, selon le pays et l'humeur : « khoya », « du coup », « dis voir », « … deh », « … hein », « … là là ».
+const TIC = String.raw`khoya|wakha|salam|pardon|sorry|please|hello|mon (?:fr[èe]re|vieux|gars|ami)|boy|faque|heille|ben l[àa]|adieu|dis voir|dis|allez|du coup|bah|ben|euh|bon|en fait|h[ée] l[ée]o|voil[àa]`;
+const TIC_DEBUT = new RegExp(`^\\s*(?:(?:${TIC})(?:[\\s,.!]+))+(?=\\S+\\s)`, 'iu'), TIC_FIN = /(?:[\s,?!.…]*(?:🙏|😅|😂)+|[\s,]+(?:hein|deh|d[êe]h|ooh|rek|ts[ée]|ou bien|voil[àa] quoi|une fois|khoya|inchallah|l[àa] l[àa]|l[àa] m[êe]me|mon fr[èe]re|pardon))+[\s?!.…]*$/iu;
+export const sansTics = t => { const s = String(t ?? '').replace(TIC_FIN, '').trim(), x = s.replace(TIC_DEBUT, ''); return x || s || String(t ?? ''); };

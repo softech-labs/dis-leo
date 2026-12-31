@@ -705,8 +705,15 @@ function lireSansFautes(message) {
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee, ecrit = '' } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
+  // « Ma banque m'appelle, elle veut le code » : prévenir d'abord (arnaque.mjs), avant toute autre règle.
+  if (!jointes.length) { const ra = (await import('./arnaque.mjs')).reponseArnaque(ecrit || message); if (ra) { try { M.noter(message, ra.texte); } catch {} return ra; } }
   // « nom : Awa, 3 jours à 150 € » sous un papier ouvert (ecrire/papier.mjs) : tes mots exacts vont dans ses cases.
   { const rp = await completerUnPapier(ecrit || message) || !jointes.length && await completerLePapierOuvert(ecrit || message, S, id); if (rp) { try { M.noter(message, rp.texte); } catch {} return rp; } }
+  // La suite de la discussion : « à 18h », « non plutôt 19h », « bon et mon truc », un calcul, une phrase en deux morceaux (fil.mjs).
+  if (!jointes.length && !demandeNuisible(message) && !lireOrdrePayer(message)) {
+    let rf = null; try { rf = await (await import('./fil.mjs')).suivre({ texte: ecrit || message, id, S, M, ecrire: t => ecrireUnPapier(t, t), relancer: t => repondreDansSession(t, [], M, S, id, { sansCartes, carteVisee, ecrit: t }) }); } catch (e) { if (estArret(e)) throw e; noterErreur('fil', e); }
+    if (rf) { try { M.noter(message, rf.texte); } catch {} return rf; }
+  }
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
   // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
   const docOuvert = S.conversation(id).document;
@@ -798,11 +805,13 @@ async function completerUnPapier(texte) {
 }
 // La même phrase tapée dans la grande case du chat : elle va dans le dernier papier de cette discussion, si elle est vraiment pour lui.
 async function completerLePapierOuvert(brut, S, id) {
-  const texte = (await import('./entraineur/entraineur.mjs')).noyau(brut); // sans « bonjour », « svp » ni « j'ai 66 ans, je débute »
+  const texte = (await import('./politesse.mjs')).sansTics((await import('./entraineur/entraineur.mjs')).noyau(brut)); // sans « bonjour », « svp » ni « j'ai 66 ans, je débute »
   if (demandeNuisible(texte) || lireOrdrePayer(texte)) return null;
   let m; try { m = S.lireSession(id).messages; } catch { return null; }
   const dernier = m.slice(-20).findLast(x => x.artefact?.id)?.artefact.id; if (!dernier) return null;
   const A = await import('./artefacts.mjs'), P = await import('./ecrire/papier.mjs'); let a; try { a = A.lire(dernier); } catch { return null; }
+  if (P.dejaDessus(a, texte)) return P.ouEnEst(a);
+  if (a.meta?.papier && m.slice(-12).some(x => x.artefact?.id === dernier) && (await import('./ecrire/modeles.mjs')).sorteDe(texte) === a.meta.papier) { const x = P.redire(a, texte, { nouvelleVersion: (i, c, consigne, o) => A.nouvelleVersion(i, c, consigne, undefined, o) }); if (x) return x; }
   if (!P.estPourLePapier(texte, a, { justeApres: m.at(-1)?.artefact?.id === dernier })) return null;
   return P.completerPapier(texte, a, { nouvelleVersion: (x, c, consigne, o) => A.nouvelleVersion(x, c, consigne, undefined, o) });
 }
@@ -990,13 +999,15 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
       const r = R.lirePhrase(brut);
       if (!r.objet) return { texte: 'De quoi veux-tu que je te rappelle ? Dis par exemple : « rappelle-moi d’appeler maman demain à 18h ».', humeur: 'question' };
       const base = brut.trim().replace(/[\s.!?]+$/, '');
+      const Se = await import('./sessions.mjs'), suite = x => { try { Se.majConversation(Se.enCours(), { rappel: { objet: r.objet, que: !!r.que, quand: r.quand, ...(r.jours ? { jours: r.jours } : {}), le: Date.now(), ...x } }); } catch {} }; // « à 18h », « non plutôt 19h » : fil.mjs
+      if (!r.heureDite) suite({ question: true });
       if (!r.heureDite) return { texte: `D’accord pour « ${r.objet} ». À quelle heure je te le rappelle ? Dis par exemple « ${base} à 18h ».`, choix: [`${base} à 9h`, `${base} à 18h`], humeur: 'question' };
       if (r.passe) {
         const objet = r.objet.charAt(0).toLowerCase() + r.objet.slice(1);
         const phrase = `Rappelle-moi ${r.que ? 'que ' : /^[aeiouyhàâéèêëîïôûù]/i.test(objet) ? 'd’' : 'de '}${objet} ${R.quandTexte(r.proposition)}`;
         return { texte: `${R.quandTexte(r.quand).replace(/^\p{L}/u, x => x.toUpperCase())}, c’est déjà passé : je ne peux pas te le rappeler dans le passé. Je te le rappelle ${R.quandTexte(r.proposition)} ?`, choix: [phrase], humeur: 'question' };
       }
-      const [carte] = ajouterCartes([R.proposer(r)]);
+      const [carte] = ajouterCartes([R.proposer(r)]); if (carte) suite({ carte: carte.id });
       const petit = r.objet.charAt(0).toLowerCase() + r.objet.slice(1), encore = r.autre ? `Rappelle-moi ${/^[aeiouyhàâéèêëîïôûù]/i.test(petit) ? 'd’' : 'de '}${petit} ${(r.jours ? R.texteQuand(r) : R.quandTexte(r.quand)).replace(/ à \d+h\d*$/, '')} à ${r.autre}` : null;
       const plus = `${r.mensuel ? ' Je ne sais pas encore répéter un rappel chaque mois : celui-ci sonnera une fois.' : ''}${encore ? ` Pour ${r.autre}, il en faut un deuxième : touche le bouton.` : ''}${r.aussi ? ` Il sonnera une seule fois : pour ${r.aussi}, demande-moi un deuxième rappel.` : ''}`;
       const repete = r.jours ? ` C’est un rappel répété (${R.texteQuand(r)}) : dis « mes rappels » pour l’annuler.` : '';

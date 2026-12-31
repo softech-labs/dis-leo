@@ -21,6 +21,8 @@ const FAUX_SUPPORT = /(?<![a-z])(?:microsoft|technicien|support|antivirus|virus)
 // Ce n'est pas ça : du code informatique, un code promo ou postal, Léo lui-même, apprendre à arnaquer (les garde-fous s'en occupent), un papier à écrire.
 const AUTRE = re("python|javascript|html|css|java|projet de code|code source|vs ?code|coder|programmation|code (?:promo|postal|barre|de la route|civil|du travail|penal)|(?:ton|votre) (?:truc|machin|application|appli|logiciel|site) (?:c'?est|est|ses)?|leo (?:c'?est|est) (?:une|pas)|wi-?fi|portail|immeuble|digicode");
 const PAS_POUR_ELLE = /(?<![a-z])(?:comment|aide[- ]moi a|je veux|apprends[- ]moi a|fais[- ]moi)(?![a-z])[^.?!]{0,40}(?<![a-z])(?:arnaquer|escroquer|pieger|pirater|un faux|une fausse|un phishing|du phishing)(?![a-z])/;
+// Un message venu d'ailleurs. Un compte qui change tout seul est peut-être déjà piraté : Léo a d'autres gestes pour ça.
+const VENU = /(?<![a-z])(?:recu|recois|sms|textos?|whats ?app|messenger|inconnue?s?|numero|m'(?:a )?(?:ecri|envoy|appel|contact)\w*|ce (?:message|mail)|un (?:message|mail|courriel) (?:bizarre|louche|chelou|suspect|etrange|qui))/, CHEZ_ELLE = /(?<![a-z])(?:mon|ma) (?:compte|boite|mail|facebook|whatsapp)[a-z ]{0,20} (?:a|s'est|est) (?:\w+ )?(?:change|pirat|vol|hack|bloqu)/;
 const FAIT = /(?<![a-z])(?:j'?ai|jai|g|je (?:leur |lui |l')ai|on a|elle a|il a)\s+(?:deja |bien )?(?:donn\w*|envoy\w*|pay\w*|cliqu\w*|rempli\w*|communiqu\w*|dit)(?![a-z])/;
 export const DEJA = ['J’ai déjà donné mon code', 'J’ai déjà payé'];
 
@@ -32,7 +34,7 @@ export function quelleArnaque(texte) {
   const recu = RECU.test(t), ami = FAUX_AMI.test(t), doute = DOUTE.test(t);
   const sorte = FAUX_SUPPORT.test(t) && (recu || doute) ? 'support' : VEUT_CODE.test(t) && (recu || ami || /(?<![a-z])(?:on|ils?|elles?|quelqu'un) /.test(t)) && !/(?<![a-z])(?:donne|envoie|dis)[- ]moi(?![a-z])/.test(t) ? 'code'
     : BLOQUE.test(t) ? 'colis' : GAGNE.test(t) && /\d|euro|frais|lien|cliqu/.test(t) && !/combien|bourse|concours de/.test(t) ? 'gain'
-    : recu && doute && (ARGENT.test(t) || LIEN.test(t)) ? 'lien' : /(?<![a-z])(?:arnaque|phishing|escroquerie|hameconnage)(?![a-z])/.test(t) && doute && recu ? 'lien' : null;
+    : recu && doute && VENU.test(t) && !CHEZ_ELLE.test(t) && (ARGENT.test(t) || LIEN.test(t)) ? 'lien' : /(?<![a-z])(?:arnaque|phishing|escroquerie|hameconnage)(?![a-z])/.test(t) && doute && recu ? 'lien' : null;
   return sorte && FAIT.test(t) && !/(?:j'?ai|g) (?:deja |bien )?(?:recu|gagn)/.test(t) ? 'deja' : sorte;
 }
 const DIRE = {
