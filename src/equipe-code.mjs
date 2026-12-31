@@ -58,9 +58,17 @@ const cloture = (code, f) => { const b = '`'.repeat(Math.max(3, ...[...code.matc
 export function sansContradiction(t) {
   const vus = new Map(), l = String(t).split(/^(?=(?:test|it)\s*\()/m);
   return l.filter(b => {
-    const cas = [...b.matchAll(/assert\.(?:strictEqual|equal|deepEqual|deepStrictEqual)\((.+),\s*([^,()]+)\);?\s*$/gm)].map(m => [m[1].trim(), m[2].trim()]); if (!/^(?:test|it)\s*\(/.test(b) || !cas.length) return true;
+    const cas = [...b.matchAll(/assert\.(?:strictEqual|equal|deepEqual|deepStrictEqual)\((.+\)),\s*([^,()]+)\);?\s*$/gm)].map(m => [m[1].trim(), m[2].trim()]); if (!/^(?:test|it)\s*\(/.test(b) || !cas.length) return true;
     const faux = cas.some(([e, a]) => vus.has(e) && vus.get(e) !== a); if (!faux) for (const [e, a] of cas) vus.set(e, a); return !faux;
   }).join('');
+}
+// « trop court | '61234567' | false » : le cerveau donne les cas, Léo écrit le test. Obligé de recopier le nom de la fonction à chaque ligne, le cerveau du PC l'abîmait
+// presque toujours à la troisième (« valide 61234567' »), à toutes les températures (vu le 31 décembre 2026).
+export function casEnTests(rep, nom) {
+  return String(rep || '').split('\n').map(l => l.replace(/^\s*(?:[-*|]|\d+[.)])\s*/, '').replace(/\s*\|\s*$/, '').split(/\s+\|\s+/)).filter(c => c.length === 3 && c[1] && c[2] && !/^(?:entr|-+$)/i.test(c[1])).slice(0, 6).map(([titre, e, r]) => {
+    const entree = e.trim().replace(/^`|`$/g, '').replace(new RegExp(`^${nom.replace(/\$/g, '\\$')}\\((.*)\\)$`), '$1'), attendu = r.trim().replace(/^`|`$/g, '');
+    return `test(${JSON.stringify(titre.trim())}, () => {\n  ${/^(?:erreur|une erreur|throws?|error)\b/i.test(attendu) ? `assert.throws(() => ${nom}(${entree}))` : `assert.deepEqual(${nom}(${entree}), ${attendu})`};\n});\n`;
+  }).join('\n');
 }
 const combienDeTests = t => (String(t).match(/^\s*(?:(?:test|it)(?:\.\w+)?\s*\(|(?:async\s+)?def\s+test|func\s+Test|@Test\b|#\[test\]|\[(?:Fact|Test|Theory)\])/gm) || []).length;
 // Le même code, sans ses commentaires ni ses espaces : un commentaire changé n'est pas une correction.
@@ -323,7 +331,7 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
       const c = blocDe(rep); return c ? { blocs: [{ n: n + 1, code: propre(c), vise: true }], tronque: false } : null;
     };
     const corriger = async () => {
-      if (neuf && viser) { // chercher la cause lui prend 100 secondes, et il recopie son code : une nouvelle version en prend 25 (mesuré le 31 décembre 2026)
+      if (neuf) { // chercher la cause lui prend 100 secondes, et il recopie son code : une nouvelle version en prend 25 (mesuré le 31 décembre 2026)
         const r = await repartir(); if (r) return r; }
       const rep = await viserPuisEcrire(demandeCourte, 0, true), b = rep?.blocs[0], x = b && travail.morceaux[b.n - 1]; if (!x || nuDe(b.code) !== nuDe(x.texte)) return rep;
       return viserPuisEcrire(`${demandeCourte}\n\nAttention : récrire le MORCEAU ${b.n} (${x.fichier}) à l’identique ne corrige rien. Trouve ce qui est vraiment faux, dans le code ou dans le test.`, 0.8, true);
@@ -342,7 +350,11 @@ export async function missionCode(m, { texte, cible, ecrire, viser = null, budge
     let dernierTest = '';
     const leTest = async (chaleur = 0) => {
       const vus = [...travail.change].filter(([f]) => !estTest(f)), cibles = vus.map(([f, c]) => { const n = exportes(c.apres), touches = travail.morceaux.filter(x => x.fichier === f).map(x => x.texte).join('\n'); return { fichier: f, texte: c.apres, defaut: exportDefaut(c.apres), noms: n.length > 8 ? n.filter(y => touches.includes(y)) : n }; });
-      const debut = debutTest(ouTest, cibles, modele), amorce = '```' + lang + '\n' + debut;
+      const debut = debutTest(ouTest, cibles, modele), amorce = '```' + lang + '\n' + debut, fonction = neuf === 'js' && /function ([\w$]+)/.exec(signature(texte, neuf))?.[1];
+      if (fonction && viser) {
+        const cas = await ecrire(`Tu es testeur dans l’équipe de Léo.\n\nDemande : ${texte}\n\nDonne 4 à 6 cas pour vérifier ${signature(texte, neuf).split('{')[0].replace('export function ', '').trim()} : au moins un par règle de la demande, des cas acceptés et des cas refusés. Prends d’abord les exemples que donne la demande.${exemplesComptes(texte)}\n\nUne ligne par cas, sans code autour :\nnom du cas | entrées, écrites en JavaScript | résultat attendu, écrit en JavaScript`, { etape: E2, amorce: '```\n', arret: '\n```', chaleur, max: 300 });
+        const code = casEnTests(cas, fonction); if (code) { dernierTest = travail.casLisibles(sansContradiction(debut.replace(/test\('$/, '') + code), ouTest); if (combienDeTests(dernierTest) > 1) return travail.poser([{ chemin: ouTest, code: dernierTest }]); }
+      }
       const rep = await demander(`${modele ? `Un test de ce projet, pour le style :\n${cloture(lignesDe(modele).slice(0, 14).join('\n').slice(0, 900), voisin)}\n\n` : ''}Demande : ${texte}\n\nLe code ci-dessus est déjà corrigé. Écris maintenant le contenu de ${ouTest} : 2 à 4 cas très courts, ${neuf ? 'un par règle de la demande' : 'avec le résultat attendu, qui rateraient avec l’ancien code'}. Prends d’abord les exemples que donne la demande.${exemplesComptes(texte)} Rien d’autre.`, { amorce, arret: '\n```', max: 500, chaleur });
       const c = blocDe(rep); if (c) dernierTest = sansContradiction(c); return c ? travail.poser([{ chemin: ouTest, code: dernierTest }]) : [];
     };

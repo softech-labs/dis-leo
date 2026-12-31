@@ -110,10 +110,17 @@ test('petit programme : écrit de zéro, testé pour de vrai, l’export manquan
 });
 
 test('petit programme raté : chaque correction repart d’une page blanche, avec les tests et ce qui rate ; un test illisible est réécrit, un test contradictoire retiré', async () => {
-  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2;\n}', deux = "double', () => {\n  assert.equal(double(3), 6);\n});\ntest('zéro', () => {\n  assert.equal(double(0), 0);\n});\ntest('trois encore', () => {\n  assert.equal(double(3), 7);\n});", viser = async () => assert.fail('pas pour un petit programme');
+  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2;\n}', deux = "double', () => {\n  assert.equal(double(3), 6);\n});\ntest('zéro', () => {\n  assert.equal(double(0), 0);\n});\ntest('trois encore', () => {\n  assert.equal(double(3), 7);\n});", viser = undefined;
   const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double'3', 6); });"), o => suiteTest(o, deux), o => o.amorce + 'x\n' + FAUX, o => o.amorce + 'export function double(x) {\n  return x * 2;\n}'], { neuf: 'js', viser });
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.verdict.total, 2, 'le test impossible est parti'); assert.ok(m.code.fichiers.some(f => f.chemin === 'double.js'), 'le fichier porte le nom de la fonction');
   assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.notEqual(vus[3].c, vus[4].c, 'demandé avec d’autres mots'); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[4].o.chaleur > 0);
+});
+
+test('le cerveau donne les cas, Léo écrit le test : lignes fausses, contradictoires ou en trop écartées', async () => {
+  const t = C.casEnTests("nom | entrées | résultat\n- trop court | '61234567' | false\n2. accepté | f('6 1') | true |\nrefuse | -1 | erreur\nune phrase sans cas\n---|---|---", 'f');
+  assert.match(t, /test\("trop court", \(\) => \{\n  assert\.deepEqual\(f\('61234567'\), false\);/); assert.match(t, /f\('6 1'\), true/); assert.match(t, /assert\.throws\(\(\) => f\(-1\)\)/); assert.equal(t.match(/^test\(/gm).length, 3); assert.equal(C.casEnTests('rien', 'f'), '');
+  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC('export function double(x) {\n  return x * 2;\n}'), o => o.amorce + "trois | 3 | 6\nabîmé | 4' | 8\nzéro | 0 | 0\nencore trois | 3 | 7"], { neuf: 'js', viser: async () => null });
+  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m.code)); assert.equal(m.code.verdict.total, 2); assert.equal(vus.length, 2); assert.match(vus[1].c, /double\(x\)/);
 });
 
 test('un test trois fois illisible : seuls les cas lisibles restent, aucun n’est réparé', async () => {
