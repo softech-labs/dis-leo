@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { dossier, remplacer } from './store.mjs';
 import { masquer } from './memoire.mjs';
+import { surUneLigne } from './lignes.mjs';
 import { normaliser } from './comprendre.mjs';
 import { dossierSain, toutesFiches } from './dossier.mjs';
 import { MAX_SOURCES_ACTU, imageSure, noterImage } from './sources.mjs';
@@ -98,7 +99,10 @@ export const texteSortant = m => (m?.prive ? motPrive(m) : m?.texte || '');
 
 export function ajouter(id, qui, texte, extra = {}) {
   const s = lireSession(id);
-  const m = { qui, texte: court(masquer(texte), 6000), quand: new Date().toISOString() };
+  const deToi = qui === 'moi' && masquer(String(texte ?? '').trim()), plat = deToi && surUneLigne(deToi);
+  const m = { qui, texte: court(deToi === false ? masquer(texte) : plat, 6000), quand: new Date().toISOString() };
+  // Ton message sur plusieurs lignes : texte (une ligne) sert à Léo, lignes sert à te le remontrer tel que tu l'as écrit.
+  if (deToi && plat !== deToi) m.lignes = deToi.replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, '\n').slice(0, 6000);
   if (extra.pieces?.length) m.pieces = extra.pieces.map(p => ({ id: p.id, nom: p.nom, type: p.type, taille: p.taille, chemin: p.chemin }));
   if (extra.fichiers?.length) m.fichiers = extra.fichiers.slice(0, 8);
   if (extra.artefact) m.artefact = extra.artefact;

@@ -18,7 +18,7 @@ import { masquer } from '../memoire.mjs';
 import { etape, signalEnCours, estArret, verifierArret } from '../flux.mjs';
 import { fidele, pareil, bornes } from './fidele.mjs';
 import { mettreEnScene, tableauSur, prudent, analyser, VERBES } from './metteur.mjs';
-import { trouver, lisse, dure } from './lexique.mjs';
+import { trouver, lisse, dure, connu } from './lexique.mjs';
 import { lireDemande, sujetDe as sujetClair } from './demande.mjs';
 import { motConnu } from '../orthographe/orthographe.mjs';
 
@@ -28,7 +28,7 @@ export const ACTIONS = 'salue explique pointe reflechit content surpris marche s
 export const DECORS = 'bureau classe ville nature espace maison labo marche'.split(' ');
 export const OBJETS = 'rien ampoule loupe livre ordinateur telephone graphique fusee planete plante argent horloge carte document coeur engrenage marteau nuage soleil maison avion micro pile diplome balance cerveau bouclier'.split(' ');
 export const FORMATS = ['large', 'haut'];
-export const SCENES_MIN = 3, SCENES_MAX = 10, TEXTE_MAX = 170, COURT_MAX = 38, FAITS_MIN = 2;
+export const SCENES_MIN = 3, SCENES_MAX = 10, SCENES_SIMULATION = 18, TEXTE_MAX = 170, COURT_MAX = 38, FAITS_MIN = 2;
 export const ID_OK = /^[\w-]{12}$/;
 
 // ---------- Ce que tu demandes ----------
@@ -40,7 +40,7 @@ const CA = String.raw`(?:[çc]a|cela|tout [çc]a|(?:cette|ta|la) r[ée]ponse|ces
 const FIN = String.raw`\s*(?:stp|svp|s.il te pla[iî]t|merci)?\s*[.!?]*\s*$`;
 export const RE = new RegExp(`${POLI}(?:${VERBE}${PRONOMS}\\s+(?:${CA}\\s+)?(?:(?:en|avec|sous forme d[e’']|par)\\s*)?${ANIMATION}(?:\\s+(?:de|sur|avec|pour)\\s+${CA})?|(?:en\\s+)?${ANIMATION}|anime[rsz]?(?:[- ](?:le|la|les|moi))*(?:\\s+${CA})?(?<=anime\\S*[- ](?:le|la|les)|${CA}))${FIN}`, 'iu');
 // Les tournures ci-dessous, puis toutes les autres, fautes comprises (demande.mjs).
-export const veutAnimation = brut => { const t = String(brut || ''); return t.length <= 200 && !/^\s*(?:super|belle|bonne|jolie)\s+(?:explication|animation|vid)/iu.test(t) && (RE.test(t) || lireDemande(t)?.sorte === 'clic'); };
+export const veutAnimation = brut => { const t = String(brut || ''); return !/^\s*(?:super|belle|bonne|jolie)\s+(?:explication|animation|vid)/iu.test(t) && (t.length <= 200 && RE.test(t) || lireDemande(t)?.sorte === 'clic'); };
 
 const RE_SUR = new RegExp(`${POLI}(?:${VERBE}${PRONOMS}\\s+)?${ANIMATION}\\s+(?:sur|[àa] propos d(?:e|u|es)|pour (?:m[’']|me |nous )?expliquer|qui (?:m[’']|me |nous )?(?:explique|montre|raconte)|(?<article>de|du|des)(?= )|d[’'])\\s*(?<sujet>.+)$`, 'isu');
 // « une animation de bienvenue », « … de chargement », « … d'anniversaire » : un genre d'animation, pas une chose à expliquer (« de la… », « du… », « des… » en sont).
@@ -519,17 +519,57 @@ const parmi = (v, l, defaut) => (l.includes(v) ? v : defaut), dateSure = v => (N
 // Seulement les cases du scénario, dans leurs listes et leurs longueurs. Une scène sans source, ou qui ne dit plus la même chose que son
 // fait, porte modifie: true : la page écrit « tes mots » à la place de la source. La question n'a pas de fait : seule sa place compte. Lève une erreur lisible si ce n'est pas un scénario.
 const DATE = /^(?:1er|\d{1,2}) \p{Ll}{3,9} 20\d\d$/u; // la date de publication d'une nouvelle (actu.mjs)
+// Une simulation (public/simulation.js) : ses hypothèses, puis ce que chaque scène dessine. id → [unité, au moins, au plus] ; un nombre qui n'en est
+// pas un, une case inconnue ou manquante : la simulation est retirée, et le scénario redevient ordinaire.
+const AGE = ['ans', 5, 100], SOMME = ['argent', 0, 1e15], PCT = ['%', 0, 100];
+const HYPOTHESES = { prixVente: SOMME, gain: SOMME, parMois: SOMME, depart: SOMME, objectif: SOMME, depenses: SOMME, ageCreation: AGE, ageVente: AGE, ageGain: AGE, ageDebut: AGE, ageFin: AGE, attente: ['mois', 0, 36], part: PCT, impot: PCT, actions: PCT, obligations: PCT, immobilier: PCT, or: PCT, liquide: PCT, frais: PCT, dons: PCT };
+const IL_FAUT = { vente: 'prixVente ageCreation ageVente part impot attente depenses dons', gain: 'gain ageGain impot attente depenses dons', epargne: 'parMois depart ageDebut' }, TOUJOURS = 'actions obligations immobilier or liquide frais ageFin', ACTES = ['enfant', 'jeune', 'adulte', 'mur', 'age'], TONS = ['bas', 'milieu', 'haut', 'gris'];
+export const DEVISES = ['$', '€', 'FCFA', '£', 'CHF'];
+const fini = (v, a = -1e15, b = 1e15) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : null), somme = v => (fini(v) === null ? null : Math.round(fini(v))), ageSur = v => (fini(v) === null ? null : Math.round(fini(v, 0, 120)));
+// Une liste où chaque élément est bon, avec le bon nombre d'éléments ; sinon null : une figure à moitié juste serait fausse.
+const tous = (l, a, b, f) => { if (!Array.isArray(l) || l.length < a || l.length > b) return null; const r = l.map(x => (x && typeof x === 'object' ? f(x) : null)); return r.every(x => x && Object.values(x).every(v => v !== null)) ? r : null; };
+function simulationSure(s, ns) {
+  if (!s || typeof s !== 'object' || s.v !== 1 || s.genre !== 'fortune' || !Object.hasOwn(IL_FAUT, String(s.variante)) || !Array.isArray(s.hypotheses)) return null;
+  const il = new Set(`${IL_FAUT[s.variante]} ${TOUJOURS}`.split(' ')), vus = new Set(), hypotheses = [];
+  for (const h of s.hypotheses.slice(0, 24)) {
+    if (!h || typeof h.id !== 'string' || !Object.hasOwn(HYPOTHESES, h.id) || vus.has(h.id) || !il.has(h.id) && !(h.id === 'objectif' && s.variante === 'epargne')) continue;
+    const [unite, bas, haut] = HYPOTHESES[h.id], a = fini(h.min, bas, haut), b = fini(h.max, bas, haut), pas = fini(h.pas, 0, haut), v = fini(h.valeur, bas, haut); if (a === null || b === null || pas === null || v === null || a > b) continue; vus.add(h.id);
+    const origine = parmi(h.origine, ['toi', 'source', 'choix'], 'choix'), n = Number(h.source);
+    hypotheses.push({ id: h.id, nom: texteSur(h.nom, 40) || h.id, valeur: Math.min(b, Math.max(a, v)), unite, min: a, max: b, pas: pas || 1, ...(h.echelle === 'log' && a > 0 ? { echelle: 'log' } : {}), origine: origine === 'source' && !ns.has(n) ? 'choix' : origine, ...(origine === 'source' && ns.has(n) ? { source: n } : {}), aide: texteSur(h.aide, 160) });
+  }
+  const r = s.resume || {}, resume = { ageDebut: ageSur(r.ageDebut), ageFin: ageSur(r.ageFin), bas: somme(r.bas), milieu: somme(r.milieu), haut: somme(r.haut) }, g = fini(s.graine, 0, 4294967295);
+  if ([...il].some(id => !vus.has(id)) || Object.values(resume).includes(null) || g === null) return null;
+  return { v: 1, genre: 'fortune', variante: s.variante, quoi: parmi(s.quoi, ['ia', 'tech', 'entreprise', 'loterie', 'heritage', 'contrat', 'somme', 'epargne'], 'entreprise'), nom: 'Noé', devise: parmi(s.devise, DEVISES, '$'), graine: Math.round(g), hypotheses, resume };
+}
+export function donneeSure(d) {
+  if (!d || typeof d !== 'object') return null; const nom = v => texteSur(v, 40) || null, ton = v => parmi(v, TONS, 'gris'), bon = o => (Object.values(o).every(v => v !== null) ? o : null);
+  if (d.type === 'compteur') return bon({ type: 'compteur', nom: nom(d.nom), de: somme(d.de), a: somme(d.a), ...(texteSur(d.note, 60) ? { note: texteSur(d.note, 60) } : {}) });
+  if (d.type === 'cascade') return bon({ type: 'cascade', etapes: tous(d.etapes, 2, 5, x => ({ nom: nom(x.nom), valeur: somme(x.valeur), sens: parmi(x.sens, ['total', 'moins', 'reste'], null) })) });
+  if (d.type === 'parts') return bon({ type: 'parts', ...(texteSur(d.centre, 24) ? { centre: texteSur(d.centre, 24) } : {}), parts: tous(d.parts, 1, 6, x => ({ nom: nom(x.nom), valeur: fini(x.valeur, 0, 100), ...(x.montant === undefined ? {} : { montant: somme(x.montant) }) })) });
+  if (d.type === 'courbe') {
+    const x = Array.isArray(d.x) && d.x.length > 1 && d.x.length <= 60 ? d.x.map(ageSur) : null; if (!x || x.includes(null)) return null;
+    const series = tous(d.series, 1, 4, s => ({ nom: nom(s.nom), ton: ton(s.ton), valeurs: Array.isArray(s.valeurs) && s.valeurs.length === x.length && s.valeurs.every(v => somme(v) !== null) ? s.valeurs.map(somme) : null })), reperes = tous(d.reperes, 1, 4, r => ({ x: ageSur(r.x), nom: nom(r.nom) }));
+    return bon({ type: 'courbe', x, series, ...(reperes ? { reperes } : {}), ...(d.bande === true ? { bande: true } : {}) });
+  }
+  if (d.type === 'compare') return bon({ type: 'compare', unite: parmi(d.unite, ['argent', '%'], 'argent'), barres: tous(d.barres, 2, 5, x => ({ nom: nom(x.nom), valeur: fini(x.valeur), ton: ton(x.ton) })) });
+  if (d.type === 'frise') { const etapes = tous(d.etapes, 2, 6, x => ({ age: ageSur(x.age), nom: nom(x.nom) })); return bon({ type: 'frise', etapes, ici: Math.round(fini(d.ici, 0, (etapes?.length || 1) - 1) ?? 0) }); }
+  if (d.type === 'echelle') { const un = x => (x && typeof x === 'object' && fini(x.valeur) > 0 && nom(x.nom) ? { nom: nom(x.nom), valeur: somme(x.valeur) } : null); return bon({ type: 'echelle', petit: un(d.petit), grand: un(d.grand) }); }
+  if (d.type === 'liste') { const items = tous(d.items, 2, 5, x => ({ nom: nom(x.nom), dessin: connu(x.dessin) ? x.dessin : null })); return bon({ type: 'liste', items, ...(d.ici === undefined ? {} : { ici: Math.round(fini(d.ici, 0, (items?.length || 1) - 1) ?? 0) }) }); }
+  return null;
+}
 export function nettoyer(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.scenes)) throw new Error('Ce scénario est illisible.');
   const vus = new Set(), sources = (Array.isArray(s.sources) ? s.sources : []).filter(x => { const n = Number(x?.n), ok = Number.isInteger(n) && n >= 1 && n <= 999 && !vus.has(n) && adresseSure(x?.url); if (ok) vus.add(n); return ok; })
-    .map(x => ({ n: Number(x.n), url: String(x.url), titre: texteSur(x.titre, 140) || nomSite(x.url), site: texteSur(x.site, 80) || nomSite(x.url), ...(DATE.test(x.date) ? { date: x.date } : {}) })), ns = new Set(sources.map(x => x.n));
-  const scenes = s.scenes.filter(x => x && typeof x === 'object' && texteSur(x.texte, TEXTE_MAX)).slice(0, SCENES_MAX).map((x, i) => {
-    const fait = x.fait && ns.has(Number(x.fait.n)) && texteSur(x.fait.texte, 260) ? { n: Number(x.fait.n), texte: texteSur(x.fait.texte, 260) } : null, chiffre = texteSur(x.chiffre, 16), tableau = x.tableau ? tableauSur(x.tableau, { net: t => texteSur(t, 40) }) : null;
+    .map(x => ({ n: Number(x.n), url: String(x.url), titre: texteSur(x.titre, 140) || nomSite(x.url), site: texteSur(x.site, 80) || nomSite(x.url), ...(DATE.test(x.date) ? { date: x.date } : {}) })), ns = new Set(sources.map(x => x.n)), simulation = simulationSure(s.simulation, ns);
+  const scenes = s.scenes.filter(x => x && typeof x === 'object' && texteSur(x.texte, TEXTE_MAX)).slice(0, simulation ? SCENES_SIMULATION : SCENES_MAX).map((x, i) => {
+    const fait = x.fait && ns.has(Number(x.fait.n)) && texteSur(x.fait.texte, 260) ? { n: Number(x.fait.n), texte: texteSur(x.fait.texte, 260) } : null, chiffre = texteSur(x.chiffre, 16), tableau = x.tableau ? tableauSur(x.tableau, { net: t => texteSur(t, 40) }) : null, calcul = !!simulation && !fait && x.modifie !== true;
+    const donnee = simulation ? donneeSure(x.donnee) : null, etat = simulation && x.etat && ageSur(x.etat.age) !== null && somme(x.etat.argent) !== null ? { age: ageSur(x.etat.age), argent: somme(x.etat.argent) } : null, acte = simulation && ACTES.includes(x.acte) ? x.acte : null;
     return { qui: parmi(x.qui, QUI, 'leo'), action: parmi(x.action, ACTIONS, 'explique'), decor: parmi(x.decor, DECORS, 'classe'), objet: parmi(x.objet, OBJETS, 'rien'),
-      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(fait ? x.modifie === true : i > 0) ? { modifie: true } : fait && x.dit === true ? { dit: true } : fait && texteSur(x.simple, TEXTE_MAX) ? { simple: texteSur(x.simple, TEXTE_MAX), hesite: parmi(x.hesite, HESITE, 'ajout') } : {}, ...(tableau ? { tableau } : {}) };
+      texte: texteSur(x.texte, TEXTE_MAX), court: texteSur(x.court, COURT_MAX), chiffre: /\d/.test(chiffre) ? chiffre : '', fait, ...(calcul ? false : fait ? x.modifie === true : i > 0) ? { modifie: true } : calcul ? (i > 0 ? { calcul: true } : {}) : fait && x.dit === true ? { dit: true } : fait && texteSur(x.simple, TEXTE_MAX) ? { simple: texteSur(x.simple, TEXTE_MAX), hesite: parmi(x.hesite, HESITE, 'ajout') } : {}, ...(tableau ? { tableau } : {}), ...(donnee ? { donnee } : {}), ...(etat ? { etat } : {}), ...(acte ? { acte } : {}) };
   });
   if (scenes.length < SCENES_MIN) throw new Error(`Il faut au moins ${SCENES_MIN} scènes.`);
   // Seulement les pages citées par ces scènes, dans l'ordre où elles arrivent, avec leur numéro d'origine.
-  const citees = [...new Set(scenes.map(x => x.fait?.n).filter(Boolean))].map(n => sources.find(x => x.n === n));
-  return { id: ID_OK.test(String(s.id || '')) ? s.id : '', etat: parmi(s.etat, ['a-valider', 'valide'], 'a-valider'), titre: texteSur(s.titre, 70) || 'Mon dessin animé', question: texteSur(s.question, 300), cree: dateSure(s.cree), maj: dateSure(s.maj), prive: s.prive === true, format: parmi(s.format, FORMATS, 'large'), sources: citees, scenes };
+  // Une simulation garde toutes ses pages : un curseur bougé peut faire revenir une scène (les dons) qui en cite une autre.
+  const citees = simulation ? sources.slice(0, 20) : [...new Set(scenes.map(x => x.fait?.n).filter(Boolean))].map(n => sources.find(x => x.n === n));
+  return { id: ID_OK.test(String(s.id || '')) ? s.id : '', etat: parmi(s.etat, ['a-valider', 'valide'], 'a-valider'), titre: texteSur(s.titre, 70) || 'Mon dessin animé', question: texteSur(s.question, 300), cree: dateSure(s.cree), maj: dateSure(s.maj), prive: s.prive === true, format: parmi(s.format, FORMATS, 'large'), sources: citees, ...(simulation ? { simulation } : {}), scenes };
 }

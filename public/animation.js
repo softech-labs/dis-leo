@@ -246,7 +246,7 @@
   const dureeLue = texte => borne(.9 + String(texte || '').length / 14.5, 2, 13); // lecture à voix posée, quand on n'a pas de son
   // sons : [{duree, niveaux?:[…], pas?:1/30} | null], une case par scène.
   function plan(sc, sons = []) {
-    let d = INTRO; const scenes = sc.scenes.map((s, i) => { const parole = sons[i]?.duree || dureeLue(s.texte), av = AVANT + (s.action === 'marche' && !s.tableau ? .8 : 0), o = { debut: d, voix: d + av, finVoix: d + av + parole, parole, son: sons[i] || null }; o.finGestes = max(o.finVoix, o.voix + 1.7 * (s.tableau?.gestes?.length || 0)); d = o.fin = o.finGestes + APRES; return o; });
+    let d = INTRO; const scenes = sc.scenes.map((s, i) => { const parole = sons[i]?.duree || dureeLue(s.texte), av = AVANT + (s.action === 'marche' && !s.tableau ? .8 : 0), o = { debut: d, voix: d + av, finVoix: d + av + parole, parole, son: sons[i] || null }; o.finGestes = max(o.finVoix, o.voix + 1.7 * (aVie(s) ? 0 : s.tableau?.gestes?.length || 0), s.donnee && aVie(s) ? o.voix + 1.2 + .75 * LeoChiffres.combien(s.donnee) : 0); d = o.fin = o.finGestes + APRES; return o; });
     return { intro: INTRO, scenes, finScenes: d, duree: d + OUTRO };
   }
   // Le mouvement de la bouche : le vrai volume de la voix, sinon une cadence qui suit les mots.
@@ -264,6 +264,8 @@
     for (const [f, d, r] of [['#dfe7ea', 0, 96], ['#f1f5f6', 34, 88], ['#ffffff', 74, 70]]) for (let i = 0; i <= n; i++) { const y = i * 95 - 20 + (hasard(i + d) - .5) * 30, q = (hasard(i * 3 + d) - .5) * 46; rond(c, x + 130 + d + q, y, r, f); rond(c, x + l - 130 - d + q, y, r, f); }
   }
   const pastille = (c, texte, x, y, taille, fondC, encre, ancre = 'left') => { c.font = `650 ${taille}px ${POLICE}`; const l = c.measureText(texte).width + taille * 1.3, h = taille * 1.85, X = ancre === 'right' ? x - l : ancre === 'center' ? x - l / 2 : x; boite(c, X, y, l, h, h / 2, fondC); c.fillStyle = encre; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(texte, X + taille * .65, y + h / 2 + 1); return l; };
+  // Un nom de site trop long finit par « … » plutôt que de passer sur le nom de celui qui parle.
+  const tenirEn = (c, texte, taille, large) => { c.font = `650 ${taille}px ${POLICE}`; let x = texte; while (x.length > 12 && c.measureText(x).width > large - taille * 1.3) x = x.replace(/…$/, '').slice(0, -1).trimEnd() + '…'; return x; };
   const siteDe = x => String(x?.site || (() => { try { return new URL(x.url).hostname; } catch { return ''; } })()).replace(/^www\./, '');
 
   // ce qui est dit : les mots se colorent au rythme de la voix
@@ -273,15 +275,17 @@
     c.save(); c.globalAlpha *= kS; boite(c, xB, yB + 5, lB, hS, 24, 'rgba(18,35,27,.16)'); boite(c, xB, yB, lB, hS, 24, '#ffffff');
     c.font = `600 ${st.t}px ${POLICE}`; c.textBaseline = 'alphabetic'; const total = st.l.join(' ').length, lu = borne((t - p.voix) / p.parole) * total + 1; let n = 0;
     st.l.forEach((lig, k2) => { let x = xB + 32; const y = yB + (haut ? 31 : 17) + hL * k2 + st.t, e = c.measureText(' ').width; for (const m of lig.split(' ')) { c.fillStyle = n <= lu && t >= p.voix ? C.encre : '#98a29c'; c.fillText(m, x, y); x += c.measureText(m).width + e; n += m.length + 1; } });
-    pastille(c, NOMS[s.qui], sens > 0 ? xB + decale : xB + lB - 24, yB - 17, haut ? 21 : 18, { leo: C.vert, robot: '#4a5753', humain: C.brique }[s.qui], '#fff', sens > 0 ? 'left' : 'right');
-    const so = s.fait && !s.modifie && sc.sources.find(x => x.n === s.fait.n); if (so) pastille(c, `${s.dit ? 'À lire' : 'Source'} ${so.n} · ${so.date ? `${siteDe(so).slice(0, 24)} · ${so.date}` : siteDe(so)}`.slice(0, 56), sens > 0 ? xB + lB - 24 : xB + 24, yB - 17, haut ? 21 : 17, C.vertP, C.vertF, sens > 0 ? 'right' : 'left');
+    const lNom = pastille(c, NOMS[s.qui], sens > 0 ? xB + decale : xB + lB - 24, yB - 17, haut ? 21 : 18, { leo: C.vert, robot: '#4a5753', humain: C.brique }[s.qui], '#fff', sens > 0 ? 'left' : 'right');
+    const so = s.fait && !s.modifie && sc.sources.find(x => x.n === s.fait.n); if (s.calcul && s.donnee?.type === 'liste') { /* des choix, pas un calcul : rien à prouver ici */ } else if (s.calcul) pastille(c, 'Calcul de Léo', sens > 0 ? xB + lB - 24 : xB + 24, yB - 17, haut ? 21 : 17, C.vertP, C.vertF, sens > 0 ? 'right' : 'left'); else if (so) pastille(c, tenirEn(c, `${s.dit ? 'À lire' : 'Source'} ${so.n} · ${so.date ? `${siteDe(so).slice(0, 24)} · ${so.date}` : siteDe(so)}`.slice(0, 56), haut ? 21 : 17, lB - decale - lNom - 24 - 14), sens > 0 ? xB + lB - 24 : xB + 24, yB - 17, haut ? 21 : 17, C.vertP, C.vertF, sens > 0 ? 'right' : 'left');
     c.restore(); return yB;
   }
 
   // ================= Une scène avec un tableau : on montre le mécanisme, Léo raconte dans son coin =================
+  // Une scène de simulation (public/animation-chiffres.js) : Noé, le personnage inventé, et ses chiffres.
+  const aVie = s => !!((s?.donnee || s?.acte && !s.tableau) && globalThis.LeoChiffres), INVENTE = 'Personnage inventé · calcul, pas un conseil';
   const aTableau = s => !!(s?.tableau?.acteurs?.length && globalThis.LeoScene), DEDANS = ['corps', 'sang'];
   // Entre deux scènes : même monde → l'histoire continue ; on entre dans le corps → on plonge ; sinon les nuages passent.
-  function passage(a, b) { if (!aTableau(a) || !aTableau(b)) return 'rideau'; const x = a.tableau.monde, y = b.tableau.monde; return x === y ? 'suite' : DEDANS.includes(y) && (DEDANS.includes(x) || a.tableau.acteurs.some(q => /^(corps|person|man|woman|child|boy|girl|baby|old)/.test(q.dessin))) ? 'plonge' : 'rideau'; }
+  function passage(a, b) { if (aVie(a) || aVie(b)) return aVie(a) && aVie(b) && LeoChiffres.suite(a, b) ? 'suite' : 'rideau'; if (!aTableau(a) || !aTableau(b)) return 'rideau'; const x = a.tableau.monde, y = b.tableau.monde; return x === y ? 'suite' : DEDANS.includes(y) && (DEDANS.includes(x) || a.tableau.acteurs.some(q => /^(corps|person|man|woman|child|boy|girl|baby|old)/.test(q.dessin))) ? 'plonge' : 'rideau'; }
   // Le médaillon : celui qui parle, en buste, qui regarde et montre l'action. Sa tête dépasse un peu du rond.
   function medaillon(c, qui, x, y, r, pp, t) {
     rond(c, x, y + 5, r + 6, 'rgba(18,35,27,.18)'); rond(c, x, y, r + 6, '#ffffff'); rond(c, x, y, r, { leo: '#d5e8db', robot: '#dfe4e0', humain: '#f0dcd0' }[qui]);
@@ -297,17 +301,47 @@
     LeoScene.dessiner(c, L, H, u, duree, s.tableau, { histoire: Array.from({ length: i - d }, (_, n) => ici(d + n)), voix: ici(i).voix, t, i, haut }); c.restore();
     const flash = vers > 0 ? doux((vers - .45) / .5) : doux(de * 1.1); if (flash > 0) { c.save(); c.globalAlpha *= flash; c.fillStyle = '#f7ddd2'; c.fillRect(0, 0, L, H); c.restore(); }
     // en haut : le titre court, le chiffre, et le rappel que c'est un dessin
-    c.textAlign = 'left'; const k = sortie((u - .25) / .4), sort = 1 - borne((u - duree + .25) / .25) * (passage(s, sc.scenes[i + 1]) === 'suite' ? 1 : 0), x0 = haut ? 36 : 40, note = haut ? 19 : 17, court = /^Ce (?:que dit |qu’on sait)/.test(s.court || '') ? 'Le savais-tu ?' : s.court || '', tit = ajuster(c, court, haut ? L - 128 : L * (s.chiffre ? .5 : .66), haut ? 2 : 1, haut ? 46 : 38, 22), hT = tit.l.length ? tit.l.length * tit.t * 1.1 + (haut ? 26 : 24) : 0, lT = tit.l.length ? max(...tit.l.map(x => c.measureText(x).width)) + 50 : 0, yT = haut ? 74 : 20;
+    c.textAlign = 'left'; const k = sortie((u - .25) / .4), sort = 1 - borne((u - duree + .25) / .25) * (passage(s, sc.scenes[i + 1]) === 'suite' ? 1 : 0), x0 = haut ? 36 : 40, note = haut ? 19 : 17, court = /^Ce (?:que dit |qu’on sait)/.test(s.court || '') ? 'Le savais-tu ?' : s.court || '', tit = ajuster(c, court, haut ? L - 128 : L * (s.chiffre ? .5 : .66), haut ? 2 : 1, haut ? 46 : 38, 22), hT = tit.l.length ? tit.l.length * tit.t * 1.1 + (haut ? 26 : 24) : 0, lT = tit.l.length ? max(...tit.l.map(x => c.measureText(x).width)) + 50 : 0, yB0 = s.etat && globalThis.LeoChiffres ? leBandeau(c, L, H, t, u, sc, i) : 0, yT = yB0 ? yB0 + (haut ? 66 : 14) : haut ? 74 : 20;
     if (k > 0 && tit.l.length) { c.save(); c.globalAlpha *= k * sort; boite(c, x0, yT + 5, lT, hT, 18, 'rgba(18,35,27,.14)'); boite(c, x0, yT, lT, hT, 18, C.papier); boite(c, x0, yT, 9, hT, 4.5, C.vert); titreAnime(c, tit, x0 + 28, yT + (haut ? 13 : 11) + tit.t * .86, u - .25, C.encre, false); c.restore(); }
     if (s.chiffre && u > .9) { const q = ressort((u - .9) / .7) * sort; let n = haut ? 48 : 40; for (; n > 22; n -= 2) { c.font = `850 ${n}px ${POLICE}`; if (c.measureText(s.chiffre).width <= (haut ? L * .8 : L * .3)) break; } const l = c.measureText(s.chiffre).width + n, h2 = haut ? n * 1.4 : hT || n * 1.5, x = haut ? x0 : tit.l.length ? x0 + lT + 16 : x0, y = haut ? yT + (tit.l.length ? hT + 14 : 0) : yT; if (q > .01) dans(c, x + l / 2, y + h2 / 2, q, () => { boite(c, -l / 2, -h2 / 2, l, h2, 18, C.vert); c.font = `850 ${n}px ${POLICE}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.chiffre, 0, 2); }); }
-    pastille(c, 'Dessin simplifié', L - (haut ? 24 : 26), haut ? 22 : 24, note, 'rgba(255,255,255,.82)', C.doux, 'right');
+    pastille(c, sc.simulation || s.acte ? INVENTE : 'Dessin simplifié', L - (haut ? 24 : 26), yB0 && haut ? yB0 + 14 : haut ? 22 : 24, sc.simulation || s.acte ? note + 2 : note, 'rgba(255,255,255,.88)', C.doux, 'right');
     // en bas : celui qui raconte, et ce qu'il dit
-    const lS = haut ? L * .92 : L - 214, bas = H * .965, yS = sousTitre(c, s, p, t, u, sc, { xB: haut ? L * .04 : 190, lB: lS, bas, sens: 1, haut, tMax: haut ? 35 : 30, n: haut ? 5 : 2, egal: true, decale: haut ? 172 : 24 });
-    const parle = niveau(p, s, t), avant = sc.scenes[i - 1], entree = i > d && avant?.qui === s.qui ? 1 : sortie((u - .05) / .5), r = haut ? 76 : 74, X = haut ? 100 : 98, Y = haut ? yS - 58 : H - 92, geste = s.qui === 'humain' ? 'reflechit' : 'pointe', pp = pose(geste, i > d && avant?.qui === s.qui ? 9 + t : u, 1, parle, 0); pp.rx = 4; pp.ry = -2.5; if (geste === 'pointe') { pp.mainD = [72 + sin(t * 1.6) * 4, -96 + sin(t * 2.1) * 6]; pp.mainG = [-20, 46]; }
-    dans(c, X, Y, max(.01, entree), () => medaillon(c, s.qui, 0, 0, r, pp, t));
+    raconte(c, L, H, t, u, sc, s, p, haut, i > d && sc.scenes[i - 1]?.qui === s.qui);
+  }
+
+  // ================= Une scène de simulation : Noé vit à gauche (ou en bas), ses chiffres bougent à droite (ou en haut) =================
+  const infos = sc => { const m = sc.simulation || {}, r = m.resume || {}; return { devise: m.devise || '$', nom: m.nom || 'Noé', ageDebut: r.ageDebut, ageFin: r.ageFin }; };
+  function leBandeau(c, L, H, t, u, sc, i) { const s = sc.scenes[i], avant = sc.scenes.slice(0, i).findLast(x => x.etat)?.etat || null; return LeoChiffres.bandeau(c, L, H, avant, s.etat, (u - .5) / 1.3, { ...infos(sc), acte: s.acte, t }); }
+  // Le petit dessin d'une ligne : la bibliothèque des tableaux, sinon les objets de Léo.
+  const petitDessin = (c, nom, t) => { if (OBJETS[nom]) OBJETS[nom](c, t); else if (globalThis.LeoScene) { try { LeoScene.objet(c, nom, t); } catch { /* sans dessin */ } } };
+  function dessinerVie(c, L, H, t, sc, pl, i) {
+    const s = sc.scenes[i], p = pl.scenes[i], u = t - p.debut, haut = H > L, duree = p.fin - p.debut, avant = sc.scenes[i - 1], lie = avant && passage(avant, s) === 'suite', relie = sc.scenes[i + 1] && passage(s, sc.scenes[i + 1]) === 'suite', d = s.donnee, inf = infos(sc);
+    LeoChiffres.vie(c, L, H, s, u, { t, duree, avant: lie ? avant : null, seul: !d }); c.textAlign = 'left';
+    const yB = s.etat ? leBandeau(c, L, H, t, u, sc, i) : 0; pastille(c, INVENTE, haut ? L / 2 : L - 26, haut ? (yB || 20) + 13 : 26, haut ? 23 : 19, 'rgba(255,255,255,.9)', C.doux, haut ? 'center' : 'right');
+    // la carte du chiffre : elle reste en place quand l'histoire continue, seul son contenu change
+    const K = haut ? { x: 28, y: (yB || 20) + 68, l: L - 56, b: 672 } : { x: 500, y: 92, l: 744, b: 556 }, m = haut ? 26 : 28, entre = lie ? 1 : sortie((u + .1) / .5), k = sortie((u - .15) / .35), sort = relie ? 1 - borne((u - duree + .25) / .25) : 1;
+    if (d) {
+      c.save(); c.globalAlpha *= entre; boite(c, K.x, K.y + 6, K.l, K.b - K.y, 26, 'rgba(18,35,27,.15)'); boite(c, K.x, K.y, K.l, K.b - K.y, 26, C.papier); c.restore(); let y = K.y + m * .8;
+      if (s.court) { const q = ajuster(c, s.court, K.l - m * 2 - 14, haut ? 2 : 1, haut ? 40 : 34, haut ? 28 : 22), hT = q.l.length * q.t * 1.08; c.save(); c.globalAlpha *= k * sort; boite(c, K.x + m, y + 2, 7, hT - 2, 3.5, C.vert); titreAnime(c, q, K.x + m + 20, y + q.t * .85, u - .1, C.encre, false); c.restore(); y += hT + (haut ? 14 : 14); }
+      c.save(); c.globalAlpha *= k * sort; c.translate(0, (1 - k) * 14); LeoChiffres.dessiner(c, { x: K.x + m, y, l: K.l - m * 2, h: K.b - m * .8 - y }, d, (t - p.voix) / max(.1, p.finGestes - p.voix), { haut, devise: inf.devise, t: u, objet: petitDessin }); c.restore();
+    } else {
+      // pas de chiffre : le titre, un objet, et Noé en grand
+      const q = ajuster(c, s.court || '', haut ? L * .8 : L * .42, 3, haut ? 58 : 52, 26), hT = q.l.length * q.t * 1.08, l = q.l.length ? max(...q.l.map(x => c.measureText(x).width)) + 62 : 0, x = haut ? L / 2 - l / 2 : L * .53, y = haut ? (yB || 20) + 74 : 118;
+      if (l) { c.save(); c.globalAlpha *= k * sort; boite(c, x, y + 5, l, hT + 40, 22, 'rgba(18,35,27,.13)'); boite(c, x, y, l, hT + 40, 22, C.papier); boite(c, x, y, 9, hT + 40, 4.5, C.vert); titreAnime(c, q, x + 32, y + 20 + q.t * .84, u - .15, C.encre, false); c.restore(); }
+      const kO = ressort((u - .6) / .8) * sort, r = haut ? 66 : 92, xO = haut ? L * .2 : L * .74, yO = (haut ? 372 : 400) + sin(t * 1.7) * 4; if (s.objet && s.objet !== 'rien' && OBJETS[s.objet] && kO > 0) { rond(c, xO, yO + 6, r * kO, 'rgba(18,35,27,.13)'); rond(c, xO, yO, r * kO, C.papier); rond(c, xO, yO, r * .93 * kO, '#e6f0e8'); dans(c, xO, yO, r / 62 * kO, () => OBJETS[s.objet](c, max(0, u - .8))); }
+      if (s.chiffre && u > .9) { const z = ressort((u - .9) / .7) * sort; let n = 66; for (; n > 28; n -= 2) { c.font = `850 ${n}px ${POLICE}`; if (c.measureText(s.chiffre).width <= (haut ? L * .7 : L * .36)) break; } const w = c.measureText(s.chiffre).width + 44, h2 = n * 1.3; if (z > .01) dans(c, haut ? L / 2 : x + w / 2, y + hT + 40 + 20 + h2 / 2, z, () => { boite(c, -w / 2, -h2 / 2, w, h2, 22, C.vert); c.font = `850 ${n}px ${POLICE}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.chiffre, 0, 2); }); }
+    }
+    raconte(c, L, H, t, u, sc, s, p, haut, lie && avant.qui === s.qui, 4); // quatre lignes au plus : ses pieds restent visibles
+  }
+  // En bas : le médaillon de celui qui raconte, et ce qu'il dit.
+  function raconte(c, L, H, t, u, sc, s, p, haut, deja, lignesMax = 5) {
+    const yS = sousTitre(c, s, p, t, u, sc, { xB: haut ? L * .04 : 190, lB: haut ? L * .92 : L - 214, bas: H * .965, sens: 1, haut, tMax: haut ? 35 : 30, n: haut ? lignesMax : 2, egal: true, decale: haut ? 172 : 24 });
+    const geste = s.qui === 'humain' ? 'reflechit' : 'pointe', pp = pose(geste, deja ? 9 + t : u, 1, niveau(p, s, t), 0); pp.rx = 4; pp.ry = -2.5; if (geste === 'pointe') { pp.mainD = [72 + sin(t * 1.6) * 4, -96 + sin(t * 2.1) * 6]; pp.mainG = [-20, 46]; }
+    dans(c, haut ? 100 : 98, haut ? yS - 58 : H - 92, max(.01, deja ? 1 : sortie((u - .05) / .5)), () => medaillon(c, s.qui, 0, 0, haut ? 76 : 74, pp, t));
   }
 
   function dessinerScene(c, L, H, t, sc, pl, i) {
+    if (aVie(sc.scenes[i])) return dessinerVie(c, L, H, t, sc, pl, i);
     if (aTableau(sc.scenes[i])) return dessinerTableau(c, L, H, t, sc, pl, i);
     const s = sc.scenes[i], p = pl.scenes[i], u = t - p.debut, haut = H > L, sol = haut ? H * .715 : H * .765, sens = i % 2 ? -1 : 1, X = x => sens > 0 ? L * x : L * (1 - x), sombre = s.decor === 'espace' || s.decor === 'classe';
     // le décor, avec un très lent zoom
@@ -342,7 +376,8 @@
   }
   function ouverture(c, L, H, t, sc) {
     const haut = H > L, sol = haut ? H * .72 : H * .8; FONDS.nature(c, L, H, sol, t); const e = haut ? 1.35 : 1.15;
-    personnage(c, 'humain', L * (haut ? .2 : .17), sol + 16, e * .82, ecoute(t, 1, 1), t); personnage(c, 'robot', L * (haut ? .82 : .85), sol + 16, e * .82, ecoute(t, -1, 2), t); personnage(c, 'leo', L / 2, sol + 40, e, pose('salue', t, 1, 0, 0), t);
+    if (sc.simulation && globalThis.LeoChiffres) for (const [acte, x, m] of haut ? [['jeune', .17, 'salue'], ['age', .84, 'fier']] : [['enfant', .09, 'content'], ['jeune', .225, 'salue'], ['mur', .78, 'fier'], ['age', .91, 'calme']]) LeoChiffres.noe(c, L * x, sol + 16, 300 * e * .98, acte, t + x * 5, m, { miroir: x > .5 }); // sa vie entière, sur la première image
+    else { personnage(c, 'humain', L * (haut ? .2 : .17), sol + 16, e * .82, ecoute(t, 1, 1), t); personnage(c, 'robot', L * (haut ? .82 : .85), sol + 16, e * .82, ecoute(t, -1, 2), t); } personnage(c, 'leo', L / 2, sol + 40, e, pose('salue', t, 1, 0, 0), t);
     c.textAlign = 'left'; const ti = ajuster(c, sc.titre || '', L * .8, 3, haut ? 70 : 62, 30), h = ti.l.length * ti.t * 1.08, y = haut ? H * .13 : H * .07, k = 1, l = max(200, ...ti.l.map(x => c.measureText(x).width)) + 80; c.save(); c.globalAlpha *= k; boite(c, L / 2 - l / 2, y + 6, l, h + 44, 30, 'rgba(18,35,27,.12)'); boite(c, L / 2 - l / 2, y, l, h + 44, 30, C.papier); c.restore(); titreAnime(c, ti, L / 2, y + 22 + ti.t * .84, t + 2, C.encre, true); // déjà posé : la première image sert de couverture à la vidéo
   }
   function cloture(c, L, H, t, u, sc) {
@@ -350,7 +385,7 @@
     const e = haut ? 1.05 : .95; personnage(c, 'leo', L * (haut ? .5 : .8), sol + 24, e * 1.12, pose('content', u, -1, 0, 0), t); if (!haut) personnage(c, 'humain', L * .93, sol + 8, e * .8, pose('salue', u + .3, -1, 0, 1), t); personnage(c, 'robot', haut ? L * .85 : L * .665, sol + 8, e * .78, pose('salue', u, haut ? -1 : 1, 0, 2), t); if (haut) personnage(c, 'humain', L * .15, sol + 8, e * .8, pose('salue', u + .3, 1, 0, 1), t);
     const x = L * .07, l = haut ? L * .86 : L * .5; let y = haut ? H * .1 : H * .15; c.textAlign = 'left'; titreAnime(c, ajuster(c, 'Pour vérifier', l, 1, haut ? 64 : 58, 30), x, y + 40, u, C.vertF); y += haut ? 110 : 96;
     [...sc.sources].sort((a, b) => !!b.date - !!a.date).slice(0, 5).forEach((s, i) => { const k = sortie((u - .3 - i * .12) / .4); if (k <= 0) return; c.save(); c.globalAlpha *= k; c.translate((1 - k) * -30, 0); const h = haut ? 92 : 78; boite(c, x, y, l, h, 18, '#fff'); rond(c, x + 38, y + h / 2, 19, C.vert); c.fillStyle = '#fff'; c.font = `750 20px ${POLICE}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(s.n), x + 38, y + h / 2 + 1); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.font = `650 ${haut ? 25 : 22}px ${POLICE}`; c.fillStyle = C.encre; let ti = String(s.titre || siteDe(s)); while (ti.length > 4 && c.measureText(ti).width > l - 100) ti = ti.slice(0, -2).trimEnd() + (ti.length > 5 ? '…' : ''); c.fillText(ti.replace(/…+$/, '…'), x + 74, y + h / 2 - 4); c.font = `550 ${haut ? 21 : 18}px ${POLICE}`; c.fillStyle = C.doux; c.fillText(`${siteDe(s).slice(0, 44)}${s.date ? ` · ${s.date}` : ''}`, x + 74, y + h / 2 + 23); c.restore(); y += h + 13; });
-    c.font = `600 ${haut ? 24 : 20}px ${POLICE}`; c.fillStyle = C.vertF; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('Fait avec Dis Léo', x, H * .945);
+    c.font = `600 ${haut ? 24 : 20}px ${POLICE}`; c.fillStyle = C.vertF; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('Fait avec Dis Léo', x, H * .945); if (sc.simulation) { c.font = `600 ${haut ? 26 : 21}px ${POLICE}`; c.fillStyle = C.encre; ['Personnage inventé.', 'Les années passées ne disent pas l’avenir.', 'C’est un calcul, pas un conseil.'].forEach((x2, i) => c.fillText(x2, haut ? x : L * .62, H * (haut ? .85 : .2) + i * (haut ? 35 : 30))); }
   }
   // L'image à l'instant t. pl : plan(scenario, sons).
   function dessiner(c, L, H, t, sc, pl) {
@@ -371,7 +406,7 @@
     let pl = plan(sc, sons), t = 0, joue = false, avant = 0, img = 0, source = null, depart = 0, dite = -1, sonVu = -1, sonQuand = 0, attend = false, ferme = false, parle = voix;
     const [L, H] = TAILLES[sc.format] || TAILLES.large, reduit = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion:reduce)').matches, synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
     const boiteL = h('div', 'anim-lecteur'), toile = h('canvas', 'anim-toile'), barre = h('div', 'anim-barre'), bJ = h('button', 'anim-b anim-jouer'), curs = h('input', 'anim-curseur'), bV = h('button', 'anim-b'), bG = h('button', 'anim-b', 'Plein écran'), dit = h('p', 'anim-dit');
-    toile.setAttribute('role', 'img'); toile.setAttribute('aria-label', `Animation : ${sc.titre}. ${sc.scenes.map(s => `${NOMS[s.qui]} : ${s.texte}`).join(' ')}`);
+    const decrire = () => toile.setAttribute('aria-label', `Animation : ${sc.titre}. ${sc.scenes.map(s => `${NOMS[s.qui]} : ${s.texte}`).join(' ')}`); toile.setAttribute('role', 'img'); decrire();
     for (const b of [bJ, bV, bG]) b.setAttribute('type', 'button'); curs.type = 'range'; curs.min = 0; curs.max = 1000; curs.value = 0; curs.setAttribute('aria-label', 'Avancer dans l’animation'); dit.setAttribute('aria-live', 'polite');
     barre.append(bJ, curs, bV, bG); boiteL.append(toile, barre, dit); el.append(boiteL);
     const ctx = toile.getContext('2d'), tailler = () => { const dpr = min(2, globalThis.devicePixelRatio || 1), l = min(L * 1.5, max(320, (toile.clientWidth || L) * dpr)); toile.width = Math.round(l); toile.height = Math.round(l * H / L); };
@@ -392,6 +427,13 @@
       avant = maintenant; const i = t >= pl.intro && t < pl.finScenes ? sceneA(pl, t) : -1, texte = i < 0 ? '' : `${NOMS[sc.scenes[i].qui]} : ${sc.scenes[i].texte}`; if (dit.textContent !== texte) dit.textContent = texte;
       if (t >= pl.duree) { t = pl.duree; joue = false; couperSon(); etiquettes(); } peindre(); if (joue) img = requestAnimationFrame(tour); };
     let prepare = null;
+    // Un autre scénario dans le même lecteur (un chiffre changé au curseur) : on reste au même endroit du film. montrer : si on était au tout
+    // début ou à la fin, on va là où le changement se voit (la dernière courbe).
+    const remplacer = (sc2, { sons: s2 = [], bande: b2 = null, contexte: c2 = null, preparer: p2 = null, montrer = false } = {}) => {
+      const dedans = t >= pl.intro && t < pl.finScenes, i = dedans ? sceneA(pl, t) : -1, part = i < 0 ? 0 : (t - pl.scenes[i].debut) / (pl.scenes[i].fin - pl.scenes[i].debut), etaitFin = t >= pl.finScenes; couperSon(); dite = -1;
+      sc = sc2; sons = s2; bande = b2; contexte = c2 || contexte; preparer = p2; prepare = null; pl = plan(sc, sons); const ici = i > 0 || i === 0 && !montrer, k = ici ? min(i, pl.scenes.length - 1) : montrer && !joue ? sc.scenes.findLastIndex(s => s.donnee?.type === 'courbe') : -1;
+      if (k >= 0) { const p = pl.scenes[k]; t = ici ? p.debut + part * (p.fin - p.debut) : p.finGestes; } else if (etaitFin) t = pl.duree; t = borne(t, 0, pl.duree); avant = performance.now(); if (joue) lancerSon(); decrire(); peindre(); etiquettes();
+    };
     const jouer = async () => {
       if (preparer && !bande) { bJ.disabled = true; bJ.textContent = 'Un instant…'; try { prepare ||= preparer(); const r = await prepare; if (r?.bande) { ({ sons = [], bande, contexte } = r); pl = plan(sc, sons); bV.hidden = false; } } catch { /* la voix du navigateur prend le relais */ } preparer = null; bJ.disabled = false; if (ferme) return; }
       enCours?.pause(); enCours = moi; if (t >= pl.duree - .02) t = 0; joue = true; avant = performance.now(); lancerSon(); etiquettes(); cancelAnimationFrame(img); img = requestAnimationFrame(tour); };
@@ -402,7 +444,7 @@
     if (!boiteL.requestFullscreen) bG.hidden = true; if (!bande && !synth) bV.hidden = true;
     let ro = null; if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => { tailler(); peindre(); }); ro.observe(toile); }
     const cache = () => { if (document.hidden && joue) pause(); }; document.addEventListener('visibilitychange', cache);
-    tailler(); t = 0; peindre(); etiquettes(); document.fonts?.ready?.then(() => { if (!ferme) peindre(); }); const moi = { jouer, pause, aller, plan: () => pl, element: boiteL, etat: () => ({ joue, t, duree: pl.duree }), fermer() { ferme = true; pause(); ro?.disconnect(); document.removeEventListener('visibilitychange', cache); boiteL.remove(); } };
+    tailler(); t = 0; peindre(); etiquettes(); document.fonts?.ready?.then(() => { if (!ferme) peindre(); }); const moi = { jouer, pause, aller, remplacer, plan: () => pl, element: boiteL, etat: () => ({ joue, t, duree: pl.duree }), fermer() { ferme = true; pause(); ro?.disconnect(); document.removeEventListener('visibilitychange', cache); boiteL.remove(); } };
     if (auto && (!reduit || auto === 'clic') && !document.hidden) jouer();
     return moi;
   }

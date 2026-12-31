@@ -27,6 +27,7 @@ import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from 
 import { atteinte, exercice, auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { remettreAuPropre } from './orthographe/orthographe.mjs';
 import { debutPoli, estMerci, sansPolitesse } from './politesse.mjs';
+import { surUneLigne, avecLignes, remettreLignes, sansInvisibles } from './lignes.mjs';
 import { ordreDeBrancher, refusDeBrancher } from './brancher.mjs';
 import * as Routeur from './routeur.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
@@ -645,16 +646,21 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   // intactes, et la mémoire les masque ensuite.
   const morceaux = message.split(CLE_OU_LIEN);
   const propre = morceaux.map((x, i) => i % 2 ? x : M.masquerSecrets(x)).join(''), efface = propre !== message;
-  message = propre;
+  // Tout ce qui décide lit une seule ligne ; la discussion garde tes lignes, le cerveau aussi (lignes.mjs).
+  const ecrit = propre; message = surUneLigne(propre);
   let r;
   try {
     // La demande est lue sans ses fautes de frappe ; la discussion garde ta phrase telle que tu l'as écrite.
-    r = await repondreDansSession(lireSansFautes(message), jointes, M, S, id, { sansCartes, carteVisee: visee, ecrit: message });
+    // Corrigée avec ses lignes : un code collé n'est pas « corrigé », ni pour les règles ni pour le cerveau. Mais une demande dangereuse ou un ordre
+    // de payer qui ne se voit que mis bout à bout et sans ses fautes reste vu.
+    const net = sansInvisibles(ecrit), lu = lireSansFautes(net), bout = message === net ? lu : lireSansFautes(message);
+    const regles = bout !== lu && (demandeNuisible(bout) || lireOrdrePayer(bout)) ? bout : surUneLigne(lu);
+    r = await avecLignes(regles, net === ecrit ? lu : ecrit, () => repondreDansSession(regles, jointes, M, S, id, { sansCartes, carteVisee: visee, ecrit: message }));
     verifierArret(); // arrêtée pendant que Léo répondait : cette réponse n'a jamais été vue
   } catch (e) {
     if (!estArret(e)) throw e;
     // « Arrêter » ou page fermée : la discussion garde ton message, puis « (réponse arrêtée) ». Rien d'inventé.
-    try { S.ajouter(id, 'moi', message, { pieces: jointes }); const d = dernierDossier(); S.ajouter(id, 'lion', REPONSE_ARRETEE, d ? { dossier: { ...d, etat: 'arrete' } } : {}); } catch (e2) { noterErreur('discussion', e2, { details: { etape: 'noter la réponse arrêtée' } }); }
+    try { S.ajouter(id, 'moi', ecrit, { pieces: jointes }); const d = dernierDossier(); S.ajouter(id, 'lion', REPONSE_ARRETEE, d ? { dossier: { ...d, etat: 'arrete' } } : {}); } catch (e2) { noterErreur('discussion', e2, { details: { etape: 'noter la réponse arrêtée' } }); }
     throw e?.arret ? e : erreurArret(e);
   }
   if (efface) r = { ...r, texte: `Je ne garde pas les mots de passe ni les numéros de carte : je l’ai effacé.${r?.texte ? '\n\n' + r.texte : ''}` };
@@ -675,7 +681,7 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
   // Une réponse du cerveau sans source, mais qui explique le monde, l'a aussi : au clic, Léo cherche les sources et continue.
   if (!sansCartes && !S.horsTableau() && (r?.sources?.length || r?.dossier || r?.comprisPar === 'cerveau')) try { const At = await import('./animation/atelier.mjs'); r = At.avecBouton(r, S.lireSession(id).messages, { simplifiee: (await import('./reflexion.mjs')).veutPlusSimple(message), expliquee: !r?.sources?.length && !r?.dossier && At.explique(message, r) }); } catch (e) { noterErreur('animation', e, { details: { etape: 'bouton' } }); }
   try {
-    S.ajouter(id, 'moi', message, { pieces: jointes });
+    S.ajouter(id, 'moi', ecrit, { pieces: jointes });
     // Seule une carte PRÉSENTÉE en clair (r.presentee) devient « la carte dont on parle ». Une carte seulement
     // affichée par un autre parcours est notée à part (carteVue) : un « oui » qui suit la présente d'abord.
     const presentee = !sansCartes && r?.carte && r.presentee;
@@ -700,7 +706,8 @@ async function repondreIci(message, { id, idsPieces, sansCartes, carteVisee, M, 
 }
 // Une demande dangereuse ou un ordre de payer déjà reconnu n'est pas retouché : le refus doit rester sûr.
 function lireSansFautes(message) {
-  if (process.env.LEO_ORTHOGRAPHE === '0' || demandeNuisible(message) || lireOrdrePayer(message) || ordreDeBrancher(message)) return message; // « groc » deviendrait « gros »
+  const plat = surUneLigne(message);
+  if (process.env.LEO_ORTHOGRAPHE === '0' || demandeNuisible(plat) || lireOrdrePayer(plat) || ordreDeBrancher(plat)) return message; // « groc » deviendrait « gros »
   try { return remettreAuPropre(message); } catch (e) { noterErreur('orthographe', e); return message; }
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee, ecrit = '' } = {}) {
@@ -710,8 +717,10 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
   // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
   const docOuvert = S.conversation(id).document;
+  // « Fais-moi une affiche », « anime cette photo » : Léo donne la chose demandée (creer/), avant de regarder un fichier ou d'ouvrir un document.
+  { const r = await enCreation(message, { jointes, id }); if (r) { try { M.noter(remettreLignes(message), r.texte); } catch {} return r; } }
   if (jointes.length === 1 || docOuvert && !(docOuvert.attente && docOuvert.demandeAccord)) try {
-    if ((await import('./documents/retenir.mjs')).veutRetenir(message)) { const rr = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur' }); if (rr?.souvenir) { try { M.noter(message, S.motPrive(rr)); } catch {} return rr; } }
+    if ((await import('./documents/retenir.mjs')).veutRetenir(message)) { const rr = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur' }); if (rr?.souvenir) { try { M.noter(remettreLignes(message), S.motPrive(rr)); } catch {} return rr; } }
   } catch (e) { if (estArret(e)) throw e; noterErreur('documents', e); }
   // « Retiens ceci » tout court : Léo garde le dernier échange (ou le fichier joint) dans son carnet.
   if (message.length < 200 && /^\s*(retiens|souviens-toi de|garde en m[ée]moire|m[ée]morise|n.?oublie pas)\s*(ceci|[çc]a|cela|[çc]a stp|ce fichier|ce document|cette vid[ée]o|tout [çc]a|ce qu.on vient de (dire|faire))?\s*[.!]*\s*$/i.test(message)) {
@@ -729,7 +738,7 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
     let rd = null;
     try { rd = await (await import('./documents/parcours.mjs')).traiter(message, { jointes, id, S, sansCartes, navigateur: S.lireSession(id).origine === 'navigateur', deps: { ia: { ecrit } } }); }
     catch (e) { if (estArret(e)) throw e; noterErreur('documents', e); if (jointes.length) rd = { texte: 'Je n’ai pas réussi à lire ce fichier. Réessaie, ou enregistre-le à nouveau puis redonne-le-moi.', humeur: 'desole' }; }
-    if (rd) { try { M.noter(message, rd.prive ? S.motPrive(rd) : rd.texte); } catch {} return rd; }
+    if (rd) { try { M.noter(remettreLignes(message), rd.prive ? S.motPrive(rd) : rd.texte); } catch {} return rd; }
   }
   if (jointes.length) return repondrePieces(message, jointes);
   // Séance 27 : les modes (apprendre, réviser, rechercher) et les fiches de révision, voir modes.mjs.
@@ -774,7 +783,9 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   try { const { verifier } = await import('./critique.mjs'); const v = verifier(r?.texte, { francais: false });
     if (!v.texte || /undefined|NaN|\[object Object\]/.test(v.texte)) r = { ...r, texte: 'Je me suis embrouillé en préparant ma réponse. Peux-tu reformuler ta demande ?', humeur: 'desole' };
     else r = { ...r, texte: v.texte }; } catch {}
-  try { M.noter(message, r?.prive ? S.motPrive(r) : r?.texte); } catch {} // une réponse tirée d'un document ne va jamais dans la mémoire
+  // Et sur le fond : tu as demandé une chose, la réponse énumère des outils ? le cerveau la refait, une seule fois (creer/creer.mjs).
+  try { const C = await import('./creer/creer.mjs'); if (C.aCote(message, r)) { const t = await C.refaire(message, rediger); if (t) r = { ...r, texte: t, choix: undefined }; } } catch (e) { if (estArret(e)) throw e; noterErreur('creation', e); }
+  try { M.noter(remettreLignes(message), r?.prive ? S.motPrive(r) : r?.texte); } catch {} // une réponse tirée d'un document ne va jamais dans la mémoire
   try {
     if (!r?.cle) return r;
     const m = lireJson(MEMOIRE, {}); const avant = m[r.cle];
@@ -785,6 +796,34 @@ async function repondreDansSession(message, jointes, M, S, id, { sansCartes = fa
   } catch {}
   return r;
 }
+const AUTRE_ORDRE = /^(?:trie|range|cherche|trouve|supprime|efface|envoie|rappelle|note|retiens|ouvre|montre|lis|r[ée]sume|explique|corrige|traduis|[ée]cris|r[ée]dige|fais|fait|cr[ée]e|pr[ée]pare|installe|d[ée]sinstalle|lance|arr[êe]te|coupe|mets|ajoute|programme|publie|compare|calcule|donne|dis|raconte|aide|analyse|v[ée]rifie|nettoie|scanne|simule)[srz]?(?:t|nt)?(?:[- ](?:moi|le|la|les|en))?(?![\p{L}])/iu;
+// Une création demandée (creer/creer.mjs) : affiche, logo, dessin simple, photo mise en mouvement… Mêmes garde-fous que partout.
+async function enCreation(message, { jointes = [], id } = {}) {
+  if (demandeNuisible(message) || lireOrdrePayer(message) || estPirate(message)) return null;
+  const C = await import('./creer/creer.mjs'), Se = await import('./sens.mjs'); if (Se.estDetresse(message)) return null; // un moment difficile : Léo répond à la personne
+  if (C.lireCreation(message) && C.interdit(message)) return { texte: 'Je ne fais pas ça : ça peut faire du mal à quelqu’un, ou c’est interdit par la loi. Je t’aide volontiers pour une autre affiche ou un autre dessin.', humeur: 'explique' };
+  // « Fais une vidéo animée sur la photosynthèse », « … d'une personne qui devient milliardaire » : l'explication animée et la simulation s'en occupent.
+  if (!jointes.length && !/^artefact /i.test(message)) { const Sc = await import('./animation/scenario.mjs'); if (Sc.veutAnimation(message) || Sc.sujetAnimation(message) || Sc.animationLibre(message) || (await import('./animation/simulation.mjs')).lireSimulation(message)) return null; }
+  const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), M = await import('./memoire.mjs');
+  let messages = []; try { messages = S.lireSession(id).messages.slice(-12); } catch { /* discussion neuve */ }
+  try {
+    return await C.repondreCreation(M.masquer(message), { jointes, messages, deps: {
+      creer: o => A.creer({ ...o, session: id || null, projet: id ? S.projetDe(id) : null, deLeo: true }), lireArtefact: A.lire,
+      nouvelleVersion: (x, c, consigne, o) => A.nouvelleVersion(x, c, consigne, undefined, { ...o, deLeo: true }),
+      film: async (photos, o) => { const St = await import('./studio.mjs'); try { return await St.filmPhotos(photos, o); } catch (e) { return besoinFfmpeg(e, true); } },
+      // Une phrase que Léo connaît déjà (un ordre, un rappel, un papier, une recherche) n'est ni un nom ni un sujet.
+      autre: t => { const k = comprendre(t); return k.certitude === 'sur' || k.certitude === 'probable' && k.meilleure?.id !== 'merci' || !!C.lireCreation(t) || Routeur.estCommandeSure(t, {}) || !!typeDeQuestion(t) || questionMonde(t) || AUTRE_ORDRE.test(t); },
+      outil: async t => { const m = deviner(t)[0]; return m ? outilBranche(t, m) : null; },
+    } });
+  } catch (e) { if (estArret(e)) throw e; noterErreur('creation', e); return null; }
+}
+// Un outil déjà branché (MCP) qui sait faire ce travail : Léo prépare l'action sur une carte, tu valides.
+async function outilBranche(t, metier) {
+  const plan = await planifier(t, candidats(t, metier.metier)); if (!plan || plan.aucun) return null;
+  const [c] = ajouterCartes([{ module: 'ia', cle: `outil:${plan.serveur}:${plan.outil}:${Date.now()}`, titre: `Léo veut utiliser « ${plan.outil} » (${plan.serveur})`,
+    resume: `${plan.explication} Accepter ?`, details: [JSON.stringify(plan.arguments, null, 1).slice(0, 800)], donnees: { type: 'outil', serveur: plan.serveur, outil: plan.outil, args: plan.arguments } }]);
+  return { texte: `${plan.explication} Je t’ai préparé l’action : valide la carte et je m’y mets.`, carte: c?.id, humeur: 'explique' };
+}
 // Un cerveau peut-il répondre ? (réglé sur « aucune », ou rien trouvé : non.)
 async function cerveauDispo() {
   if (config().ia.fournisseur === 'aucune') return false;
@@ -792,6 +831,7 @@ async function cerveauDispo() {
 }
 // Les papiers de tous les jours (ecrire/) : devis, facture, reçu, CV, lettre, contrat… Le modèle s'ouvre tout de suite, avec ou sans cerveau.
 async function completerUnPapier(texte) {
+  texte = remettreLignes(texte); // chaque ligne tapée peut remplir une case
   const m = /^\s*artefact ([\w-]+) : ([\s\S]+)$/i.exec(String(texte || '')); if (!m || demandeNuisible(m[2])) return null;
   const A = await import('./artefacts.mjs'); let a; try { a = A.lire(m[1]); } catch { return null; }
   return a.meta?.papier ? (await import('./ecrire/papier.mjs')).completerPapier((await import('./entraineur/entraineur.mjs')).noyau(m[2]), a, { rediger: await cerveauDispo() ? rediger : null, nouvelleVersion: (id, c, consigne, o) => A.nouvelleVersion(id, c, consigne, undefined, o) }) : null;
@@ -811,7 +851,7 @@ async function ecrireUnPapier(brut, ecrit) {
   if (P.fauxPapier(brut)) return { texte: 'Je ne fabrique pas de faux papier : c’est puni par la loi, et ça peut te coûter très cher. Dis-moi plutôt ce que tu dois prouver, et je t’aide à demander le vrai (à ton employeur, ton école, ta banque ou la mairie).', choix: ['Aide-moi à écrire une lettre pour demander un document'], humeur: 'explique' };
   if (!P.sorteDe(brut)) return null;
   const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), session = S.enCours();
-  return (await import('./ecrire/papier.mjs')).ecrirePapier(brut, { ecrit, profil: profilUtilisateur(), rediger: await cerveauDispo() ? rediger : null, creer: o => A.creer({ ...o, session, projet: session ? S.projetDe(session) : null }) });
+  return (await import('./ecrire/papier.mjs')).ecrirePapier(brut, { ecrit: remettreLignes(ecrit), profil: profilUtilisateur(), rediger: await cerveauDispo() ? rediger : null, creer: o => A.creer({ ...o, session, projet: session ? S.projetDe(session) : null }) });
 }
 // Lettre de motivation à partir du gabarit (séance 25) : jamais envoyée, ouverte à côté.
 async function lettreSansCerveau(brut, { panne = false } = {}) {
@@ -870,14 +910,24 @@ async function lancerSur(but, texte, o) {
 }
 // Ce que Léo dit des nouvelles demandées avec l'explication : la liste datée, ou qu'il n'en a pas trouvé.
 const direActu = (N, liste = N?.liste) => (N?.faits.length ? `Les nouvelles les plus récentes que j’ai pu lire :\n${liste}\n\n` : 'Je n’ai pas trouvé de nouvelle de moins d’un mois que j’ai pu lire sur ce sujet : le dessin animé explique ce qui ne change pas.\n\n');
+// Une vie inventée et son argent, année par année (animation/simulation.mjs). Léo dit ce qu'il a lu dans ta demande, et ce qu'il a choisi à ta place.
+async function enSimulation(brut, { id, sansCartes }) {
+  if ((await import('./sens.mjs')).estDetresse(brut)) return null;
+  const S = await import('./sessions.mjs'), a = await (await import('./animation/atelier.mjs')).proposerSimulation(brut, { session: id }); if (!a) return null;
+  const { argentDit } = globalThis.LeoSimulation, sim = a.scenario.simulation, dire = h => `${h.nom.toLowerCase()} ${h.unite === 'argent' ? argentDit(h.valeur, sim.devise) : `${String(h.valeur).replace('.', ',')} ${h.unite}`}`, toi = sim.hypotheses.filter(h => h.origine === 'toi'), part = sim.hypotheses.find(h => h.id === 'part' && h.origine !== 'toi'), ouvrir = sansCartes || S.horsTableau();
+  return { texte: [`Voici ta simulation : la vie de Noé, un personnage inventé, en ${a.scenario.scenes.length} scènes. Tout est calculé sur ton PC avec de vraies années passées. Ce n’est pas un conseil : personne ne connaît l’avenir.`,
+    toi.length ? `J’ai lu dans ta demande : ${toi.map(dire).join(', ')}.` : '', part ? `Un prix de vente n’est pas une fortune : des investisseurs en ont une part. J’ai pris ${part.valeur} % pour Noé. S’il a tout gardé, mets 100 %.` : '',
+    a.lue.sansReponse.length ? `Ma simulation ne répond pas à : ${a.lue.sansReponse.join(', ')}. Pose-moi cette question à part.` : '', ouvrir ? 'Ouvre cette discussion dans Léo pour voir le film et changer les chiffres.' : 'Change les chiffres que tu veux, puis valide : le film suit.'].filter(Boolean).join('\n\n'), animation: { id: a.scenario.id }, humeur: 'joie' };
+}
 // « Explication animée détaillée » (animation/atelier.mjs) : Léo écrit un scénario avec les faits sourcés de sa réponse, et te le montre. Rien ne
 // se joue avant ton « valider ». Sur un sujet (« … sur la photosynthèse »), il lit d'abord des pages. null : ce n'est pas cette demande.
 async function enAnimation(brut, { id, sansCartes = false } = {}) {
   brut = (await import('./memoire.mjs')).masquer(brut); // avant toute coupe : un bout de clé ne se reconnaît plus
+  { const r = await enSimulation(brut, { id, sansCartes }); if (r) return r; }
   const Sc = await import('./animation/scenario.mjs'), clic = Sc.veutAnimation(brut); let sujet = clic ? null : Sc.sujetAnimation(brut);
   if (!clic && !sujet) return Sc.animationLibre(brut) ? { texte: 'Pour l’instant, j’anime seulement une explication, avec des faits lus sur de vraies pages. Une animation libre, je ne sais pas encore la faire. Donne-moi un sujet à expliquer, par exemple : « fais-moi une animation sur la photosynthèse ».', choix: ['Fais-moi une animation sur la photosynthèse'], humeur: 'question' } : null;
   const S = await import('./sessions.mjs'), At = await import('./animation/atelier.mjs'), M = await import('./memoire.mjs'), De = await import('./animation/demande.mjs'), Se = await import('./sens.mjs'), Ap = await import('./approfondie.mjs');
-  const actu = !!De.lireDemande(brut)?.actualite, nouvelles = async q => (actu ? (await import('./animation/actu.mjs')).faitsRecents(q).catch(e => { if (estArret(e)) throw e; noterErreur('animation', e, { details: { etape: 'actualite' } }); return null; }) : null);
+  const lu = De.lireDemande(brut), actu = !!lu?.actualite, nouvelles = async q => (actu ? (await import('./animation/actu.mjs')).faitsRecents(q).catch(e => { if (estArret(e)) throw e; noterErreur('animation', e, { details: { etape: 'actualite' } }); return null; }) : null);
   const dire = a => `Voici le scénario de ton dessin animé, en ${a.scenario.scenes.length} scènes. J’y ai redit plus simplement les faits de ma réponse${a.scenario.sources.some(x => /(?:vikidia|wikipedia)\.org$/.test(x.site)) ? ', avec des étapes lues dans une encyclopédie' : ''}. Le fait d’origine est écrit sous chaque phrase : compare-les et change ce que tu veux avant de valider. Le dessin se joue juste après.${sansCartes || S.horsTableau() ? ' Ouvre cette discussion dans Léo pour le voir.' : ''}`;
   const demander = s => ({ texte: `« ${s} » parle peut-être de toi ou de quelqu’un : je n’envoie pas ça tout seul à un moteur de recherche. Si tu es d’accord, touche le bouton. Je pourrai ensuite en faire un dessin animé.`, choix: [At.boutonSources(s)], humeur: 'question' });
   const P = await import('./animation/prive.mjs');
@@ -896,11 +946,13 @@ async function enAnimation(brut, { id, sansCartes = false } = {}) {
   // La recherche sourcée de Léo, sans son conseil écrit : les faits suffisent, et c'est bien plus rapide.
   // « … et l'actualité » : les nouvelles datées d'abord ; l'encyclopédie apporte l'explication (animation/faits.mjs).
   const N = await nouvelles(propre);
+  // « … tu expliques dans quoi investir, comment… » : tes questions vont aussi dans la recherche, sauf celles qui parlent de toi ou d'un proche.
+  const questions = De.questionsDe(lu?.consignes).filter(x => !P.resteChezToi(x, { connu: true })).map(M.masquer), cherche = [propre, ...questions].join(' ').slice(0, 220);
   // L'encyclopédie d'abord quand une réponse est déjà là, ou avec des nouvelles : quelques secondes, et une histoire complète. Sinon, le web.
   const encyclopedie = async () => { const a = await At.proposer({ question: sujet, sujet: propre, faits: [], recents: N?.faits, encyclopedie: true, session: id }); return a && { texte: `${actu ? direActu(N) : ''}${dire(a)}`, ...(N?.faits.length ? { sources: N.faits.map(f => ({ n: f.n, url: f.source.url, titre: f.source.titre })) } : {}), animation: { id: a.scenario.id }, humeur: 'joie' }; };
-  if (clic || N?.faits.length) { const e = await encyclopedie(); if (e) return e; }
+  if (clic || N?.faits.length && !questions.length) { const e = await encyclopedie(); if (e) return e; }
   const r = type === 'nouvelles' ? await Se.uneReprise(() => repondreBrut(sujet, { id, sansCartes }))
-    : await Ap.repondreApprofondi({ message: propre, sujet: propre, ouverture: type === 'valable' && demandeOuverture(sujet), tours: 1, masquer: M.masquer, cerveaux: { ou: null } });
+    : await Ap.repondreApprofondi({ message: propre, sujet: cherche, ouverture: type === 'valable' && demandeOuverture(sujet), tours: 1, masquer: M.masquer, cerveaux: { ou: null } });
   const a = r?.sources?.length || r?.dossier ? await At.proposer({ question: sujet, sujet: propre, message: r, recents: N?.faits, session: id }) : null;
   if (a) return { ...r, texte: `${actu ? direActu(N, N?.sansNumero) : ''}${r.texte}\n\n${dire(a)}`, animation: { id: a.scenario.id }, humeur: 'joie' };
   if (!clic && !N?.faits.length) { const e = await encyclopedie(); if (e) return e; }
@@ -910,9 +962,9 @@ async function enAnimation(brut, { id, sansCartes = false } = {}) {
 // 'vide' (il a répondu sans rien d'utilisable). Dans ces deux derniers cas, on ne redemande pas au cerveau.
 // regles : la phrase vient d'être réécrite par Léo pour une de ses règles, elle ne repart ni au tri ni au cerveau.
 async function repondreBrut(message, { id, sansCartes = false, but = null, regles = false, ecrit = '' } = {}) {
-  message = String(message ?? '').normalize('NFC'); // « é » tapé en deux morceaux (e + accent) devient un seul caractère
+  message = surUneLigne(message).normalize('NFC'); // une question reprise dans la discussion aussi ; « é » tapé en deux morceaux (e + accent) devient un seul caractère
   noterActivite('discussion');
-  const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(message || '')?.[1]?.trim();
+  const chemin = /https?:\/\//i.test(message || '') ? undefined : /([a-z]:\\[^\n"]+|\/[\w./ -]{3,})/i.exec(remettreLignes(message))?.[1]?.trim();
   const c = comprendre(message);
 
   if (/ne (lance|d[ée]marre) plus l[ée]o au d[ée]marrage/i.test(String(message || '')) && process.platform === 'win32') {
@@ -950,6 +1002,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   if (!but || but === 'ecrire-document') { const rp = await ecrireUnPapier(brut, ecrit); if (rp) return rp; }
   // Tu as déjà appris à Léo ce que cette phrase veut dire (entraineur) : les garde-fous ci-dessus sont passés avant.
   if (but) { const rb = await lancerBut(but, brut, { id, sansCartes, chemin }); if (rb) return rb; }
+  { const rc = await enCreation(brut, { id }); if (rc) return rc; } // une phrase corrigée par l'entraîneur (« fait moa une afiche ») arrive ici
   // « mon moteur searxng http://localhost:8080 » : Léo cherche avec TON moteur open source (essai d'abord, puis réglage gardé).
   {
     // Toute la phrase doit être la commande : « comment installer le moteur searxng https://… ? » reste une question.
@@ -1379,14 +1432,14 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
     // « envoie ce mail à x@y.z : texte » : tu as écrit le mail toi-même. Léo n'envoie jamais :
     // il en fait un brouillon avec tes mots exacts, tu relis, et c'est toi qui cliques sur Envoyer.
     const dicte = /^(?:peux-tu |tu peux |stp )?(?:envoie|[ée]cri[st]|r[ée]dige|pr[ée]pare)(?:-moi| moi)?\s+(?:(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message)\s+)?(?:[àa]\s+)?([^\s@:]+@[^\s@:]+\.[a-z]{2,})\s*:\s*([\s\S]{3,})$/i.exec(t);
-    if (dicte) return brouillonDicte(dicte[1], dicte[2].trim(), t);
+    if (dicte) return brouillonDicte(dicte[1], remettreLignes(dicte[2].trim()), t); // tes mots exacts, avec tes lignes
     if (/^(?:peux-tu |tu peux |stp )?(?:pr[ée]pare|[ée]cri[st]|r[ée]dige|fais|envoie|r[ée]ponds?)(?:-moi| moi)?\s+(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message mail|r[ée]ponse (?:au |par )mail)\b/i.test(t) || /^(?:envoie|r[ée]ponds?) (?:un mail |par mail )?[àa] /i.test(t)) {
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Je n’envoie jamais rien à ta place : je prépare un brouillon, tu le relis et tu valides.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
       let moi = ''; try { moi = (await import('./profil.mjs')).texteProfil(); } catch {}
       const brut2 = await rediger(`Rédige ce mail pour l’utilisateur (il signe de son prénom). Ton professionnel et humain, court, sans formule creuse. Ne mets aucune adresse inventée : si l’adresse du destinataire n’est pas donnée, laisse "a" vide.
 Indique aussi les fichiers qu’il faudrait joindre (ex. CV, devis, facture, portfolio), en mots-clés courts pour les retrouver sur son PC.
 Réponds UNIQUEMENT en JSON : {"a":"adresse ou vide","destinataire":"nom ou vide","objet":"…","corps":"…","pieces":["mot-clé fichier", "…"]}
-${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: null, critique: false, tache: 'redaction' });
+${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${remettreLignes(t)}`, { repli: null, critique: false, tache: 'redaction' });
       let d = null; try { d = JSON.parse(String(brut2).slice(String(brut2).indexOf('{'), String(brut2).lastIndexOf('}') + 1)); } catch {}
       if (!d?.corps) return { texte: 'Mon cerveau n’a pas réussi à écrire ce mail. Réessaie dans un instant.', humeur: 'desole' };
       if (d.a && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(d.a)) d.a = '';
@@ -1445,13 +1498,13 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
       if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire un document, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Dis « branche un cerveau ».', humeur: 'explique' };
       const A = await import('./artefacts.mjs'), S = await import('./sessions.mjs'), K = await import('./skills.mjs'), At = await import('./modules/atelier.mjs'), P = await import('./ecrire/papier.mjs');
       const sessionId = S.enCours(), projet = sessionId ? S.projetDe(sessionId) : null;
-      const demande = mod ? mod[2] : t;
+      let demande = mod ? mod[2] : t;
       const sk = At.skillPour(demande + ' document rapport plan projet') || At.skills().find(x => x.nom === (/plan|planning|feuille de route|t[âa]ches/i.test(demande) ? 'gestion-de-projet' : /post|email|mail|lettre|bio|newsletter/i.test(demande) ? 'redaction-pro' : 'documents-pro'));
       // Le cerveau du PC (petit, et plus lent) lirait ce savoir-faire pendant plus d'une minute avant d'écrire : il reçoit une consigne courte.
       const duPc = await moteurLocal().catch(() => null), surPc = !!duPc && !duPc.enLigne;
       const savoir = (sk && !surPc ? `Suis ce savoir-faire (skill « ${sk.nom} ») :\n${At.lireSkillInstallee(sk.nom).slice(0, 6000)}\n\n` : '') + P.SANS_INVENTER + (surPc && !mod ? ' Une page au plus : un titre, trois à cinq parties courtes, 300 mots.' : '') + '\n\n';
       if (sk) try { K.noterUsage(sk.nom); } catch {}
-      let consigne;
+      let consigne; demande = remettreLignes(demande); if (mod) mod[2] = demande; // le cerveau lit tes lignes, comme tu les as tapées
       // Un dessin animé (animation/atelier.mjs) se change scène par scène, sur sa carte : le cerveau ne réécrit pas ce qui est sourcé.
       if (mod && A.lire(mod[1]).meta?.genre === 'dessin') {
         const idAnim = A.lire(mod[1]).meta.scenario?.id; try { (await import('./animation/atelier.mjs')).lire(idAnim); } catch { return { texte: 'Je n’ai plus le scénario de ce dessin animé : sa discussion a sans doute été supprimée. Son fichier marche toujours, mais je ne peux plus le changer. Redemande-moi une animation sur le même sujet.', humeur: 'explique' }; }
@@ -1523,23 +1576,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${t}`, { repli: nul
     if (rb) return rb;
   }
   if (metierTache && !questionSure && /\b(dessine|dessiner|cree|crée|créer|fais|fait|monte|monter|retouche|retoucher|genere|génère|anime|modelise|modélise|edite|édite|coupe|sous-titre)\b|https?:\/\/|\.[a-z0-9]{2,4}\b/i.test(t0)) {
-    const env = await boutique.environnement();
-    const outils = outilsDuMetier(metierTache.metier);
-    const prets = outils.filter(o => boutique.estInstalle(o, env)).map(o => o.nom);
-    const manque = outils.filter(o => !boutique.estInstalle(o, env) && o.prix === 'gratuit');
-    const liste = candidats(t0, metierTache.metier);
-    const plan = await planifier(t0, liste);
-    if (plan && !plan.aucun) {
-      const [c] = ajouterCartes([{ module: 'ia', cle: `outil:${plan.serveur}:${plan.outil}:${Date.now()}`, titre: `Léo veut utiliser « ${plan.outil} » (${plan.serveur})`,
-        resume: `${plan.explication} Accepter ?`, details: [JSON.stringify(plan.arguments, null, 1).slice(0, 800)], donnees: { type: 'outil', serveur: plan.serveur, outil: plan.outil, args: plan.arguments } }]);
-      return { texte: `C’est du ${metierTache.nom}. ${plan.explication} Je t’ai préparé l’action : valide la carte et je m’y mets.`, carte: c?.id, humeur: 'explique' };
-    }
-    if (manque.length) ajouterCartes(manque.map(o => ({ module: 'boutique', cle: 'outil:' + o.id, titre: `Installer ${o.nom} ?`, resume: `${o.pourquoi} Gratuit.`, details: [o.lien], prix: o.prix, besoinReseau: o.type !== 'lien', donnees: { id: o.id } })));
-    const cerveau = (await moteurLocal()) ? '' : ' Pour que je fasse le travail moi-même avec ces outils, il me faut aussi un cerveau : le plus simple est un cerveau en ligne gratuit (dis « branche un cerveau en ligne »).';
-    return {
-      texte: `C’est du ${metierTache.nom}. ${prets.length ? `J’ai déjà : ${prets.join(', ')}. ` : ''}${manque.length ? `Il me manque : ${manque.map(o => o.nom).join(', ')} (gratuit). Je t’ai préparé les cartes, tu choisis.` : 'J’ai les outils de base.'}${liste.length ? ` Je connais aussi ${liste.length} outil(s) branché(s) qui peuvent servir.` : ''}${cerveau}`,
-      humeur: 'explique', choix: ['De quoi as-tu besoin ?'],
-    };
+    const r = await outilBranche(t0, metierTache); if (r) return r;
+    // Pas de catalogue d'outils ici : avec un cerveau, il fait le travail plus bas ; sans cerveau, une seule chose manque, et Léo la dit.
+    if (apres === 'panne') return { texte: 'Mon cerveau ne répond pas pour l’instant. Redemande-le-moi dans un moment, et je m’y mets.', humeur: 'desole' };
+    if (!(await cerveauDispo())) return { texte: 'Je peux m’y mettre, il ne me manque qu’une chose : un cerveau. Le plus simple est gratuit, et je te guide.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
   }
 
   // Une question ou « cherche… » : Léo fait une vraie recherche (sur ta machine si tu parles de fichiers, sinon sur le web).
@@ -1751,9 +1791,10 @@ export async function agirSurPiece(ids, action) {
 
 // ---------- Studio vidéo ----------
 const joli = n => { const b = n.replace(/\.[^.]+$/, '').replace(/[_\-.]+/g, ' ').replace(/\b(vid|img|video|mov|dsc|pxl)\s?\d+.*$/i, '').trim(); return b.length > 2 ? b.charAt(0).toUpperCase() + b.slice(1, 50) : 'Ma vidéo'; };
-function besoinFfmpeg(e) {
+function besoinFfmpeg(e, photos = false) {
   if (e?.code !== 'FFMPEG_ABSENT') return { texte: e.message, humeur: 'desole' };
   ajouterCartes([{ module: 'boutique', cle: 'outil:ffmpeg', titre: 'Installer FFmpeg ?', resume: 'L’outil gratuit qui lit, coupe et monte toutes les vidéos. Léo en a besoin pour regarder et monter tes vidéos. Gratuit.', details: ['https://ffmpeg.org', 'Commande : winget install Gyan.FFmpeg'], prix: 'gratuit', besoinReseau: true, donnees: { id: 'ffmpeg' } }]);
+  if (photos) return { texte: 'Pour fabriquer cette vidéo, il ne me manque qu’une chose, gratuite. Accepte la carte que je viens de préparer, puis redemande-le-moi.', humeur: 'explique' };
   return { texte: 'Pour regarder et monter tes vidéos, il me faut FFmpeg (gratuit, 1 minute). Je t’ai mis la carte « Installer FFmpeg ? » : dis oui, puis renvoie-moi la vidéo.', humeur: 'explique' };
 }
 async function studioVideo(p, demande) {

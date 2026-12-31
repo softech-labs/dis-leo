@@ -23,6 +23,7 @@ import { reglesMode, outilFiche, peutFiches, MODES, estMode, estCommande } from 
 import { verifierSources, finaliserReponse, nettoyerReponse, questionMonde, parleDeLeo, sansAppel, MAX_CANDIDATS, MAX_SOURCES, PRUDENCE, AUCUNE_SOURCE } from './sources.mjs';
 import { typeDeQuestion, demandeOuverture, requeteActualite, requeteValable, langue, PLUS_SIMPLE } from './actualite.mjs';
 import { etape, MOTS_OUTILS, OUTILS_TRADUITS, verifierArret } from './flux.mjs';
+import { remettreLignes, surUneLigne } from './lignes.mjs';
 export { PRUDENCE, AUCUNE_SOURCE };
 
 const court = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -75,6 +76,7 @@ export function debutConsigne({ moi = '', web = '', echanges = '', peutChercher 
 - Réponds en français naturel, au même niveau de langage que lui (expressions familières ou locales comprises).
 - Longueur adaptée : question simple → 1 à 3 phrases ; vraie question → réponse complète et structurée.
 - Si sa phrase est ambiguë, pose UNE question courte et propose les réponses possibles en boutons.
+- S’il te demande de faire ou de créer quelque chose, donne la chose elle-même (texte, code, plan). Ne réponds jamais par une liste d’outils ou de sites, sauf s’il demande des outils.
 - HONNÊTETÉ : tu ne peux qu’écrire une réponse. N’affirme JAMAIS avoir fait, envoyé, validé, installé ou programmé quoi que ce soit. Tu ne valides JAMAIS une décision : c’est lui qui dit « oui » ou clique.
 - ${GRAPHIQUE}
 
@@ -98,7 +100,7 @@ function finConsigne({ message, web = '', webVerifie = false, mode = null, actio
   const agir = Array.isArray(actions) && actions.length && !web;
   return `N’invente aucun fait, chiffre, nom ni lien. ${webVerifie ? 'Appuie-toi sur les résultats web (liens vérifiés) et cite-les avec [1], [2] ; n’écris aucun autre lien.' : web ? 'Aucun lien n’a pu être vérifié : n’affirme rien comme vérifié et n’écris aucun lien (Léo ajoute lui-même la phrase qui le dit).' : 'Si la réponse dépend de l’actualité ou d’un fait que tu n’as pas, dis-le.'}
 ${agir ? `Si son message demande une action de la liste, écris sa ligne ACTION: id (Léo sait la faire : ne réponds pas « je ne peux pas ») ; sinon réponds-lui toi-même.\n${indice ? `Indice (ce que Léo a appris de demandes semblables, à vérifier avec sa phrase) : ACTION: ${indice}\n` : ''}` : ''}${enPeu && !web && !mode ? EN_PEU : ''}
-Son message : ${message}`;
+Son message : ${remettreLignes(message)}`;
 }
 
 // La boucle : 1re passe ; si le cerveau demande une recherche, on cherche et on refait UNE passe.
@@ -242,7 +244,7 @@ const GARDES = 10, OUBLIES = 6;
 export function texteEchanges(messages, masquer = t => t) {
   const l = (Array.isArray(messages) ? messages : []).filter(m => m && (m.qui === 'moi' || m.qui === 'lion') && m.texte);
   return l.slice(Math.ceil(Math.max(0, l.length - GARDES) / OUBLIES) * OUBLIES)
-    .map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${m.prive ? '(réponse tirée d’un document, gardée sur le PC)' : court(masquer(m.texte), 300)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n');
+    .map(m => `${m.qui === 'moi' ? 'Lui' : 'Léo'} : ${m.prive ? '(réponse tirée d’un document, gardée sur le PC)' : court(masquer(m.lignes || m.texte), 300)}${m.pieces?.length ? ` [fichiers : ${m.pieces.map(p => p.nom).join(', ')}]` : ''}`).join('\n');
 }
 // Le début que recevra ta prochaine question dans cette discussion (preparer.mjs le fait lire d'avance).
 // Le même calcul que repondreLibre : si l'un des deux change, l'autre aussi (un test compare les deux, lettre par lettre).
@@ -294,6 +296,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
   if (actions) { try { critiqueRouteur = (await import('./store.mjs')).config().ia?.reflexion === 'approfondie'; } catch {} }
   const chercherDonne = chercher;
   chercher ??= async q => versSources(await (await import('./recherche.mjs')).rechercheWeb(q, { pages: 2 }));
+  const propre = surUneLigne(M.masquer(remettreLignes(message))); // masqué avec tes lignes : mise bout à bout, une colonne d'années ressemblerait à une carte
   const chercherMasque = async q => chercher(M.masquer(q)); // une clé collée par erreur ne part pas en recherche
   if (moi === undefined) { try { moi = (await import('./profil.mjs')).texteProfil(); } catch { moi = ''; } }
   if (!decisions) { try { decisions = (await import('./store.mjs')).cartes().filter(c => c.statut === 'attente'); } catch { decisions = []; } }
@@ -333,7 +336,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     // chercherValable donné (tests, autre usage) : la recherche courte d'avant.
     let Ap;
     if (!chercherValable && !repli && (demandeOuverture(message) || demandeOuverture(sujet)) && (Ap = await import('./approfondie.mjs')).demandeAppel(`${message} ${sujet}`)) {
-      return Ap.repondreApprofondi({ message: M.masquer(message), sujet, ouverture: true, masquer: M.masquer, echanges, ...(maintenant ? { maintenant } : {}), ...(verifier ? { verifier } : {}), ...(redigerDonne ? { rediger: redigerDonne } : {}) });
+      return Ap.repondreApprofondi({ message: propre, sujet, ouverture: true, masquer: M.masquer, echanges, ...(maintenant ? { maintenant } : {}), ...(verifier ? { verifier } : {}), ...(redigerDonne ? { rediger: redigerDonne } : {}) });
     }
     chercherValable ??= async (q, o = {}) => R.rechercheValable(q, { ...o, maintenant: quand });
     const t0 = Date.now();
@@ -346,7 +349,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     if (!lues && !res?.nonLues?.length && repli) return null;
     const ecrire = async (regles, pagesSures) => {
       const t1 = Date.now();
-      const x = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources: pagesSures, recherche: true, mode, actualite: regles, maxSources: 5 }, { rediger, chercher: null, verifier: async l => l });
+      const x = await reflechir({ message: propre, decisions, carteEnCours, moi, guide, echanges, sources: pagesSures, recherche: true, mode, actualite: regles, maxSources: 5 }, { rediger, chercher: null, verifier: async l => l });
       temps.cerveau = Date.now() - t1;
       return x;
     };
@@ -365,7 +368,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
       if ((c.certitude === 'faible' || ['capacites', 'aide', 'salut', 'merci'].includes(c.meilleure?.id)) && (await Ap.lesCerveaux((await import('./ia.mjs')).cerveauImpose()).catch(() => ({}))).ou === 'local') {
         if (monde === 'demander') proposerWeb = true;
         else {
-          const r = await Ap.repondreApprofondi({ message: M.masquer(message), sujet: Se.sansFormule(sansAppel(message) || message), ouverture: false, tours: 1, masquer: M.masquer, ...(maintenant ? { maintenant } : {}) });
+          const r = await Ap.repondreApprofondi({ message: propre, sujet: Se.sansFormule(sansAppel(message) || message), ouverture: false, tours: 1, masquer: M.masquer, ...(maintenant ? { maintenant } : {}) });
           if (r && !r.sansDossier && r.dossier) return r; // rien trouvé, ou pas de connexion : le cerveau répond seul, comme avant
         }
       }
@@ -402,7 +405,7 @@ export async function repondreLibre({ message, moi, guide, decisions, idSession,
     }
   }
   const t1 = Date.now();
-  const r = await reflechir({ message: M.masquer(message), decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, indice, enPeu: niveau === 'facile', critiqueRouteur, peutValable: !actu && !sources.length && !recherche && mode !== 'reviser', ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
+  const r = await reflechir({ message: propre, decisions, carteEnCours, moi, guide, echanges, sources, recherche, mode, actions, recents, indice, enPeu: niveau === 'facile', critiqueRouteur, peutValable: !actu && !sources.length && !recherche && mode !== 'reviser', ...(actu ? { actualite, maxSources: 5 } : {}) }, { rediger, chercher: chercherMasque, ...(verifier ? { verifier } : {}) });
   if (actu) durees.cerveau = Date.now() - t1;
   if (!r) return null;
   if (r.valable) return repondreSurValable(r.valable); // le cerveau a reconnu la question lui-même, sans mot-clé

@@ -1,0 +1,40 @@
+{
+  "seance": 29,
+  "date": "2026-12-31",
+  "sujet": "« Il doit générer x, pas me donner la liste des outils » : livrer la chose demandée, comprendre une longue demande, simuler avec de vrais chiffres",
+  "formations": [
+    {
+      "agent": "leo-web",
+      "de": "dev-moteur",
+      "regles": [
+        "Un ordre de faire (« fais », « génère », « anime ») attend la chose elle-même. Si Léo ne sait pas la faire : une phrase, puis ce qu'il peut donner tout de suite.",
+        "Les outils se nomment seulement quand on les demande.",
+        "Une longue demande contient un sujet et des consignes (âge, somme, questions) : lire les deux, ne pas s'arrêter à un mot comme « vidéo ».",
+        "Une question de Léo (« Quel nom j'écris ? ») n'autorise pas à prendre n'importe quelle réponse : un rappel, un avis ou un moment difficile garde son chemin."
+      ],
+      "piege": "« Je veux poster sur Facebook » contient « poster » : c'est un verbe, pas une affiche.",
+      "exemple": "« fais moi une affiche pour mon restaurant avec un fond rouge » : l'affiche rouge à côté, puis « Quel nom j'écris en grand ? »."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Après chaque question posée par Léo, essayer dix réponses qui parlent d'autre chose.",
+        "Compter les sons d'un film : quatre scènes muettes ne se voient pas sur les images.",
+        "Comparer avec la version principale : une demande qui marchait ne doit pas être captée par la nouveauté."
+      ],
+      "piege": "Un essai qui envoie une phrase pendant que Léo répond encore mesure l'attente, pas Léo.",
+      "exemple": "« fais une vidéo animée sur la photosynthèse » doit rester une explication animée, pas devenir « joins tes photos »."
+    },
+    {
+      "agent": "leo-studio",
+      "de": "dev-interface",
+      "regles": [
+        "Une simulation montre un personnage inventé, ses choix, et des chiffres calculés par le code, jamais par le cerveau.",
+        "Écrire sur chaque image que c'est un calcul et pas un conseil ; dire d'où viennent les années."
+      ],
+      "piege": "Des faits pris au hasard sur le web ne font pas une histoire.",
+      "exemple": "Noé vend 48,9 milliards, garde 16 %, paie l'impôt : il lui reste 5,96 milliards. Le prix n'est pas la fortune."
+    }
+  ]
+}

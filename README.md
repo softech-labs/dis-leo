@@ -152,6 +152,22 @@ L'animation montre la chose elle-même : le virus qui entre, le vaccin et ce qu'
 
 Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`), ou une conversation entière : `node scripts/essai-animation.mjs --sujet=politique --ollama "--demande=fait une explication animé"`. La voix seule : `node scripts/essai-voix.mjs --sorties=mes-sons`.
 
+## Une simulation : une vie, des choix, des chiffres
+
+« Fais une explication animée de l'évolution d'une personne qui devient milliardaire… note qu'il a 25 ans et a vendu son entreprise 48,9 milliards » : Léo lit la longue demande en entier (âge, somme, questions) et propose la vie de **Noé, un personnage inventé** : il crée, il vend, il paie l'impôt, il place, il traverse une crise, il vieillit. Chaque chiffre est calculé sur ton PC, sans internet, avec les vraies années de bourse 1928 à 2025 (tableau de Damodaran, NYU Stern), rejouées 1 500 fois.
+
+Bouge un curseur (prix de vente, part gardée, impôt, répartition…) : le résultat change tout de suite et le film suit. Tu peux aussi demander « simule la vie d'une personne qui épargne 100 euros par mois ». C'est un calcul sur le passé, avec des années américaines, jamais un conseil : c'est écrit sur chaque image.
+
+La boîte de saisie grandit quand tu écris : Entrée envoie, Maj+Entrée va à la ligne.
+
+## « Fais-moi… » : la chose, pas une liste d'outils
+
+- **« Fais une affiche pour mon restaurant avec un fond rouge »**, un logo, une bannière, une carte de visite, « dessine un lion dans la savane » : l'image s'ouvre à côté. Change-la en parlant (« en bleu », « Chez Awa », « adresse : … »), puis **Enregistrer l'image**. Tout est fait sur ton PC, avec les 1 100 dessins libres de Léo.
+- **« Anime cette photo »**, « fais une vidéo de 30 secondes avec mes photos » : joins-les avec le trombone (10 au plus). Mouvement de caméra doux et fondus, l'original n'est pas touché. FFmpeg est nécessaire.
+- **Pas encore** : créer une image réaliste, retoucher une photo, faire bouger les personnes dedans, composer de la musique, la 3D. Léo le dit en une phrase et propose ce qu'il peut donner. La liste des outils vient seulement si tu la demandes.
+
+Avant d'envoyer, Léo se relit : si le cerveau répond par des noms de logiciels à une demande de faire, il refait sa réponse une fois.
+
 ## Léo apprend de ses erreurs
 
 Tu n'as rien à régler. Si Léo répond à côté, dis-le comme à une personne : « c'est pas bon », ou « non, je parle de bourses d'études ». Il recommence tout de suite et s'en souvient. Sous chaque réponse, deux boutons font la même chose : **Bonne réponse** et **Pas bon**.

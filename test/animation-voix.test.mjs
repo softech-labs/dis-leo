@@ -182,6 +182,8 @@ test('parler : un son par scène, la bonne voix, deux programmes au plus, et seu
   assert.equal(r.length, 7); assert.equal(r[3], null); assert.equal(r[2].chemin, r[4].chemin); for (const s of r) if (s) { assert.equal(dirname(s.chemin), SONS); assert.ok(s.duree > 0 && existsSync(s.chemin)); }
   const { autorise } = await import('../src/fichiers.mjs'); assert.ok(autorise(r[0].chemin), 'la page peut le lire');
   n = appels().length; await V.parler(sc); assert.equal(appels().length, n, 'tout est déjà fait');
+  // Une simulation a 16 scènes : les dernières parlent aussi (essai Windows du 31 déc. 2026 : quatre étaient muettes).
+  const seize = await V.parler({ id: ID, scenes: Array.from({ length: 16 }, () => sc.scenes[2]) }); assert.equal(seize.filter(Boolean).length, 16); await V.parler(sc); n = appels().length;
   writeFileSync(join(SONS, 'a-moi.txt'), 'x'); writeFileSync(r[2].chemin, 'abîmé');
   const r2 = await V.parler({ ...sc, scenes: [sc.scenes[0], scene('robot', 'Une autre phrase'), sc.scenes[2]] });
   assert.deepEqual(dits(n).map(x => x[1]).sort(), ['Une autre phrase.', 'À retenir, lent.']); assert.equal(r2[0].chemin, r[0].chemin);

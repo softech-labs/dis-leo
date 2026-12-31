@@ -41,7 +41,7 @@ html[data-theme=sombre]{
 html,body{margin:0;min-height:100%}
 body{font:15.5px/1.55 var(--police);color:var(--encre);background:var(--fond);overflow-x:hidden;-webkit-font-smoothing:antialiased;transition:background .8s,color .8s}
 ::selection{background:var(--vert);color:var(--sur-vert)}
-input{caret-color:var(--vert)}
+input,textarea{caret-color:var(--vert)}
 *{scrollbar-width:thin;scrollbar-color:var(--ligne-forte) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--ligne-forte);border-radius:99px;border:3px solid transparent;background-clip:padding-box}
 button,input{font:inherit;color:inherit}
@@ -232,8 +232,8 @@ html[data-theme=sombre] .panneau{background:var(--fond)}
 .puces button{font-size:13px;border:1px solid var(--ligne-forte);background:var(--surface);color:var(--encre);border-radius:99px;padding:6px 12px;cursor:pointer;transition:background .2s,border-color .2s}
 .puces button:hover{background:var(--vert-pale);border-color:var(--vert)}
 form.ecrire{display:flex;gap:8px;padding:12px 14px 14px;border-top:1px solid var(--ligne)}
-form.ecrire input{flex:1;border:1px solid var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:11px 14px;transition:border-color .2s,box-shadow .2s}
-form.ecrire input:focus{outline:none;border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale)}
+form.ecrire textarea{flex:1;border:1px solid var(--ligne-forte);background:var(--surface2);border-radius:12px;padding:11px 14px;font:inherit;color:inherit;transition:border-color .2s,box-shadow .2s}
+form.ecrire textarea:focus{outline:none;border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale)}
 form.ecrire button{border:0;background:var(--vert);color:var(--sur-vert);border-radius:12px;width:46px;cursor:pointer;display:grid;place-items:center;transition:transform .2s var(--ressort),background .2s}
 form.ecrire button:hover{background:var(--vert2)}
 form.ecrire button svg{width:20px;height:20px}
@@ -1077,13 +1077,19 @@ body.fil-vide .lion-place{visibility:hidden}
 .panneau .msg{font-size:15.5px;line-height:1.6}
 .panneau .msg.lion{position:relative;max-width:100%;padding:6px 0 6px 42px;background:transparent;border:0;border-radius:0}
 .panneau .msg.lion::before{content:"";position:absolute;left:0;top:6px;width:30px;height:30px;border-radius:50%;background:var(--vert-pale) url(/icone.svg) center/24px no-repeat}
-.panneau .msg.moi{max-width:80%;padding:10px 16px;background:var(--vert-pale);color:var(--encre);border-radius:18px;border-bottom-right-radius:6px}
+.panneau .msg.moi{white-space:pre-wrap;max-width:80%;padding:10px 16px;background:var(--vert-pale);color:var(--encre);border-radius:18px;border-bottom-right-radius:6px}
 .panneau .fil>:where(:not(.msg,.msg-pieces,.reprise)){margin-left:42px}
 .panneau .joints{width:min(var(--colonne),calc(100% - 32px));margin:0 auto;padding:0}
 .panneau form.ecrire{width:min(var(--colonne),calc(100% - 32px));margin:6px auto 16px;padding:7px 7px 7px 10px;align-items:center;gap:6px;border:1px solid var(--ligne-forte);border-radius:24px;background:var(--surface);box-shadow:0 1px 2px rgba(20,30,25,.05),0 14px 34px -22px rgba(20,30,25,.4);transition:border-color .2s,box-shadow .2s}
 .panneau form.ecrire:focus-within{border-color:var(--vert);box-shadow:0 0 0 3px var(--vert-pale),0 14px 34px -22px rgba(20,30,25,.4)}
-.panneau form.ecrire input,.panneau form.ecrire input:focus{min-width:0;padding:11px 6px;border:0;background:transparent;box-shadow:none;font-size:16px}
-.panneau form.ecrire button:not(.trombone){width:42px;height:42px;flex:none;border-radius:50%}
+.panneau form.ecrire textarea,.panneau form.ecrire textarea:focus{display:block;box-sizing:border-box;min-width:0;height:42px;max-height:40vh;padding:9px 6px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:16px;line-height:24px;resize:none;overflow-y:hidden;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:var(--ligne-forte) transparent}
+.panneau form.ecrire textarea::placeholder{color:var(--doux);opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Plus d'une ligne (ou petit écran) : le texte prend toute la largeur, les boutons passent dessous. */
+.panneau form.ecrire.ample{flex-wrap:wrap;padding:8px 8px 8px 10px;row-gap:4px}
+.panneau form.ecrire.ample textarea,.panneau form.ecrire.ample textarea:focus{order:-1;flex:1 0 100%;padding:8px 8px 6px;height:38px}
+.panneau form.ecrire.ample button[aria-label="Envoyer"]{margin-left:auto}
+.bienvenue.serre .bv-idees{display:none}
+.panneau form.ecrire>button:not(.trombone){width:42px;height:42px;flex:none;border-radius:50%}
 .panneau form.ecrire .trombone{width:40px;height:40px;flex:none;border:0;border-radius:50%}
 .panneau form.ecrire .bouton-mode{width:auto;padding:0 12px;border:1px solid var(--ligne-forte);border-radius:99px}
 .panneau .tiroir{padding:0 max(0px,calc((100% - 640px) / 2))}
@@ -1583,7 +1589,7 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
     <div class="depot" id="depot">Dépose ici, Léo s’en occupe<small>PDF, Word, Excel, PowerPoint, photo, vidéo… (2 Go max)</small></div>
     <div class="joints" id="joints"></div>
     <div class="docs-ouverts" id="docsOuverts" role="status" hidden></div>
-    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier : PDF, Word, Excel, PowerPoint, photo… (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button type="button" class="trombone micro" id="bMicro" aria-label="Parler à Léo" title="Parler à Léo (micro)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="saisie" placeholder="Demande n’importe quoi à Léo…" aria-label="Message pour Léo" autocomplete="off"><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
+    <form class="ecrire" id="fEcrire"><input type="file" id="fichierJoint" multiple hidden><button type="button" class="trombone" id="bJoindre" aria-label="Joindre un fichier" title="Joindre un fichier : PDF, Word, Excel, PowerPoint, photo… (ou glisse-le ici)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><button type="button" class="trombone micro" id="bMicro" aria-label="Parler à Léo" title="Parler à Léo (micro)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><textarea id="saisie" rows="1" placeholder="Demande n’importe quoi à Léo…" aria-label="Message pour Léo" autocomplete="off"></textarea><button aria-label="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button></form>
   </aside>
 </div>
 
@@ -1644,8 +1650,10 @@ html[data-theme=sombre] .accueil .b21-carte{border:1px solid var(--ligne)}
 <script src="/dossier.js?v=1"></script>
 <script src="/entraineur.js?v=2"></script>
 <script src="/animation-scene.js?v=1"></script>
-<script src="/animation.js?v=4"></script>
-<script src="/animation-page.js?v=4"></script>
+<script src="/simulation.js?v=1"></script>
+<script src="/animation-chiffres.js?v=1"></script>
+<script src="/animation.js?v=5"></script>
+<script src="/animation-page.js?v=5"></script>
 <script>
 const JETON='__JETON__';
 const $=s=>document.querySelector(s);
@@ -2183,7 +2191,7 @@ async function renommerSession(id,actuel){const t=prompt('Nom de la discussion :
   const r=await fetch('/api/sessions/'+id+'/renommer',{method:'POST',headers:{'x-mandat':JETON,'Content-Type':'application/json'},body:JSON.stringify({titre:t})}).then(x=>x.json());
   if(id===SESSION)$('#titreSession').textContent=r.titre;if($('#tiroir').classList.contains('ouvert'))listerSessions()}
 function afficherMessage(m){
-  if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.texte));b.style.animation='none'}}
+  if(m.qui==='moi'){if(m.pieces?.length)bullePieces(m.pieces,true);if(m.texte){const b=bulle('moi',masquer(m.lignes||m.texte));b.style.animation='none'}}
   else{const b=bulle('lion',m.texte);b.style.animation='none';if(typeof rendreMarkdown==='function')rendreMarkdown(m.texte||'',b);if(!(m.dossier&&typeof dossierFinal==='function'&&dossierFinal(fil,b,m.dossier,{anime:false})))poserSources(b,m.sources);if(typeof poserLecture==='function')poserLecture(b,m);if(typeof barreActions==='function'){const ba=barreActions(m.texte||'');fil.append(ba);if(typeof boutonsAvis==='function')boutonsAvis(ba,b);if(!ba.childElementCount)ba.remove()}if(m.carteResume)carteBulleFigee(m.carte,m.carteResume);if(m.fichiers?.length)afficherFichiers(m.fichiers);if(m.artefact)carteArtefact(m.artefact);if(m.animation&&typeof animationDansChat==='function')animationDansChat(fil,b,m.animation.id)}}
 async function ouvrirSession(id){const s=await api('sessions/'+id).catch(()=>null);if(!s||s.erreur){nouvelleSession(false);return}
   SESSION=s.id;garder('leo-session',SESSION);$('#titreSession').textContent=s.titre;reglerMode(s.conversation?.mode);fil.replaceChildren();
@@ -2235,6 +2243,38 @@ $('#fichierJoint').onchange=e=>{joindre([...e.target.files]);e.target.value=''};
   pan.addEventListener('drop',e=>{e.preventDefault();n=0;$('#depot').classList.remove('visible');if(e.dataTransfer.files.length)joindre([...e.dataTransfer.files])});}
 $('#saisie').addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length){e.preventDefault();joindre(f)}});
 $('#fEcrire').onsubmit=e=>{e.preventDefault();envoyer($('#saisie').value)};
+/* ---- La boîte de saisie grandit avec le texte ---- */
+// Entrée envoie, Maj+Entrée fait une nouvelle ligne. Pendant qu'un clavier compose un mot (japonais, accents…), Entrée choisit le mot : rien ne part.
+// Au doigt (téléphone, tablette), il n'y a pas de Maj+Entrée : Entrée fait une nouvelle ligne et la flèche envoie. Ctrl ou Cmd + Entrée envoie partout.
+function toucheEnvoie(e,tactile){if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.shiftKey)return false;return !!(e.ctrlKey||e.metaKey)||!tactile}
+// Texte en pleine largeur (boutons dessous) ? largeur : celle du texte sur une ligne ; place : celle qu'il a entre les boutons.
+// On ne revient à une seule rangée que s'il reste 40 px de marge : au bord, la boîte ne saute pas d'une forme à l'autre à chaque lettre.
+function saisieAmple({texte,largeur,place,avant}){return place<240||texte.includes('\n')||largeur>place-(avant?40:0)}
+const ajusterSaisie=(()=>{const s=$('#saisie'),f=$('#fEcrire'),accueil=$('#bienvenue'),panneau=$('.panneau'),crayon=document.createElement('canvas').getContext('2d');
+  return()=>{if(!f.offsetWidth)return; // autre page ouverte : refait au retour
+    const texte=s.value,cf=getComputedStyle(f),px=v=>parseFloat(v)||0,ecart=px(cf.columnGap);
+    let place=f.clientWidth-px(cf.paddingLeft)-px(cf.paddingRight)-12;for(const b of f.children)if(b!==s&&b.offsetWidth&&getComputedStyle(b).position!=='absolute')place-=b.offsetWidth+ecart;
+    let largeur=1e6;if(texte.length<600){const cs=getComputedStyle(s);crayon.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;largeur=crayon.measureText(texte).width}
+    // La discussion au-dessus rétrécit d'autant : si elle était tout en bas, elle y reste.
+    const haut=fil.scrollTop,enBas=fil.scrollHeight-haut-fil.clientHeight<4,ici=s.scrollTop;
+    f.classList.toggle('ample',saisieAmple({texte,largeur,place,avant:f.classList.contains('ample')}));
+    s.style.height=s.style.overflowY=s.style.maxHeight='';
+    accueil.classList.remove('serre');
+    let max=Math.round((window.visualViewport?.height||innerHeight)*(matchMedia('(max-width:900px)').matches?.3:.4));const h=texte?s.scrollHeight:s.offsetHeight,poser=()=>{s.style.maxHeight=max+'px';s.style.height=Math.min(h,max)+'px'};poser();
+    // Sur l'accueil, tout doit tenir à l'écran : les quatre idées laissent la place à un long texte, puis la boîte s'arrête de grandir.
+    const trop=()=>Math.ceil(f.getBoundingClientRect().bottom+px(cf.marginBottom)-panneau.getBoundingClientRect().bottom);
+    if(trop()>0){accueil.classList.add('serre');const t=trop();if(t>0){max=Math.max(62,Math.min(h,max)-t);poser()}}
+    if(h>max){s.style.overflowY='auto';s.scrollTop=ici}
+    const bas=enBas?fil.scrollHeight:haut;if(Math.abs(fil.scrollTop-Math.min(bas,fil.scrollHeight-fil.clientHeight))>1)fil.scrollTo({top:bas,behavior:'instant'})}})();
+{const s=$('#saisie'),f=$('#fEcrire'),brut=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
+  // Dictée, brouillon remis, « Le dire à Léo », envoi qui vide : tout ce qui écrit $('#saisie').value ajuste aussi la boîte.
+  Object.defineProperty(s,'value',{configurable:true,get(){return brut.get.call(this)},set(v){brut.set.call(this,v);ajusterSaisie();this.scrollTop=this.scrollHeight}});
+  s.addEventListener('input',ajusterSaisie);
+  s.addEventListener('keydown',e=>{if(toucheEnvoie(e,matchMedia('(hover:none) and (pointer:coarse)').matches)){e.preventDefault();if(!e.repeat)f.requestSubmit()}});
+  // La largeur change (panneau ouvert à droite), un fichier est joint, un document s'ouvre : on refait le calcul.
+  let vue='';if(typeof ResizeObserver!=='undefined'){const autour=[$('#joints'),$('#docsOuverts')],o=new ResizeObserver(()=>{const v=[f.offsetWidth,...autour.map(e=>e.offsetHeight)].join();if(v!==vue){vue=v;ajusterSaisie()}});for(const e of[f,...autour])o.observe(e)}
+  addEventListener('resize',ajusterSaisie);document.fonts?.ready.then(ajusterSaisie);ajusterSaisie()}
+/* ---- fin saisie qui grandit ---- */
 // Un lanceur : 1er clic = Léo s'y met et ses cartes s'affichent ; 2e clic = elles se rangent.
 function basculer(b,action){const m=b.dataset.module;
   if(m&&b.getAttribute('aria-pressed')==='true'){masques.add(m);garderMasques();empreinte='';rafraichir();if(m==='pc')$('#fPc').hidden=true;return}
@@ -2436,10 +2476,11 @@ function markdown(src){const l=String(src).replace(/\r/g,'').split('\n');let h='
 let ART=null,ART_V=0;
 async function ouvrirArtefact(id,version,depuisFichiers){const a=await api('artefacts/'+id);if(a.erreur){dire(a.erreur,'desole');return}if(typeof fermerFichiers==='function')fermerFichiers();$('#vFichiers').hidden=!depuisFichiers;ART=a;ART_V=version||a.versions.length;$('#vEnregistrer').hidden=false;$('#vModif').hidden=false;montrerArtefact();}
 function montrerArtefact(){const a=ART,v=a.versions[ART_V-1],z=$('#vCorps');$('#visionneuse').hidden=false;$('#vTitre').textContent=a.titre;
-  $('#vInfo').textContent=(a.type==='html'?'Page HTML':'Document')+' · '+new Date(v.quand).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})+(v.consigne&&ART_V>1?' · « '+v.consigne.slice(0,60)+' »':'');
+  $('#vDemande').placeholder=a.meta?.genre==='visuel'&&a.meta.visuel?.quoi!=='dessin'?'Demande un changement : « en bleu », « adresse : … »':'Demande un changement : « ajoute un tableau des coûts »…';
+  $('#vInfo').textContent=(a.meta?.genre==='visuel'?'Image':a.type==='html'?'Page HTML':'Document')+' · '+new Date(v.quand).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})+(v.consigne&&ART_V>1?' · « '+v.consigne.slice(0,60)+' »':'');
   $('#vNum').textContent=`v${ART_V}/${a.versions.length}`;$('#vPrec').disabled=ART_V<=1;$('#vSuiv').disabled=ART_V>=a.versions.length;
   $('#vEnregistrer').textContent=a.projet?'Enregistrer dans le projet':'Enregistrer';
-  if(a.type==='html'){const f=el('iframe',{sandbox:a.meta?.genre==='dessin'?'allow-scripts allow-popups allow-popups-to-escape-sandbox':'allow-scripts',title:a.titre});f.srcdoc=v.contenu;z.replaceChildren(f);z.style.padding='0'}
+  if(a.type==='html'){const f=el('iframe',{sandbox:a.meta?.genre==='dessin'?'allow-scripts allow-popups allow-popups-to-escape-sandbox':a.meta?.genre==='visuel'?'allow-scripts allow-downloads':'allow-scripts',title:a.titre});f.srcdoc=v.contenu;z.replaceChildren(f);z.style.padding='0'}
   else{z.style.padding='';z.innerHTML=`<article class="md">${markdown(v.contenu)}</article>`}}
 $('#vFermer').onclick=()=>{$('#visionneuse').hidden=true;$('#vFichiers').hidden=true};
 $('#vPrec').onclick=()=>{if(ART_V>1){ART_V--;montrerArtefact()}};$('#vSuiv').onclick=()=>{if(ART_V<ART.versions.length){ART_V++;montrerArtefact()}};
@@ -3663,7 +3704,7 @@ async function supprimerFichier(f,msg){const r=await actionFichier(f,'supprimer'
 function carteArtefact(a){const v=Number(a.versions)||1,id=String(a.id);
   for(const x of fil.querySelectorAll('.carte-art'))if(x.dataset.art===id)x.classList.add('ancienne'); // les cartes d'avant du même fichier pâlissent
   const ouvrir=el('button',{type:'button',class:'ca-ouvrir','aria-label':'Ouvrir '+String(a.titre||'le fichier')},'Ouvrir');
-  const c=el('div',{class:'carte-art'},el('div',{class:'doc','aria-hidden':'true'},a.type==='html'?'HTML':'DOC'),
+  const c=el('div',{class:'carte-art'},el('div',{class:'doc','aria-hidden':'true'},a.apercu==='Image à enregistrer'?'IMG':a.type==='html'?'HTML':'DOC'),
     el('div',{class:'ca-texte'},el('b',{},String(a.titre||'Sans titre'),v>1?el('span',{class:'ca-version',title:'Nouvelle version'},'v'+v):''),el('small',{},String(a.apercu||'Cliquer pour ouvrir'))),ouvrir);
   c.dataset.art=id;c.onclick=()=>ouvrirArtefact(a.id);ouvrir.onclick=e=>{e.stopPropagation?.();ouvrirArtefact(a.id)};fil.appendChild(c);fil.scrollTop=1e9;return c}
 $('#bFichiers').onclick=()=>$('#fichiers').hidden?ouvrirFichiers():fermerFichiers();

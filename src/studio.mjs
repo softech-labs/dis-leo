@@ -112,6 +112,33 @@ export function monterExpress(a, { blancs = true, son = true, vertical = !a.vert
   return t;
 }
 
+// ---------- 3a bis. Des photos mises en mouvement (« anime cette photo », « une vidéo avec mes photos ») ----------
+const orientation = async chemin => { const r = await lancer('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:stream_side_data=rotation:frame_side_data=rotation:frame=width', '-show_frames', '-read_intervals', '%+#1', '-of', 'json', ...entree(chemin)], { timeout: 8000 }); let j; try { j = JSON.parse(r.sortie); } catch { return null; } const s = j.streams?.[0]; if (!s?.width) return null; const tourne = Math.abs(Number([...(s.side_data_list || []), ...(j.frames?.[0]?.side_data_list || [])].find(x => x.rotation != null)?.rotation || 0)) % 180 === 90; return tourne ? [s.height, s.width] : [s.width, s.height]; };
+// Un « % » dans le nom (« 100%.jpg ») n'est pas une suite d'images.
+const entree = chemin => (/%/.test(chemin) && /\.(?:jpe?g|png|webp|bmp)$/i.test(chemin) ? ['-pattern_type', 'none', '-i', chemin] : ['-i', chemin]);
+// Une image entière sur un fond flou d'elle-même (rien n'est coupé), un zoom lent, et un fondu entre deux photos.
+export function planPhotos(n, { secondes = null, vertical = false } = {}) {
+  const [L, H] = vertical ? [1080, 1920] : [1920, 1080], fondu = 0.8, total = Math.min(120, Math.max(n * 2, secondes || (n === 1 ? 8 : n * 4))), chaque = (total + (n - 1) * fondu) / n, im = Math.round(chaque * 30);
+  const f = []; for (let i = 0; i < n; i++) f.push(`[${i}:v]trim=end_frame=1,format=yuv420p,split[a${i}][b${i}];[a${i}]scale=${L}:${H}:force_original_aspect_ratio=increase,crop=${L}:${H},gblur=sigma=30,eq=brightness=-0.06[c${i}];[b${i}]scale=${L}:${H}:force_original_aspect_ratio=decrease[d${i}];[c${i}][d${i}]overlay=(W-w)/2:(H-h)/2,scale=${L * 2}:${H * 2},zoompan=z='${i % 2 ? `1.14-0.14*on/${im}` : `1+0.14*on/${im}`}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${im}:s=${L}x${H}:fps=30,setsar=1,format=yuv420p[v${i}]`);
+  let fin = 'v0'; for (let i = 1; i < n; i++) { f.push(`[${fin}][v${i}]xfade=transition=fade:duration=${fondu}:offset=${(i * (chaque - fondu)).toFixed(3)}[x${i}]`); fin = `x${i}`; }
+  return { filtre: f.join(';'), sortie: `[${fin}]`, total: Math.round(total) };
+}
+export async function filmPhotos(photos, { secondes = null } = {}) {
+  const l = photos.slice(0, 10); if (!(await aFfmpeg())) throw Object.assign(new Error('Il me manque FFmpeg.'), { code: 'FFMPEG_ABSENT' });
+  const tailles = await Promise.all(l.map(p => orientation(p.chemin))); const illisible = l.find((p, i) => !tailles[i]);
+  if (illisible) throw new Error(`Je n’arrive pas à ouvrir « ${illisible.nom} ». Redonne-la-moi en JPG ou en PNG.`);
+  const vertical = tailles.filter(([x, y]) => y > x).length * 2 > l.length, plan = planPhotos(l.length, { secondes, vertical }), sortie = nomLibre(join(dossierStudio(), `${parse(l[0].nom).name} - en mouvement.mp4`));
+  const t = travaux.creer(l.length > 1 ? `Vidéo avec ${l.length} photos` : `« ${l[0].nom} » en mouvement`, { type: 'montage', etapes: ['Je prépare les photos', 'Je fabrique la vidéo'], indice: 0 });
+  (async () => {
+    try {
+      t.indice = 1; travaux.etape(t, 'Je fabrique la vidéo…', 5);
+      await suivreFfmpeg(t, [...l.flatMap(p => entree(p.chemin)), '-filter_complex', plan.filtre, '-map', plan.sortie, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', sortie], plan.total, 5, 99);
+      t.resultat = { chemin: sortie, nom: parse(sortie).base, taille: statSync(sortie).size }; travaux.finir(t, true, `Ta vidéo est prête : ${duree(plan.total)}.`);
+    } catch (e) { travaux.finir(t, false, e.message); }
+  })();
+  return { travail: t, secondes: plan.total };
+}
+
 // ---------- 3b. Montage animé (Remotion) ----------
 export function montageAnime(a, { titre, sousTitre = '', fin = 'Merci d’avoir regardé', couleur = '#2f7d4f', sousTitres = true, blancs = true, vertical = true } = {}) {
   const nom = parse(a.nom).name.replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'montage';
