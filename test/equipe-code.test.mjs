@@ -109,12 +109,13 @@ test('petit programme : écrit de zéro, testé pour de vrai, l’export manquan
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.projet, null); assert.doesNotMatch(m.code.verdict.phrase, /ancien code/); assert.match(C.compteRendu(m), /export \{ double \}/); assert.match(vus[1].o.amorce, /import \{ double \} from '\.\/\S+\.js'/);
 });
 
-test('petit programme raté : un code recopié n’est pas une correction, Léo repart d’une page blanche avec les tests et la cause', async () => {
-  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2; // le double\n}', suivis = [];
-  const viser = async (c, n, o) => { suivis.push([c, o]); return { n: 1, idee: '3 + 2 = 5. Donc : multiplier par 2' }; };
-  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double(3), 6); });"), o => o.amorce + FAUX.replace('le double\n', 'maintenant c’est bon\n'), o => o.amorce + 'export function double(x) {\n  return x * 2; // 6\n}'], { neuf: 'js', viser });
-  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.tours.length, 2); assert.equal(vus.length, 4); assert.deepEqual(suivis[0][1], { suivi: true }); assert.match(suivis[0][0], /suis le code ligne par ligne/);
-  assert.match(vus[3].c, /double\(3\), 6/); assert.match(vus[3].c, /multiplier par 2/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[3].o.chaleur >= 0.5);
+test('petit programme raté : page blanche avec les tests et ce qui rate, puis la cause ; un test illisible est réécrit, et une correction n’enlève pas de tests', async () => {
+  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2;\n}', suivis = [], deux = "double', () => { assert.equal(double(3), 6); });\ntest('zéro', () => { assert.equal(double(0), 0); });";
+  const viser = async (c, n, o) => { suivis.push([c, o]); return { n: 2, idee: 'le test se trompe' }; };
+  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double'3', 6); });"), o => suiteTest(o, deux), o => o.amorce + 'x\n' + FAUX, o => o.amorce + "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('double', () => { assert.ok(true); });", o => o.amorce + 'multiplier\nexport function double(x) {\n  return x * 2;\n}'], { neuf: 'js', viser });
+  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.verdict.total, 2, 'aucun test enlevé'); assert.ok(m.code.fichiers.some(f => f.chemin === 'double.js'), 'le fichier porte le nom de la fonction');
+  assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.match(vus[3].c, /Ce qui rate : test\('double'|Ce qui rate : assert/); assert.match(vus[3].c, /double\(3\), 6/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[3].o.chaleur >= 0.5);
+  assert.equal(suivis.length, 1); assert.deepEqual(suivis[0][1], { suivi: true }); assert.match(suivis[0][0], /suis le code ligne par ligne/); assert.match(vus.at(-1).c, /le test se trompe/);
 });
 
 test('Léo compte à la place du cerveau : longueurs d’exemple, chiffres d’un test, nom et entrées de la fonction', () => {
