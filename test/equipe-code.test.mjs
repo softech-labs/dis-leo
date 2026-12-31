@@ -109,17 +109,22 @@ test('petit programme : écrit de zéro, testé pour de vrai, l’export manquan
   assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.projet, null); assert.doesNotMatch(m.code.verdict.phrase, /ancien code/); assert.match(C.compteRendu(m), /export \{ double \}/); assert.match(vus[1].o.amorce, /import \{ double \} from '\.\/\S+\.js'/);
 });
 
-test('petit programme raté : page blanche avec les tests et ce qui rate, puis la cause ; un test illisible est réécrit, et une correction n’enlève pas de tests', async () => {
-  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2;\n}', suivis = [], deux = "double', () => { assert.equal(double(3), 6); });\ntest('zéro', () => { assert.equal(double(0), 0); });";
-  const viser = async (c, n, o) => { suivis.push([c, o]); return { n: 2, idee: 'le test se trompe' }; };
-  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double'3', 6); });"), o => suiteTest(o, deux), o => o.amorce + 'x\n' + FAUX, o => o.amorce + "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('double', () => { assert.ok(true); });", o => o.amorce + 'multiplier\nexport function double(x) {\n  return x * 2;\n}'], { neuf: 'js', viser });
-  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.verdict.total, 2, 'aucun test enlevé'); assert.ok(m.code.fichiers.some(f => f.chemin === 'double.js'), 'le fichier porte le nom de la fonction');
-  assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.match(vus[3].c, /Ce qui rate : test\('double'|Ce qui rate : assert/); assert.match(vus[3].c, /double\(3\), 6/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[3].o.chaleur >= 0.5);
-  assert.equal(suivis.length, 1); assert.deepEqual(suivis[0][1], { suivi: true }); assert.match(suivis[0][0], /suis le code ligne par ligne/); assert.match(vus.at(-1).c, /le test se trompe/);
+test('petit programme raté : chaque correction repart d’une page blanche, avec les tests et ce qui rate ; un test illisible est réécrit, un test contradictoire retiré', async () => {
+  const FAUX = '/** Le double. */\nexport function double(x) {\n  return x + 2;\n}', deux = "double', () => {\n  assert.equal(double(3), 6);\n});\ntest('zéro', () => {\n  assert.equal(double(0), 0);\n});\ntest('trois encore', () => {\n  assert.equal(double(3), 7);\n});", viser = async () => assert.fail('pas pour un petit programme');
+  const { m, vus } = await jouer(null, 'écris une fonction double(x)', [BLOC(FAUX), o => suiteTest(o, "double', () => { assert.equal(double'3', 6); });"), o => suiteTest(o, deux), o => o.amorce + 'x\n' + FAUX, o => o.amorce + 'multiplier\nexport function double(x) {\n  return x * 2;\n}'], { neuf: 'js', viser });
+  assert.equal(m.code.verdict.etat, 'reussi', JSON.stringify(m)); assert.equal(m.code.verdict.total, 2, 'le test impossible est parti'); assert.ok(m.code.fichiers.some(f => f.chemin === 'double.js'), 'le fichier porte le nom de la fonction');
+  assert.ok(vus[2].o.chaleur > 0, 'le test illisible est redemandé autrement'); assert.match(vus[3].c, /Ce qui rate : assert\.equal\(double\(3\), 6\)/); assert.doesNotMatch(vus[3].c, /x \+ 2/, 'le code raté n’est plus montré'); assert.ok(vus[4].o.chaleur > vus[3].o.chaleur);
+});
+
+test('une correction ne fait pas passer les tests en les enlevant', async () => {
+  const deux = "refuse', () => { assert.throws(() => ajouter([], -1)); });\ntest('garde', () => { assert.deepEqual(ajouter([], 2), [2]); });", viser = async (c, n) => ({ n: c.includes('Les vrais tests ont été lancés') ? n : 1, idee: 'x' }), RIEN = o => o.amorce + PANIER.trim().replace('[...panier, quantite]', 'panier.concat(quantite)');
+  const { m } = await jouer(boutique(), DEMANDE, [RIEN, o => suiteTest(o, deux), ...Array(8).fill(o => o.amorce + "import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('vide', () => { assert.ok(true); });")], { viser });
+  assert.notEqual(m.code?.verdict.etat, 'reussi', JSON.stringify(m.code?.verdict)); assert.ok(!m.code.pret); assert.ok(m.tours.length > 1); assert.equal(m.code.verdict.rates, 1);
 });
 
 test('Léo compte à la place du cerveau : longueurs d’exemple, chiffres d’un test, nom et entrées de la fonction', () => {
   assert.match(C.exemplesComptes('un numéro de 9 chiffres'), /123456789 a exactement 9 chiffres ; 12345678 en a 8, trop court ; 1234567890 en a 10, trop long\.$/); assert.match(C.exemplesComptes('9 chiffres, il commence par 6 ou par 2, et +237 devant aussi'), /612345678 a exactement 9 .* ; 912345678 commence mal ; \+237 612345678 a 9 chiffres après \+237/); assert.match(C.exemplesComptes('un code de 5 lettres'), /abcde a exactement 5 lettres/); assert.equal(C.exemplesComptes('trois idées'), '');
+  assert.match(C.compterPourLui("v('+237612345678')", '9 chiffres, +237 devant'), /a 12 chiffres, 9 sans \+237/);
   assert.match(C.compterPourLui("v('6 123 456 789'); v('+237 612345678'); test('refuse 3', f)"), /^\nCompté par Léo : '6 123 456 789' a 10 chiffres ; '\+237 612345678' a 12 chiffres, 9 sans \+237\.$/); assert.equal(C.compterPourLui("v('Awa')"), '');
   assert.equal(C.lignesRatees('(file:///./a.test.js:2:10)', [['a.test.js', { apres: "test('x', () => {\n  assert.equal(v('+237 6'), true);\n});" }]]), "\nCe qui rate : assert.equal(v('+237 6'), true);");
   assert.equal(C.signature('écris une fonction total(prix, quantite)', 'js'), 'export function total(prix, quantite) {\n  // '); assert.equal(C.signature('fonction python total(x)', 'python'), 'def total(x):\n    # '); assert.equal(C.signature('un script (petit) qui trie', 'js'), '');
