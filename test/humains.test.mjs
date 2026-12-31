@@ -12,7 +12,8 @@ import { BUTS, contient } from '../eval/humains/buts.mjs';
 import { mener, grainesDuJour, resumeHumains } from '../eval/humains/humains.mjs';
 import { lireNuit, construire } from '../eval/nuit/rapport.mjs';
 
-const TMP = mkdtempSync(join(tmpdir(), 'leo-humains-')); process.env.DISLEO_DIR = TMP; process.env.MANDAT_DIR = TMP; process.env.DISLEO_SANS_RESEAU = '1';
+const TMP = mkdtempSync(join(tmpdir(), 'leo-humains-')); process.env.DISLEO_DIR = TMP; process.env.MANDAT_DIR = TMP;
+globalThis.fetch = async () => { throw new Error('Réseau coupé.'); }; // aucun test ne sort
 test.after(() => rmSync(TMP, { recursive: true, force: true }));
 const lire = f => JSON.parse(readFileSync(new URL(`../eval/humains/${f}`, import.meta.url), 'utf8')), VOIX = lire('voix.json'), EXAMEN = lire('voix-examen.json');
 
@@ -95,6 +96,11 @@ test('une phrase envoyée en trois fois est une seule phrase, et un travail avec
   const r = await parler('J’ai fait 4 jours de peinture a 180 dollars', 'pour Moussa Traoré. Il me faut la facture svp'); assert.ok(contient(papier(r), 720)); assert.match(papier(r), /Moussa Traoré/);
 });
 test('un début de phrase ne fait jamais planter Léo', async () => { for (const t of ['NOTE BIEN QUE MON', 'retiens que', 'n’oublie pas', '?', '...', 'souviens-toi : je']) assert.ok((await parler(t)).texte, t); });
+test('une adresse injoignable (IPv6 sans IPv6) est refusée proprement : Léo ne se ferme pas', async () => {
+  const { lookupFixe } = await import('../src/reseau.mjs'), { requeteVersIp } = await import('../src/sources.mjs');
+  let tout_de_suite = true, trop_tot = null; await new Promise(ok => { lookupFixe('2606:4700::1111')('x.cm', { all: true }, () => { trop_tot = tout_de_suite; ok(); }); tout_de_suite = false; }); assert.equal(trop_tot, false);
+  await assert.rejects(requeteVersIp({ url: 'https://exemple.invalid/', ip: '100::1', delaiMs: 1500 })); await new Promise(ok => setTimeout(ok, 50));
+});
 test('l’examen laisse passer les cinq moteurs libres de Léo, à leur adresse exacte, et rien d’autre chez eux', async () => {
   const { decider, MOTEURS_LIBRES } = await import('../src/essai.mjs'), source = readFileSync(new URL('../src/moteurs-libres.mjs', import.meta.url), 'utf8');
   const adresses = [...source.matchAll(/(?:outilMcp|demander)\('(https:\/\/[^']+)'/g)].map(m => m[1]); assert.equal(adresses.length, MOTEURS_LIBRES.size); assert.ok(adresses.length >= 5);

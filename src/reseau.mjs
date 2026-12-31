@@ -106,9 +106,10 @@ export function ipPrivee(ip) {
 
 // Envoie une requête à l'adresse IP déjà vérifiée : le nom n'est pas résolu une 2e fois
 // (sinon un site piégé pourrait répondre « réseau local » au 2e coup). Le certificat est vérifié pour le vrai nom.
+// La réponse part au tour suivant, comme une vraie résolution : donnée tout de suite, une adresse injoignable (IPv6 sur une connexion qui
+// n'en a pas) faisait échouer la connexion avant que quelqu'un écoute, et Léo se fermait.
 export const lookupFixe = ip => (hote, options, rappel) => {
   if (typeof options === 'function') { rappel = options; options = {}; }
   const famille = isIP(ip);
-  if (options?.all) rappel(null, [{ address: ip, family: famille }]);
-  else rappel(null, ip, famille);
+  setImmediate(() => (options?.all ? rappel(null, [{ address: ip, family: famille }]) : rappel(null, ip, famille)));
 };
