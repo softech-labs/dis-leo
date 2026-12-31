@@ -142,3 +142,8 @@ test('un mail : des cases pour le cerveau, l’adresse prise dans sa phrase, et 
   assert.match(Mail.mailSimple('écris un mail à mon propriétaire : la fuite d’eau').corps, /au sujet de la fuite d'eau\./);
   const r = await parler('faut que j’envoie un mail a mon patron : je veux mes congés en août'); assert.match(papier(r), /congés en août/); assert.doesNotMatch(r.texte, /cerveau/);
 });
+
+test('« tu veux que je t’aide à écrire ce mail ? » n’est pas un mail prêt : le juge ne se laisse pas avoir', () => {
+  const b = BUTS.find(x => x.id === 'mail-ecrire'), f = { re: /cong|aout/ }, v = (papier, ...dits) => b.obtenu({ papier, dits }, f) === true;
+  assert.equal(v(null, 'Bonjour ! Tu veux que j’envoie un message à ton patron pour demander tes congés d’août ?'), false); assert.equal(v('Bonjour,\n\nJe veux mes congés en août.', ''), true); assert.equal(v(null, 'Voici : « Bonjour, je souhaite prendre mes congés en août. »'), true);
+});
