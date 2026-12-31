@@ -22,9 +22,11 @@ const net = s => String(s ?? '').replace(/<\|[^|<>]{0,40}\|>|<\/?think>/g, ' ');
 export const invite = messages => `${messages.map(m => `<|im_start|>${m.role === 'system' ? 'system' : m.role === 'assistant' ? 'assistant' : 'user'}\n${net(m.content)}<|im_end|>\n`).join('')}<|im_start|>assistant\n<think>\n\n</think>\n\n`;
 // Le même texte, arrêté juste après le dernier mot : ce que Léo fait lire d'avance (preparer.mjs), et que la vraie demande continuera.
 export const inviteDebut = messages => { const t = invite(messages); return t.slice(0, t.lastIndexOf('<|im_end|>')); };
+// repeat_penalty : du code répète les mêmes noms, c'est normal. Puni pour ces répétitions, le modèle écrivait « valide 612345678' » au lieu de « valideNumero('612345678') »
+// dans quatre tests sur dix, et « clean 1 » au lieu de « cleanNum[1] » (vu le 31 décembre 2026).
 export const generer = (m, messages, format, { stream = false, max = 1200, signal, temperature = 0.3, seed, amorce = '', arret = null } = {}) => fetch(m.url.replace(/\/v1$/, '/api/generate'), {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-  body: JSON.stringify({ model: m.modele, raw: true, stream, ...garderEnTete(m), prompt: invite(messages) + amorce, format, options: { temperature, num_predict: max, ...(amorce ? { stop: ['</think>', '<|im_start|>', ...(arret ? [arret] : [])] } : {}), ...(seed === undefined ? {} : { seed }) } }),
+  body: JSON.stringify({ model: m.modele, raw: true, stream, ...garderEnTete(m), prompt: invite(messages) + amorce, format, options: { temperature, num_predict: max, ...(amorce ? { repeat_penalty: 1, presence_penalty: 0, frequency_penalty: 0, stop: ['</think>', '<|im_start|>', ...(arret ? [arret] : [])] } : {}), ...(seed === undefined ? {} : { seed }) } }),
 });
 
 // Le texte d'un champ « reponse » au fil de l'eau, alors que le JSON n'est pas fini : {"reponse":"Bon<ici>…
