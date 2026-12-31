@@ -16,6 +16,7 @@
     "eval": "node eval/noter.mjs",
     "essai": "node bin/leo.mjs essai",
     "foule": "node eval/foule/foule.mjs",
+    "humains": "node eval/humains/humains.mjs",
     "gardes": "node eval/gardes/gardes.mjs",
     "brancher": "node eval/brancher/brancher.mjs",
     "pareil": "node eval/pareil/pareil.mjs",
