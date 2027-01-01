@@ -11,8 +11,9 @@ import { typeDeQuestion } from './actualite.mjs';
 import * as Etudes from './etudes.mjs';
 import { quelleArnaque } from './arnaque.mjs';
 import { reponseCalcul } from './calcul.mjs';
+import { veutSante, veutPoint, faireLePoint } from './parle.mjs';
 
-const DUREE_MS = 30 * 60e3, sansSignes = t => plat(t).replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const SANTE = 'Vérifier la santé de mon ordinateur', DUREE_MS = 30 * 60e3, sansSignes = t => plat(t).replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const HESITE = /^(?:Je veux être sûr de bien t’aider|Je me suis embrouillé|D’accord, je me suis trompé|Hors ligne : le module|Vas-y, je t’écoute|Ça fait .{1,40}\. Tu veux la facture|Que veux-tu que je retienne)/;
 
 // ---------- Un rappel : l'heure qui manquait, ou celle qui change ----------
@@ -65,7 +66,7 @@ const GARDE = /(?:r[eé]?t[ie]{0,2}n{1,2}s|garde[sz]?(?: bien)? (?:[çc]a )?en (
 const PERSO = /^(?:mon|ma|mes|je|j[’']|notre|nos|on|nous|chui|g )(?![\p{L}])/iu;
 /** « garde en tête que mon fils s'appelle Kevin » → « mon fils s'appelle Kevin ». Seulement ce qui parle de toi ; null sinon. */
 export function infoAGarder(t) {
-  const s = String(t).replace(/\p{Extended_Pictographic}/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^((?:\S+ ){0,2}?)(\p{L}{4,9})(?= (?:[çc]a|bien|que|ke|une info|en t[êe]te)(?![\p{L}])| ?:)/iu, (x, a, w) => (distance(plat(w), 'retiens') < 3 && plat(w)[0] === 'r' ? `${a}retiens` : /^g[a-z]{3,4}$/.test(plat(w)) && distance(plat(w), 'garde') < 3 ? `${a}garde` : x)), m = GARDE_CA.exec(s) || GARDE.exec(s), x = m?.[1].replace(/^chui(?![\p{L}])/iu, 'je suis').replace(/(?:[\s,?!.…🙏😅😂]+|\s+(?:pardon|hein|deh|d[êe]h|ooh|rek|ts[ée]|non|stp|svp|voil[àa] quoi|quoi|ou bien|une fois|mon fr[èe]re|mon vieux|khoya|inchallah|du coup|l[àa] l[àa]|l[àa] m[êe]me|l[àa]))+$/iu, '').trim();
+  const s = String(t).replace(/\p{Extended_Pictographic}/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^((?:\S+ ){0,2}?)(\p{L}{4,9})(?= (?:[çc]a|bien|que|ke|une info|en t[êe]te)(?![\p{L}])| ?:)/iu, (x, a, w) => (distance(plat(w), 'retiens') < 3 && plat(w)[0] === 'r' ? `${a}retiens` : /^g[a-z]{3,4}$/.test(plat(w)) && distance(plat(w), 'garde') < 3 ? `${a}garde` : x)), m = GARDE_CA.exec(s) || GARDE.exec(s), x = m?.[1].replace(/^chui(?![\p{L}])/iu, 'je suis').replace(/(?:[\s,?!.…🙏😅😂]+|\s+(?:pardon|hein|deh|d[êe]h|ooh|rek|ts[ée]|non|stp|svp|s['’ ]?il (?:te|vous) pla[iî]t|merci(?: d['’ ]?avance| beaucoup)?|voil[àa] quoi|quoi|ou bien|une fois|mon fr[èe]re|mon vieux|khoya|inchallah|du coup|l[àa] l[àa]|l[àa] m[êe]me|l[àa]))+$/iu, '').trim();
   return x && PERSO.test(x) && x.split(/\s+/).length > 2 && !/(?<![\p{L}])(?:pr[ée]f[èe]re|veux|voudrais|aimerais)(?![\p{L}])/iu.test(x) ? x : null;
 }
 const OUTILS = new Set("comment quoi quel quelle quels quelles quand combien qui que est ce c'est ou deja mon ma mes je suis le la les un une de du des d l a au aux en dans tu te rappelles sais souviens s'appelle appelle il elle et stp svp ca ses c koi kel moi euh ai j'ai ma mais dis leo passe fait ville pays jour date nom avec pour y me svp".split(' '));
@@ -116,13 +117,16 @@ export async function suivre({ texte, id, S, M, relancer, ecrire = async () => n
   const conv = S.conversation(id), r = await rappel(t, conv.rappel, { S, id, relancer }); if (r) return r;
   const calcul = reponseCalcul(t); if (calcul) return calcul;
   const v = await revenir(t, { S, id }) || await passer(t, { S, id }); if (v) return v;
+  if (veutPoint(t)) return faireLePoint({ id, S, relancer });
+  if (veutSante(t) && plat(t) !== plat(SANTE)) return relancer(SANTE); // la phrase exacte passe tout droit
   const info = infoAGarder(t), Ra = await import('./modules/rappels.mjs');
   if (info && !Ra.estRappel(t)) { const refus = (await import('./entraineur/buts.mjs')).BUTS.retenir.retenir(`retiens que ${info}`)?.refus; if (refus) return { texte: refus, humeur: 'explique' }; const l = M.ajouterLecon(info, { source: 'toi' }); return { texte: `C’est noté : « ${l.texte} ». Redemande-le-moi quand tu veux.\nPour voir ce que je garde, ou l’enlever : « montre tes leçons ».`, humeur: 'joie' }; }
   if (!Ra.estRappel(t) || jours(t) !== t) { const x = rappelParle(t); if (x && x !== t && Ra.estRappel(x)) return relancer(x); }
   // « Il me faut un devis », dit sans « fais-moi » ni ordre : avant les règles qui voient « peinture » ou « cours » et proposent des outils.
   // « J'ai fait 4 jours de peinture à 180 $ » : un travail et son prix, sans dire ce qu'il en veut. Léo compte et propose la facture.
   { const l = FAIT.test(aPlat(t)) && t.length < 160 && !papierDArgent(t) ? lireLignes(t).filter(x => x.quoi !== '[travail ou produit]') : []; if (l.length) { const n = l.reduce((a, x) => a + x.qte * x.prix, 0); return { texte: `Ça fait ${argent(n, l[0].devise)}. Tu veux la facture ? Dis-moi pour qui.`, choix: ['Fais-moi la facture'], humeur: 'question' }; } }
-  { const bouts = t.split(/(?<=[.!?…])\s+|\n+/u), dit = [t, ...bouts.slice(1).map((_, i) => bouts.slice(i + 1).join(' '))].find(x => papierDArgent(x) || abonnementAArreter(x) !== null); if (dit && !(['devis', 'facture'].includes(papierDArgent(dit)) && !lireLignes(dit).length && await prixAvant(S, id))) { const r2 = await ecrire(dit); if (r2) return r2; } }
+  { const bouts = t.split(/(?<=[.!?…])\s+|\n+/u), dit = [t, ...bouts.slice(1).map((_, i) => bouts.slice(i + 1).join(' '))].find(x => papierDArgent(x) || abonnementAArreter(x) !== null && !papierQuestionne(x)); // « c'est quand la fin de mon contrat ? » : il veut le lire, pas l'arrêter
+     if (dit && !(['devis', 'facture'].includes(papierDArgent(dit)) && !lireLignes(dit).length && await prixAvant(S, id))) { const r2 = await ecrire(dit); if (r2) return r2; } }
   // Des bourses, demandées avec ou sans le mot, puis « en Belgique », « j'ai le bac » : une vraie recherche, jamais la mémoire d'un cerveau.
   const corrige = /^(?:\S+ )?je (?:voulais|parlais|veux dire)/.test(plat(t)) || (() => { try { return /je me suis trompé/.test(S.lireSession(id).messages.at(-1)?.texte || ''); } catch { return false; } })(); // sa correction : l'entraîneur la garde
   if (!corrige) { const c = conv.etudes, suite = c && Date.now() - c.le < DUREE_MS ? Etudes.precise(t) : null, neuf = Etudes.veutEtudier(t), deja = neuf && typeDeQuestion(t) === 'valable' && /(?<![a-z])(?:ouvert|encore|limite|moment)/.test(plat(t)) && !/(?<![a-z])(?:mon|ma|mes|il|elle) (?!y a)/.test(plat(t)), d = suite || neuf ? { ...(c && Date.now() - c.le < DUREE_MS ? { pays: c.pays, niveau: c.niveau, domaine: c.domaine } : {}), ...suite, ...neuf } : null, q = d && Etudes.question(d);

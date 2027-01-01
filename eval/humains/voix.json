@@ -210,6 +210,49 @@
       "aide moi a dire a {qui} que {motif2}",
       "faut que j'envoie un mail a {qui} : {motif2}",
       "ecris un truc poli pour {qui}, {motif2}"
+    ],
+    "papier-lu": [
+      "{question}",
+      "bonjour, {question} stp",
+      "{question} ?? je trouve pas",
+      "dis moi {question}",
+      "Bonsoir. {question} ? Merci d'avance",
+      "stp {question} j'ai la flemme d'ouvrir",
+      "{question} déjà",
+      "hé {question}",
+      "je voudrais savoir {question}",
+      "salut ! {question} stp",
+      "ma fille me demande : {question}",
+      "{question} merci"
+    ],
+    "ordi-va": [
+      "vérifie si mon ordinateur va bien",
+      "il va bien mon pc ou pas",
+      "mon ordi il tient le coup ?",
+      "Bonjour, pourriez-vous vérifier l'état de mon ordinateur s'il vous plaît",
+      "check mon pc vite fait",
+      "tout roule sur mon ordi ?",
+      "mon ordinateur est en bonne santé tu crois",
+      "Mon ordi est-il en bonne santé en ce moment ?",
+      "Il va bien mon ordinateur ou je m'inquiète ?",
+      "Tout va bien pour mon système informatique ?",
+      "mon système te semble stable aujourd'hui",
+      "y a un truc qui cloche avec mon système"
+    ],
+    "point": [
+      "on en est où",
+      "où est-ce qu'on en est",
+      "bon on en était où déjà",
+      "Bonjour, où en sommes-nous ?",
+      "on s'était arrêtés où",
+      "ça avance ?",
+      "c'est quoi la suite maintenant",
+      "on en était où avant que j'arrête hier",
+      "on s'était arrêté sur quoi exactement",
+      "Rappelle-moi où on en est dans ce travail.",
+      "on en est où avec la liste de tâches",
+      "On a fini ou il reste des choses à faire ?",
+      "c'est quoi la prochaine étape pour nous"
     ]
   },
   "reagir": {

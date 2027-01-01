@@ -15,6 +15,7 @@ import { veutPlusSimple } from '../reflexion.mjs';
 import { estCommandeSure } from '../routeur.mjs';
 import { estActualite } from '../actualite.mjs';
 import { REESSAYER } from '../cerveau-pc.mjs';
+import { papierQuestionne } from '../parle.mjs';
 
 const DUREE = 24 * 3600e3; // un document reste « ouvert » une journée dans sa discussion
 const RESUME = 'Résume ce document', SUITE = 'Lis la suite du document', FERMER = 'Ferme le document', ENCORE = new RegExp(`^${REESSAYER}[.!]*$`, 'i');
@@ -65,6 +66,9 @@ const COMMENT = /^\s*(?:comment|c.est quoi (?:un|une|des)|qu.est[- ]ce qu.un|pou
 const DEMANDE_LECTURE = new RegExp(`^\\s*${POLI}(?:${VERBE}|${UN_RESUME}|compare[rz]?\\s|traduis\\s)|(?:que dit|que disent|contient|parle|regarde|dans|selon|d.apr[èe]s)\\s`, 'iu');
 export function fichierDemande(message) {
   const t = String(message || '').normalize('NFC').slice(0, 1500).replace(/\s+/g, ' ').trim();
+  // « Quel est le montant sur ma facture ? » : sans « lis » ni « résume » (parle.mjs). Un nom de fichier écrit en entier passe d'abord.
+  const p = !/https?:\/\/|\.(?:pdf|docx?|xlsx?|csv|jpe?g|png|txt)\b/i.test(t) && !LIRE.test(t) && papierQuestionne(t);
+  if (p) return { nom: p.nom, question: t, sur: p.sien, papier: true, ...(/\s/.test(p.nom) ? {} : { court: true }) };
   if (/https?:\/\//i.test(t) || COMMENT.test(t) || (PAS_LIRE.test(t) && !AVEC_FICHIER.test(t))) return null;
   const tous = [...t.matchAll(new RegExp(NOM_FICHIER.source, 'giu'))].filter(m => !/(?:^|\s)\.\w+$/.test(m[1] || m[2] || m[3] || m[4]));
   if (tous.length && !/^\s*(?:[:,]|$)/.test(tous[0].index ? 'x' : t.slice(tous[0][0].length)) && !DEMANDE_LECTURE.test(t.slice(0, tous[0].index + tous[0][0].length)) && !AVEC_FICHIER.test(t) && !/\?\s*$/.test(t)) return null;
@@ -159,10 +163,11 @@ export async function traiter(message, { jointes = [], id, S, sansCartes = false
     if (new RegExp(`^${RESUME}[.!]*$`, 'i').test(t)) return lancer({ refs: e.refs, question: RESUME, id, S, deps });
     // « résume mon tableau de ventes » alors qu'un autre document est ouvert : Léo cherche d'abord ce fichier-là.
     const nomme = fichierDemande(t);
-    if (nomme?.sur && !nomme.sansNom && !nomme.ext && !nomme.chemin && !estLui(nomme.nom, e)) { const r = await lireDuPc(nomme, { id, S, deps, doux: true }); if (r) return r; }
+    if (nomme?.sur && !nomme.court && !nomme.sansNom && !nomme.ext && !nomme.chemin && !estLui(nomme.nom, e)) { const r = await lireDuPc(nomme, { id, S, deps, doux: true }); if (r) return r; }
     if (await parleDuDocument(t, e, dernier, S.conversation(id).mode)) return lancer({ refs: e.refs, question: t, avant: e.question || '', id, S, deps });
   }
   const f = fichierDemande(t) || (force ? { nom: t, question: t, sur: true } : null);
+  if (f?.papier && !force && id && dernierLion(S, id)?.artefact) return null; // « c'est combien ma facture ? » juste après celle que Léo vient d'écrire
   if (f?.sansNom) return f.sur && !e ? { texte: 'Quel document ? Joins-le avec le trombone, ou donne-moi son nom.', humeur: 'question' } : null;
   return f ? lireDuPc(f, { id, S, deps, force }) : null;
 }
@@ -221,6 +226,9 @@ async function lireDuPc(f, { id, S, deps, force = false, doux = false }) {
   etape('fichier', l.length ? `J’ai trouvé ${l.length > 1 ? `${l.length} fichiers` : `« ${l[0].nom} »`}` : 'Pas trouvé', 'fait');
   if (!l.length) { if (!f.sur || doux) return null; return { texte: force ? 'De quel fichier parles-tu ? Donne-moi son nom, ou joins-le ici avec le trombone.' : `Je ne trouve pas « ${f.nom} » dans tes Téléchargements, Documents, Bureau et Images. Vérifie le nom, ou joins-le ici avec le trombone : je le lirai.`, humeur: 'question' }; }
   const question = f.question.trim();
+  // « Ma facture d'électricité », et seulement « facture-eau.pdf » sur le PC : Léo montre ce qu'il a, il ne lit pas un autre papier à la place.
+  const nu = x => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), precis = f.papier ? nu(f.nom).split(/[^a-z0-9]+/).filter(x => x.length > 2).slice(1) : [];
+  if (precis.length && !l.some(x => precis.some(m => nu(x.chemin).includes(m.slice(0, 5))))) return { texte: `Je ne trouve pas « ${f.nom} » sur ton PC. J’ai seulement ${l.length > 1 ? 'ces fichiers' : 'ce fichier'} qui y ${l.length > 1 ? 'ressemblent' : 'ressemble'}. C’est lui ? Sinon, joins le bon avec le trombone.`.replace('C’est lui', l.length > 1 ? 'C’est l’un d’eux' : 'C’est lui'), formulaire: { question: 'Je lis lequel ?', choix: l.map(x => ({ label: `${x.nom} (${joliLieu(x.chemin)})`, valeur: `lis le document « ${x.chemin} » : ${question}` })), autre: 'Ou donne-moi le nom du fichier…' }, humeur: 'question' };
   if (l.length > 1) return { texte: `J’ai trouvé ${l.length} fichiers qui ressemblent à « ${f.nom} ». Lequel je lis ?`, formulaire: { question: 'Quel fichier ?', choix: l.map(x => ({ label: `${x.nom} (${joliLieu(x.chemin)}${x.modifie ? ', ' + new Date(x.modifie).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : ''})`, valeur: `lis le document « ${x.chemin} » : ${question}` })) }, humeur: 'question' };
   const r = await lancer({ refs: [{ chemin: l[0].chemin, nom: l[0].nom }], question, id, S, deps });
   return { ...r, texte: `J’ai pris « ${l[0].nom} » (${joliLieu(l[0].chemin)}).\n\n${r.texte}` };

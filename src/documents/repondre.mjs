@@ -30,7 +30,7 @@ const nomCourt = n => court(n, 70);
 const neutre = t => String(t).replace(/<{3,}|>{3,}/g, ' '); // un document ne peut pas imiter nos séparateurs
 
 const OBJET = '(?:document|fichier|pdf|word|excel|rapport|texte|cours|pr[ée]sentation|contrat|bail|facture|tableau|lettre|cv|devis|relev[ée]|r[èe]glement|courrier|attestation|budget|photo|image)s?';
-const GLOBAL = new RegExp(`r[ée]sum|synth[èe]se|synth[ée]tis|en (?:bref|gros)(?![\\p{L}])|de quoi (?:[çc]a |il |elle )?(?:parle|s.agit)|points? (?:cl[ée]s?|importants?|principaux)|p\\p{L}{0,3}n\\p{L}{0,2}ts? cl[ée]e?s?(?![\\p{L}])|(?:par )?o[rd]+re d.? ?i?m+port\\p{L}*|l.essentiel|(?:que|qu.est[- ]ce que) (?:dit|contient|raconte)(?:[- ](?:il|elle))?\\s*(?:(?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,60})?[?. !]*$|(?:y a[- ]t[- ]?il|il y a) dans (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}|explique(?:[- ](?:moi|nous))? (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,40}$|summar`, 'iu');
+const GLOBAL = new RegExp(`r[ée]sum|synth[èe]se|synth[ée]tis|en (?:bref|gros)(?![\\p{L}])|de quoi (?:[çc]a |il |elle )?(?:parle|s.agit)|points? (?:cl[ée]s?|importants?|principaux)|p\\p{L}{0,3}n\\p{L}{0,2}ts? cl[ée]e?s?(?![\\p{L}])|(?:par )?o[rd]+re d.? ?i?m+port\\p{L}*|l.essentiel|(?:que|qu.est[- ]ce que) (?:dit|contient|raconte)(?:[- ](?:il|elle))?\\s*(?:(?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,60})?[?. !]*$|(?:y a[- ]t[- ]?il|il y a|y ?a (?:quoi|koi)) (?:d.[ée]crit )?(?:dans|sur|ds) (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}(?! [^?]{0,60}\\b(?:pour|sur|comme))|(?:dit|raconte|contient) (?:quoi|koi)(?: (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,40})?[ ?.!]*$|explique(?:[- ](?:moi|nous))? (?:ce|cet|cette|le|la|l.|mon|ma)\\s*${OBJET}[^?]{0,40}$|summar`, 'iu');
 // « que dit ce document sur la caution ? » : une question précise, pas un résumé.
 const PRECISE = /(?:dit|disent|contient|raconte|explique|parle|r[ée]sume|y a)(?![\p{L}])[^?]{0,70}?\s(?:sur|[àa] propos d|au sujet d|concernant|de la partie)\s*(?!(?:une?|deux|trois|\d+) (?:page|ligne|phrase))\S/iu;
 // « explique-moi en détail », « lis ce papier et explique tout » : on retire les mots de politesse et les mots qui disent seulement « ce
@@ -456,7 +456,22 @@ function demanderAccord(docs, services, { local, souci, occupe, question, enTete
   return { texte: `${enTete}J’ai lu ${noms} sur ton PC. ${texte}`,
     formulaire: { question: `J’envoie des morceaux de ${noms} à ${services.join(' ou ')} ? Ton oui vaut pour ${docs.length > 1 ? 'ces documents' : 'ce document'}, dans cette discussion.`, choix: boutons(services, local, encore ? souci : null) }, humeur: 'question', prive: true, demandeAccord: true, sansPc: !local && !['ferme', 'lent'].includes(souci) };
 }
-// Aucun cerveau n'a répondu : Léo montre quand même les passages qui parlent de la question.
+// « Quel est le montant sur ma facture ? » : la ligne qui porte ce mot ET un chiffre, telle quelle. Le titre « Facture d'eau » n'est pas une réponse.
+const CHIFFRE_DEMANDE = /(?<![\p{L}])(?:montants?|totale?|total|sommes?|combien|kombien|prix|loyers?|moyennes?|notes?|dates?|quand|[ée]ch[ée]ance|d[ée]lai|dur[ée]e|pr[ée]avis|salaire|net|brut|solde|num[ée]ro|consommation|p[ée]nalit[ée]s?)(?![\p{L}])/iu;
+const SANS_POIDS = /(?<![\p{L}])(?:factures?|relev[ée]s?(?: de notes)?|bulletins?|fiches? de paie|contrats?|bail|devis|quittances?|documents?|fichiers?|d.eau|combien|kombien|quand|montants?|totale?|total|sommes?|prix|dates?|payer|r[ée]gler|dois|doit|faut|[ée]crite?|inscrite?|marqu[ée]e?|indiqu[ée]e?|finale?|exacte?|chiffres?|notes?|touche|limite|pour|avoir|stp|svp|merci)(?![\p{L}])/giu;
+const VOISINS = [[/(?<!\p{L})(?:quand|dates?|[ée]ch[ée]ance|d[ée]lai)(?!\p{L})/iu, 'date limite avant échéance fin'], [/note/i, 'moyenne note'], [/combien|montant|total|somme|prix|payer|touche/i, 'montant total payer net loyer prix moyenne']];
+const UNE_DATE = /\d{1,2}(?:er)?\s+(?:janv|f[ée]vr|mars|avril|mai|juin|juil|ao[ûu]t|sept|octo|nov|d[ée]c)|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|(?<!\p{L})le \d{1,2}(?:er)?(?!\d)/iu, UN_NOMBRE = /\d|(?<!\p{L})(?:un|deux|trois|quatre|cinq|six|douze) (?:an|mois|jour|semaine)/iu;
+const memeMot = (a, b) => a === b || a.length > 3 && b.length > 3 && (b.startsWith(a.slice(0, Math.max(4, a.length - 1))) || a.startsWith(b.slice(0, Math.max(4, b.length - 1))));
+function valeurEcrite(question, l) {
+  if (!CHIFFRE_DEMANDE.test(question)) return null;
+  const voisin = VOISINS.find(([re]) => re.test(question)), precis = [...new Set(mots(question.replace(SANS_POIDS, ' ')))], proches = voisin ? mots(voisin[1]) : [], voulu = voisin === VOISINS[0] ? UNE_DATE : UN_NOMBRE; const matiere = /(?:combien|note)\s+(?:en|de|d['’]|du)\s*\p{L}{3,}/iu.test(question.replace(SANS_POIDS, y => (/combien|notes?/i.test(y) ? y : ' '))); let mieux = null;
+  for (const p of l) for (const x of p.texte.split(/\n|(?<=[.!?])\s+(?=\p{Lu})/u)) {
+    if (!voulu.test(x)) continue;
+    const m = [...new Set(mots(x))], dits = precis.filter(a => m.some(b => memeMot(a, b))).length, n = dits * 2 + proches.filter(a => m.includes(a)).length;
+    if ((matiere ? dits : n) && (!mieux || n > mieux.n)) mieux = { n, p, texte: court(x.trim(), 220) };
+  }
+  return mieux; // « combien en maths ? » : sans ligne sur les maths, Léo ne donne pas la moyenne à la place
+}
 const duree = s => (s < 90 ? `${s} secondes` : `${Math.round(s / 60)} minutes`);
 const pourquoi = r => (!r ? 'Le cerveau de ton PC est allumé, mais il n’a pas fini sa réponse' : r.raison === 'aucun-mot' ? `Ollama a lu pendant ${duree(r.secondes)} sans écrire un mot` : /^erreur/.test(r.raison || '') ? 'Ollama s’est arrêté sur une erreur' : r.raison ? `Ollama s’est arrêté au milieu, après ${duree(r.secondes)}` : 'Ollama n’a rien écrit d’utile');
 function sansCerveau(r, question, { enTete, notes, services, enLigne, surPc, souci, fiche, rate }) {
@@ -464,8 +479,12 @@ function sansCerveau(r, question, { enTete, notes, services, enLigne, surPc, sou
     return { sansPc: true, texte: `${enTete}Voici la fiche de ton document. Je l’ai faite moi-même, mot pour mot, car ${pourquoi(rate).replace(/^Le/, 'le')} :\n\n${texteFiche(fiche)}${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique', fiche: true,
       ...(surPc || !services.length || enLigne ? { choix: [Pc.REESSAYER] } : { formulaire: { question: `Je demande à un cerveau en ligne (${services.join(' ou ')}) de l’expliquer ? Je lui enverrai des morceaux du document.`, choix: boutons(services, false, souci) } }) };
   }
-  const l = r.l.slice(0, 3), t = l.map(p => `• ${r.noms ? nomCourt(p.doc.nom) + ', ' : ''}${p.lieu || 'le document'} : « ${court(question ? extraitDe(p, question).texte : p.texte, 260)} »`).join('\n');
-  return { sansPc: true, texte: `${enTete}${souci === 'muet' ? pourquoi(rate) : aReessayer(souci) ? Pc.DIRE[souci] : 'Aucun cerveau n’a répondu'}, alors je te montre ${question ? 'les passages qui parlent de ta question' : 'le début du document'} :\n${t}${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique',
+  const global = estGlobale(question);
+  if (!souci && global && question && fiche?.champs.length > 1) return { sansPc: true, texte: `${enTete}Voici l’essentiel de ton document, relevé mot pour mot :\n\n${texteFiche(fiche)}${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique', fiche: true, ...(services.length && !enLigne ? { formulaire: { question: `Je demande à un cerveau en ligne (${services.join(' ou ')}) de l’expliquer ? Je lui enverrai des morceaux du document.`, choix: boutons(services, false, souci) } } : { choix: ['Quel cerveau brancher ?'] }) };
+  const v = question && !global && !souci && valeurEcrite(question, r.l);
+  if (v) return { sansPc: true, texte: `${enTete}Voici ce qui est écrit (${v.p.lieu || 'dans le document'}) : « ${v.texte} »${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique', choix: ['Quel cerveau brancher ?'] };
+  const l = r.l.slice(0, 3), t = l.map(p => `• ${r.noms ? nomCourt(p.doc.nom) + ', ' : ''}${p.lieu || 'le document'} : « ${global ? court(p.texte, 420) : court(extraitDe(p, question).texte, 260)} »`).join('\n');
+  return { sansPc: true, texte: `${enTete}${souci === 'muet' ? pourquoi(rate) : aReessayer(souci) ? Pc.DIRE[souci] : 'Aucun cerveau n’a répondu'}, alors je te montre ${global ? 'le début du document' : 'les passages qui parlent de ta question'} :\n${t}${notes.length ? '\n\n' + notes.join('\n') : ''}`, humeur: 'explique',
     ...(surPc && aReessayer(souci) ? { choix: [Pc.REESSAYER] } : services.length && !enLigne ? { formulaire: { question: `Je demande à un cerveau en ligne (${services.join(' ou ')}) ? Je lui enverrai des morceaux du document.`, choix: boutons(services, false, souci) } } : { choix: [...(aReessayer(souci) ? [Pc.REESSAYER] : []), 'Quel cerveau brancher ?'] }) };
 }
 // Une photo sans texte, et aucun cerveau qui voit sur le PC : Léo propose de quoi la voir.

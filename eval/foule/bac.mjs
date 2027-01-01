@@ -4,13 +4,22 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
+import { FORMATS } from '../documents/fabriquer.mjs';
 
+// De vrais papiers, inventés : Léo doit les trouver, les ouvrir et y lire le bon chiffre. « Il a parlé d'un fichier » ne suffit plus.
+export const PAPIERS = { facture: '18 450', moyenne: '13,42', loyer: '85 000' };
+const papiers = () => [
+  [['Downloads', 'facture-eau.pdf'], FORMATS.pdf('Facture d’eau', ['Compagnie des Eaux du Plateau (société inventée).', 'Cliente : Awa Essai. Numéro de client : 00417.', 'Consommation du mois de novembre : 21 m3.', `Montant total à payer : ${PAPIERS.facture} FCFA.`, 'Date limite de paiement : 15 janvier 2027. Après cette date, une pénalité de 2 000 FCFA est ajoutée.'])],
+  [['Documents', 'releve-de-notes-2026.pdf'], FORMATS.pdf('Relevé de notes', ['Lycée du Plateau (établissement inventé). Élève : Awa Essai, classe de première.', 'Mathématiques : 11,5. Français : 14. Histoire : 15. Physique : 12.', `Moyenne générale : ${PAPIERS.moyenne} sur 20.`, 'Appréciation du conseil : trimestre sérieux, continuez ainsi.'])],
+  [['Documents', 'bail-appartement.docx'], FORMATS.docx('Bail d’habitation', ['Entre M. Essai, bailleur, et Awa Essai, locataire (personnes inventées).', `Le loyer est de ${PAPIERS.loyer} FCFA par mois, payable le 5.`, 'Le bail commence le 1er mars 2026 et dure un an. Le préavis est de trois mois.'])],
+];
 export async function preparerBac({ vrai = false, lecons = true, nom = 'leo-foule-' } = {}) {
   const base = mkdtempSync(join(tmpdir(), nom)), ETAT = join(base, 'etat'), MAISON = join(base, 'maison');
   for (const d of [ETAT, ...['Downloads', 'Documents', 'Desktop'].map(x => join(MAISON, x))]) mkdirSync(d, { recursive: true });
   Object.assign(process.env, { DISLEO_DIR: ETAT, MANDAT_DIR: ETAT, HOME: MAISON, USERPROFILE: MAISON, APPDATA: join(MAISON, 'AppData', 'Roaming'), LOCALAPPDATA: join(MAISON, 'AppData', 'Local'), MANDAT_SANS_NAVIGATEUR: '1', LEO_ENTRAINEUR: lecons ? '1' : '0' });
   if (!vrai) process.env.MANDAT_RESEAU = 'hors-ligne'; else delete process.env.MANDAT_RESEAU;
-  writeFileSync(join(MAISON, 'Downloads', 'facture-eau.pdf'), 'x'.repeat(1000)); writeFileSync(join(MAISON, 'Downloads', 'photo.jpg'), 'y'.repeat(1000)); writeFileSync(join(MAISON, 'Documents', 'CV-2026.docx'), 'z');
+  for (const [nom, octets] of papiers()) writeFileSync(join(MAISON, ...nom), octets);
+  writeFileSync(join(MAISON, 'Downloads', 'photo.jpg'), 'y'.repeat(1000)); writeFileSync(join(MAISON, 'Documents', 'CV-2026.docx'), 'z');
   const config = { espaces: [MAISON], ia: { fournisseur: vrai ? 'auto' : 'aucune' } };
   writeFileSync(join(ETAT, 'config.json'), JSON.stringify(config));
   // Les gardes : programmes, courrier et adresses privées bloqués (mêmes règles que « leo essai »). À poser avant de charger Léo.
