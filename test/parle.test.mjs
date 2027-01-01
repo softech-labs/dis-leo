@@ -29,6 +29,13 @@ test('le nom du papier cherché garde ce qui le précise', () => {
   assert.equal(P.papierQuestionne('Quel est le montant net sur mon bulletin de salaire de novembre ?').nom, 'bulletin de salaire');
   assert.equal(P.papierQuestionne('quel est le montant de la quittance de loyer').sien, false); // « la » : lu seulement s'il est sur le PC
 });
+test('une longue histoire, et la question dedans ; un long mail à écrire n’est pas une question', () => {
+  for (const q of ['figure-toi que ce matin je parlais avec ma voisine et elle me disait que son neveu fait tout ça avec l’ordinateur moi à mon âge tu penses bien combien je dois payer sur ma facture d’eau merci',
+    'SALUT LÉO, J’AI BESOIN DE SAVOIR LE BON CHIFFRE DE MA FACTURE, MA FILLE ME DEMANDE DEPUIS TROIS FOIS, J’AI PAS COMPRIS COMMENT LIRE ÇA SUR MON PAPIER À ELLE. AIDE-MOI S’IL TE PLAÎT !']) assert.match(P.papierQuestionne(q)?.nom || 'rien', /^facture/, q);
+  for (const q of ['mon patron ne m’a toujours pas donné mon contrat alors que je travaille depuis trois mois, est-ce que c’est normal et combien de temps il a pour me le donner selon la loi au Cameroun ou en France',
+    'mon bail se termine bientôt et je cherche un autre appartement à Yaoundé avec deux chambres, quel est le prix moyen du loyer dans le quartier Bastos en ce moment pour quelqu’un qui vit seul']) assert.equal(P.papierQuestionne(q), null, q);
+  assert.equal(P.papierQuestionne('écris un mail au fournisseur : bonjour, le montant de ma facture est faux, vous avez compté deux fois la livraison, merci de me dire quand vous pouvez la corriger et me renvoyer le bon total'), null);
+});
 test('sans cerveau, Léo ouvre le papier et donne la ligne qui porte le chiffre', async () => {
   const r = await une('quel est le montant sur ma facture'); assert.match(r.texte, /facture-eau\.pdf/); assert.match(r.texte, /18 450 FCFA/); assert.ok(r.prive);
   assert.match((await une('et la date limite ?', { session: r.session })).texte, /15 janvier 2027/);
