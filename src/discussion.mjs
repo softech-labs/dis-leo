@@ -30,6 +30,7 @@ import { debutPoli, estMerci, sansPolitesse } from './politesse.mjs';
 import { surUneLigne, avecLignes, remettreLignes, sansInvisibles } from './lignes.mjs';
 import { ordreDeBrancher, refusDeBrancher } from './brancher.mjs';
 import * as Routeur from './routeur.mjs';
+import { santeDeQuelquun, MALADE, SANS_MEDECIN } from './parle.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
 // Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
 export const REPONSE_ARRETEE = '(réponse arrêtée)';
@@ -880,7 +881,7 @@ async function lettreSansCerveau(brut, { panne = false } = {}) {
 // dans Léo ou lance des programmes) jamais : Léo demande d'abord, avec un bouton qui porte la phrase de l'action.
 async function lancerActionChoisie(idAction, message, chemin) {
   const a = Routeur.actionCerveau(idAction), quoi = Routeur.decision(idAction, message);
-  if (!a || !quoi || quoi === 'regle' || !ACTIONS[a.id]) return null;
+  if (!a || !quoi || quoi === 'regle' || !ACTIONS[a.id] || a.id === 'sante' && santeDeQuelquun(message)) return null;
   if (quoi === 'demander') return { texte: a.demande ? `Tu veux que ${a.demande} ?` : `Tu veux dire « ${a.phrase} » ?`, choix: [a.phrase], relance: a.phrase, humeur: 'question', comprisPar: 'cerveau', action: a.id };
   // Déjà fait ces derniers jours ? Léo le dit et demande s'il refait (ton clic sur le bouton relance, sans repasser ici).
   const deja = a.risque === 'carte' ? Routeur.dejaFait(a.id) : null;
@@ -897,7 +898,7 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   if (b.demande) return Routeur.estPhraseExacte(texte) ? null : { texte: `Tu veux que ${b.demande} ?`, choix: [b.phrase], relance: b.phrase, humeur: 'question', appris: but };
   if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes, regles: true }); return { ...r, appris: but }; }
   if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes, regles: true }), appris: but };
-  const action = b.action === 1 ? but : b.action; if (!ACTIONS[action]) return null;
+  const action = b.action === 1 ? but : b.action; if (!ACTIONS[action] || action === 'sante' && santeDeQuelquun(texte)) return null;
   // « ne supprime surtout pas mes mails » : une négation ne lance rien, Léo demande.
   if (Routeur.actionCerveau(action) && /(?<![\p{L}])(?:ne|n['’]|surtout pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:supprime|trie|range|touche|efface|d[ée]place|enl[eè]ve|cherche)/iu.test(texte)) return null;
   const phrase = Routeur.actionCerveau(action)?.phrase, deja = Routeur.estPhraseExacte(texte) ? null : Routeur.dejaFait(action);
@@ -1685,7 +1686,10 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
     if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
     return r;
   };
-  if (c.certitude !== 'faible' && !phraseLongue) return actionComprise();
+  // « Mon fils a de la fièvre » : la santé d'une personne, jamais un bilan de l'ordinateur (parle.mjs). Avec un cerveau, il répond lui-même.
+  const malade = santeDeQuelquun(message) && (c.meilleure?.id === 'sante' || MALADE.test(message));
+  if (malade && !/assurance|mutuelle|centre|carte|m[ée]tier|minist[èe]re|(?<!\p{L})(?:[ée]cri[st]|r[ée]dige)/iu.test(message) && !await cerveauDispo()) return { ...SANS_MEDECIN };
+  if (c.certitude !== 'faible' && !phraseLongue && !malade) return actionComprise();
   // Conversation libre : Léo réfléchit avec l'IA (échange en cours, décisions, recherche web) : voir reflexion.mjs.
   const fournisseur = config().ia.fournisseur;
   const libre = fournisseur === 'aucune' || apres === 'panne' ? null : apres === 'vide' ? { vide: true }

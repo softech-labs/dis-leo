@@ -45,4 +45,9 @@ test('santé de l’ordinateur, et le point sur ce qu’on faisait', async () =>
   assert.match((await une('où est-ce qu’on en est')).texte, /Rien ne t’attend|décision\(s\) à prendre/); // selon l'ordinateur, la santé a pu proposer une carte
   const r = await une('écris un mail à mon patron : je veux mes congés en août'); assert.match((await une('bon on en est où', { session: r.session })).texte, /Ta dernière demande ici : « écris un mail à mon patron/);
 });
+test('la santé de quelqu’un n’est jamais un bilan de l’ordinateur', async () => {
+  for (const q of ['ma mère a un problème de santé', 'mon fils a de la fièvre', 'j’ai attrapé un virus je tousse beaucoup', 'Ma mère tousse, c’est quoi les symptômes de santé ?']) { const r = await une(q); assert.match(r.texte, /pas médecin[\s\S]*urgences/, q); assert.doesNotMatch(r.texte, /Note :|machine/, q); }
+  assert.doesNotMatch((await une('mon assurance santé me coûte trop cher')).texte, /Note :|pas médecin/);
+  for (const q of ['mon pc a un virus', 'mon ami a un pc lent']) assert.match((await une(q)).texte, /santé/, q);
+});
 test('un dossier rangé dans un autre n’est fouillé qu’une fois : un fichier n’apparaît pas en double', async () => { assert.equal((await F.chercher('releve notes')).resultats.length, 1); });

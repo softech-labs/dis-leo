@@ -32,6 +32,13 @@ export function veutSante(t) {
   return VA_BIEN.test(s) || LA_SIENNE.test(s) && EN_FORME.test(s) || VOIR.test(s) && s.replace(VOIR, '').split(' ').length <= 5;
 }
 
+// « Ma mère a un problème de santé », « j'ai attrapé un virus, je tousse » : le mot « santé » ou « virus » parle d'une personne. Léo vérifiait
+// l'ordinateur et répondait « rien d'inquiétant » : la pire des réponses.
+const QUELQU_UN = /(?<![a-z])(?:mere|maman|pere|papa|fils|fille|bebe|enfants?|petit dernier|femme|mari|frere|soeur|grand-mere|grand-pere|mamie|papi|tante|oncle|cousine?|ami|amie|copine|copain|voisine?|collegue|chien|chienne|chat|chatte|enceinte|grossesse|tousse\w*|toux|fievre|symptomes?|vomi\w*|grippe|palu|paludisme|covid|maux|hopital|medecin|docteur|pharmacie\w*|ordonnance|vaccin\w*|(?:assurance|centre|carte|dossier|carnet|professionnels?|ministere|metiers?) (?:de |de la )?sante|ma sante|sante mentale|(?:probleme|souci|ennui)s? de sante|sante publique|attrape un virus|mal (?:a|au|aux) (?:la |l')?(?:tete|ventre|dos|gorge|dents?|coeur|pieds?|jambes?|estomac))(?![a-z])/;
+export const MALADE = /(?<![\p{L}])(?:malades?|sant[ée]|tousse\p{L}*|toux|fi[èe]vre|sympt[ôo]mes?|vomi\p{L}*|grippe|palu|paludisme|douleurs?|mal (?:[àa]|au|aux))(?![\p{L}])/iu;
+export const santeDeQuelquun = t => { const s = enClair(t); return QUELQU_UN.test(s) && !MACHINE.test(s) && !/(?<![a-z])(?:pc|ordi|ordinateur|windows|antivirus)(?![a-z])/.test(s); };
+export const SANS_MEDECIN = { texte: 'Là, tu parles de la santé de quelqu’un, et je ne suis pas médecin.\n\nSi c’est grave ou soudain (mal à respirer, forte douleur, malaise), appelle les urgences tout de suite. Sinon, un médecin ou un pharmacien te dira quoi faire.\n\nJe peux te rappeler de l’appeler, ou t’aider à écrire ce que tu veux lui dire.', choix: ['Rappelle-moi d’appeler le médecin demain à 9h'], humeur: 'question' };
+
 // ---------- Où on en est ? ----------
 const POINT = [
   /(?<![a-z])ou (?:est-ce (?:que |qu'))?(?:on|nous|tu|t') ?en (?:est|es|sommes|etait|etais|etions)(?![a-z])/, /(?<![a-z])ou (?:en )?(?:est|es|sommes|etait|etions|etais)[- ](?:on|nous|tu)(?! (?:mis|range|mal|ne|parti))(?: (?:en|rendus?|arrives?))?(?![a-z])/,
