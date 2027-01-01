@@ -5,7 +5,7 @@ import { aPlat } from './modeles.mjs';
 const ADRESSE = /[^\s@<>()":,;]+@[^\s@<>()":,;]+\.[a-z]{2,}/i;
 /** « écris un mail à mon patron : je veux mes congés » → { qui, motif }. null : le motif n'est pas dit. */
 export function lireDemande(t) {
-  const s = String(t).replace(/[’‘]/g, "'").trim(), m = /\b(?:mail|courriel|message|r[ée]ponse)\s+(?:[àa]|pour|pr)\s+([^:]{2,60}?)\s*(?::|,\s*(?=(?:je|il|elle|on|nous|j'|c'est|ma|mon)(?!\p{L}))|\s(?:pour (?:lui |leur )?(?:dire|expliquer|annoncer|demander) (?:que |ke |de )|que |ke ))\s*(.{4,400})$/iu.exec(s);
+  const s = String(t).replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim(), m = /\b(?:mail|courriel|message|r[ée]ponse)\s+(?:[àa]|pour|pr)\s+([^:]{2,60}?)\s*(?::|,\s*(?=(?:je|il|elle|on|nous|j'|c'est|ma|mon)(?!\p{L}))|\s(?:pour (?:lui |leur )?(?:dire|expliquer|annoncer|demander) (?:que |ke |de )|que |ke ))\s*(.{4,400})$/iu.exec(s);
   return m && !ADRESSE.test(m[1]) ? { qui: m[1].trim(), motif: m[2].replace(/[\s.!]+$/u, '').trim() } : null;
 }
 const maj = x => x.charAt(0).toUpperCase() + x.slice(1);

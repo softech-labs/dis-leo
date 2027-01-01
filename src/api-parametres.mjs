@@ -126,7 +126,11 @@ export async function router(req, u, json, corps, brut = null) {
       const Ag = await import('./agents.mjs');
       if (!id && m === 'GET') return json(200, await Ag.vue());
       // envoi : 'oui' (envoi en ligne autorisé) ou 'local' (tout reste sur le PC) ; toute autre valeur = absent (Léo demande ton oui si besoin).
-      if (id === 'mission' && !action && m === 'POST') { const b = (await corps(req)) || {}; const texte = b.texte; if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte, Ag.envoiValide(b.envoi) ? { envoi: b.envoi } : {})); }
+      if (id === 'mission' && !action && m === 'POST') { const b = (await corps(req)) || {}; const texte = b.texte; if (!String(texte || '').trim()) return json(400, { erreur: 'Décris la mission.' }); return json(200, await Ag.lancerMission(texte, { ...(Ag.envoiValide(b.envoi) ? { envoi: b.envoi } : {}), ...(typeof b.projet === 'string' && b.projet ? { projet: b.projet } : {}) })); }
+      // Séance 31 : ton oui (ou ton non) pour lancer les vrais tests, puis ton clic pour mettre le code dans ton projet.
+      if (id === 'mission' && action && ['essayer', 'appliquer'].includes(morceaux[3]) && m === 'POST') {
+        try { const b = (await corps(req)) || {}, mi = decodeURIComponent(action); return json(200, morceaux[3] === 'essayer' ? await Ag.repondreEssais(mi, b.oui === true) : await Ag.appliquerCode(mi)); } catch (x) { return json(400, { erreur: x.message }); }
+      }
       if (id === 'mission' && action && m === 'GET') return json(200, Ag.lireMission(action) || { erreur: 'Mission introuvable' });
       // Relancer une mission qui attend ton oui : corps { envoi: 'oui' | 'local' }. Le texte complet reste côté serveur.
       if (id === 'mission' && action && morceaux[3] === 'relancer' && m === 'POST') {

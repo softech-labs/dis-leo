@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { lireJson, ecrireJson } from './store.mjs';
 import { normaliser } from './comprendre.mjs';
+import { resserrer } from './lignes.mjs';
 
 // Chargé à part (sessions.mjs importe ce fichier) pour éviter une boucle d'imports.
 let sessions = null; import('./sessions.mjs').then(m => { sessions = m; }).catch(() => {});
@@ -28,7 +29,7 @@ export function noter(moi, leo) {
 // 1) Mots de passe et codes. On repère le mot-clé, puis, dans les 6 mots qui suivent, un séparateur
 //    (« : », « = », « , », « est », « c'est », « is »). La valeur, c'est le texte entre guillemets s'il y en a,
 //    sinon le mot suivant. Sans séparateur : le mot suivant seulement s'il contient un chiffre ou un symbole.
-const RE_MOT_CLE = /(?<![\p{L}\p{N}_])(?:mots?[ -]de[ -]passe|mdp|password|passwd|pwd|code[ \t]{1,3}(?:pin|secret|d['’]acc[eè]s|de[ \t]{1,3}(?:(?:ma|la)[ \t]{1,3})?carte)|pin|cvv|cvc)(?![\p{L}\p{N}_])/giu;
+const RE_MOT_CLE = /(?<![\p{L}\p{N}_])(?:mots?[\s-]de[\s-]passe|mdp|password|passwd|pwd|code\s{1,3}(?:pin|secret|d['’]acc[eè]s|de\s{1,3}(?:(?:ma|la)\s{1,3})?carte)|pin|cvv|cvc)(?![\p{L}\p{N}_])/giu; // \s : un retour à la ligne ne cache rien à Léo
 const SEP_MOTS = new Set(['est', "c'est", 'cest', 'is', 'etait', "c'etait"]);
 // Mots d'aide ou mots courants : « mot de passe oublié », « le pin est bloqué », « mdp : je l'ai perdu ».
 const AIDE = new Set(('oublie oubliee oublies perdu perdue bloque bloquee change changee expire expiree incorrect incorrecte faux fausse '
@@ -44,13 +45,13 @@ const SEPARATEURS = ':=,';
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 const estAide = v => { const n = norm(v); return !n || AIDE.has(n); };
 
-function sauterBlancs(t, i) { let n = 0; while (i < t.length && /\s/.test(t[i]) && n < 6) { i++; n++; } return n < 6 ? i : -1; }
+function sauterBlancs(t, i) { let n = 0; while (i < t.length && /\s/.test(t[i]) && n < 6) { if (!/[\r\n]/.test(t[i])) n++; i++; } return n < 6 ? i : -1; }
 function finMot(t, i) { let j = i; while (j < t.length && j - i < 200 && !/\s/.test(t[j]) && !SEPARATEURS.includes(t[j])) j++; return j; }
 function finValeur(t, i) { let j = i; while (j < t.length && j - i < 200 && !/\s/.test(t[j])) j++; return j; }
 // Une valeur entre guillemets qui commence en i (t[i] ouvre) : [début, fin] du contenu, ou null.
 function entreGuillemets(t, i) {
-  const f = FERME[t[i]];
-  for (let j = i + 1; j < t.length && j - i <= 200 && t[j] !== '\n'; j++) if (t[j] === f || (f === '»' && t[j] === '"')) { let a = i + 1, b = j; while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--; return b > a ? [a, b] : null; }
+  const f = FERME[t[i]]; let lignes = 0; // une valeur peut être coupée par un retour à la ligne, pas par deux
+  for (let j = i + 1; j < t.length && j - i <= 200; j++) { if (t[j] === '\n' && ++lignes > 1) return null; if (t[j] === f || (f === '»' && t[j] === '"')) { let a = i + 1, b = j; while (a < b && /\s/.test(t[a])) a++; while (b > a && /\s/.test(t[b - 1])) b--; return b > a ? [a, b] : null; } }
   return null;
 }
 // Cherche, après le mot-clé (fin en i), la valeur à cacher : [début, fin] ou null.
@@ -105,11 +106,24 @@ function masquerMotsDePasse(t) {
 // 2) Cartes : 13 à 19 chiffres (espaces, points ou tirets permis), seulement s'ils passent le contrôle de Luhn.
 //    Pas après « + » ni commençant par « 00 » : c'est un téléphone international.
 const RE_CARTE = /(?<![+\d])\d(?:[ .-]{0,2}\d){12,18}(?!\d)/g;
+//    Coupée par des lignes : 16 chiffres qui commencent comme une carte (3 à 6, ou 2221 à 2720), ou 15 pour American Express (34, 37).
+//    Un morceau d'une colonne de nombres n'est pas une carte : ni nombre juste avant, ni nombre juste après, sauf une date d'expiration ou les 3 chiffres du dos.
+//    Trois lignes ou plus, un seul nombre par ligne, tous multiples de 25 (3500, 4500, 5000…) : des prix. Une vraie carte n'a cette forme qu'une fois sur 15 000 au plus.
+const RE_CARTE_LIGNES = /(?<![+\d])(?:(?:[3-6]\d{3}|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)(?:[\s.-]{0,3}\d){12}|3[47]\d\d(?:[\s.-]{0,3}\d){11})(?!\d)/g;
+const EXPIRE_AVANT = /(?<!\d)(?:0?[1-9]|1[0-2])\s?[/-]\s?(?:20)?\d{2}\s{1,3}$/, NOMBRE_AVANT = /\d\s{1,3}$/, NOMBRE_APRES = /^\s{1,3}\d/;
+const DOS_OU_EXPIRE = /^\s{1,3}(?:(?:0?[1-9]|1[0-2])\s?[/-]\s?(?:20)?\d{2}(?!\d)|(?:0[1-9]|1[0-2])(?:2[6-9]|3\d)(?!\d)|\d{3}(?!\s{0,3}\d))/;
+const PRIX = /^[1-9]\d*(?:\s*\n\s*[1-9]\d*){2,}$/;
+function carteSurLignes(n, pos, t) {
+  if (!/[^\d .-]/.test(n) || !luhn(n.replace(/\D/g, ''))) return false;
+  const avant = t.slice(Math.max(0, pos - 14), pos), apres = t.slice(pos + n.length, pos + n.length + 14);
+  if (NOMBRE_AVANT.test(avant) && !EXPIRE_AVANT.test(avant) || NOMBRE_APRES.test(apres) && !DOS_OU_EXPIRE.test(apres)) return false;
+  return !PRIX.test(n) || !n.match(/\d+/g).every(b => b % 25 === 0);
+}
 function luhn(n) { let s = 0; for (let i = 0; i < n.length; i++) { let d = n.charCodeAt(n.length - 1 - i) - 48; if (i % 2) { d *= 2; if (d > 9) d -= 9; } s += d; } return s % 10 === 0; }
 
 // 3) IBAN (majuscules ou minuscules, blocs de 4 ou blocs RIB comme « CM20 10005 00001 01234567890 12 »).
 //    On cache s'il passe le contrôle « modulo 97 », ou s'il suit le mot IBAN ou RIB.
-const RE_IBAN = /(?<![\p{L}\p{N}])[a-z]{2}\d{2}(?: ?[a-z0-9]){11,30}(?![\p{L}\p{N}])/giu;
+const RE_IBAN = /(?<![\p{L}\p{N}])[a-z]{2}\d{2}(?:\s?[a-z0-9]){11,30}(?![\p{L}\p{N}])/giu;
 function ibanValide(s) {
   s = s.toUpperCase(); if (s.length < 15 || s.length > 34) return false;
   let r = 0; for (const c of s.slice(4) + s.slice(0, 4)) { const v = c >= 'A' ? String(c.charCodeAt(0) - 55) : c; for (const d of v) r = (r * 10 + +d) % 97; }
@@ -117,23 +131,31 @@ function ibanValide(s) {
 }
 function masquerIban(t) {
   return t.replace(RE_IBAN, (x, pos) => {
-    const annonce = /\b(iban|rib)\b[^\n]{0,20}$/i.test(t.slice(Math.max(0, pos - 30), pos));
+    const annonce = /\b(iban|rib)\b[\s\S]{0,20}$/i.test(t.slice(Math.max(0, pos - 30), pos));
     // Le plus long morceau qui finit à la fin d'un bloc et qui est un IBAN valide ; le reste est rendu tel quel.
     for (let fin = x.length; fin >= 15; fin--) {
-      if (fin < x.length && x[fin] !== ' ') continue;
-      const morceau = x.slice(0, fin), brut = morceau.replace(/ /g, '');
+      if (fin < x.length && !/\s/.test(x[fin])) continue;
+      const morceau = x.slice(0, fin), brut = morceau.replace(/\s/g, '');
       if (ibanValide(brut)) return '[IBAN masqué]' + x.slice(fin);
     }
     // Après « IBAN » ou « RIB », on cache même un IBAN mal recopié (sans les mots qui le suivent).
-    const m = annonce && /^\S+(?: \S*\d\S*)*/.exec(x);
-    return m && m[0].replace(/ /g, '').length >= 15 ? '[IBAN masqué]' + x.slice(m[0].length) : x;
+    const m = annonce && /^\S+(?:\s\S*\d\S*)*/.exec(x);
+    return m && m[0].replace(/\s/g, '').length >= 15 ? '[IBAN masqué]' + x.slice(m[0].length) : x;
   });
 }
 
-export function masquerSecrets(t) {
-  t = masquerIban(String(t || ''));
+function masquerLu(t) {
+  for (let k = 0; k < 3; k++) { const m = masquerIban(t); if (m === t) break; t = m; } // deux IBAN qui se suivent : le premier passage avale le début du second
+  t = t.replace(RE_CARTE_LIGNES, (n, pos, tout) => (carteSurLignes(n, pos, tout) ? '[carte masquée]' : n));
   t = t.replace(RE_CARTE, n => { const d = n.replace(/\D/g, ''); return !n.startsWith('00') && luhn(d) ? '[carte masquée]' : n; });
   return masquerMotsDePasse(t);
+}
+// Un secret coupé (« mon mot \nde passe », lignes vides, caractères invisibles) ne se voit que dans une copie resserrée. Elle n'est gardée que si
+// elle en montre un de plus : sinon ton texte ne bouge pas (lignes vides, code et ses espaces au début des lignes).
+export function masquerSecrets(t) {
+  t = masquerLu(String(t || ''));
+  const serre = resserrer(t); if (serre === t) return t;
+  const m = masquerLu(serre); return m === serre ? t : m;
 }
 export function masquer(t) {
   return masquerSecrets(String(t || '').replace(/(recherche\s+ollama\s*:?\s*)[\w.-]{16,}/giu, '$1[clé masquée]').replace(/\b(sk-[\w-]{8,}|gsk_[\w]{8,}|nvapi-[\w-]{8,}|freellmapi-[\w-]{16,}|[a-f0-9]{32}\.[\w-]{8,}|AIza[\w-]{20,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|hf_\w{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,})\b/gi, '[clé masquée]'));

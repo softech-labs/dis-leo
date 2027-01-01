@@ -47,10 +47,12 @@ const modifieDe = a => a.modifie || a.versions?.at(-1)?.quand || a.cree;
 // Chaque version note la discussion qui l'a écrite. Un titre choisi à la main n'est plus écrasé.
 // session : la discussion en cours par défaut (une demande faite dans le chat). Un appel qui ne vient pas
 // d'une demande dans le chat (réunion, mission d'agents…) passe null : aucune discussion n'est marquée « Modifié ici ».
-export function nouvelleVersion(id, contenu, consigne = '', session = enCours(), { titre = '', meta = null, deLeo = false } = {}) {
-  const a = lire(id); contenu = deLeo ? String(contenu) : masquer(nettoyer(contenu));
+export function nouvelleVersion(id, contenu, consigne = '', session = enCours(), { titre = '', meta = null, deLeo = false, groupe = false } = {}) {
+  const a = lire(id), avant = a.versions.at(-1); contenu = deLeo ? String(contenu) : masquer(nettoyer(contenu));
   if (meta) a.meta = meta;
   const t = new Date().toISOString();
+  // groupe : une suite de petits réglages (un curseur qu'on bouge) reste une seule version, sinon le fichier grossit à chaque geste.
+  if (groupe && avant && avant.consigne === String(consigne).slice(0, 300) && a.versions.length > 1 && Date.parse(t) - Date.parse(avant.quand) < 30 * 60_000) a.versions.pop();
   a.versions.push({ contenu, quand: t, consigne: String(consigne).slice(0, 300), ...(session ? { session } : {}) });
   if (!a.titreManuel) a.titre = titre || titreDe(contenu, a.titre);
   a.type = typeDe(contenu); a.modifie = t;
@@ -74,7 +76,7 @@ export function categorie(a) {
 export const resume = a => {
   const dernier = String(a.versions.at(-1)?.contenu || '');
   return { id: a.id, titre: a.titre, type: a.type, versions: a.versions.length, projet: a.projet ?? null,
-    apercu: (a.type === 'html' ? (a.meta?.scenes ? a.meta.scenes.map(x => x.titre).join(' · ') : 'Page animée') : dernier).replace(/[#*`>|_-]+/g, ' ').replace(/\s+/g, ' ').slice(0, 140),
+    apercu: (a.type === 'html' ? (a.meta?.scenes ? a.meta.scenes.map(x => x.titre).join(' · ') : a.meta?.genre === 'visuel' ? 'Image à enregistrer' : 'Page animée') : dernier).replace(/[#*`>|_-]+/g, ' ').replace(/\s+/g, ' ').slice(0, 140),
     cree: a.cree, modifie: modifieDe(a), epingle: !!a.epingle, categorie: categorie(a) };
 };
 

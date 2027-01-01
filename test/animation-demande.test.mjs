@@ -30,7 +30,7 @@ const V = 'fr.vikidia.org', USA = { [V]: {
 let wiki = USA; const reseau = async (url, o = {}) => { const u = String(url); if (u.includes('api.firecrawl.dev')) { recherches.push(JSON.parse(o.body).query); return Response.json({ data: { web: RESULTATS } }); } return fauxWiki(wiki)(url, o); };
 beforeEach(() => { globalThis.fetch = reseau; wiki = USA; adresses.length = recherches.length = RESULTATS.length = 0; PAGES.clear(); });
 
-const { lireDemande, sujetDe, aExpliquer } = await import('../src/animation/demande.mjs'), Sc = await import('../src/animation/scenario.mjs'), At = await import('../src/animation/atelier.mjs'), S = await import('../src/sessions.mjs'), D = await import('../src/discussion.mjs');
+const { lireDemande, sujetDe, aExpliquer, questionsDe } = await import('../src/animation/demande.mjs'), Sc = await import('../src/animation/scenario.mjs'), At = await import('../src/animation/atelier.mjs'), S = await import('../src/sessions.mjs'), D = await import('../src/discussion.mjs');
 const { EN_ANIMATION, dateFr } = await import('../src/actualite.mjs'), { PHRASES } = await import('../src/animation/phrases-simples.mjs'), { faitsRecents, titreDePage, phrasesDe } = await import('../src/animation/actu.mjs'), { enrichir } = await import('../src/animation/faits.mjs'), { resteChezToi } = await import('../src/animation/prive.mjs'), { gabaritDe } = await import('../src/animation/gabarits.mjs');
 const REPONSE = 'Aux États‑Unis, la politique tourne principalement autour de deux grands partis. Chacun a son programme, ses élus et ses électeurs, et ils se partagent le pouvoir au fil des élections. Le Congrès vote les lois et le président les applique.';
 const QUESTION = 'explique moi la politique aux etats unis';
@@ -142,4 +142,33 @@ test('Le bouton est sous une réponse sans source qui explique le monde, et null
   for (const q of ['explique moi la politique aux etats unis', 'la politique aux états unis', 'comment vole un avion ?', 'c’est quoi l’inflation']) { assert.ok(At.explique(q, r), q); assert.deepEqual(At.avecBouton(r, [], { expliquee: true }).choix, [EN_ANIMATION]); }
   for (const q of ['écris un mail à mon patron', 'traduis ce texte', 'comment je peux soigner ma mère ?', 'écris du code en python', 'j’ai envie de disparaître', 'raconte une blague', 'le salaire de Paul Mbarga']) assert.ok(!At.explique(q, r), q);
   for (const x of [{ ...r, prive: true }, { ...r, carte: 'x' }, { ...r, texte: 'Oui.' }, { ...r, comprisPar: undefined }, { ...r, action: 'mail' }]) assert.ok(!At.explique('la politique aux états unis', x));
+});
+
+// L'essai raté du 30 déc. 2026 : 353 caractères, des consignes et des fautes. Léo avait répondu « C'est du montage vidéo ».
+const LONGUE = 'fait une explication animé de l\'évolution d\'une personne qui devient milliardaire grace à la tec tu explques dans la vidéo dans quoi il doit investir en premier comment structurer sa fortune etc..... note qu\'il a 25 ans et est devenu millairdaire en vendant un produit numérique IA à une grande structure à 48,9milliards de dollars et à gardé etc.......';
+test('Une longue demande avec ses consignes : le sujet d’un côté, ce que tu veux y voir de l’autre', () => {
+  const r = lireDemande(LONGUE); assert.equal(r.sorte, 'sujet'); assert.equal(r.sujet, 'l\'évolution d\'une personne qui devient milliardaire grace à la tec');
+  for (const m of ['25 ans', '48,9milliards de dollars', 'produit numérique IA', 'à gardé']) assert.ok(r.consignes.includes(m), m);
+  assert.deepEqual(questionsDe(r.consignes), ['dans quoi il doit investir en premier', 'comment structurer sa fortune']);
+  const L = { 'fais une explication animée sur le café, tu expliques d\'où il vient, comment on le torréfie et pourquoi il réveille. note que c\'est pour des enfants': ['le café', ['d\'où il vient', 'comment on le torréfie', 'pourquoi il réveille']],
+    'Fais une explication animée sur les trous noirs.\nMontre comment ils naissent.\nSois simple.': ['les trous noirs', ['comment ils naissent']], 'fais une explication animée, tu expliques comment marche un vaccin et note que c\'est pour ma classe': ['comment marche un vaccin', []],
+    'fais une explication animée sur le pain. Il faut montrer le site internet du boulanger': ['le pain', []], 'fais une vidéo qui explique comment le lait devient du fromage tu montres la ferme et la cave': ['comment le lait devient du fromage', []],
+    'fais une explication animée sur l\'histoire de M. Dupont le boulanger': ['l\'histoire de M. Dupont le boulanger', []], 'fais une explication animée sur U.S.A. et la Chine': ['U.S.A. et la Chine', []], 'fais une explication animée sur pourquoi il faut dormir': ['pourquoi il faut dormir', []], 'fais une explication animée de comment tu marches': ['comment tu marches', []] };
+  for (const [t, [s, q]] of Object.entries(L)) { const x = lireDemande(t); assert.equal(x?.sujet, s, t); assert.deepEqual(questionsDe(x.consignes), q, t); }
+  const seul = lireDemande('fais une explication animée. Je veux que ce soit court et drôle'); assert.equal(seul.sorte, 'clic'); assert.match(seul.consignes, /court et drôle/); assert.ok(Sc.veutAnimation(`fais une explication animée. Je veux que ce soit ${'très '.repeat(60)}drôle`));
+  for (const t of ['monte ma vidéo de vacances, tu expliques chaque plan en animation', 'fais un montage vidéo de mes vacances. ajoute une explication animée au début', 'écris un mail à Paul pour lui dire que la vidéo est prête. explique bien que l\'animation est finie', 'j\'ai regardé une explication animée hier. Tu peux me dire comment dormir mieux ?']) assert.equal(lireDemande(t), null, t);
+});
+test('Une longue demande ne fait pas attendre', () => { for (const t of ['tu dis que '.repeat(360), 'a, '.repeat(1300), '. '.repeat(1900), 'fais une explication animée sur le pain. '.repeat(95), ' '.repeat(3900) + 'x']) dansLeTemps(() => lireDemande(t), 400); });
+test('Tes questions partent aussi dans la recherche, sauf ce qui parle de toi', async () => {
+  await D.repondre('fais une explication animée sur le café, tu expliques comment on le torréfie et pourquoi il réveille ma femme Awa', { nouvelle: true });
+  assert.ok(recherches.some(q => /torréfie/.test(q)), recherches.join(' | ')); assert.ok(!recherches.some(q => /Awa/.test(q)), recherches.join(' | '));
+});
+test('Sa longue demande donne une simulation calculée sur le PC : aucune page demandée, et jamais « C’est du montage vidéo »', async () => {
+  const r = await D.repondre(LONGUE, { nouvelle: true }), s = At.lire(r.animation.id).scenario;
+  assert.match(r.texte, /Noé, un personnage inventé/); assert.match(r.texte, /48,9 milliards de dollars, âge à la vente 25 ans/); assert.match(r.texte, /tout gardé, mets 100 %/); assert.doesNotMatch(r.texte, /montage/);
+  assert.deepEqual([recherches.length, adresses.length], [0, 0]); assert.equal(s.simulation.variante, 'vente'); assert.ok(s.scenes.length >= 14); assert.ok(s.scenes.some(x => /En premier/.test(x.texte)) && s.scenes.some(x => /range sa fortune/.test(x.texte)));
+});
+test('« fais une simulation de… » : une chose du monde s’explique en dessin animé ; un entretien ou un prêt simulé, c’est autre chose', () => {
+  for (const [t, s] of [['fais une simulation de la terre qui tourne', 'la terre qui tourne'], ['fais une simulation du système solaire', 'le système solaire'], ['simule comment marche un volcan', 'comment marche un volcan']]) assert.equal(lireDemande(t)?.sujet, s, t);
+  for (const t of ['simule un entretien d\'embauche', 'fais une simulation de crédit immobilier', 'simule un client mécontent', 'un jeu de simulation', 'la simulation ne marche pas']) assert.equal(lireDemande(t), null, t);
 });

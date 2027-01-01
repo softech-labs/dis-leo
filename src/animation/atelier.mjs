@@ -2,6 +2,7 @@
 // Chaque animation est un fichier de ton PC : ~/.disleo/animations/<id>.json. Rien ne se joue ni ne se range avant ton « valider ».
 // - proposer(…)            : à partir d'une réponse sourcée (scenario.mjs), un scénario à relire. null : moins de deux faits sourcés.
 // - modifier, refaire      : tes changements ; une autre version écrite par le cerveau.
+// - changerHypotheses       : un chiffre d'une simulation bougé au curseur ; le film est récrit avec le nouveau calcul (public/simulation.js).
 // - valider                : ton oui. Le dessin animé va dans tes fichiers (artefacts.mjs, une page qui marche seule, sans internet).
 // - enregistrerVideo       : la vidéo fabriquée par la page, écrite dans Vidéos › Léo Studio.
 // - marqueDe(scenario)     : l'empreinte de ce qui se voit et s'entend ; la page la renvoie avec la vidéo, pour savoir quelle version est filmée.
@@ -116,6 +117,13 @@ export async function proposer({ question = '', sujet = '', recents = [], encycl
   return vue(a);
 }
 
+// « l'évolution d'une personne qui devient milliardaire… » : une vie inventée, calculée ici (simulation.mjs). Ni page web, ni cerveau, rien ne sort du PC.
+export async function proposerSimulation(brut, { session = null, format = 'large' } = {}) {
+  const Si = await import('./simulation.mjs'), lue = Si.lireSimulation(brut); if (!lue) return null;
+  const scenario = Si.scenarioSimulation(lue, { question: String(brut).replace(/\s+/g, ' ').trim(), format }), id = randomUUID().slice(0, 12);
+  return { ...vue(sauver({ v: 1, id, session, sujet: '', faits: [], refus: [], essai: 0, artefact: null, video: null, origines: origines(scenario), scenario: { ...scenario, id } })), lue };
+}
+
 // ---------- Tes changements ----------
 const LISTES = { action: Sc.ACTIONS, decor: Sc.DECORS, objet: Sc.OBJETS, qui: Sc.QUI }, TEXTES = { texte: Sc.TEXTE_MAX, court: Sc.COURT_MAX, chiffre: 16 };
 // Une scène changée. Tes mots restent les tiens ; si la phrase ne dit plus la même chose que le fait, la scène le note (modifie) et la
@@ -137,14 +145,14 @@ function changer(a, scene, p) {
   const o = origineDe(a, s.texte, s.fait), source = a.scenario.sources.find(x => x.n === s.fait?.n) || null;
   // La phrase a changé : le titre et le chiffre que tu n'as pas écrits toi-même suivent tes mots (ou reviennent, avec la phrase de Léo).
   if (s.texte !== scene.texte) {
-    delete s.simple; delete s.hesite; delete s.dit; if (o?.dit) s.dit = true; delete s.tableau; if (o?.tableau) s.tableau = o.tableau; else s.aDessiner = true; // l'image suit les mots (redessiner)
+    delete s.simple; delete s.hesite; delete s.dit; if (o?.dit) s.dit = true; delete s.tableau; if (o?.tableau) s.tableau = o.tableau; else if (!s.donnee) s.aDessiner = true; // l'image suit les mots (redessiner)
     if (s.court === scene.court) s.court = o ? o.court : vaAvec(s.court, s.texte) ? s.court : titreDe(s.texte, source);
     if (s.chiffre === scene.chiffre) s.chiffre = o ? o.chiffre : s.fait ? Sc.chiffreDe(s.texte) : '';
   }
   if (s.fait) {
     const texteFaux = !o && Sc.fidele(sansRetenir(s.texte), s.fait.texte), titreFaux = s.court && s.court !== o?.court && s.court !== 'À retenir' && s.court !== titreDe(s.texte, source) && GRAVES.includes(Sc.fidele(s.court, s.fait.texte));
     if (texteFaux || titreFaux || s.chiffre && s.chiffre !== o?.chiffre && !Sc.chiffreJuste(s.chiffre, s.fait.texte)) s.modifie = true; else delete s.modifie;
-  }
+  } else if (scene.calcul || scene.donnee) { if (o) { delete s.modifie; s.calcul = true; } else { s.modifie = true; delete s.calcul; } } // une phrase de simulation récrite par toi n'est plus « Calcul de Léo »
   return s;
 }
 // patch, au choix (un ou plusieurs) :
@@ -168,7 +176,7 @@ export function modifier(id, patch = {}) {
     if (p.scenes.length < Sc.SCENES_MIN) throw new Refus(`Garde au moins ${Sc.SCENES_MIN} scènes.`);
     // Le fait et sa source viennent toujours du fichier de Léo, jamais de la page.
     const pris = new Set(), vieilles = s.scenes, trouver = (x, k) => { const memes = i => vieilles[i] && !pris.has(i), n = memes(x?.de) ? x.de : vieilles.findIndex((v, i) => !pris.has(i) && x?.fait && v.fait && v.fait.n === Number(x.fait.n) && v.fait.texte === x.fait.texte && (v.texte === x.texte || i === k)); return n >= 0 ? n : vieilles.findIndex((v, i) => !pris.has(i) && (v.texte === x?.texte || i === k)); };
-    s.scenes = p.scenes.slice(0, Sc.SCENES_MAX).map((x, k) => { const i = trouver(x, k); if (i < 0) throw new Refus('Cette scène n’existe pas.'); pris.add(i); return changer(a, vieilles[i], x || {}); });
+    s.scenes = p.scenes.slice(0, s.simulation ? Sc.SCENES_SIMULATION : Sc.SCENES_MAX).map((x, k) => { const i = trouver(x, k); if (i < 0) throw new Refus('Cette scène n’existe pas.'); pris.add(i); return changer(a, vieilles[i], x || {}); });
   }
   if (Array.isArray(p.ordre)) { if (p.ordre.length !== s.scenes.length || new Set(p.ordre).size !== s.scenes.length) throw new Refus('Il manque une scène dans cet ordre.'); s.scenes = p.ordre.map(i => s.scenes[place(i)]); }
   if (p.retirer !== undefined) { const i = place(p.retirer); if (s.scenes.length <= Sc.SCENES_MIN) throw new Refus(`Garde au moins ${Sc.SCENES_MIN} scènes.`); s.scenes.splice(i, 1); }
@@ -180,6 +188,26 @@ export function modifier(id, patch = {}) {
   // La forme a changé après ton oui : le fichier déjà rangé la prend aussi (sauf s'il est à la corbeille).
   if (a.scenario.etat === 'valide' && image() !== vue0) { noterValide(a); let range = null; try { range = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille */ } return vue(range ? ranger(a, 'Forme changée') : sauver(a)); }
   return vue(a);
+}
+
+// ---------- Les chiffres d'une simulation ----------
+const simulateur = async () => { if (!globalThis.LeoSimulation) await import('../../public/simulation.js'); return globalThis.LeoSimulation; };
+// Le scénario récrit avec un chiffre changé ({ id, valeur }) ou les chiffres du début ({ remettre: true }). PUR : ne lit et n'écrit aucun fichier.
+// Le calcul borne et accorde lui-même (les parts font toujours 100). Un titre que tu as écrit reste le tien.
+export function scenarioChange(s, p, L, debut = s?.simulation) {
+  const avant = s?.simulation; if (!avant || !L) throw new Refus('Cette animation n’a pas de chiffres à changer.');
+  let sim; if (p?.remettre === true) sim = debut || avant; else {
+    const v = typeof p?.valeur === 'number' ? p.valeur : NaN; if (typeof p?.id !== 'string' || !avant.hypotheses.some(x => x.id === p.id)) throw new Refus('Ce chiffre n’existe pas.'); if (!Number.isFinite(v)) throw new Refus('Écris un nombre.');
+    sim = L.changer(avant, p.id, v); }
+  const titre = L.titre && s.titre === L.titre(avant) ? L.titre(sim) : s.titre;
+  return { ...s, titre, simulation: sim, sources: L.SOURCES || s.sources, scenes: L.scenes(sim) };
+}
+export async function changerHypotheses(id, p = {}) {
+  const L = await simulateur(), a = lire(id), s = a.scenario, debut = a.simulationDebut || s.simulation, vue0 = JSON.stringify([s.titre, s.scenes]);
+  a.scenario = Sc.nettoyer(scenarioChange(s, p, L, debut)); if (!a.scenario.simulation) throw new Refus('Ce chiffre ne marche pas ici.');
+  a.simulationDebut = debut; a.origines = origines(a.scenario, a.origines); if (JSON.stringify([a.scenario.titre, a.scenario.scenes]) !== vue0) a.video = null;
+  sauver(a); if (a.scenario.etat !== 'valide') return vue(a);
+  noterValide(a); let range = null; try { range = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille */ } return vue(range ? ranger(a, 'Chiffres changés', { groupe: true }) : sauver(a));
 }
 
 // Une autre version, avec les mêmes faits vérifiés. Si tu as changé le scénario pendant que le cerveau écrivait, ta version reste.
@@ -196,12 +224,12 @@ export async function valider(id) { const a = lire(id); a.scenario.etat = 'valid
 // Les versions que tu as validées : une vidéo filmée juste avant un changement est gardée si elle vient de l'une d'elles.
 const noterValide = a => { a.validees = [...new Set([marqueDe(a.scenario), ...(Array.isArray(a.validees) ? a.validees : [])])].slice(0, 20); };
 // Dans tes fichiers : UN seul fichier par animation, avec ses versions. Mis à la corbeille entre-temps ? Un nouveau est créé.
-export function ranger(a, note = 'Scénario modifié') {
+export function ranger(a, note = 'Scénario modifié', { groupe = false } = {}) {
   const s = sansSimple(a.scenario), contenu = pageAutonome(s);
   const meta = { genre: 'dessin', scenario: s, scenes: s.scenes.map(x => ({ titre: x.court || x.texte.slice(0, 40) })) };
   let art = null, ancien = null; try { ancien = a.artefact && A.lire(a.artefact.id); } catch { /* à la corbeille : on en refait un */ }
   const memes = x => JSON.stringify({ ...x, maj: '', etat: '' });
-  if (ancien) art = memes(ancien.meta?.scenario || {}) === memes(s) ? A.resume(ancien) : A.nouvelleVersion(ancien.id, contenu, note, a.session || null, { titre: s.titre, meta, deLeo: true });
+  if (ancien) art = memes(ancien.meta?.scenario || {}) === memes(s) ? A.resume(ancien) : A.nouvelleVersion(ancien.id, contenu, note, a.session || null, { titre: s.titre, meta, deLeo: true, groupe });
   else { let projet = null; try { projet = a.session ? projetDe(a.session) : null; } catch { /* hors projet */ } art = A.creer({ contenu, titre: s.titre, session: a.session || null, projet, consigne: s.question, meta, deLeo: true }); }
   a.artefact = art; return sauver(a);
 }
@@ -211,30 +239,35 @@ const PUBLIC = n => fileURLToPath(new URL(`../../public/${n}`, import.meta.url))
 // Le moteur des tableaux et ses dessins libres : seulement ceux que ce dessin animé montre. Un fichier absent ou abîmé : l'ancien dessin sert.
 const lireOu = (f, sinon) => { try { return readFileSync(f, 'utf8'); } catch { return sinon; } };
 let tousDessins = null;
+const chargerDessins = () => { if (!tousDessins) { try { const j = JSON.parse(lireOu(PUBLIC('tiers/fluent/dessins.json'), '{}')); tousDessins = j && typeof j === 'object' ? (j.dessins && !Array.isArray(j.dessins) ? j.dessins : j) : {}; } catch { tousDessins = {}; } } return tousDessins; };
+/** Les traits d'un dessin libre, ou null (creer/visuel.mjs s'en sert pour les affiches et les logos). */
+export const traitsDe = nom => (Object.hasOwn(chargerDessins(), nom) ? tousDessins[nom] : null);
 export function dessinsUtiles(scenario) {
-  const noms = dessinsDe(scenario?.scenes); if (!noms.length) return {};
-  if (!tousDessins) { try { const j = JSON.parse(lireOu(PUBLIC('tiers/fluent/dessins.json'), '{}')); tousDessins = j && typeof j === 'object' ? (j.dessins && !Array.isArray(j.dessins) ? j.dessins : j) : {}; } catch { tousDessins = {}; } }
+  const noms = [...new Set([...dessinsDe(scenario?.scenes), ...(scenario?.scenes || []).flatMap(s => (s?.donnee?.type === 'liste' ? s.donnee.items.map(x => x.dessin).filter(Boolean) : []))])]; if (!noms.length) return {};
+  chargerDessins();
   return Object.fromEntries(noms.filter(n => Object.hasOwn(tousDessins, n)).map(n => [n, tousDessins[n]]));
 }
 const h = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Du code ou des données dans une balise <script> : rien ne doit pouvoir la fermer avant la fin.
 const dansScript = t => t.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 export const donneesSures = v => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-export function pageAutonome(scenario, { moteur, scenes } = {}) {
-  const s = Sc.nettoyer(scenario), avecTableaux = s.scenes.some(x => x.tableau), decor = avecTableaux ? scenes ?? (moteur === undefined ? lireOu(PUBLIC('animation-scene.js'), '') : '') : '', dessins = decor ? dessinsUtiles(s) : {}; let js = moteur; if (js === undefined) { try { js = readFileSync(MOTEUR, 'utf8'); } catch { js = ''; } }
+// Dans la page seule, les curseurs refont le calcul et le film sur place, sans réseau ; le texte sous le film suit.
+const CURSEURS = `var boite=document.getElementById('chiffres');if(boite)globalThis.LeoChiffres.panneau(boite,s.simulation,{sources:s.sources,change:function(sim){var n=globalThis.LeoChiffres.recrire(s,sim);film.remplacer(n,{montrer:true});var l=document.querySelector("#texte ol");l.textContent='';n.scenes.forEach(function(x){var e=document.createElement('li');e.textContent=x.texte;l.append(e)});document.querySelector('h1').textContent=n.titre}});`;
+export function pageAutonome(scenario, { moteur, scenes, chiffres, simulation } = {}) {
+  const s = Sc.nettoyer(scenario), avecTableaux = s.scenes.some(x => x.tableau || x.donnee?.type === 'liste'), avecChiffres = s.scenes.some(x => x.donnee || x.acte), fichierJs = (oui, donne, nom) => (oui ? donne ?? (moteur === undefined ? lireOu(PUBLIC(nom), '') : '') : ''), calcul = fichierJs(!!s.simulation, simulation, 'simulation.js'), vie = fichierJs(avecChiffres, chiffres, 'animation-chiffres.js'), decor = avecTableaux ? scenes ?? (moteur === undefined ? lireOu(PUBLIC('animation-scene.js'), '') : '') : '', dessins = decor ? dessinsUtiles(s) : {}; let js = moteur; if (js === undefined) { try { js = readFileSync(MOTEUR, 'utf8'); } catch { js = ''; } }
   const src = new Map(s.sources.map(x => [x.n, x])), lien = (y, t) => `<a href="${h(y.url)}" target="_blank" rel="noopener noreferrer">${h(t)}</a>`;
   // Sous chaque phrase, le fait lu, mot pour mot, avec sa page : on peut toujours comparer.
-  const scene = x => { const y = x.fait && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${x.modifie ? ' <i>(tes mots)</i>' : x.dit ? ' <i>(phrase simple écrite par l’équipe de Léo)</i>' : ''}${y ? `<br><small>Lu sur ${lien(y, y.site)} : « ${h(x.fait.texte)} »</small>` : ''}</li>`; };
+  const scene = x => { const y = x.fait && src.get(x.fait.n); return `<li><b>${h(Sc.TROUPE[x.qui])}</b> : ${h(x.texte)}${x.modifie ? ' <i>(tes mots)</i>' : x.calcul ? ' <i>(calcul de Léo)</i>' : x.dit ? ' <i>(phrase simple écrite par l’équipe de Léo)</i>' : ''}${y ? `<br><small>Lu sur ${lien(y, y.site)} : « ${h(x.fait.texte)} »</small>` : ''}</li>`; };
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:"><title>${h(s.titre)}</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#1d2620;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:${s.format === 'haut' ? '480px' : '1080px'};margin:0 auto;padding:12px}#dessin{min-height:40px}h1{font-size:20px;margin:6px 0 10px}details{margin:14px 0;background:#fff;border:1px solid #dfe4de;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600}a{color:#23683f}li{margin:0 0 8px}small{color:#55605a}</style></head>
-<body><main><h1>${h(s.titre)}</h1><div id="dessin"></div>
+<style>${s.simulation ? ':root{--encre:#1d2620;--doux:#55605a;--ligne:#dfe4de;--ligne-forte:#c3cbc4;--surface:#fff;--surface2:#fff;--vert:#2f7d4f;--vert2:#23683f;--sur-vert:#fff}' : ''}*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#1d2620;font:16px/1.5 "Segoe UI",system-ui,sans-serif}main{max-width:${s.format === 'haut' ? '480px' : '1080px'};margin:0 auto;padding:12px}#dessin{min-height:40px}h1{font-size:20px;margin:6px 0 10px}details{margin:14px 0;background:#fff;border:1px solid #dfe4de;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:600}a{color:#23683f}li{margin:0 0 8px}small{color:#55605a}</style></head>
+<body><main><h1>${h(s.titre)}</h1><div id="dessin"></div>${s.simulation && calcul && vie ? '\n<div id="chiffres"></div>' : ''}
 <noscript><p>Le dessin ne peut pas bouger ici. Voici tout ce qu’il raconte.</p></noscript>
 <details id="texte"${js ? '' : ' open'}><summary>Le texte et les sources</summary><ol>${s.scenes.map(scene).join('')}</ol><p>Sources lues par Léo :</p><ul>${s.sources.map(x => `<li>${lien(x, x.titre)} (${h(x.site)})</li>`).join('')}</ul></details></main>
 ${decor ? `<script>${dansScript(decor)}</script>
 <script>(function(){var d=${donneesSures(dessins)};globalThis.LeoDessins=d;try{globalThis.LeoScene.ajouterDessins(d)}catch(e){}})()</script>
-` : ''}<script>${dansScript(js || '')}</script>
-<script>(function(){var s=${donneesSures(s)};try{globalThis.LeoAnimation.jouerDans(document.getElementById('dessin'),s)}catch(e){document.getElementById('texte').open=true}})()</script>
+` : ''}${[calcul, vie].filter(Boolean).map(x => `<script>${dansScript(x)}</script>\n`).join('')}<script>${dansScript(js || '')}</script>
+<script>(function(){var s=${donneesSures(s)};try{var film=globalThis.LeoAnimation.jouerDans(document.getElementById('dessin'),s);${s.simulation && calcul && vie ? CURSEURS : ''}}catch(e){document.getElementById('texte').open=true}})()</script>
 </body></html>`;
 }
 
@@ -284,9 +317,10 @@ export async function router(req, u, json, corps, brut = null) {
   const lireCorps = async () => { try { const b = await corps(req); return b && typeof b === 'object' ? b : {}; } catch { throw new Refus('Demande illisible.'); } };
   try {
     if (!action) return m === 'GET' ? json(200, vue(lire(id))) : json(405, { erreur: 'Méthode refusée' });
-    if (!['modifier', 'valider', 'refaire', 'video'].includes(action)) return json(404, { erreur: 'Action inconnue' });
+    if (!['modifier', 'hypotheses', 'valider', 'refaire', 'video'].includes(action)) return json(404, { erreur: 'Action inconnue' });
     if (m !== 'POST') return json(405, { erreur: 'Méthode refusée' });
     if (action === 'modifier') return json(200, modifier(id, await lireCorps()));
+    if (action === 'hypotheses') return json(200, await changerHypotheses(id, await lireCorps()));
     if (action === 'valider') return json(200, await valider(id));
     if (action === 'refaire') return json(200, await refaire(id));
     return json(200, await enregistrerVideo(id, req));

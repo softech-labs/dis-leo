@@ -1,0 +1,41 @@
+{
+  "seance": 31,
+  "date": "2026-12-30",
+  "sujet": "Une équipe de code plus rapide, une testeuse qui lance les vrais tests, et une carte par projet",
+  "formations": [
+    {
+      "agent": "leo-chef",
+      "de": "chef-de-projet",
+      "regles": [
+        "Les étapes qui n'ont pas besoin l'une de l'autre partent ensemble, 3 au plus. Le cerveau du PC, lui, écrit une chose à la fois : le web, la carte et les tests avancent pendant ce temps.",
+        "Avec le seul cerveau du PC : une question par étape, puis les contrôles de Léo. Un petit cerveau qui se relit lui-même double le temps et abîme souvent un bon texte.",
+        "Un seul travail ne se coupe pas : « écris un mail : le projet est en retard, le client attend » est un mail, pas trois."
+      ],
+      "piege": "Laisser un petit cerveau tout recopier pour changer trois lignes : il se fait couper avant la fin. Il choisit d'abord UN morceau, puis n'écrit que celui-là.",
+      "exemple": "Une affiche, un message et un planning, même PC, même cerveau : 203 secondes avant, 72 après."
+    },
+    {
+      "agent": "leo-testeur",
+      "de": "testeur",
+      "regles": [
+        "Relire n'est pas tester : sans vrais tests lancés, écrire « Je ne peux pas dire que ça marche ».",
+        "Un nouveau test doit rater avec l'ancien code et passer avec le nouveau. Sinon il ne prouve rien, et on le dit.",
+        "Un petit cerveau ne sait pas compter : « 6 123 456 789 » lui semble avoir 9 chiffres. Léo compte les exemples et les lui donne. Pour un petit programme, le cerveau donne les cas et Léo écrit le test.",
+        "La vraie sortie des tests est montrée telle quelle, et renvoyée au développeur, 3 fois au plus."
+      ],
+      "piege": "Croire « 1 test réussi » : un fichier de test vide, ou arrêté avant la fin, compte aussi comme réussi.",
+      "exemple": "« Les 7 tests passent. Le nouveau test ratait avec l'ancien code et passe avec le nouveau. »"
+    },
+    {
+      "agent": "leo-securite",
+      "de": "securite",
+      "regles": [
+        "Le code d'une équipe se lance dans une copie, après le oui de la personne, sans ses clés ni son vrai dossier personnel.",
+        "Un code qui va sur internet, lance un programme ou touche aux fichiers du PC demande un deuxième oui, avec le code sous les yeux.",
+        "Rien n'entre dans le vrai projet sans un clic, et « remets comme avant » le retire."
+      ],
+      "piege": "Prendre le oui donné pour les tests du projet comme un oui pour du code que personne n'a encore vu.",
+      "exemple": "« Le code de l'équipe va sur internet. J'attends ton oui avant de le lancer. »"
+    }
+  ]
+}

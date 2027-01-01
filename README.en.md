@@ -105,6 +105,14 @@ Under an answer that explains something, click **Explication animée détaillée
 
 **Good to know**: the AI rewrites the facts in simple words. Léo rejects lines where it sees a changed number, name or meaning, but that check can miss some, so read the fact under each line. If you publish a video with this voice, say it is machine-made and credit "Pocket TTS, Kyutai, CC BY 4.0" (the page shows the exact line to copy).
 
+## A simulation: one life, choices, numbers
+
+Ask for the life of someone who becomes a billionaire, with an age and a price, in as long a message as you like. Léo tells the story of **Noé, an invented character**, and computes every number on your PC, offline, from real US market years 1928 to 2025 (Damodaran, NYU Stern) replayed 1,500 times. Move a slider and the film follows. It is a calculation about the past, never advice, and every frame says so. The message box grows as you type: Enter sends, Shift+Enter adds a line.
+
+## "Make me…": the thing itself, not a list of tools
+
+Posters, logos, banners, business cards and simple drawings open next to the chat; change them by talking, then save the image. "Animate this photo" or "a 30-second video with my photos" turns attached pictures into a short video (FFmpeg needed). Realistic image generation, photo retouching, music and 3D are not there yet: Léo says so in one sentence and offers what it can deliver. Tools are listed only when you ask for them.
+
 ## Léo learns from its mistakes
 
 Nothing to set up. If Léo gets it wrong, tell it the way you would tell a person: "that's not right", or "no, I mean study grants". It starts again right away and remembers. Under each answer, **Good answer** and **Not right** do the same.
@@ -120,6 +128,8 @@ For developers: `npm run foule -- --personnes 1000` has simulated people ask the
 Tell Léo "travaille avec Claude", or run `leo coder` in your project folder. Claude Code opens with your own subscription. When it hits its limit, a small team of free AIs takes over with a handover note; when the limit resets, Claude takes the next request. This needs [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) (MIT), a separate app that pools free tiers.
 
 Free AIs read the project files online: Léo asks once per project, so say no for client code. The `claude` program runs unmodified; Léo never reads your sign-in and writes nothing to Windows or to Claude Code's settings. As one of Léo's own brains, FreeLLMAPI only gets general questions: never your documents, profile, memory or chat history.
+
+Code team: pick one of your projects, then say what to fix. The team works on a copy, writes the code and a test, and Léo runs your project's real tests after your yes, shows the real output and sends failures back, three times at most. Without tests, Léo says it doesn't know whether it works. Nothing enters your project until you click, and "remets comme avant" takes it out. The copy is not a prison: code that wants the internet, another program or your files asks for a second yes.
 
 ## For developers
 

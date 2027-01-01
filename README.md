@@ -152,6 +152,22 @@ L'animation montre la chose elle-même : le virus qui entre, le vaccin et ce qu'
 
 Pour l'essayer comme nous : `node scripts/essai-animation.mjs` (avec `--voix` et `--ollama`), ou une conversation entière : `node scripts/essai-animation.mjs --sujet=politique --ollama "--demande=fait une explication animé"`. La voix seule : `node scripts/essai-voix.mjs --sorties=mes-sons`.
 
+## Une simulation : une vie, des choix, des chiffres
+
+« Fais une explication animée de l'évolution d'une personne qui devient milliardaire… note qu'il a 25 ans et a vendu son entreprise 48,9 milliards » : Léo lit la longue demande en entier (âge, somme, questions) et propose la vie de **Noé, un personnage inventé** : il crée, il vend, il paie l'impôt, il place, il traverse une crise, il vieillit. Chaque chiffre est calculé sur ton PC, sans internet, avec les vraies années de bourse 1928 à 2025 (tableau de Damodaran, NYU Stern), rejouées 1 500 fois.
+
+Bouge un curseur (prix de vente, part gardée, impôt, répartition…) : le résultat change tout de suite et le film suit. Tu peux aussi demander « simule la vie d'une personne qui épargne 100 euros par mois ». C'est un calcul sur le passé, avec des années américaines, jamais un conseil : c'est écrit sur chaque image.
+
+La boîte de saisie grandit quand tu écris : Entrée envoie, Maj+Entrée va à la ligne.
+
+## « Fais-moi… » : la chose, pas une liste d'outils
+
+- **« Fais une affiche pour mon restaurant avec un fond rouge »**, un logo, une bannière, une carte de visite, « dessine un lion dans la savane » : l'image s'ouvre à côté. Change-la en parlant (« en bleu », « Chez Awa », « adresse : … »), puis **Enregistrer l'image**. Tout est fait sur ton PC, avec les 1 100 dessins libres de Léo.
+- **« Anime cette photo »**, « fais une vidéo de 30 secondes avec mes photos » : joins-les avec le trombone (10 au plus). Mouvement de caméra doux et fondus, l'original n'est pas touché. FFmpeg est nécessaire.
+- **Pas encore** : créer une image réaliste, retoucher une photo, faire bouger les personnes dedans, composer de la musique, la 3D. Léo le dit en une phrase et propose ce qu'il peut donner. La liste des outils vient seulement si tu la demandes.
+
+Avant d'envoyer, Léo se relit : si le cerveau répond par des noms de logiciels à une demande de faire, il refait sa réponse une fois.
+
 ## Léo apprend de ses erreurs
 
 Tu n'as rien à régler. Si Léo répond à côté, dis-le comme à une personne : « c'est pas bon », ou « non, je parle de bourses d'études ». Il recommence tout de suite et s'en souvient. Sous chaque réponse, deux boutons font la même chose : **Bonne réponse** et **Pas bon**.
@@ -257,6 +273,14 @@ Rappels : dis-le comme tu parles (« préviens-moi dans une demi-heure pour le f
 Le tableau s'ouvre sur l'accueil : menu vert à gauche, la scène du bureau en haut (les responsables de tes services à leur poste, « au travail » ou « au repos » d'après le journal du bureau, et Léo devant), puis tes décisions, tes raccourcis et la discussion avec Léo à droite. Rien n'est inventé à l'écran : sans nouvelles du journal, la scène garde ce qu'elle savait.
 
 L'équipe de Léo et celle de Claude (les sous-agents de [`.claude/agents/`](.claude/agents/)) travaillent dans les mêmes 8 services. Chaque service a un responsable : un choix par défaut, que tu changes avec « Nommer responsable » sur la fiche d'un agent (route `POST /api/agents/responsable`). Chaque action des agents est notée dans `bureau.jsonl` et s'affiche en direct dans le tableau.
+
+Équipe de code : choisis un de tes projets (ou nomme-le dans la phrase), puis « corrige le panier : il accepte une quantité négative ». L'équipe travaille dans une copie, jamais dans ton dossier :
+
+1. **Elle trouve les bons morceaux.** Avec [Graphify](https://github.com/Graphify-Labs/graphify) (libre, Apache-2.0), elle regarde la carte de ton projet : quelle fonction, dans quel fichier, qui s'en sert. La carte se fait sans aucun cerveau, reste sur ton PC et ne met rien dans ton projet. Si un cerveau était nécessaire, Léo impose ton Ollama. Sans Graphify, Léo repère lui-même les fonctions.
+2. **Elle écrit le code et un test**, avec le cerveau de ton PC d'abord. Ton code ne part en ligne que si tu l'autorises.
+3. **La testeuse lance les vrais tests** (JavaScript, Python, Java, Go, Rust, PHP, .NET, Ruby, Dart) après ton oui, montre la vraie sortie et renvoie les échecs, 3 fois au plus. Le nouveau test doit rater avec l'ancien code, sinon il ne prouve rien et Léo le dit. Pas de tests, pas lancés, trop longs : Léo écrit qu'il ne sait pas si ça marche.
+
+Tu vois chaque ligne changée, puis « Mettre dans mon projet » les y ajoute. « Remets comme avant » les retire. Limite à connaître : la copie n'est pas une prison. Un code qui veut aller sur internet, lancer un programme ou toucher à tes fichiers te demande donc un deuxième oui, avec le code sous les yeux.
 
 Embauche par tâche : écris le travail, puis « Choisir qui le fait ». Léo te montre 2 ou 3 agents qui savent le faire, avec ce qu'ils coûtent. Tu choisis : une fiche de poste s'ouvre pour cette mission. Un agent hors de ton équipe n'y reste que le temps de la fiche, qui se ferme à la fin de la mission (ou avec « Fermer »).
 

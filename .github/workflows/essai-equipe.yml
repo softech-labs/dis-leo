@@ -1,0 +1,88 @@
+# Essai de l'équipe : les mêmes missions confiées au Léo d'avant et à celui d'après, sur la même machine Windows, avec le même vrai cerveau (Ollama).
+# Aucun secret, aucune clé. À la main, ou par un envoi sur une branche de la séance 31 dont le message contient :
+#   [avant] le Léo d'avant seulement   [equipe] avant et après, dans les deux sens   [projet] un projet de code, avec et sans la carte Graphify
+name: Essai de l'équipe
+
+on:
+  workflow_dispatch:
+    inputs:
+      avant: { description: 'Le Léo de comparaison (branche, étiquette ou commit)', default: 'main' }
+  push:
+    branches: ['claude/seance-31-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: equipe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  missions:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[equipe]') || contains(github.event.head_commit.message, '[avant]')
+    strategy:
+      fail-fast: false
+      matrix:
+        # Dans les deux sens : une machine qui ralentit avec le temps ne doit pas avantager l'un des deux.
+        ordre: ${{ fromJSON(contains(github.event.head_commit.message, '[avant]') && '["avant"]' || '["avant apres", "apres avant"]') }}
+        cas: ['texte', 'fonction']
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: apres, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: avant, ref: "${{ inputs.avant || '9e9909bab0fa4aac4080f6ce66d4f806d4b6a508' }}", persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - &ollama
+        name: Ollama et le cerveau
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          Invoke-WebRequest 'https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip' -OutFile $zip
+          $dossier = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $dossier -Force
+          Start-Process (Join-Path $dossier 'ollama.exe') -ArgumentList 'serve' -WindowStyle Hidden
+          Start-Sleep 5
+          & (Join-Path $dossier 'ollama.exe') pull 'qwen3:4b' 2>&1 | Select-Object -Last 1
+          & (Join-Path $dossier 'ollama.exe') --version
+      - name: Les mêmes missions, avant et après
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          foreach ($q in '${{ matrix.ordre }}'.Split(' ')) {
+            Write-Host "`n################ $($q.ToUpper()) ################"
+            node apres/scripts/essai-equipe.mjs --racine $q --cas ${{ matrix.cas }} --minutes 25
+          }
+
+  projet:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[projet]')
+    strategy:
+      fail-fast: false
+      matrix:
+        ordre: ['oui non', 'non oui']
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: apres, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - *ollama
+      - name: Graphify, comme sur ton PC
+        shell: pwsh
+        run: |
+          python -m pip install --quiet uv
+          python -m uv tool install graphifyy 2>&1 | Select-Object -Last 2
+          & "$env:USERPROFILE\.local\bin\graphify.exe" --version
+      - name: Le même projet, avec et sans la carte
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          foreach ($c in '${{ matrix.ordre }}'.Split(' ')) {
+            Write-Host "`n################ CARTE : $c ################"
+            node apres/scripts/essai-equipe.mjs --racine apres --cas projet --carte $c --minutes 12
+          }

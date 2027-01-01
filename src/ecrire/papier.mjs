@@ -5,6 +5,7 @@ import * as R from './remplir.mjs';
 import { resume } from '../artefacts.mjs';
 import { corrigerPapier, nommeUneLigne, memePapier, clientDit } from './oral.mjs';
 import { estArret } from '../flux.mjs';
+import { remettreLignes } from '../lignes.mjs';
 
 const source = (demande, profil) => [demande, profil.nom, profil.role, profil.ville, profil.experience, profil.resume, ...(profil.metiers || []), ...(profil.competences || [])].filter(Boolean).join('\n');
 const question = (id, artefact, trous) => (R.direTrous(trous) ? { formulaire: { question: 'Dis-moi ce que je mets dans les cases', choix: [], autre: `Ex. : ${MODELES[id]?.exemple || 'nom : Awa Diop, adresse : 12 rue du Marché'}`, modele: `artefact ${artefact.id} : {}` } } : {});
@@ -35,6 +36,7 @@ const titreApres = (titre, avant, c) => { const de = t => /^\*\*Pour :\*\* (.+?)
 const REECRIRE = /^\s*(?:tradui|raccour|r[ée][ée]cri|r[ée]sume|change|remplace|enl[èe]ve|supprime|retire|corrige|am[ée]liore|rends?|passe|mets[- ](?:le|la|les|tout)|fais[- ](?:le|la)|ajoute (?:une? )?(?:partie|section|paragraphe|phrase|titre|colonne))/i;
 /** « nom : Awa, 3 jours à 150 € » sous un papier ouvert. null : rien à mettre dans une case, la demande suit son chemin. */
 export async function completerPapier(texte, artefact, { rediger = null, nouvelleVersion } = {}) {
+  texte = remettreLignes(texte); // chaque ligne tapée peut remplir une case
   const avant = artefact.versions.at(-1).contenu, id = artefact.meta?.papier; let c = avant;
   if (!id || artefact.type !== 'md') return null;
   // « Ah non c'est 6 portes », « mets plutôt 50 € » : la ligne d'avant change, au lieu d'une ligne en plus.
@@ -68,7 +70,7 @@ export const dejaDessus = (a, t) => { const n = clientDit(t); return !!n && t.le
 // Une phrase tapée dans le chat, sans toucher la case du papier : est-elle pour lui ? Dans le doute, non : elle suit son chemin habituel.
 const AUTRE_CHOSE = /\?|(?<![\p{L}])(?:j[’'](?!habite)|je(?!\s+m[’' ]\s*appelle)|tu|on|elle|nous|vous|c[’']\s*est|combien|comment|pourquoi|quel(?:le)?s?|est-ce)(?![\p{L}])|^\s*(?:trouve|cherche|compare|ach[eè]te|pa[iy]e|r[eè]gle|rappelle|envoie|vends?|convertis|calcule|montre|donne|ouvre|lis|explique|dis|programme|surveille|vire|traduis|r[ée]sume|note|retiens|supprime|installe|bonjour|salut|merci)(?![\p{L}])/iu;
 export function estPourLePapier(texte, artefact, { justeApres = false } = {}) {
-  const t = String(texte || '').trim(), id = artefact.meta?.papier, c = artefact.versions.at(-1).contenu, trous = R.trousDe(c);
+  const t = String(remettreLignes(texte) || '').trim(), id = artefact.meta?.papier, c = artefact.versions.at(-1).contenu, trous = R.trousDe(c);
   if (!id || artefact.type !== 'md' || !t || t.length > 600 || t.includes('?') || REECRIRE.test(t) || sorteDe(t)) return false;
   if (MODELES[id]?.lignes && (justeApres || nommeUneLigne(c, t)) && corrigerPapier(c, t)) return true;
   if (R.commenceParCase(t.replace(/^(?:alors|voici|mets|ajoute|ok)[ ,:]+/i, ''), trous)) return true; // « client : Awa Diop, … »

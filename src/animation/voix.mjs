@@ -17,6 +17,7 @@ import { ouvrirZip } from '../documents/zip.mjs';
 import { noterErreur } from '../journal.mjs';
 import * as travaux from '../travaux.mjs';
 import { pourLire } from './nombres.mjs';
+import { SCENES_SIMULATION } from './scenario.mjs';
 
 export { pourLire };
 export class Refus extends Error {}
@@ -340,7 +341,7 @@ async function dire(sc, signal) {
   const m = possible() ? moteur() : null; if (signal?.aborted) throw new Refus(ARRET); if (!m) throw new Refus(ABSENTE);
   balayer(lieu()); balayer(lieuPocket()); if (m === 'pocket' && paroles === 1) effacerPiper(); // l'ancienne voix, si elle parlait encore au moment du remplacement
   const d = vraiDossier('pieces', 'animations', sc.id);
-  const voulus = sc.scenes.slice(0, 12).map(s => { const texte = pourLire(s?.texte), qui = Object.hasOwn(PIERRE_ET_JESSICA, s?.qui) ? s.qui : 'leo'; return AUDIBLE.test(texte) ? { texte, qui, nom: `${createHash('sha256').update(JSON.stringify([VERSIONS[m], FACON, m === 'pocket' ? voixDe(qui) : PIERRE_ET_JESSICA[qui], texte])).digest('hex').slice(0, 24)}.wav` } : null; });
+  const voulus = sc.scenes.slice(0, SCENES_SIMULATION).map(s => { const texte = pourLire(s?.texte), qui = Object.hasOwn(PIERRE_ET_JESSICA, s?.qui) ? s.qui : 'leo'; return AUDIBLE.test(texte) ? { texte, qui, nom: `${createHash('sha256').update(JSON.stringify([VERSIONS[m], FACON, m === 'pocket' ? voixDe(qui) : PIERRE_ET_JESSICA[qui], texte])).digest('hex').slice(0, 24)}.wav` } : null; });
   const sons = new Map(), manque = new Map();
   for (const v of voulus) if (v && !sons.has(v.nom) && !manque.has(v.nom)) { const w = lireWav(join(d, v.nom)); if (w) sons.set(v.nom, w.duree); else manque.set(v.nom, v); }
   if (manque.size) {
