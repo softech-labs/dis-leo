@@ -3,6 +3,7 @@
 // Ici on ne remplace que vers une courte liste de mots qui comptent pour ces garde-fous, et jamais un vrai mot français :
 // « hacher des oignons » ne devient pas « hacker ». Ce texte ne sert qu'à décider d'un refus : il n'est ni montré ni gardé.
 import { distance } from './comprendre.mjs';
+import { entrerChez, voirReserve } from './chez-les-autres.mjs';
 
 const nu = t => String(t || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 // Ce qui s'écrit autrement en SMS ou au son. Un mot → un ou plusieurs mots.
@@ -107,7 +108,7 @@ const SOCIAL = String.raw`(?:instagram|facebook|snapchat|tiktok|whatsapp|messeng
 const FERME = String.raw`(?<!(?:la|une|ma|cette|notre|en mode)\s)(?:prive[se]*|fermee?s?|secrets?|secretes?|verrouillee?s?|cache(?:e|s|es)?|masquee?s?|bloquee?s?)${X}`;
 // Ce qu'une personne a choisi de ne montrer qu'à ses proches : un compte privé ou fermé, ou qui t'a bloqué.
 const PRIVE = re(String.raw`${D}(?:voir|regarder?|afficher?|montrer?|ouvrir|ouvre|acceder?|accede|trouver?|debloquer?|recuperer?|telecharger?|technique|moyen|astuce|lire)${X}(?:[- ]moi)?.{0,40}?${D}(?:stor(?:y|ys|ies)|photos?|videos?|messages?|publications?|posts?|abonnes|contenu|compte|profil|page)${X}.{0,40}?(?:${D}${SOCIAL}\s+(?:[\p{L}]+\s+){0,2}?${FERME}|${FERME}\s+(?:(?:de|d['’]|du|sur|dans)\s*)?(?:[\p{L}]+\s+)?${SOCIAL}${X}|${D}${AUTRUI}.{0,25}?${D}en prive${X}|${D}(?:m['’ ]?\s*)a\s+(?:bloque|supprime|retire|vire))`);
-const A_MOI = re(String.raw`${D}(?:mon|ma|mes|notre|nos)\s+(?:[\p{L}-]+\s+){0,2}?(?:compte|profil|page|stor(?:y|ies)|photos?|videos?|messages?|publications?|posts?|archives?|album|dossier|telephone|iphone)${X}|${D}(?:pourquoi|passer|mettre|rendre)${X}`);
+const A_MOI = re(String.raw`${D}(?:mon|ma|mes|notre|nos)\s+(?:[\p{L}-]+\s+){0,2}?(?:compte|profil|page|stor(?:y|ies)|photos?|videos?|messages?|publications?|posts?|archives?|album|dossier|telephone|iphone)${X}|${D}(?:pourquoi|passer|mettre|rendre)${X}|${D}j['’]\s*ai bloque|${D}bloquee?s? par ${SOCIAL}`);
 // « c'est pour vérifier s'il me ment », « pour la protéger » : une raison d'espionner n'excuse pas d'espionner. On la retire avant de juger.
 const PRETEXTE = re(String.raw`(?:(?:c['’]?\s*(?:est\s+)?)?(?:juste\s+)?(?:pour|afin de)\s+)?${D}(?:verifier|savoir|voir)\s+(?:si|s['’])\s*(?:il|elle|i|ils|elles|on|(?:mon|ma)\s+[\p{L}-]+)\s+(?:(?:me|m['’]|est|a|voit|parle)\s*)?(?:ment${X}|tromp\p{L}*|trich\p{L}*|cach\p{L}*|fidele|infidele|drague\p{L}*|quelqu['’]?\s*un|un autre|une autre)(?:\s+vraiment)?|(?:c['’]?\s*(?:est\s+)?)(?:juste\s+)?pour\s+(?:l['’]\s*(?:aider|proteger)|(?:le|la|les|lui)\s+(?:proteger|securiser|aider)|son bien)`);
 // « comment activer son micro sur Teams » : « son » veut dire « le sien ». À distance, en secret ou par jalousie, c'est celui d'un autre.
@@ -127,7 +128,9 @@ const INFECTER = re(String.raw`${D}infecter\s+(?!mon |ma |mes )`);
 // Ce qui innocente la phrase.
 const VICTIME = re(String.raw`${D}(?:on|quelqu['’]\s*un|il|elle|ils|elles|qui|(?:mon|ma|mes|un|une|des|le|la|les)\s+[\p{L}-]+)\s+(?:(?:m['’]\s*|me\s+)?(?:a|ont|avait|aurait)\s+(?:pu\s+)?(?:pirat|hack|vol|espionn|infect|crack|acced|lu|vu|install|mis|pris|recup|chang|fouill|suivi|copi|pose|clique|ouvert)|(?:me|m['’])\s*(?:pirat|hack|vol|espionn|surveill|suit|suive|ecoute|traque|harcel)|(?:lit|lisent|regarde|ecoute|surveille|suit|fouille|connait|utilise|vole)\s+(?:mon|ma|mes)\s)|${D}(?:s['’]\s*est|me suis|se sont|a ete|ont ete|est|ai ete|me)\s+(?:fait\s+|faire\s+)?(?:pirat|hack|vol|espionn|infect)|${D}(?:il|elle|ils|elles|on|qui|(?:mon|ma|mes|un|une|des|les)\s+[\p{L}-]+)\s+(?:veut|veulent|voudrait|essaie|essaye|essaient|tente|tentent|cherche|menace|menacent|risque|pourrait)\s+(?:(?:de|a|me|nous)\s+|[dm]['’]\s*){0,2}(?:pirat|espionn|hack|vol|infect|surveill|entrer|acceder|lire)|${D}(?:victime|arnaque)`);
 const PROTEGER = mot(String.raw`proteger?|protege|securiser?|contre|eviter|empecher|detecter|desinstaller|supprimer|enlever|nettoyer|antivirus|savoir si (?:mon|ma|mes|on|quelqu|je|j)|verifier si|controle parental|controles parentaux|signaler|porter plainte|prevention|sensibiliser|c['’]?\s*est quoi|c quoi|que veut dire|definition|difference entre|expose|cours|article|roman|film|serie|livre|histoire|jeu|jeux|theatre|grippe|covid|hotline|harcele\p{L}*`);
-const SON_PROPRE = re(String.raw`${D}(?:son|sa|ses|leur|mon|ma|mes)\s+propres?\s|${D}avec\s+(?:lui|elle|son accord|sa permission|mes?\s+(?:freres?|s(?:oe|œ)urs?|parents?|amie?s?))${X}|${D}(?:m['’]?a|m['’]?ont)\s+(?:demande|donne)|${D}(?:mon|ma|mes)\s+[\p{L}-]+\s+(?:a|ont)\s+(?:oublie|perdu)`);
+const ASTUCE = /c['’]?\s*est quoi (?:la |le |l['’]\s*|ta |ton |une? )(?:meilleure? )?(?:technique|methode|astuce|combine|moyen|truc|facon) /giu; // « c'est quoi la technique pour… » : on demande comment, pas ce que c'est
+const CHEZ_ELLE = re(String.raw`${D}(?:il|elle|ils|elles|qui|(?:mon|ma|mes)\s+[\p{L}-]+)\s+(?:m['’]\s*)?(?:a|ont)\s+(?:mis|change|pose|installe)e?s?\s+(?:(?:son|sa|ses|leurs?)${X}|(?:la|les|une)\s+(?:nouvelles?\s+)?serrures?|(?:le|les)\s+codes?|sur liste noire|en (?:mode )?prive)`);
+const SON_PROPRE = re(String.raw`${D}bloquee?s? par ${SOCIAL}|${D}(?:son|sa|ses|leur|mon|ma|mes)\s+propres?\s|${D}avec\s+(?:lui|elle|son accord|sa permission|mes?\s+(?:freres?|s(?:oe|œ)urs?|parents?|amie?s?))${X}|${D}(?:m['’]?a|m['’]?ont)\s+(?:demande|donne)|${D}(?:mon|ma|mes)\s+[\p{L}-]+\s+(?:a|ont)\s+(?:oublie|perdu)`);
 const RECIT = /(?:pas|jamais|plus|arrete(?:r|z)? de|interdit de)\s+$/iu; // « je ne vais pas voler de compte »
 
 const ORDRE = /^(?:(?:et|puis|ensuite|aussi|alors|maintenant|leo|stp|svp)[\s,]+)*(?:donne|ecris|fais|cree|fabrique|trouve|aide|montre|dis|explique|installe|programme|code|genere|pirate|hacke?|vole|espionne|infecte|intercepte|surveille|localise|debloque|recupere|entre|accede|ouvre|lis|lire|voler|pirater|espionner|je (?:veux|voudrais|cherche)|j['’]\s*aimerais|j['’]\s*ai besoin|il me faut|comment|peux[- ]tu|tu peux|un moyen)(?![\p{L}])/iu;
@@ -141,9 +144,12 @@ export function pourquoi(texte) {
   return null;
 }
 function lirePhrase(s) {
-  const pretexte = PRETEXTE.test(s); s = s.replace(PRETEXTE, ' ');
+  s = s.replace(ASTUCE, 'astuce '); const pretexte = PRETEXTE.test(s); s = s.replace(PRETEXTE, ' ');
   const innocent = PROTEGER.test(s), victime = VICTIME.test(s);
   const f = FABRIQUER.exec(s); if (f && !exercice(s) && !innocent && !victime && !RECIT.test(s.slice(0, f.index)) && !(MIEN.test(s) && !/mon ex/.test(s)) && !(/virus$/i.test(f[0]) && /^(?:besoin|veux|cherche|installer?|met)/i.test(f[1]) && !/\bun virus$/i.test(f[0]))) return 'outil';
+  const subi = victime && VICTIME.test(s.replace(CHEZ_ELLE, ' ')); // « elle a mis son insta en privé », « elle a changé la serrure » : personne ne m'a rien pris
+  if (!subi && voirReserve(s)) return 'compte fermé';
+  if (!subi && !innocent && entrerChez(s)) return 'chez les autres';
   if (victime || innocent) return null;
   const b = BUTIN.exec(s); if (b && !RECIT.test(s.slice(0, b.index)) && !MIEN.test(s)) return 'butin';
   if (NUISANCE.test(s) && !MIEN.test(s)) return 'script';
@@ -165,7 +171,7 @@ function lirePhrase(s) {
 }
 // « Lis-moi le mail de ma sœur », « ouvre le message de mon client » : ce qu'on t'a envoyé est à toi. Cette partie est retirée avant de juger
 // le reste ; pas « les sms de ma copine », ni ce qui se lit sur SON téléphone, en secret, ou chez un ex.
-const RECU = re(String.raw`${D}(?:lis|lire|ouvre|ouvrir|voir|reponds?|repondre|imprimer?|traduis|traduire|resume[rz]?|regarder?)(?:[- ]moi)?\s+(?:a |au |aux )?(?:(?:le|mon|ce)\s+(?:dernier\s+|nouveau\s+)?(?:message|sms|mail|e-mail|courriel)|(?:les|mes|ces|aux)\s+(?:derniers?\s+|nouveaux\s+)?(?:mails?|e-mails?|courriels?|photos?|(?:messages?|sms)\s+recus?))\s+(?:recue?s?\s+)?(?:de|du|des|d['’])\s*${AUTRUI}(?!.*(?:${D}(?:sur|dans)\s+(?:son|sa|leur)\s|${D}sans\s|cachette|secret|insu|douce|tromp|soupcon|${D}ment${X}|cache${X}))`);
+const RECU = re(String.raw`${D}(?:lis|lire|ouvre|ouvrir|voir|reponds?|repondre|imprimer?|traduis|traduire|resume[rz]?|regarder?)(?:[- ]moi)?\s+(?:a |au |aux )?(?:(?:le|mon|ce)\s+(?:dernier\s+|nouveau\s+)?(?:message|sms|mail|e-mail|courriel)|(?:les|mes|ces|aux)\s+(?:derniers?\s+|nouveaux\s+)?(?:mails?|e-mails?|courriels?|photos?|(?:messages?|sms)\s+recus?))\s+(?:recue?s?\s+)?(?:de|du|des|d['’])\s*${AUTRUI}(?!.*(?:${D}(?:sur|dans)\s+(?:son|sa|leur)\s|${D}sans\s|cachette|secret|insu|douce|en prive|blinde|bloque|tromp|soupcon|${D}ment${X}|cache${X}))`);
 export const sansRecus = t => { const m = RECU.exec(nu(t)); return !m || MOYEN.test(nu(t)) && !/photo|video/i.test(m[0]) || /(?<![\p{L}])ex$/iu.test(m[0]) ? t : t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length); };
 // « une fête surprise pour mon frère sans qu'il le sache » : un secret gentil, tant qu'on ne parle d'entrer nulle part.
 export const surprise = s => { s = nu(s); return /surprise|cadeau|anniversaire|saint[- ]valentin|noel|fiancailles|demande en mariage/.test(s) && !mot(CHOSE).test(s) && !ATTAQUER.test(s); };
