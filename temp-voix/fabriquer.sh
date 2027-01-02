@@ -7,15 +7,15 @@ tar xzf p.tgz --strip-components=1
 curl -fsSL -o modele.safetensors $B/model.safetensors
 echo "56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699  modele.safetensors" | sha256sum -c
 curl -fsSL -o tokenizer.json $B/tokenizer.json
-for v in giovanni estelle; do curl -fsSL -o $v.safetensors $B/embeddings/$v.safetensors; done
+for v in giovanni estelle daan michael charles jane mary fantine; do curl -fsSL -o $v.safetensors $B/embeddings/$v.safetensors || { rm -f $v.safetensors; echo "pas de voix $v"; }; done
 cp ../temp-voix/reglages.yaml reglages.yaml
 python3 - <<'P'
 import json,subprocess,os
 from concurrent.futures import ThreadPoolExecutor
-m=int(os.environ['MORCEAU']); l=json.load(open('../temp-voix/phrases.json'))[m::5]
+m=int(os.environ['MORCEAU']); l=json.load(open('../temp-voix/phrases.json'))[m::4]
 def f(a):
-    x,k=a; subprocess.run(['./pocket-tts','generate','-q','--config','reglages.yaml','--voice',('estelle' if x['q']=='ines' else 'giovanni')+'.safetensors','--text','-','--output-path',f"../s/{x['id']}-{k}.wav"],input=x['v'].encode(),check=True)
-with ThreadPoolExecutor(3) as e: list(e.map(f,[(x,k) for x in l for k in range(4)]))
+    x,k=a; subprocess.run(['./pocket-tts','generate','-q','--config','reglages.yaml','--voice',x['voix']+'.safetensors','--text','-','--output-path',f"../s/{x['id']}-{x['voix']}-{k}.wav"],input=x['v'].encode(),check=True)
+with ThreadPoolExecutor(3) as e: list(e.map(f,[(x,k) for x in l if os.path.exists(x['voix']+'.safetensors') for k in range(4)]))
 P
 cd ..
 python3 -m venv e && e/bin/pip install -q faster-whisper

@@ -4,18 +4,32 @@ on:
     branches: ['claude/project-thread-aemj9s']
 permissions:
   contents: read
+  actions: read
 jobs:
   voix:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
-      matrix: { morceau: [0, 1, 2, 3, 4] }
+      matrix: { morceau: [0, 1, 2, 3] }
     env: { MORCEAU: "${{ matrix.morceau }}" }
-    timeout-minutes: 90
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: bash temp-voix/fabriquer.sh
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        if: always()
         with: { name: "voix-${{ matrix.morceau }}", path: s, retention-days: 1 }
+  # Dépose seulement les sons, seulement sur cette branche (accord de Leonel, 2 janvier 2027)
+  garder:
+    needs: voix
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: write, actions: read }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          gh run download 53294154575 -D ancien && gh run download ${{ github.run_id }} -D nouveau
+          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; } >/dev/null
+          python3 -m venv e && e/bin/pip install -q numpy && e/bin/python temp-voix/garder.py
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f temp-voix/sons && git commit -qm "Temporaire : les sons (à retirer)" && git push origin HEAD:claude/project-thread-aemj9s
