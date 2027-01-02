@@ -10,19 +10,22 @@ curl -fsSL -o tokenizer.json $B/tokenizer.json
 for v in giovanni estelle; do curl -fsSL -o $v.safetensors $B/embeddings/$v.safetensors; done
 cp ../temp-voix/reglages.yaml reglages.yaml
 python3 - <<'P'
-import json,subprocess
-for x in json.load(open('../temp-voix/phrases.json')):
-    for k in range(4):
-        subprocess.run(['./pocket-tts','generate','-q','--config','reglages.yaml','--voice',('estelle' if x['q']=='ines' else 'giovanni')+'.safetensors','--text','-','--output-path',f"../s/{x['id']}-{k}.wav"],input=x['v'].encode(),check=True)
+import json,subprocess,os
+from concurrent.futures import ThreadPoolExecutor
+m=int(os.environ['MORCEAU']); l=json.load(open('../temp-voix/phrases.json'))[m::5]
+def f(a):
+    x,k=a; subprocess.run(['./pocket-tts','generate','-q','--config','reglages.yaml','--voice',('estelle' if x['q']=='ines' else 'giovanni')+'.safetensors','--text','-','--output-path',f"../s/{x['id']}-{k}.wav"],input=x['v'].encode(),check=True)
+with ThreadPoolExecutor(3) as e: list(e.map(f,[(x,k) for x in l for k in range(4)]))
 P
 cd ..
 python3 -m venv e && e/bin/pip install -q faster-whisper
 e/bin/python - <<'P'
-import json,glob
+import json,glob,wave,os,numpy as np
 from faster_whisper import WhisperModel
 m=WhisperModel('large-v3-turbo',device='cpu',compute_type='int8'); r={}
 for f in sorted(glob.glob('s/*.wav')):
-    seg,_=m.transcribe(f,language='fr',beam_size=1,word_timestamps=True)
-    w=[(x.word,round(x.start,2),round(x.end,2)) for g in seg for x in g.words]; r[f[2:-4]]=w; print(f,''.join(a[0] for a in w),flush=True)
-json.dump(r,open('s/ecoute.json','w'),ensure_ascii=False)
+    w=wave.open(f); a=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).astype(np.float32)/32768; n=int(len(a)*16000/w.getframerate()); a=np.interp(np.linspace(0,len(a)-1,n),np.arange(len(a)),a).astype(np.float32)
+    seg,_=m.transcribe(a,language='fr',beam_size=1,word_timestamps=True)
+    l=[(x.word,round(float(x.start),2),round(float(x.end),2)) for g in seg for x in g.words]; r[f[2:-4]]=l; print(f,''.join(z[0] for z in l),flush=True)
+json.dump(r,open(f"s/ecoute-{os.environ['MORCEAU']}.json",'w'),ensure_ascii=False)
 P
