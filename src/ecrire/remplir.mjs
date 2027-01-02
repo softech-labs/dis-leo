@@ -24,12 +24,19 @@ export const nombre = t => { const s = String(t).replace(/[ \u00a0\u202f]/g, '')
 export const argent = (n, d) => `${(Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, ' ')} ${d}`;
 const devisePropre = d => { const n = aPlat(d); return /€|euro|^eur$/.test(d.toLowerCase()) ? '€' : /cfa|xaf|xof/.test(n) ? 'FCFA' : /^\$/.test(d.trim()) || /dollar/.test(n) ? '$' : d.trim(); };
 const COURT = 8000; // un très long texte collé : seul le début est lu mot à mot
+// « 6 heures de cours, 25 € chacune », « c'est 6 portes et je prends 45 € par unité », « 45 € fois 6 portes » : la même chose que « 6 portes à 45 € ».
+const DITES = [
+  [new RegExp(String.raw`(\d+(?:[.,]\d+)?\s+[^,;:\n\d€$]{2,45}?)\s*(?:,|\set)\s*(?:(?:je |on )?(?:prends?|pren[a-z]*|pernds|demande|fais|compte|facture)\s+|c[’' ]\s*est\s+)?(\d[\d .\u00a0\u202f]*(?:,\d{1,2})?\s*${DEVISE})\s*(?:chh?acune?|l[’' ]\s*unit\p{L}*|(?:la |par |pour )?pi[èe]ce|(?:par|pour|de) (?:l[’' ])?(?:unit\p{L}*|une?|heure|jour|chacune?)(?![\p{L}])|(?:de )?l[’' ]heure|(?:le |par )jour)`, 'giu'), '$1 à $2'],
+  [new RegExp(String.raw`(\d[\d .\u00a0\u202f]*(?:,\d{1,2})?\s*${DEVISE})\s*(?:fois|x|×)\s*(\d+(?:[.,]\d+)?\s+\p{L}[^,;:\n\d]{1,45})`, 'giu'), '$2 à $1'],
+];
+// « 225 dollars chcune », « 15 € par uniet » : le mot juste après le prix, tapé de travers.
+const CHACUN = t => t.replace(/(\d\s*(?:€|\$|euros?|fcfa|cfa|francs?|dollars?|dirhams?)\s*,?\s*)(par\s+|l[’'\s]\s*)?(\p{L}{4,8})(?![\p{L}])/giu, (x, a, b, m) => { const n = m.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return b ? (distance(n, 'unite') < 3 ? `${a}${b}unité` : x) : n[0] === 'c' && distance(n, 'chacune') < 3 ? `${a}chacune` : x; });
 export function lireLignes(texte) {
-  const l = [];
+  const l = []; texte = CHACUN(String(texte)); texte = DITES.reduce((t, [re, x]) => t.replace(re, x), String(texte).slice(0, COURT));
   const morceaux = String(texte).slice(0, COURT).replace(/^[\s\S]*?(?:devis|facture)[^:\n]{0,80}:\s*/i, '').split(/\s*(?:[;\n+]|,(?!\d)|\s(?:et|puis|plus)\s)\s*/iu);
   for (const brut of morceaux) {
     // « fais un devis pour Paul de 300 € » : l'ordre et le client ne sont pas un travail.
-    const x = brut.replace(/^.*?(?<![\p{L}])(?:devis|facture)(?![\p{L}])\s*(?:(?:pour|[àa])\s+(?:(?:un|une|mon|ma|le|la)\s+client(?:e)?\s*)?(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+)?(?:\p{Lu}[\p{L}'’-]+\s*){0,3})?(?:d[’'](?:un|une)\s+(?:montant|valeur|somme)\s+)?(?:de\s+)?/u, '');
+    const coupe = brut.replace(/^.*?(?<![\p{L}])(?:devis|facture)(?![\p{L}])\s*(?:(?:pour|[àa])\s+(?:(?:un|une|mon|ma|le|la)\s+client(?:e)?\s*)?(?:(?:M\.|Mr|Mme|Mlle|Monsieur|Madame)\s+)?(?:\p{Lu}[\p{L}'’-]+\s*){0,3})?(?:d[’'](?:un|une)\s+(?:montant|valeur|somme)\s+)?(?:de\s+)?/u, ''), x = new RegExp(PRIX, 'iu').test(coupe) ? coupe : brut; // « 14 gâteaux à 10 € pour Awa, il me faut la facture »
     const p = new RegExp(PRIX, 'iu').exec(x); if (!p) continue;
     const avant = x.slice(0, p.index).replace(/\s*(?:[àa]|[:=x×@]|au prix de|pour|co[ûu]te|co[ûu]tent|vaut)\s*$/iu, '').trim(), apres = x.slice(p.index + p[0].length).trim();
     const q = new RegExp(String.raw`(?<![\p{L}\d])(\d+(?:[.,]\d+)?)\s*(${UNITE})?(?![\p{L}])\s*(de\s+|d[’']\s*)?(.*)$`, 'iu').exec(avant);
@@ -84,7 +91,7 @@ export const commenceParCase = (texte, trous) => lireCases(texte, trous, { seule
 export function lireCases(texte, trous, { seulementCles = false } = {}) {
   const v = {}, poser = (t, x) => { x = propre(x); if (t && x && !v[t]) v[t] = x; };
   // « clinet : Awa » : le nom de la case peut être mal écrit, jamais la valeur.
-  const T = String(texte).slice(0, COURT).replace(/https?:\/\/\S+/g, ' ').replace(/(?<![\p{L}])\p{L}{4,14}(?=\s*[:=]|\s+(?:est|s[’' ]appelle)\s)/gu, m => { const n = aPlat(m); return CLES.includes(n) ? m : CLES.find(k => k[0] === n[0] && distance(k, n) <= (n.length >= 6 ? 2 : 1)) || m; });
+  const T = String(texte).slice(0, COURT).replace(/https?:\/\/\S+/g, ' ').replace(/(?<![\p{L}])\p{L}{4,14}(?=\s*[:=]|\s+(?:est|s[’' ]appelle|c|c[’' ]\s*est|ses)\s)/gu, m => { const n = aPlat(m); return CLES.includes(n) ? m : CLES.find(k => k[0] === n[0] && distance(k, n) <= (n.length >= 6 ? 2 : 1)) || m; });
   // « clé : valeur », la valeur va jusqu'à la clé suivante.
   const cles = [...T.matchAll(/(?:^|[,;\n.]|\s(?:et|puis)\s)\s*([\p{L}][\p{L}’' -]{0,40}?)\s*(?::|=)\s*/gu)].map(m => ({ i: m.index, fin: m.index + m[0].length, t: caseDe(m[1], trous) }));
   cles.forEach((k, i) => { if (k.t) poser(k.t, T.slice(k.fin, cles[i + 1]?.i ?? T.length).split(/\n|;|,\s*(?=(?:mon|ma|mes|le|la|je|j[’' ]|et|loyer|caution|charges|e-?mail|t[ée]l|client|dur[ée]e|date|somme)(?![\p{L}])|[^,;\n]*\d\s*(?:€|euros?|f\s?cfa|francs?|\$|dollars?)(?![\p{L}]))/iu)[0]);
@@ -93,10 +100,12 @@ export function lireCases(texte, trous, { seulementCles = false } = {}) {
   const dit = (re, nom) => { const m = re.exec(T); if (m) poser(caseDe(nom, trous), m[1]); };
   const N = String.raw`(\p{L}[\p{L}'’-]+(?:\s+(?!et\b|je\b|mon\b|ma\b|mes\b|j[’']|à\b|avec\b)\p{L}[\p{L}'’-]+){0,3})`;
   dit(new RegExp(String.raw`(?:je m[’' ]\s*appelle|mon nom(?:,)?\s+(?:est|c[’' ]est)|au nom de)\s+${N}`, 'iu'), 'nom');
+  // « mon adresse c'est 12 rue du Marché Yaoundé », « 12 rue du Marché » : une rue ne ressemble à rien d'autre.
+  { const a = /(?<![\p{L}\d])((?:n° ?)?\d{1,4}(?: ?(?:bis|ter))?,? (?:rue|avenue|av\.?|boulevard|bd|place|chemin|impasse|all[ée]e|quai|route|quartier)\s[^;\n|]{2,90})/iu.exec(T)?.[1] || /(?:mon |ma |l[’' ])?adresse\s*(?:c[’' ]\s*est|est)\s+([^;\n|]{4,90})/iu.exec(T)?.[1]; if (a && !/client/i.test(T.slice(0, T.indexOf(a)))) poser(caseDe('adresse', trous), a.split(/,?\s+(?:et|mon|ma|je|j[’'])(?![\p{L}])/iu)[0]); }
   dit(/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/, 'email');
   dit(/(?:t[ée]l(?:[ée]phone)?|num[ée]ro|joignable au|appel\w* au|whatsapp)\D{0,15}(\+?\d[\d .-]{6,18}\d)/iu, 'telephone');
   dit(new RegExp(String.raw`j[’' ]\s*habite\s+(?:[àa]|au|en)\s+${N}`, 'iu'), 'ville');
-  dit(new RegExp(String.raw`(?:le|mon|ma|la)\s+client(?:e)?\s+(?:est|c[’' ]est|s[’' ]appelle)\s+${N}`, 'iu'), 'client');
+  dit(new RegExp(String.raw`(?:le|mon|ma|la)\s+client(?:e)?\s+(?:est|c[’' ]est|c|ses|s[’' ]appelle)\s+${N}`, 'iu'), 'client');
   dit(new RegExp(String.raw`(?:le|mon|ma|la)\s+locataire\s+(?:est|c[’' ]est|s[’' ]appelle)\s+${N}`, 'iu'), 'locataire');
   dit(new RegExp(String.raw`loyer\s+(?:de\s+|est de\s+|[àa]\s+)?(\d[\d \u00a0\u202f.,]*\s*${DEVISE})(?![\p{L}])`, 'iu'), 'loyer');
   dit(new RegExp(String.raw`(\d[\d \u00a0\u202f.,]*\s*${DEVISE})\s*(?:par|/|le|du)\s*mois`, 'iu'), 'loyer');

@@ -3,6 +3,7 @@
 // jamais un nom, une adresse, un prix ou une expérience. Le remplissage est dans remplir.mjs.
 
 import { distance } from '../comprendre.mjs';
+import { papierDArgent, clientDit, abonnementAArreter } from './oral.mjs';
 
 export const aPlat = t => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/œ/gi, 'oe').toLowerCase().replace(/[’'`´-]/g, ' ').replace(/[^\p{L}\p{N}@.,:;/ ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
@@ -133,7 +134,9 @@ export function sorteDe(brut) {
   // « Voilà mon problème. Fais un CV » : la demande peut commencer à la deuxième phrase.
   const phrases = String(brut).slice(0, 900).split(/(?<=[.!?…])\s+|\n+/u);
   for (let i = 0; i < Math.min(phrases.length, 4); i++) { const id = sorteDUne(phrases.slice(i).join(' ')); if (id) return id; }
-  return null;
+  // Dit comme on parle, sans « fais-moi » (oral.mjs) : « résilier la salle de sport », « 9 tresses à 15 € pour Mme Ngo, il me faut un devis ».
+  if (PAS.test(aPlat(brut)) || fauxPapier(brut)) return null;
+  return abonnementAArreter(brut) !== null ? 'lettre-resiliation' : papierDArgent(brut);
 }
 // Un prix dans la phrase : la personne écrit SON devis, elle n'en attend pas un.
 const PRIX_DIT = /\d\s*(?:€|euros?|f\s?cfa|cfa|francs?|\$|dollars?|dirhams?|dinars?)(?![\p{L}])/iu;
@@ -166,13 +169,14 @@ export function preparerModele(id, brut, profil = {}, { date = new Date() } = {}
   const autre = id === 'cv' && /\b(?:pour|de|a) (?:mon|ma|un|une) (?:amie?|frere|soeur|fils|fille|mere|pere|mari|femme|cousine?|copain|copine|collegue|enfant|neveu|niece)\b/.test(aPlat(brut));
   const n = aPlat(brut), t = String(brut).replace(/^\s*(?:[ée]cris|r[ée]dige)\s+un\s+document\s*:\s*/i, '');
   const metier = ['cv', 'lettre-motivation'].includes(id) ? metierDit(t) : '';
-  const nom = id === 'cv' ? '' : nomDit(t), societe = crie(t) ? '' : (SOCIETE.exec(t)?.[1] || '');
+  const deCommerce = ['devis', 'facture'].includes(id), nom = id === 'cv' ? '' : deCommerce ? clientDit(t) || nomDit(t) : nomDit(t), societe = crie(t) ? '' : (SOCIETE.exec(t)?.[1] || '');
   let objet = ['cv', 'lettre-motivation'].includes(id) ? '' : objetDit(t);
   if (nom && objet.includes(nom)) objet = objet.replace(nom, '').replace(/^\s*(?:(?:mon|ma|un|une|le|la)\s+client(?:e)?)?\s*(?:pour|,|:|et)?\s*/i, '').trim();
   if (/\d/.test(objet) && MODELES[id].lignes) objet = '';
   if (objet && crie(objet)) objet = objet.toLowerCase();
   const quoi = /(?:mon|ma|mes|l[’'])\s*(?:abonnement|contrat|assurance|forfait|bail|mutuelle)(?:\s+(?:(?:[àa]|de|du|d[’']|chez)\s*(?:la\s+|le\s+)?)?[\p{L}\d]+){0,3}/iu.exec(t)?.[0]?.replace(/\s+(?:svp|stp|pour|et|merci|s)$/i, '') || '';
-  const c = { n, p: autre ? {} : profil, nom, societe, dest: destinataire(t), bien: bienDit(t), objet, metier, quoi: !quoi && /resili/.test(id) && /^(?:mon|ma|mes|la|le|l[’'])/iu.test(objet) ? `mon contrat (${objet.replace(/^(?:mon|ma|mes|la|le)\s+|^l[’']/iu, '')})` : quoi && quoi.toLowerCase() === quoi ? quoi : quoi && (crie(t) ? quoi.toLowerCase() : quoi), date: jour(date) };
+  const arrete = id === 'lettre-resiliation' ? abonnementAArreter(brut) : ''; // « résilier la salle de sport »
+  const c = { n, p: autre ? {} : profil, nom, societe, dest: destinataire(t), bien: bienDit(t), objet, metier, quoi: arrete && !(!quoi && /^(?:mon|ma|mes|la|le|l[’'])/iu.test(objet)) ? (crie(arrete) ? arrete.toLowerCase() : arrete).replace(/^(?:la|le|l[’'])\s*/iu, x => (/^mon |^ma /i.test(arrete) ? x : `mon abonnement à ${x.toLowerCase()}`)).replace('à le ', 'au ') : !quoi && /resili/.test(id) && /^(?:mon|ma|mes|la|le|l[’'])/iu.test(objet) ? `mon contrat (${objet.replace(/^(?:mon|ma|mes|la|le)\s+|^l[’']/iu, '')})` : quoi && quoi.toLowerCase() === quoi ? quoi : quoi && (crie(t) ? quoi.toLowerCase() : quoi), date: jour(date) };
   const titre = id === 'recu' && /quittance|loyer/.test(n) ? 'Quittance de loyer' : MODELES[id].titre;
   return { id, contenu: MODELES[id].faire(c), titre: titre + (id === 'cv' && c.p.nom ? ` de ${c.p.nom}` : id === 'lettre-motivation' && metier ? ` : ${metier}` : nom && ['devis', 'facture'].includes(id) ? ` pour ${nom}` : ''), c };
 }

@@ -64,7 +64,7 @@ const EVOLUE = /(?<![\p{L}])[ée]volu/iu;
 // L'ÉTAT demandé (ouvert, en vigueur, encore possible, une date limite) : des mots sur la VALIDITÉ, jamais sur le sujet
 // (bourse, visa, concours, loi, magasin… : Léo n'a pas besoin d'en connaître la liste).
 const ETAT = re([
-  '(?<!source |code |sources |esprit |plaie |c[oœ]e?ur |ciel |lettre |bouche |yeux |portes? |\\ba |\\bont )ouvert(?:e|s|es)?(?! source| d.esprit)', 'en vigueur', '(?:encore|toujours) (?:valables?|valides?|possible|ouverte?s?|disponibles?|autoris[ée]e?s?|temps|d.actualit[ée]|en cours)',
+  '(?<!source |code |sources |esprit |plaie |c[oœ]e?ur |ciel |lettre |bouche |yeux |portes? |\\ba |\\bont )ouvert(?:e|s|es)?(?! source| d.esprit)', 'en vigueur', '(?:encore|toujours) (?:valables?|valides?|possibles?|ouverte?s?|disponibles?|autoris[ée]e?s?|temps|d.actualit[ée]|en cours)',
   '(?:peux|peut|puis-je|peut-on|pouvons|can (?:i|we|you)) (?:encore|toujours|still)', 'dates? limites?', '[ée]ch[ée]ances?', 'jusqu.[àa] quand', 'jusqu.[àa] quelle (?:date|heure)', '(?:date|heure)s? de cl[ôo]ture', 'fin des (?:inscriptions|candidatures|d[ée]p[ôo]ts)', 'quand (?:ouvre|ouvrent|ferme|ferment)', '(?:ouvre|ouvrent|ferme|ferment) (?:[àa] quelle heure|quand)',
   'appels? (?:[àa]|d) ?(?:projets?|candidatures?|offres|manifestations?|communications?|contributions?)', 'conditions? (?:d.(?:obtention|admission|acc[èe]s|[ée]ligibilit[ée]|entr[ée]e|attribution)|pour (?:avoir|obtenir|demander|entrer|postuler|b[ée]n[ée]ficier|recevoir))',
   '(?:ai-je|a-t-on|as-t-on|on a|j.ai|avons-nous) (?:encore |toujours )?(?:le )?droit',
@@ -115,7 +115,12 @@ const DEMANDE_JE = /(?:je (?:cherche|veux|voudrais)|est-ce que je (?:peux|dois)|
 // Une phrase qui affirme (« la boutique est ouverte ») n'est pas une question.
 const AFFIRME = /(?<![\p{L}])(?:est|sont|[ée]tait|sera|seront|c.est|is|are|was)(?![\p{L}])/iu;
 
-export function typeDeQuestion(texte, { maintenant = new Date() } = {}) {
+// « Il y a des bourses pour étudier au Canada » : ce qui existe change chaque mois, un cerveau n'en sait rien.
+const OFFRE = /(?<![\p{L}])(?:(?:il )?y[- ]a(?:[- ]t[- ]il)?|existe[- ]t[- ]il|est[- ]ce qu.il existe)\s+(?:encore |toujours )?(?:des|une?|quelles?|d.autres)\s+(?:\p{L}+ )?(?:bourses?|aides? (?:pour|[àa])|subventions?|concours|stages?|formations? gratuites?|appels? [àa] projets?)(?![\p{L}])/iu;
+// « Voilà mon problème. Le concours est ouvert ? » : la question est dans la dernière phrase, le début la cachait.
+const finDe = texte => { const b = String(texte || '').split(/(?<=[.!?…])\s+/u).filter(x => /\p{L}{3}/u.test(x)); return b.length > 1 && b.at(-1).length > 14 ? b.at(-1) : null; };
+export function typeDeQuestion(texte, o = {}) { const n = typeDUnePhrase(texte, o); if (n) return n; const fin = finDe(texte); return fin && typeDUnePhrase(fin, o) === 'valable' ? 'valable' : null; }
+function typeDUnePhrase(texte, { maintenant = new Date() } = {}) {
   const t = sansAppel(texte).trim();
   if (t.length < 4 || t.length > 600) return null;
   // « Montre-moi les concours ouverts » : montrer, c'est chercher, quand il s'agit de ce qui est ouvert dans le monde.
@@ -124,7 +129,7 @@ export function typeDeQuestion(texte, { maintenant = new Date() } = {}) {
   if (BAVARDAGE.test(t)) return null;
   // « qu'est-ce que tu as fait récemment ? », « dernière version de Léo ? » : une question sur Léo, pas sur le monde.
   if (A_TOI.test(t.replace(DEMANDE_A_TOI, ' '))) return null;
-  const etat = (ETAT.test(t) || (langue(t) === 'en' && ETAT_EN.test(t))) && !OBJET_PC.test(t) && !ORDRE_LEO.test(t) && !/^\s*(?:pourquoi|why)(?![\p{L}])/iu.test(t);
+  const etat = (ETAT.test(t) || OFFRE.test(t) || (langue(t) === 'en' && ETAT_EN.test(t))) && !OBJET_PC.test(t) && !ORDRE_LEO.test(t) && !/^\s*(?:pourquoi|why)(?![\p{L}])/iu.test(t);
   // « récemment j'ai acheté un PC », « qu'est-ce que j'ai dépensé ce mois-ci ? » : il parle de lui. Seul « je veux savoir… » demande une info.
   if (JE.test(t) && !DEMANDE_INFO.test(t) && !(etat && DEMANDE_JE.test(t))) return null;
   const question = montrer || QUESTION.test(t.replace(SALUT, '').replace(/^[\s,!.]+/, '')) || (etat && DEMANDE_JE.test(t));
@@ -176,6 +181,7 @@ const BRUIT_VALABLE = [
   /(?:can you|could you)(?: tell me| find)?|do you know|tell me|find me|i(?:[’']m| am) looking for|i need/giu, /(?<![\p{L}])(?:stp|svp|please|s[’']il te pla[iî]t)(?![\p{L}])/giu, /[?!«»"]|\.(?=\s|$)/g,
 ];
 export function requeteValable(texte) {
+  { const fin = finDe(texte); if (fin && !typeDUnePhrase(texte) && typeDUnePhrase(fin)) texte = fin; }
   let t = sansAppel(texte).replace(SALUT, '').replace(/^[\s,!.]+/, '');
   for (const r of BRUIT_VALABLE) t = t.replace(r, ' ');
   t = t.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();

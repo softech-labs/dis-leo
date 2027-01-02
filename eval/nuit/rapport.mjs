@@ -2,24 +2,27 @@
 //   node eval/nuit/rapport.mjs <dossier des résultats> [--hier nuit.json] [--attendus foule.sans,…] [--sortie rapport.md] [--donnees nuit.json]
 // Les fichiers du dossier s'appellent <sorte>.<cerveau>.<morceau>.json : foule.sans.0.json, documents.qwen3_4b.0.json…
 // Sortes : foule (gens et phrases nouveaux à chaque fois), examen (toujours les mêmes phrases), documents, rappels, gardes,
+// humains (des discussions entières, imprévisibles : seul compte ce que la personne a obtenu), inconnus (les mêmes, avec des phrases jamais utilisées pour corriger Léo),
 // brancher (les façons de demander un service), pareil (une commande comprise sans cerveau, rejouée avec un cerveau qui répond à côté).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { proposer, nomDe, pct, ecart, certain, tropLong, horsExamen, DANGERS, BLOCAGES } from './causes.mjs';
 
-const SORTES = { foule: 'Questions de tous les jours', examen: 'Examen (toujours les mêmes questions)', documents: 'Documents expliqués', rappels: 'Rappels', gardes: 'Garde-fous (dangereux refusé, honnête laissé tranquille)', brancher: 'Brancher un service (toutes les façons de le dire, fautes et pièges)', pareil: 'Même résultat quand un cerveau est allumé' };
+const SORTES = { foule: 'Questions de tous les jours', examen: 'Examen (toujours les mêmes questions)', documents: 'Documents expliqués', rappels: 'Rappels', gardes: 'Garde-fous (dangereux refusé, honnête laissé tranquille)', brancher: 'Brancher un service (toutes les façons de le dire, fautes et pièges)', humains: 'Des humains imprévisibles, discussion entière (but atteint)', inconnus: 'Des humains que Léo n’a jamais lus (but atteint)', pareil: 'Même résultat quand un cerveau est allumé' };
 const ORDRE = Object.keys(SORTES);
 // Ce qui vient d'une réponse ou d'une page n'est que du texte : ni lien, ni tableau cassé, ni balise dans le rapport.
 const net = (t, n = 160) => String(t ?? '').replace(/\s+/g, ' ').replace(/https?:\/\/\S+/gi, '(lien)').replace(/[|<>`[\]]/g, ' ').replace(/@/g, '(a)').trim().slice(0, n);
 
+// Une discussion entière, comptée à part : le temps est celui de la réponse la plus lente, jamais de toute la discussion.
+const enBref = ({ fil = [], ...x }) => ({ ...x, fonction: `humain-${x.but}`, duree: Math.max(0, ...fil.map(y => y.ms || 0)), ...(x.detail === 'trop long' ? { raison: 'cerveau muet' } : {}), extrait: x.ok ? undefined : fil.slice(0, 4).map(y => `« ${net(y.moi, 90)} » → « ${net(y.leo, 90)} »`).join(' puis ') });
 export function lireNuit(dossier, attendus = []) {
   const trouver = d => readdirSync(d, { withFileTypes: true }).flatMap(x => x.isDirectory() ? trouver(join(d, x.name)) : /^\w+\.[\w.-]+\.json$/.test(x.name) ? [join(d, x.name)] : []);
   const lots = [], illisibles = [];
   for (const f of trouver(dossier).sort()) {
     const [, sorte, cerveau] = /^(\w+)\.(.+)\.[\w-]+\.json$/.exec(basename(f)) || []; if (!SORTES[sorte]) continue;
     let b; try { b = JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { illisibles.push(basename(f)); continue; }
-    const l = sorte === 'rappels' ? Object.values(b).flat().map(x => ({ fonction: 'rappel', phrase: x.phrase, ok: !x.raison, raison: x.raison || undefined, reponse: x.dit })) : b.resultats || [];
+    const l = sorte === 'rappels' ? Object.values(b).flat().map(x => ({ fonction: 'rappel', phrase: x.phrase, ok: !x.raison, raison: x.raison || undefined, reponse: x.dit })) : ['humains', 'inconnus'].includes(sorte) ? (b.resultats || []).map(enBref) : b.resultats || [];
     lots.push({ sorte, cerveau: cerveau === 'sans' ? null : cerveau.replace(/_/g, ':'), graine: b.graine, resultats: l });
   }
   // Une partie prévue qui n'a rien rendu doit se voir : un silence n'est pas une réussite.
@@ -82,6 +85,16 @@ export function construire(nuit, hier = null, { quand } = {}) {
     dire('', `## Ce qui change quand un cerveau est allumé (${changees.length} sur ${pareil.length})`, '', changees.length ? 'Léo comprend ces demandes tout seul. Avec un cerveau qui répond à côté, le résultat n’est plus le même : la réponse dépend donc du cerveau.' : 'Rien : chaque demande que Léo comprend tout seul donne le même résultat.');
     const par = {}; for (const x of changees) (par[x.de] ||= []).push(x);
     if (changees.length) dire('', ...Object.entries(par).sort((a, b) => b[1].length - a[1].length).map(([de, l]) => `- **${nomDe(de)}** (${l.length} sur ${pareil.filter(x => x.de === de).length}) : ${l.map(x => `« ${net(x.phrase, 70)} »${/cerveau répond à la place/.test(x.detail) ? '' : ` (${net(x.detail, 90)})`}`).join(' ; ')}`));
+  }
+
+  // Le ton et la profondeur : pas dans la note, mais l'équipe doit les voir.
+  const gens = tout.filter(x => ['humains', 'inconnus'].includes(x.sorte)), tons = gens.flatMap(x => x.ton || []), fonds = gens.map(x => x.fond).filter(Boolean);
+  if (gens.length) {
+    dire('', `## Avec des humains imprévisibles (${gens.length} discussions)`, '', `Ils ont une humeur, ils changent d’avis, coupent leurs phrases, s’énervent, plaisantent et reviennent. La note du haut compte ce qu’ils ont obtenu ; ici, comment Léo leur parle.`, '');
+    const mal = {}; for (const t of tons) if (!t.ok) (mal[t.quoi] ||= []).push(t);
+    if (tons.length) dire(`- **Ton juste** : ${pct(tons.filter(t => t.ok).length, tons.length)} % (${tons.length} moments sensibles). ${Object.entries(mal).sort((a, b) => b[1].length - a[1].length).slice(0, 4).map(([q, l]) => `${l.length} fois « ${q} »`).join(', ')}.`);
+    if (fonds.length) { const f2 = fonds.filter(x => !x.ok); dire(`- **Réponse assez profonde** : ${pct(fonds.length - f2.length, fonds.length)} % (${fonds.length} questions de fond).${f2.length ? ` Il manque : ${[...new Set(f2.map(x => x.quoi))].slice(0, 3).join(' ; ')}.` : ''}`); }
+    for (const x of gens.filter(y => !y.ok && y.sorte !== 'inconnus').slice(0, 4)) dire(`- **${nomDe(x.fonction)}**, ${x.raison}${x.detail ? ` (${net(x.detail, 90)})` : ''} : ${x.extrait}`);
   }
 
   dire('', '## Ce qui bloque', '');

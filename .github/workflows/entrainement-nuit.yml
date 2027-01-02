@@ -1,9 +1,9 @@
 # L'entraînement permanent de Léo. Aucun secret, aucune clé, seulement des personnes et des papiers inventés.
-#  - chaque nuit : le vrai Léo sous Windows, avec un vrai cerveau libre (Ollama), sur les questions et sur les documents ;
+#  - chaque nuit : le vrai Léo sous Windows, avec un vrai cerveau libre (Ollama), sur les questions, sur les documents, et dans des discussions entières avec des humains imprévisibles ;
 #  - à chaque fusion dans main : la partie rapide, sans cerveau (quelques minutes), pour voir tout de suite si quelque chose s'est abîmé.
 # Le rapport s'ouvre dans la page de l'exécution (Actions › Entraînement de Léo) et se télécharge en bas de cette page.
 # Il ne modifie jamais le dépôt : l'équipe le lit, propose UNE correction dans une PR, et le chef du projet décide.
-# Essai avant fusion : un envoi sur une branche de l'entraîneur dont le message contient [nuit] ([court] en plus : douze minutes au lieu de quatre-vingt-dix ; [moyen] : trente-deux, assez pour chaque sorte de papier ; [ecrire] : seulement les lettres, CV, devis, mails et mercis).
+# Essai avant fusion : un envoi sur une branche de l'entraîneur dont le message contient [nuit] ([court] en plus : douze minutes au lieu de quatre-vingt-dix ; [moyen] : trente-deux, assez pour chaque sorte de papier ; [ecrire] : seulement les lettres, CV, devis, mails et mercis ; [fond] : les humains ne viennent que pour des bourses, des questions, des mails, des animations, un chiffre dans un papier, la santé du PC et « on en est où »).
 name: Entraînement de Léo
 
 on:
@@ -41,7 +41,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Mille personnes, l'examen, les rappels, les services à brancher, la lecture des papiers et le contrôle avec un faux cerveau
+      - name: Mille personnes, l'examen, des humains imprévisibles, les rappels, les services à brancher, la lecture des papiers et le contrôle avec un faux cerveau
         run: |
           mkdir r; rates=0; travaux=()
           node eval/foule/foule.mjs --personnes 500 --graine "${GRAINE}1" --silencieux --resultat r/foule.sans.0.json & travaux+=($!)
@@ -55,6 +55,8 @@ jobs:
           node eval/pareil/pareil.mjs --part 0/2 --resultat r/pareil.sans.0.json & travaux+=($!)
           node eval/pareil/pareil.mjs --part 1/2 --resultat r/pareil.sans.1.json & travaux+=($!)
           node eval/documents/documents.mjs --nombre 60 --graine "$GRAINE" --resultat r/documents.sans.0.json & travaux+=($!)
+          for i in 0 1; do node eval/humains/humains.mjs --personnes 240 --graine "$GRAINE" --part "$i/2" --resultat "r/humains.sans.$i.json" & travaux+=($!); done
+          node eval/humains/humains.mjs --examen --personnes 120 --graine "$GRAINE" --resultat r/inconnus.sans.0.json & travaux+=($!)
           for t in "${travaux[@]}"; do wait "$t" || rates=$((rates + 1)); done
           if [ "$rates" -gt 0 ]; then echo "::error::$rates essai(s) arrêté(s) avant la fin : le rapport ne montre que les autres."; exit 1; fi
       - &garder
@@ -75,6 +77,8 @@ jobs:
         include:
           - { cerveau: 'qwen3:4b', quoi: foule, part: 0 }
           - { cerveau: 'qwen3:4b', quoi: foule, part: 1 }
+          - { cerveau: 'qwen3:4b', quoi: humains, part: 0 }
+          - { cerveau: 'qwen3:4b', quoi: humains, part: 1 }
           - { cerveau: 'qwen3:4b', quoi: documents, part: 0 }
           - { cerveau: 'qwen3:4b', quoi: brancher, part: 0 }
           - { cerveau: 'qwen3:4b-instruct', quoi: foule, part: 0 }
@@ -86,7 +90,7 @@ jobs:
       QUOI: ${{ matrix.quoi }}
       PART: ${{ matrix.part }}
       MINUTES: ${{ inputs.minutes || (contains(github.event.head_commit.message, '[court]') && '12' || contains(github.event.head_commit.message, '[moyen]') && '32' || '90') }}
-      SEULES: ${{ matrix.quoi == 'foule' && contains(github.event.head_commit.message, '[ecrire]') && 'ecrire-document,papier-suite,ecrire-mail,merci' || '' }}
+      SEULES: ${{ matrix.quoi == 'foule' && contains(github.event.head_commit.message, '[ecrire]') && 'ecrire-document,papier-suite,ecrire-mail,merci' || matrix.quoi == 'humains' && contains(github.event.head_commit.message, '[fond]') && 'etudes,question,mail-ecrire,animation,papier-lu,ordi-va,point' || '' }}
     steps:
       - *code
       - *node
@@ -111,7 +115,7 @@ jobs:
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           New-Item -ItemType Directory r | Out-Null
           $nom = "r/$env:QUOI.$($env:CERVEAU -replace ':', '_').$env:PART.json"
-          $seules = @(); if ($env:SEULES) { $seules = @('--fonction', $env:SEULES) }
+          $seules = @(); if ($env:SEULES) { $seules = @($(if ($env:QUOI -eq 'humains') { '--but' } else { '--fonction' }), $env:SEULES) }
           node "eval/$env:QUOI/$env:QUOI.mjs" --vrai --personnes 400 --nombre 60 --graine "$env:GRAINE$env:PART" --minutes $env:MINUTES --rates --resultat $nom @seules
       - *garder
 
@@ -123,7 +127,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       NOM: ${{ needs.cerveau.result == 'skipped' && 'rapport-rapide' || 'rapport-de-nuit' }}
-      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans,gardes.sans,brancher.sans,pareil.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,brancher.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
+      ATTENDUS: foule.sans,examen.sans,documents.sans,rappels.sans,gardes.sans,brancher.sans,humains.sans,inconnus.sans,pareil.sans${{ needs.cerveau.result != 'skipped' && ',foule.qwen3_4b,humains.qwen3_4b,brancher.qwen3_4b,documents.qwen3_4b,foule.qwen3_4b-instruct,documents.qwen3_4b-instruct' || '' }}
     steps:
       - *code
       - *node

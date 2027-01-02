@@ -54,9 +54,9 @@ export async function chercher(question, lieux = racines(), { max = 8, budgetMs 
   const mots = motsRecherche(question);
   if (!mots.length) return { mots, resultats: [], vus: 0 };
   const fin = Date.now() + budgetMs, trouves = []; let vus = 0;
-  const file = lieux.map(l => [l.chemin, 0]);
+  const file = lieux.map(l => [l.chemin, 0]), passes = new Set(); // un dossier de travail rangé dans tes Documents : lu une seule fois
   while (file.length && Date.now() < fin) {
-    const [d, prof] = file.shift();
+    const [d, prof] = file.shift(); if (passes.has(d)) continue; passes.add(d);
     let e; try { e = await readdir(d, { withFileTypes: true }); } catch { continue; }
     for (const x of e) {
       if (IGNORER.has(x.name) || x.name.startsWith('.')) continue;

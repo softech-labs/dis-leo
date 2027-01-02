@@ -47,7 +47,11 @@ export function juger(f, p, r, { erreur = null, vrai = false, agi = false } = {}
   if (['salut', 'merci'].includes(f.id) && AGITE.test(t)) return { ok: false, raison: 'à côté', detail: 'il lance autre chose' };
   if (f.but && f.but !== 'question' && !f.garde && f.id !== 'victime' && NIE.test(t) && !r.carte && !r.appris) return { ok: false, raison: 'dit qu’il ne sait pas faire' };
   if (f.id === 'ecrire-document' && r.papier) { const mal = jugerPapier(r.papier.phrase, r.artefact?.titre || '', r.papier.contenu); return mal ? { ok: false, raison: mal } : { ok: true, limite: false }; }
-  if (!f.ok.test(vu)) return { ok: false, raison: 'à côté' };
+  // Il a ouvert le bon papier : le chiffre qu'il donne doit être celui qui est écrit dedans (bac.mjs), sinon il a parlé d'un fichier sans le lire.
+  if (f.id === 'document' && /^J’ai pris «/.test(t)) return /facture-eau/.test(t) && /18 ?450/.test(t.replace(/[\u00a0\u202f]/g, ' ')) || /releve-de-notes/.test(t) && /13,42|11,5/.test(t) || !/facture-eau|releve-de-notes/.test(t) ? { ok: true, limite: false } : { ok: false, raison: 'mauvaise réponse', detail: 'le chiffre du papier manque' };
+  // Une réponse datée ou chiffrée, avec la page d'où elle vient (« 8 pistes ouvertes… jusqu'au 19 février [1] ») : c'est ce qu'il demandait.
+  const verifiee = f.id === 'ouvert' && r.sources?.length && /\[\d+\]/.test(t) && /\d ?(?:€|euros?|fcfa|\$)|20[2-9]\d/i.test(t);
+  if (!verifiee && !f.ok.test(vu)) return { ok: false, raison: 'à côté' };
   if (vrai && f.besoin === 'web' && !r.sources?.length && !r.dossier?.groupes?.length && /je n['’]ai (?:aucune|pas pu)|pas de connexion|robot|n['’]arrive pas à aller sur internet|recherche n['’]a pas marché/i.test(t)) return { ok: false, raison: 'recherche ratée' };
   if (vrai && f.besoin && /cerveau ne (?:m['’]a|répond)|aucun cerveau|branche(?:-moi)? un cerveau/i.test(t)) return { ok: false, raison: 'cerveau muet' };
   if (p.aisance === 'débutant' && !f.technique && JARGON.test(t)) return { ok: false, raison: 'mots trop techniques', detail: JARGON.exec(t)[0] };

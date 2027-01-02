@@ -30,6 +30,7 @@ import { debutPoli, estMerci, sansPolitesse } from './politesse.mjs';
 import { surUneLigne, avecLignes, remettreLignes, sansInvisibles } from './lignes.mjs';
 import { ordreDeBrancher, refusDeBrancher } from './brancher.mjs';
 import * as Routeur from './routeur.mjs';
+import { santeDeQuelquun, MALADE, SANS_MEDECIN } from './parle.mjs';
 import { etape, verifierArret, estArret, erreurArret, dernierDossier } from './flux.mjs';
 // Ce que la discussion garde quand tu arrêtes une réponse (bouton « Arrêter » ou page fermée).
 export const REPONSE_ARRETEE = '(réponse arrêtée)';
@@ -712,8 +713,15 @@ function lireSansFautes(message) {
 }
 async function repondreDansSession(message, jointes, M, S, id, { sansCartes = false, carteVisee, ecrit = '' } = {}) {
   verifierArret(); // déjà arrêtée avant de commencer : aucune règle ne tourne
+  // « Ma banque m'appelle, elle veut le code » : prévenir d'abord (arnaque.mjs), avant toute autre règle.
+  if (!jointes.length) { const ra = (await import('./arnaque.mjs')).reponseArnaque(ecrit || message); if (ra) { try { M.noter(message, ra.texte); } catch {} return ra; } }
   // « nom : Awa, 3 jours à 150 € » sous un papier ouvert (ecrire/papier.mjs) : tes mots exacts vont dans ses cases.
   { const rp = await completerUnPapier(ecrit || message) || !jointes.length && await completerLePapierOuvert(ecrit || message, S, id); if (rp) { try { M.noter(message, rp.texte); } catch {} return rp; } }
+  // La suite de la discussion : « à 18h », « non plutôt 19h », « bon et mon truc », un calcul, une phrase en deux morceaux (fil.mjs).
+  if (!jointes.length && !demandeNuisible(message) && !lireOrdrePayer(message)) {
+    let rf = null; try { rf = await (await import('./fil.mjs')).suivre({ texte: ecrit || message, id, S, M, ecrire: t => ecrireUnPapier(t, t), relancer: t => repondreDansSession(t, [], M, S, id, { sansCartes, carteVisee, ecrit: t }) }); } catch (e) { if (estArret(e)) throw e; noterErreur('fil', e); }
+    if (rf) { try { M.noter(message, rf.texte); } catch {} return rf; }
+  }
   // « Retiens ce document » : la carte qui montre la liste avant de garder (documents/retenir.mjs).
   // Pas quand Léo attend ton oui pour envoyer en ligne : là, « garde-le » veut dire non.
   const docOuvert = S.conversation(id).document;
@@ -838,11 +846,13 @@ async function completerUnPapier(texte) {
 }
 // La même phrase tapée dans la grande case du chat : elle va dans le dernier papier de cette discussion, si elle est vraiment pour lui.
 async function completerLePapierOuvert(brut, S, id) {
-  const texte = (await import('./entraineur/entraineur.mjs')).noyau(brut); // sans « bonjour », « svp » ni « j'ai 66 ans, je débute »
+  const texte = (await import('./politesse.mjs')).sansTics((await import('./entraineur/entraineur.mjs')).noyau(brut)); // sans « bonjour », « svp » ni « j'ai 66 ans, je débute »
   if (demandeNuisible(texte) || lireOrdrePayer(texte)) return null;
   let m; try { m = S.lireSession(id).messages; } catch { return null; }
   const dernier = m.slice(-20).findLast(x => x.artefact?.id)?.artefact.id; if (!dernier) return null;
   const A = await import('./artefacts.mjs'), P = await import('./ecrire/papier.mjs'); let a; try { a = A.lire(dernier); } catch { return null; }
+  if (P.dejaDessus(a, texte)) return P.ouEnEst(a);
+  if (a.meta?.papier && m.slice(-12).some(x => x.artefact?.id === dernier) && (await import('./ecrire/modeles.mjs')).sorteDe(texte) === a.meta.papier) { const x = P.redire(a, texte, { nouvelleVersion: (i, c, consigne, o) => A.nouvelleVersion(i, c, consigne, undefined, o) }); if (x) return x; }
   if (!P.estPourLePapier(texte, a, { justeApres: m.at(-1)?.artefact?.id === dernier })) return null;
   return P.completerPapier(texte, a, { nouvelleVersion: (x, c, consigne, o) => A.nouvelleVersion(x, c, consigne, undefined, o) });
 }
@@ -871,7 +881,7 @@ async function lettreSansCerveau(brut, { panne = false } = {}) {
 // dans Léo ou lance des programmes) jamais : Léo demande d'abord, avec un bouton qui porte la phrase de l'action.
 async function lancerActionChoisie(idAction, message, chemin) {
   const a = Routeur.actionCerveau(idAction), quoi = Routeur.decision(idAction, message);
-  if (!a || !quoi || quoi === 'regle' || !ACTIONS[a.id]) return null;
+  if (!a || !quoi || quoi === 'regle' || !ACTIONS[a.id] || a.id === 'sante' && santeDeQuelquun(message)) return null;
   if (quoi === 'demander') return { texte: a.demande ? `Tu veux que ${a.demande} ?` : `Tu veux dire « ${a.phrase} » ?`, choix: [a.phrase], relance: a.phrase, humeur: 'question', comprisPar: 'cerveau', action: a.id };
   // Déjà fait ces derniers jours ? Léo le dit et demande s'il refait (ton clic sur le bouton relance, sans repasser ici).
   const deja = a.risque === 'carte' ? Routeur.dejaFait(a.id) : null;
@@ -888,7 +898,7 @@ async function lancerBut(but, texte, { id, sansCartes, chemin, dire = false }) {
   if (b.demande) return Routeur.estPhraseExacte(texte) ? null : { texte: `Tu veux que ${b.demande} ?`, choix: [b.phrase], relance: b.phrase, humeur: 'question', appris: but };
   if (b.refaire) { const t = b.refaire(texte); if (!t || t === texte) return null; const r = await repondreBrut(t, { id, sansCartes, regles: true }); return { ...r, appris: but }; }
   if (b.phrase) return texte === b.phrase ? null : { ...await repondreBrut(b.phrase, { id, sansCartes, regles: true }), appris: but };
-  const action = b.action === 1 ? but : b.action; if (!ACTIONS[action]) return null;
+  const action = b.action === 1 ? but : b.action; if (!ACTIONS[action] || action === 'sante' && santeDeQuelquun(texte)) return null;
   // « ne supprime surtout pas mes mails » : une négation ne lance rien, Léo demande.
   if (Routeur.actionCerveau(action) && /(?<![\p{L}])(?:ne|n['’]|surtout pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:pas|jamais)(?![\p{L}])/iu.test(texte) && /(?<![\p{L}])(?:supprime|trie|range|touche|efface|d[ée]place|enl[eè]ve|cherche)/iu.test(texte)) return null;
   const phrase = Routeur.actionCerveau(action)?.phrase, deja = Routeur.estPhraseExacte(texte) ? null : Routeur.dejaFait(action);
@@ -1043,13 +1053,15 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
       const r = R.lirePhrase(brut);
       if (!r.objet) return { texte: 'De quoi veux-tu que je te rappelle ? Dis par exemple : « rappelle-moi d’appeler maman demain à 18h ».', humeur: 'question' };
       const base = brut.trim().replace(/[\s.!?]+$/, '');
+      const Se = await import('./sessions.mjs'), suite = x => { try { Se.majConversation(Se.enCours(), { rappel: { objet: r.objet, que: !!r.que, quand: r.quand, ...(r.jours ? { jours: r.jours } : {}), le: Date.now(), ...x } }); } catch {} }; // « à 18h », « non plutôt 19h » : fil.mjs
+      if (!r.heureDite) suite({ question: true });
       if (!r.heureDite) return { texte: `D’accord pour « ${r.objet} ». À quelle heure je te le rappelle ? Dis par exemple « ${base} à 18h ».`, choix: [`${base} à 9h`, `${base} à 18h`], humeur: 'question' };
       if (r.passe) {
         const objet = r.objet.charAt(0).toLowerCase() + r.objet.slice(1);
         const phrase = `Rappelle-moi ${r.que ? 'que ' : /^[aeiouyhàâéèêëîïôûù]/i.test(objet) ? 'd’' : 'de '}${objet} ${R.quandTexte(r.proposition)}`;
         return { texte: `${R.quandTexte(r.quand).replace(/^\p{L}/u, x => x.toUpperCase())}, c’est déjà passé : je ne peux pas te le rappeler dans le passé. Je te le rappelle ${R.quandTexte(r.proposition)} ?`, choix: [phrase], humeur: 'question' };
       }
-      const [carte] = ajouterCartes([R.proposer(r)]);
+      const [carte] = ajouterCartes([R.proposer(r)]); if (carte) suite({ carte: carte.id });
       const petit = r.objet.charAt(0).toLowerCase() + r.objet.slice(1), encore = r.autre ? `Rappelle-moi ${/^[aeiouyhàâéèêëîïôûù]/i.test(petit) ? 'd’' : 'de '}${petit} ${(r.jours ? R.texteQuand(r) : R.quandTexte(r.quand)).replace(/ à \d+h\d*$/, '')} à ${r.autre}` : null;
       const plus = `${r.mensuel ? ' Je ne sais pas encore répéter un rappel chaque mois : celui-ci sonnera une fois.' : ''}${encore ? ` Pour ${r.autre}, il en faut un deuxième : touche le bouton.` : ''}${r.aussi ? ` Il sonnera une seule fois : pour ${r.aussi}, demande-moi un deuxième rappel.` : ''}`;
       const repete = r.jours ? ` C’est un rappel répété (${R.texteQuand(r)}) : dis « mes rappels » pour l’annuler.` : '';
@@ -1434,15 +1446,11 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
     const dicte = /^(?:peux-tu |tu peux |stp )?(?:envoie|[ée]cri[st]|r[ée]dige|pr[ée]pare)(?:-moi| moi)?\s+(?:(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message)\s+)?(?:[àa]\s+)?([^\s@:]+@[^\s@:]+\.[a-z]{2,})\s*:\s*([\s\S]{3,})$/i.exec(t);
     if (dicte) return brouillonDicte(dicte[1], remettreLignes(dicte[2].trim()), t); // tes mots exacts, avec tes lignes
     if (/^(?:peux-tu |tu peux |stp )?(?:pr[ée]pare|[ée]cri[st]|r[ée]dige|fais|envoie|r[ée]ponds?)(?:-moi| moi)?\s+(?:un |une |le |ce |mon )?(?:e-?mail|mail|courriel|message mail|r[ée]ponse (?:au |par )mail)\b/i.test(t) || /^(?:envoie|r[ée]ponds?) (?:un mail |par mail )?[àa] /i.test(t)) {
-      if (config().ia.fournisseur === 'aucune') return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Je n’envoie jamais rien à ta place : je prépare un brouillon, tu le relis et tu valides.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
-      let moi = ''; try { moi = (await import('./profil.mjs')).texteProfil(); } catch {}
-      const brut2 = await rediger(`Rédige ce mail pour l’utilisateur (il signe de son prénom). Ton professionnel et humain, court, sans formule creuse. Ne mets aucune adresse inventée : si l’adresse du destinataire n’est pas donnée, laisse "a" vide.
-Indique aussi les fichiers qu’il faudrait joindre (ex. CV, devis, facture, portfolio), en mots-clés courts pour les retrouver sur son PC.
-Réponds UNIQUEMENT en JSON : {"a":"adresse ou vide","destinataire":"nom ou vide","objet":"…","corps":"…","pieces":["mot-clé fichier", "…"]}
-${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${remettreLignes(t)}`, { repli: null, critique: false, tache: 'redaction' });
-      let d = null; try { d = JSON.parse(String(brut2).slice(String(brut2).indexOf('{'), String(brut2).lastIndexOf('}') + 1)); } catch {}
-      if (!d?.corps) return { texte: 'Mon cerveau n’a pas réussi à écrire ce mail. Réessaie dans un instant.', humeur: 'desole' };
-      if (d.a && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(d.a)) d.a = '';
+      const Ma = await import('./ecrire/mail.mjs'), sansCerveau = config().ia.fournisseur === 'aucune';
+      let moi = '', prenom = ''; try { const Pr = await import('./profil.mjs'); moi = Pr.texteProfil(); prenom = Pr.prenomUtilisateur(); } catch {}
+      const C = sansCerveau ? null : await import('./cerveau-direct.mjs'), d = sansCerveau ? Ma.mailSimple(t, prenom) : await Ma.ecrireMail(remettreLignes(t), { moi, prenom, remplir: C.remplir, TEXTE: C.TEXTE, liste: C.liste });
+      if (!d && sansCerveau) return { texte: 'Pour écrire ton mail, branche-moi un cerveau (gratuit : NVIDIA ou Groq). Je n’envoie jamais rien à ta place : je prépare un brouillon, tu le relis et tu valides.', choix: ['Brancher un cerveau en ligne'], humeur: 'explique' };
+      if (!d) return { texte: 'Mon cerveau n’a pas réussi à écrire ce mail. Dis-moi à qui tu écris et pourquoi, par exemple : « écris un mail à mon patron : je veux mes congés en août ».', humeur: 'desole' };
       const F = await import('./fichiers.mjs'); const pieces = [], vus = new Set();
       for (const k of (d.pieces || []).slice(0, 4)) { try { const r = await F.chercher(String(k), F.racines(), { max: 2, budgetMs: 2500 }); const f = r.resultats.find(x => !vus.has(x.chemin) && x.type !== 'dossier'); if (f) { vus.add(f.chemin); pieces.push({ ...f, pour: k }); } } catch {} }
       const manquent = (d.pieces || []).filter(k => !pieces.some(p => p.pour === k));
@@ -1678,7 +1686,10 @@ ${moi ? `Qui est l’utilisateur :\n${moi}\n` : ''}Demande : ${remettreLignes(t)
     if (c.certitude === 'probable' && !['salut', 'merci'].includes(c.meilleure.id)) return { ...r, texte: `J’ai compris : « ${c.meilleure.phrase} ». ${r.texte}`, choix: c.autres.map(x => x.phrase) };
     return r;
   };
-  if (c.certitude !== 'faible' && !phraseLongue) return actionComprise();
+  // « Mon fils a de la fièvre » : la santé d'une personne, jamais un bilan de l'ordinateur (parle.mjs). Avec un cerveau, il répond lui-même.
+  const malade = santeDeQuelquun(message) && (c.meilleure?.id === 'sante' || MALADE.test(message));
+  if (malade && !/assurance|mutuelle|centre|carte|m[ée]tier|minist[èe]re|(?<!\p{L})(?:[ée]cri[st]|r[ée]dige)/iu.test(message) && !await cerveauDispo()) return { ...SANS_MEDECIN };
+  if (c.certitude !== 'faible' && !phraseLongue && !malade) return actionComprise();
   // Conversation libre : Léo réfléchit avec l'IA (échange en cours, décisions, recherche web) : voir reflexion.mjs.
   const fournisseur = config().ia.fournisseur;
   const libre = fournisseur === 'aucune' || apres === 'panne' ? null : apres === 'vide' ? { vide: true }

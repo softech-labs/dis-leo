@@ -1,0 +1,114 @@
+{
+  "origine": "Des phrases écrites par une autre IA qui joue des gens d'ailleurs, jamais utilisées pour corriger Léo : elles servent seulement à mesurer s'il comprend des gens qu'il n'a jamais lus. Quand elles ont servi à corriger, elles passent dans voix.json et un nouveau lot les remplace.",
+  "ouvrir": {
+    "facture": [
+      "Dis donc la boîte là, j'ai fini {travail} pour {client} et faut que je donne le papier au patron sinon je verrai pas un rond de la journée.",
+      "Il me faut un truc officiel pour {client}, j'ai fait {travail} et sans ça on m'paie pas ici à Kribi.",
+      "Fais-moi voir comment on tape une facture pour {client}, y a {travail} de fait et faut régler ça vite fait.",
+      "Je veux réclamer mes sous à {client}, {travail} est terminé depuis hier, tu peux m'imprimer le reçu ?",
+      "Bonjour, c'est pour {client} qui doit me régler {travail}, arrange-moi ça joliment sur l'écran.",
+      "Facture {client} {travail}",
+      "Comment qu'on fait pour envoyer un justificatif à {client} ? J'ai fini {travail}, j'veux mon blé.",
+      "Ma p'tite dame, tu m'écris un beau papier pour {client} ? {travail} est nickel, faut casquer maintenant.",
+      "Espèce de boîte intelligente, fais un reçu pour {client} suite à {travail}, j'ai pas toute la soirée."
+    ],
+    "devis": [
+      "Combien ça va me coûter {travail} pour {client} ? Faut pas que ce soit trop cher.",
+      "{client} demande le prix pour {travail}, fais-moi un calcul.",
+      "Dis donc, {client} veut savoir le tarif de {travail}.",
+      "Le type là, {client}, il veut un devis pour {travail}, tu peux sortir une estimation ?",
+      "Fais un prix pour {client} concernant {travail}.",
+      "Je dois donner un chiffre à {client} pour {travail}, qu'est-ce t'en penses ?",
+      "C'est pour {client}, il veut savoir le montant de {travail}, chiffre-moi ça.",
+      "{client} / {travail} / prix",
+      "Tu m'calcules combien {client} va payer pour {travail} s'il te plaît ?"
+    ],
+    "resiliation": [
+      "Je veux couper {service}, ça sert à rien et ça coûte un pognon de dingue tous les mois.",
+      "Arrêtez-moi ça, {service}, j'en veux plus du tout !",
+      "Comment on fait pour jeter {service} ? Je veux résilier.",
+      "C'est terminé {service}, j'veux plus entendre parler de vous.",
+      "Résilier {service}",
+      "J'aimerais bien me débarrasser de {service} définitivement.",
+      "Comment on annule {service} ? Ça fait trois mois que je m'en sers pas.",
+      "Enlève-moi {service} de mes abonnements, j'ai pas les moyens.",
+      "Faut stopper {service} dès aujourd'hui s'il vous plaît."
+    ],
+    "rappel": [
+      "N'oublie pas de {chose}, {quand}, hein, j'ai la mémoire qui flanche.",
+      "Mets-moi une sonnerie pour {chose} {quand}, sinon je vais encore rater le coche.",
+      "Rappelle-moi de {chose} {quand}, j'ai trop de trucs en tête.",
+      "{quand} : {chose}",
+      "Dis-moi d'penser à {chose} {quand}, c'est important.",
+      "Faut que je {chose} {quand}, préviens-moi.",
+      "Allez, note bien : {chose} {quand}, j'oublie tout en ce moment.",
+      "Tu me le diras {quand} qu'il faut {chose} ?"
+    ],
+    "pc-lent": [
+      "Il rame à mort ce machin, on dirait qu'il a bu.",
+      "Mon écran est bloqué, y a trop de bazar dedans.",
+      "Ça avance pas, nettoie-moi ce truc !",
+      "Il est tout lourd l'ordinateur, aide-moi.",
+      "Ça charge dans le vide, c'est pénible.",
+      "Trop de poussière numérique ici, ça pédale dans la choucroute.",
+      "Il m'énerve cet écran qui traîne.",
+      "Répare cette lenteur de malheur.",
+      "Mon PC freeze, fais quelque chose."
+    ],
+    "arnaque": [
+      "Y a un type qui me réclame du fric pour un colis, c'est louche non ?",
+      "On me demande un code bizarre par message, je fais quoi ?",
+      "Un inconnu dit que j'ai gagné un voyage, j'y crois pas trop.",
+      "Il veut mon mot de passe pour un gain, arnaque ou pas ?",
+      "Hé le machin, un gars m'écrit pour de l'argent.",
+      "Colis en attente, frais de douane... c'est un piège ?",
+      "On m'envoie un lien bizarre avec de l'argent à la clé.",
+      "Un brouteur essaie de m'arnaquer là.",
+      "Dis donc la machine, un numéro chelou me demande mes sous."
+    ],
+    "calcul": [
+      "Combien ça fait {calcul} ?",
+      "Résous-moi ça : {calcul}",
+      "Dis-moi le total de {calcul}.",
+      "Fais le calcul pour {calcul}.",
+      "C'est quoi le résultat de {calcul} ?",
+      "{calcul} = ?",
+      "Calcule-moi {calcul} vite fait.",
+      "Je suis nulle en math, {calcul} ça fait combien ?",
+      "Combien font {calcul} en vrai ?"
+    ],
+    "info": [
+      "Retiens bien que {info}.",
+      "Je te le dis pour la suite : {info}.",
+      "Note dans ta mémoire que {info}.",
+      "{info}",
+      "Il faut que tu saches que {info}.",
+      "Mets de côté cette info : {info}.",
+      "Enregistre ça pour moi : {info}.",
+      "Tu retiendras que {info}, d'accord ?",
+      "Retiens {info} s'il te plaît."
+    ],
+    "perdu": [
+      "C'est quoi ce truc qu'on m'a installé chez moi ?",
+      "Je comprends rien à ta boîte, tu sors d'où toi ?",
+      "Mais qu'est-ce que tu fais là dans mon écran ?",
+      "On m'a dit de te parler mais t'es qui au juste ?",
+      "C'est quoi ce gadget ? Je t'ai rien demandé.",
+      "Tu sers à quoi à part m'embêter ?",
+      "Je suis totalement perdue avec toi.",
+      "Hey le robot, tu fais quoi dans ma vie ?",
+      "Explique-moi un peu ton rôle parce que je pige que dalle."
+    ],
+    "mails": [
+      "J'ai trois mille messages non lus, nettoie-moi tout ça !",
+      "Ma boîte déborde, c'est l'horreur.",
+      "Il y a trop de courriers là-dedans, trie un peu.",
+      "Nettoie mes e-mails, j'en peux plus de voir ce rouge.",
+      "C'est l'invasion dans ma messagerie.",
+      "Fais le ménage dans mes messages reçus.",
+      "Trop de spams, vide-moi cette boîte.",
+      "Courrier en trop, aide-moi à classer.",
+      "Range un peu ma boîte mail, c'est le bordel."
+    ]
+  }
+}

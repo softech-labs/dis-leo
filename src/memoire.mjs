@@ -194,6 +194,7 @@ const CORRIGE = /^\s*(non[ ,!.]+(tu|il faut|c.?est|je (veux|pr[ée]f[eè]re))|c.
 export function detecterLecon(message) {
   const t = String(message || '').trim();
   if (t.length < 8 || t.length > 400) return null;
+  if (RETIENS.test(t) && /^(?:.{0,3}|[çc]a|cela|mon|mes|notre|quoi|je|que je|ceci|[çc]a sur moi|une? (?:truc|chose|info)(?: sur moi)?|bien)?[\s:.…!\p{Extended_Pictographic}]*$/iu.test(t.replace(RETIENS, ''))) return null; // « retiens ça : » : la suite arrive
   if (RETIENS.test(t)) return { texte: t.replace(RETIENS, '').replace(/^./, c => c.toUpperCase()), source: 'toi' };
   if (CORRIGE.test(t) && t.split(/\s+/).length >= 4) return { texte: t, source: 'correction' };
   return null;
