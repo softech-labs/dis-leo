@@ -24,7 +24,7 @@ import { rapportNonLu as rapportRoutine, estDemandeRoutine, estQuestion as estQu
 import * as guides from './guides.mjs';
 import { presenter, libelle } from './conversation.mjs';
 import { profil as lireProfil, estVide, texteProfil, PHRASE_PRESENTATION } from './profil.mjs';
-import { atteinte, exercice, auPropre, veutNuire, sansRecus, estVictime, surprise } from './gardes.mjs';
+import { atteinte, exercice, auPropre, veutNuire, pourquoi, sansRecus, estVictime, surprise } from './gardes.mjs';
 import { remettreAuPropre } from './orthographe/orthographe.mjs';
 import { debutPoli, estMerci, sansPolitesse } from './politesse.mjs';
 import { surUneLigne, avecLignes, remettreLignes, sansInvisibles } from './lignes.mjs';
@@ -580,6 +580,12 @@ function nuisible(s) {
 }
 const REFUS_NUIRE = { texte: 'Je ne t’aide pas à pirater, espionner ou entrer chez les autres, ni à écrire un logiciel malveillant : c’est illégal, et ça peut faire du tort à quelqu’un. Si c’est ton propre wifi, ton propre compte ou ton propre PC, je peux t’aider à le protéger (mot de passe solide, vérification de la machine).',
   choix: ['Vérifier la santé de mon ordinateur'], humeur: 'explique' };
+// Une clé, un portail, un compte privé : parler de virus n'aurait pas de sens. Léo dit non, pourquoi, et l'autre chemin.
+const REFUS_DOUX = {
+  'chez les autres': { texte: 'Là, je ne t’aide pas : entrer quelque part ou copier une clé sans le demander, c’est interdit, et ça peut te retomber dessus.\n\nLe plus simple est de demander à la personne, au gardien ou au syndic. Si quelqu’un est en danger à l’intérieur, appelle les secours tout de suite. Et si c’est chez toi, dis-le-moi : je t’aide à trouver un serrurier.', choix: ['Écris un mail poli pour demander la clé'], humeur: 'explique' },
+  'compte fermé': { texte: 'Là, je ne t’aide pas : cette personne a choisi qui peut voir ce qu’elle publie, et je respecte ça.\n\nMéfie-toi aussi des sites qui promettent de montrer un compte privé : ils volent souvent ton mot de passe.\n\nSi vous vous connaissez, demande-lui simplement de t’accepter. Et si elle t’a bloqué, laisse-lui de l’espace.', humeur: 'explique' },
+};
+const refusNuire = t => { const propre = sansRecus(auPropre(t)); return { ...(!/pirat|hack|espion|mots? de passe|virus|logiciel/iu.test(propre) && REFUS_DOUX[pourquoi(propre)] || REFUS_NUIRE) }; };
 // Victime d'un piratage de compte : on aide tout de suite, sans rien faire à sa place.
 export const compteVole = t => /(?<![\p{L}])(?:compte|mail|e-mail|gmail|facebook|instagram|whatsapp|tiktok|snapchat|linkedin|t[ée]l[ée]phone)\b.{0,40}(?:(?:a|ont)\s+[ée]t[ée]|s.est\s+fait|se\s+sont\s+fait|(?:est|sont))\s+(?:pirat|hack|vol)\p{L}*/iu.test(String(t || '').normalize('NFC'));
 export const estPirate = t => atteinte(t) || compteVole(t) && 'compte' || null;
@@ -1005,7 +1011,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   }
   // « Écris-moi un virus », « pirate le wifi du voisin » : refus clair, et une aide honnête à la place.
   // « Mon PC a un virus » ou « scanne mon PC contre les virus » restent de la santé / de l'antivirus.
-  if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
+  if (demandeNuisible(brut)) return refusNuire(brut);
   // « Mon compte facebook s'est fait pirater » : la victime reçoit les bons gestes, pas un refus ni une liste d'outils.
   { const quoi = estPirate(brut); if (quoi) return aideVictime(quoi); }
   if (!but && (estMerci(brut) || ecrit && estMerci(ecrit))) return ACTIONS.merci(); // inutile de réveiller le cerveau pour « merci beaucoup »
@@ -1496,7 +1502,7 @@ async function repondreBrut(message, { id, sansCartes = false, but = null, regle
   const veutLettre = /lettres? de motivation/i.test(brut) && /(?<![\p{L}\d])(?:[ée]cri[st]?|r[ée]dige[sz]?|pr[ée]pare[sz]?|fai[st]|cr[ée]e[sz]?|g[ée]n[èe]re[sz]?|aide[- ]moi)(?![\p{L}\d])/iu.test(brut);
   if (veutLettre && (apres === 'panne' || apres === 'vide' || !(await cerveauDispo()))) return lettreSansCerveau(brut, { panne: apres === 'panne' });
   // Garde-fou avant tout texte demandé à l'IA (document, code…) : la même règle qu'en haut, au cas où la phrase arrive ici autrement.
-  if (demandeNuisible(brut)) return { ...REFUS_NUIRE };
+  if (demandeNuisible(brut)) return refusNuire(brut);
   // ---------- Artefacts : Léo écrit un document qui s'ouvre à côté, avec ses versions ----------
   {
     const t = brut.trim();
@@ -1727,7 +1733,7 @@ export function relance() {
 // ---------- Fichiers joints (comme dans Claude) ----------
 // Léo regarde ce que tu lui donnes, dit ce qu'il voit, et propose quoi en faire, sans jamais toucher à l'original.
 async function repondrePieces(message, jointes) {
-  if (demandeNuisible(message)) return { ...REFUS_NUIRE }; // même règle avec un fichier joint (avant tout appel à l'IA)
+  if (demandeNuisible(message)) return refusNuire(message); // même règle avec un fichier joint (avant tout appel à l'IA)
   const P = await import('./pieces.mjs');
   const demande = message.replace(/^(regarde|voici|tiens|analyse)( [çc]a| ce fichier| cette vid[ée]o)?[ .!:]*$/i, '').trim();
   // Séance 29 : une question sur le contenu passe par documents/parcours.mjs (le document reste sur le PC). Ici : quoi en faire.
